@@ -129,8 +129,7 @@ export async function fetchMerchantEvents(
 }
 
 /**
- * 这家店的钱：可提现、提现中、已提现、累计结算所得与抽成、待结算（金额与积分）、累计记给店主的积分。
- * 与店主看到的结算概况同一口径（映射在 settlement-mapping.ts）；账上的金额缺了直接报错，不当成 0。
+ * 查询指定商户的结算与可提现资金概况（映射规则复用 `settlementMapping.ts`）。
  */
 export async function fetchMerchantFunds(
   merchantId: string,

@@ -15,7 +15,7 @@ import {
 import { computed } from 'vue'
 import { useI18n } from '#imports'
 import MediaAssetField from './MediaAssetField.vue'
-import UMdSelect from '../../UMdSelect.vue'
+import UMdSelect from '../../ui/UMdSelect.vue'
 import {
   createGameDownloadLink,
   createGamePackage,

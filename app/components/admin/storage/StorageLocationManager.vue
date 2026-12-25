@@ -267,7 +267,7 @@ function setSecret(key: string, value: string) {
 
 onMounted(load)
 
-defineExpose({ reload: load, pending: loading })
+defineExpose({ reload: load, pending: loading, isDirty })
 </script>
 
 <!-- Material Web components expose native named slots. -->

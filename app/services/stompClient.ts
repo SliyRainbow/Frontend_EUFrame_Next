@@ -17,6 +17,38 @@ export interface RawStompClientOptions {
 
 const DEFAULT_RECONNECT_DELAY_MS = 5000
 const HEARTBEAT_MS = 10000
+const LOCAL_WS_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
+const DEFAULT_DEV_WS_BASE = 'http://localhost:8080'
+
+/**
+ * 解析 STOMP/SockJS 后端基地址。
+ *
+ * 优先采用显式配置的 `wsBase`（来自 `runtimeConfig.public.wsBase`）；未配置时，
+ * 浏览器非本地回环站点回退至当前页面同源地址（由反向代理承载 `/api/ws` 协议升级），
+ * 本地回环开发或无浏览器上下文则回退至本地后端开发地址。
+ */
+export function resolveWsBase(wsBase?: string, locationHref?: string): string {
+  const configured = wsBase?.trim()
+  if (configured) return configured.replace(/\/+$/, '')
+
+  const href = locationHref ?? (typeof window !== 'undefined' ? window.location?.href : undefined)
+  if (href) {
+    try {
+      const url = new URL(href)
+      if ((url.protocol === 'https:' || url.protocol === 'http:') && !LOCAL_WS_HOSTS.has(url.hostname)) {
+        return url.origin
+      }
+    } catch {
+      // 非法页面地址时回退至本地开发地址
+    }
+  }
+  return DEFAULT_DEV_WS_BASE
+}
+
+/** 构造标准 SockJS 握手地址（`<wsBase>/api/ws`）。 */
+export function resolveSockJsUrl(wsBase?: string, locationHref?: string): string {
+  return `${resolveWsBase(wsBase, locationHref)}/api/ws`
+}
 
 export async function createRawStompClient(options: RawStompClientOptions): Promise<RawStompClientLike> {
   const [{ Client }, sockJsModule] = await Promise.all([

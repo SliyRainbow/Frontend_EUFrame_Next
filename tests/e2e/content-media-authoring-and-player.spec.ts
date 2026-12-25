@@ -112,7 +112,7 @@ test('creator video multi-language subtitles editor and music direct-upload lyri
   await page.route('**/api/v1/content/articles/890/edit', route => fulfill(route, { article: videoArticle, rejectionReason: null, revision: null }))
   await page.route('**/api/v1/content/articles/891/edit', route => fulfill(route, { article: musicArticle, rejectionReason: null, revision: null }))
   await page.route('**/api/v1/content/articles?**', route => fulfill(route, { items: [], total: 0, page: 1, size: 20 }))
-  await page.route('**/api/v1/content/taxonomy?**', route => fulfill(route, { dimensions: [] }))
+  await page.route('**/api/v1/content/taxonomy?**', route => fulfill(route, { terms: [] }))
   await page.route('**/api/v1/media/lookup?**', route => {
     const ids = new URL(route.request().url()).searchParams.get('ids')!.split(',')
     return fulfill(route, assets.filter(asset => ids.includes(asset.id)))

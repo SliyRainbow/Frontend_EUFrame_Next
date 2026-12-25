@@ -9,7 +9,7 @@ import VerificationCodeField from '../auth/VerificationCodeField.vue'
 import { useResendCooldown } from '../../composables/auth/useResendCooldown'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { ApiError } from '../../services/http'
-import { changeAccountEmail, requestEmailChangeCode } from '../../features/account/api/email'
+import { changeAccountEmail, requestEmailChangeCode } from '../../features/user/api/email'
 import { validateEmail, validateVerificationCode } from '../../features/user/model/accountValidation'
 import { resolveErrorMessage } from '../../utils/errorMessage'
 

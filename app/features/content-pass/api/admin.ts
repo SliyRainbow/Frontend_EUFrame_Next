@@ -1,7 +1,7 @@
 import { requestNoContent, buildOptions, getDefaultFetcher, unwrap } from '../../../services/http'
 import { normalizeAmount, type ApiAmount } from '../../../utils/amount'
 import { normalizeId, type ApiId } from '../../../utils/id'
-import type { WalletPriced } from '../../system-shop/model/walletPrice'
+import type { WalletPriced } from '../../wallet-pay/model/walletPrice'
 import type { PassRating } from '../model/contentPass'
 import type { PassPlanDraft } from '../model/planForm'
 import type { ContentPassRequestOptions } from './contentPass'

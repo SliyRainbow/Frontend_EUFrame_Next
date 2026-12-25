@@ -1,0 +1,118 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { resetNuxtImportMocks, useColorMode } from '#imports'
+import SharePosterDialog from '../../../app/components/shared/SharePosterDialog.vue'
+import { useSharePoster } from '../../../app/composables/ui/useSharePoster'
+import { normalizePosterExcerpt, wrapCanvasLines } from '../../../app/utils/sharePosterRenderer'
+
+const renderMock = vi.hoisted(() => vi.fn())
+vi.mock('../../../app/utils/sharePosterRenderer', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../app/utils/sharePosterRenderer')>()),
+  renderSharePoster: renderMock
+}))
+
+const feedback = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }))
+vi.mock('../../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
+
+const global = {
+  stubs: {
+    Teleport: true,
+    UIcon: { props: ['name'], template: '<span :name="name" />' }
+  }
+}
+
+describe('Share poster utilities and dialog', () => {
+  beforeEach(() => {
+    resetNuxtImportMocks()
+    vi.clearAllMocks()
+    renderMock.mockImplementation(async ({ theme }) => ({
+      blob: new Blob([`poster-${theme}`], { type: 'image/png' }),
+      dataUrl: `blob:https://nextdev.eqmemory.cn/poster-${theme}`,
+      width: 1200,
+      height: 1800
+    }))
+  })
+
+  it('strips smiley shortcodes and normalizes whitespace in poster excerpts', () => {
+    expect(normalizePosterExcerpt('  你好 [小马:ajdoubt]   世界 \n\n 第二段  ')).toBe('你好 世界 第二段')
+    expect(normalizePosterExcerpt('这是一段较长的文字摘录用于验证截断逻辑', 10)).toBe('这是一段较长的文字摘…')
+  })
+
+  it('wraps mixed CJK and English words within pixel bounds and ellipsizes overflow', () => {
+    const fakeCtx = {
+      measureText: (text: string) => ({
+        width: [...text].reduce((sum, ch) => sum + (ch.charCodeAt(0) > 127 ? 14 : 7), 0)
+      }) as TextMetrics
+    }
+    const lines = wrapCanvasLines(
+      fakeCtx,
+      '欢迎来到 EQMemory 同人创作社区探索更多精彩视频与音乐作品',
+      140,
+      2
+    )
+    expect(lines).toHaveLength(2)
+    expect(lines[1]?.endsWith('…')).toBe(true)
+  })
+
+  it('manages global share poster state and defaults url to window location', () => {
+    const { posterState, openSharePoster, closeSharePoster } = useSharePoster()
+    expect(posterState.value.open).toBe(false)
+
+    openSharePoster({ kind: 'VIDEO', title: '小马剧场' })
+    expect(posterState.value.open).toBe(true)
+    expect(posterState.value.payload?.title).toBe('小马剧场')
+    expect(posterState.value.payload?.url).toBeTruthy()
+
+    closeSharePoster()
+    expect(posterState.value.open).toBe(false)
+    expect(posterState.value.payload).toBeNull()
+  })
+
+  it('follows active site color mode, closes on backdrop click, and uses icon-only action dock', async () => {
+    const colorMode = useColorMode()
+    colorMode.preference = 'light'
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText }
+    })
+
+    const wrapper = mount(SharePosterDialog, {
+      global,
+      props: {
+        open: true,
+        payload: {
+          kind: 'MUSIC',
+          title: '星夜巡游',
+          url: 'https://nextdev.eqmemory.cn/music/42',
+          authorName: '溯光乐团',
+          summary: '一段温柔的钢琴与弦乐合奏。'
+        }
+      }
+    })
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="share-poster-theme-light"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="share-poster-close"]').exists()).toBe(false)
+    expect(renderMock).toHaveBeenCalledTimes(1)
+    expect(renderMock.mock.calls[0]?.[0]).toMatchObject({ theme: 'light' })
+    expect(wrapper.get('[data-testid="share-poster-image"]').attributes('src')).toContain('poster-light')
+
+    // 切换全站主题时邮票配色自动跟随重绘
+    colorMode.preference = 'dark'
+    await flushPromises()
+    expect(renderMock).toHaveBeenCalledTimes(2)
+    expect(renderMock.mock.calls[1]?.[0]).toMatchObject({ theme: 'dark' })
+    expect(wrapper.get('[data-testid="share-poster-image"]').attributes('src')).toContain('poster-dark')
+
+    await wrapper.get('[data-testid="share-poster-copy-link"]').trigger('click')
+    await flushPromises()
+    expect(writeText).toHaveBeenCalledWith('星夜巡游 https://nextdev.eqmemory.cn/music/42')
+    expect(feedback.success).toHaveBeenCalled()
+
+    await wrapper.get('[data-testid="share-poster-dialog"]').trigger('click')
+    expect(wrapper.emitted('close')).toHaveLength(1)
+
+    wrapper.unmount()
+  })
+})

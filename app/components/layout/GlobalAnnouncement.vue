@@ -77,7 +77,7 @@ function dismiss() {
     v-if="showMaintenanceBanner"
     data-testid="maintenance-active-banner"
     role="status"
-    class="flex flex-wrap items-center justify-center gap-2 bg-[var(--md-custom-color-warning-container)] px-4 py-1.5 text-center text-xs font-semibold text-[var(--md-custom-color-on-warning-container)]"
+    class="flex flex-wrap items-center justify-center gap-2 bg-[var(--md-custom-color-warning-container)] px-4 py-1.5 text-center text-xs font-semibold leading-4 text-[var(--md-custom-color-on-warning-container)]"
   >
     <UIcon name="i-lucide-wrench" class="size-3.5 shrink-0" />
     <span>{{ t('maintenance.adminBanner') }}</span>
@@ -93,7 +93,7 @@ function dismiss() {
     data-testid="global-announcement"
     role="status"
     :data-level="level"
-    :class="['relative flex items-center justify-center px-10 py-2 text-center text-sm font-medium leading-snug', classes]"
+    :class="['relative flex items-center justify-center px-10 py-2 text-center text-sm font-medium leading-5', classes]"
   >
     <span class="min-w-0 break-words">{{ announcement.announcementText }}</span>
     <button

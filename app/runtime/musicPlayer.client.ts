@@ -10,7 +10,7 @@ import type { MusicLyricsSource } from '../types/music'
 import { safeImageUrl } from '../utils/safeUrl'
 
 /**
- * 全局音乐播放器运行时（严格客户端单例，参照 message-center.client.ts 的分层）。
+ * 全局音乐播放器运行时（严格客户端惰性单例，参照 messageCenter.client.ts 的分层）。
  *
  * HTMLAudioElement 与 Media Session 句柄都不进入任何可序列化状态；
  * 控制器 refs 是唯一状态源，迷你条 / 全屏播放 / 详情页播放器共用同一个实例。
@@ -233,8 +233,12 @@ export function createMusicPlayerRuntime(
   return { player, queue, meta, immersiveOpen, activeLyrics, hydratePrefs, ensureQueue, play, stop }
 }
 
-const musicPlayerRuntime = createMusicPlayerRuntime(createNativeAudioAdapter, { deferPrefs: true })
+let musicPlayerRuntime: MusicPlayerRuntime | null = null
 
 export function useMusicPlayerClientRuntime(): MusicPlayerRuntime {
+  if (typeof window === 'undefined') {
+    return createMusicPlayerRuntime(() => null, { deferPrefs: true })
+  }
+  musicPlayerRuntime ??= createMusicPlayerRuntime(createNativeAudioAdapter, { deferPrefs: true })
   return musicPlayerRuntime
 }

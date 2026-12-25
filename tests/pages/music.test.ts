@@ -32,14 +32,12 @@ vi.mock('../../app/composables/content/useContentFeed', () => ({
 vi.mock('../../app/features/content/api/taxonomy', () => ({ fetchContentTaxonomy: taxonomyMock }))
 
 function catalog(): ContentTaxonomyCatalog {
-  return { dimensions: [{
-    id: '2', articleType: 'MUSIC', key: 'style', nameZh: '风格', nameEn: 'Style',
-    description: null, selectionMode: 'MULTI', active: true, position: 0,
+  return {
     terms: [
-      { id: '20', dimensionId: '2', key: 'ost', nameZh: '原声配乐', nameEn: 'OST', description: null, parentId: null, active: true, position: 0 },
-      { id: '22', dimensionId: '2', key: 'electronic', nameZh: '电子乐', nameEn: 'Electronic', description: null, parentId: null, active: true, position: 1 }
+      { id: '20', articleType: 'MUSIC', key: 'ost', nameZh: '原声配乐', nameEn: 'OST', description: null, parentId: null, active: true, position: 0 },
+      { id: '22', articleType: 'MUSIC', key: 'electronic', nameZh: '电子乐', nameEn: 'Electronic', description: null, parentId: null, active: true, position: 1 }
     ]
-  }] }
+  }
 }
 const global = { stubs: { UIcon: { props: ['name'], template: '<span :name="name" />' }, NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } } }
 function content(id: number): ContentFeedItem {

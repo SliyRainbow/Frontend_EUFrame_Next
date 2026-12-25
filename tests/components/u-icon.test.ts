@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { mount } from '@vue/test-utils'
 
-const { default: UIcon } = await import('../../app/components/UIcon.vue')
+const { default: UIcon } = await import('../../app/components/ui/UIcon.vue')
 const { resolveLocalIconName } = await import('../../app/utils/iconRegistry')
 
 const creatorIcons = [
@@ -51,7 +51,7 @@ describe('UIcon local collections', () => {
     }))
 
     for (const wrapper of wrappers) {
-      await wrapper.vm.$nextTick()
+      // 同步首次渲染（等同 SSR 输出）即包含完整矢量路径，无需等待 onMounted / nextTick
       const svg = wrapper.get('svg')
       expect(svg.attributes('viewBox')).toMatch(/^0 0 \d+ \d+$/)
       expect(svg.element.children.length).toBeGreaterThan(0)

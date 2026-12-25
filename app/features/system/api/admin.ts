@@ -17,6 +17,7 @@ export interface AdminSysConfig {
   configName?: string | null
   configValue?: Record<string, unknown> | null
   description?: string | null
+  configuredSecrets?: string[] | null
 }
 
 /**

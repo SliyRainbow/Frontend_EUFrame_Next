@@ -19,7 +19,7 @@ import ContentPassOrderCard from '../../../components/commerce/ContentPassOrderC
 import OrderDetailDialog from '../../../components/commerce/OrderDetailDialog.vue'
 import OrderLineThumbnail from '../../../components/commerce/OrderLineThumbnail.vue'
 import OrderPrice from '../../../components/commerce/OrderPrice.vue'
-import { fetchAccountOrders, type AccountOrder } from '../../../features/account/api/orders'
+import { fetchAccountOrders, type AccountOrder } from '../../../features/commerce/api/accountOrders'
 import EmptyState from '../../../components/ui/EmptyState.vue'
 import PaginationBar from '../../../components/shared/PaginationBar.vue'
 import ModalDialog from '../../../components/ui/ModalDialog.vue'

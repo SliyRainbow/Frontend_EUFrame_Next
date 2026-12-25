@@ -1,17 +1,24 @@
 import { ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
-import { resetNuxtImportMocks } from '#imports'
+import { resetNuxtImportMocks, setMockRoute } from '#imports'
 import AdminContentTaxonomy from '../../../app/components/admin/content/AdminContentTaxonomy.vue'
-import type { ContentTaxonomyDimension } from '../../../app/features/content/api/taxonomy'
+import AdminDocumentCategories from '../../../app/components/admin/documentation/AdminDocumentCategories.vue'
+import type { ContentTaxonomyTerm } from '../../../app/features/content/api/taxonomy'
 
 const taxonomyApi = vi.hoisted(() => ({
   fetchAdminTaxonomy: vi.fn(),
-  createAdminTaxonomyDimension: vi.fn(),
-  updateAdminTaxonomyDimension: vi.fn(),
   createAdminTaxonomyTerm: vi.fn(),
-  updateAdminTaxonomyTerm: vi.fn()
+  updateAdminTaxonomyTerm: vi.fn(),
+  deleteAdminTaxonomyTerm: vi.fn()
 }))
 vi.mock('../../../app/features/content/api/taxonomyAdmin', () => taxonomyApi)
+
+const docApi = vi.hoisted(() => ({
+  fetchDocumentCategories: vi.fn(),
+  saveDocumentCategory: vi.fn(),
+  deleteDocumentCategory: vi.fn()
+}))
+vi.mock('../../../app/features/content/api/documentation', () => docApi)
 
 const feedback = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }))
 vi.mock('../../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
@@ -23,117 +30,137 @@ vi.mock('../../../app/composables/auth/useAuthSession', () => ({
 const global = {
   stubs: {
     UIcon: { props: ['name'], template: '<span :data-icon="name" />' },
+    NuxtLink: { props: ['to'], template: '<a :href="typeof to === \'string\' ? to : to.path"><slot /></a>' },
     Teleport: true
   }
 }
 
-const sampleDimensions: ContentTaxonomyDimension[] = [
+const sampleTerms: ContentTaxonomyTerm[] = [
   {
-    id: '10',
+    id: '103',
     articleType: 'VIDEO',
-    key: 'format',
-    nameZh: '视频形式',
-    nameEn: 'Video Format',
-    description: '按视频制作工艺与表现形式划分',
-    selectionMode: 'MULTI',
+    key: 'animatic',
+    nameZh: '手书分镜',
+    nameEn: 'Animatic',
+    description: null,
+    parentId: '101',
     active: true,
-    position: 10,
-    terms: [
-      {
-        id: '103',
-        dimensionId: '10',
-        key: 'animatic',
-        nameZh: '手书分镜',
-        nameEn: 'Animatic',
-        description: null,
-        parentId: '101',
-        active: true,
-        position: 20
-      },
-      {
-        id: '101',
-        dimensionId: '10',
-        key: 'animation',
-        nameZh: '同人动画',
-        nameEn: 'Animation',
-        description: '完整帧动画与短片',
-        parentId: null,
-        active: true,
-        position: 10
-      },
-      {
-        id: '102',
-        dimensionId: '10',
-        key: 'pmv',
-        nameZh: '音乐剪辑',
-        nameEn: 'PMV',
-        description: null,
-        parentId: null,
-        active: false,
-        position: 30
-      }
-    ]
+    position: 20
+  },
+  {
+    id: '101',
+    articleType: 'VIDEO',
+    key: 'animation',
+    nameZh: '同人动画',
+    nameEn: 'Animation',
+    description: '完整帧动画与短片',
+    parentId: null,
+    active: true,
+    position: 10
+  },
+  {
+    id: '102',
+    articleType: 'VIDEO',
+    key: 'pmv',
+    nameZh: '音乐剪辑',
+    nameEn: 'PMV',
+    description: null,
+    parentId: null,
+    active: false,
+    position: 30
   }
 ]
 
-describe('AdminContentTaxonomy', () => {
+describe('Unified Work Categories Collapsible Tree-Table and Document Categories pages', () => {
   beforeEach(() => {
     resetNuxtImportMocks()
+    setMockRoute({ path: '/admin/content/taxonomy', query: {} })
     Object.values(taxonomyApi).forEach(fn => fn.mockReset())
+    Object.values(docApi).forEach(fn => fn.mockReset())
     Object.values(feedback).forEach(fn => fn.mockReset())
   })
 
-  it('renders unified dimension cards and flattens child terms immediately beneath their parent', async () => {
-    taxonomyApi.fetchAdminTaxonomy.mockResolvedValueOnce({ dimensions: sampleDimensions })
-    const wrapper = mount(AdminContentTaxonomy, { global })
-    await flushPromises()
-
-    expect(wrapper.get('[data-testid="admin-taxonomy"]').text()).toContain('1 个维度 · 3 个子分类')
-    const card = wrapper.get('[data-testid="admin-taxonomy-dimension"]')
-    expect(card.text()).toContain('视频形式')
-    expect(card.text()).toContain('Video Format')
-    expect(card.text()).toContain('format')
-
-    const rows = card.get('[data-testid="admin-taxonomy-terms-10"]').findAll('tbody tr')
-    expect(rows).toHaveLength(3)
-    expect(rows[0]!.text()).toContain('同人动画')
-    expect(rows[1]!.text()).toContain('└─')
-    expect(rows[1]!.text()).toContain('手书分镜')
-    expect(rows[1]!.text()).toContain('同人动画')
-    expect(rows[2]!.text()).toContain('音乐剪辑')
-  })
-
-  it('creates a new dimension in the active domain from the page header action', async () => {
-    taxonomyApi.fetchAdminTaxonomy
-      .mockResolvedValueOnce({ dimensions: [] })
-      .mockResolvedValueOnce({ dimensions: sampleDimensions })
-    taxonomyApi.createAdminTaxonomyDimension.mockResolvedValueOnce(undefined)
+  it('renders Work Categories as an integrated collapsible tree-table under the five main partitions with inline child creation and leaf deletion', async () => {
+    taxonomyApi.fetchAdminTaxonomy.mockResolvedValue({ terms: sampleTerms })
+    taxonomyApi.createAdminTaxonomyTerm.mockResolvedValueOnce(undefined)
+    taxonomyApi.deleteAdminTaxonomyTerm.mockResolvedValueOnce(undefined)
 
     const wrapper = mount(AdminContentTaxonomy, { global })
     await flushPromises()
-    expect(wrapper.find('[data-testid="admin-taxonomy-empty"]').exists()).toBe(true)
 
-    await wrapper.get('[data-testid="admin-taxonomy-dimension-create"]').trigger('click')
-    const keyField = wrapper.get('[data-testid="admin-taxonomy-dimension-key"]')
-    ;(keyField.element as HTMLInputElement).value = 'format'
-    await keyField.trigger('input')
+    expect(wrapper.get('[data-testid="admin-taxonomy-toolbar-tab-ALL"]').text()).toContain('3')
+    expect(wrapper.find('[data-testid="admin-taxonomy-toolbar-search"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="admin-taxonomy-partition-VIDEO"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="admin-taxonomy-partition-GAME"]').exists()).toBe(true)
 
-    const zhField = wrapper.get('[data-testid="admin-taxonomy-dimension-name-zh"]')
-    ;(zhField.element as HTMLInputElement).value = '视频形式'
-    await zhField.trigger('input')
+    const tableText = wrapper.get('[data-testid="admin-taxonomy-terms-table"]').text()
+    expect(tableText).toContain('同人动画')
+    expect(tableText).toContain('手书分镜')
+    expect(tableText).toContain('音乐剪辑')
 
-    const enField = wrapper.get('[data-testid="admin-taxonomy-dimension-name-en"]')
-    ;(enField.element as HTMLInputElement).value = 'Video Format'
-    await enField.trigger('input')
+    // 折叠主分区后隐藏其下子分类，再次点击展开恢复
+    await wrapper.get('[data-testid="admin-taxonomy-toggle-partition-VIDEO"]').trigger('click')
+    expect(wrapper.find('[data-testid="admin-taxonomy-term-row-101"]').exists()).toBe(false)
+    await wrapper.get('[data-testid="admin-taxonomy-toggle-partition-VIDEO"]').trigger('click')
+    expect(wrapper.find('[data-testid="admin-taxonomy-term-row-101"]').exists()).toBe(true)
 
-    await wrapper.get('[data-testid="admin-taxonomy-dimension-save"]').trigger('click')
+    // 从主分区行内直接新增一级子分类并可视化选择图标
+    await wrapper.get('[data-testid="admin-taxonomy-add-under-partition-VIDEO"]').trigger('click')
+    await wrapper.get('[data-testid="admin-taxonomy-term-key"]').setValue('sfm')
+    await wrapper.get('[data-testid="admin-taxonomy-term-name-zh"]').setValue('3D 动画')
+    await wrapper.get('[data-testid="admin-taxonomy-term-name-en"]').setValue('3D Animation')
+    await wrapper.get('[data-testid="admin-taxonomy-term-icon-trigger"]').trigger('click')
+    await wrapper.get('[data-testid="admin-taxonomy-term-icon-option-i-lucide-film"]').trigger('click')
+    await wrapper.get('[data-testid="admin-taxonomy-term-save"]').trigger('click')
     await flushPromises()
 
-    expect(taxonomyApi.createAdminTaxonomyDimension).toHaveBeenCalledWith(
+    expect(taxonomyApi.createAdminTaxonomyTerm).toHaveBeenCalledWith(
       'VIDEO',
-      expect.objectContaining({ key: 'format', nameZh: '视频形式', nameEn: 'Video Format' }),
+      expect.objectContaining({
+        key: 'sfm',
+        nameZh: '3D 动画',
+        nameEn: '3D Animation',
+        icon: 'i-lucide-film',
+        parentId: null
+      }),
       expect.any(Object)
     )
-    expect(feedback.success).toHaveBeenCalledWith('分类维度已创建')
+    expect(feedback.success).toHaveBeenCalledWith('分类已创建')
+
+    // 含有子分类的父节点（101）禁用删除，叶子节点（102）可删除
+    expect(wrapper.get('[data-testid="admin-taxonomy-delete-101"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[data-testid="admin-taxonomy-delete-102"]').attributes('disabled')).toBeUndefined()
+    wrapper.unmount()
+  })
+
+  it('renders Document Categories as a dedicated single-table page with create flow', async () => {
+    setMockRoute({ path: '/admin/content/document-categories', query: {} })
+    docApi.fetchDocumentCategories.mockResolvedValue([
+      { id: '1', slug: 'start', title: '开始使用', description: '入门说明', position: 10, version: 0 }
+    ])
+    docApi.saveDocumentCategory.mockResolvedValueOnce({
+      id: '2', slug: 'resources', title: '资源管理', description: '', position: 20, version: 0
+    })
+
+    const wrapper = mount(AdminDocumentCategories, { global })
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="admin-document-categories-table"]').text()).toContain('开始使用')
+    expect(wrapper.find('[data-testid="admin-document-categories-search"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="document-categories-goto-docs"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="document-category-new"]').trigger('click')
+    await wrapper.get('[data-testid="document-category-title"]').setValue('资源管理')
+    await wrapper.get('[data-testid="document-category-slug"]').setValue('resources')
+    await wrapper.get('[data-testid="document-category-save"]').trigger('click')
+    await flushPromises()
+
+    expect(docApi.saveDocumentCategory).toHaveBeenCalledWith(
+      null,
+      expect.objectContaining({ title: '资源管理', slug: 'resources' }),
+      expect.any(Object)
+    )
+    expect(feedback.success).toHaveBeenCalledWith('分类已保存')
+    wrapper.unmount()
   })
 })

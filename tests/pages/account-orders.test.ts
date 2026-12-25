@@ -32,7 +32,7 @@ const orderApi = vi.hoisted(() => ({
   cancelOrder: vi.fn()
 }))
 // 只替换发请求的函数；isOrderAlreadyPaidError 这类判定用真的，页面认错误的口径才算被测到
-vi.mock('../../app/features/account/api/orders', () => ({
+vi.mock('../../app/features/commerce/api/accountOrders', () => ({
   fetchAccountOrders: async (...args: unknown[]) => {
     const page = await orderApi.fetchOrders(...args)
     return { ...page, content: page.content.map((order: Order) => ({ id: `SHOP:${order.id}`, kind: 'SHOP', order })) }

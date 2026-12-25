@@ -11,12 +11,21 @@ const types = [
   { type: 'LITERATURE', category: 'short-stories', path: 'literature', heading: '探索文学', card: 'literature-book-card' },
   { type: 'GALLERY', category: 'comics', path: 'gallery', heading: '探索图集', card: 'gallery-card' }
 ] as const
-const catalog = { dimensions: types.map((kind, index) => ({
-  id: String(index + 1), articleType: kind.type, key: 'genre', nameZh: '分类', nameEn: 'Category',
-  active: true, selectionMode: 'MULTI', position: 0, description: null,
-  terms: [kind.category, 'second'].map((key, position) => ({ id: String(index * 10 + position + 1), dimensionId: String(index + 1), key,
-    nameZh: position ? '第二分类' : '第一分类', nameEn: key, active: true, position, description: null, parentId: null }))
-})) }
+const catalog = {
+  terms: types.flatMap((kind, index) =>
+    [kind.category, 'second'].map((key, position) => ({
+      id: String(index * 10 + position + 1),
+      articleType: kind.type,
+      key,
+      nameZh: position ? '第二分类' : '第一分类',
+      nameEn: key,
+      active: true,
+      position,
+      description: null,
+      parentId: null
+    }))
+  )
+}
 const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data }) })
 
 async function mockFeeds(page: Page, personalized = false, tags = ['冒险', '友情', '同人']) {

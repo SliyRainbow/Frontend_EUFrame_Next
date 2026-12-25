@@ -2,7 +2,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { gsap } from 'gsap'
 import { useI18n } from '#imports'
-import UIcon from '../UIcon.vue'
+import UIcon from '../ui/UIcon.vue'
 import { useReducedMotion } from '../../composables/ui/useReducedMotion'
 import { formatMoneyAmount } from '../../utils/amount'
 import { priceOptionsLabel } from '../../features/commerce/presentation/order'

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from '#imports'
-import UIcon from '../UIcon.vue'
+import UIcon from './UIcon.vue'
 import StatePanel from './StatePanel.vue'
 
 const props = withDefaults(defineProps<{

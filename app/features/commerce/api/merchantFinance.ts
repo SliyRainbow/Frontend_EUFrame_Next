@@ -19,13 +19,13 @@ import type {
 } from '../model/settlement'
 
 /**
- * 店主的钱：结算概况与结算记录、收款账户、提现。
+ * 商户资金与结算接口客户端：封装结算汇总、结算流水、收款账户绑定与提现生命周期请求。
  *
- * <p>与订单、售后接口一样不接受 merchantId——哪家店由登录者的商户身份决定。店铺被平台暂停或关闭也照常能看、
- * 能提现：结算到手的钱是店铺挣的，后端不按店铺状态拦。</p>
+ * <p>商户身份由后端根据当前认证主体解析，请求参数不携带 {@code merchantId}；
+ * 处于暂停或关闭状态的店铺仍允许查询历史结算并提取已结算资金。</p>
  *
- * <p>id 与金额的归一化交给 settlement-mapping（与平台侧共用一份）；能不能申请、能不能撤回看
- * model/settlement.ts 的判定函数，后端仍是最终裁判（不满足时回 409/400）。</p>
+ * <p>主键与十进制金额统一通过 {@code settlementMapping} 归一化为字符串，前端仅执行表单前置校验，
+ * 状态冲突与额度校验由后端返回标准 {@code 400}/{@code 409} 问题详情。</p>
  */
 export interface MerchantFinanceRequestOptions {
   apiBase?: string
@@ -83,7 +83,7 @@ export async function fetchSettlements(
   return mapPage(page, mapSettlement)
 }
 
-/** 本店的收款账户（打码后的样子）；还没设时后端给 `data: null`——「还没设」是正常状态，不是错误。 */
+/** 查询当前商户已绑定的脱敏收款账户；尚未配置收款账户时返回 {@code null}。 */
 export async function fetchPayoutAccount(
   options: MerchantFinanceRequestOptions = {}
 ): Promise<PayoutAccount | null> {
@@ -97,9 +97,10 @@ export async function fetchPayoutAccount(
 }
 
 /**
- * 整份替换收款账户，回来的是打码后的样子（完整账号写进去就不再回给前端）。
- * 支付宝没有开户行：表单里留着的开户行不送上去，免得后端存一份用不上的值。
- * 已经申请的提现不受影响——它们存的是申请那一刻的账户。
+ * 全量保存商户收款账户并返回脱敏视图，调用时需携带当前账号登录密码完成敏感操作重认证。
+ *
+ * <p>当收款方式为支付宝时自动将 {@code bankName} 置为 {@code null}；
+ * 历史已提交的提现单保留申请时刻的收款快照，不受后续变更影响。</p>
  */
 export async function savePayoutAccount(
   input: PayoutAccountInput,
@@ -114,7 +115,8 @@ export async function savePayoutAccount(
         method: input.method,
         holderName: input.holderName,
         accountNo: input.accountNo,
-        bankName: input.method === 'BANK_CARD' ? input.bankName : null
+        bankName: input.method === 'BANK_CARD' ? input.bankName : null,
+        currentPassword: input.currentPassword
       },
       signal: options.signal
     })),
@@ -191,11 +193,9 @@ export async function cancelWithdrawal(
 }
 
 /**
- * 申请或撤回时，页面上的数已经过时了：已有一笔在处理、可提现不够、还没设收款账户、平台已经开始打款
- * （都是 409），或者单笔下限刚被平台调高（400 below_minimum，页面按旧下限放行了）。
- * 调用方据此重拉概况与记录，按钮跟着变；后端的说法照常由全局错误钩子提示。
+ * 判断商户提现申请或撤回返回的错误是否代表前端资金/政策快照已过期（409 状态冲突或 400 最低限额调整）。
  */
-export function isWithdrawalStale(error: unknown): boolean {
+export function isMerchantWithdrawalStale(error: unknown): boolean {
   return error instanceof ApiError
     && (error.status === 409 || error.code === 'commerce.withdrawal.below_minimum')
 }

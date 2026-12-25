@@ -86,4 +86,21 @@ describe('MusicTrackEditor', () => {
     tracks = lastTracks(wrapper)
     expect(tracks[0]!.lyrics).toEqual([])
   })
+
+  it('removes only the selected language from a multi-language track', async () => {
+    let tracks: MusicTrackDraft[] = [{
+      ...createMusicTrack(0),
+      title: 'Two languages',
+      audioAssetId: '501',
+      lyrics: [
+        { lyricsId: 'zh', languageTag: 'zh-CN', format: 'LRC', contentText: '', sourceAssetId: '601', offsetMs: 0, defaultLyrics: true },
+        { lyricsId: 'en', languageTag: 'en', format: 'PLAIN', contentText: 'English', sourceAssetId: '602', offsetMs: 0, defaultLyrics: false }
+      ]
+    }]
+    const wrapper = mountEditor(tracks)
+    const field = wrapper.findAllComponents(MediaAssetFieldStub).find(item => item.props('testId') === 'music-lyrics-asset-0')!
+    field.vm.$emit('update:modelValue', '')
+    tracks = lastTracks(wrapper)
+    expect(tracks[0]!.lyrics).toEqual([expect.objectContaining({ lyricsId: 'en', defaultLyrics: true })])
+  })
 })

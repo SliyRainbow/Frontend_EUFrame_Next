@@ -1,28 +1,19 @@
-import { buildOptions, getDefaultFetcher, unwrap, type ApiRequestOptions } from '../../../services/http'
+import { buildOptions, getDefaultFetcher, requestNoContent, unwrap, type ApiRequestOptions } from '../../../services/http'
 import {
-  fetchContentTaxonomy,
+  mapTaxonomyCatalog,
+  mapTaxonomyTerm,
+  type ApiTaxonomyTerm,
   type ContentTaxonomyCatalog,
-  type ContentTaxonomyDimension,
   type ContentTaxonomyTerm,
-  type ContentType,
-  type TaxonomySelectionMode
+  type ContentType
 } from './taxonomy'
-
-export interface AdminTaxonomyDimensionPayload {
-  key: string
-  nameZh: string
-  nameEn: string
-  description?: string | null
-  selectionMode: TaxonomySelectionMode
-  active: boolean
-  position: number
-}
 
 export interface AdminTaxonomyTermPayload {
   key: string
   nameZh: string
   nameEn: string
   description?: string | null
+  icon?: string | null
   parentId?: string | null
   active: boolean
   position: number
@@ -36,43 +27,25 @@ export async function fetchAdminTaxonomy(
   type?: ContentType,
   options: ApiRequestOptions = {}
 ): Promise<ContentTaxonomyCatalog> {
-  return fetchContentTaxonomy({ ...apiOptions(options), type, activeOnly: false })
-}
-
-export async function createAdminTaxonomyDimension(
-  type: ContentType,
-  payload: AdminTaxonomyDimensionPayload,
-  options: ApiRequestOptions = {}
-): Promise<ContentTaxonomyDimension> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
-  return unwrap(() => fetcher<ContentTaxonomyDimension>(
-    `/api/v1/admin/content/taxonomy/dimensions?type=${encodeURIComponent(type)}`,
-    buildOptions({ ...apiOptions(options), method: 'POST', body: payload })
-  ), 'api.admin.createAdminTaxonomyDimension')
-}
-
-export async function updateAdminTaxonomyDimension(
-  id: string,
-  payload: AdminTaxonomyDimensionPayload,
-  options: ApiRequestOptions = {}
-): Promise<ContentTaxonomyDimension> {
-  const fetcher = options.fetcher ?? getDefaultFetcher()
-  return unwrap(() => fetcher<ContentTaxonomyDimension>(
-    `/api/v1/admin/content/taxonomy/dimensions/${encodeURIComponent(id)}`,
-    buildOptions({ ...apiOptions(options), method: 'PUT', body: payload })
-  ), 'api.admin.updateAdminTaxonomyDimension')
+  const result = await unwrap(() => fetcher<{ terms?: ApiTaxonomyTerm[] }>(
+    '/api/v1/admin/content/taxonomy',
+    buildOptions({ ...apiOptions(options), query: { type } })
+  ), 'api.admin.fetchAdminTaxonomy')
+  return mapTaxonomyCatalog(result)
 }
 
 export async function createAdminTaxonomyTerm(
-  dimensionId: string,
+  type: ContentType,
   payload: AdminTaxonomyTermPayload,
   options: ApiRequestOptions = {}
 ): Promise<ContentTaxonomyTerm> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
-  return unwrap(() => fetcher<ContentTaxonomyTerm>(
-    `/api/v1/admin/content/taxonomy/dimensions/${encodeURIComponent(dimensionId)}/terms`,
+  const created = await unwrap(() => fetcher<ApiTaxonomyTerm>(
+    `/api/v1/admin/content/taxonomy/terms?type=${encodeURIComponent(type)}`,
     buildOptions({ ...apiOptions(options), method: 'POST', body: payload })
   ), 'api.admin.createAdminTaxonomyTerm')
+  return mapTaxonomyTerm(created)
 }
 
 export async function updateAdminTaxonomyTerm(
@@ -81,8 +54,20 @@ export async function updateAdminTaxonomyTerm(
   options: ApiRequestOptions = {}
 ): Promise<ContentTaxonomyTerm> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
-  return unwrap(() => fetcher<ContentTaxonomyTerm>(
+  const updated = await unwrap(() => fetcher<ApiTaxonomyTerm>(
     `/api/v1/admin/content/taxonomy/terms/${encodeURIComponent(id)}`,
     buildOptions({ ...apiOptions(options), method: 'PUT', body: payload })
   ), 'api.admin.updateAdminTaxonomyTerm')
+  return mapTaxonomyTerm(updated)
+}
+
+export async function deleteAdminTaxonomyTerm(
+  id: string,
+  options: ApiRequestOptions = {}
+): Promise<void> {
+  await requestNoContent(
+    `/api/v1/admin/content/taxonomy/terms/${encodeURIComponent(id)}`,
+    { ...apiOptions(options), method: 'DELETE' },
+    'api.admin.deleteAdminTaxonomyTerm'
+  )
 }

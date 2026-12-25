@@ -8,10 +8,9 @@ import {
 import type { AfterSale, AfterSaleDetail, AfterSaleType } from '../model/afterSale'
 
 /**
- * 买家的售后接口：申请、撤回、申请平台介入、寄回退货，以及查看。
+ * 买家端售后申请、撤回、申请平台介入、退货物流登记与详情查询接口客户端。
  *
- * <p>售后单归谁只从登录身份取（看它的订单是谁买的）；别人的与不存在的在后端都是 404，前端不分辨。
- * 能不能申请、能申请哪一种由后端判（不满足时回 409/400），按钮该不该亮看 model/after-sale.ts。</p>
+ * 售后归属由服务端依据当前登录身份及订单买方校验；前端操作可用性预判见 `model/afterSale.ts`。
  */
 export interface AfterSaleRequestOptions {
   apiBase?: string

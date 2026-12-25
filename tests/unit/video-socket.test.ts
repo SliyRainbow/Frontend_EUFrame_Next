@@ -253,3 +253,17 @@ describe('createVideoSocketClient', () => {
     expect(client.isConnected()).toBe(false)
   })
 })
+
+describe('stompClient WebSocket base resolution', () => {
+  it('prefers explicit wsBase and trims trailing slashes', () => {
+    expect(stompTransport.resolveWsBase('https://next.eqmemory.cn///')).toBe('https://next.eqmemory.cn')
+    expect(stompTransport.resolveSockJsUrl('https://next.eqmemory.cn/')).toBe('https://next.eqmemory.cn/api/ws')
+  })
+
+  it('falls back to page origin on non-loopback sites and local backend port on loopback dev', () => {
+    expect(stompTransport.resolveWsBase(undefined, 'https://next.eqmemory.cn/video/42')).toBe('https://next.eqmemory.cn')
+    expect(stompTransport.resolveSockJsUrl('', 'https://nextdev.eqmemory.cn/messages')).toBe('https://nextdev.eqmemory.cn/api/ws')
+    expect(stompTransport.resolveWsBase(undefined, 'http://localhost:3000/video/42')).toBe('http://localhost:8080')
+    expect(stompTransport.resolveWsBase(undefined, 'http://127.0.0.1:3000/')).toBe('http://localhost:8080')
+  })
+})

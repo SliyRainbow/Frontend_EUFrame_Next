@@ -25,7 +25,7 @@
 
 公共原生控件样式和菜单过渡位于 `assets/css/ui-primitives.css`。调用方保留位置、显示条件和业务版式，避免重新定义同类按钮的颜色、尺寸、圆角或动画。危险操作使用 `ui-danger-action` / `ui-danger-action-outlined`，不在各弹窗重复覆盖 Material 令牌。
 
-JavaScript 动画和自动轮播使用 `composables/ui/useReducedMotion` 获取响应式偏好，并在卸载时清理定时器和动画。普通控件使用 CSS 反馈，避免全局指针监听对控件叠加缩放。显式 Vue 弹窗过渡时长位于 `utils/ui-motion`，与 CSS 时长令牌保持一致；页面导航继续由 `utils/route-transition` 管理交互和滚动状态。
+JavaScript 动画和自动轮播使用 `composables/ui/useReducedMotion` 获取响应式偏好，并在卸载时清理定时器和动画。普通控件使用 CSS 反馈，避免全局指针监听对控件叠加缩放。显式 Vue 弹窗过渡时长位于 `utils/uiMotion.ts`，与 CSS 时长令牌保持一致；页面导航继续由 `utils/routeTransition.ts` 管理交互和滚动状态。
 
 Hero 的作品入口按钮及对应骨架使用 `ui-carousel-action`；内容容器不足 40rem 时统一隐藏，封面或标题链接继续提供作品导航。鼠标悬停与键盘焦点可以暂停轮播，触摸留下的焦点不应持续阻止自动轮换；键盘操作时通过捕获阶段恢复焦点暂停。
 

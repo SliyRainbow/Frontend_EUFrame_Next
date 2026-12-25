@@ -5,7 +5,8 @@ import LoadErrorState from '../../components/ui/LoadErrorState.vue'
  */
 import { computed } from 'vue'
 import { useI18n } from '#imports'
-import PageHeader from '../../components/content/common/PageHeader.vue'
+import PageHeader from '../../components/ui/PageHeader.vue'
+import ForumBreadcrumb from '../../components/forum/ForumBreadcrumb.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import { useForumBoards } from '../../composables/forum/useForumBoards'
 import { useSeo } from '../../composables/ui/useSeo'
@@ -35,6 +36,7 @@ function accessBadges(board: ForumBoard): string[] {
 
 <template>
   <div data-testid="forum-board-directory">
+    <ForumBreadcrumb :current-label="t('forum.boards.directoryTitle')" class="pt-1" />
     <PageHeader
       icon="i-lucide-layout-list"
       :title="t('forum.boards.directoryTitle')"

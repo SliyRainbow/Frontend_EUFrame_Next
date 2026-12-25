@@ -1,4 +1,5 @@
 import type { DownloadPolicy } from './downloadSettings'
+import { createUuid } from '../../../utils/uuid'
 import {
   pushId,
   pushLength,
@@ -83,11 +84,10 @@ export interface GameValidationContext {
 }
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
-let keySequence = 0
 
-/** 已保存的项用自己的 id，新项取一个本页唯一的序号 */
+/** 已保存条目使用持久化标识，新条目生成请求间隔离的唯一标识。 */
 export function gameDraftKey(kind: 'release' | 'package' | 'link' | 'media', id?: string): string {
-  return id ? `${kind}:${id}` : `${kind}:new-${++keySequence}`
+  return id ? `${kind}:${id}` : `${kind}:new-${createUuid()}`
 }
 const EXTRACTION_CODE = /^\S{1,32}$/
 

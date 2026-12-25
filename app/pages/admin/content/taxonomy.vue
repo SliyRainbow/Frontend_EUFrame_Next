@@ -1,15 +1,16 @@
 <script setup lang="ts">
-import { definePageMeta } from '#imports'
+import { definePageMeta, useI18n } from '#imports'
 import AdminContentTaxonomy from '../../../components/admin/content/AdminContentTaxonomy.vue'
 import { useSeo } from '../../../composables/ui/useSeo'
-import { useI18n } from 'vue-i18n'
 
-definePageMeta({ layout: 'admin', middleware: ['admin'] })
+definePageMeta({ layout: 'admin', middleware: ['backoffice'] })
 
 const { t } = useI18n()
 useSeo({ title: () => t('admin.taxonomy.title'), robots: 'noindex,nofollow' })
 </script>
 
 <template>
-  <AdminContentTaxonomy />
+  <div data-testid="admin-taxonomy-page">
+    <AdminContentTaxonomy />
+  </div>
 </template>

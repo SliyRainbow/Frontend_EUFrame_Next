@@ -1,4 +1,4 @@
-import { computed, onScopeDispose, ref, watch, type Ref, type ShallowRef } from 'vue'
+import { computed, getCurrentScope, onScopeDispose, ref, watch, type Ref, type ShallowRef } from 'vue'
 import type { Editor } from '@tiptap/core'
 import type { Transaction } from '@tiptap/pm/state'
 import { useMediaUpload } from '../media/useMediaUpload'
@@ -50,7 +50,7 @@ export function useRichTextImageUpload(editor: Readonly<ShallowRef<Editor | unde
     previous?.off('transaction', mapPositions)
     current?.on('transaction', mapPositions)
   }, { immediate: true })
-  onScopeDispose(() => editor.value?.off('transaction', mapPositions))
+  if (getCurrentScope()) onScopeDispose(() => editor.value?.off('transaction', mapPositions))
 
   function add(files: File[], position: number): void {
     const rule = policy.rule('image')

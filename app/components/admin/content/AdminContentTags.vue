@@ -1,325 +1,360 @@
 <script setup lang="ts">
 /**
- * 管理端·标签治理：按用量看标签，把同义词并到规范标签上；顺带维护兴趣引导的选项。
- *
- * 同一个角色常有好几种写法（「暮光闪闪」「紫悦」「TS」……），各自互不相认：推荐画像被拆碎、
- * 按标签找作品会漏。合并做法同 Stack Overflow 的 tag synonyms：挂着同义词的作品当场改挂规范标签，
- * 以后谁再填同义词，写入时自动换成规范标签。取消同义词只停止替换，已改挂的作品不改回去。
- *
- * 兴趣引导的选项也是从标签里挑的，所以放在同一页：表格每一行都能加入 / 移出引导，上方一块调顺序。
+ * 作品管理 · 标签与同义词页面视图（`/admin/content/tags`，编辑与管理员共用）：
+ * 将全量标签服务端筛选分页（全部 / 含同义词 / 已归并 / 兴趣引导）与「待确认同义词」收拢在同一张 `admin-table-card` 面板中。
  */
-import { computed, onMounted, ref, watch } from 'vue'
-import { useI18n, useRuntimeConfig } from '#imports'
-import PageHeader from '../../content/common/PageHeader.vue'
-import SearchField from '../../ui/SearchField.vue'
+import { computed, ref } from 'vue'
+import { useI18n } from '#imports'
+import PageHeader from '../../ui/PageHeader.vue'
+import AdminListToolbar, { type AdminToolbarTab } from '../AdminListToolbar.vue'
+import StatusBadge from '../../ui/StatusBadge.vue'
 import DataTable, { type AdminTableColumn } from '../DataTable.vue'
+import LoadErrorState from '../../ui/LoadErrorState.vue'
 import PaginationBar from '../../shared/PaginationBar.vue'
-import AdminInterestOptionsEditor from './AdminInterestOptionsEditor.vue'
+import AdminTagAddAliasDialog from './AdminTagAddAliasDialog.vue'
 import AdminTagMergeDialog from './AdminTagMergeDialog.vue'
-import { useFeedback } from '../../../composables/ui/useFeedback'
-import { useAuthSession } from '../../../composables/auth/useAuthSession'
-import { useRequestScope } from '../../../composables/ui/useRequestScope'
-import { ApiError } from '../../../services/http'
-import {
-  aliasContentTag,
-  fetchAdminContentTags,
-  fetchContentTagAliases,
-  removeContentTagAlias
-} from '../../../features/content/api/tagAdmin'
-import {
-  fetchInterestOptions,
-  MAX_INTEREST_OPTIONS,
-  saveInterestOptions
-} from '../../../features/recommendation/api/interestOptionAdmin'
-import type { AdminContentTag, AdminContentTagPage, ContentTagRef } from '../../../features/content/model/tag'
+import { useAdminTagGovernance } from '../../../composables/admin/useAdminTagGovernance'
+import type { AdminContentTagFilter } from '../../../features/content/api/tagAdmin'
+import { tagPairKeyOf, type ContentTagAliasCandidate } from '../../../features/content/model/tag'
 
-const PAGE_SIZE = 20
+type TagTabKey = 'all' | 'candidates' | 'withAliases' | 'aliased' | 'onboarding'
 
-const { t } = useI18n()
-const feedback = useFeedback()
-const apiBase = useRuntimeConfig().public.apiBase as string | undefined
+const TAB_TO_SERVER_FILTER: Record<Exclude<TagTabKey, 'candidates'>, AdminContentTagFilter> = {
+  all: 'ALL',
+  withAliases: 'WITH_ALIASES',
+  aliased: 'ALIASED',
+  onboarding: 'ONBOARDING'
+}
 
-const keyword = ref('')
-const page = ref<AdminContentTagPage>({ items: [], page: 1, totalPages: 0, totalElements: 0 })
-const pending = ref(false)
-/** 正在处置的标签 id：只禁用那一行，不锁整张表 */
-const busyId = ref<string | null>(null)
-/** 展开看过同义词的规范标签 → 它的同义词 */
-const aliases = ref<Record<string, ContentTagRef[]>>({})
+const { t, te } = useI18n()
+const {
+  apiBase,
+  keyword,
+  page,
+  pending,
+  loadError,
+  busyId,
+  aliases,
+  optionsLoaded,
+  optionIds,
+  candidates,
+  busyPairKey,
+  merging,
+  mergePending,
+  addingAliasFor,
+  addAliasPending,
+  hasPendingWrite,
+  loadTags,
+  toggleOption,
+  toggleAliases,
+  confirmMerge,
+  confirmAddAlias,
+  approveCandidate,
+  dismissCandidate,
+  removeAlias,
+  search,
+  changeFilter
+} = useAdminTagGovernance()
 
-const options = ref<ContentTagRef[]>([])
-const savingOptions = ref(false)
-const optionIds = computed(() => new Set(options.value.map(option => option.id)))
+const activeTab = ref<TagTabKey>('all')
 
-const merging = ref<AdminContentTag | null>(null)
-const mergePending = ref(false)
-const optionsLoaded = ref(false)
-const { sessionKey } = useAuthSession()
-const reads = useRequestScope(() => JSON.stringify([sessionKey.value, keyword.value]))
-const optionReads = useRequestScope(sessionKey)
-const aliasReads = useRequestScope(sessionKey)
-const writes = useRequestScope(sessionKey)
-watch(sessionKey, () => {
-  page.value = { items: [], page: 1, totalPages: 0, totalElements: 0 }
-  keyword.value = ''; pending.value = false; busyId.value = null; aliases.value = {}
-  options.value = []; optionsLoaded.value = false; savingOptions.value = false; merging.value = null; mergePending.value = false
-}, { flush: 'sync' })
-
-const columns = computed<AdminTableColumn[]>(() => [
-  { key: 'name', label: t('admin.contentTags.columns.name') },
-  { key: 'usage', label: t('admin.contentTags.columns.usage'), width: '7rem', align: 'right' },
-  { key: 'status', label: t('admin.contentTags.columns.status'), width: '14rem' },
-  { key: 'actions', label: t('admin.contentTags.columns.actions'), width: '16rem', align: 'right' }
+const tabs = computed<AdminToolbarTab[]>(() => [
+  { key: 'all', label: t('admin.contentTags.filters.all') },
+  {
+    key: 'candidates',
+    label: t('admin.contentTags.candidates.title'),
+    badge: candidates.value.length > 0 ? candidates.value.length : undefined
+  },
+  { key: 'withAliases', label: t('admin.contentTags.filters.withAliases') },
+  { key: 'aliased', label: t('admin.contentTags.filters.aliased') },
+  { key: 'onboarding', label: t('admin.contentTags.filters.onboarding') }
 ])
 
-function handleError(error: unknown) {
-  // 页面已用 toast 展示，置 silent 阻止全局 http-errors 插件再弹一次
-  if (error instanceof ApiError) error.silent = true
-  feedback.error(error instanceof Error ? error : t('admin.common.operationFailed'))
+const isCandidatesTab = computed(() => activeTab.value === 'candidates')
+
+const filteredCandidates = computed<ContentTagAliasCandidate[]>(() => {
+  const kw = keyword.value.trim().toLowerCase()
+  if (!kw) return candidates.value
+  return candidates.value.filter(
+    item => item.alias.name.toLowerCase().includes(kw) || item.canonical.name.toLowerCase().includes(kw)
+  )
+})
+
+const tagColumns = computed<AdminTableColumn[]>(() => [
+  { key: 'name', label: t('admin.contentTags.columns.name') },
+  { key: 'usage', label: t('admin.contentTags.columns.usage'), width: '6.5rem', align: 'right' },
+  { key: 'status', label: t('admin.contentTags.columns.status'), width: '12.5rem' },
+  { key: 'actions', label: t('admin.contentTags.columns.actions'), width: '19.5rem', align: 'right' }
+])
+
+const candidateColumns = computed<AdminTableColumn[]>(() => [
+  { key: 'pair', label: t('admin.contentTags.candidates.columns.pair') },
+  { key: 'reason', label: t('admin.contentTags.candidates.columns.reason'), width: '15rem' },
+  { key: 'actions', label: t('admin.contentTags.columns.actions'), width: '16.5rem', align: 'right' }
+])
+
+function reasonLabel(code: string): string {
+  const key = `admin.contentTags.candidates.reasons.${code}`
+  return te(key) ? t(key) : t('admin.contentTags.candidates.reasons.NAME_SIMILARITY')
 }
 
-async function loadTags(target = page.value.page) {
-  const request = reads.begin(true)
-  aliasReads.invalidate()
-  busyId.value = null
-  pending.value = true
-  try {
-    const result = await fetchAdminContentTags({ keyword: keyword.value, page: target, size: PAGE_SIZE }, { apiBase, signal: request.signal })
-    if (!request.current()) return
-    page.value = result
-    aliases.value = {}
-  } catch (error) {
-    if (request.current()) handleError(error)
-  } finally {
-    if (request.current()) pending.value = false
-    request.finish()
-  }
-}
-
-async function loadOptions() {
-  if (savingOptions.value) return
-  const request = optionReads.begin(true)
-  optionsLoaded.value = false
-  try {
-    const result = await fetchInterestOptions({ apiBase, signal: request.signal })
-    if (!request.current()) return
-    options.value = result
-    optionsLoaded.value = true
-  } catch (error) {
-    if (request.current()) handleError(error)
-  } finally { request.finish() }
-}
-
-async function saveOptions(next: ContentTagRef[]) {
-  if (!optionsLoaded.value || savingOptions.value || mergePending.value) return
-  optionReads.invalidate()
-  const request = writes.begin()
-  const previous = options.value
-  savingOptions.value = true
-  options.value = next
-  try {
-    const result = await saveInterestOptions(next.map(option => option.id), { apiBase, signal: request.signal })
-    if (request.current()) options.value = result
-  } catch (error) {
-    if (!request.current()) return
-    options.value = previous
-    handleError(error)
-  } finally {
-    if (request.current()) savingOptions.value = false
-    request.finish()
-  }
-}
-
-function toggleOption(tag: AdminContentTag) {
-  if (optionIds.value.has(tag.id)) {
-    void saveOptions(options.value.filter(option => option.id !== tag.id))
-  } else if (options.value.length < MAX_INTEREST_OPTIONS) {
-    void saveOptions([...options.value, { id: tag.id, name: tag.name }])
-  } else {
-    feedback.error(t('admin.contentTags.options.full', { max: MAX_INTEREST_OPTIONS }))
-  }
-}
-
-async function toggleAliases(tag: AdminContentTag) {
-  if (busyId.value) return
-  if (aliases.value[tag.id]) {
-    const next = { ...aliases.value }
-    delete next[tag.id]
-    aliases.value = next
+function switchTab(next: string) {
+  if (
+    next !== 'all'
+    && next !== 'candidates'
+    && next !== 'withAliases'
+    && next !== 'aliased'
+    && next !== 'onboarding'
+  ) {
     return
   }
-  busyId.value = tag.id
-  const request = aliasReads.begin()
-  try {
-    const result = await fetchContentTagAliases(tag.id, { apiBase, signal: request.signal })
-    if (request.current()) aliases.value = { ...aliases.value, [tag.id]: result }
-  } catch (error) {
-    if (request.current()) handleError(error)
-  } finally {
-    if (request.current()) busyId.value = null
-    request.finish()
+  activeTab.value = next
+  if (next !== 'candidates') {
+    changeFilter(TAB_TO_SERVER_FILTER[next])
   }
 }
-
-async function confirmMerge(canonical: ContentTagRef) {
-  const source = merging.value
-  if (!source || mergePending.value || savingOptions.value) return
-  const request = writes.begin()
-  mergePending.value = true
-  try {
-    const result = await aliasContentTag(source.id, canonical.id, { apiBase, signal: request.signal })
-    if (!request.current()) return
-    if (merging.value === source) merging.value = null
-    feedback.success({
-      title: t('admin.contentTags.merge.done', {
-        alias: result.alias.name, canonical: result.canonical.name, count: result.movedArticles
-      })
-    })
-    // 被并掉的若是引导选项，服务端读的时候已换成规范标签：两份都重取
-    await Promise.all([loadTags(), loadOptions()])
-  } catch (error) {
-    if (request.current()) handleError(error)
-  } finally {
-    if (request.current()) mergePending.value = false
-    request.finish()
-  }
-}
-
-async function removeAlias(tag: AdminContentTag) {
-  if (busyId.value) return
-  const request = writes.begin()
-  busyId.value = tag.id
-  try {
-    await removeContentTagAlias(tag.id, { apiBase, signal: request.signal })
-    if (!request.current()) return
-    feedback.success({ title: t('admin.contentTags.aliasRemoved', { name: tag.name }) })
-    await loadTags()
-  } catch (error) {
-    if (request.current()) handleError(error)
-  } finally {
-    if (request.current()) busyId.value = null
-    request.finish()
-  }
-}
-
-function search(value: string) {
-  keyword.value = value
-  void loadTags(1)
-}
-
-onMounted(() => {
-  void loadTags(1)
-  void loadOptions()
-})
 </script>
 
+<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
-  <div data-testid="admin-content-tags-page" class="space-y-4">
+  <div data-testid="admin-content-tags-page" class="space-y-4 pb-8">
     <PageHeader
       icon="i-lucide-tag"
       :title="t('admin.contentTags.title')"
       :description="t('admin.contentTags.description')"
     />
 
-    <AdminInterestOptionsEditor v-if="optionsLoaded" :options="options" :saving="savingOptions || mergePending" @change="saveOptions" />
-    <md-text-button v-else data-testid="admin-interest-options-retry" @click="loadOptions">{{ t('admin.common.reload') }}</md-text-button>
-
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <SearchField
-        v-model="keyword"
-        test-id="admin-content-tags-search"
-        :placeholder="t('admin.contentTags.searchPlaceholder')"
-        :disabled="pending"
+    <div class="admin-table-card">
+      <AdminListToolbar
+        test-id="admin-content-tags"
+        :tabs="tabs"
+        :active-key="activeTab"
+        :tabs-label="t('admin.contentTags.title')"
+        :pending="pending"
+        searchable
+        :search-value="keyword"
+        :search-placeholder="t('admin.contentTags.searchPlaceholder')"
+        @update:active-key="switchTab"
+        @update:search-value="keyword = $event"
         @search="search"
       />
-      <div class="flex items-center gap-2 text-sm text-[var(--md-sys-color-on-surface-variant)]">
-        <span>{{ t('admin.contentTags.total', { count: page.totalElements }) }}</span>
-      </div>
+
+      <LoadErrorState
+        v-if="!isCandidatesTab && loadError && page.items.length === 0"
+        compact
+        :message="loadError"
+        :pending="pending"
+        @retry="loadTags(page.page)"
+      />
+
+      <DataTable
+        v-else-if="isCandidatesTab"
+        data-testid="admin-tag-synonym-candidates"
+        mobile-card
+        :columns="candidateColumns"
+        :rows="filteredCandidates"
+        :loading="pending && filteredCandidates.length === 0"
+        :empty-text="t('admin.contentTags.candidates.empty')"
+        :row-key="row => tagPairKeyOf(row.alias.id, row.canonical.id)"
+      >
+        <template #cell-pair="{ row }">
+          <div
+            :data-testid="`admin-tag-candidate-${row.alias.id}-${row.canonical.id}`"
+            class="flex flex-wrap items-center gap-2 py-0.5 text-sm"
+          >
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-[var(--md-sys-color-surface-container)] px-3 py-1 font-medium text-[var(--md-sys-color-on-surface)]">
+              <span>{{ row.alias.name }}</span>
+              <span class="font-mono text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
+                {{ row.alias.usageCount }}
+              </span>
+            </span>
+            <UIcon name="i-lucide-arrow-right" class="size-3.5 shrink-0 text-[var(--md-sys-color-outline)]" />
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-[var(--md-sys-color-secondary-container)] px-3 py-1 font-semibold text-[var(--md-sys-color-on-secondary-container)]">
+              <span>{{ row.canonical.name }}</span>
+              <span class="font-mono text-xs tabular-nums opacity-80">
+                {{ row.canonical.usageCount }}
+              </span>
+            </span>
+          </div>
+        </template>
+
+        <template #cell-reason="{ row }">
+          <span class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+            {{ reasonLabel(row.reasonCode) }}<template v-if="row.sharedArticles > 0">
+              · {{ t('admin.contentTags.candidates.sharedWorks', { count: row.sharedArticles }) }}
+            </template>
+          </span>
+        </template>
+
+        <template #cell-actions="{ row }">
+          <div class="tag-compact-actions">
+            <md-filled-tonal-button
+              class="tag-compact-tonal"
+              :data-testid="`admin-tag-candidate-approve-${row.alias.id}-${row.canonical.id}`"
+              :disabled="hasPendingWrite || busyPairKey === tagPairKeyOf(row.alias.id, row.canonical.id) || undefined"
+              @click="approveCandidate(row.alias.id, row.canonical.id)"
+            >
+              {{ t('admin.contentTags.candidates.approve') }}
+            </md-filled-tonal-button>
+            <md-text-button
+              :data-testid="`admin-tag-candidate-swap-${row.alias.id}-${row.canonical.id}`"
+              :disabled="hasPendingWrite || busyPairKey === tagPairKeyOf(row.alias.id, row.canonical.id) || undefined"
+              @click="approveCandidate(row.canonical.id, row.alias.id)"
+            >
+              {{ t('admin.contentTags.candidates.swapAndApprove') }}
+            </md-text-button>
+            <md-text-button
+              :data-testid="`admin-tag-candidate-dismiss-${row.alias.id}-${row.canonical.id}`"
+              :disabled="hasPendingWrite || busyPairKey === tagPairKeyOf(row.alias.id, row.canonical.id) || undefined"
+              @click="dismissCandidate(row.alias.id, row.canonical.id, row.alias.name, row.canonical.name)"
+            >
+              {{ t('admin.contentTags.candidates.dismiss') }}
+            </md-text-button>
+          </div>
+        </template>
+      </DataTable>
+
+      <DataTable
+        v-else
+        :columns="tagColumns"
+        :rows="page.items"
+        :loading="pending && page.items.length === 0"
+        :refreshing="pending && page.items.length > 0"
+        :empty-text="t('admin.contentTags.empty')"
+      >
+        <template #cell-name="{ row }">
+          <div class="min-w-0 py-0.5">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="truncate font-semibold text-[var(--md-sys-color-on-surface)]">
+                {{ row.name }}
+              </span>
+              <StatusBadge
+                v-if="optionIds.has(row.id)"
+                size="sm"
+                tone="info"
+                :label="t('admin.contentTags.inOnboarding')"
+              />
+            </div>
+            <p
+              v-if="aliases[row.id]"
+              class="m-0 mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]"
+            >
+              {{ aliases[row.id]!.map(alias => alias.name).join(t('admin.contentTags.aliasSeparator')) || t('admin.contentTags.noAliases') }}
+            </p>
+          </div>
+        </template>
+
+        <template #cell-usage="{ row }">
+          <span class="font-mono text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
+            {{ row.usageCount }}
+          </span>
+        </template>
+
+        <template #cell-status="{ row }">
+          <StatusBadge
+            v-if="row.canonical"
+            size="sm"
+            tone="neutral"
+            :label="t('admin.contentTags.aliasOf', { name: row.canonical.name })"
+          />
+          <md-text-button
+            v-else-if="row.aliasCount > 0"
+            class="tag-alias-trigger"
+            :data-testid="`admin-content-tag-aliases-${row.id}`"
+            :disabled="busyId === row.id || undefined"
+            @click="toggleAliases(row)"
+          >
+            {{ t('admin.contentTags.aliasCount', { count: row.aliasCount }) }}
+          </md-text-button>
+          <span v-else class="text-xs text-[var(--md-sys-color-outline)]">—</span>
+        </template>
+
+        <template #cell-actions="{ row }">
+          <div class="tag-compact-actions">
+            <template v-if="row.canonical">
+              <md-text-button
+                :data-testid="`admin-content-tag-unalias-${row.id}`"
+                :disabled="busyId === row.id || hasPendingWrite || undefined"
+                @click="removeAlias(row)"
+              >
+                {{ t('admin.contentTags.removeAlias') }}
+              </md-text-button>
+            </template>
+            <template v-else>
+              <md-text-button
+                :data-testid="`admin-content-tag-add-alias-${row.id}`"
+                :disabled="busyId === row.id || hasPendingWrite || undefined"
+                @click="addingAliasFor = row"
+              >
+                {{ t('admin.contentTags.addAlias') }}
+              </md-text-button>
+              <md-text-button
+                :data-testid="`admin-content-tag-option-${row.id}`"
+                :disabled="!optionsLoaded || hasPendingWrite || undefined"
+                @click="toggleOption(row)"
+              >
+                {{ optionIds.has(row.id) ? t('admin.contentTags.options.leave') : t('admin.contentTags.options.join') }}
+              </md-text-button>
+              <md-text-button
+                :data-testid="`admin-content-tag-merge-${row.id}`"
+                :disabled="busyId === row.id || hasPendingWrite || undefined"
+                @click="merging = row"
+              >
+                {{ t('admin.contentTags.mergeInto') }}
+              </md-text-button>
+            </template>
+          </div>
+        </template>
+      </DataTable>
+
+      <PaginationBar
+        v-if="!isCandidatesTab && page.totalPages > 1"
+        :current="page.page"
+        :total-pages="page.totalPages"
+        :total-elements="page.totalElements"
+        :disabled="pending"
+        @change="loadTags"
+      />
     </div>
-
-    <DataTable
-      :columns="columns"
-      :rows="page.items"
-      :loading="pending && page.items.length === 0"
-      :empty-text="t('admin.contentTags.empty')"
-    >
-      <template #cell-name="{ row }">
-        <div class="min-w-0">
-          <p class="truncate font-medium">{{ (row as AdminContentTag).name }}</p>
-          <p v-if="aliases[(row as AdminContentTag).id]" class="mt-0.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">
-            {{ aliases[(row as AdminContentTag).id]!.map(alias => alias.name).join(t('admin.contentTags.aliasSeparator')) || t('admin.contentTags.noAliases') }}
-          </p>
-        </div>
-      </template>
-      <template #cell-usage="{ row }">
-        <span class="tabular-nums">{{ (row as AdminContentTag).usageCount }}</span>
-      </template>
-      <template #cell-status="{ row }">
-        <span
-          v-if="(row as AdminContentTag).canonical"
-          class="inline-flex items-center gap-1 text-xs text-[var(--md-sys-color-on-surface-variant)]"
-        >
-          <UIcon name="i-lucide-corner-down-right" class="size-3.5" />
-          {{ t('admin.contentTags.aliasOf', { name: (row as AdminContentTag).canonical!.name }) }}
-        </span>
-        <md-text-button
-          v-else-if="(row as AdminContentTag).aliasCount > 0"
-          :data-testid="`admin-content-tag-aliases-${(row as AdminContentTag).id}`"
-          :disabled="busyId === (row as AdminContentTag).id || undefined"
-          @click="toggleAliases(row as AdminContentTag)"
-        >
-          {{ t('admin.contentTags.aliasCount', { count: (row as AdminContentTag).aliasCount }) }}
-        </md-text-button>
-        <span v-if="optionIds.has((row as AdminContentTag).id)" class="ml-2 inline-flex items-center gap-1 text-xs text-orange-600 dark:text-orange-300">
-          <UIcon name="i-lucide-sparkles" class="size-3.5" />
-          {{ t('admin.contentTags.inOnboarding') }}
-        </span>
-      </template>
-      <template #cell-actions="{ row }">
-        <div class="flex justify-end gap-1">
-          <template v-if="(row as AdminContentTag).canonical">
-            <md-text-button
-              :data-testid="`admin-content-tag-unalias-${(row as AdminContentTag).id}`"
-              :disabled="busyId === (row as AdminContentTag).id || undefined"
-              @click="removeAlias(row as AdminContentTag)"
-            >
-              {{ t('admin.contentTags.removeAlias') }}
-            </md-text-button>
-          </template>
-          <template v-else>
-            <md-text-button
-              :data-testid="`admin-content-tag-option-${(row as AdminContentTag).id}`"
-              :disabled="!optionsLoaded || savingOptions || mergePending || undefined"
-              @click="toggleOption(row as AdminContentTag)"
-            >
-              {{ optionIds.has((row as AdminContentTag).id) ? t('admin.contentTags.options.leave') : t('admin.contentTags.options.join') }}
-            </md-text-button>
-            <md-text-button
-              :data-testid="`admin-content-tag-merge-${(row as AdminContentTag).id}`"
-              :disabled="busyId === (row as AdminContentTag).id || undefined"
-              @click="merging = row as AdminContentTag"
-            >
-              {{ t('admin.contentTags.mergeInto') }}
-            </md-text-button>
-          </template>
-        </div>
-      </template>
-    </DataTable>
-
-    <PaginationBar
-      :current="page.page"
-      :total-pages="page.totalPages"
-      :total-elements="page.totalElements"
-      :disabled="pending"
-      @change="loadTags"
-    />
 
     <AdminTagMergeDialog
       :source="merging"
       :api-base="apiBase"
       :merging="mergePending"
-      @close="merging = null"
+      @close="!mergePending && (merging = null)"
       @confirm="confirmMerge"
+    />
+
+    <AdminTagAddAliasDialog
+      :target="addingAliasFor"
+      :submitting="addAliasPending"
+      @close="!addAliasPending && (addingAliasFor = null)"
+      @confirm="confirmAddAlias"
     />
   </div>
 </template>
+
+<style scoped>
+.tag-compact-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  white-space: nowrap;
+  --md-text-button-container-height: 32px;
+  --md-text-button-leading-space: 10px;
+  --md-text-button-trailing-space: 10px;
+}
+
+.tag-compact-tonal {
+  --md-filled-tonal-button-container-height: 32px;
+  --md-filled-tonal-button-leading-space: 12px;
+  --md-filled-tonal-button-trailing-space: 12px;
+}
+
+.tag-alias-trigger {
+  --md-text-button-container-height: 30px;
+  --md-text-button-leading-space: 10px;
+  --md-text-button-trailing-space: 10px;
+}
+</style>

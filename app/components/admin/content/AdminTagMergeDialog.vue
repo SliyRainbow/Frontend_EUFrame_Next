@@ -1,10 +1,6 @@
 <script setup lang="ts">
 /**
- * 把一个标签设为另一个标签的同义词：先搜出规范标签，再确认。
- *
- * 候选只列规范标签（本身是同义词的不能当目标，服务端也会拒绝），并排除要合并的这个。
- * 确认文案把后果讲清楚：挂着它的作品当场改挂，取消同义词也不会改回去。
- * 只负责选与确认，合并请求由调用方发出。
+ * 标签合并为同义词对话框：检索并选定目标规范标签，确认后由父容器执行存量作品标签迁移与同义词绑定。
  */
 import { computed, ref, watch } from 'vue'
 import { useI18n } from '#imports'
@@ -86,7 +82,7 @@ async function search(value: string) {
     icon="i-lucide-merge"
     :title="title"
     max-width="32rem"
-    @close="emit('close')"
+    @close="!merging && emit('close')"
   >
     <div v-if="source" class="ui-dialog-form">
       <p class="ui-dialog-lead">
@@ -126,7 +122,7 @@ async function search(value: string) {
       </p>
     </div>
     <template #actions>
-      <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">{{ t('common.cancel') }}</button>
+      <button type="button" :disabled="merging" class="ui-dialog-btn ui-dialog-btn--text" @click="!merging && emit('close')">{{ t('common.cancel') }}</button>
       <button
         type="button"
         data-testid="admin-tag-merge-confirm"

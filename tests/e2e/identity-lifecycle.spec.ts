@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 import { gotoWithLoginDialog } from '../fixtures/auth-dialog'
+import { readResponseText } from '../fixtures/live-action'
 import { loginLiveFixture } from '../fixtures/live-login'
 
 test.use({ locale: 'zh-CN' })
@@ -25,7 +26,7 @@ async function submit(page: Page, path: string, click: () => Promise<void>, stat
       && new URL(response.url()).pathname === path, { timeout: 15_000 }),
     click()
   ])
-  expect(response.status(), await response.text()).toBe(status)
+  expect(response.status(), await readResponseText(response)).toBe(status)
   return response
 }
 

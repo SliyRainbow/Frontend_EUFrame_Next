@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from '#imports'
 import StatePanel from './StatePanel.vue'
-import UIcon from '../UIcon.vue'
+import UIcon from './UIcon.vue'
 
 withDefaults(defineProps<{ message?: string; title?: string; icon?: string; compact?: boolean; plain?: boolean }>(), {
   message: undefined, title: undefined, icon: 'i-lucide-package-open', compact: false, plain: false

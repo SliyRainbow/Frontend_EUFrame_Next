@@ -55,7 +55,7 @@ export interface FeedRuntimeEntry {
    * 每次显式继续再放宽一个窗口。放在 runtime 而不是 registry：这是本次浏览的
    * 交互状态，不该随 SSR payload 下发，也不该跨会话恢复。
    */
-  autoLoadCeiling: number
+  autoLoadCeiling: Ref<number>
 }
 
 export interface FeedRuntimeRegistry {
@@ -144,7 +144,7 @@ export function getRuntime(runtimeRegistry: FeedRuntimeRegistry, key: string): F
       loadingMore: ref(false),
       refreshing: ref(false),
       controllers: new Set(),
-      autoLoadCeiling: AUTO_LOAD_MAX_ITEMS
+      autoLoadCeiling: ref(AUTO_LOAD_MAX_ITEMS)
     })
 }
 

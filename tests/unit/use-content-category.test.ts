@@ -10,22 +10,10 @@ vi.mock('../../app/features/content/api/taxonomy', () => ({ fetchContentTaxonomy
 
 function catalog(): ContentTaxonomyCatalog {
   return {
-    dimensions: [
-      {
-        id: '1', articleType: 'VIDEO', key: 'genre', nameZh: '题材', nameEn: 'Genre',
-        description: null, selectionMode: 'SINGLE', active: true, position: 0,
-        terms: [
-          { id: '10', dimensionId: '1', key: 'anim', nameZh: '动画', nameEn: 'Animation', description: '官方与同人动画', parentId: null, active: true, position: 0 },
-          { id: '11', dimensionId: '1', key: 'pmv', nameZh: '音乐剪辑', nameEn: 'PMV / AMV', description: null, parentId: null, active: true, position: 1 }
-        ]
-      },
-      {
-        id: '2', articleType: 'MUSIC', key: 'style', nameZh: '风格', nameEn: 'Style',
-        description: null, selectionMode: 'SINGLE', active: true, position: 0,
-        terms: [
-          { id: '20', dimensionId: '2', key: 'ost', nameZh: '原声', nameEn: 'OST', description: null, parentId: null, active: true, position: 0 }
-        ]
-      }
+    terms: [
+      { id: '10', articleType: 'VIDEO', key: 'anim', nameZh: '动画', nameEn: 'Animation', description: '官方与同人动画', parentId: null, active: true, position: 0 },
+      { id: '11', articleType: 'VIDEO', key: 'pmv', nameZh: '音乐剪辑', nameEn: 'PMV / AMV', description: null, parentId: null, active: true, position: 1 },
+      { id: '20', articleType: 'MUSIC', key: 'ost', nameZh: '原声', nameEn: 'OST', description: null, parentId: null, active: true, position: 0 }
     ]
   }
 }

@@ -21,10 +21,10 @@ const fetchMetrics = vi.mocked(fetchRecommendationMetrics)
 
 const ToolbarStub = defineComponent({
   name: 'AdminListToolbar',
-  props: ['tabs', 'activeKey', 'countLabel'],
-  emits: ['update:activeKey', 'refresh'],
+  props: ['tabs', 'activeKey'],
+  emits: ['update:activeKey'],
   setup(props, { emit, slots }) {
-    return () => h('div', { 'data-testid': 'toolbar', 'data-active': props.activeKey, 'data-count': props.countLabel }, [
+    return () => h('div', { 'data-testid': 'toolbar', 'data-active': props.activeKey }, [
       ...(props.tabs as Array<{ key: string, label: string }>).map(tab => h('button', {
         'data-tab': tab.key,
         onClick: () => emit('update:activeKey', tab.key)
@@ -80,7 +80,7 @@ describe('AdminRecommendationMetrics', () => {
     await flushPromises()
 
     expect(fetchMetrics).toHaveBeenCalledWith(14, expect.anything())
-    expect(wrapper.get('[data-testid="toolbar"]').attributes('data-count')).toBe('2026-09-13 ~ 2026-09-26')
+    expect(wrapper.get('[data-testid="admin-recommendation-period"]').text()).toBe('2026-09-13 ~ 2026-09-26')
     expect(wrapper.findAll('.stat').map(stat => stat.text())).toEqual(['400', '30', '7.5%'])
 
     const byReason = wrapper.get('[data-testid="admin-recommendation-metrics-by-reason"]')

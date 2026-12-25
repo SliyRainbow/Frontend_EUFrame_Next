@@ -7,7 +7,7 @@ import LoadErrorState from '../../components/ui/LoadErrorState.vue'
  */
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { definePageMeta, useI18n, useRuntimeConfig } from '#imports'
-import PageHeader from '../../components/content/common/PageHeader.vue'
+import PageHeader from '../../components/ui/PageHeader.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import MerchantPayoutAccountForm from '../../components/merchant/MerchantPayoutAccountForm.vue'
 import MerchantSettlementRecord from '../../components/merchant/MerchantSettlementRecord.vue'
@@ -28,7 +28,7 @@ import {
   fetchSettlementSummary,
   fetchWithdrawalPolicy,
   fetchWithdrawals,
-  isWithdrawalStale,
+  isMerchantWithdrawalStale,
   type MerchantFinancePage
 } from '../../features/commerce/api/merchantFinance'
 import {
@@ -258,7 +258,7 @@ async function confirmCancel() {
       return
     }
     // 平台刚开始打款（409 processing）或已经办结：页面过时了，重拉之后撤回按钮跟着收起
-    if (isWithdrawalStale(error)) {
+    if (isMerchantWithdrawalStale(error)) {
       cancelling.value = null
       void loadOverview()
       void withdrawals.load()
@@ -453,6 +453,7 @@ useSeo({ title: () => t(`${PAGE}.title`), robots: 'noindex,nofollow' })
 
         <EmptyState
           v-else-if="!withdrawals.items.value.length"
+          plain
           data-testid="merchant-finance-withdrawals-empty"
           icon="i-lucide-arrow-up-right"
           :message="t(`${PAGE}.withdrawals.empty`)"
@@ -488,6 +489,7 @@ useSeo({ title: () => t(`${PAGE}.title`), robots: 'noindex,nofollow' })
 
         <EmptyState
           v-else-if="!settlements.items.value.length"
+          plain
           data-testid="merchant-finance-settlements-empty"
           icon="i-lucide-landmark"
           :message="t(`${PAGE}.settlements.empty`)"

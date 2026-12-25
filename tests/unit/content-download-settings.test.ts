@@ -45,7 +45,7 @@ describe('resource download settings', () => {
   it('keeps ebook export permission independent from public chapter reading', () => {
     const article = { id: '1', cover: null, content: { kind: 'LITERATURE', chapters: [{}] },
       downloads: { resources: [], ebookPolicy: 'DISABLED', ebookAllowed: false } } as unknown as ContentArticleDetail
-    expect(buildDownloadManifest(article)[0]?.resources).toHaveLength(3)
+    expect(buildDownloadManifest(article)[0]?.resources).toHaveLength(2)
     expect(buildDownloadManifest(article)[0]?.resources.every(resource => resource.allowed === false)).toBe(true)
   })
 
@@ -79,5 +79,9 @@ describe('resource download settings', () => {
     draft.downloads = updateAssetDownloadPolicy(draft, 'img-2', 'DISABLED')
     expect(resolveAssetDownloadPolicy(draft.downloads, 'img-1')).toBe('PASS')
     expect(resolveAssetDownloadPolicy(draft.downloads, 'img-2')).toBe('DISABLED')
+
+    // 删除图集中的某张主图后，不应残留转化为底部额外附加下载附件
+    draft.gallery.images = [{ assetId: 'img-1', title: 'A', caption: '', altText: '' }]
+    expect(extraDownloadAttachments(draft)).toEqual([{ assetId: 'extra-pdf', policy: 'SIGNIN', filename: 'guide.pdf' }])
   })
 })

@@ -9,7 +9,8 @@ import LoadErrorState from '../../components/ui/LoadErrorState.vue'
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
-import PageHeader from '../../components/content/common/PageHeader.vue'
+import PageHeader from '../../components/ui/PageHeader.vue'
+import ForumBreadcrumb from '../../components/forum/ForumBreadcrumb.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import ForumTopicItem from '../../components/forum/ForumTopicItem.vue'
 import ForumTopicItemSkeleton from '../../components/forum/ForumTopicItemSkeleton.vue'
@@ -95,6 +96,7 @@ onMounted(() => {
 
 <template>
   <div data-testid="forum-moderation-queue">
+    <ForumBreadcrumb :current-label="t('forum.moderation.queue.title')" class="pt-1" />
     <PageHeader
       icon="i-lucide-clipboard-check"
       :title="t('forum.moderation.queue.title')"

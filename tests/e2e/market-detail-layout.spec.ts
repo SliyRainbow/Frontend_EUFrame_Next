@@ -31,7 +31,7 @@ async function openProduct(page: Page, detail = product(), options: { failImage?
   await page.emulateMedia({ reducedMotion: options.reducedMotion ?? 'reduce' })
   await page.route('**/api/v1/me/profile', route => route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
   await page.route('**/api/v1/system/settings', route => fulfill(route, {}))
-  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
+  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { terms: [] }))
   await page.route(`**/api/v1/commerce/storefront/products/${productId}`, async route => {
     await options.delayProduct
     if (options.failProduct?.()) return route.fulfill({ status: 503, contentType: 'application/problem+json', json: apiProblem(503, "api.unavailable") })

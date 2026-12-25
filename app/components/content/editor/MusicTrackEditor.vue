@@ -8,7 +8,7 @@
  */
 import { computed, reactive } from 'vue'
 import { useI18n } from '#imports'
-import UMdSelect from '../../UMdSelect.vue'
+import UMdSelect from '../../ui/UMdSelect.vue'
 import MediaAssetField from './MediaAssetField.vue'
 import {
   createMusicTrack,
@@ -158,16 +158,23 @@ function upsertPrimaryLyrics(index: number, patch: Partial<MusicLyricsDraft>) {
 function updateLyricsAsset(index: number, assetId: string) {
   const trimmed = assetId.trim()
   if (!trimmed) {
-    const track = props.tracks[index]
-    const current = track ? primaryLyrics(track) : null
-    if (current && current.contentText.trim()) {
-      upsertPrimaryLyrics(index, { sourceAssetId: '' })
-    } else {
-      updateTrack(index, { lyrics: [] })
-    }
+    removePrimaryLyrics(index)
     return
   }
   upsertPrimaryLyrics(index, { sourceAssetId: trimmed, contentText: '' })
+}
+
+/** Remove only the selected language. Other lyric languages and their credits remain intact. */
+function removePrimaryLyrics(index: number) {
+  const track = props.tracks[index]
+  const current = track ? primaryLyrics(track) : null
+  if (!track || !current) return
+  const lyrics = track.lyrics.filter(item => item !== current)
+  if (lyrics.length > 0 && !lyrics.some(item => item.defaultLyrics)) {
+    const [first, ...rest] = lyrics
+    lyrics.splice(0, lyrics.length, { ...first!, defaultLyrics: true }, ...rest)
+  }
+  updateTrack(index, { lyrics })
 }
 
 function onLyricsPicked(index: number, picked: { id: string; originalFilename: string }) {
@@ -194,7 +201,7 @@ function updateLyricsOffset(index: number, event: Event) {
 }
 
 function clearLegacyLyrics(index: number) {
-  updateTrack(index, { lyrics: [] })
+  removePrimaryLyrics(index)
 }
 
 function value(event: Event): string {

@@ -33,7 +33,7 @@ const { sessionKey, isAuthenticated } = useAuthSession()
 
 useSeo({ title: () => t('forum.manage.title'), robots: 'noindex,nofollow' })
 
-const STATUS_TABS: Array<ForumTopicStatus | ''> = ['', 'PUBLISHED', 'PENDING', 'DRAFT', 'REJECTED', 'HIDDEN']
+const STATUS_TABS: Array<ForumTopicStatus | ''> = ['', 'PUBLISHED', 'PENDING', 'DRAFT', 'REJECTED']
 
 const activeStatus = ref<ForumTopicStatus | ''>('')
 const accountIdentity = computed(() => JSON.stringify([sessionKey.value, isAuthenticated.value]))
@@ -423,6 +423,7 @@ onMounted(() => { void load() })
 
     <EmptyState
       v-else-if="empty"
+      plain
       data-testid="creator-topics-empty"
       icon="i-lucide-message-square-dashed"
       :message="t('forum.manage.empty')"

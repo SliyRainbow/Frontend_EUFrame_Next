@@ -1,4 +1,4 @@
-import { unwrap, type ApiData } from '../../../services/http'
+import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
 import { decodeTransportText } from '../../../utils/htmlEscape'
 import type { VideoDanmakuDTO } from '../model/videoDetail'
 
@@ -34,12 +34,7 @@ export interface VideoEpisodeDanmakuFetchOptions {
   limit?: number
   fromMs?: number
   toMs?: number
-  fetcher?: <T>(url: string, options?: {
-    baseURL?: string
-    signal?: AbortSignal
-    credentials?: 'include'
-    query?: Record<string, string | number | boolean | undefined>
-  }) => Promise<ApiData<T>>
+  fetcher?: Fetcher
 }
 
 export function mapApiVideoEpisodeDanmaku(item: ApiVideoEpisodeDanmaku): VideoDanmakuDTO {
@@ -79,21 +74,19 @@ export async function fetchVideoEpisodeDanmakuPage(
   episodeId: string,
   options: VideoEpisodeDanmakuFetchOptions = {}
 ): Promise<VideoEpisodeDanmakuPage> {
-  const fetcher = options.fetcher ?? (globalThis as { $fetch?: VideoEpisodeDanmakuFetchOptions['fetcher'] }).$fetch
-  if (!fetcher) throw new Error('Nuxt $fetch is not available')
+  const fetcher = options.fetcher ?? getDefaultFetcher()
   const payload = await unwrap(() => fetcher<ApiVideoEpisodeDanmakuPage>(
     `/api/v1/content/videos/episodes/${encodeURIComponent(episodeId)}/danmaku`,
-    {
-      ...(options.baseURL ? { baseURL: options.baseURL } : {}),
-      ...(options.signal ? { signal: options.signal } : {}),
+    buildOptions({
+      apiBase: options.baseURL,
+      signal: options.signal,
       query: {
         limit: Math.max(1, Math.min(options.limit ?? HISTORY_PAGE_SIZE, HISTORY_PAGE_SIZE)),
-        ...(options.fromMs !== undefined ? { fromMs: options.fromMs } : {}),
-        ...(options.toMs !== undefined ? { toMs: options.toMs } : {}),
-        ...(options.cursor ? { cursor: options.cursor } : {})
-      },
-      credentials: 'include'
-    }
+        fromMs: options.fromMs,
+        toMs: options.toMs,
+        cursor: options.cursor
+      }
+    })
   ), 'api.content.fetchVideoEpisodeDanmakuPage')
   const items = Array.isArray(payload?.items) ? payload.items : []
   return {

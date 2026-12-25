@@ -7,9 +7,20 @@
 import {
   MERCHANT_AFTER_SALE_BADGE_KEY,
   MERCHANT_PENDING_SHIPMENT_BADGE_KEY,
+  merchantCommandCatalog,
   merchantNavigationGroups,
-  navigationGroupsForMerchant
+  navigationGroupsForMerchant,
+  resolveMerchantBreadcrumbs
 } from '../../app/config/merchantNavigation'
+import zhCN from '../../app/i18n/locales/zh-CN'
+import enUS from '../../app/i18n/locales/en-US'
+
+function getMessage(source: Record<string, unknown>, path: string): unknown {
+  return path.split('.').reduce<unknown>((current, segment) => {
+    if (!current || typeof current !== 'object') return undefined
+    return (current as Record<string, unknown>)[segment]
+  }, source)
+}
 
 function flatRoutes(groups: ReturnType<typeof navigationGroupsForMerchant>) {
   return groups.flatMap(group => group.items.map(item => String(item.to)))
@@ -58,5 +69,60 @@ describe('navigationGroupsForMerchant', () => {
     expect(items[orders]?.badgeKey).toBe(MERCHANT_PENDING_SHIPMENT_BADGE_KEY)
     expect(items[orders + 1]?.to).toBe('/merchant/after-sales')
     expect(items[orders + 1]?.badgeKey).toBe(MERCHANT_AFTER_SALE_BADGE_KEY)
+  })
+})
+
+describe('resolveMerchantBreadcrumbs & merchantCommandCatalog', () => {
+  it('resolves hierarchical breadcrumbs for top-level and nested merchant routes', () => {
+    expect(resolveMerchantBreadcrumbs('/merchant')).toEqual([
+      { key: 'merchant-overview', labelKey: 'merchant.nav.groups.overview' },
+      { key: 'merchant-dashboard', labelKey: 'merchant.nav.items.dashboard' }
+    ])
+    expect(resolveMerchantBreadcrumbs('/merchant/after-sales?status=REQUESTED')).toEqual([
+      { key: 'merchant-operations', labelKey: 'merchant.nav.groups.operations' },
+      { key: 'merchant-after-sales', labelKey: 'merchant.nav.items.afterSales' }
+    ])
+    expect(resolveMerchantBreadcrumbs('/merchant/after-sales/42')).toEqual([
+      { key: 'merchant-operations', labelKey: 'merchant.nav.groups.operations' },
+      { key: 'merchant-after-sales', labelKey: 'merchant.nav.items.afterSales', to: '/merchant/after-sales' },
+      { key: 'merchant-after-sale-detail', labelKey: 'merchant.afterSales.detailTitle' }
+    ])
+    expect(resolveMerchantBreadcrumbs('/merchant/products/new')).toEqual([
+      { key: 'merchant-operations', labelKey: 'merchant.nav.groups.operations' },
+      { key: 'merchant-products', labelKey: 'merchant.nav.items.products', to: '/merchant/products' },
+      { key: 'merchant-product-create', labelKey: 'merchant.products.createTitle' }
+    ])
+    expect(resolveMerchantBreadcrumbs('/merchant/products/99/edit')).toEqual([
+      { key: 'merchant-operations', labelKey: 'merchant.nav.groups.operations' },
+      { key: 'merchant-products', labelKey: 'merchant.nav.items.products', to: '/merchant/products' },
+      { key: 'merchant-product-edit', labelKey: 'merchant.products.editTitle' }
+    ])
+    expect(resolveMerchantBreadcrumbs('/merchant/settings#return-address')).toEqual([
+      { key: 'merchant-shop', labelKey: 'merchant.nav.groups.shop' },
+      { key: 'merchant-settings', labelKey: 'merchant.nav.items.settings' }
+    ])
+  })
+
+  it('includes product creation in command catalog only when shop can trade and backs every key in both locales', () => {
+    const activeEntries = merchantCommandCatalog({ canCreateProducts: true })
+    const suspendedEntries = merchantCommandCatalog({ canCreateProducts: false })
+
+    expect(activeEntries.map(entry => entry.to)).toContain('/merchant/products/new')
+    expect(suspendedEntries.map(entry => entry.to)).not.toContain('/merchant/products/new')
+
+    for (const entry of activeEntries) {
+      for (const key of [entry.labelKey, entry.groupLabelKey, entry.descriptionKey]) {
+        expect(getMessage(zhCN, key)).toEqual(expect.any(String))
+        expect(getMessage(enUS, key)).toEqual(expect.any(String))
+      }
+      for (const field of entry.fields) {
+        expect(getMessage(zhCN, field.labelKey)).toEqual(expect.any(String))
+        expect(getMessage(enUS, field.labelKey)).toEqual(expect.any(String))
+        if (field.helpKey) {
+          expect(getMessage(zhCN, field.helpKey)).toEqual(expect.any(String))
+          expect(getMessage(enUS, field.helpKey)).toEqual(expect.any(String))
+        }
+      }
+    }
   })
 })

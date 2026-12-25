@@ -41,6 +41,7 @@ vi.mock('../../app/composables/system/useSiteSettings', () => ({ useSiteSettings
 vi.mock('../../app/features/user/api/profile', () => ({ fetchUserProfile: profileFetch }))
 vi.mock('../../app/features/user/api/follow', () => ({ setFollowing: setAuthorFollowing }))
 vi.mock('../../app/features/content/api/articleActions', () => ({
+  deleteArticleComment: vi.fn(async () => {}),
   fetchArticleCommentReplies: vi.fn(),
   fetchArticleCommentThread: vi.fn(),
   fetchArticleActionStatus: interactions.fetchStatus,
@@ -163,12 +164,13 @@ describe('MusicDetailPage', () => {
     expect(wrapper.find('[name="i-lucide-eye"]').exists()).toBe(true)
     expect(wrapper.find('[name="i-lucide-thumbs-up"]').exists()).toBe(true)
   })
-  it('maps video-only raw data to the audio placeholder without rendering video', async () => {
+  it('omits the top music player stage when no playable audio tracks exist and falls through to description', async () => {
     state.detail.value = { ...createEmptyMusicDetail('1'), title: 'No playable audio' }
     const { default: MusicDetailPage } = await import('../../app/pages/music/[id].vue')
     const wrapper = mount(MusicDetailPage, { global }); await flushPromises()
-    expect(wrapper.find('[data-testid="music-player-empty"]').exists()).toBe(true)
-    expect(wrapper.text()).toContain('没有可播放的音频来源')
+    expect(wrapper.find('[data-testid="music-player"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="music-player-empty"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="music-detail-description"]').exists()).toBe(true)
     expect(wrapper.find('video').exists()).toBe(false)
     expect(wrapper.find('[data-testid="music-video-player"]').exists()).toBe(false)
     expect(wrapper.html()).not.toContain('amber')

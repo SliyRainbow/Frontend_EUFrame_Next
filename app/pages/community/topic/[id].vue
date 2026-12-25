@@ -13,6 +13,7 @@ import ArticleActionRail from '../../../components/content/common/ArticleActionR
 import AuthorProfileCard from '../../../components/content/detail/AuthorProfileCard.vue'
 import CommentPanel from '../../../components/content/detail/CommentPanel.vue'
 import ForumRichText from '../../../components/forum/ForumRichText.vue'
+import ForumBreadcrumb from '../../../components/forum/ForumBreadcrumb.vue'
 import ForumSubjectLink from '../../../components/forum/ForumSubjectLink.vue'
 import ForumBoardCard from '../../../components/forum/ForumBoardCard.vue'
 import ForumBoardCardSkeleton from '../../../components/forum/ForumBoardCardSkeleton.vue'
@@ -31,11 +32,14 @@ import { useAuthDialog } from '../../../composables/auth/useAuthDialog'
 import { usePublicProfile } from '../../../composables/user/usePublicProfile'
 import { useFollow } from '../../../composables/user/useFollow'
 import { useFeedback } from '../../../composables/ui/useFeedback'
+import { useSharePoster } from '../../../composables/ui/useSharePoster'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { useSeo } from '../../../composables/ui/useSeo'
+import { useStickySidebar } from '../../../composables/ui/useStickySidebar'
 import type { DraftMention } from '../../../composables/content/useMentionDraft'
 import type { ForumReply } from '../../../features/forum/api/forum'
 import { commentHtmlToText, commentTextToHtml } from '../../../utils/commentHtml'
+import { richTextToPlainText } from '../../../features/content/presentation/richTextSanitizer'
 import type { ArticleActionView, ArticleAuthorView, ArticleCommentView } from '../../../features/content/api/articleDetail'
 import { formatContentDate } from '../../../features/content/presentation/detailPresentation'
 import { formatMessageTime } from '../../../utils/messageTime'
@@ -46,6 +50,7 @@ const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
 const feedback = useFeedback()
+const { openSharePoster } = useSharePoster()
 const { isAuthenticated, currentUser, sessionKey } = useAuthSession()
 const { openAuthDialog } = useAuthDialog()
 
@@ -76,6 +81,8 @@ const { findBySlug, setFollowing: setBoardFollowing, following: boardFollowing, 
 const authorId = computed(() => topic.value?.contentMasked ? undefined : topic.value?.author.id)
 const { profile: authorProfile, setFollowed } = usePublicProfile(authorId)
 const { pending: followBusy, setFollowing: setUserFollowing } = useFollow()
+const topicSidebarRef = ref<HTMLElement | null>(null)
+const { stickySidebarStyle: topicSidebarStyle } = useStickySidebar(topicSidebarRef)
 
 /** 封禁作者的帖子对普通读者只剩屏蔽提示（后端已清空标题）；版主与管理员照常看原标题 */
 const displayTitle = computed(() => topic.value?.contentMasked
@@ -181,6 +188,20 @@ function handlePageAction({ key }: { key: string }) {
     return
   }
   if (key === 'share' && typeof window !== 'undefined') {
+    if (topic.value) {
+      openSharePoster({
+        kind: 'FORUM',
+        title: displayTitle.value,
+        coverUrl: coverUrl.value || null,
+        authorName: topic.value.contentMasked ? null : (authorView.value.nickname || topic.value.author.displayName),
+        authorAvatarUrl: topic.value.contentMasked ? null : authorView.value.avatarUrl,
+        metaBadge: topic.value.boardName || board.value?.name || null,
+        summary: topic.value.contentMasked ? '' : richTextToPlainText(topic.value.contentHtml),
+        tags: topic.value.labels.map(label => label.name),
+        publishedAt: topic.value.createdAt ? formatContentDate(topic.value.createdAt) : null
+      })
+      return
+    }
     void navigator.clipboard?.writeText(window.location.href)
       .then(() => feedback.success({ title: t('forum.topic.shareCopied') }))
       .catch(() => {})
@@ -436,16 +457,15 @@ async function onFollowBoard() {
 const typeBadge = computed(() => {
   if (!topic.value) return null
   if (topic.value.status === 'PENDING') {
-    return { label: t('forum.badge.pending'), cls: 'bg-orange-100 text-orange-600 dark:bg-orange-900/50 dark:text-orange-300' }
+    return { label: t('forum.badge.pending'), cls: 'bg-[var(--md-custom-color-warning-container)] text-[var(--md-custom-color-on-warning-container)]' }
   }
-  // 已隐藏的帖子只有版主/管理员打得开，徽标是他们唯一的状态提示
-  if (topic.value.status === 'HIDDEN') {
-    return { label: t('forum.badge.hidden'), cls: 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300' }
+  if (topic.value.status === 'REJECTED') {
+    return { label: t('forum.manage.status.REJECTED'), cls: 'bg-[var(--md-sys-color-error-container)] text-[var(--md-sys-color-on-error-container)]' }
   }
   if (topic.value.type === 'QUESTION') {
     return topic.value.solved
-      ? { label: t('forum.badge.solved'), cls: 'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/50 dark:text-emerald-300' }
-      : { label: t('forum.badge.question'), cls: 'bg-violet-100 text-violet-600 dark:bg-violet-900/50 dark:text-violet-300' }
+      ? { label: t('forum.badge.solved'), cls: 'bg-[var(--md-custom-color-success-container)] text-[var(--md-custom-color-on-success-container)]' }
+      : { label: t('forum.badge.question'), cls: 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]' }
   }
   return null
 })
@@ -456,7 +476,7 @@ const typeBadge = computed(() => {
     <!-- 只有真正加载失败（且不在重试中）才展示错误态；首屏/切换一律走下方骨架 -->
     <LoadErrorState v-if="error && !pending" data-testid="forum-topic-error" :message="error" retry-test-id="forum-topic-retry" @retry="refresh()">
       <template #actions>
-        <NuxtLink to="/community" class="text-sm transition-colors hover:text-blue-600">{{ t('forum.title') }}</NuxtLink>
+        <NuxtLink to="/community" class="text-sm font-medium text-[var(--md-sys-color-primary)] transition-colors hover:underline">{{ t('forum.title') }}</NuxtLink>
       </template>
     </LoadErrorState>
 
@@ -483,24 +503,20 @@ const typeBadge = computed(() => {
       <!-- 主列 -->
       <template v-if="topic">
       <header class="space-y-2.5">
-        <p class="flex flex-wrap items-center gap-2 text-xs text-slate-400">
-          <NuxtLink to="/community" class="transition-colors hover:text-blue-600">{{ t('forum.title') }}</NuxtLink>
-          <UIcon name="i-lucide-chevron-right" class="size-3" />
-          <NuxtLink
-            :to="{ path: '/community', query: { board: topic.boardSlug } }"
-            class="transition-colors hover:text-blue-600"
-          >
-            {{ topic.boardName }}
-          </NuxtLink>
-        </p>
+        <ForumBreadcrumb
+          :board-slug="topic.boardSlug"
+          :board-name="topic.boardName"
+          :board-icon="board?.icon"
+          :board-category-name="board?.categoryName"
+        />
         <div data-testid="forum-topic-heading" class="flex flex-wrap items-center gap-x-2 gap-y-2">
-          <h1 class="min-w-0 max-w-full break-words text-[1.75rem] font-extrabold leading-tight text-slate-950 dark:text-slate-100">{{ displayTitle }}</h1>
+          <h1 class="min-w-0 max-w-full break-words text-[1.75rem] font-extrabold leading-tight text-[var(--md-sys-color-on-surface)]">{{ displayTitle }}</h1>
           <div v-if="typeBadge || topic.featured" data-testid="forum-topic-badges" class="flex flex-wrap items-center gap-1.5">
-            <span v-if="typeBadge" :class="['whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium', typeBadge.cls]">{{ typeBadge.label }}</span>
-            <span v-if="topic.featured" class="whitespace-nowrap rounded-md bg-amber-100 px-2 py-1 text-xs font-medium text-amber-600 dark:bg-amber-900/50 dark:text-amber-300">{{ t('forum.badge.featured') }}</span>
+            <span v-if="typeBadge" :class="['whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold', typeBadge.cls]">{{ typeBadge.label }}</span>
+            <span v-if="topic.featured" class="whitespace-nowrap rounded-full bg-[var(--md-sys-color-primary-container)] px-2.5 py-1 text-xs font-semibold text-[var(--md-sys-color-on-primary-container)]">{{ t('forum.badge.featured') }}</span>
           </div>
         </div>
-        <div class="flex flex-wrap items-center gap-3 text-sm text-slate-500 dark:text-slate-400">
+        <div class="flex flex-wrap items-center gap-3 text-sm text-[var(--md-sys-color-on-surface-variant)]">
           <time v-if="topic.createdAt" :datetime="topic.createdAt">{{ formatContentDate(topic.createdAt) }}</time>
           <span class="inline-flex items-center gap-1"><UIcon name="i-lucide-eye" class="size-4" />{{ topic.viewCount }}</span>
           <!-- 楼主：编辑 / 删除。举报不在这里——它和文章详情页一样收在左侧操作栏。 -->
@@ -649,41 +665,47 @@ const typeBadge = computed(() => {
       />
 
       <template #sidebar>
-        <div v-if="!topic?.contentMasked" class="hidden lg:block">
-          <AuthorProfileCard
-            :author="authorView"
-            :follow-busy="followBusy"
-            :is-self="isTopicAuthor"
-            :loading="pending"
-            i18n-prefix="forum.topic"
-            @follow-toggle="handleFollowToggle"
-            @direct-message="router.push('/messages')"
-            @compose-article="router.push('/creator/new?type=FORUM')"
-            @view-user-center="router.push('/account')"
-            @view-author="handleViewAuthor"
-          />
-        </div>
-
         <div
-          v-if="board || (topic && !boardsLoaded) || related.length || (relatedPending && !topic?.contentMasked)"
-          data-testid="forum-topic-context"
-          class="space-y-5"
+          ref="topicSidebarRef"
+          data-testid="forum-topic-sidebar-rail"
+          class="space-y-5 xl:sticky xl:top-[var(--ef-sticky-sidebar-top,0px)]"
+          :style="topicSidebarStyle"
         >
-          <ForumBoardCard
-            v-if="board"
-            :board="board"
-            :following="boardFollowing"
-            @follow="onFollowBoard"
-          />
-          <ForumBoardCardSkeleton v-else-if="topic && !boardsLoaded" />
+          <div v-if="!topic?.contentMasked" class="hidden lg:block">
+            <AuthorProfileCard
+              :author="authorView"
+              :follow-busy="followBusy"
+              :is-self="isTopicAuthor"
+              :loading="pending"
+              i18n-prefix="forum.topic"
+              @follow-toggle="handleFollowToggle"
+              @direct-message="router.push('/messages')"
+              @compose-article="router.push('/creator/new?type=FORUM')"
+              @view-user-center="router.push('/account')"
+              @view-author="handleViewAuthor"
+            />
+          </div>
 
-          <ForumRelatedTopicsCard
-            v-if="related.length || (relatedPending && !topic?.contentMasked)"
-            :items="related"
-            :loading="relatedPending && !related.length"
-          />
+          <div
+            v-if="board || (topic && !boardsLoaded) || related.length || (relatedPending && !topic?.contentMasked)"
+            data-testid="forum-topic-context"
+            class="space-y-5"
+          >
+            <ForumBoardCard
+              v-if="board"
+              :board="board"
+              :following="boardFollowing"
+              @follow="onFollowBoard"
+            />
+            <ForumBoardCardSkeleton v-else-if="topic && !boardsLoaded" />
+
+            <ForumRelatedTopicsCard
+              v-if="related.length || (relatedPending && !topic?.contentMasked)"
+              :items="related"
+              :loading="relatedPending && !related.length"
+            />
+          </div>
         </div>
-
       </template>
 
       <template #discussion>

@@ -22,7 +22,9 @@ export interface UploadOptions {
 }
 
 export function useFileUpload() {
-  const { isAuthenticated, sessionKey } = useAuthSession()
+  const auth = useAuthSession()
+  const isAuthenticated = auth.isAuthenticated ?? computed(() => true)
+  const sessionKey = auth.sessionKey ?? ref('guest')
   const config = useRuntimeConfig()
   const apiBase = config.public.apiBase as string | undefined
   const policy = useUploadPolicy()

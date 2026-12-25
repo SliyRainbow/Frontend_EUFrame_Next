@@ -17,13 +17,13 @@ vi.mock('../../app/features/moderation/api/reportAdmin', () => reports)
 
 const targets = vi.hoisted(() => ({
   deleteModerationComment: vi.fn(),
-  hideAdminForumTopic: vi.fn(),
+  takeDownAdminForumTopic: vi.fn(),
   deleteAdminForumReply: vi.fn(),
   muteUser: vi.fn()
 }))
 vi.mock('../../app/features/content/api/commentModeration', () => ({ deleteModerationComment: targets.deleteModerationComment }))
 vi.mock('../../app/features/forum/api/admin', () => ({
-  hideAdminForumTopic: targets.hideAdminForumTopic,
+  takeDownAdminForumTopic: targets.takeDownAdminForumTopic,
   deleteAdminForumReply: targets.deleteAdminForumReply
 }))
 vi.mock('../../app/features/moderation/api/sanctionAdmin', async (importOriginal) => ({
@@ -136,7 +136,7 @@ describe('AdminReportsPage handling', () => {
   })
 
   it.each([
-    ['TOPIC' as const, 'hideAdminForumTopic' as const, '举报已处理，帖子已隐藏'],
+    ['TOPIC' as const, 'takeDownAdminForumTopic' as const, '举报已处理，帖子已下架退回'],
     ['REPLY' as const, 'deleteAdminForumReply' as const, '举报已处理，回复已删除']
   ])('handles a reported %s in place', async (targetType, action, success) => {
     targets[action].mockResolvedValue(undefined)

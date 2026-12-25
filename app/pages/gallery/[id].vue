@@ -113,6 +113,17 @@ const { activeKeys, busyKeys, actionCount, bumpActionCount, initialize, refresh,
   initialStatus: () => ({ liked: detail.value.liked, collected: detail.value.collected }),
   onStatusChange: status => { detail.value.liked = status.liked; detail.value.collected = status.collected },
   title: () => detail.value.title,
+  sharePayload: () => loaded.value ? {
+    kind: 'GALLERY',
+    title: detail.value.title,
+    coverUrl: detail.value.coverUrl || detail.value.images[0]?.thumbnailUrl || detail.value.images[0]?.sourceUrl || null,
+    authorName: detail.value.author.nickname,
+    authorAvatarUrl: detail.value.author.avatarUrl,
+    metaBadge: detail.value.images.length ? `${detail.value.images.length}P` : null,
+    summary: detail.value.summary || richTextToPlainText(detail.value.bodyHtml),
+    tags: detail.value.tags,
+    publishedAt: detail.value.publishedAt
+  } : null,
   services: { fetchStatus: fetchArticleActionStatus, setLike: setArticleLike, setCollect: setArticleCollected }
 })
 
@@ -128,7 +139,8 @@ const {
   submit: submitComment,
   loadMore: loadMoreComments,
   changeSort: handleCommentSortChange,
-  toggleLike: toggleCommentLike
+  toggleLike: toggleCommentLike,
+  removeComment: deleteComment
 } = useArticleComments({
     targetCommentId, commentsReady: () => loaded.value && !commentsPending.value,
   articleId: () => detail.value.id,
@@ -197,14 +209,19 @@ const contentDownload = useContentDownload()
           :likes="actionCount('like') ?? detail.likes"
         />
 
-        <!-- 图集核心展示舞台 -->
-        <GalleryImageCollection :images="detail.images" :layout-style="detail.layoutStyle" :title="detail.title" />
+        <!-- 图集核心展示舞台（无图片时不渲染顶部空舞台，直接进入作者栏与作品说明） -->
+        <GalleryImageCollection
+          v-if="detail.images.length > 0"
+          :images="detail.images"
+          :layout-style="detail.layoutStyle"
+          :title="detail.title"
+        />
 
         <AuthorCompactBar v-if="hasAuthor" :author="detail.author" i18n-prefix="gallery.detail" :follow-busy="followBusy" :is-self="isAuthorSelf" @follow-toggle="handleFollowToggle" @direct-message="handleDirectMessage" @compose-article="handleComposeArticle" @view-user-center="handleViewUserCenter" @view-author="handleViewAuthor" />
 
         <!-- 图集作品说明与标签卡片 -->
         <section data-testid="gallery-description-surface" class="rounded-[var(--md-sys-shape-extra-large)] bg-white p-5 text-base text-slate-600 dark:bg-slate-900 dark:text-slate-300">
-          <h2 class="mb-4 text-base font-bold text-slate-900 dark:text-slate-100">{{ t('gallery.detail.descriptionTitle') }}</h2>
+          <h2 class="sr-only">{{ t('gallery.detail.descriptionTitle') }}</h2>
           <RichTextContent v-if="detail.bodyHtml" :html="detail.bodyHtml" variant="reading">
             <template #empty>{{ t('gallery.detail.emptyBody') }}</template>
           </RichTextContent>
@@ -225,7 +242,7 @@ const contentDownload = useContentDownload()
 
       <!-- 评论区 -->
       <LoadErrorState v-if="commentsError" compact :pending="commentsPending" retry-test-id="comments-retry" @retry="retrySection('comments')" />
-      <CommentPanel v-if="!isRatingRestricted && !commentsError" reportable mentionable multiline :comments="detail.comments" i18n-prefix="gallery.detail" :total-count="commentTotalCount" :submitting="commentSubmitting" :has-more="commentHasMore" :loading-more="commentLoadingMore" :liking-ids="commentLikingIds" :expanding-ids="commentExpandingIds" :target-comment-id="targetCommentId" :loading="showSkeleton || commentsPending" :allow-creation="siteSettings.settings.value.content.allowComments" :sort="commentSort" @comment-expand-children="expandCommentChildren" @comment-submit="submitComment" @comment-like="toggleCommentLike" @load-more="loadMoreComments" @sort-change="handleCommentSortChange" @view-user="handleViewUser" @comment-report="({ commentId }) => report.open({ targetType: 'COMMENT', targetId: commentId })" />
+      <CommentPanel v-if="!isRatingRestricted && !commentsError" deletable reportable mentionable multiline :comments="detail.comments" i18n-prefix="gallery.detail" :total-count="commentTotalCount" :submitting="commentSubmitting" :has-more="commentHasMore" :loading-more="commentLoadingMore" :liking-ids="commentLikingIds" :expanding-ids="commentExpandingIds" :target-comment-id="targetCommentId" :loading="showSkeleton || commentsPending" :allow-creation="siteSettings.settings.value.content.allowComments" :sort="commentSort" @comment-expand-children="expandCommentChildren" @comment-submit="submitComment" @comment-like="toggleCommentLike" @comment-delete="deleteComment" @load-more="loadMoreComments" @sort-change="handleCommentSortChange" @view-user="handleViewUser" @comment-report="({ commentId }) => report.open({ targetType: 'COMMENT', targetId: commentId })" />
 
       <template v-if="!isRatingRestricted" #sidebar>
         <!-- 作者信息卡片 -->

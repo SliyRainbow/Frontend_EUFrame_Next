@@ -40,7 +40,7 @@ describe('summarizeRevisionChanges', () => {
     const proposed = article({ kind: 'VIDEO', episodes: [] }, {
       title: '新标题', summary: '新简介', bodyHtml: '<p>新正文</p>', cover: media('2'), tags: ['小马', '同人'],
       rating: 'TEEN', visibility: 'UNLISTED',
-      taxonomy: [{ dimensionKey: 'genre', dimensionNameZh: '题材', dimensionNameEn: 'Genre', termId: '7', termKey: 'daily', termNameZh: '日常', termNameEn: 'Daily' }]
+      taxonomy: [{ termId: '7', termKey: 'daily', termNameZh: '日常', termNameEn: 'Daily' }]
     })
 
     expect(summarizeRevisionChanges(live, proposed, { termName })).toEqual([

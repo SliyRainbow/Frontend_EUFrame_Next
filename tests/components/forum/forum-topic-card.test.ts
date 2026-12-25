@@ -54,4 +54,16 @@ describe('ForumTopicCard', () => {
     expect(wrapper.get('[data-testid="forum-topic-excerpt"]').text()).toBe('<img src=x onerror=alert(1)>')
     expect(wrapper.get('[data-testid="forum-topic-excerpt"]').find('img').exists()).toBe(false)
   })
+
+  it('switches the score icon dynamically between upvote and downvote action triangles', async () => {
+    const wrapper = mount(ForumTopicCard, { props: { topic: { ...topic, scoreTotal: 13 } }, global })
+    const positive = wrapper.get('[data-testid="forum-topic-score"]')
+    expect(positive.text()).toContain('+13')
+    expect(positive.find('[name="i-mdi-triangle-outline"]').exists()).toBe(true)
+
+    await wrapper.setProps({ topic: { ...topic, scoreTotal: -2 } })
+    const negative = wrapper.get('[data-testid="forum-topic-score"]')
+    expect(negative.text()).toContain('-2')
+    expect(negative.find('[name="i-mdi-triangle-down-outline"]').exists()).toBe(true)
+  })
 })

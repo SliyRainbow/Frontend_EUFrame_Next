@@ -10,7 +10,7 @@ export default {
       authorized: 'Authorized Apps'
     },
     name: 'Application name',
-    namePlaceholder: 'e.g. Custom Pony Reader, Desktop sync client',
+    namePlaceholder: 'e.g. Third-party reader, Desktop sync client',
     clientType: 'Client type',
     confidentialClient: 'Confidential client (server backend with Client Secret + PKCE)',
     publicClient: 'Public client (SPA frontend / native app, PKCE only)',
@@ -70,7 +70,7 @@ export default {
     },
     oauth: {
       pageTitle: 'Authorize Application',
-      signInPrompt: 'Sign in to your Equestria Memory account to review and confirm this authorization request.',
+      signInPrompt: 'Sign in to your account to review and confirm this authorization request.',
       validating: 'Verifying application identity and callback URI safety…',
       invalidTitle: 'Invalid or unsafe authorization request',
       invalidRequest: 'The application does not exist, required PKCE (S256) parameters are missing, or the redirect URI is not registered. Redirect blocked for your safety.',
@@ -89,6 +89,7 @@ export default {
       approve: 'Authorize',
       approving: 'Redirecting…',
       deny: 'Deny',
+      denying: 'Cancelling…',
       decisionFailed: 'Unable to complete authorization. Please try again.'
     }
   }

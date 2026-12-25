@@ -1,4 +1,4 @@
-import { onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
+import { getCurrentScope, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useRequestScope } from '../ui/useRequestScope'
@@ -40,6 +40,6 @@ export function useForumSubjectSearch(query: Ref<string>, open: Ref<boolean>) {
     pending.value = open.value
     if (open.value) timer = setTimeout(() => { void load() }, query.value.trim() ? 250 : 0)
   }, { immediate: true, flush: 'sync' })
-  onScopeDispose(cancel)
+  if (getCurrentScope()) onScopeDispose(cancel)
   return { items, pending, error, retry: load }
 }

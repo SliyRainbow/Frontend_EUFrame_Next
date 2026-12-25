@@ -3,13 +3,13 @@ import { ref } from 'vue'
 import { resetNuxtImportMocks } from '#imports'
 import Dialog from '../../../app/components/admin/forum/AdminForumModeratorsDialog.vue'
 import type { AdminForumBoard, AdminForumModerator } from '../../../app/features/forum/api/admin'
-import type { SearchUser } from '../../../app/features/search/api/search'
+import type { SearchUser } from '../../../app/features/discovery/api/search'
 
 const api = vi.hoisted(() => ({ fetchAdminForumModerators: vi.fn(), grantAdminForumModerator: vi.fn(), revokeAdminForumModerator: vi.fn() }))
 const searchApi = vi.hoisted(() => ({ fetchSearchResult: vi.fn() }))
 const feedback = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 vi.mock('../../../app/features/forum/api/admin', () => api)
-vi.mock('../../../app/features/search/api/search', () => searchApi)
+vi.mock('../../../app/features/discovery/api/search', () => searchApi)
 vi.mock('../../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
 const session = { sessionKey: ref('A'), isAuthenticated: ref(true) }
 vi.mock('../../../app/composables/auth/useAuthSession', () => ({ useAuthSession: () => session }))

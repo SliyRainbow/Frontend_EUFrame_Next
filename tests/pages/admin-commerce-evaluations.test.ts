@@ -6,8 +6,8 @@
  * 屏蔽支持一键填入常见理由或自定义填写，处置后重拉列表。
  */
 import { flushPromises, mount } from '@vue/test-utils'
-import { resetNuxtImportMocks } from '#imports'
-import EvaluationsPage from '../../app/pages/admin/commerce/evaluations.vue'
+import { resetNuxtImportMocks, setMockRoute } from '#imports'
+import CommentsPage from '../../app/pages/admin/comments/index.vue'
 import type { ModerationEvaluation } from '../../app/features/commerce/model/evaluation'
 
 const api = vi.hoisted(() => ({
@@ -68,6 +68,7 @@ async function typeInto(wrapper: ReturnType<typeof mount>, testid: string, value
 describe('AdminCommerceEvaluationsPage', () => {
   beforeEach(() => {
     resetNuxtImportMocks()
+    setMockRoute({ path: '/admin/comments', query: { scope: 'commerce' } })
     for (const mock of Object.values(api)) mock.mockReset()
     for (const spy of Object.values(feedback)) spy.mockClear()
     api.fetchAdminEvaluations.mockResolvedValue(pageOf([
@@ -90,7 +91,7 @@ describe('AdminCommerceEvaluationsPage', () => {
   })
 
   it('always shows the buyer, merchant reply, moderator name, and row actions', async () => {
-    const wrapper = mount(EvaluationsPage, { global })
+    const wrapper = mount(CommentsPage, { global })
     await flushPromises()
 
     expect(api.fetchAdminEvaluations).toHaveBeenCalledWith(
@@ -115,7 +116,7 @@ describe('AdminCommerceEvaluationsPage', () => {
 
   it('supports preset reasons or custom reason to hide and reloads afterwards', async () => {
     api.hideEvaluation.mockResolvedValue(row({ hiddenAt: '2026-09-23T08:00:00Z' }))
-    const wrapper = mount(EvaluationsPage, { global })
+    const wrapper = mount(CommentsPage, { global })
     await flushPromises()
 
     await wrapper.get('[data-testid="admin-evaluations-hide-9001"]').trigger('click')
@@ -140,7 +141,7 @@ describe('AdminCommerceEvaluationsPage', () => {
 
   it('unhides without a dialog and reloads', async () => {
     api.unhideEvaluation.mockResolvedValue(row({ id: '9002' }))
-    const wrapper = mount(EvaluationsPage, { global })
+    const wrapper = mount(CommentsPage, { global })
     await flushPromises()
 
     await wrapper.get('[data-testid="admin-evaluations-unhide-9002"]').trigger('click')
@@ -151,7 +152,7 @@ describe('AdminCommerceEvaluationsPage', () => {
   })
 
   it('filters by visibility tab, inspection focus, buyer and product', async () => {
-    const wrapper = mount(EvaluationsPage, { global })
+    const wrapper = mount(CommentsPage, { global })
     await flushPromises()
 
     await wrapper.get('[data-testid="admin-evaluations-toolbar-tab-hidden"]').trigger('click')

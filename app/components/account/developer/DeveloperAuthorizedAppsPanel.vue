@@ -9,7 +9,7 @@ import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import ConfirmDialog from '../../ui/ConfirmDialog.vue'
 import EmptyState from '../../ui/EmptyState.vue'
 import LoadErrorState from '../../ui/LoadErrorState.vue'
-import type { AuthorizedOAuthApplication } from '../../../features/developer/api/authorizations'
+import type { AuthorizedOAuthApplication } from '../../../features/user/api/oauthAuthorizations'
 
 const { t, locale } = useI18n()
 const { authorizedApps, loading, saving, loadError, saveError, load, revoke } = useAuthorizedApplications()

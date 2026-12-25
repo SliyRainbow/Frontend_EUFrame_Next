@@ -6,6 +6,7 @@ import { useAuthDialog } from '../../composables/auth/useAuthDialog'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useMerchantWorkspace } from '../../composables/commerce/useMerchantWorkspace'
 import { useForumModeration } from '../../composables/forum/useForumModeration'
+import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { useThemeEditor } from '../../composables/theme/useThemeEditor'
 import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProfile'
 import { useFeedback } from '../../composables/ui/useFeedback'
@@ -38,6 +39,7 @@ const { profile } = useCurrentUserProfile()
 const { openAuthDialog } = useAuthDialog()
 const merchantWorkspace = useMerchantWorkspace()
 const forumModeration = useForumModeration()
+const siteSettings = useSiteSettings()
 const feedback = useFeedback()
 const themeEditor = useThemeEditor()
 
@@ -47,22 +49,27 @@ const themeEditor = useThemeEditor()
  */
 const avatarUrl = computed(() => safeImageUrl(profile.value?.avatar ?? currentUser.value?.avatarUrl ?? ''))
 
-const canCustomizeTheme = computed(() => props.mode !== 'admin' && props.mode !== 'merchant')
+const canCustomizeTheme = computed(() =>
+  props.mode !== 'admin' && props.mode !== 'merchant' && siteSettings.isModuleEnabled('userTheme'))
 const showAdminConsole = computed(() => isAuthenticated.value && isAdministrator.value && props.mode !== 'admin')
 const showReviewConsole = computed(() => isAuthenticated.value && isBackoffice.value && !isAdministrator.value && props.mode !== 'admin')
 const showForumModeration = computed(() =>
-  isAuthenticated.value && !isBackoffice.value && forumModeration.hasAnyAuthority.value)
+  isAuthenticated.value && !isBackoffice.value && siteSettings.isModuleEnabled('community') && forumModeration.hasAnyAuthority.value)
 const showMerchantConsole = computed(() =>
-  isAuthenticated.value && merchantWorkspace.isMerchant.value && props.mode !== 'merchant')
+  isAuthenticated.value && siteSettings.isModuleEnabled('market') && merchantWorkspace.isMerchant.value && props.mode !== 'merchant')
 
 function probeCapabilities(forceIfUnapproved = false) {
   if (!isAuthenticated.value) return
-  if (forceIfUnapproved && !merchantWorkspace.isMerchant.value) {
-    void merchantWorkspace.refresh()
-  } else {
-    void merchantWorkspace.ensureLoaded()
+  if (siteSettings.isModuleEnabled('market')) {
+    if (forceIfUnapproved && !merchantWorkspace.isMerchant.value) {
+      void merchantWorkspace.refresh()
+    } else {
+      void merchantWorkspace.ensureLoaded()
+    }
   }
-  if (!isBackoffice.value) void forumModeration.load()
+  if (!isBackoffice.value && siteSettings.isModuleEnabled('community')) {
+    void forumModeration.load()
+  }
 }
 
 function closeMenu({ restoreFocus = false } = {}) {

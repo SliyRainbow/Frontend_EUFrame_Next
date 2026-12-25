@@ -6,7 +6,7 @@
  */
 import type { ArticleTaxonomyTerm, ContentArticleDetail } from './article'
 
-export type ReviewChangeUnit = 'episode' | 'track' | 'image' | 'release' | 'chapter'
+export type ReviewChangeUnit = 'episode' | 'track' | 'image' | 'release' | 'showcase' | 'chapter'
 
 export type ReviewChange =
   | { kind: 'title', before: string, after: string }
@@ -79,9 +79,12 @@ function typedChanges(current: ContentArticleDetail['content'], proposed: Conten
     ]
   }
   if (current.kind === 'GAME' && proposed.kind === 'GAME') {
+    const curMedia = (current.media ?? []).map(item => ({ id: item.source.id, label: item.label || `#${item.source.id}` }))
+    const propMedia = (proposed.media ?? []).map(item => ({ id: item.source.id, label: item.label || `#${item.source.id}` }))
     return [
       ...detailChanges({ developer: [current.developer, proposed.developer], engine: [current.engine, proposed.engine],
         releaseDate: [current.releaseDate, proposed.releaseDate] }),
+      ...itemChanges('showcase', curMedia, propMedia, item => item.label, item => fingerprint([item.id, item.label])),
       ...itemChanges('release', current.releases, proposed.releases, release => release.versionName, release => fingerprint([
         release.versionName, release.releaseDate, release.notes,
         release.packages.map(item => [item.label, item.platform, item.architecture, item.source.id]),

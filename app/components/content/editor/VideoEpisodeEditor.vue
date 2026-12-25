@@ -7,7 +7,7 @@
  */
 import { computed } from 'vue'
 import { useI18n } from '#imports'
-import UMdSelect from '../../UMdSelect.vue'
+import UMdSelect from '../../ui/UMdSelect.vue'
 import MediaAssetField from './MediaAssetField.vue'
 import {
   SUBTITLE_LANGUAGE_CODES,

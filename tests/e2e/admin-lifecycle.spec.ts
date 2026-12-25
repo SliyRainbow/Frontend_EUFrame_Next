@@ -1,4 +1,4 @@
-import { readActionData } from '../fixtures/live-action'
+import { readActionData, readResponseText } from '../fixtures/live-action'
 import { apiProblem } from '../fixtures/api-problem'
 import { expect, test, type Page } from '@playwright/test'
 import { loginLiveFixture } from '../fixtures/live-login'
@@ -14,7 +14,7 @@ async function action(page: Page, path: string, click: () => Promise<void>, meth
   const [response] = await Promise.all([
     page.waitForResponse(response => response.request().method() === method && new URL(response.url()).pathname === path), click()
   ])
-  expect(response.ok(), `${path}: ${await response.text()}`).toBe(true)
+  expect(response.ok(), `${path}: ${await readResponseText(response)}`).toBe(true)
   return readActionData(response)
 }
 
@@ -48,23 +48,26 @@ test('administrator settings and editor governance persist with separate role pe
       await expect(editor.getByTestId('admin-dashboard').locator('a[href="/admin/commerce/refunds"]')).toHaveCount(0)
     })
 
-    await test.step('editor creates a taxonomy dimension and term and merges a tag alias', async () => {
+    await test.step('editor creates a taxonomy root and child term and merges a tag alias', async () => {
       await editor.goto('/admin/content/taxonomy')
-      await editor.getByTestId('admin-taxonomy-dimension-create').click()
-      await field(editor, 'admin-taxonomy-dimension-key', `acceptance-${device}`)
-      await field(editor, 'admin-taxonomy-dimension-name-zh', `验收维度 ${device}`)
-      await editor.getByTestId('admin-taxonomy-dimension-dialog').getByRole('textbox', { name: '英文名称' }).fill(`Acceptance ${device}`)
-      const dimension = await action(editor, '/api/v1/admin/content/taxonomy/dimensions',
-        () => editor.getByTestId('admin-taxonomy-dimension-save').click())
-      const card = editor.getByTestId('admin-taxonomy-dimension').filter({ hasText: `验收维度 ${device}` })
-      await card.getByTestId('admin-taxonomy-term-create').click()
-      await field(editor, 'admin-taxonomy-term-key', 'sample')
+      await editor.getByTestId('admin-taxonomy-add-under-partition-VIDEO').click()
+      await field(editor, 'admin-taxonomy-term-key', `acceptance-root-${device}`)
+      await field(editor, 'admin-taxonomy-term-name-zh', `验收一级分类 ${device}`)
+      await field(editor, 'admin-taxonomy-term-name-en', `Acceptance Root ${device}`)
+      const rootTerm = await action(editor, '/api/v1/admin/content/taxonomy/terms',
+        () => editor.getByTestId('admin-taxonomy-term-save').click())
+      await editor.getByTestId(`admin-taxonomy-add-child-${rootTerm.id}`).click()
+      await field(editor, 'admin-taxonomy-term-key', `acceptance-child-${device}`)
       await field(editor, 'admin-taxonomy-term-name-zh', `验收子类 ${device}`)
-      await editor.getByTestId('admin-taxonomy-term-dialog').getByRole('textbox', { name: '英文名称' }).fill(`Sample ${device}`)
-      await action(editor, `/api/v1/admin/content/taxonomy/dimensions/${dimension.id}/terms`,
+      await field(editor, 'admin-taxonomy-term-name-en', `Sample ${device}`)
+      const childTerm = await action(editor, '/api/v1/admin/content/taxonomy/terms',
         () => editor.getByTestId('admin-taxonomy-term-save').click())
       await editor.reload()
-      await expect(card).toContainText(`验收子类 ${device}`)
+      await expect(editor.getByTestId('admin-taxonomy-page')).toContainText(`验收子类 ${device}`)
+      await action(editor, `/api/v1/admin/content/taxonomy/terms/${childTerm.id}`,
+        () => editor.getByTestId(`admin-taxonomy-delete-${childTerm.id}`).click().then(() => editor.getByTestId('confirm-dialog-confirm').click()), 'DELETE')
+      await action(editor, `/api/v1/admin/content/taxonomy/terms/${rootTerm.id}`,
+        () => editor.getByTestId(`admin-taxonomy-delete-${rootTerm.id}`).click().then(() => editor.getByTestId('confirm-dialog-confirm').click()), 'DELETE')
 
       const tags = (await (await editor.request.get(`/api/v1/admin/content/tags?keyword=${device}&size=50`)).json()).data.content
       const canonical = tags.find((tag: { name: string }) => tag.name === `规范标签 ${device}`)
@@ -86,17 +89,19 @@ test('administrator settings and editor governance persist with separate role pe
     })
 
     await test.step('administrator edits growth rules and restores the original persisted value', async () => {
-      await admin.goto('/admin/growth')
-      const row = admin.getByTestId('admin-growth-page').locator('tbody tr').first()
-      const name = row.locator('md-outlined-text-field').nth(2).locator('input')
-      await expect(name).toBeVisible()
-      const original = await name.inputValue()
-      await name.fill(`验收等级 ${device}`)
-      await action(admin, '/api/v1/admin/growth/levels', () => row.getByRole('button', { name: '保存', exact: true }).click())
+      await admin.goto('/admin/operations/growth')
+      const editButton = admin.getByTestId('admin-growth-page').locator('[data-testid^="admin-growth-level-edit-"]').first()
+      await editButton.click()
+      const nameInput = admin.getByTestId('admin-growth-level-name')
+      await expect(nameInput).toBeVisible()
+      const original = await nameInput.inputValue()
+      await nameInput.fill(`验收等级 ${device}`)
+      await action(admin, '/api/v1/admin/growth/levels', () => admin.getByTestId('admin-growth-level-save').click())
       await admin.reload()
-      await expect(name).toHaveValue(`验收等级 ${device}`)
-      await name.fill(original)
-      await action(admin, '/api/v1/admin/growth/levels', () => row.getByRole('button', { name: '保存', exact: true }).click())
+      await expect(admin.getByTestId('admin-growth-levels-table')).toContainText(`验收等级 ${device}`)
+      await admin.getByTestId('admin-growth-page').locator('[data-testid^="admin-growth-level-edit-"]').first().click()
+      await admin.getByTestId('admin-growth-level-name').fill(original)
+      await action(admin, '/api/v1/admin/growth/levels', () => admin.getByTestId('admin-growth-level-save').click())
     })
 
     await test.step('configuration and upload policy use saved values and can recover from failed reads', async () => {

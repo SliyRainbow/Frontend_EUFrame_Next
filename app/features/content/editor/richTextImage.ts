@@ -4,7 +4,7 @@ import { mediaAssetContentUrl } from '../../../utils/mediaAssetUrl'
 /**
  * 编辑器里的图片能力：
  * - upload：可以上传插图（作品正文）；
- * - preserve：原有图片照常保留，不提供插图入口（论坛、审核修订）；
+ * - preserve：保留原有图片，仅在宿主提供选择器时允许从媒体库插图；
  * - forbid：不允许新增图片，粘贴内容里的图片会被去掉，拖入/粘贴的图片文件交给外层处理（图集说明）。
  */
 export type RichTextImageMode = 'upload' | 'preserve' | 'forbid'

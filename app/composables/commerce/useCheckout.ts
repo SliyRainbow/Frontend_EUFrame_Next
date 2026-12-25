@@ -1,7 +1,7 @@
 import { submitPaymentForm } from '../../features/commerce/api/paymentSubmit'
 import type { PaymentForm } from '../../features/commerce/model/paymentForm'
 import type { OnlinePaymentChannel } from '../../features/commerce/api/paymentChannels'
-import { computed, onScopeDispose, ref, watch } from 'vue'
+import { computed, getCurrentScope, onScopeDispose, ref, watch } from 'vue'
 import { navigateTo, useI18n, useRuntimeConfig } from '#imports'
 import { useFeedback } from '../ui/useFeedback'
 import { useCurrentUserProfile } from '../user/useCurrentUserProfile'
@@ -143,7 +143,7 @@ export function useCheckout(options: UseCheckoutOptions = {}) {
     quoteController?.abort()
     quoteController = null
   }
-  onScopeDispose(cancelPendingQuote)
+  if (getCurrentScope()) onScopeDispose(cancelPendingQuote)
 
   async function refreshQuote(key: string, input: QuoteInput) {
     quoteController?.abort()

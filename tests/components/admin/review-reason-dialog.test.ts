@@ -20,7 +20,7 @@ describe('ReviewReasonDialog', () => {
     const wrapper = mount(ReviewReasonDialog, { props: { action: 'delete', subjectTitle: '长篇' }, global })
 
     expect(wrapper.text()).toContain('删除《长篇》')
-    expect(wrapper.findAll('option').map(option => option.attributes('value'))).toEqual([...MODERATION_REASON_CODES.delete])
+    expect(wrapper.findAll('md-select-option').map(option => option.attributes('value'))).toEqual([...MODERATION_REASON_CODES.delete])
     expect(wrapper.get('[data-testid="review-reason-confirm"]').attributes('disabled')).toBeDefined()
 
     await typeReason(wrapper, '  重复投稿  ')
@@ -41,6 +41,17 @@ describe('ReviewReasonDialog', () => {
     // 弹窗关上时内容已卸载，重新打开是新的输入框：绑定的值回到空
     expect((wrapper.get('[data-testid="review-reason-text"]').element as HTMLTextAreaElement).value).toBe('')
     expect(wrapper.get('[data-testid="review-reason-confirm"]').attributes('disabled')).toBeDefined()
-    expect((wrapper.get('[data-testid="review-reason-code"]').element as HTMLSelectElement).value).toBe(MODERATION_REASON_CODES.reject[0])
+    expect(wrapper.get('[data-testid="review-reason-code"]').attributes('value')).toBe(MODERATION_REASON_CODES.reject[0])
+  })
+
+  it('updates emitted reasonCode when md-outlined-select fires change', async () => {
+    const wrapper = mount(ReviewReasonDialog, { props: { action: 'reject', subjectTitle: '长篇' }, global })
+    const select = wrapper.get('[data-testid="review-reason-code"]')
+    const secondCode = MODERATION_REASON_CODES.reject[1]!
+    Object.defineProperty(select.element, 'value', { configurable: true, value: secondCode })
+    await select.trigger('change')
+    await typeReason(wrapper, '分类与标签不准确')
+    await wrapper.get('[data-testid="review-reason-confirm"]').trigger('click')
+    expect(wrapper.emitted('confirm')).toEqual([[{ reasonCode: secondCode, reason: '分类与标签不准确' }]])
   })
 })

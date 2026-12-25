@@ -15,19 +15,22 @@ import { useSeo } from '../../composables/ui/useSeo'
 import {
   decideOAuthAuthorization,
   inspectOAuthAuthorization,
+  isVerifiedOAuthRedirectTarget,
   type OAuthAuthorizationPrompt,
   type OAuthInspectQuery
-} from '../../features/developer/api/authorizations'
+} from '../../features/user/api/oauthAuthorizations'
+import { ApiError } from '../../services/http'
 import { resolveErrorMessage } from '../../utils/errorMessage'
 
 const { t } = useI18n()
 const route = useRoute()
 const apiBase = useRuntimeConfig().public.apiBase as string
-const { currentUser, isAuthenticated, sessionKey, logout } = useAuthSession()
+const { currentUser, isAuthenticated, bootRefreshPending, sessionKey, logout } = useAuthSession()
 
 const authMode = ref<AuthMode>('login')
 const inspecting = ref(false)
-const submitting = ref(false)
+const submittingDecision = ref<'approve' | 'deny' | null>(null)
+const isSubmitting = computed(() => submittingDecision.value !== null)
 const prompt = ref<OAuthAuthorizationPrompt | null>(null)
 const inspectError = ref('')
 const decisionError = ref('')
@@ -65,6 +68,9 @@ const callbackTargetLabel = computed(() => {
 })
 
 async function verifyRequest() {
+  if (import.meta.server || bootRefreshPending?.value) {
+    return
+  }
   if (!isAuthenticated.value) {
     prompt.value = null
     inspectError.value = ''
@@ -96,6 +102,7 @@ async function verifyRequest() {
       prompt.value = verified
     }
   } catch (error) {
+    if (error instanceof ApiError) error.silent = true
     if (request.current()) {
       prompt.value = null
       inspectError.value = resolveErrorMessage(error, t, 'developer.oauth.invalidRequest')
@@ -107,10 +114,11 @@ async function verifyRequest() {
 }
 
 async function submitDecision(approved: boolean) {
-  if (submitting.value || !prompt.value) return
-  submitting.value = true
+  if (submittingDecision.value !== null || !prompt.value) return
+  submittingDecision.value = approved ? 'approve' : 'deny'
   decisionError.value = ''
   try {
+    const expectedRedirectUri = prompt.value.redirectUri
     const params = oauthParams.value
     const result = await decideOAuthAuthorization({
       clientId: params.clientId,
@@ -121,25 +129,35 @@ async function submitDecision(approved: boolean) {
       state: params.state,
       approved
     }, { apiBase })
-    if (typeof window !== 'undefined' && result.redirectTo) {
-      window.location.assign(result.redirectTo)
+    if (result.redirectTo) {
+      if (!isVerifiedOAuthRedirectTarget(result.redirectTo, expectedRedirectUri)) {
+        decisionError.value = t('developer.oauth.invalidRequest')
+        submittingDecision.value = null
+        return
+      }
+      if (typeof window !== 'undefined') {
+        window.location.assign(result.redirectTo)
+      }
+      return
     }
+    submittingDecision.value = null
   } catch (error) {
+    if (error instanceof ApiError) error.silent = true
     decisionError.value = resolveErrorMessage(error, t, 'developer.oauth.decisionFailed')
-    submitting.value = false
+    submittingDecision.value = null
   }
 }
 
 async function handleSwitchAccount() {
-  if (submitting.value) return
+  if (submittingDecision.value !== null) return
   await logout()
   authMode.value = 'login'
 }
 
 watch(
-  [isAuthenticated, sessionKey, () => route.fullPath],
+  [isAuthenticated, () => Boolean(bootRefreshPending?.value), sessionKey, () => route.fullPath],
   () => {
-    if (import.meta.client || isAuthenticated.value) {
+    if (!import.meta.server && !bootRefreshPending?.value) {
       void verifyRequest()
     }
   },
@@ -153,7 +171,17 @@ watch(
       data-testid="oauth-authorize-card"
       class="w-full rounded-[var(--md-sys-shape-extra-large)] border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-low)] p-6 shadow-sm sm:p-8"
     >
-      <div v-if="!isAuthenticated" class="space-y-5">
+      <div
+        v-if="bootRefreshPending || inspecting || (isAuthenticated && !prompt && !inspectError)"
+        data-testid="oauth-authorize-loading"
+        class="flex flex-col items-center justify-center gap-3 py-10 text-center"
+        role="status"
+      >
+        <span class="size-8 animate-spin rounded-full border-2 border-[var(--md-sys-color-primary)] border-t-transparent" />
+        <p class="text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('developer.oauth.validating') }}</p>
+      </div>
+
+      <div v-else-if="!isAuthenticated" class="space-y-5">
         <div class="flex items-start gap-3 rounded-2xl bg-[var(--md-sys-color-secondary-container)]/75 p-4 text-xs leading-relaxed text-[var(--md-sys-color-on-secondary-container)]">
           <UIcon name="i-lucide-shield-check" class="mt-0.5 size-4 shrink-0 text-[var(--md-sys-color-primary)]" />
           <p>{{ t('developer.oauth.signInPrompt') }}</p>
@@ -164,16 +192,6 @@ watch(
           :redirect="route.fullPath"
           @mode-change="authMode = $event"
         />
-      </div>
-
-      <div
-        v-else-if="inspecting"
-        data-testid="oauth-authorize-loading"
-        class="flex flex-col items-center justify-center gap-3 py-10 text-center"
-        role="status"
-      >
-        <span class="size-8 animate-spin rounded-full border-2 border-[var(--md-sys-color-primary)] border-t-transparent" />
-        <p class="text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('developer.oauth.validating') }}</p>
       </div>
 
       <div
@@ -223,7 +241,7 @@ watch(
               {{ currentUser?.nickname || currentUser?.username }}
             </p>
           </div>
-          <md-text-button type="button" :disabled="submitting" @click="handleSwitchAccount">
+          <md-text-button type="button" :disabled="isSubmitting" @click="handleSwitchAccount">
             {{ t('developer.oauth.switchAccount') }}
           </md-text-button>
         </div>
@@ -275,19 +293,19 @@ watch(
           <md-outlined-button
             data-testid="oauth-deny-btn"
             type="button"
-            :disabled="submitting"
+            :disabled="isSubmitting"
             @click="submitDecision(false)"
           >
-            {{ t('developer.oauth.deny') }}
+            {{ submittingDecision === 'deny' ? t('developer.oauth.denying') : t('developer.oauth.deny') }}
           </md-outlined-button>
 
           <md-filled-button
             data-testid="oauth-approve-btn"
             type="button"
-            :disabled="submitting"
+            :disabled="isSubmitting"
             @click="submitDecision(true)"
           >
-            {{ submitting ? t('developer.oauth.approving') : t('developer.oauth.approve') }}
+            {{ submittingDecision === 'approve' ? t('developer.oauth.approving') : t('developer.oauth.approve') }}
           </md-filled-button>
         </div>
       </div>

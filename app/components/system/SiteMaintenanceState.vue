@@ -11,7 +11,7 @@ import MascotMaintenanceStage from '../mascot/MascotMaintenanceStage.vue'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { resolveSafeMaintenanceReturnPath } from '../../features/system/model/sitePolicy'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const route = useRoute()
 const siteSettings = useSiteSettings()
 
@@ -21,9 +21,12 @@ const bubbleText = ref<string | null>(null)
 let bubbleTimer: ReturnType<typeof setTimeout> | null = null
 
 const siteName = computed(() => siteSettings.site.value.siteName?.trim() || 'EUFrame')
+const mascotName = computed(() =>
+  siteSettings.site.value.mascotName?.trim() || (locale.value === 'en-US' ? 'SuGuang' : '溯光')
+)
 const contactEmail = computed(() => siteSettings.site.value.contactEmail?.trim() || '')
 const customNotice = computed(() => siteSettings.announcement.value.maintenanceNotice?.trim() || '')
-const notice = computed(() => customNotice.value || t('maintenance.defaultNotice'))
+const notice = computed(() => customNotice.value || t('maintenance.defaultNotice', { name: mascotName.value }))
 
 function showBubble(message: string) {
   bubbleText.value = message
@@ -69,10 +72,11 @@ onBeforeUnmount(() => {
 
     <section class="flex w-full max-w-md flex-col items-center text-center">
       <MascotMaintenanceStage
+        v-if="siteSettings.isModuleEnabled('mascot')"
         ref="mascotRef"
         :sign-title="t('maintenance.signTitle')"
         :sign-subtitle="t('maintenance.signSubtitle')"
-        :label="t('maintenance.mascotLabel')"
+        :label="t('maintenance.mascotLabel', { name: mascotName })"
         :bubble-text="bubbleText"
         @tap="handleMascotTap"
       />

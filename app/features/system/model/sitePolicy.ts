@@ -4,6 +4,7 @@
  * 与 Nuxt 路由中间件和根组件分离，便于纯函数单测与 SSR/CSR 双端一致复用。
  */
 import type { PublicSiteSettings } from '../../../types/system'
+import { safeInternalRoute } from '../../../utils/safeUrl'
 
 export type ModuleSettingKey = keyof PublicSiteSettings['modules']
 
@@ -17,6 +18,10 @@ const ROUTE_MODULE_PREFIXES: ReadonlyArray<{ prefix: string, module: ModuleSetti
   { prefix: '/games', module: 'games' },
   { prefix: '/community', module: 'community' },
   { prefix: '/market', module: 'market' },
+  { prefix: '/account/content-pass', module: 'contentPass' },
+  { prefix: '/account/decorations', module: 'decorations' },
+  { prefix: '/account/decoration-shop', module: 'decorations' },
+  { prefix: '/account/theme', module: 'userTheme' },
   { prefix: '/search', module: 'search' }
 ]
 
@@ -41,25 +46,28 @@ export function resolveRouteModuleKey(path: string): ModuleSettingKey | null {
   return null
 }
 
-/** 维护模式下仍需放行的第三方认证回调与绑定路径（如 /auth/qq/*）。 */
+/** 维护模式下仍需放行的第三方认证回调、绑定路径与首次安装向导。 */
 export function isMaintenanceExemptPath(path: string): boolean {
-  return matchesPrefix(path, '/auth')
+  return matchesPrefix(path, '/auth') || matchesPrefix(path, '/setup')
 }
 
-/** 关闭全站游客浏览后仍向未登录访客开放的第三方认证回调、OAuth 授权入口与协议文档路径。 */
+/** 关闭全站游客浏览后仍向未登录访客开放的第三方认证回调、OAuth 授权入口、协议文档与首次安装向导路径。 */
 export function isGuestExemptPath(path: string): boolean {
-  return matchesPrefix(path, '/auth') || matchesPrefix(path, '/oauth') || matchesPrefix(path, '/docs')
+  return matchesPrefix(path, '/auth')
+    || matchesPrefix(path, '/oauth')
+    || matchesPrefix(path, '/docs')
+    || matchesPrefix(path, '/setup')
 }
 
-/** 校验并清洗维护结束后的回跳路径，仅允许站内非维护相对路径，阻断开放重定向。 */
+/** 校验并清洗维护结束后的回跳路径，仅允许站内非维护相对路径，阻断开放重定向与反斜杠混淆。 */
 export function resolveSafeMaintenanceReturnPath(rawRedirect: unknown): string {
   const candidate = Array.isArray(rawRedirect) ? rawRedirect[0] : rawRedirect
   if (typeof candidate !== 'string') return '/'
-  const trimmed = candidate.trim()
-  if (!trimmed.startsWith('/') || trimmed.startsWith('//')) return '/'
-  const pathname = trimmed.split(/[?#]/, 1)[0] || '/'
+  const safe = safeInternalRoute(candidate, '')
+  if (!safe) return '/'
+  const pathname = safe.split(/[?#]/, 1)[0] || '/'
   if (matchesPrefix(pathname, MAINTENANCE_ROUTE_PATH)) return '/'
-  return trimmed
+  return safe
 }
 
 /** 是否应将当前访问拦截至全站维护状态页。 */

@@ -14,12 +14,19 @@ const ok = (route: Route, data: unknown) => route.fulfill({ contentType: 'applic
 
 async function mockContent(page: Page, options: { failShuffle?: boolean; paginated?: boolean; reorderExisting?: boolean } = {}) {
   const requests: Array<{ recommended: boolean; type: string; category: string | null; seed: string | null; sort: string | null }> = []
-  await page.route('**/api/v1/content/taxonomy**', route => ok(route, { dimensions: sections.map((section, index) => ({
-    id: String(9900 + index), articleType: section.type, key: 'category',
-    nameZh: '分类', nameEn: 'Category', description: null, selectionMode: 'SINGLE', active: true, position: index,
-    terms: [{ id: String(9950 + index), dimensionId: String(9900 + index), key: section.category,
-      nameZh: section.category, nameEn: section.category, description: null, parentId: null, active: true, position: 0 }]
-  })) }))
+  await page.route('**/api/v1/content/taxonomy**', route => ok(route, {
+    terms: sections.map((section, index) => ({
+      id: String(9950 + index),
+      articleType: section.type,
+      key: section.category,
+      nameZh: section.category,
+      nameEn: section.category,
+      description: null,
+      parentId: null,
+      active: true,
+      position: 0
+    }))
+  }))
   await page.route('**/sticky-cover.svg', route => route.fulfill({ contentType: 'image/svg+xml',
     body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450"><rect width="800" height="450" fill="#74648b"/><circle cx="600" cy="160" r="120" fill="#d9bfdc"/><path d="M0 450L210 120L500 450" fill="#abc8bf"/></svg>' }))
   await page.route(/\/api\/v1\/(?:content\/feed|recommendations)(?:\?.*)?$/, route => {
@@ -88,14 +95,16 @@ async function expectPinned(page: Page) {
     const mainBounds = main.getBoundingClientRect()
     const controls = header.querySelector('[data-testid="content-feed-ordering"]')!.getBoundingClientRect()
     const headerStyle = getComputedStyle(header)
-    const mainStyle = getComputedStyle(main)
+    const afterStyle = getComputedStyle(header, '::after')
     return {
       gap: Math.round(bounds.top - mainBounds.top),
       controlsVisible: controls.top >= mainBounds.top && controls.bottom <= mainBounds.bottom,
-      surfaceMatch: headerStyle.backgroundColor === mainStyle.backgroundColor,
-      sealed: header.dataset.stuck === 'true' && headerStyle.borderBottomColor !== 'rgba(0, 0, 0, 0)'
+      noHardBorder: headerStyle.borderBottomWidth === '0px',
+      frostedAndShaded: header.dataset.stuck === 'true'
+        && headerStyle.backdropFilter.includes('blur')
+        && afterStyle.opacity === '1'
     }
-  })).toEqual({ gap: 0, controlsVisible: true, surfaceMatch: true, sealed: true })
+  })).toEqual({ gap: 0, controlsVisible: true, noHardBorder: true, frostedAndShaded: true })
 }
 
 for (const section of sections) {

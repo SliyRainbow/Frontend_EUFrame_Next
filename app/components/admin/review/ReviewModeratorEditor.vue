@@ -1,40 +1,55 @@
 <script setup lang="ts">
 /**
- * 审核员线上内容修订工作区：
- * 与预览态保持一致的「左主栏 + 右侧栏（368px）」双栏空间结构，并与前台投稿器能力全面对齐。
- * 左栏支持：
- * - 标题、内容分级、可见范围、简介、子分类（按单选/多选维度）与作品标签；
- * - 各品类专属元数据（游戏开发团队/引擎/首发日期、音乐专辑/艺人/发行日期、图集排版方式）；
- * - 多章小说按章标题与正文修订（支持权限隐藏块）；
- * - 作品正文/导读富文本编辑（支持权限隐藏块）；
- * - 资源下载与权限控制（电子书导出门槛、游戏网盘链接门槛、逐项/批量文件下载条件与独立下载附件）；
- * - 文章附件与同类型媒体引用替换。
+ * 审核员线上内容与待审修订稿原位修订工作区（单一真源结构化架构 + 右侧 Inspector 属性栏）：
+ * - 左主栏聚焦内容与主媒体编排：作品标题（全宽）、作品简介、品类题头元数据、五类结构化主媒体面板（全槽位支持本地上传 + 媒体库选取）、富文本正文与独立附加下载；
+ * - 右侧栏（`ModeratorInspectorAside`）按主流 CMS Inspector 范式统一收口：修订说明与实时改动摘要、作品封面（16:9 舞台 + 媒体库/上传/移除）、公开范围与内容分级、层次化作品分类与标签；
+ * - 根部托管单一共享 `<MediaAssetLibraryDialog>` 实例，绑定 `GET /api/v1/admin/content/{id}/media` 提供「原作者作品素材 / 我的工作媒体库」双域安全选取。
  */
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, provide, reactive, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
-import ContentRichTextEditor from '../../content/editor/ContentRichTextEditor.vue'
+import MediaAssetLibraryDialog from '../../content/editor/MediaAssetLibraryDialog.vue'
 import LoadErrorState from '../../ui/LoadErrorState.vue'
-import ReviewDownloadEditor, {
-  type ModeratorDownloadResourceItem,
-  type ModeratorGameLinkItem
-} from './ReviewDownloadEditor.vue'
-import ReviewMediaEditor from './ReviewMediaEditor.vue'
-import type { ContentArticleDetail, LiteratureChapterEntry } from '../../../features/content/model/article'
-import type { DownloadPolicy } from '../../../features/content/model/downloadSettings'
-import type { ContentReviewDetail, ReviewMediaItem } from '../../../features/content/model/review'
+import ModeratorExtraDownloadsEditor, { type ModeratorExtraDownloadItem } from './editor/ModeratorExtraDownloadsEditor.vue'
+import ModeratorGalleryEditor from './editor/ModeratorGalleryEditor.vue'
+import ModeratorGameEditor from './editor/ModeratorGameEditor.vue'
+import ModeratorInspectorAside from './editor/ModeratorInspectorAside.vue'
+import ModeratorMusicEditor from './editor/ModeratorMusicEditor.vue'
+import ModeratorVideoEditor from './editor/ModeratorVideoEditor.vue'
+import {
+  MODERATOR_MEDIA_PICKER_KEY,
+  useModeratorMediaLibrary
+} from '../../../composables/admin/useModeratorMediaLibrary'
+import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import {
   fetchReviewChapter,
-  type ModeratorAttachmentPayload,
+  type fetchReviewMediaLibrary,
   type ModeratorChapterRevisionPayload,
-  type ModeratorMediaReplacementPayload,
-  type ModeratorRevisionPayload
+  type ModeratorGalleryImagePayload,
+  type ModeratorGameMediaPayload,
+  type ModeratorGameReleasePayload,
+  type ModeratorMusicTrackPayload,
+  type ModeratorRevisionPayload,
+  type ModeratorVideoEpisodePayload
 } from '../../../features/content/api/review'
 import {
   fetchContentTaxonomy,
-  type ContentTaxonomyDimension,
   type ContentTaxonomyTerm
 } from '../../../features/content/api/taxonomy'
+import { siteImageSrc } from '../../../features/content/editor/richTextImage'
+import type { ContentArticleDetail, LiteratureChapterEntry } from '../../../features/content/model/article'
+import type { DownloadPolicy } from '../../../features/content/model/downloadSettings'
+import type { GalleryImageDraft } from '../../../features/content/model/galleryDraft'
+import { gameDraftKey, type GameReleaseDraft, type GameShowcaseMediaDraft } from '../../../features/content/model/gameDraft'
+import type { MusicTrackDraft } from '../../../features/content/model/musicDraft'
+import {
+  reviewedArticle,
+  type ContentReviewDetail
+} from '../../../features/content/model/review'
+import type { VideoEpisodeDraft } from '../../../features/content/model/videoDraft'
+import { ApiError } from '../../../services/http'
 import { resolveErrorMessage } from '../../../utils/errorMessage'
+
+const ContentRichTextEditor = defineAsyncComponent(() => import('../../content/editor/ContentRichTextEditor.vue'))
 
 interface ChapterEditState {
   originalTitle: string
@@ -47,43 +62,30 @@ interface ChapterEditState {
 type GalleryLayoutStyle = 'MASONRY' | 'GRID' | 'SLIDESHOW'
 
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
+const LANGUAGE_TAG_PATTERN = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/
+const EDITOR = 'admin.content.review.moderatorEditor'
 
 const props = withDefaults(defineProps<{
   detail: ContentReviewDetail
   busy?: boolean
   fetchChapter?: typeof fetchReviewChapter
   fetchTaxonomy?: typeof fetchContentTaxonomy
+  fetchMediaLibrary?: typeof fetchReviewMediaLibrary
 }>(), {
   busy: false,
   fetchChapter: undefined,
-  fetchTaxonomy: undefined
+  fetchTaxonomy: undefined,
+  fetchMediaLibrary: undefined
 })
-const emit = defineEmits<{ cancel: [], save: [payload: ModeratorRevisionPayload] }>()
 
-const EDITOR = 'admin.content.review.moderatorEditor'
-const INSPECTOR = 'admin.content.review.inspector'
-const MAX_TAGS = 30
-const ATTACHMENT_ROLES = new Set(['ATTACHMENT', 'SOURCE', 'DOWNLOAD', 'PROMOTION'])
-const RATING_VALUES: ReadonlyArray<ContentArticleDetail['rating']> = ['GENERAL', 'TEEN', 'ADULT']
-const VISIBILITY_VALUES: ReadonlyArray<ContentArticleDetail['visibility']> = ['PUBLIC', 'MEMBERS_ONLY', 'PRIVATE', 'UNLISTED']
-const GALLERY_LAYOUTS: ReadonlyArray<GalleryLayoutStyle> = ['MASONRY', 'GRID', 'SLIDESHOW']
+const emit = defineEmits<{
+  cancel: []
+  save: [payload: ModeratorRevisionPayload]
+}>()
 
-const { t, te, locale } = useI18n()
+const { t } = useI18n()
 const config = useRuntimeConfig()
-const tagInput = ref('')
-
-const ratingOptions = computed(() => RATING_VALUES.map(value => ({
-  value,
-  label: t(`creator.rating.${value}`)
-})))
-const visibilityOptions = computed(() => VISIBILITY_VALUES.map(value => ({
-  value,
-  label: t(`creator.visibility.${value}`)
-})))
-const galleryLayoutOptions = computed(() => GALLERY_LAYOUTS.map(value => ({
-  value,
-  label: t(`creator.gallery.layouts.${value}`)
-})))
+const inspectorRef = ref<InstanceType<typeof ModeratorInspectorAside> | null>(null)
 
 const draft = reactive({
   title: '',
@@ -94,11 +96,14 @@ const draft = reactive({
   visibility: 'PUBLIC' as ContentArticleDetail['visibility'],
   tags: [] as string[],
   taxonomyTermIds: [] as string[],
-  attachments: [] as ModeratorAttachmentPayload[],
-  replacements: [] as ModeratorMediaReplacementPayload[],
-  downloadResources: [] as ModeratorDownloadResourceItem[],
+  videoEpisodes: [] as VideoEpisodeDraft[],
+  musicTracks: [] as MusicTrackDraft[],
+  galleryImages: [] as GalleryImageDraft[],
+  gameReleases: [] as GameReleaseDraft[],
+  gameShowcaseMedia: [] as GameShowcaseMediaDraft[],
+  extraDownloads: [] as ModeratorExtraDownloadItem[],
+  downloadPolicies: {} as Record<string, DownloadPolicy>,
   ebookPolicy: 'ALLOW' as DownloadPolicy,
-  gameLinks: [] as ModeratorGameLinkItem[],
   gameDeveloper: '',
   gameEngine: '',
   gameReleaseDate: '',
@@ -109,50 +114,275 @@ const draft = reactive({
   note: ''
 })
 
-/** 初始快照：用于仅在审核员实际改动子分类、下载规则或网盘门槛时提交对应增量字段 */
+/** 素材显示文件名与图片预览地址注册表（初始化自 detail.media，并在审核员上传或从媒体库选取后即时追加） */
+const assetNames = ref<Record<string, string>>({})
+const assetPreviewUrls = ref<Record<string, string>>({})
+
+/** 初始快照指纹：仅当对应子域发生实际变更时才向后端提交增量字段 */
 const initialTaxonomyFingerprint = ref('')
 const initialDownloadsFingerprint = ref('')
-const initialGameLinksFingerprint = ref('')
-const taxonomyDimensions = ref<ContentTaxonomyDimension[]>([])
+const initialVideoFingerprint = ref('')
+const initialMusicFingerprint = ref('')
+const initialGalleryFingerprint = ref('')
+const initialGameReleasesFingerprint = ref('')
+const initialGameMediaFingerprint = ref('')
+const taxonomyTerms = ref<ContentTaxonomyTerm[]>([])
 
-/** 多章小说按需加载与脏章节追踪状态 */
+/** 多章小说按需加载、脏章节追踪与单章违规移除状态 */
 const selectedChapterId = ref('')
 const chapterLoadingId = ref('')
 const chapterLoadError = ref<string | null>(null)
 const chapterStates = ref<Record<string, ChapterEditState>>({})
+const removedChapterKeys = ref<Set<string>>(new Set())
+const chapterScope = useRequestScope(() => `${props.detail.id}:${props.detail.version}`)
+const taxonomyScope = useRequestScope(() => props.detail.type)
+let resetEpoch = 0
 
-const literatureChapters = computed<LiteratureChapterEntry[]>(() => (
-  props.detail.current.content.kind === 'LITERATURE'
-    ? props.detail.current.content.chapters.filter(item => Boolean(item.id))
+const editingPendingRevision = computed(() => props.detail.pending === 'REVISION' && props.detail.proposed !== null)
+const editableSource = computed<ContentArticleDetail>(() => reviewedArticle(props.detail))
+const authorName = computed(() => props.detail.author.nickname || props.detail.author.username)
+
+function onAssetRegistered(uploaded: { assetId: string; filename: string; previewUrl?: string }) {
+  assetNames.value = { ...assetNames.value, [uploaded.assetId]: uploaded.filename }
+  if (uploaded.previewUrl) {
+    assetPreviewUrls.value = { ...assetPreviewUrls.value, [uploaded.assetId]: uploaded.previewUrl }
+  } else if (/\.(?:jpe?g|png|gif|webp|avif)$/i.test(uploaded.filename)) {
+    assetPreviewUrls.value = { ...assetPreviewUrls.value, [uploaded.assetId]: siteImageSrc(uploaded.assetId) }
+  }
+}
+
+const mediaLibrary = useModeratorMediaLibrary({
+  articleId: () => props.detail.id,
+  authorName: () => authorName.value,
+  onAssetPicked: onAssetRegistered,
+  fetchLibrary: props.fetchMediaLibrary
+})
+provide(MODERATOR_MEDIA_PICKER_KEY, mediaLibrary.picker)
+
+function chapterEditKey(chapter: LiteratureChapterEntry, index: number): string {
+  return chapter.id ? chapter.id : `pos-${index}`
+}
+
+interface EditableChapterItem {
+  key: string
+  chapter: LiteratureChapterEntry
+  index: number
+}
+
+const literatureChapterItems = computed<EditableChapterItem[]>(() => (
+  editableSource.value.content.kind === 'LITERATURE'
+    ? editableSource.value.content.chapters.map((chapter, index) => ({
+        key: chapterEditKey(chapter, index),
+        chapter,
+        index
+      }))
     : []
 ))
 
+const activeChapterItem = computed<EditableChapterItem | null>(() => (
+  literatureChapterItems.value.find(item => item.key === selectedChapterId.value) ?? null
+))
 const activeChapterState = computed(() => (
   selectedChapterId.value ? chapterStates.value[selectedChapterId.value] ?? null : null
 ))
+const remainingChapterCount = computed(() => literatureChapterItems.value.length - removedChapterKeys.value.size)
+const isActiveChapterRemoved = computed(() => Boolean(selectedChapterId.value && removedChapterKeys.value.has(selectedChapterId.value)))
 
 const dirtyChapters = computed<ModeratorChapterRevisionPayload[]>(() => {
   const result: ModeratorChapterRevisionPayload[] = []
-  for (const entry of literatureChapters.value) {
-    const state = chapterStates.value[entry.id]
+  for (const item of literatureChapterItems.value) {
+    if (removedChapterKeys.value.has(item.key)) continue
+    const state = chapterStates.value[item.key]
     if (!state || !state.loaded) continue
     const trimmedTitle = state.title.trim()
     if (trimmedTitle !== state.originalTitle || state.bodyHtml !== state.originalBodyHtml) {
-      result.push({
-        chapterId: entry.id,
-        title: trimmedTitle,
-        bodyHtml: state.bodyHtml
-      })
+      result.push(item.chapter.id
+        ? { chapterId: item.chapter.id, title: trimmedTitle, bodyHtml: state.bodyHtml }
+        : { position: item.index, title: trimmedTitle, bodyHtml: state.bodyHtml })
     }
   }
   return result
 })
 
+const removedChapterIds = computed<string[]>(() => (
+  literatureChapterItems.value
+    .filter(item => Boolean(item.chapter.id) && removedChapterKeys.value.has(item.key))
+    .map(item => item.chapter.id)
+))
+
+const removedChapterPositions = computed<number[]>(() => (
+  literatureChapterItems.value
+    .filter(item => !item.chapter.id && removedChapterKeys.value.has(item.key))
+    .map(item => item.index)
+))
+
+/** 按当前草稿结构收集全部主媒体资产 ID（保持固定确定性顺序，用于汇总 `downloads.resources` 与防重复过滤） */
+const activePrimaryAssetIds = computed<string[]>(() => {
+  const ordered = new Set<string>()
+  const push = (id: string | null | undefined) => {
+    const trimmed = id?.trim()
+    if (trimmed) ordered.add(trimmed)
+  }
+  push(draft.coverAssetId)
+  switch (props.detail.type) {
+    case 'VIDEO':
+      for (const ep of draft.videoEpisodes) {
+        push(ep.videoAssetId)
+        push(ep.posterAssetId)
+        for (const sub of ep.subtitles) push(sub.assetId)
+      }
+      break
+    case 'MUSIC':
+      for (const tr of draft.musicTracks) {
+        push(tr.audioAssetId)
+        push(tr.coverAssetId)
+        for (const lyr of tr.lyrics) push(lyr.sourceAssetId)
+      }
+      break
+    case 'GALLERY':
+      for (const img of draft.galleryImages) push(img.assetId)
+      break
+    case 'GAME':
+      for (const rel of draft.gameReleases) {
+        for (const pkg of rel.packages) push(pkg.assetId)
+      }
+      break
+    case 'LITERATURE':
+      break
+  }
+  return [...ordered]
+})
+
+const serializedDownloadResources = computed<Array<{ assetId: string; policy: DownloadPolicy }>>(() => {
+  const merged = new Map<string, DownloadPolicy>()
+  for (const assetId of activePrimaryAssetIds.value) {
+    merged.set(assetId, draft.downloadPolicies[assetId] ?? 'ALLOW')
+  }
+  for (const extra of draft.extraDownloads) {
+    if (!merged.has(extra.assetId)) {
+      merged.set(extra.assetId, extra.policy)
+    }
+  }
+  return [...merged.entries()].map(([assetId, policy]) => ({ assetId, policy }))
+})
+
+const serializedVideoEpisodes = computed<ModeratorVideoEpisodePayload[]>(() =>
+  draft.videoEpisodes.map((ep, position) => ({
+    ...(ep.episodeId ? { episodeId: ep.episodeId } : {}),
+    title: ep.title.trim(),
+    position,
+    videoAssetId: ep.videoAssetId.trim(),
+    posterAssetId: ep.posterAssetId.trim() || null,
+    subtitles: ep.subtitles.map((sub, subPos) => ({
+      ...(sub.subtitleId ? { subtitleId: sub.subtitleId } : {}),
+      assetId: sub.assetId.trim(),
+      languageTag: sub.languageTag.trim(),
+      label: sub.label.trim(),
+      format: sub.format,
+      defaultSubtitle: sub.defaultSubtitle,
+      position: subPos
+    }))
+  }))
+)
+
+const serializedMusicTracks = computed<ModeratorMusicTrackPayload[]>(() => {
+  const usedByDisc = new Map<number, Set<number>>()
+  const nextSeqByDisc = new Map<number, number>()
+  return draft.musicTracks.map((tr, position) => {
+    const discNumber = Math.max(1, Math.trunc(Number(tr.discNumber) || 1))
+    let used = usedByDisc.get(discNumber)
+    if (!used) {
+      used = new Set()
+      usedByDisc.set(discNumber, used)
+    }
+    const candidate = Math.trunc(Number(tr.trackNumber) || 0)
+    let trackNumber: number
+    if (candidate >= 1 && !used.has(candidate)) {
+      trackNumber = candidate
+    } else {
+      let seq = nextSeqByDisc.get(discNumber) ?? 1
+      while (used.has(seq)) seq += 1
+      trackNumber = seq
+      nextSeqByDisc.set(discNumber, seq + 1)
+    }
+    used.add(trackNumber)
+    return {
+      ...(tr.trackId ? { trackId: tr.trackId } : {}),
+      title: tr.title.trim(),
+      artist: tr.artist.trim(),
+      discNumber,
+      trackNumber,
+      position,
+      audioAssetId: tr.audioAssetId.trim(),
+      coverAssetId: tr.coverAssetId.trim() || null,
+      lyrics: tr.lyrics
+        .filter(lyr => Boolean(lyr.sourceAssetId.trim() || lyr.contentText.trim()))
+        .map(lyr => ({
+          ...(lyr.lyricsId ? { lyricsId: lyr.lyricsId } : {}),
+          languageTag: lyr.languageTag.trim() || 'und',
+          format: lyr.format,
+          contentText: lyr.contentText,
+          sourceAssetId: lyr.sourceAssetId.trim() || null,
+          offsetMs: lyr.format === 'LRC' ? lyr.offsetMs : 0,
+          defaultLyrics: lyr.defaultLyrics
+        }))
+    }
+  })
+})
+
+const serializedGalleryImages = computed<ModeratorGalleryImagePayload[]>(() =>
+  draft.galleryImages.map((img, position) => ({
+    ...(img.imageId ? { imageId: img.imageId } : {}),
+    imageAssetId: img.assetId.trim(),
+    position,
+    title: img.title.trim(),
+    caption: img.caption.trim(),
+    altText: img.altText.trim()
+  }))
+)
+
+const serializedGameReleases = computed<ModeratorGameReleasePayload[]>(() =>
+  draft.gameReleases.map((rel, position) => ({
+    ...(rel.releaseId ? { releaseId: rel.releaseId } : {}),
+    versionName: rel.versionName.trim(),
+    releaseDate: rel.releaseDate.trim() || null,
+    notes: rel.notes.trim(),
+    position,
+    packages: rel.packages.map((pkg, pkgPos) => ({
+      ...(pkg.packageId ? { packageId: pkg.packageId } : {}),
+      assetId: pkg.assetId.trim(),
+      label: pkg.label.trim(),
+      platform: pkg.platform,
+      architecture: pkg.architecture,
+      position: pkgPos
+    })),
+    links: rel.links.map((link, linkPos) => ({
+      ...(link.linkId ? { linkId: link.linkId } : {}),
+      label: link.label.trim(),
+      url: link.url.trim(),
+      extractionCode: link.extractionCode.trim(),
+      platform: link.platform,
+      position: linkPos,
+      downloadPolicy: link.downloadPolicy ?? 'ALLOW'
+    }))
+  }))
+)
+
+const serializedGameMedia = computed<ModeratorGameMediaPayload[]>(() =>
+  draft.gameShowcaseMedia.map((item, position) => ({
+    assetId: item.assetId.trim(),
+    position,
+    label: item.label.trim()
+  }))
+)
+
 const hasInvalidChapter = computed(() => dirtyChapters.value.some(item => !item.title))
 const gameDateInvalid = computed(() => (
   props.detail.type === 'GAME'
-  && Boolean(draft.gameReleaseDate.trim())
-  && !ISO_DATE_PATTERN.test(draft.gameReleaseDate.trim())
+  && (
+    (Boolean(draft.gameReleaseDate.trim()) && !ISO_DATE_PATTERN.test(draft.gameReleaseDate.trim()))
+    || draft.gameReleases.some(rel => Boolean(rel.releaseDate.trim()) && !ISO_DATE_PATTERN.test(rel.releaseDate.trim()))
+  )
 ))
 const musicDateInvalid = computed(() => (
   props.detail.type === 'MUSIC'
@@ -160,157 +390,180 @@ const musicDateInvalid = computed(() => (
   && !ISO_DATE_PATTERN.test(draft.musicReleaseDate.trim())
 ))
 
+const structuredMediaInvalid = computed(() => {
+  switch (props.detail.type) {
+    case 'VIDEO':
+      return draft.videoEpisodes.length === 0 || draft.videoEpisodes.some(ep =>
+        !ep.title.trim()
+        || !ep.videoAssetId.trim()
+        || ep.subtitles.some(sub => !sub.assetId.trim() || !LANGUAGE_TAG_PATTERN.test(sub.languageTag.trim()))
+      )
+    case 'MUSIC':
+      return draft.musicTracks.length === 0 || draft.musicTracks.some(tr => !tr.title.trim() || !tr.audioAssetId.trim())
+    case 'GALLERY':
+      return draft.galleryImages.length === 0
+        || /<img\b/i.test(draft.bodyHtml)
+        || draft.galleryImages.some(img => !img.assetId.trim())
+    case 'GAME': {
+      const totalRes = draft.gameReleases.reduce((sum, rel) => sum + rel.packages.length + rel.links.length, 0)
+      if (totalRes === 0) return true
+      return draft.gameReleases.some(rel =>
+        rel.packages.some(pkg => !pkg.assetId.trim())
+        || rel.links.some(link => !link.label.trim() || !link.url.trim())
+      )
+    }
+    default:
+      return false
+  }
+})
+
 const currentTaxonomyFingerprint = computed(() => [...draft.taxonomyTermIds].sort().join(','))
 const currentDownloadsFingerprint = computed(() => JSON.stringify({
   ebookPolicy: draft.ebookPolicy,
-  resources: draft.downloadResources.map(item => `${item.assetId}:${item.policy}`)
+  resources: serializedDownloadResources.value.map(item => `${item.assetId}:${item.policy}`)
 }))
-const currentGameLinksFingerprint = computed(() => JSON.stringify(
-  draft.gameLinks.map(link => `${link.linkId}:${link.downloadPolicy}`)
-))
-
-/**
- * 聚合可选封面图片：过滤未就绪项与系统生成的图集缩略图，并按素材 ID 严格去重。
- */
-const imageOptions = computed<ReviewMediaItem[]>(() => {
-  const unique = new Map<string, ReviewMediaItem>()
-  for (const media of props.detail.media) {
-    if (media.mediaKind !== 'IMAGE' || media.status !== 'READY') continue
-    if (media.role === 'GALLERY_THUMBNAIL' && media.id !== draft.coverAssetId) continue
-    const existing = unique.get(media.id)
-    if (!existing || media.role === 'COVER') {
-      unique.set(media.id, media)
-    }
-  }
-  return [...unique.values()]
-})
+const currentVideoFingerprint = computed(() => JSON.stringify(serializedVideoEpisodes.value))
+const currentMusicFingerprint = computed(() => JSON.stringify(serializedMusicTracks.value))
+const currentGalleryFingerprint = computed(() => JSON.stringify(serializedGalleryImages.value))
+const currentGameReleasesFingerprint = computed(() => JSON.stringify(serializedGameReleases.value))
+const currentGameMediaFingerprint = computed(() => JSON.stringify(serializedGameMedia.value))
 
 const selectedCoverUrl = computed(() => {
   if (!draft.coverAssetId) return null
-  return imageOptions.value.find(item => item.id === draft.coverAssetId)?.previewUrl ?? props.detail.current.cover?.url ?? null
+  return assetPreviewUrls.value[draft.coverAssetId]
+    ?? (editableSource.value.cover?.id === draft.coverAssetId ? editableSource.value.cover.url : null)
+    ?? siteImageSrc(draft.coverAssetId)
 })
-const authorName = computed(() => props.detail.author.nickname || props.detail.author.username)
+const selectedCoverFilename = computed(() => (
+  draft.coverAssetId ? (assetNames.value[draft.coverAssetId] ?? `#${draft.coverAssetId}`) : null
+))
+
+const changedFields = computed<string[]>(() => {
+  const source = editableSource.value
+  const fields: string[] = []
+  if (draft.title.trim() !== source.title) fields.push('title')
+  if (draft.summary.trim() !== source.summary) fields.push('summary')
+  if (draft.bodyHtml !== source.bodyHtml) fields.push('body')
+  if ((draft.coverAssetId ?? null) !== (source.cover?.id ?? null)) fields.push('cover')
+  const layoutChanged = props.detail.type === 'GALLERY'
+    && source.content.kind === 'GALLERY'
+    && draft.galleryLayout !== source.content.layoutStyle
+  if (draft.visibility !== source.visibility || draft.rating !== source.rating || layoutChanged) {
+    fields.push('publishing')
+  }
+  if (currentTaxonomyFingerprint.value !== initialTaxonomyFingerprint.value) fields.push('taxonomy')
+  if (draft.tags.join('\u0000') !== source.tags.join('\u0000')) fields.push('tags')
+
+  let mediaChanged = false
+  if (props.detail.type === 'VIDEO') {
+    mediaChanged = currentVideoFingerprint.value !== initialVideoFingerprint.value
+  } else if (props.detail.type === 'MUSIC' && source.content.kind === 'MUSIC') {
+    mediaChanged = currentMusicFingerprint.value !== initialMusicFingerprint.value
+      || draft.musicAlbumTitle.trim() !== source.content.albumTitle
+      || draft.musicAlbumArtist.trim() !== source.content.albumArtist
+      || draft.musicReleaseDate.trim() !== (source.content.releaseDate ?? '')
+  } else if (props.detail.type === 'GALLERY') {
+    mediaChanged = currentGalleryFingerprint.value !== initialGalleryFingerprint.value
+  } else if (props.detail.type === 'GAME' && source.content.kind === 'GAME') {
+    mediaChanged = currentGameReleasesFingerprint.value !== initialGameReleasesFingerprint.value
+      || currentGameMediaFingerprint.value !== initialGameMediaFingerprint.value
+      || draft.gameDeveloper.trim() !== source.content.developer
+      || draft.gameEngine.trim() !== source.content.engine
+      || draft.gameReleaseDate.trim() !== (source.content.releaseDate ?? '')
+  }
+  if (mediaChanged) fields.push('media')
+  if (dirtyChapters.value.length > 0 || removedChapterKeys.value.size > 0) fields.push('chapters')
+  if (currentDownloadsFingerprint.value !== initialDownloadsFingerprint.value) fields.push('downloads')
+  return fields
+})
+
+const saveBlockReason = computed<string>(() => {
+  if (!draft.title.trim()) return t(`${EDITOR}.inspector.blockReasons.missingTitle`)
+  if (hasInvalidChapter.value) return t(`${EDITOR}.inspector.blockReasons.invalidChapter`)
+  if (gameDateInvalid.value || musicDateInvalid.value) return t(`${EDITOR}.inspector.blockReasons.invalidDate`)
+  if (structuredMediaInvalid.value) return t(`${EDITOR}.inspector.blockReasons.invalidMedia`)
+  if (chapterLoadingId.value) return t(`${EDITOR}.inspector.blockReasons.loadingChapter`)
+  if (!draft.note.trim()) return t(`${EDITOR}.inspector.blockReasons.missingNote`)
+  return ''
+})
+
 const canSave = computed(() => (
   Boolean(draft.title.trim() && draft.note.trim())
   && !hasInvalidChapter.value
   && !gameDateInvalid.value
   && !musicDateInvalid.value
+  && !structuredMediaInvalid.value
   && !chapterLoadingId.value
   && !props.busy
 ))
 
+const status = computed(() => ({
+  canSave: canSave.value,
+  changedCount: changedFields.value.length,
+  missingNote: !draft.note.trim(),
+  blockReason: saveBlockReason.value
+}))
+
 watch(() => [props.detail.id, props.detail.version], reset, { immediate: true })
 watch(() => props.detail.type, loadTaxonomyCatalog, { immediate: true })
 
-function buildDownloadResources(current: ContentArticleDetail, mediaList: ReviewMediaItem[]): ModeratorDownloadResourceItem[] {
-  const saved = new Map((current.downloads?.resources ?? []).map(item => [item.assetId, item]))
-  const mediaById = new Map(mediaList.map(item => [item.id, item]))
-  const items = new Map<string, ModeratorDownloadResourceItem>()
-
-  const roleText = (role: string) => {
-    const key = `${INSPECTOR}.roles.${role}`
-    return te(key) ? t(key) : role
-  }
-
-  const register = (assetId: string | null | undefined, fallbackTitle: string, role: string) => {
-    if (!assetId || items.has(assetId)) return
-    const savedItem = saved.get(assetId)
-    const media = mediaById.get(assetId)
-    items.set(assetId, {
-      assetId,
-      filename: savedItem?.filename || fallbackTitle || media?.originalFilename || `#${assetId}`,
-      roleLabel: roleText(role),
-      policy: savedItem?.policy ?? 'ALLOW',
-      attached: false
-    })
-  }
-
-  register(current.cover?.id, t(`${INSPECTOR}.roles.COVER`), 'COVER')
-  switch (current.content.kind) {
-    case 'VIDEO':
-      for (const ep of current.content.episodes) {
-        register(ep.source.id, ep.title, 'VIDEO')
-        register(ep.poster?.id, '', 'POSTER')
-        for (const sub of ep.subtitles) register(sub.source.id, sub.label, 'SUBTITLE')
-      }
-      break
-    case 'MUSIC':
-      for (const tr of current.content.tracks) {
-        register(tr.source.id, tr.title, 'AUDIO')
-        register(tr.cover?.id, '', 'TRACK_COVER')
-        for (const lyr of tr.lyrics) register(lyr.source?.id, lyr.languageTag, 'LYRICS')
-      }
-      break
-    case 'GALLERY':
-      for (const img of current.content.images) {
-        register(img.source.id, img.title, 'GALLERY_IMAGE')
-      }
-      break
-    case 'GAME':
-      for (const rel of current.content.releases) {
-        for (const pkg of rel.packages) {
-          register(pkg.source.id, pkg.label || pkg.fileName, 'GAME_PACKAGE')
-        }
-      }
-      break
-    case 'LITERATURE':
-      break
-  }
-
-  for (const savedItem of saved.values()) {
-    if (!items.has(savedItem.assetId)) {
-      const media = mediaById.get(savedItem.assetId)
-      items.set(savedItem.assetId, {
-        assetId: savedItem.assetId,
-        filename: savedItem.filename || media?.originalFilename || `#${savedItem.assetId}`,
-        roleLabel: t('download.settings.attachments'),
-        policy: savedItem.policy,
-        attached: true
-      })
-    }
-  }
-  return [...items.values()]
+function setSinglePolicy(assetId: string, policy: DownloadPolicy) {
+  if (!assetId) return
+  draft.downloadPolicies = { ...draft.downloadPolicies, [assetId]: policy }
 }
 
-function buildGameLinks(current: ContentArticleDetail): ModeratorGameLinkItem[] {
-  if (current.content.kind !== 'GAME') return []
-  const links: ModeratorGameLinkItem[] = []
-  for (const release of current.content.releases) {
-    const releaseName = release.versionName || t('admin.content.review.preview.game.unnamedRelease')
-    for (const link of release.links) {
-      if (!link.id) continue
-      links.push({
-        linkId: link.id,
-        releaseName,
-        label: link.label,
-        host: link.host,
-        downloadPolicy: link.downloadPolicy ?? 'ALLOW'
-      })
-    }
+function setBatchPolicies(assetIds: string[], policy: DownloadPolicy) {
+  const next = { ...draft.downloadPolicies }
+  for (const id of assetIds) {
+    if (id) next[id] = policy
   }
-  return links
+  draft.downloadPolicies = next
 }
 
 async function loadTaxonomyCatalog() {
+  const expectedType = props.detail.type
   const loader = props.fetchTaxonomy ?? (import.meta.client ? fetchContentTaxonomy : null)
   if (!loader) {
-    taxonomyDimensions.value = []
+    taxonomyTerms.value = []
     return
   }
+  const request = taxonomyScope.begin(true)
   try {
     const catalog = await loader({
-      type: props.detail.type,
+      type: expectedType,
       activeOnly: true,
-      apiBase: config.public.apiBase as string | undefined
+      apiBase: config.public.apiBase as string | undefined,
+      signal: request.signal
     })
-    taxonomyDimensions.value = catalog.dimensions.filter(dimension => dimension.terms.length > 0)
-  } catch {
-    taxonomyDimensions.value = []
+    if (!request.current() || props.detail.type !== expectedType) return
+    taxonomyTerms.value = (catalog.terms ?? []).filter(term => term.articleType === expectedType && term.active)
+  } catch (error) {
+    if (error instanceof ApiError) error.silent = true
+    if (request.current()) taxonomyTerms.value = []
+  } finally {
+    request.finish()
   }
 }
 
 function reset() {
-  const current = props.detail.current
+  resetEpoch += 1
+  chapterLoadingId.value = ''
+  removedChapterKeys.value = new Set()
+  const current = editableSource.value
+
+  const names: Record<string, string> = {}
+  const previews: Record<string, string> = {}
+  for (const item of props.detail.media) {
+    names[item.id] = item.originalFilename || item.caption || `#${item.id}`
+    if (item.previewUrl) previews[item.id] = item.previewUrl
+  }
+  for (const res of current.downloads?.resources ?? []) {
+    if (res.filename && !names[res.assetId]) names[res.assetId] = res.filename
+  }
+  if (current.cover?.id && current.cover.url) {
+    previews[current.cover.id] = current.cover.url
+  }
+
   draft.title = current.title
   draft.summary = current.summary
   draft.bodyHtml = current.bodyHtml
@@ -319,46 +572,174 @@ function reset() {
   draft.visibility = current.visibility
   draft.tags = [...current.tags]
   draft.taxonomyTermIds = current.taxonomy.map(item => item.termId)
-  draft.attachments = props.detail.media.filter(media => ATTACHMENT_ROLES.has(media.role)).map(media => ({
-    assetId: media.id, role: media.role as ModeratorAttachmentPayload['role'], caption: media.caption ?? media.originalFilename ?? undefined
-  }))
-  draft.replacements = []
-  draft.downloadResources = buildDownloadResources(current, props.detail.media)
   draft.ebookPolicy = current.downloads?.ebookPolicy ?? 'ALLOW'
-  draft.gameLinks = buildGameLinks(current)
   draft.gameDeveloper = current.content.kind === 'GAME' ? current.content.developer : ''
   draft.gameEngine = current.content.kind === 'GAME' ? current.content.engine : ''
   draft.gameReleaseDate = current.content.kind === 'GAME' ? (current.content.releaseDate ?? '') : ''
   draft.musicAlbumTitle = current.content.kind === 'MUSIC' ? current.content.albumTitle : ''
   draft.musicAlbumArtist = current.content.kind === 'MUSIC' ? current.content.albumArtist : ''
   draft.musicReleaseDate = current.content.kind === 'MUSIC' ? (current.content.releaseDate ?? '') : ''
-  draft.galleryLayout = current.content.kind === 'GALLERY' ? current.content.layoutStyle : 'MASONRY'
+  draft.galleryLayout = current.content.kind === 'GALLERY' ? (current.content.layoutStyle || 'MASONRY') : 'MASONRY'
   draft.note = ''
-  tagInput.value = ''
+
+  if (current.content.kind === 'VIDEO') {
+    draft.videoEpisodes = current.content.episodes.map((ep) => {
+      if (ep.title && !names[ep.source.id]) names[ep.source.id] = ep.title
+      if (ep.poster?.url) previews[ep.poster.id] = ep.poster.url
+      return {
+        ...(ep.id ? { episodeId: ep.id } : {}),
+        title: ep.title,
+        videoAssetId: ep.source.id,
+        posterAssetId: ep.poster?.id ?? '',
+        subtitles: ep.subtitles.map((sub) => {
+          if (sub.label && !names[sub.source.id]) names[sub.source.id] = sub.label
+          return {
+            ...(sub.id ? { subtitleId: sub.id } : {}),
+            assetId: sub.source.id,
+            languageTag: sub.languageTag,
+            label: sub.label,
+            format: sub.format,
+            defaultSubtitle: sub.defaultSubtitle
+          }
+        })
+      }
+    })
+  } else {
+    draft.videoEpisodes = []
+  }
+
+  if (current.content.kind === 'MUSIC') {
+    draft.musicTracks = current.content.tracks.map((tr) => {
+      if (tr.title && !names[tr.source.id]) names[tr.source.id] = tr.title
+      if (tr.cover?.url) previews[tr.cover.id] = tr.cover.url
+      return {
+        ...(tr.id ? { trackId: tr.id } : {}),
+        title: tr.title,
+        artist: tr.artist,
+        discNumber: tr.discNumber,
+        trackNumber: tr.trackNumber,
+        audioAssetId: tr.source.id,
+        coverAssetId: tr.cover?.id ?? '',
+        lyrics: tr.lyrics.map(lyr => ({
+          ...(lyr.id ? { lyricsId: lyr.id } : {}),
+          languageTag: lyr.languageTag || 'und',
+          format: lyr.format,
+          contentText: lyr.contentText ?? '',
+          sourceAssetId: lyr.source?.id ?? '',
+          offsetMs: lyr.offsetMs ?? 0,
+          defaultLyrics: lyr.defaultLyrics
+        }))
+      }
+    })
+  } else {
+    draft.musicTracks = []
+  }
+
+  if (current.content.kind === 'GALLERY') {
+    draft.galleryImages = current.content.images.map((img) => {
+      if (img.source.url) previews[img.source.id] = img.source.url
+      if (img.title && !names[img.source.id]) names[img.source.id] = img.title
+      return {
+        ...(img.id ? { imageId: img.id } : {}),
+        assetId: img.source.id,
+        title: img.title,
+        caption: img.caption,
+        altText: img.altText
+      }
+    })
+  } else {
+    draft.galleryImages = []
+  }
+
+  if (current.content.kind === 'GAME') {
+    draft.gameShowcaseMedia = (current.content.media ?? []).map((item) => {
+      if (item.source.url) previews[item.source.id] = item.source.url
+      if (item.label && !names[item.source.id]) names[item.source.id] = item.label
+      return {
+        key: gameDraftKey('media', item.source.id),
+        assetId: item.source.id,
+        kind: item.source.mimeType?.startsWith('video/') ? 'VIDEO' : 'IMAGE',
+        label: item.label
+      }
+    })
+    draft.gameReleases = current.content.releases.map(rel => ({
+      key: gameDraftKey('release', rel.id || undefined),
+      ...(rel.id ? { releaseId: rel.id } : {}),
+      versionName: rel.versionName,
+      releaseDate: rel.releaseDate ?? '',
+      notes: rel.notes,
+      packages: rel.packages.map((pkg) => {
+        if ((pkg.fileName || pkg.label) && !names[pkg.source.id]) {
+          names[pkg.source.id] = pkg.fileName || pkg.label
+        }
+        return {
+          key: gameDraftKey('package', pkg.id || undefined),
+          ...(pkg.id ? { packageId: pkg.id } : {}),
+          assetId: pkg.source.id,
+          label: pkg.label,
+          platform: pkg.platform,
+          architecture: pkg.architecture
+        }
+      }),
+      links: rel.links.map(link => ({
+        key: gameDraftKey('link', link.id || undefined),
+        ...(link.id ? { linkId: link.id } : {}),
+        label: link.label,
+        url: link.url ?? '',
+        extractionCode: link.extractionCode ?? '',
+        platform: link.platform,
+        downloadPolicy: link.downloadPolicy ?? 'ALLOW'
+      }))
+    }))
+  } else {
+    draft.gameShowcaseMedia = []
+    draft.gameReleases = []
+  }
+
+  assetNames.value = names
+  assetPreviewUrls.value = previews
+
+  const policies: Record<string, DownloadPolicy> = {}
+  for (const res of current.downloads?.resources ?? []) {
+    policies[res.assetId] = res.policy
+  }
+  draft.downloadPolicies = policies
+
+  const primarySet = new Set(activePrimaryAssetIds.value)
+  draft.extraDownloads = (current.downloads?.resources ?? [])
+    .filter(res => !primarySet.has(res.assetId))
+    .map(res => ({
+      assetId: res.assetId,
+      filename: res.filename || names[res.assetId] || `#${res.assetId}`,
+      policy: res.policy
+    }))
 
   initialTaxonomyFingerprint.value = currentTaxonomyFingerprint.value
   initialDownloadsFingerprint.value = currentDownloadsFingerprint.value
-  initialGameLinksFingerprint.value = currentGameLinksFingerprint.value
+  initialVideoFingerprint.value = currentVideoFingerprint.value
+  initialMusicFingerprint.value = currentMusicFingerprint.value
+  initialGalleryFingerprint.value = currentGalleryFingerprint.value
+  initialGameReleasesFingerprint.value = currentGameReleasesFingerprint.value
+  initialGameMediaFingerprint.value = currentGameMediaFingerprint.value
 
   const states: Record<string, ChapterEditState> = {}
   if (current.content.kind === 'LITERATURE') {
-    for (const chapter of current.content.chapters) {
-      if (!chapter.id) continue
-      states[chapter.id] = {
+    current.content.chapters.forEach((chapter, index) => {
+      const key = chapterEditKey(chapter, index)
+      const inlineBody = chapter.bodyHtml !== undefined && chapter.bodyHtml !== null
+      states[key] = {
         originalTitle: chapter.title,
-        originalBodyHtml: chapter.bodyHtml ?? '',
+        originalBodyHtml: inlineBody ? (chapter.bodyHtml ?? '') : '',
         title: chapter.title,
-        bodyHtml: chapter.bodyHtml ?? '',
-        loaded: chapter.bodyHtml !== undefined
+        bodyHtml: inlineBody ? (chapter.bodyHtml ?? '') : '',
+        loaded: inlineBody || !chapter.id
       }
-    }
-    const firstId = current.content.chapters.find(item => Boolean(item.id))?.id ?? ''
-    selectedChapterId.value = firstId
+    })
+    const firstKey = current.content.chapters.length ? chapterEditKey(current.content.chapters[0]!, 0) : ''
+    selectedChapterId.value = firstKey
     chapterStates.value = states
     chapterLoadError.value = null
-    if (firstId) {
-      void ensureChapterLoaded(firstId)
-    }
+    if (firstKey) void ensureChapterLoaded(firstKey)
   } else {
     selectedChapterId.value = ''
     chapterStates.value = {}
@@ -366,60 +747,68 @@ function reset() {
   }
 }
 
-function dimensionLabel(dimension: ContentTaxonomyDimension): string {
-  return locale.value.startsWith('zh') ? dimension.nameZh : dimension.nameEn || dimension.nameZh
-}
-
-function termLabel(term: ContentTaxonomyTerm): string {
-  return locale.value.startsWith('zh') ? term.nameZh : term.nameEn || term.nameZh
-}
-
-function toggleTaxonomyTerm(dimension: ContentTaxonomyDimension, termId: string) {
+function toggleTaxonomyTerm(termId: string) {
   if (props.busy) return
   const selected = new Set(draft.taxonomyTermIds)
-  if (selected.has(termId)) {
-    selected.delete(termId)
-  } else {
-    if (dimension.selectionMode === 'SINGLE') {
-      for (const sibling of dimension.terms) {
-        selected.delete(sibling.id)
-      }
-    }
-    selected.add(termId)
-  }
+  if (selected.has(termId)) selected.delete(termId)
+  else selected.add(termId)
   draft.taxonomyTermIds = [...selected]
 }
 
-async function ensureChapterLoaded(chapterId: string) {
-  const currentState = chapterStates.value[chapterId]
-  if (!chapterId || !currentState || currentState.loaded) return
-  chapterLoadingId.value = chapterId
+async function ensureChapterLoaded(chapterKeyStr: string) {
+  const currentState = chapterStates.value[chapterKeyStr]
+  const item = literatureChapterItems.value.find(entry => entry.key === chapterKeyStr)
+  if (!chapterKeyStr || !currentState || currentState.loaded || !item?.chapter.id || removedChapterKeys.value.has(chapterKeyStr)) return
+  const realChapterId = item.chapter.id
+  const epoch = resetEpoch
+  const expectedArticleKey = `${props.detail.id}:${props.detail.version}`
+  const request = chapterScope.begin(true)
+  chapterLoadingId.value = chapterKeyStr
   chapterLoadError.value = null
   try {
-    const loaded = await (props.fetchChapter ?? fetchReviewChapter)(props.detail.id, chapterId, {
-      apiBase: config.public.apiBase as string | undefined
+    const loaded = await (props.fetchChapter ?? fetchReviewChapter)(props.detail.id, realChapterId, {
+      apiBase: config.public.apiBase as string | undefined,
+      signal: request.signal
     })
-    const latest = chapterStates.value[chapterId]
+    if (!request.current() || epoch !== resetEpoch || `${props.detail.id}:${props.detail.version}` !== expectedArticleKey) return
+    const latest = chapterStates.value[chapterKeyStr]
     if (!latest) return
     chapterStates.value = {
       ...chapterStates.value,
-      [chapterId]: {
+      [chapterKeyStr]: {
         originalTitle: loaded.title || latest.originalTitle,
         originalBodyHtml: loaded.bodyHtml,
-        title: latest.title || loaded.title,
+        title: latest.title !== latest.originalTitle ? latest.title : (loaded.title || latest.originalTitle),
         bodyHtml: loaded.bodyHtml,
         loaded: true
       }
     }
   } catch (error) {
-    if (selectedChapterId.value === chapterId) {
+    if (error instanceof ApiError) error.silent = true
+    if (epoch === resetEpoch && selectedChapterId.value === chapterKeyStr) {
       chapterLoadError.value = resolveErrorMessage(error, t, `${EDITOR}.chapters.loadFailed`)
     }
   } finally {
-    if (chapterLoadingId.value === chapterId) {
+    if (epoch === resetEpoch && chapterLoadingId.value === chapterKeyStr) {
       chapterLoadingId.value = ''
     }
+    request.finish()
   }
+}
+
+function toggleRemoveActiveChapter() {
+  const key = selectedChapterId.value
+  if (!key || props.busy) return
+  const next = new Set(removedChapterKeys.value)
+  if (next.has(key)) {
+    next.delete(key)
+    removedChapterKeys.value = next
+    void ensureChapterLoaded(key)
+    return
+  }
+  if (remainingChapterCount.value <= 1) return
+  next.add(key)
+  removedChapterKeys.value = next
 }
 
 function onSelectChapter(event: Event) {
@@ -443,34 +832,29 @@ function updateActiveChapterBody(bodyHtml: string) {
   chapterStates.value = { ...chapterStates.value, [id]: { ...state, bodyHtml } }
 }
 
-function isChapterDirty(chapterId: string): boolean {
-  const state = chapterStates.value[chapterId]
+function isChapterDirty(chapterKeyStr: string): boolean {
+  if (removedChapterKeys.value.has(chapterKeyStr)) return false
+  const state = chapterStates.value[chapterKeyStr]
   return Boolean(state?.loaded && (state.title.trim() !== state.originalTitle || state.bodyHtml !== state.originalBodyHtml))
 }
 
-function chapterOptionLabel(chapter: LiteratureChapterEntry, index: number): string {
-  const state = chapterStates.value[chapter.id]
-  const shownTitle = state?.title.trim() || chapter.title
-  const base = `${t('admin.content.review.preview.literature.chapterNumber', { number: index + 1 })} · ${shownTitle}`
-  return isChapterDirty(chapter.id) ? `${base} (${t(`${EDITOR}.chapters.modifiedBadge`)})` : base
+function chapterOptionLabel(item: EditableChapterItem): string {
+  const state = chapterStates.value[item.key]
+  const shownTitle = state?.title.trim() || item.chapter.title
+  const base = `${t('admin.content.review.preview.literature.chapterNumber', { number: item.index + 1 })} · ${shownTitle}`
+  const badges: string[] = []
+  if (!item.chapter.id) badges.push(t(`${EDITOR}.chapters.newInRevisionBadge`))
+  if (removedChapterKeys.value.has(item.key)) badges.push(t(`${EDITOR}.chapters.removedBadge`))
+  else if (isChapterDirty(item.key)) badges.push(t(`${EDITOR}.chapters.modifiedBadge`))
+  return badges.length ? `${base} (${badges.join(' · ')})` : base
 }
 
 function valueFromEvent(event: Event): string {
   return (event.target as EventTarget & { value?: string }).value ?? ''
 }
 
-function addTags() {
-  const additions = tagInput.value.split(/[,，\n]/).map(tag => tag.trim()).filter(Boolean)
-  for (const tag of additions) {
-    if (draft.tags.length >= MAX_TAGS) break
-    if (!draft.tags.some(item => item.toLocaleLowerCase() === tag.toLocaleLowerCase())) draft.tags.push(tag)
-  }
-  tagInput.value = ''
-}
-
 function save() {
   if (!canSave.value) return
-  const replacementMap = new Map(draft.replacements.map(item => [item.oldAssetId, item.newAssetId]))
   const payload: ModeratorRevisionPayload = {
     title: draft.title.trim(),
     summary: draft.summary.trim(),
@@ -479,28 +863,20 @@ function save() {
     rating: draft.rating,
     visibility: draft.visibility,
     tags: [...draft.tags],
-    attachments: [...draft.attachments],
-    mediaReplacements: [...draft.replacements],
     note: draft.note.trim(),
     version: props.detail.version
   }
 
   if (currentTaxonomyFingerprint.value !== initialTaxonomyFingerprint.value) {
-    const activeTermIds = new Set(taxonomyDimensions.value.flatMap(dim => dim.terms.map(term => term.id)))
+    const activeTermIds = new Set(taxonomyTerms.value.map(term => term.id))
     payload.taxonomyTermIds = draft.taxonomyTermIds.filter(id => activeTermIds.size === 0 || activeTermIds.has(id))
   }
 
-  if (props.detail.type === 'GAME') {
-    payload.gameMetadata = {
-      developer: draft.gameDeveloper.trim() || null,
-      engine: draft.gameEngine.trim() || null,
-      releaseDate: draft.gameReleaseDate.trim() || null
-    }
-    if (currentGameLinksFingerprint.value !== initialGameLinksFingerprint.value) {
-      payload.gameLinkPolicies = draft.gameLinks.map(link => ({
-        linkId: link.linkId,
-        downloadPolicy: link.downloadPolicy
-      }))
+  let structuredChanged = false
+  if (props.detail.type === 'VIDEO') {
+    if (currentVideoFingerprint.value !== initialVideoFingerprint.value) {
+      payload.videoEpisodes = serializedVideoEpisodes.value
+      structuredChanged = true
     }
   } else if (props.detail.type === 'MUSIC') {
     payload.musicMetadata = {
@@ -508,94 +884,93 @@ function save() {
       albumArtist: draft.musicAlbumArtist.trim() || null,
       releaseDate: draft.musicReleaseDate.trim() || null
     }
+    if (currentMusicFingerprint.value !== initialMusicFingerprint.value) {
+      payload.musicTracks = serializedMusicTracks.value
+      structuredChanged = true
+    }
   } else if (props.detail.type === 'GALLERY') {
     payload.galleryLayout = draft.galleryLayout
-  } else if (props.detail.type === 'LITERATURE' && dirtyChapters.value.length > 0) {
-    payload.chapters = dirtyChapters.value
+    if (currentGalleryFingerprint.value !== initialGalleryFingerprint.value) {
+      payload.galleryImages = serializedGalleryImages.value
+      structuredChanged = true
+    }
+  } else if (props.detail.type === 'GAME') {
+    payload.gameMetadata = {
+      developer: draft.gameDeveloper.trim() || null,
+      engine: draft.gameEngine.trim() || null,
+      releaseDate: draft.gameReleaseDate.trim() || null
+    }
+    if (currentGameReleasesFingerprint.value !== initialGameReleasesFingerprint.value) {
+      payload.gameReleases = serializedGameReleases.value
+      structuredChanged = true
+    }
+    if (currentGameMediaFingerprint.value !== initialGameMediaFingerprint.value) {
+      payload.gameMedia = serializedGameMedia.value
+      structuredChanged = true
+    }
+  } else if (props.detail.type === 'LITERATURE') {
+    if (dirtyChapters.value.length > 0) payload.chapters = dirtyChapters.value
+    if (removedChapterIds.value.length > 0) payload.removedChapterIds = removedChapterIds.value
+    if (removedChapterPositions.value.length > 0) payload.removedChapterPositions = removedChapterPositions.value
   }
 
-  if (currentDownloadsFingerprint.value !== initialDownloadsFingerprint.value) {
+  if (structuredChanged || currentDownloadsFingerprint.value !== initialDownloadsFingerprint.value) {
     payload.downloads = {
-      resources: draft.downloadResources.map(item => ({
-        assetId: replacementMap.get(item.assetId) ?? item.assetId,
-        policy: item.policy
-      })),
+      resources: serializedDownloadResources.value,
       ebookPolicy: draft.ebookPolicy
     }
   }
 
   emit('save', payload)
 }
+
+function focusNote() {
+  inspectorRef.value?.focusNote()
+}
+
+defineExpose({ triggerSave: save, focusNote, status })
 </script>
 
-<!-- Material Web components use native named slots; Vue's deprecated slot-attribute rule only targets Vue components. -->
+<!-- Material Web components use native named slots. -->
 <!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <div data-testid="review-moderator-editor" class="moderator-editor">
-    <!-- 左主栏：基本信息与品类规格 + 章节修订 + 正文/导读 + 资源下载权限控制 + 附件与媒体替换 -->
+    <!-- 左主栏：聚焦作品题头简介、五类结构化主媒体（内联下载配权 + 媒体库双轨选取）、正文与独立附加下载 -->
     <div class="moderator-editor__main">
       <section class="editor-card">
         <header class="editor-card__header">
-          <div class="flex items-center gap-2.5">
+          <div class="flex min-w-0 items-center gap-2.5">
             <span class="editor-card__badge"><UIcon name="i-lucide-file-pen-line" class="size-4" /></span>
-            <div>
+            <div class="min-w-0">
               <h3>{{ t(`${EDITOR}.info.heading`) }}</h3>
-              <p>{{ t(`${EDITOR}.info.hint`) }}</p>
+              <p v-if="editingPendingRevision">{{ t(`${EDITOR}.info.pendingRevisionHint`) }}</p>
             </div>
           </div>
         </header>
 
         <div class="editor-card__fields">
-          <div class="title-meta-grid">
-            <md-outlined-text-field
-              class="material-field" data-testid="review-editor-title" :label="t(`${EDITOR}.info.title`)" required :value="draft.title" :maxlength="200"
-              @input="draft.title = valueFromEvent($event)"
-            />
-            <md-outlined-select
-              class="material-field"
-              data-testid="review-editor-rating"
-              menu-positioning="fixed"
-              :label="t(`${EDITOR}.info.rating`)"
-              :supporting-text="t(`${EDITOR}.info.ratingHint`)"
-              :value="draft.rating"
-              :disabled="busy"
-              @change="draft.rating = valueFromEvent($event) as ContentArticleDetail['rating']"
-            >
-              <md-select-option
-                v-for="option in ratingOptions"
-                :key="option.value"
-                :value="option.value"
-                :display-text="option.label"
-              >
-                <div slot="headline">{{ option.label }}</div>
-              </md-select-option>
-            </md-outlined-select>
-            <md-outlined-select
-              class="material-field"
-              data-testid="review-editor-visibility"
-              menu-positioning="fixed"
-              :label="t(`${EDITOR}.info.visibility`)"
-              :value="draft.visibility"
-              :disabled="busy"
-              @change="draft.visibility = valueFromEvent($event) as ContentArticleDetail['visibility']"
-            >
-              <md-select-option
-                v-for="option in visibilityOptions"
-                :key="option.value"
-                :value="option.value"
-                :display-text="option.label"
-              >
-                <div slot="headline">{{ option.label }}</div>
-              </md-select-option>
-            </md-outlined-select>
-          </div>
-
           <md-outlined-text-field
-            class="material-field" type="textarea" :label="t(`${EDITOR}.info.summary`)" :rows="3"
-            :value="draft.summary" :maxlength="500" @input="draft.summary = valueFromEvent($event)"
+            class="material-field"
+            data-testid="review-editor-title"
+            :label="t(`${EDITOR}.info.title`)"
+            required
+            :value="draft.title"
+            :maxlength="200"
+            :disabled="busy || undefined"
+            @input="draft.title = valueFromEvent($event)"
           />
 
-          <!-- 游戏专属规格修订字段 -->
+          <md-outlined-text-field
+            class="material-field"
+            type="textarea"
+            :label="t(`${EDITOR}.info.summary`)"
+            :rows="3"
+            :value="draft.summary"
+            :maxlength="500"
+            :disabled="busy || undefined"
+            @input="draft.summary = valueFromEvent($event)"
+          />
+
           <div v-if="detail.type === 'GAME'" class="triple-metadata-grid" data-testid="review-editor-game-metadata">
             <md-outlined-text-field
               class="material-field"
@@ -603,6 +978,7 @@ function save() {
               :label="t(`${EDITOR}.game.developer`)"
               :value="draft.gameDeveloper"
               :maxlength="200"
+              :disabled="busy || undefined"
               @input="draft.gameDeveloper = valueFromEvent($event)"
             />
             <md-outlined-text-field
@@ -611,6 +987,7 @@ function save() {
               :label="t(`${EDITOR}.game.engine`)"
               :value="draft.gameEngine"
               :maxlength="100"
+              :disabled="busy || undefined"
               @input="draft.gameEngine = valueFromEvent($event)"
             />
             <md-outlined-text-field
@@ -619,13 +996,13 @@ function save() {
               :label="t(`${EDITOR}.game.releaseDate`)"
               placeholder="YYYY-MM-DD"
               :value="draft.gameReleaseDate"
+              :disabled="busy || undefined"
               :error="gameDateInvalid || undefined"
               :error-text="gameDateInvalid ? t(`${EDITOR}.game.releaseDateInvalid`) : undefined"
               @input="draft.gameReleaseDate = valueFromEvent($event)"
             />
           </div>
 
-          <!-- 音乐专属专辑元数据修订字段 -->
           <div v-else-if="detail.type === 'MUSIC'" class="triple-metadata-grid" data-testid="review-editor-music-metadata">
             <md-outlined-text-field
               class="material-field"
@@ -633,6 +1010,7 @@ function save() {
               :label="t(`${EDITOR}.music.albumTitle`)"
               :value="draft.musicAlbumTitle"
               :maxlength="200"
+              :disabled="busy || undefined"
               @input="draft.musicAlbumTitle = valueFromEvent($event)"
             />
             <md-outlined-text-field
@@ -641,6 +1019,7 @@ function save() {
               :label="t(`${EDITOR}.music.albumArtist`)"
               :value="draft.musicAlbumArtist"
               :maxlength="200"
+              :disabled="busy || undefined"
               @input="draft.musicAlbumArtist = valueFromEvent($event)"
             />
             <md-outlined-text-field
@@ -649,110 +1028,133 @@ function save() {
               :label="t(`${EDITOR}.music.releaseDate`)"
               placeholder="YYYY-MM-DD"
               :value="draft.musicReleaseDate"
+              :disabled="busy || undefined"
               :error="musicDateInvalid || undefined"
               :error-text="musicDateInvalid ? t(`${EDITOR}.game.releaseDateInvalid`) : undefined"
               @input="draft.musicReleaseDate = valueFromEvent($event)"
             />
           </div>
-
-          <!-- 图集专属排版方式修订字段 -->
-          <div v-else-if="detail.type === 'GALLERY'" class="gallery-layout-row" data-testid="review-editor-gallery-metadata">
-            <md-outlined-select
-              class="material-field"
-              data-testid="review-editor-gallery-layout"
-              menu-positioning="fixed"
-              :label="t(`${EDITOR}.gallery.layoutStyle`)"
-              :value="draft.galleryLayout"
-              :disabled="busy"
-              @change="draft.galleryLayout = valueFromEvent($event) as GalleryLayoutStyle"
-            >
-              <md-select-option
-                v-for="option in galleryLayoutOptions"
-                :key="option.value"
-                :value="option.value"
-                :display-text="option.label"
-              >
-                <div slot="headline">{{ option.label }}</div>
-              </md-select-option>
-            </md-outlined-select>
-          </div>
-
-          <!-- 子分类维度选择（与前台创作器 TaxonomyPicker 规则同步） -->
-          <div v-if="taxonomyDimensions.length" class="taxonomy-editor" data-testid="review-editor-taxonomy">
-            <div v-for="dimension in taxonomyDimensions" :key="dimension.id" class="taxonomy-editor__dimension">
-              <div class="taxonomy-editor__label">
-                <span>{{ dimensionLabel(dimension) }}</span>
-                <small>{{ t(`admin.taxonomy.${dimension.selectionMode === 'SINGLE' ? 'single' : 'multi'}`) }}</small>
-              </div>
-              <md-chip-set class="taxonomy-chip-set">
-                <md-filter-chip
-                  v-for="term in dimension.terms"
-                  :key="term.id"
-                  :data-testid="`review-editor-term-${term.id}`"
-                  :label="termLabel(term)"
-                  :selected="draft.taxonomyTermIds.includes(term.id) || undefined"
-                  :disabled="busy || undefined"
-                  @click.prevent="toggleTaxonomyTerm(dimension, term.id)"
-                />
-              </md-chip-set>
-            </div>
-          </div>
-
-          <div class="moderator-editor__tags">
-            <md-outlined-text-field
-              class="material-field" :label="t(`${EDITOR}.info.tags`)" :value="tagInput" :maxlength="60"
-              :supporting-text="t(`${EDITOR}.info.tagsHint`)" @input="tagInput = valueFromEvent($event)"
-              @keydown.enter.prevent="addTags" @blur="addTags"
-            />
-            <md-chip-set v-if="draft.tags.length" class="tag-pill-list" :aria-label="t(`${EDITOR}.info.tagsLabel`)">
-              <md-input-chip
-                v-for="(tag, index) in draft.tags"
-                :key="`${tag}-${index}`"
-                :label="`#${tag}`"
-                remove-only
-                @remove="draft.tags.splice(index, 1)"
-              />
-            </md-chip-set>
-          </div>
         </div>
       </section>
 
-      <!-- 多章小说按章修订区块 -->
-      <section v-if="detail.type === 'LITERATURE' && literatureChapters.length" class="editor-card" data-testid="review-editor-chapters">
+      <!-- 按品类挂载单一真源结构化编辑面板（主媒体 + 关联字幕/歌词/图注/网盘链接 + 就地下载配权 + 媒体库选取） -->
+      <ModeratorVideoEditor
+        v-if="detail.type === 'VIDEO'"
+        :episodes="draft.videoEpisodes"
+        :policies="draft.downloadPolicies"
+        :asset-names="assetNames"
+        :disabled="busy"
+        @update:episodes="draft.videoEpisodes = $event"
+        @update:policy="setSinglePolicy"
+        @asset-uploaded="onAssetRegistered"
+      />
+
+      <ModeratorMusicEditor
+        v-else-if="detail.type === 'MUSIC'"
+        :tracks="draft.musicTracks"
+        :policies="draft.downloadPolicies"
+        :asset-names="assetNames"
+        :disabled="busy"
+        @update:tracks="draft.musicTracks = $event"
+        @update:policy="setSinglePolicy"
+        @asset-uploaded="onAssetRegistered"
+      />
+
+      <ModeratorGalleryEditor
+        v-else-if="detail.type === 'GALLERY'"
+        :images="draft.galleryImages"
+        :policies="draft.downloadPolicies"
+        :asset-names="assetNames"
+        :preview-urls="assetPreviewUrls"
+        :disabled="busy"
+        @update:images="draft.galleryImages = $event"
+        @update:policy="setSinglePolicy"
+        @batch-policy="setBatchPolicies"
+        @asset-uploaded="onAssetRegistered"
+      />
+
+      <ModeratorGameEditor
+        v-else-if="detail.type === 'GAME'"
+        :releases="draft.gameReleases"
+        :showcase-media="draft.gameShowcaseMedia"
+        :policies="draft.downloadPolicies"
+        :asset-names="assetNames"
+        :preview-urls="assetPreviewUrls"
+        :disabled="busy"
+        @update:releases="draft.gameReleases = $event"
+        @update:showcase-media="draft.gameShowcaseMedia = $event"
+        @update:policy="setSinglePolicy"
+        @asset-uploaded="onAssetRegistered"
+      />
+
+      <section v-else-if="detail.type === 'LITERATURE' && literatureChapterItems.length" class="editor-card" data-testid="review-editor-chapters">
         <header class="editor-card__header">
-          <div class="flex items-center gap-2.5">
+          <div class="flex min-w-0 flex-1 items-center gap-2.5">
             <span class="editor-card__badge"><UIcon name="i-lucide-book-open-check" class="size-4" /></span>
-            <div>
+            <div class="flex min-w-0 items-center gap-2">
               <h3>{{ t(`${EDITOR}.chapters.heading`) }}</h3>
-              <p>{{ t(`${EDITOR}.chapters.hint`) }}</p>
+              <span class="chapter-total-pill">{{ literatureChapterItems.length }}</span>
             </div>
           </div>
-          <span v-if="dirtyChapters.length" class="chapter-dirty-pill" data-testid="review-editor-dirty-chapters">
-            {{ t(`${EDITOR}.chapters.dirtyCount`, { count: dirtyChapters.length }) }}
-          </span>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span v-if="dirtyChapters.length" class="chapter-dirty-pill" data-testid="review-editor-dirty-chapters">
+              {{ t(`${EDITOR}.chapters.dirtyCount`, { count: dirtyChapters.length }) }}
+            </span>
+            <span v-if="removedChapterKeys.size" class="chapter-removed-pill" data-testid="review-editor-removed-chapters">
+              {{ t(`${EDITOR}.chapters.removedCount`, { count: removedChapterKeys.size }) }}
+            </span>
+          </div>
         </header>
 
         <div class="editor-card__fields">
-          <md-outlined-select
-            class="material-field"
-            data-testid="review-editor-chapter-select"
-            menu-positioning="fixed"
-            :label="t(`${EDITOR}.chapters.selectLabel`)"
-            :value="selectedChapterId"
-            :disabled="busy || Boolean(chapterLoadingId)"
-            @change="onSelectChapter"
-          >
-            <md-select-option
-              v-for="(chapter, index) in literatureChapters"
-              :key="chapter.id"
-              :value="chapter.id"
-              :display-text="chapterOptionLabel(chapter, index)"
+          <div class="chapter-select-row">
+            <md-outlined-select
+              class="material-field"
+              data-testid="review-editor-chapter-select"
+              menu-positioning="fixed"
+              :label="t(`${EDITOR}.chapters.selectLabel`)"
+              :value="selectedChapterId"
+              :disabled="busy || Boolean(chapterLoadingId)"
+              @change="onSelectChapter"
             >
-              <div slot="headline">{{ chapterOptionLabel(chapter, index) }}</div>
-            </md-select-option>
-          </md-outlined-select>
+              <md-select-option
+                v-for="item in literatureChapterItems"
+                :key="item.key"
+                :value="item.key"
+                :display-text="chapterOptionLabel(item)"
+              >
+                <div slot="headline">{{ chapterOptionLabel(item) }}</div>
+              </md-select-option>
+            </md-outlined-select>
 
-          <p v-if="chapterLoadingId" class="text-sm text-[var(--md-sys-color-on-surface-variant)]">
+            <md-filled-tonal-button
+              v-if="isActiveChapterRemoved"
+              class="chapter-remove-btn"
+              data-testid="review-editor-chapter-restore"
+              :disabled="busy || undefined"
+              @click="toggleRemoveActiveChapter"
+            >
+              <UIcon slot="icon" name="i-lucide-undo-2" class="size-4" />
+              {{ t(`${EDITOR}.chapters.restoreChapter`) }}
+            </md-filled-tonal-button>
+            <md-outlined-button
+              v-else-if="literatureChapterItems.length > 1"
+              class="ui-danger-action-outlined chapter-remove-btn"
+              data-testid="review-editor-chapter-remove"
+              :disabled="busy || remainingChapterCount <= 1 || undefined"
+              :title="remainingChapterCount <= 1 ? t(`${EDITOR}.chapters.minOneChapterHint`) : undefined"
+              @click="toggleRemoveActiveChapter"
+            >
+              <UIcon slot="icon" name="i-lucide-trash-2" class="size-4" />
+              {{ t(`${EDITOR}.chapters.removeChapter`) }}
+            </md-outlined-button>
+          </div>
+
+          <div v-if="isActiveChapterRemoved" class="chapter-removed-banner" data-testid="review-editor-chapter-removed-notice">
+            <UIcon name="i-lucide-trash-2" class="mt-0.5 size-4 shrink-0" />
+            <span>{{ t(`${EDITOR}.chapters.removedNotice`, { title: activeChapterState?.title || activeChapterItem?.chapter.title || '' }) }}</span>
+          </div>
+          <p v-else-if="chapterLoadingId" class="text-sm text-[var(--md-sys-color-on-surface-variant)]">
             {{ t(`${EDITOR}.chapters.loading`) }}
           </p>
           <LoadErrorState
@@ -784,6 +1186,7 @@ function save() {
         </div>
       </section>
 
+      <!-- 作品正文 / 小说导读 -->
       <section class="editor-card">
         <header class="editor-card__header">
           <div class="flex items-center gap-2.5">
@@ -796,174 +1199,72 @@ function save() {
         <ContentRichTextEditor v-model="draft.bodyHtml" hidden-content :max-length="500000" test-id="admin-review-body" />
       </section>
 
-      <!-- 资源下载权限与附加下载文件管理（同步前台投稿下载设置能力） -->
-      <section class="editor-card">
-        <header class="editor-card__header">
-          <div class="flex items-center gap-2.5">
-            <span class="editor-card__badge"><UIcon name="i-lucide-download" class="size-4" /></span>
-            <div>
-              <h3>{{ t(`${EDITOR}.downloads.heading`) }}</h3>
-              <p>{{ t(`${EDITOR}.downloads.hint`) }}</p>
-            </div>
-          </div>
-        </header>
-        <ReviewDownloadEditor
-          :article-type="detail.type"
-          :resources="draft.downloadResources"
-          :ebook-policy="draft.ebookPolicy"
-          :game-links="draft.gameLinks"
-          :disabled="busy"
-          @update:resources="draft.downloadResources = $event"
-          @update:ebook-policy="draft.ebookPolicy = $event"
-          @update:game-links="draft.gameLinks = $event"
-        />
-      </section>
-
-      <section class="editor-card">
-        <header class="editor-card__header">
-          <div class="flex items-center gap-2.5">
-            <span class="editor-card__badge"><UIcon name="i-lucide-paperclip" class="size-4" /></span>
-            <div>
-              <h3>{{ t(`${EDITOR}.media.heading`) }}</h3>
-              <p>{{ t(`${EDITOR}.media.hint`) }}</p>
-            </div>
-          </div>
-        </header>
-        <ReviewMediaEditor
-          :media="detail.media" :attachments="draft.attachments" :replacements="draft.replacements" :disabled="busy"
-          @update:attachments="draft.attachments = $event" @update:replacements="draft.replacements = $event"
-        />
-      </section>
+      <!-- 单一真源：独立附加下载文件与小说整书导出权限（自动排除上方主媒体已占用资产） -->
+      <ModeratorExtraDownloadsEditor
+        :article-type="detail.type"
+        :extra-files="draft.extraDownloads"
+        :ebook-policy="draft.ebookPolicy"
+        :excluded-asset-ids="activePrimaryAssetIds"
+        :disabled="busy"
+        @update:extra-files="draft.extraDownloads = $event"
+        @update:ebook-policy="draft.ebookPolicy = $event"
+        @asset-uploaded="onAssetRegistered"
+      />
     </div>
 
-    <!-- 右侧栏：封面选择（与预览态右侧封面比例及位置呼应）+ 修订说明与提交卡片 -->
-    <aside class="moderator-editor__aside">
-      <section class="editor-card">
-        <header class="editor-card__header">
-          <div class="flex items-center gap-2.5">
-            <span class="editor-card__badge"><UIcon name="i-lucide-image" class="size-4" /></span>
-            <div>
-              <h3>{{ t(`${EDITOR}.cover.heading`) }}</h3>
-              <p v-if="imageOptions.length">{{ t(`${EDITOR}.cover.candidateCount`, { count: imageOptions.length }) }}</p>
-            </div>
-          </div>
-          <label :class="['cover-clear-pill', { 'cover-clear-pill--active': draft.coverAssetId === null }]">
-            <md-radio class="sr-only" name="review-cover" value="none" :checked="draft.coverAssetId === null" @change="draft.coverAssetId = null" />
-            <UIcon :name="draft.coverAssetId === null ? 'i-lucide-check-circle-2' : 'i-lucide-circle-off'" class="size-3.5" />
-            <span>{{ t(`${EDITOR}.cover.none`) }}</span>
-          </label>
-        </header>
+    <!-- 右侧属性栏（Inspector）：修订说明与改动摘要 + 封面（媒体库/上传/移除）+ 公开范围与分级 + 分组分类与标签 -->
+    <ModeratorInspectorAside
+      ref="inspectorRef"
+      class="moderator-editor__aside"
+      :article-type="detail.type"
+      :author-name="authorName"
+      :editing-pending-revision="editingPendingRevision"
+      :cover-asset-id="draft.coverAssetId"
+      :cover-preview-url="selectedCoverUrl"
+      :cover-filename="selectedCoverFilename"
+      :visibility="draft.visibility"
+      :rating="draft.rating"
+      :gallery-layout="draft.galleryLayout"
+      :taxonomy-terms="taxonomyTerms"
+      :selected-term-ids="draft.taxonomyTermIds"
+      :tags="draft.tags"
+      :note="draft.note"
+      :changed-fields="changedFields"
+      :save-block-reason="saveBlockReason"
+      :can-save="canSave"
+      :busy="busy"
+      @update:cover-asset-id="draft.coverAssetId = $event"
+      @update:visibility="draft.visibility = $event"
+      @update:rating="draft.rating = $event"
+      @update:gallery-layout="draft.galleryLayout = $event"
+      @toggle-term="toggleTaxonomyTerm"
+      @update:tags="draft.tags = $event"
+      @update:note="draft.note = $event"
+      @asset-uploaded="onAssetRegistered"
+      @cancel="emit('cancel')"
+      @save="save"
+    />
 
-        <div
-          :class="[
-            'moderator-editor__cover-preview',
-            {
-              'moderator-editor__cover-preview--square': detail.type === 'MUSIC',
-              'moderator-editor__cover-preview--book': detail.type === 'LITERATURE'
-            }
-          ]"
-        >
-          <img v-if="selectedCoverUrl" decoding="async" :src="selectedCoverUrl" :alt="t(`${EDITOR}.cover.selectedAlt`)">
-          <span v-else><UIcon name="i-lucide-image-off" class="size-6" />{{ t(`${EDITOR}.cover.empty`) }}</span>
-        </div>
-
-        <div v-if="imageOptions.length" class="cover-option-grid" role="radiogroup" :aria-label="t(`${EDITOR}.cover.groupLabel`)">
-          <label
-            v-for="(media, index) in imageOptions"
-            :key="media.id"
-            :class="['cover-option-card', { 'cover-option-card--selected': draft.coverAssetId === media.id }]"
-          >
-            <md-radio class="sr-only" name="review-cover" :value="media.id" :checked="draft.coverAssetId === media.id" @change="draft.coverAssetId = media.id" />
-            <div class="cover-option-card__thumb">
-              <img :loading="index < 6 ? 'eager' : 'lazy'" decoding="async" :src="media.previewUrl" alt="">
-              <span v-if="draft.coverAssetId === media.id" class="cover-option-card__check">
-                <UIcon name="i-lucide-check" class="size-3.5" />
-              </span>
-            </div>
-            <span class="cover-option-card__name">{{ media.originalFilename || t(`${EDITOR}.cover.imageFallback`, { id: media.id }) }}</span>
-          </label>
-        </div>
-        <p v-else class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${EDITOR}.cover.noImages`) }}</p>
-      </section>
-
-      <section class="editor-card moderator-editor__submit-card">
-        <div class="moderator-editor__context">
-          <div>
-            <span>{{ t('admin.content.review.inspector.basics.type') }}</span>
-            <strong>{{ t(`creator.types.${detail.type}.label`) }}</strong>
-          </div>
-          <div>
-            <span>{{ t('admin.content.review.inspector.author.eyebrow') }}</span>
-            <strong class="truncate">{{ authorName }}</strong>
-          </div>
-        </div>
-
-        <md-outlined-text-field
-          class="material-field" data-testid="review-editor-note" type="textarea" :label="t(`${EDITOR}.note`)" required :rows="4"
-          :value="draft.note" :maxlength="1000" :supporting-text="t(`${EDITOR}.noteHint`)" @input="draft.note = valueFromEvent($event)"
-        />
-        <div class="moderator-editor__actions">
-          <md-outlined-button :disabled="busy" @click="emit('cancel')">{{ t(`${EDITOR}.cancel`) }}</md-outlined-button>
-          <md-filled-button data-testid="review-editor-save" :disabled="!canSave" @click="save">
-            <UIcon slot="icon" name="i-lucide-save" />{{ t(`${EDITOR}.save`) }}
-          </md-filled-button>
-        </div>
-      </section>
-    </aside>
+    <!-- 工作区单一共享受控媒体库弹窗（原作者作品级素材 / 审核员本人素材） -->
+    <MediaAssetLibraryDialog
+      :open="mediaLibrary.open.value"
+      :kinds="mediaLibrary.kinds.value"
+      :multiple="mediaLibrary.multiple.value"
+      :max="mediaLibrary.max.value"
+      :used-ids="mediaLibrary.usedIds.value"
+      :purpose="mediaLibrary.purpose.value"
+      :scopes="mediaLibrary.scopes.value"
+      :title-override="mediaLibrary.titleOverride.value"
+      :loader="mediaLibrary.loader"
+      @update:open="mediaLibrary.open.value = $event"
+      @select="mediaLibrary.onSelect"
+      @select-many="mediaLibrary.onSelectMany"
+    />
   </div>
 </template>
 
+<style scoped src="../../../assets/css/moderator-editor.css" />
 <style scoped>
-.moderator-editor {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 368px;
-  gap: 20px;
-  align-items: start;
-}
-
-.moderator-editor__main {
-  display: grid;
-  min-width: 0;
-  gap: 16px;
-}
-
-.moderator-editor__aside {
-  position: sticky;
-  top: 16px;
-  display: grid;
-  min-width: 0;
-  gap: 16px;
-}
-
-.editor-card {
-  display: grid;
-  gap: 16px;
-  padding: 20px 22px;
-  border-radius: var(--md-sys-shape-extra-large, 24px);
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 70%, transparent);
-  background: var(--md-sys-color-surface-container-lowest);
-}
-
-.editor-card__header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.editor-card__badge {
-  display: inline-flex;
-  width: 34px;
-  height: 34px;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  border-radius: 10px;
-  color: var(--md-sys-color-on-secondary-container);
-  background: var(--md-sys-color-secondary-container);
-}
-
 .editor-card__header h3 {
   margin: 0;
   font-size: 15px;
@@ -974,18 +1275,12 @@ function save() {
   margin: 2px 0 0;
   color: var(--md-sys-color-on-surface-variant);
   font-size: 12px;
+  line-height: 1.45;
 }
 
 .editor-card__fields {
   display: grid;
   gap: 16px;
-}
-
-.title-meta-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 200px 168px;
-  gap: 12px;
-  align-items: start;
 }
 
 .triple-metadata-grid {
@@ -994,49 +1289,19 @@ function save() {
   gap: 12px;
 }
 
-.gallery-layout-row {
-  max-width: 280px;
-}
-
-.taxonomy-editor {
-  display: grid;
-  gap: 12px;
-  padding: 12px 14px;
-  border-radius: 14px;
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 60%, transparent);
-  background: var(--md-sys-color-surface-container-low);
-}
-
-.taxonomy-editor__dimension {
-  display: grid;
-  gap: 8px;
-}
-
-.taxonomy-editor__label {
-  display: flex;
+.chapter-total-pill {
+  display: inline-flex;
+  min-width: 22px;
+  height: 20px;
   align-items: center;
-  gap: 8px;
-  font-size: 12.5px;
-  font-weight: 700;
-  color: var(--md-sys-color-on-surface);
-}
-
-.taxonomy-editor__label small {
+  justify-content: center;
   border-radius: 9999px;
-  padding: 1px 7px;
+  padding-inline: 7px;
   font-size: 11px;
-  font-weight: 500;
-  color: var(--md-sys-color-on-surface-variant);
-  background: var(--md-sys-color-surface-container-high);
-}
-
-.taxonomy-chip-set {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  --md-filter-chip-container-height: 30px;
-  --md-filter-chip-container-shape: 9999px;
-  --md-filter-chip-label-text-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--md-sys-color-on-secondary-container);
+  background: var(--md-sys-color-secondary-container);
 }
 
 .chapter-dirty-pill {
@@ -1048,202 +1313,49 @@ function save() {
   background: var(--md-sys-color-primary-container);
 }
 
+.chapter-removed-pill {
+  border-radius: 9999px;
+  padding: 3px 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--md-sys-color-on-error-container);
+  background: var(--md-sys-color-error-container);
+}
+
+.chapter-select-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+}
+
+.chapter-remove-btn {
+  flex-shrink: 0;
+  --md-outlined-button-container-height: 44px;
+  --md-filled-tonal-button-container-height: 44px;
+}
+
+.chapter-removed-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--md-sys-color-on-error-container);
+  background: color-mix(in srgb, var(--md-sys-color-error-container) 62%, transparent);
+}
+
 .material-field {
   width: 100%;
   min-width: 0;
 }
 
-.moderator-editor__tags {
-  display: grid;
-  gap: 10px;
-}
-
-.tag-pill-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  --md-input-chip-container-height: 30px;
-  --md-input-chip-container-shape: 9999px;
-  --md-input-chip-label-text-size: 12.5px;
-}
-
-.cover-clear-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 10px;
-  border-radius: 9999px;
-  border: 1px solid var(--md-sys-color-outline-variant);
-  color: var(--md-sys-color-on-surface-variant);
-  background: var(--md-sys-color-surface-container-low);
-  font-size: 11.5px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.cover-clear-pill--active {
-  border-color: var(--md-sys-color-primary);
-  color: var(--md-sys-color-primary);
-  background: color-mix(in srgb, var(--md-sys-color-primary) 10%, transparent);
-}
-
-.moderator-editor__cover-preview {
-  display: grid;
-  aspect-ratio: 16/9;
-  place-items: center;
-  overflow: hidden;
-  border-radius: var(--md-sys-shape-large, 16px);
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 70%, transparent);
-  color: var(--md-sys-color-on-surface-variant);
-  background: var(--md-sys-color-surface-container);
-  font-size: 12.5px;
-}
-
-.moderator-editor__cover-preview--square {
-  aspect-ratio: 1;
-  max-width: 180px;
-}
-
-.moderator-editor__cover-preview--book {
-  aspect-ratio: 3/4;
-  max-width: 160px;
-}
-
-.moderator-editor__cover-preview > img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.moderator-editor__cover-preview > span {
-  display: flex;
-  align-items: center;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.cover-option-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  max-height: 248px;
-  overflow-y: auto;
-  padding: 2px;
-}
-
-.cover-option-card {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 5px;
-  padding: 6px;
-  border-radius: 12px;
-  border: 1.5px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 75%, transparent);
-  background: var(--md-sys-color-surface-container-low);
-  text-align: left;
-  cursor: pointer;
-  transition: border-color 150ms ease, background-color 150ms ease;
-}
-
-.cover-option-card:hover {
-  background: var(--md-sys-color-surface-container);
-}
-
-.cover-option-card--selected {
-  border-color: var(--md-sys-color-primary);
-  background: color-mix(in srgb, var(--md-sys-color-primary) 8%, var(--md-sys-color-surface-container-lowest));
-}
-
-.cover-option-card__thumb {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 16/10;
-  overflow: hidden;
-  border-radius: 8px;
-  background: var(--md-sys-color-surface-container-high);
-}
-
-.cover-option-card__thumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.cover-option-card__check {
-  position: absolute;
-  top: 5px;
-  right: 5px;
-  display: inline-flex;
-  width: 20px;
-  height: 20px;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  color: var(--md-sys-color-on-primary);
-  background: var(--md-sys-color-primary);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, .2);
-}
-
-.cover-option-card__name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--md-sys-color-on-surface);
-}
-
-.moderator-editor__context {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-
-.moderator-editor__context > div {
-  display: grid;
-  gap: 2px;
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: var(--md-sys-color-surface-container-low);
-}
-
-.moderator-editor__context span {
-  font-size: 11px;
-  color: var(--md-sys-color-on-surface-variant);
-}
-
-.moderator-editor__context strong {
-  font-size: 12.5px;
-  font-weight: 700;
-}
-
-.moderator-editor__submit-card {
-  gap: 14px;
-}
-
-.moderator-editor__actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 10px;
-}
-
-@media (max-width: 1100px) {
-  .moderator-editor {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .moderator-editor__aside {
-    position: static;
-  }
-}
-
 @media (max-width: 780px) {
-  .title-meta-grid,
-  .triple-metadata-grid {
+  .triple-metadata-grid,
+  .chapter-select-row {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .editor-card {
-    padding: 16px;
   }
 }
 </style>

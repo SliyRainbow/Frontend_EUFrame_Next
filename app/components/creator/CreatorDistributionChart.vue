@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { useI18n } from '#imports'
 import MaterialChart from '../charts/MaterialChart.vue'
-import { chartColorToken, type ChartDatum } from '../../features/analytics/model/chart'
+import { chartColorToken, type ChartDatum } from '../../utils/chart'
 
 const props = defineProps<{
   title: string

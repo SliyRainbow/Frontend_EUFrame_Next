@@ -21,18 +21,22 @@ import {
   accountRouteSegment,
   isOnAccountMenuItem,
   resolveAccountMenuItem,
+  resolveVisibleAccountMenuItems,
   type AccountMenuItem
 } from '../../config/accountNavigation'
+import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProfile'
 import { useWalletNavigation } from '../../composables/user/useWalletNavigation'
 
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
+const siteSettings = useSiteSettings()
 const { profile } = useCurrentUserProfile({ autoLoad: true })
 const { openWallet } = useWalletNavigation()
 
-const activeItem = computed(() => resolveAccountMenuItem(route.path))
+const visibleMenuItems = computed(() => resolveVisibleAccountMenuItems(siteSettings.modules.value))
+const activeItem = computed(() => resolveAccountMenuItem(route.path, visibleMenuItems.value))
 const activeSegment = computed(() => accountRouteSegment(route.path))
 
 /** 移动端 hub 路由判定：路径正好是 /account（结尾可带 /） */
@@ -75,7 +79,7 @@ function backToHub() {
           @open="openWallet"
           @navigate="navigate(ACCOUNT_WALLET_ITEM)"
         />
-        <AccountMenu :active="activeItem.key" @navigate="navigate" />
+        <AccountMenu :active="activeItem.key" :items="visibleMenuItems" @navigate="navigate" />
       </aside>
 
       <main

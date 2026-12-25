@@ -20,6 +20,7 @@ import {
   setArticleLike
 } from '../../features/content/api/articleActions'
 import { mapContentArticleToVideoDetail, playerForEpisode } from '../../features/content/presentation/videoDetail'
+import { richTextToPlainText } from '../../features/content/presentation/richTextSanitizer'
 import { isArticleLoginRequired, isArticleNotFoundError, isArticleRatingRestrictedError, ratingRestrictedErrorPayload } from '../../features/content/api/articleDetail'
 import { useViewHistoryRecording } from '../recommendation/useViewHistoryRecording'
 
@@ -44,7 +45,10 @@ export function useVideoDetailPage() {
   const feedback = useFeedback()
   const siteSettings = useSiteSettings()
   const apiBase = computed(() => config.public.apiBase as string | undefined)
-  const wsBase = computed(() => (config.public.wsBase as string | undefined) || 'http://localhost:8080')
+  const wsBase = computed(() => {
+    const value = typeof config.public.wsBase === 'string' ? config.public.wsBase.trim() : ''
+    return value || undefined
+  })
   const commentCursor = ref<string | null>(null)
   const commentHasMore = ref(true)
 
@@ -70,11 +74,11 @@ export function useVideoDetailPage() {
           signal: context.signal
         })
       } catch (err) {
-        if (isArticleLoginRequired(err)) throw createError({ statusCode: 401, message: '请登录后阅读该作品' })
-        if (isArticleNotFoundError(err)) throw createError({ statusCode: 404, message: '视频资源不存在' })
+        if (isArticleLoginRequired(err)) throw createError({ statusCode: 401, message: t('contentAccess.membersOnly') })
+        if (isArticleNotFoundError(err)) throw createError({ statusCode: 404, message: t('video.detail.notFound') })
         // 分级受限要转成带 data.code 的 NuxtError：SSR 序列化只保留 statusCode/message/data，
         // 原始 ApiError 的业务码过不了 hydration，客户端就渲染不出引导界面。
-        if (isArticleRatingRestrictedError(err)) throw createError(ratingRestrictedErrorPayload('该内容受内容分级限制'))
+        if (isArticleRatingRestrictedError(err)) throw createError(ratingRestrictedErrorPayload(t('ratingGate.title')))
         throw err
       }
     },
@@ -100,7 +104,7 @@ export function useVideoDetailPage() {
     onServerPrefetch(async () => {
       if (!initialDetail.value && !initialError.value) await refreshInitialDetail()
       if (isArticleNotFoundError(initialError.value)) {
-        throw createError({ statusCode: 404, message: '视频资源不存在' })
+        throw createError({ statusCode: 404, message: t('video.detail.notFound') })
       }
     })
   }
@@ -206,6 +210,19 @@ export function useVideoDetailPage() {
     initialStatus: () => ({ liked: detail.value.liked, collected: detail.value.collected }),
     onStatusChange: status => { detail.value.liked = status.liked; detail.value.collected = status.collected },
     title: () => detail.value.title,
+    sharePayload: () => loaded.value ? {
+      kind: 'VIDEO',
+      title: detail.value.title,
+      coverUrl: detail.value.player.posterUrl || null,
+      authorName: detail.value.author.nickname,
+      authorAvatarUrl: detail.value.author.avatarUrl,
+      metaBadge: detail.value.episodes.length > 1
+        ? `${detail.value.episodes.length}P`
+        : (detail.value.player.duration && detail.value.player.duration !== '00:00' ? detail.value.player.duration : null),
+      summary: detail.value.summary || richTextToPlainText(detail.value.description),
+      tags: detail.value.tags,
+      publishedAt: detail.value.publishedAt
+    } : null,
     services: {
       fetchStatus: fetchArticleActionStatus,
       setLike: setArticleLike,
@@ -232,7 +249,8 @@ export function useVideoDetailPage() {
     submit: handleCommentSubmit,
     loadMore: handleLoadMoreComments,
     changeSort: handleCommentSortChange,
-    toggleLike: handleCommentLike
+    toggleLike: handleCommentLike,
+    removeComment: handleCommentDelete
   } = useArticleComments({
     targetCommentId, commentsReady: () => loaded.value && !commentsPending.value,
     articleId,
@@ -338,6 +356,7 @@ export function useVideoDetailPage() {
     commentSort,
     handleCommentSubmit,
     handleCommentLike,
+    handleCommentDelete,
     handleLoadMoreComments,
     handleCommentSortChange,
     handleViewUser

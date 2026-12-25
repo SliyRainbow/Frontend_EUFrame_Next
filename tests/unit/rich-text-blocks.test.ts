@@ -1,7 +1,10 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { Editor } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
 import { CollapsibleContent, HiddenContent, QuoteTone, Spoiler } from '../../app/features/content/editor/richTextBlocks'
+import { QUOTE_TONES } from '../../app/features/content/model/richTextBlocks'
 import { RichTextImage } from '../../app/features/content/editor/richTextImage'
 import { forumHiddenRuleLabels } from '../../app/features/forum/presentation/hiddenContent'
 import { richTextToPlainText, sanitizeRichText } from '../../app/features/content/presentation/richTextSanitizer'
@@ -78,5 +81,29 @@ describe('restricted content and quote authoring', () => {
     editor.commands.lift('collapsibleContent')
     expect(editor.getHTML()).toContain('<p>Selected text</p>')
     expect(editor.getHTML()).not.toContain('<details>')
+  })
+
+  it('keeps all MDUI rich-text blocks borderless, tonally harmonized, and safe for Windows 7 Chrome 109', () => {
+    const css = readFileSync(resolve(process.cwd(), 'app/assets/css/rich-text-blocks.css'), 'utf8')
+    // Unified borderless MD3 tonal containers cover reader, editor, and comments.
+    expect(css).toContain(':where(.article-rich-text, .rich-text-editor__content, .comment-rich) blockquote')
+    expect(css).toContain(':where(.article-rich-text, .rich-text-editor__content, .comment-rich) details')
+    expect(css).toContain('.rich-text-editor__content .rich-text-details-title')
+    expect(css).toContain(':where(.article-rich-text, .comment-rich) [data-hide-locked]')
+    expect(css).toContain(':where(.article-rich-text, .comment-rich) [data-spoiler]')
+    expect(css).toContain('border: 0;')
+    expect(css).not.toContain('--quote-border')
+    expect(css).not.toContain('summary::before')
+    expect(css).not.toMatch(/border:\s*1px\s+dashed/)
+    expect(css).toContain('--quote-code-bg:')
+    expect(css).toContain('--quote-strong:')
+    expect(css).toContain('-webkit-mask: var(--rich-quote-mask)')
+    for (const tone of QUOTE_TONES.filter(item => item !== 'default')) {
+      expect(css).toContain(`blockquote[data-tone='${tone}']`)
+      expect(css).toContain(`.dark :where(.article-rich-text, .rich-text-editor__content, .comment-rich) blockquote[data-tone='${tone}']`)
+    }
+    // Strip explicit @supports progressive-enhancement blocks and verify zero unguarded color-mix() in base Chrome 109 rules.
+    const baseCss = css.replace(/@supports\s*\([^{]+\)\s*\{[\s\S]*?\n\}/g, '')
+    expect(baseCss).not.toContain('color-mix(')
   })
 })

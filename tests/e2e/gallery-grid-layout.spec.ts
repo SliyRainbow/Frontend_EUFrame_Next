@@ -44,7 +44,7 @@ test('gallery skeleton, exploration and search share responsive columns from nar
   const gate = new Promise<void>(resolve => { release = resolve })
   await page.route('**/api/v1/content/feed**', route => route.fulfill(fulfill(feed)))
   await page.route(/\/api\/v1\/recommendations(?:\?.*)?$/, async route => { await gate; await route.fulfill(fulfill(feed)) })
-  await page.route('**/api/v1/content/taxonomy**', route => route.fulfill(fulfill({ dimensions: [] })))
+  await page.route('**/api/v1/content/taxonomy**', route => route.fulfill(fulfill({ terms: [] })))
   await page.route('**/gallery-grid-*.svg', route => {
     const index = Number(route.request().url().match(/-(\d+)\.svg/)![1])
     const [width, height] = dimensions[index]!

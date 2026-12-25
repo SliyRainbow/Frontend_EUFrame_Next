@@ -8,7 +8,7 @@
 import { computed } from 'vue'
 import { useI18n } from '#imports'
 import DynamicImageGrid from './DynamicImageGrid.vue'
-import type { FollowingTopicItem } from '../../features/feed/model/followingTimeline'
+import type { FollowingTopicItem } from '../../features/discovery/model/followingTimeline'
 
 const props = defineProps<{ topic: FollowingTopicItem; href: string }>()
 const { t } = useI18n()

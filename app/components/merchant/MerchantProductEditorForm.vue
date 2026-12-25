@@ -7,7 +7,7 @@
  */
 import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useI18n } from '#imports'
-import AdminStatusBadge, { type AdminStatusTone } from '../admin/AdminStatusBadge.vue'
+import StatusBadge, { type StatusTone } from '../ui/StatusBadge.vue'
 import ProductCategoryPicker from '../commerce/ProductCategoryPicker.vue'
 import ProductAttributeEditor from './ProductAttributeEditor.vue'
 import ProductGalleryUploader from './ProductGalleryUploader.vue'
@@ -83,7 +83,7 @@ const showListedReviewNotice = computed(() =>
   props.mode === 'edit' && props.initialProduct?.status === 'LISTED' && props.requireProductReview
 )
 
-function statusTone(status: ProductStatus): AdminStatusTone {
+function statusTone(status: ProductStatus): StatusTone {
   if (status === 'LISTED') return 'success'
   if (status === 'IN_REVIEW') return 'warning'
   if (isPlatformDecision(status)) return 'danger'
@@ -143,7 +143,7 @@ function submitAndList() {
             {{ t('merchant.products.editor.sections.basicAndMediaHint') }}
           </p>
         </div>
-        <AdminStatusBadge
+        <StatusBadge
           v-if="initialProduct"
           :tone="statusTone(initialProduct.status)"
           :label="t(`merchant.products.status.${initialProduct.status.toLowerCase()}`)"

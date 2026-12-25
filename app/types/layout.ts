@@ -16,6 +16,8 @@ export interface NavigationChild {
   activeQuery?: Record<string, string>
   /** Query keys that must be absent before this child is highlighted (e.g. "all" entries). */
   absentQuery?: string[]
+  /** Optional pending-count key resolved from layout navigation badges. */
+  badgeKey?: string
 }
 
 export interface NavigationItem {
@@ -27,6 +29,11 @@ export interface NavigationItem {
   label?: string
   /** 可选二级菜单；存在时侧栏将该项渲染为可展开分组。 */
   children?: NavigationChild[]
+  /**
+   * 扁平一级工作台额外匹配的关联路径前缀（如「评论与评价」同时匹配 `/admin/comments` 与 `/admin/commerce/evaluations`），
+   * 使页内分段切换子路由时侧栏一级菜单始终保持高亮，无需在侧栏挂载折叠子菜单。
+   */
+  activePaths?: string[]
   /**
    * 待办数角标的取数键。侧栏只负责按这个键去 `badges` 里查数字，
    * 不关心数字怎么来——各 layout 自己把计数喂进来，避免公开端侧栏牵扯管理端接口。

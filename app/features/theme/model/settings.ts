@@ -171,11 +171,14 @@ export function normalizeThemeSettings(raw: unknown): ThemeSettings {
   }
 }
 
-/** 主题里的图片地址：上传接口给出的两种形态（https 绝对地址、/api/v1/media/ 站内路径）。会被拼进样式，所以不许引号、括号、空白与反斜杠。 */
+/** 主题图片地址校验：仅接受 https 绝对地址、站内规范媒体路径（/api/v1/media/{id}/content）或历史上传路径（/api/uploads/...），严禁可逃逸 url() 的特殊字符。 */
 export function isThemeImageUrl(value: unknown): value is string {
   if (typeof value !== 'string' || !value || value.length > IMAGE_URL_MAX_LENGTH) return false
   if (/["'()\\\s<>]/.test(value)) return false
-  if (value.startsWith('/')) return /^\/api\/uploads\/[A-Za-z0-9._/-]+$/.test(value) && !value.includes('..')
+  if (value.startsWith('/')) {
+    return /^\/api\/v1\/media\/[1-9]\d{0,17}\/content$/.test(value)
+      || (/^\/api\/uploads\/[A-Za-z0-9._/-]+$/.test(value) && !value.includes('..'))
+  }
   // 与后端同口径：区分大小写的 https://，主机之后必须跟路径（裸域名不是一张图）
   if (!/^https:\/\/[^/?#]+\//.test(value)) return false
   try {

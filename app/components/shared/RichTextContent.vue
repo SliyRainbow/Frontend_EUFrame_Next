@@ -36,7 +36,9 @@ const safeHtml = computed(() => sanitizeRichText(props.html, {
     : Object.fromEntries(['signin', 'reply', 'pass', 'restricted'].map(rule => [rule, t(`creator.editor.richText.locked.${rule}`)])),
   revealHiddenRules: props.revealHiddenRules,
   hiddenRuleLabels: props.revealHiddenRules
-    ? Object.fromEntries(['signin', 'reply', 'pass'].map(rule => [rule, t(`creator.editor.richText.hiddenRules.${rule}`)]))
+    ? props.lockedRuleLabels
+      ? Object.fromEntries(Object.entries(props.lockedRuleLabels).map(([rule, key]) => [rule, t(key)]))
+      : Object.fromEntries(['signin', 'reply', 'pass'].map(rule => [rule, t(`creator.editor.richText.hiddenRules.${rule}`)]))
     : undefined
 }))
 const isEmpty = computed(() => !safeHtml.value.trim())
@@ -131,30 +133,34 @@ function handleRichTextClick(event: MouseEvent) {
 .article-rich-text :deep(h1) { font-size: 1.6em; }
 .article-rich-text :deep(h2) { font-size: 1.35em; }
 .article-rich-text :deep(h3) { font-size: 1.15em; }
-.article-rich-text :deep(pre) { max-width: 100%; overflow-x: auto; padding: 1em; background: var(--md-sys-color-surface-container-low); border-radius: 8px; }
-.article-rich-text :deep(pre code) { padding: 0; background: none; }
-.article-rich-text :deep(hr) { margin-block: 1.5em; border-color: var(--md-sys-color-outline-variant); }
-.article-rich-text :deep(details [data-details-body] > :last-child) { margin-bottom: 0; }
-/* 正文放在带内边距的区块里：开头的标题、段落不再叠一层上外边距 */
+.article-rich-text :deep(pre) {
+  max-width: 100%;
+  margin-block: 1.125rem;
+  overflow-x: auto;
+  padding: 1rem 1.25rem;
+  background-color: var(--rich-pre-bg);
+  border-radius: 1.125rem;
+  line-height: 1.65;
+}
+.article-rich-text :deep(pre code) { padding: 0; background: none; color: inherit; border-radius: 0; font-size: 0.875em; }
+.article-rich-text :deep(hr) { margin-block: 1.5rem; height: 1px; border: 0; background-color: var(--rich-hr-bg); }
+.article-rich-text :deep(details [data-details-body] > :last-child),
+.article-rich-text :deep([data-hide] > :last-child),
+.article-rich-text :deep(blockquote > :last-child) { margin-bottom: 0; }
+.article-rich-text :deep(blockquote p:not(:last-child)) { margin-bottom: 0.65em; }
+/* 正文放在带内边距的区块里：开头的标题、段落不再叠一层上外边距；普通行内超链接统一由 rich-text-blocks.css 提供 */
 .article-rich-text > :deep(:first-child) {
   margin-top: 0;
 }
-.article-rich-text :deep(a) {
-  color: var(--md-sys-color-primary);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-.article-rich-text :deep(a:hover) {
-  color: var(--md-sys-color-primary);
-}
-/* @ 提及：做成不带下划线的胶囊，和正文里的普通外链区分开 */
+/* @ 提及：做成柔和无边框色阶胶囊，和正文里的普通外链区分开 */
 .article-rich-text :deep(a.rich-text-mention) {
-  padding: 0.05em 0.4em;
+  padding: 0.08em 0.48em;
   border-radius: 9999px;
-  background: var(--md-sys-color-primary-container);
-  color: var(--md-sys-color-on-primary-container);
+  background-color: var(--rich-mention-bg);
+  color: var(--rich-mention-fg);
   text-decoration: none;
   font-weight: 500;
+  transition: background-color var(--ui-duration-fast, 160ms) var(--md-motion-emphasized);
 }
 .article-rich-text :deep(a.rich-text-mention:hover) {
   filter: brightness(0.96);
@@ -164,6 +170,10 @@ function handleRichTextClick(event: MouseEvent) {
   font-weight: 600;
   color: inherit;
 }
+.article-rich-text :deep(blockquote strong),
+.article-rich-text :deep(blockquote b) {
+  color: var(--quote-strong);
+}
 .article-rich-text :deep(ul),
 .article-rich-text :deep(ol) {
   margin: 0.5em 0;
@@ -171,11 +181,6 @@ function handleRichTextClick(event: MouseEvent) {
 }
 .article-rich-text :deep(ul) { list-style: disc; }
 .article-rich-text :deep(ol) { list-style: decimal; }
-.article-rich-text :deep(blockquote:not([data-tone])) {
-  margin: 0.5em 0;
-  padding-left: 0.75em;
-  color: var(--md-sys-color-on-surface-variant);
-}
 .article-rich-text :deep(img) {
   display: block;
   max-width: 100%;
@@ -189,10 +194,20 @@ function handleRichTextClick(event: MouseEvent) {
   cursor: pointer;
 }
 .article-rich-text :deep(code) {
-  padding: 0.1em 0.3em;
-  background: var(--md-sys-color-surface-container-low);
-  border-radius: 0.25rem;
-  font-size: 0.9em;
+  padding: 0.12em 0.38em;
+  background-color: var(--rich-code-bg);
+  border-radius: 0.375rem;
+  font-size: 0.875em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.article-rich-text :deep(blockquote code),
+.article-rich-text :deep(blockquote pre) {
+  background-color: var(--quote-code-bg);
+  color: var(--quote-strong);
+}
+.article-rich-text :deep(blockquote pre code) {
+  background: none;
 }
 .article-rich-text--reading {
   color: var(--md-sys-color-on-surface);
@@ -214,13 +229,8 @@ function handleRichTextClick(event: MouseEvent) {
 .article-rich-text--reading :deep(h1) { font-size: 1.65em; }
 .article-rich-text--reading :deep(h2) { font-size: 1.4em; }
 .article-rich-text--reading :deep(h3) { font-size: 1.2em; }
-.article-rich-text--reading :deep(blockquote:not([data-tone])) {
-  margin: 1.5em 0;
-  padding: 0.75em 1em;
-  border-left: 3px solid var(--md-sys-color-primary);
-  background: var(--md-sys-color-surface-container-low);
-  border-radius: 0 var(--md-sys-shape-medium) var(--md-sys-shape-medium) 0;
-}
+.article-rich-text--reading :deep(blockquote) { margin-block: 1.35em; }
+.article-rich-text--reading :deep(blockquote > :last-child) { margin-bottom: 0; }
 .article-rich-text--reading :deep(img) {
   margin: 2rem auto;
   border-radius: var(--md-sys-shape-large);
@@ -230,7 +240,7 @@ function handleRichTextClick(event: MouseEvent) {
 .comment-rich :deep(p) { margin: 0.25rem 0; }
 .comment-rich :deep(img) {
   max-width: min(100%, 20rem);
-  border-radius: 0.5rem;
+  border-radius: 0.625rem;
   margin: 0.375rem 0;
   cursor: zoom-in;
 }
@@ -248,13 +258,33 @@ function handleRichTextClick(event: MouseEvent) {
   cursor: default;
 }
 .comment-rich :deep(img[data-smiley="经典"]) { height: 1.5rem; margin-block: -0.125rem; }
-.comment-rich :deep(pre) { max-width: 100%; overflow-x: auto; }
-.comment-rich :deep(a) { color: rgb(37 99 235); text-decoration: underline; }
+.comment-rich :deep(code) {
+  padding: 0.1em 0.35em;
+  background-color: var(--rich-code-bg);
+  border-radius: 0.375rem;
+  font-size: 0.875em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.comment-rich :deep(pre) {
+  max-width: 100%;
+  margin-block: 0.5rem;
+  overflow-x: auto;
+  padding: 0.75rem 1rem;
+  background-color: var(--rich-pre-bg);
+  border-radius: var(--md-sys-shape-medium);
+}
+.comment-rich :deep(pre code) { padding: 0; background: none; border-radius: 0; }
+.comment-rich :deep(blockquote strong),
+.comment-rich :deep(blockquote b) { color: var(--quote-strong); }
+.comment-rich :deep(blockquote code),
+.comment-rich :deep(blockquote pre) { background-color: var(--quote-code-bg); color: var(--quote-strong); }
+.comment-rich :deep(blockquote pre code) { background: none; }
 .comment-rich :deep(a.rich-text-mention) {
-  padding: 0.05em 0.4em;
+  padding: 0.08em 0.45em;
   border-radius: 9999px;
-  background: var(--md-sys-color-primary-container);
-  color: var(--md-sys-color-on-primary-container);
+  background-color: var(--rich-mention-bg);
+  color: var(--rich-mention-fg);
   text-decoration: none;
   font-weight: 500;
 }

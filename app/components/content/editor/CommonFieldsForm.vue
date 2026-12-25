@@ -30,13 +30,14 @@ const emit = defineEmits<{
   'update:visibility': [value: ContentVisibility]
   /** 图集说明里拖入/粘贴的图片文件：图集的图片只放图集区，由编辑器外壳转交 */
   'body-image-files': [files: File[]]
+  'images-pending': [pending: boolean]
 }>()
 
 const { t } = useI18n()
 const tagInput = ref('')
 const ratingOptions = computed(() => (['GENERAL', 'TEEN', 'ADULT'] satisfies ContentRating[]).map(option => ({ value: option, label: t(`creator.rating.${option}`) })))
 const visibilityOptions = computed(() => (['PUBLIC', 'MEMBERS_ONLY', 'PRIVATE', 'UNLISTED'] satisfies ContentVisibility[]).map(option => ({ value: option, label: t(`creator.visibility.${option}`) })))
-const commonIssue = computed(() => props.issues.find(issue => !issue.path.includes('.')))
+const commonIssue = computed(() => props.issues.find(issue => !issue.path.includes('.') || issue.path.startsWith('tags.')))
 const bodyIssue = computed(() => props.issues.find(issue => issue.path === 'bodyHtml'))
 const bodyError = computed(() => bodyIssue.value ? t(`creator.validation.${bodyIssue.value.code}`) : false)
 /** 小说的作品正文是作品介绍：正文写在章节里 */
@@ -85,8 +86,8 @@ function removeTag(index: number) {
         <div class="editor-field-body space-y-1.5">
           <span class="block text-sm font-medium leading-5">{{ bodyLabel }}</span>
           <ClientOnly>
-            <ContentRichTextEditor hidden-content :model-value="bodyHtml" :error="bodyError" :max-length="500000" :images="type === 'GALLERY' ? 'forbid' : 'upload'" :placeholder="bodyPlaceholder" test-id="content-body-input" @update:model-value="emit('update:bodyHtml', $event)" @image-files="emit('body-image-files', $event)" />
-            <template #fallback><div data-testid="content-body-input-loading" class="min-h-[16rem] rounded-lg border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)]" aria-busy="true"><span class="sr-only">{{ t('creator.editor.richText.loading') }}</span></div></template>
+            <ContentRichTextEditor hidden-content :model-value="bodyHtml" :error="bodyError" :max-length="500000" :images="type === 'GALLERY' ? 'forbid' : 'upload'" :placeholder="bodyPlaceholder" test-id="content-body-input" @update:model-value="emit('update:bodyHtml', $event)" @image-files="emit('body-image-files', $event)" @images-pending="emit('images-pending', $event)" />
+            <template #fallback><div data-testid="content-body-input-loading" class="min-h-[16rem] rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-low)]" aria-busy="true"><span class="sr-only">{{ t('creator.editor.richText.loading') }}</span></div></template>
           </ClientOnly>
         </div>
       </div>

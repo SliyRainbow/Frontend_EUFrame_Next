@@ -8,13 +8,9 @@ import {
 import type { AfterSale, AfterSaleDetail, AfterSaleStatus } from '../model/afterSale'
 
 /**
- * 管理后台的售后裁定接口：买家申请平台介入的售后由平台裁定，退款没退成的由平台重新发起。
+ * 管理端售后裁定与失败退款重试接口客户端（仅管理员可调用）。
  *
- * <p>只给管理员（后端 URL 规则 + 方法级鉴权双保险）。裁定会动买家与店铺的钱：
- * 支持买家与店主同意同一条路——仅退款当场原路退款，退货退款先等买家寄回（店铺没设退货地址的直接退款）；
- * 驳回则售后关闭，理由写给买家。</p>
- *
- * <p>响应统一过 after-sale-mapping.ts：买家、店主、平台拿到的是同一份视图，映射只写一处。</p>
+ * 响应映射统一委托 `afterSaleMapping.ts`，确保买家、商户与平台三侧共享一致的 ID 与金额精度归一化。
  */
 export interface AdminAfterSaleRequestOptions {
   apiBase?: string

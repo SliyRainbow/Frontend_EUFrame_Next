@@ -15,20 +15,20 @@ const developerApi = vi.hoisted(() => ({
   rotateApplicationSecret: vi.fn(),
   deleteApplication: vi.fn()
 }))
-vi.mock('../../app/features/developer/api/applications', () => developerApi)
+vi.mock('../../app/features/user/api/developerApplications', () => developerApi)
 
 const tokenApi = vi.hoisted(() => ({
   listPersonalTokens: vi.fn(),
   issuePersonalToken: vi.fn(),
   revokePersonalToken: vi.fn()
 }))
-vi.mock('../../app/features/developer/api/personalTokens', () => tokenApi)
+vi.mock('../../app/features/user/api/personalTokens', () => tokenApi)
 
 const authorizationApi = vi.hoisted(() => ({
   listAuthorizedApplications: vi.fn(),
   revokeAuthorizedApplication: vi.fn()
 }))
-vi.mock('../../app/features/developer/api/authorizations', () => authorizationApi)
+vi.mock('../../app/features/user/api/oauthAuthorizations', () => authorizationApi)
 
 const feedback = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }))
 vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
@@ -119,6 +119,15 @@ describe('AccountApplicationsPage', () => {
     await flushPromises()
     expect(writeText).toHaveBeenCalledWith('euf_client_01')
     expect(feedback.success).toHaveBeenCalledWith('已复制到剪贴板')
+
+    // 切换至个人令牌页签再切回应用页签：一次性 Client Secret 仍保留且不会重复拉取列表
+    const callsBeforeSwitch = developerApi.listApplications.mock.calls.length
+    await wrapper.get('[data-testid="developer-tab-tokens"]').trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-testid="developer-tab-applications"]').trigger('click')
+    await flushPromises()
+    expect(developerApi.listApplications).toHaveBeenCalledTimes(callsBeforeSwitch)
+    expect(wrapper.get('[data-testid="application-credential"]').text()).toContain('efs_secret_99')
   })
 
   it('switches to Personal Access Tokens tab, issues a PAT once, and revokes via ConfirmDialog', async () => {

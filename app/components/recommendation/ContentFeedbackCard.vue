@@ -2,7 +2,7 @@
 /** 内容卡片共用的推荐反馈菜单、撤销和点击记录。 */
 import { computed, inject } from 'vue'
 import { useI18n } from '#imports'
-import type { UMdMenuItem } from '../UMdMenu.vue'
+import type { UMdMenuItem } from '../ui/UMdMenu.vue'
 import { CONTENT_CARD_FEEDBACK } from '../../composables/recommendation/cardFeedbackContext'
 import { resolveArticleDetailRoute } from '../../features/content/presentation/articleDetailRoute'
 import type {

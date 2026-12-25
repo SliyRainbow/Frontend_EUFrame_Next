@@ -50,14 +50,16 @@ describe('nuxt runtime configuration', () => {
     expect(source).not.toContain('await siteSettings.ensureLoaded()')
   })
 
-  it('keeps apiBase empty so requests stay same-origin (proxied via nitro routeRules)', async () => {
+  it('keeps apiBase empty for same-origin requests and avoids build-time baked proxy routeRules', async () => {
     vi.stubGlobal('defineNuxtConfig', (config: unknown) => config)
 
     const { default: config } = await import('../../nuxt.config')
     const nuxtConfig = config as unknown as {
       runtimeConfig?: {
+        apiProxyTarget?: string
         public?: {
           apiBase?: string
+          wsBase?: string
           siteUrl?: string
         }
       }
@@ -66,32 +68,31 @@ describe('nuxt runtime configuration', () => {
           contentSecurityPolicy?: Record<string, string[]>
         }
       }
-      routeRules?: Record<string, { proxy?: { to?: string; fetchOptions?: { redirect?: string } } }>
+      routeRules?: Record<string, {
+        proxy?: unknown
+        redirect?: { to?: string; statusCode?: number }
+        headers?: Record<string, string>
+      }>
     }
 
-    // 浏览器侧请求 /api/** 都打到同源，由 nitro routeRules 代理到后端。
-    // 这是为了让 HttpOnly cookie 跨刷新保留——真正的后端地址写在 routeRules。
+    // 浏览器侧请求保持同源（HttpOnly Cookie 跨刷新保留），后端代理地址通过 runtimeConfig
+    // 在运行期动态解析（server/middleware/apiProxy.ts），不写死在静态 routeRules 中。
     expect(nuxtConfig.runtimeConfig?.public?.apiBase).toBe('')
+    expect(nuxtConfig.runtimeConfig?.public?.wsBase).toBe((process.env.NUXT_PUBLIC_WS_BASE?.trim() || '').replace(/\/+$/, ''))
+    const expectedApiProxyTarget = (process.env.NUXT_API_PROXY_TARGET?.trim() || 'http://localhost:8080').replace(/\/$/, '')
+    expect(nuxtConfig.runtimeConfig?.apiProxyTarget).toBe(expectedApiProxyTarget)
     expect(nuxtConfig.runtimeConfig?.public?.siteUrl).toBe(
       process.env.NUXT_PUBLIC_SITE_URL || (process.env.NODE_ENV === 'production' ? 'https://eqmemory.cn' : 'http://localhost:3000')
     )
     expect(nuxtConfig.runtimeConfig?.public).not.toHaveProperty('uploadOrigins')
     expect(nuxtConfig.security?.headers?.contentSecurityPolicy?.['connect-src']).not.toContain('https:')
-    // 裁剪器要读回用户刚选的本地图片（blob:）；少了它头像裁剪框一片空白
+    // 头像裁剪器需要读取本地选择的 blob: 对象 URL
     expect(nuxtConfig.security?.headers?.contentSecurityPolicy?.['connect-src']).toContain('blob:')
-    // routeRules 是按业务前缀的白名单（不能用 /api/** 一刀切，
-    // 否则 @nuxt/ui 的 /api/_nuxt_icon 会被误送到后端 → 500）。
-    const expectedApiProxyTarget = (process.env.NUXT_API_PROXY_TARGET?.trim() || 'http://localhost:8080').replace(/\/$/, '')
-    expect(nuxtConfig.routeRules?.['/api/v1/**']?.proxy?.to).toBe(`${expectedApiProxyTarget}/api/v1/**`)
-    expect(nuxtConfig.routeRules?.['/api/oauth/**']?.proxy?.to).toBe(`${expectedApiProxyTarget}/api/oauth/**`)
-    expect(nuxtConfig.routeRules?.['/api/v1/**']?.proxy?.fetchOptions).toEqual({ redirect: 'manual' })
-    expect(nuxtConfig.routeRules?.['/api/v1/media/**']?.proxy?.fetchOptions).toEqual({ redirect: 'manual' })
-    expect(nuxtConfig.routeRules?.['/api/v1']?.proxy?.to).toBe(`${expectedApiProxyTarget}/api/v1`)
-    expect(nuxtConfig.routeRules?.['/api/auth/**']).toBeUndefined()
-    expect(nuxtConfig.routeRules?.['/oauth/qq/callback']?.proxy).toEqual({
-      to: `${expectedApiProxyTarget}/oauth/qq/callback`, fetchOptions: { redirect: 'manual' }
-    })
-    expect(nuxtConfig.routeRules?.['/api/auth/qq/callback']).toBeUndefined()
+
+    const bakedProxies = Object.entries(nuxtConfig.routeRules ?? {}).filter(([, rule]) => rule && 'proxy' in rule && rule.proxy !== undefined)
+    expect(bakedProxies).toEqual([])
+    expect(nuxtConfig.routeRules?.['/account/shop/products']?.redirect).toEqual({ to: '/merchant/products', statusCode: 301 })
+    expect(nuxtConfig.routeRules?.['/oauth/authorize']?.headers).toEqual({ 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' })
   })
 
   it('uses per-request CSP nonces instead of allowing arbitrary inline scripts', async () => {

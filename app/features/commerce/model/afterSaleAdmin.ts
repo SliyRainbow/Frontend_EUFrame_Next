@@ -1,12 +1,9 @@
 import type { AfterSale, AfterSaleDetail, AfterSaleEvent, Refund } from './afterSale'
 
 /**
- * 售后与退款在管理后台的判定：平台还能对一张售后的退款做什么、人工核对能记哪些结论，
- * 以及售后详情里几段说明从哪里取。
+ * 管理端售后裁定与退款重试状态判定规则。
  *
- * <p>与 after-sale.ts 的判定函数同一约定：只回答「按钮该不该亮、该提示什么」，规则与后端
- * `RefundExecutor.retry` / `Refund.resolve` 逐条对齐；后端仍是最终裁判（不满足时回 409）。
- * 只给后台用，所以单独成文件，不往买家、店主共用的 after-sale.ts 里加。</p>
+ * 与 `afterSale.ts` 保持一致的纯函数领域判定约定，规则严格对齐后端 `RefundExecutor.retry` 与 `Refund.resolve`。
  */
 
 /**

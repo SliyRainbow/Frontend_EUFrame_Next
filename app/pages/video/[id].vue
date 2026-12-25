@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import LoadErrorState from '../../components/ui/LoadErrorState.vue'
-import EmptyState from '../../components/ui/EmptyState.vue'
 import { computed } from 'vue'
 import { useRoute } from '#imports'
 import ArticleActionRail from '../../components/content/common/ArticleActionRail.vue'
@@ -64,6 +63,7 @@ const {
   commentSort,
   handleCommentSubmit,
   handleCommentLike,
+  handleCommentDelete,
   handleLoadMoreComments,
   handleCommentSortChange,
   handleViewUser
@@ -128,7 +128,6 @@ const reportArticleId = computed(() => {
           @time-change="handlePlaybackTime"
           @request-auth="handleRequestAuth"
         />
-        <EmptyState v-else data-testid="video-player-empty" icon="i-lucide-film" :title="t('video.detail.emptySourceTitle')" :message="t('video.detail.emptySource')" />
 
         <AuthorCompactBar
           v-if="hasAuthor || showSkeleton"
@@ -147,10 +146,11 @@ const reportArticleId = computed(() => {
         </div>
 
         <ContentDescription
-          v-if="hasDescription || showSkeleton"
+          v-if="hasDescription || showSkeleton || !detail.player.sourceUrl"
           test-id-prefix="video-detail"
           :html="detail.description"
           :loading="showSkeleton"
+          :empty-text="!detail.player.sourceUrl ? t('video.detail.emptyDescription') : ''"
         >
           <ContentTaxonomyList v-if="detail.taxonomy?.length" data-testid="video-detail-taxonomy" :terms="detail.taxonomy" section-path="/video" />
           <ContentTagList v-if="detail.tags.length" :tags="detail.tags" />
@@ -160,6 +160,7 @@ const reportArticleId = computed(() => {
         <LoadErrorState v-if="commentsError" compact :pending="commentsPending" retry-test-id="comments-retry" @retry="retrySection('comments')" />
         <CommentPanel
           v-if="!commentsError"
+          deletable
           reportable
           mentionable
           multiline
@@ -176,6 +177,7 @@ const reportArticleId = computed(() => {
           @comment-expand-children="expandCommentChildren"
           @comment-submit="handleCommentSubmit"
           @comment-like="handleCommentLike"
+          @comment-delete="handleCommentDelete"
           @load-more="handleLoadMoreComments"
           @sort-change="handleCommentSortChange"
           @comment-report="({ commentId }) => report.open({ targetType: 'COMMENT', targetId: commentId })"

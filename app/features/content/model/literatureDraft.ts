@@ -4,6 +4,7 @@
  * 长篇的正文按需加载：编辑器打开作品时只带目录，作者打开某一章才去取那一章的正文（bodyHtml 从 null 变成字符串）。
  * 保存时只回传新章节与改过正文的章节，其余章节不带正文，服务端沿用它现在的正文。
  */
+import { createUuid } from '../../../utils/uuid'
 import { pushLength, pushRequired, type ContentDraftValidationIssue, type ContentDraftValidationMode } from './draftRules'
 
 /** 与后端 LiteratureContentPreparer 一致 */
@@ -35,11 +36,9 @@ export interface LiteratureWritePayload {
   chapters: Array<{ chapterId?: string, title: string, bodyHtml?: string }>
 }
 
-let keySequence = 0
-
-/** 已保存的章节用自己的 id，新章节取一个本页唯一的序号 */
+/** 已保存章节使用持久化标识，新章节生成请求间隔离的唯一标识。 */
 export function literatureChapterKey(chapterId?: string): string {
-  return chapterId ? `chapter:${chapterId}` : `chapter:new-${++keySequence}`
+  return chapterId ? `chapter:${chapterId}` : `chapter:new-${createUuid()}`
 }
 
 export function createLiteratureChapter(title: string): LiteratureChapterDraft {

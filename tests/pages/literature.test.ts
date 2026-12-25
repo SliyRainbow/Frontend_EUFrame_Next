@@ -29,15 +29,11 @@ vi.mock('../../app/features/content/api/taxonomy', () => ({ fetchContentTaxonomy
 
 function catalog(): ContentTaxonomyCatalog {
   return {
-    dimensions: [{
-      id: '3', articleType: 'LITERATURE', key: 'genre', nameZh: '题材', nameEn: 'Genre',
-      description: null, selectionMode: 'MULTI', active: true, position: 0,
-      terms: [
-        { id: '30', dimensionId: '3', key: 'novel', nameZh: '长篇小说', nameEn: 'Novels', description: null, parentId: null, active: true, position: 0 },
-        { id: '31', dimensionId: '3', key: 'short-stories', nameZh: '短篇微小说', nameEn: 'Shorts', description: null, parentId: null, active: true, position: 1 },
-        { id: '32', dimensionId: '3', key: 'alternate-universe', nameZh: '平行宇宙', nameEn: 'AU', description: null, parentId: null, active: true, position: 2 }
-      ]
-    }]
+    terms: [
+      { id: '30', articleType: 'LITERATURE', key: 'novel', nameZh: '长篇小说', nameEn: 'Novels', description: null, parentId: null, active: true, position: 0 },
+      { id: '31', articleType: 'LITERATURE', key: 'short-stories', nameZh: '短篇微小说', nameEn: 'Shorts', description: null, parentId: null, active: true, position: 1 },
+      { id: '32', articleType: 'LITERATURE', key: 'alternate-universe', nameZh: '平行宇宙', nameEn: 'AU', description: null, parentId: null, active: true, position: 2 }
+    ]
   }
 }
 

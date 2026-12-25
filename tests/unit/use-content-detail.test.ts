@@ -191,19 +191,18 @@ describe('useContentDetail 共享骨架', () => {
     expect(deferredPending.comments!.value).toBe(false)
   })
 
-  it('分区失败只告警不置 error，其他分区照常落地', async () => {
+  it('分区失败只记录分区错误不置全局 error，其他分区照常落地', async () => {
     const base = deferred<TestDetail>()
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const { detail, error, load, loadDeferred } = useContentDetail<TestDetail>('7', {
+    const failure = new Error('boom')
+    const { detail, error, deferredErrors, load, loadDeferred } = useContentDetail<TestDetail>('7', {
       fetcher: () => base.promise,
       createEmpty,
       deferredSections: {
         comments: {
-          fetcher: () => Promise.reject(new Error('boom')),
+          fetcher: () => Promise.reject(failure),
           apply(detail, value: string[]) {
             return { ...detail, comments: value }
-          },
-          warnLabel: '评论'
+          }
         },
         extra: {
           fetcher: () => Promise.resolve(['x'] as unknown as string[]),
@@ -220,8 +219,8 @@ describe('useContentDetail 共享骨架', () => {
 
     expect(error.value).toBeNull()
     expect(detail.value.comments).toEqual(['x'])
-    expect(warn).toHaveBeenCalledOnce()
-    warn.mockRestore()
+    expect(deferredErrors.comments!.value).toBe(failure)
+    expect(deferredErrors.extra!.value).toBeNull()
   })
 
   it('id 变化后重置详情与延迟分区，可对新 id 重新 loadDeferred', async () => {

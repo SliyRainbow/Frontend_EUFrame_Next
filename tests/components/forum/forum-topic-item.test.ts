@@ -24,6 +24,7 @@ describe('ForumTopicItem', () => {
     expect(wrapper.get('[data-testid="topic-reply-bubble"]').attributes('aria-label')).toContain('206')
     expect(wrapper.get('time').text()).toBe('2024/08/20')
     expect(wrapper.get('[data-testid="forum-topic-score"]').text()).toContain('-2')
+    expect(wrapper.get('[data-testid="forum-topic-score"]').find('[name="i-mdi-triangle-down-outline"]').exists()).toBe(true)
     expect(wrapper.text()).toContain('已解决')
     wrapper.unmount()
   })

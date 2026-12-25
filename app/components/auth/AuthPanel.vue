@@ -103,20 +103,19 @@ function startQqLogin() {
         <div v-if="mode === 'login'" key="login" data-auth-mode="login" data-testid="auth-panel-form">
           <AuthLoginForm @success="emit('success')" />
 
-          <div class="mt-5 flex items-center gap-3 text-xs text-[var(--md-sys-color-outline)]">
-            <span class="h-px flex-1 bg-[var(--md-sys-color-outline-variant)]" />
-            <span>{{ t('auth.login.socialDivider') }}</span>
-            <span class="h-px flex-1 bg-[var(--md-sys-color-outline-variant)]" />
-          </div>
+          <template v-if="qqEnabled">
+            <div class="mt-5 flex items-center gap-3 text-xs text-[var(--md-sys-color-outline)]">
+              <span class="h-px flex-1 bg-[var(--md-sys-color-outline-variant)]" />
+              <span>{{ t('auth.login.socialDivider') }}</span>
+              <span class="h-px flex-1 bg-[var(--md-sys-color-outline-variant)]" />
+            </div>
 
-          <div class="mt-5 grid grid-cols-2 gap-2">
-            <button data-testid="auth-social-qq" type="button" :disabled="!qqEnabled || qqLoading" class="flex h-11 items-center justify-center gap-2 rounded-lg bg-[var(--md-sys-color-surface-container)] text-sm font-semibold text-[var(--md-sys-color-primary)] transition hover:bg-[var(--md-sys-color-surface-container-lowest)] disabled:cursor-not-allowed disabled:text-[var(--md-sys-color-outline)]" @click="startQqLogin">
-              <SocialBrandIcon brand="qq" /><span>{{ qqLoading ? t('common.loading') : t('auth.socials.qq') }}</span>
-            </button>
-            <button v-for="brand in (['wechat', 'weibo', 'github'] as const)" :key="brand" :data-testid="`auth-social-${brand}`" type="button" disabled :aria-label="t('auth.socials.unavailable', { brand: t(`auth.socials.${brand}`) })" class="flex h-11 cursor-not-allowed items-center justify-center gap-2 rounded-lg bg-[var(--md-sys-color-surface-container)] text-sm font-semibold text-[var(--md-sys-color-outline)]">
-              <SocialBrandIcon :brand="brand" /><span>{{ t(`auth.socials.${brand}`) }}</span>
-            </button>
-          </div>
+            <div class="mt-4">
+              <button data-testid="auth-social-qq" type="button" :disabled="qqLoading" class="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[var(--md-sys-color-surface-container)] text-sm font-semibold text-[var(--md-sys-color-primary)] transition hover:bg-[var(--md-sys-color-surface-container-lowest)] disabled:cursor-not-allowed disabled:text-[var(--md-sys-color-outline)]" @click="startQqLogin">
+                <SocialBrandIcon brand="qq" /><span>{{ qqLoading ? t('common.loading') : t('auth.socials.qq') }}</span>
+              </button>
+            </div>
+          </template>
         </div>
 
         <div v-else-if="mode === 'register'" key="register" data-auth-mode="register" data-testid="auth-panel-form">

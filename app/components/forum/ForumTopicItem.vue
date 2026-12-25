@@ -6,6 +6,7 @@ import { formatContentDate } from '../../features/content/presentation/detailPre
 import { safeImageUrl } from '../../utils/safeUrl'
 import { vImageFailure } from '../../utils/imageFailure'
 import type { ForumTopicSummary } from '../../features/forum/api/forum'
+import { formatForumScore, forumScoreIcon } from '../../features/forum/presentation/score'
 
 const props = withDefaults(defineProps<{ topic: ForumTopicSummary; compact?: boolean; showBoard?: boolean }>(), { compact: false, showBoard: true })
 const { t, n } = useI18n()
@@ -57,9 +58,15 @@ const badges = computed(() => {
           <UIcon :name="badge.icon" class="size-3" aria-hidden="true" />
           {{ badge.label }}
         </span>
-        <span v-if="!compact && topic.scoreTotal" data-testid="forum-topic-score" class="forum-topic__badge" :aria-label="t('forum.score.badge', { score: topic.scoreTotal })">
-          <UIcon name="i-lucide-award" class="size-3" aria-hidden="true" />
-          {{ topic.scoreTotal > 0 ? `+${topic.scoreTotal}` : topic.scoreTotal }}
+        <span
+          v-if="!compact && topic.scoreTotal"
+          data-testid="forum-topic-score"
+          class="forum-topic__badge"
+          :class="{ 'forum-topic__badge--score-positive': topic.scoreTotal > 0 }"
+          :aria-label="t('forum.score.badge', { score: topic.scoreTotal })"
+        >
+          <UIcon :name="forumScoreIcon(topic.scoreTotal)" class="size-3.5" aria-hidden="true" />
+          {{ formatForumScore(topic.scoreTotal) }}
         </span>
       </div>
     </div>
@@ -110,7 +117,8 @@ const badges = computed(() => {
 .forum-topic__activity:empty { display: none; }
 .forum-topic__author { max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .forum-topic__time, .forum-topic__badge { display: inline-flex; align-items: center; gap: 0.25rem; white-space: nowrap; }
-.forum-topic__badge--pinned, .forum-topic__badge--featured, .forum-topic__badge--solved { color: var(--md-sys-color-primary); }
+.forum-topic__badge--pinned, .forum-topic__badge--featured, .forum-topic__badge--solved, .forum-topic__badge--score-positive { color: var(--md-sys-color-primary); }
+.forum-topic__badge--score-positive { font-weight: 600; }
 .forum-topic__board { grid-area: board; justify-self: end; max-width: 100%; border-radius: var(--md-sys-shape-extra-small); background: var(--md-sys-color-surface-container-high); padding: 0.125rem 0.5rem; color: var(--md-sys-color-on-surface-variant); font-size: 0.75rem; line-height: 1.5; overflow-wrap: anywhere; }
 .forum-topic__cover { grid-area: cover; display: grid; width: 4rem; height: 3rem; place-items: center; overflow: hidden; border-radius: var(--md-sys-shape-small); background: var(--md-sys-color-surface-container); color: var(--md-sys-color-on-surface-variant); }
 .forum-topic__cover img { width: 100%; height: 100%; object-fit: cover; }

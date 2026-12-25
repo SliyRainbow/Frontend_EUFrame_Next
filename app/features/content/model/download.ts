@@ -15,7 +15,7 @@ export type DownloadResourceKind =
   | 'archive'
   | 'document'
 
-export type LiteratureExportFormat = 'TXT' | 'EPUB' | 'MOBI'
+export type LiteratureExportFormat = 'TXT' | 'EPUB'
 
 interface DownloadResourceBase {
   /** 弹窗内的稳定 key（v-for + 勾选集） */

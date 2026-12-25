@@ -50,6 +50,16 @@ export default {
       birthdayPublic: '公开我的生日',
       birthdayPublicHint: '仅展示月日，不公开出生年份。',
       profileVisibility: '社交资料可见范围',
+      directMessagePolicy: '谁可以给我发私信',
+      directMessageOptions: {
+        ALL: '所有人',
+        FOLLOWING_ONLY: '仅我关注的人（或已有会话）',
+        MUTUAL_FOLLOW: '仅互相关注好友',
+        NONE: '关闭陌生人私信（仅接收站务通知）'
+      },
+      blockedUsersTitle: '私信黑名单',
+      blockedUsersHint: '被屏蔽的用户将无法继续向你发送私信。',
+      unblock: '解除屏蔽',
       saved: '隐私设置已保存', loadFailed: '部分隐私设置未能加载，请重试。',
       saveFailed: '保存未成功，已恢复原设置。请再试一次。'
     },
@@ -180,9 +190,9 @@ export default {
         privacy: '隐私',
         gender: '性别',
         race: '种族',
-        racePlaceholder: '例如：独角兽',
+        racePlaceholder: '例如：创作者 / 自定义身份',
         location: '属地',
-        locationPlaceholder: '例如：小马镇'
+        locationPlaceholder: '例如：上海'
       },
       privacy: {
         public: '所有人可见',

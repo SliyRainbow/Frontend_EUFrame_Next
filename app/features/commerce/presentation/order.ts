@@ -1,4 +1,5 @@
 import { formatMoneyAmount, isZeroAmount, sumAmounts } from '../../../utils/amount'
+import { formatBusinessDateTime } from '../../../utils/dateTime'
 import { isCashPayable, isPointsPayable, type Order, type OrderLine } from '../model/order'
 
 type Translate = (key: string, values?: Record<string, unknown>) => string
@@ -139,10 +140,5 @@ export function trackingQueryUrl(trackingNo: string | null): string | null {
 }
 
 export function formatOrderTime(iso: string | null, locale: string): string {
-  if (!iso) return '—'
-  const time = new Date(iso)
-  if (!Number.isFinite(time.getTime())) return '—'
-  return new Intl.DateTimeFormat(locale, {
-    year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
-  }).format(time)
+  return formatBusinessDateTime(iso, locale)
 }

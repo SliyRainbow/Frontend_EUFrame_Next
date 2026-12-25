@@ -156,9 +156,6 @@ export interface ContentArticleDetail {
 }
 
 export interface ArticleTaxonomyTerm {
-  dimensionKey: string
-  dimensionNameZh: string
-  dimensionNameEn: string
   termId: string
   termKey: string
   termNameZh: string

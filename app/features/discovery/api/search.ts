@@ -1,0 +1,212 @@
+/**
+ * 作品、论坛和用户搜索 API。
+ *
+ * 复用共享 HTTP 传输并规范化标识符与图片地址；作品摘要和卡片转换使用内容模块的共同模型。
+ */
+import type { ContentSummary } from '../../content/model/summary'
+import { safeImageUrl } from '../../../utils/safeUrl'
+import { normalizeId, type ApiId } from '../../../utils/id'
+import { buildOptions, getDefaultFetcher, unwrap, type Fetcher, type FetchOptions } from '../../../services/http'
+
+export type SearchResultType = 'ALL' | 'VIDEO' | 'MUSIC' | 'LITERATURE' | 'GALLERY' | 'GAME' | 'USER' | 'TOPIC'
+
+
+/**
+ * 用户搜索公开投影，只包含卡片展示字段。
+ */
+export interface SearchUser {
+  id: string
+  nickname: string | null
+  username: string | null
+  avatar: string | null
+  bio: string | null
+  level: number | null
+}
+
+type SearchContentApiItem = Omit<ContentSummary, 'id' | 'authorId' | 'authorAvatar' | 'coverUrl'> & {
+  id: ApiId
+  authorId: ApiId
+  authorAvatar: string | null
+  coverUrl: string | null
+}
+
+type SearchUserApiItem = Omit<SearchUser, 'id' | 'avatar'> & {
+  id: ApiId
+  avatar: string | null
+}
+
+/** 与后端 ForumSearchView.Item 对齐（论坛帖子搜索卡片，字段自足）。 */
+export interface SearchTopicItem {
+  id: string
+  boardSlug: string
+  boardName: string
+  title: string
+  excerpt: string
+  authorId: string
+  authorNickname: string | null
+  authorAvatar: string | null
+  viewCount: number
+  replyCount: number
+  lastReplyAt: string
+  createdAt: string
+}
+
+type SearchTopicApiItem = Omit<SearchTopicItem, 'id' | 'authorId' | 'authorAvatar'> & {
+  id: ApiId
+  authorId: ApiId
+  authorAvatar: string | null
+}
+
+function mapSearchTopicItem(item: SearchTopicApiItem): SearchTopicItem {
+  return {
+    ...item,
+    id: normalizeId(item.id, 'topic id'),
+    authorId: normalizeId(item.authorId, 'author id'),
+    authorAvatar: safeImageUrl(item.authorAvatar)
+  }
+}
+
+function mapContentSummary(item: SearchContentApiItem): ContentSummary {
+  return {
+    ...item,
+    id: normalizeId(item.id, 'content id'),
+    authorId: normalizeId(item.authorId, 'author id'),
+    authorAvatar: safeImageUrl(item.authorAvatar),
+    coverUrl: safeImageUrl(item.coverUrl)
+  }
+}
+
+function mapSearchUser(item: SearchUserApiItem): SearchUser {
+  return { ...item, id: normalizeId(item.id, 'user id'), avatar: safeImageUrl(item.avatar) }
+}
+
+type SearchApiItem = SearchContentApiItem | SearchTopicApiItem | SearchUserApiItem
+type SearchItem = ContentSummary | SearchTopicItem | SearchUser
+
+function mapSearchResultItem(item: SearchApiItem): SearchItem {
+  if ('boardSlug' in item) return mapSearchTopicItem(item)
+  if ('type' in item) return mapContentSummary(item)
+  return mapSearchUser(item)
+}
+
+/** 与 Spring Data Page 对齐：仅保留前端需要的字段 */
+export interface SearchPage<T> {
+  content: T[]
+  totalElements: number
+  totalPages: number
+  number: number
+  size: number
+  first: boolean
+  last: boolean
+}
+
+export type SearchFetchOptions = FetchOptions
+export type SearchFetcher = Fetcher
+
+export interface SearchServiceOptions {
+  apiBase?: string
+  fetcher?: SearchFetcher
+  signal?: AbortSignal
+}
+
+export interface SearchResultRequest {
+  keyword: string
+  tag?: string
+  type: SearchResultType
+  page?: number
+  size?: number
+}
+
+function emptyPage<T>(size: number): SearchPage<T> {
+  return {
+    content: [],
+    totalElements: 0,
+    totalPages: 0,
+    number: 0,
+    size,
+    first: true,
+    last: true
+  }
+}
+
+export interface SearchOverviewCounts {
+  videoCount: number
+  musicCount: number
+  galleryCount: number
+  literatureCount: number
+  gameCount: number
+  topicCount: number
+  userCount: number
+}
+
+export async function fetchSearchOverview(
+  keyword: string,
+  options: SearchServiceOptions = {}
+): Promise<SearchOverviewCounts | null> {
+  const trimmed = keyword.trim()
+  if (!trimmed) return null
+  const fetcher = options.fetcher ?? getDefaultFetcher()
+  const raw = await unwrap(
+    () => fetcher<Partial<Record<keyof SearchOverviewCounts, number>> | null>(
+      '/api/v1/search/overview',
+      buildOptions({ apiBase: options.apiBase, signal: options.signal, query: { keyword: trimmed } })
+    ),
+    'api.search.fetchSearchOverview',
+    { silent: true }
+  )
+  if (!raw) return null
+  return {
+    videoCount: Number(raw.videoCount ?? 0),
+    musicCount: Number(raw.musicCount ?? 0),
+    galleryCount: Number(raw.galleryCount ?? 0),
+    literatureCount: Number(raw.literatureCount ?? 0),
+    gameCount: Number(raw.gameCount ?? 0),
+    topicCount: Number(raw.topicCount ?? 0),
+    userCount: Number(raw.userCount ?? 0)
+  }
+}
+
+export async function fetchSuggestions(keyword: string, options: SearchServiceOptions = {}): Promise<string[]> {
+  const trimmed = keyword.trim()
+  if (!trimmed) return []
+  const fetcher = options.fetcher ?? getDefaultFetcher()
+  const data = await unwrap(
+    () => fetcher<string[]>('/api/v1/search/suggest', buildOptions({ apiBase: options.apiBase, signal: options.signal, query: { keyword: trimmed } })),
+    'api.search.fetchSuggestions'
+  )
+  return Array.isArray(data) ? data : []
+}
+
+export async function fetchSearchResult<T extends SearchItem = SearchItem>(
+  request: SearchResultRequest,
+  options: SearchServiceOptions = {}
+): Promise<SearchPage<T>> {
+  const trimmed = request.keyword.trim()
+  const size = request.size ?? 20
+  const tag = request.tag?.trim()
+  if (!trimmed && !tag) return emptyPage<T>(size)
+  const fetcher = options.fetcher ?? getDefaultFetcher()
+  const page = request.page ?? 1
+  const data = await unwrap(
+    () => fetcher<SearchPage<SearchApiItem> | null>('/api/v1/search/result', buildOptions({ apiBase: options.apiBase, signal: options.signal, query: {
+      keyword: trimmed,
+      ...(tag ? { tag } : {}),
+      type: request.type,
+      page,
+      size
+    } })),
+    'api.search.fetchSearchResult'
+  )
+  if (!data) return emptyPage<T>(size)
+  return {
+    // The request's type selects this union member; normalize transport IDs before
+    // narrowing to the caller's corresponding result type.
+    content: (data.content ?? []).map(mapSearchResultItem) as T[],
+    totalElements: data.totalElements ?? 0,
+    totalPages: data.totalPages ?? 0,
+    number: data.number ?? page - 1,
+    size: data.size ?? size,
+    first: data.first ?? page === 1,
+    last: data.last ?? true
+  }
+}

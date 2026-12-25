@@ -41,7 +41,7 @@ async function mockContent(page: Page, personalized = false) {
     }))
   }
   await page.route('**/api/v1/content/feed**', route => fulfill(route, { ...feed, items: scopedItems(route) }))
-  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
+  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { terms: [] }))
   await page.route(/\/api\/v1\/recommendations(?:\?.*)?$/, route => fulfill(route, {
     ...feed, items: scopedItems(route), seed: 1, personalized, batchId: personalized ? batchId : null, reasons: items.map(item => ({ articleId: item.id, channel: 'INTEREST', subject: tag }))
   }))

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { ApiError } from '../../app/services/http'
 import { fetchVideoEpisodeDanmaku, type VideoEpisodeDanmakuFetchOptions } from '../../app/features/content/api/videoEpisodeDanmaku'
 import { fetchVideoEpisodeWatching, type VideoEpisodeStatsFetchOptions } from '../../app/features/content/api/videoEpisodeStats'
 import { mapContentArticleToVideoDetail } from '../../app/features/content/presentation/videoDetail'
@@ -15,6 +16,8 @@ describe('正式内容 episode danmaku', () => {
     const result = await fetchVideoEpisodeDanmaku('11', { fetcher: fetcher as unknown as VideoEpisodeDanmakuFetchOptions['fetcher'] })
 
     expect(fetcher).toHaveBeenCalledWith('/api/v1/content/videos/episodes/11/danmaku', expect.objectContaining({
+      credentials: 'include',
+      retry: false,
       query: { limit: 500 }
     }))
     expect(result[0]).toEqual({ text: 'hi', time: 1.25, color: '#FF0000', mode: 0 })
@@ -69,7 +72,22 @@ describe('正式内容 episode danmaku', () => {
 
     const result = await fetchVideoEpisodeWatching('11', { fetcher: fetcher as unknown as VideoEpisodeStatsFetchOptions['fetcher'] })
 
-    expect(fetcher).toHaveBeenCalledWith('/api/v1/content/videos/episodes/11/watching', expect.any(Object))
+    expect(fetcher).toHaveBeenCalledWith('/api/v1/content/videos/episodes/11/watching', expect.objectContaining({
+      credentials: 'include',
+      retry: false
+    }))
     expect(result).toEqual({ watching: 3 })
+  })
+
+  it('reports watching snapshot failures silently with the standard i18n fallback key', async () => {
+    const fetcher = vi.fn(async () => { throw new Error('network error') })
+
+    await expect(fetchVideoEpisodeWatching('11', {
+      fetcher: fetcher as unknown as VideoEpisodeStatsFetchOptions['fetcher']
+    })).rejects.toSatisfy((error: unknown) =>
+      error instanceof ApiError
+      && error.code === 'api.content.fetchVideoEpisodeWatching'
+      && error.silent === true
+    )
   })
 })

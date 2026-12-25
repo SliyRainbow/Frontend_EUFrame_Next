@@ -130,20 +130,23 @@ function viewProfile() {
           >
             <UIcon name="i-lucide-more-horizontal" class="size-4" />
           </button>
-          <div
-            v-if="bannerMenuOpen"
-            class="absolute right-0 top-10 z-10 w-44 overflow-hidden rounded-md border border-slate-100 bg-white dark:border-slate-800 dark:bg-slate-900"
-            @mousedown.prevent
-          >
-            <button
-              type="button"
-              class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 transition hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800"
-              @click="pickBanner"
+          <Transition name="ui-popover">
+            <div
+              v-if="bannerMenuOpen"
+              data-origin="top-end"
+              class="absolute right-0 top-10 z-10 w-44 overflow-hidden rounded-md border border-slate-100 bg-white dark:border-slate-800 dark:bg-slate-900"
+              @mousedown.prevent
             >
-              <UIcon name="i-lucide-image-up" class="size-4" />
-              {{ t('account.hero.changeBanner') }}
-            </button>
-          </div>
+              <button
+                type="button"
+                class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 transition hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800"
+                @click="pickBanner"
+              >
+                <UIcon name="i-lucide-image-up" class="size-4" />
+                {{ t('account.hero.changeBanner') }}
+              </button>
+            </div>
+          </Transition>
         </div>
       </template>
 

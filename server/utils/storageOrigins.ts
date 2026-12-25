@@ -1,22 +1,21 @@
 /**
- * 页面内容安全策略 connect-src 里的存储来源，运行时从后端读，不靠构建期环境变量。
+ * 动态维护页面 CSP（`connect-src` 与 `form-action`）的运行时白名单来源解析与规则补丁工具。
  *
- * 播放器用 fetch 读字幕、歌词，跟着站内内容地址的跳转去媒体网关或对象存储；作品分片由浏览器直传对象存储。
- * 这些来源由后台的存储位置决定（GET /api/v1/system/storage/origins），站长在后台换了网关或存储，
- * 前台不用改环境变量、不用重新构建。
+ * 播放器直连对象存储/媒体网关拉取字幕与歌词，创作者浏览器分片直传对象存储，实时通道连接可由运行时环境变量覆盖。
+ * 存储来源与支付表单目标通过后端系统配置接口按周期拉取更新，无需修改前端构建产物。
  */
 
-/** 后台改了存储位置，最迟这么久之后的新页面就带上 */
+/** 存储与支付来源正常刷新周期（毫秒）。 */
 export const STORAGE_ORIGINS_REFRESH_MS = 60_000
-/** 后端没答上来时隔这么久再问；期间沿用上次读到的来源 */
+/** 上游拉取失败后的退避重试间隔（毫秒），失败期间保持上一次有效快照。 */
 export const STORAGE_ORIGINS_RETRY_MS = 10_000
 const MAX_ORIGINS = 32
 
-/** 小写主机名或 IPv6 字面量，可带端口；来源要写进响应头，分号、空白、通配都进不来 */
+/** 严格匹配无路径、无凭据、无分号与空白的小写主机名或 IPv6 字面量 Origin。 */
 const EXACT_ORIGIN = /^https?:\/\/(?:[a-z0-9-]+(?:\.[a-z0-9-]+)*|\[[0-9a-f:.]+\])(?::\d{1,5})?$/
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
 
-/** 只收确切来源：https，或本机回环地址上的 http（开发机上的 MinIO 之类）；带路径、通配的一律丢掉 */
+/** 过滤并去重合法 Origin：仅允许 `https:` 或本地回环地址上的 `http:`。 */
 export function exactStorageOrigins(candidates: readonly unknown[]): string[] {
   const origins = new Set<string>()
   for (const candidate of candidates) {
@@ -35,17 +34,45 @@ export function exactStorageOrigins(candidates: readonly unknown[]): string[] {
   return [...origins]
 }
 
+/**
+ * 从运行时 `public.wsBase`（未显式配置时回退至 `public.siteUrl`）推导 SockJS/WebSocket 的 `http(s)` 与 `ws(s)` 来源，
+ * 确保预构建产物在容器启动期通过 `NUXT_PUBLIC_WS_BASE` 或 `NUXT_PUBLIC_SITE_URL` 切换域名时同步放行 CSP `connect-src`。
+ */
+export function runtimeRealtimeOrigins(wsBase: unknown, siteUrl: unknown): string[] {
+  const configuredWs = typeof wsBase === 'string' ? wsBase.trim() : ''
+  const configuredSite = typeof siteUrl === 'string' ? siteUrl.trim() : ''
+  const candidate = configuredWs || configuredSite
+  if (!candidate) return []
+
+  let parsed: URL
+  try {
+    parsed = new URL(candidate)
+  } catch {
+    return []
+  }
+  if (parsed.username || parsed.password) return []
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return []
+  if (parsed.protocol === 'http:' && !LOOPBACK_HOSTS.has(parsed.hostname)) return []
+  // 未显式配置 wsBase 且 siteUrl 为本地前端回环端口时，实时通道实际指向本地后端默认端口，无需重复追加站点自身回环地址
+  if (!configuredWs && LOOPBACK_HOSTS.has(parsed.hostname)) return []
+
+  const httpOrigin = parsed.origin
+  if (!EXACT_ORIGIN.test(httpOrigin)) return []
+  const wsOrigin = httpOrigin.replace(/^http/, 'ws')
+  return [httpOrigin, wsOrigin]
+}
+
 export interface StorageOriginsOptions {
-  /** 向后端要来源列表（响应里的 data.origins） */
+  /** 拉取上游来源数组（对应接口响应 `data.origins` 或 `data.payments.formOrigins`）。 */
   load: () => Promise<unknown>
-  /** 列表变了 */
+  /** 来源集合发生变化时的回调。 */
   onUpdate: (origins: readonly string[]) => void
-  /** 连续失败只报第一次 */
+  /** 连续失败周期内仅在首次进入失败态时触发的告警回调。 */
   onError?: (error: unknown) => void
   now?: () => number
 }
 
-/** 过期了在后台刷新，不挡请求；后端答不上来或答得不对就沿用上次的列表 */
+/** 创建带过期后台刷新与故障快照保持能力的来源缓存器。 */
 export function createStorageOrigins(options: StorageOriginsOptions) {
   const now = options.now ?? Date.now
   let origins: readonly string[] = []
@@ -92,10 +119,9 @@ type SecurityRule = {
 } & Record<string, unknown>
 
 /**
- * 将存储与支付来源分别并入 connect-src、form-action；更新时撤销已移除的来源。
+ * 将运行时来源安全合并至路由规则的 `connect-src` 与 `form-action`，并在来源撤除时自动回退至初始基线。
  *
- * 规则表里的对象来自冻结的运行时配置，所以整条规则换成新对象，不在原处改；配置里原有的来源记在换上去的规则旁，
- * 反复刷新不会越堆越多，后台撤掉的来源也跟着撤掉。没写 connect-src 的规则不动（它回落到 default-src）。
+ * Nitro 运行时配置处于冻结状态，每次更新均构造不可变新规则对象并以 `WeakMap` 记录初始基线，避免重复累加。
  */
 export function createBrowserPolicyPatcher() {
   const configured = new WeakMap<object, { connect?: readonly string[]; form?: readonly string[] }>()

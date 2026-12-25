@@ -1,4 +1,4 @@
-import { readActionData } from '../fixtures/live-action'
+import { gotoHydrated, readActionData, readResponseText, reloadHydrated } from '../fixtures/live-action'
 import { expect, test, type Page } from '@playwright/test'
 import { loginLiveFixture } from '../fixtures/live-login'
 
@@ -10,7 +10,7 @@ async function action(page: Page, method: string, path: string, click: () => Pro
     page.waitForResponse(response => response.request().method() === method && new URL(response.url()).pathname === path,
       { timeout: 15_000 }), click()
   ])
-  expect(response.ok(), `${path}: ${await response.text()}`).toBe(true)
+  expect(response.ok(), `${path}: ${await readResponseText(response)}`).toBe(true)
   return readActionData(response)
 }
 
@@ -78,8 +78,7 @@ test('five content types preserve publication, review and revision boundaries th
     for (const type of types) {
       await test.step(type, async () => {
         const title = `发布审核 ${type} ${info.project.name}`
-        await author.goto(`/creator/new?type=${type}`)
-        await expect(author.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
+        await gotoHydrated(author, `/creator/new?type=${type}`)
         await author.getByTestId('content-title-input').fill(title)
         await author.getByTestId('content-summary-input').fill('真实浏览器投稿和修订验收。')
         await author.getByTestId('content-body-input').locator('[contenteditable=true]').fill('正文说明。')
@@ -94,31 +93,32 @@ test('five content types preserve publication, review and revision boundaries th
         const edit = (await (await author.request.get(`/api/v1/content/articles/${id}/edit`)).json()).data.article
         expect(edit.status).toBe('IN_REVIEW')
         expect((await request.get(`${baseURL}/api/v1/content/articles/${id}`)).status()).toBe(404)
-        await reviewer.goto(`/admin/content?review=${id}`)
+        await gotoHydrated(reviewer, `/admin/content?review=${id}`)
         await expect(reviewer.getByTestId('review-workbench')).toContainText(title)
         await action(reviewer, 'POST', `/api/v1/admin/content/${id}/review`, () => reviewer.getByTestId('review-approve').click())
         const published = (await (await request.get(`${baseURL}/api/v1/content/articles/${id}`)).json()).data
         expect(published.status).toBe('PUBLISHED')
         expect(published.title).toBe(title)
-        await author.goto(`/${type === 'GAME' ? 'games' : type.toLowerCase()}/${id}`)
+        await gotoHydrated(author, `/${type === 'GAME' ? 'games' : type.toLowerCase()}/${id}`)
         await expect(author.getByRole('heading', { level: 1 })).toContainText(title)
 
-        await author.goto(`/creator/${id}`)
+        await gotoHydrated(author, `/creator/${id}`)
         await expect(author.getByTestId('content-title-input')).toHaveValue(title)
         const revisedTitle = `${title} 修订`
         await author.getByTestId('content-title-input').fill(revisedTitle)
+        await expect(author.getByTestId('content-title-input')).toHaveValue(revisedTitle)
         await action(author, 'PUT', `/api/v1/content/articles/${id}`, () => author.getByTestId('editor-submit').click())
         expect((await (await request.get(`${baseURL}/api/v1/content/articles/${id}`)).json()).data.title).toBe(title)
-        await reviewer.goto(`/admin/content?review=${id}`)
+        await gotoHydrated(reviewer, `/admin/content?review=${id}`)
         await expect(reviewer.getByTestId('review-version-proposed')).toBeVisible()
         await reviewer.getByTestId('review-reject').click()
         await reviewer.getByTestId('review-reason-text').fill('请核对新标题。')
         await action(reviewer, 'POST', `/api/v1/admin/content/${id}/review`, () => reviewer.getByTestId('review-reason-confirm').click())
         expect((await (await request.get(`${baseURL}/api/v1/content/articles/${id}`)).json()).data.title).toBe(title)
-        await author.reload()
+        await reloadHydrated(author)
         await expect(author.getByTestId('editor-review-notice')).toContainText('请核对新标题。')
         await action(author, 'PUT', `/api/v1/content/articles/${id}`, () => author.getByTestId('editor-submit').click())
-        await reviewer.goto(`/admin/content?review=${id}`)
+        await gotoHydrated(reviewer, `/admin/content?review=${id}`)
         await action(reviewer, 'POST', `/api/v1/admin/content/${id}/review`, () => reviewer.getByTestId('review-approve').click())
         const revised = (await (await request.get(`${baseURL}/api/v1/content/articles/${id}`)).json()).data
         expect(revised.title).toBe(revisedTitle)

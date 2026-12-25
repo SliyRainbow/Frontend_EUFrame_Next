@@ -30,14 +30,30 @@ function configuredServiceUrl(name: string, developmentFallback: string): string
   return value.replace(/\/$/, '')
 }
 
+function optionalServiceUrl(name: string): string {
+  const value = process.env[name]?.trim()
+  if (!value) return ''
+
+  try {
+    const url = new URL(value)
+    if (!['http:', 'https:'].includes(url.protocol)) throw new Error('unsupported protocol')
+  } catch {
+    throw new Error(`[nuxt.config] ${name} must be an absolute http(s) URL`)
+  }
+  return value.replace(/\/+$/, '')
+}
+
 const configuredApiProxyTarget = configuredServiceUrl('NUXT_API_PROXY_TARGET', 'http://localhost:8080')
 const configuredSiteUrl = configuredServiceUrl(
   'NUXT_PUBLIC_SITE_URL',
   `http://localhost:${process.env.NUXT_PORT || '3000'}`
 )
-const configuredWsBase = configuredServiceUrl('NUXT_PUBLIC_WS_BASE', 'http://localhost:8080')
-const configuredWsOrigin = configuredWsBase.replace(/^http/, 'ws')
-/** 站点本身走 HTTPS 时，才让浏览器把 http 请求升级成 https、并记住只用 HTTPS */
+const configuredWsBase = optionalServiceUrl('NUXT_PUBLIC_WS_BASE')
+const initialCspWsHttpOrigin = new URL(
+  configuredWsBase || (requiresExplicitServiceConfig ? configuredSiteUrl : 'http://localhost:8080')
+).origin
+const initialCspWsSocketOrigin = initialCspWsHttpOrigin.replace(/^http/, 'ws')
+/** 仅当站点对外采用 HTTPS 时才启用不安全请求自动升级与 HSTS。 */
 const servesHttps = configuredSiteUrl.startsWith('https://')
 
 export default defineNuxtConfig({
@@ -53,7 +69,14 @@ export default defineNuxtConfig({
       async compiled(nitro) {
         if (nitro.options.dev) return
         const modelDir = resolve(nitro.options.output.publicDir, 'mascot/model')
-        const manifest: MascotManifest = JSON.parse(await readFile(resolve(modelDir, 'manifest.json'), 'utf8'))
+        let rawManifest: string
+        try {
+          rawManifest = await readFile(resolve(modelDir, 'manifest.json'), 'utf8')
+        } catch {
+          // Optional mascot asset bundle: webmasters disabling or removing default Live2D assets can still build cleanly.
+          return
+        }
+        const manifest: MascotManifest = JSON.parse(rawManifest)
         for (const entry of Object.values(manifest.files).flat()) {
           const bytes = await readFile(resolve(modelDir, entry.path))
           if (bytes.length !== entry.bytes || createHash('sha256').update(bytes).digest('hex') !== entry.sha256) {
@@ -71,6 +94,10 @@ export default defineNuxtConfig({
       origin: [configuredSiteUrl, /^https?:\/\/(?:(?:[^:]+\.)?localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/]
     }
   },
+  components: [
+    { path: '~/components/ui', pathPrefix: false },
+    '~/components'
+  ],
   imports: {
     dirs: ['composables/ui']
   },
@@ -86,8 +113,7 @@ export default defineNuxtConfig({
     head: {
       // 提供初始 SEO 默认值；站点名称加载后由 app.vue 维护动态标题模板。
       titleTemplate: '%s - EUFrame NEXT - 下一代小马同人收录与整理平台',
-      // 全局默认 title——给"未传 title"的页面（如未来某个忘了 useSeo 的页面）做兜底。
-      // 首页明确用 useSeo 传"首页"作为 title，不走这个兜底。
+      // 全局默认页面标题（供未显式调用 useSeo 的路由使用；首页已通过 useSeo 指定专属标题）。
       title: '探索',
       htmlAttrs: { lang: 'zh-CN' },
       link: [
@@ -104,7 +130,7 @@ export default defineNuxtConfig({
         { property: 'og:title', content: 'EUFrame NEXT - 下一代小马同人收录与整理平台' },
         { property: 'og:description', content: '汇集来自全球 Brony 社区的视频、图集、音乐、文学、游戏与周边创作。' },
         { property: 'og:image', content: `${configuredSiteUrl}/og-default.png` },
-        // Twitter card：Twitter / X 抓 og 也读 twitter:* 的话用 summary_large_image 卡型更显眼
+        // Twitter 分享卡片元数据，采用大图摘要样式呈现站点封面
         { name: 'twitter:card', content: 'summary_large_image' },
         { name: 'twitter:title', content: 'EUFrame NEXT - 下一代小马同人收录与整理平台' },
         { name: 'twitter:description', content: '汇集来自全球 Brony 社区的视频、图集、音乐、文学、游戏与周边创作。' },
@@ -113,9 +139,10 @@ export default defineNuxtConfig({
     }
   },
   /**
-   * 浏览器 API 默认同源，经下方允许的 Nitro 路径代理到内部 API。
-   * 私有 SSR 请求由 plugins/auth-session.server.ts 等入口使用当前请求的 fetch 转发凭据。
-   * wsBase 为 STOMP/SockJS 的后端地址；普通 HTTP 代理规则不承担 WebSocket Upgrade。
+   * 浏览器 API 默认同源，由服务端运行时中间件 `server/middleware/apiProxy.ts`
+   * 按白名单动态转发至 `runtimeConfig.apiProxyTarget`（支持启动期 `NUXT_API_PROXY_TARGET` 覆盖）。
+   * 私有 SSR 请求由 `plugins/authSession.server.ts` 等入口通过当前请求上下文转发凭据。
+   * `wsBase` 为 STOMP/SockJS 实时通道地址；普通 HTTP 代理不承担 WebSocket Upgrade。
    */
   runtimeConfig: {
     apiProxyTarget: configuredApiProxyTarget,
@@ -143,8 +170,8 @@ export default defineNuxtConfig({
         'style-src': ["'self'", "'unsafe-inline'"],
         'img-src': ["'self'", 'data:', 'blob:', 'https:'],
         'font-src': ["'self'", 'data:'],
-        // 存储来源（媒体网关、对象存储）运行时从后端读，由 server/plugins/storage-origins.ts 补进来
-        'connect-src': ["'self'", 'blob:', configuredWsBase, configuredWsOrigin],
+        // 外部存储来源与运行时覆盖的实时通道来源由 server/plugins/storageOrigins.ts 动态并入
+        'connect-src': ["'self'", 'blob:', initialCspWsHttpOrigin, initialCspWsSocketOrigin],
         'media-src': ["'self'", 'blob:', 'https:'],
         'object-src': ["'none'"],
         'frame-ancestors': ["'none'"],
@@ -171,34 +198,21 @@ export default defineNuxtConfig({
     allowedMethodsRestricter: false,
     removeLoggers: false
   },
+  /**
+   * 静态路由规则仅保留重定向与敏感页面缓存头；
+   * 后端 API 反向代理已移至 `server/middleware/apiProxy.ts` 在运行时解析上游地址，
+   * 避免将构建期环境地址固化进 Nitro 编译产物。
+   */
   routeRules: (() => {
-    const target = configuredApiProxyTarget
-
-    // 仅转发明确允许的业务路径，避免将全部后端端点暴露为代理入口。
-    // CSP 的 nonce、Worker/blob 与存储来源规则在 security.headers 和 storage-origins 插件维护。
-    const apiPrefixes = ['/api/v1', '/api/oauth', '/api/v1/media']
-    // 转发不替浏览器跟随跳转：媒体内容端点用 307 把浏览器送到媒体网关，必须由浏览器自己带着 cookie 去取；
-    // Node 的 fetch 默认会在服务端跟过去，跨域时还会丢掉 cookie。
-    const passRedirects = { redirect: 'manual' } as const
-    // statusCode 用字面量类型：Nitro 的 routeRules 只接受具体的 HTTP 状态码联合，
-    // 写成 number 会被判为不兼容。
     const rules: Record<string, {
-      proxy?: { to: string; fetchOptions: typeof passRedirects }
       redirect?: { to: string; statusCode: 301 }
       headers?: Record<string, string>
     }> = {}
-    for (const prefix of apiPrefixes) {
-      // Preserve the exact prefix and its descendants when proxying to Spring. Media redirects pass through to the client.
-      rules[prefix] = { proxy: { to: `${target}${prefix}`, fetchOptions: passRedirects } }
-      rules[`${prefix}/**`] = { proxy: { to: `${target}${prefix}/**`, fetchOptions: passRedirects } }
-    }
-    for (const callback of ['/oauth/qq/callback', '/api/commerce/payments/epay/notify']) {
-      rules[callback] = { proxy: { to: target + callback, fetchOptions: passRedirects } }
-    }
-    // 保留旧商户入口与通行证订单入口的永久重定向。
+    // 保留旧商户入口、通行证订单入口与旧版接口文档路径的永久重定向。
     rules['/account/shop/products'] = { redirect: { to: '/merchant/products', statusCode: 301 } }
     rules['/account/pass-orders'] = { redirect: { to: '/account/orders', statusCode: 301 } }
-    // These pages receive one-use OAuth tickets or authorization parameters in their URLs.
+    rules['/docs/api-reference'] = { redirect: { to: '/docs/reference', statusCode: 301 } }
+    // 以下页面通过 URL 接收一次性 OAuth 票据或授权参数，禁止缓存与 Referer 外泄。
     for (const route of ['/auth/qq/bind', '/auth/qq/complete', '/oauth/authorize', '/account/applications']) {
       rules[route] = { headers: { 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } }
     }

@@ -31,7 +31,14 @@ const policeBeian = computed(() => site.value.policeBeian?.trim() || '')
         rel="noopener noreferrer"
         class="app-footer__registration"
       >{{ icpBeian }}</a>
-      <span v-if="policeBeian" data-testid="footer-police">{{ policeBeian }}</span>
+      <a
+        v-if="policeBeian"
+        data-testid="footer-police"
+        href="https://beian.mps.gov.cn/#/query/webSearch"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="app-footer__registration"
+      >{{ policeBeian }}</a>
     </div>
     <FooterQuote class="app-footer__quote" />
   </footer>

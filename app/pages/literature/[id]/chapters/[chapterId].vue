@@ -22,6 +22,7 @@ import {
 } from '../../../../composables/content/useLiteratureReaderPreferences'
 import { useSeo } from '../../../../composables/ui/useSeo'
 import { useReducedMotion } from '../../../../composables/ui/useReducedMotion'
+import { useViewportPinnedBar } from '../../../../composables/ui/useViewportPinnedBar'
 import { useViewHistoryRecording } from '../../../../composables/recommendation/useViewHistoryRecording'
 import {
   isArticleNotFoundError,
@@ -64,8 +65,19 @@ const tocBody = ref<HTMLElement | null>(null)
 const settingsToggle = ref<HTMLButtonElement | null>(null)
 const settingsLayer = ref<HTMLElement | null>(null)
 const readerRoot = ref<HTMLElement | null>(null)
+const chapterToolbarRef = ref<HTMLElement | null>(null)
+const chapterToolbarSpacerRef = ref<HTMLElement | null>(null)
 const isScrolled = ref(false)
 const reducedMotion = useReducedMotion()
+
+const {
+  isPinned: toolbarPinned,
+  pinnedStyle: toolbarPinnedStyle,
+  spacerStyle: toolbarSpacerStyle
+} = useViewportPinnedBar(chapterToolbarRef, chapterToolbarSpacerRef, {
+  fullBleed: false,
+  pinAtRest: false
+})
 
 function toggleToc() {
   const next = !tocOpen.value
@@ -263,7 +275,18 @@ function retry() {
 
     <template v-else-if="ready">
       <div
+        v-show="toolbarPinned"
+        ref="chapterToolbarSpacerRef"
+        data-viewport-pinned-spacer="true"
+        aria-hidden="true"
+        class="pointer-events-none w-full"
+        :style="toolbarSpacerStyle"
+      />
+      <div
+        ref="chapterToolbarRef"
         data-testid="literature-chapter-toolbar"
+        :data-viewport-pinned="toolbarPinned ? 'true' : undefined"
+        :style="toolbarPinnedStyle"
         class="literature-chapter-toolbar sticky -top-4 z-20 mb-2 sm:-top-5"
       >
         <nav class="literature-chapter-reader__bar mx-auto flex w-full items-center gap-1.5 py-2 sm:gap-2">
@@ -499,16 +522,26 @@ function retry() {
 
 .literature-chapter-reader__bar {
   border-bottom: 1px solid transparent;
+  transform: translateZ(0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
   transition:
     max-width var(--ui-duration-fast, 160ms) var(--md-motion-emphasized),
     border-color var(--ui-duration-fast, 160ms) ease;
 }
 
 .literature-chapter-reader.is-scrolled .literature-chapter-reader__bar {
-  border-bottom-color: color-mix(in srgb, var(--md-sys-color-outline-variant) 38%, transparent);
+  border-bottom-color: rgba(128, 122, 138, 0.22);
 }
 
-/* 毛玻璃画在伪元素上，避免父级 backdrop-filter 捕获手机端的 fixed 底部抽屉 */
+@supports (color: color-mix(in srgb, #000, #fff)) {
+  .literature-chapter-reader.is-scrolled .literature-chapter-reader__bar {
+    border-bottom-color: color-mix(in srgb, var(--md-sys-color-outline-variant) 38%, transparent);
+  }
+}
+
+/* 毛玻璃与独立合成层挂在伪元素与导览条上，保持外层容器无 transform/backdrop-filter，避免捕获手机端 fixed 目录底抽屉；
+   左右通过纯绘制态 box-shadow 封住主内容区边距，既不漏出滚动文字也不增加 scrollWidth。 */
 .literature-chapter-toolbar {
   position: sticky;
 }
@@ -519,12 +552,22 @@ function retry() {
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: color-mix(in srgb, var(--md-sys-color-surface) 90%, transparent);
-  backdrop-filter: blur(14px);
+  background-color: var(--ef-sticky-host-surface, var(--md-sys-color-surface));
+  transform: translateZ(0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
   box-shadow:
-    0 -4px 0 2px var(--md-sys-color-surface),
-    -2px 0 0 0 var(--md-sys-color-surface),
-    2px 0 0 0 var(--md-sys-color-surface);
+    0 -4px 0 2px var(--ef-sticky-host-surface, var(--md-sys-color-surface)),
+    -1.25rem 0 0 0 var(--ef-sticky-host-surface, var(--md-sys-color-surface)),
+    1.25rem 0 0 0 var(--ef-sticky-host-surface, var(--md-sys-color-surface));
+}
+
+@supports (color: color-mix(in srgb, #000, #fff)) and ((backdrop-filter: blur(12px)) or (-webkit-backdrop-filter: blur(12px))) {
+  .literature-chapter-toolbar::before {
+    background-color: color-mix(in srgb, var(--ef-sticky-host-surface, var(--md-sys-color-surface)) 90%, transparent);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+  }
 }
 
 .literature-chapter-reader__settings-layer {

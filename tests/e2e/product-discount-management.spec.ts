@@ -26,7 +26,7 @@ test('merchants can edit an ongoing promotion and explicitly switch to a timed p
   await page.route('**/api/v1/messages/unread', route => fulfill(route, { total: 0 }))
   await page.route('**/api/v1/messages/notifications/unread', route => fulfill(route, { total: 0 }))
   await page.route('**/api/v1/system/settings', route => fulfill(route, {}))
-  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
+  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { terms: [] }))
   await page.route('**/api/v1/commerce/storefront/categories', route => fulfill(route, []))
   await page.route('**/api/v1/commerce/merchant/shop', route => fulfill(route, { merchantId: '994702', displayName: '活动测试店', status: 'ACTIVE', active: true, canFulfilOrders: true, tierCode: 'STANDARD', summary: null, avatarUrl: null, logoUrl: null }))
   await page.route('**/api/v1/commerce/merchant/orders/summary', route => fulfill(route, { PENDING_PAYMENT: 0, PAID: 0, SHIPPED: 0, FULFILLED: 0, CANCELLED: 0, REFUNDED: 0 }))

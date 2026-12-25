@@ -2,12 +2,12 @@ import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import MentionPicker from '../../../app/components/content/editor/MentionPicker.vue'
-import type { SearchUser } from '../../../app/features/search/api/search'
+import type { SearchUser } from '../../../app/features/discovery/api/search'
 
 const search = vi.hoisted(() => ({ fetchSearchResult: vi.fn() }))
 
-vi.mock('../../../app/features/search/api/search', async (importOriginal) => ({
-  ...await importOriginal<typeof import('../../../app/features/search/api/search')>(),
+vi.mock('../../../app/features/discovery/api/search', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../../app/features/discovery/api/search')>(),
   fetchSearchResult: search.fetchSearchResult
 }))
 

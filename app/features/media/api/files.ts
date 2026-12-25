@@ -59,6 +59,8 @@ export async function fetchMusicLyrics(url: string, options: MediaFileOptions = 
 
 /** The caller owns the returned URL and must revoke it when its view or identity changes. */
 export async function loadSubtitleBlobUrl(url: string, options: MediaFileOptions = {}): Promise<string> {
-  const bytes = await fetchContent(url, MAX_SUBTITLE_PREVIEW_BYTES, options)
+  const safe = safeMediaTextUrl(url, options.locationHref)
+  if (!safe) throw new MediaFileLoadError('unavailable', MAX_SUBTITLE_PREVIEW_BYTES)
+  const bytes = await fetchContent(safe, MAX_SUBTITLE_PREVIEW_BYTES, options)
   return URL.createObjectURL(new Blob([bytes.buffer as ArrayBuffer], { type: 'text/plain;charset=utf-8' }))
 }

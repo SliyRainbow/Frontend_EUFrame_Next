@@ -19,7 +19,7 @@ async function openGallery(page: Page) {
   const feed = { items, nextCursor: null, hasMore: false, size: 24, seed: 1, personalized: false }
   await page.route('**/api/v1/content/feed**', route => route.fulfill(fulfill(feed)))
   await page.route(/\/api\/v1\/recommendations(?:\?.*)?$/, route => route.fulfill(fulfill(feed)))
-  await page.route('**/api/v1/content/taxonomy**', route => route.fulfill(fulfill({ dimensions: [] })))
+  await page.route('**/api/v1/content/taxonomy**', route => route.fulfill(fulfill({ terms: [] })))
   await page.route('**/gallery-description-*.svg', route => {
     const index = Number(route.request().url().match(/-(\d+)\.svg/)![1])
     const cover = items[index]!.cover

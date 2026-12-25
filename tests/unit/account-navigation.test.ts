@@ -11,7 +11,8 @@ import {
   ACCOUNT_WALLET_ITEM,
   accountRouteSegment,
   isOnAccountMenuItem,
-  resolveAccountMenuItem
+  resolveAccountMenuItem,
+  resolveVisibleAccountMenuItems
 } from '../../app/config/accountNavigation'
 import enUS from '../../app/i18n/locales/en-US'
 import zhCN from '../../app/i18n/locales/zh-CN'
@@ -90,5 +91,23 @@ describe('account navigation', () => {
     for (const locale of [zhCN, enUS]) {
       for (const key of keys) expect(typeof message(locale, key), key).toBe('string')
     }
+  })
+
+  it('prunes disabled subsystem entries and updates surviving tab entry routes cleanly', () => {
+    const withoutDecorations = resolveVisibleAccountMenuItems({ decorations: false, userTheme: true })
+    const appearance = withoutDecorations.find(entry => entry.key === 'appearance')!
+    expect(appearance.to).toBe('/account/theme')
+    expect(appearance.pages).toBeUndefined()
+
+    const minimal = resolveVisibleAccountMenuItems({
+      market: false,
+      contentPass: false,
+      decorations: false,
+      userTheme: false
+    })
+    expect(minimal.map(entry => entry.key)).toEqual(['wallet', 'growth', 'browsing', 'settings'])
+    expect(minimal.find(entry => entry.key === 'settings')!.pages?.map(page => page.key)).toEqual([
+      'profile', 'privacy', 'security', 'applications'
+    ])
   })
 })

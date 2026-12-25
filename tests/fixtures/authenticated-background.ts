@@ -10,7 +10,26 @@ export async function mockAuthenticatedBackground(target: BrowserContext | Page,
   await target.route('**/api/v1/forum/moderation/scope', route => route.request().method() === 'GET'
     ? route.fulfill({ json: { data: { siteWide: false, boardSlugs: [] } } }) : route.fallback())
   await target.route('**/api/v1/messages/conversations**', route => route.request().method() === 'GET'
-    ? route.fulfill({ json: { data: { items: [], hasMore: false, nextCursor: null } } }) : route.fallback())
+    ? route.fulfill({ json: { data: [] } }) : route.fallback())
+  await target.route('**/api/v1/messages/unread**', route => route.request().method() === 'GET'
+    ? route.fulfill({ json: { data: { total: 0 } } }) : route.fallback())
+  await target.route(/\/api\/v1\/messages\/notifications(?:\?.*)?$/, route => route.request().method() === 'GET'
+    ? route.fulfill({ json: { data: { list: [], nextCursor: null, hasMore: false, unreadCount: 0 } } }) : route.fallback())
+  await target.route('**/api/v1/messages/notifications/unread**', route => route.request().method() === 'GET'
+    ? route.fulfill({ json: { data: { total: 0 } } }) : route.fallback())
+  await target.route('**/api/v1/commerce/cart', route => route.request().method() === 'GET'
+    ? route.fulfill({ json: { data: [] } }) : route.fallback())
+  await target.route('**/api/v1/me/theme', route => route.request().method() === 'GET'
+    ? route.fulfill({ json: { data: null } }) : route.fallback())
+  await target.route('**/api/v1/recommendations/interests**', route => route.request().method() === 'GET'
+    ? route.fulfill({ json: { data: { completed: true, selectedIds: [] } } }) : route.fallback())
+  await target.route('**/api/v1/auth/refresh', route => {
+    const cookie = route.request().headers()['cookie'] ?? ''
+    if (cookie.includes('euframe_session_hint=1')) {
+      return route.fulfill({ json: { data: { refreshed: true } } })
+    }
+    return route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, 'api.authentication_required') })
+  })
   // These UI contract tests do not own a real WS credential. A temporarily unavailable ticket
   // must leave the REST login usable; real sockets are exercised by the live presence/session suites.
   await target.route('**/api/v1/auth/socket/ticket', async route => {
@@ -29,4 +48,24 @@ export async function mockAuthenticatedBackground(target: BrowserContext | Page,
     }
     await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data: calendar }) })
   })
+  // Backoffice layout sidebar badge probes: keep mocked EDITOR/ADMIN tests isolated from any live backend on :8080.
+  await target.route('**/api/v1/admin/dashboard/badges', route => route.request().method() === 'GET'
+    ? route.fulfill({
+      json: {
+        data: {
+          contentPending: 0,
+          forumPending: 0,
+          commentPending: 0,
+          moderatorApplicationsPending: 0,
+          merchantApplicationsPending: 0,
+          productsPending: 0,
+          afterSalesPending: 0,
+          refundsPending: 0,
+          withdrawalsPending: 0
+        }
+      }
+    })
+    : route.fallback())
+  await target.route('**/api/v1/admin/reports/summary', route => route.request().method() === 'GET'
+    ? route.fulfill({ json: { data: { openTotal: 0, openByTargetType: {} } } }) : route.fallback())
 }

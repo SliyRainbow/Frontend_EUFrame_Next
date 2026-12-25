@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useColorMode, useI18n, useRoute } from '#imports'
 import { documentationRoutes } from '../../config/documentation'
 import { navigationGroups as defaultGroups } from '../../config/navigation'
@@ -7,6 +7,43 @@ import type { AppShellMode, LocaleCode, NavigationChild, NavigationGroup, Naviga
 import UserMenu from './UserMenu.vue'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { safeImageUrl } from '../../utils/safeUrl'
+
+/**
+ * Blink / Chromium 在同一标签页软刷新（304 / MemoryCache 命中，`encodedBodySize === 0`）时，
+ * 会直接复用同一个已停留在终态的 `SVGImage` 实例而不重置内部时间轴；
+ * 而硬刷新、禁用缓存或重取（200，`encodedBodySize > 0`）时，浏览器已在首帧创建新 `SVGImage` 并开始播放。
+ * 因此仅在确认为 `reload` 且命中旧 `MemoryCache` 实例（`encodedBodySize === 0`）时，才从本地 HTTP 缓存派生 `blob:`，
+ * 既保证软刷新能重新书写，又绝不在已开始播放的场景中途打断重播。
+ */
+let reloadLogoObjectUrl: string | null = null
+let reloadLogoPromise: Promise<string | null> | null = null
+
+function resolveReloadedSvgTimelineUrl(): Promise<string | null> {
+  if (typeof window === 'undefined') return Promise.resolve(null)
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return Promise.resolve(null)
+  const navEntry = performance.getEntriesByType?.('navigation')?.[0] as PerformanceNavigationTiming | undefined
+  if (navEntry?.type !== 'reload') return Promise.resolve(null)
+
+  const logoHref = new URL('/logo.svg', window.location.origin).href
+  const resourceEntries = performance.getEntriesByName?.(logoHref, 'resource') as PerformanceResourceTiming[] | undefined
+  const latestEntry = resourceEntries?.[resourceEntries.length - 1]
+  if (latestEntry && latestEntry.encodedBodySize > 0) {
+    return Promise.resolve(null)
+  }
+
+  if (reloadLogoObjectUrl) return Promise.resolve(reloadLogoObjectUrl)
+  if (!reloadLogoPromise) {
+    reloadLogoPromise = fetch('/logo.svg', { cache: 'force-cache' })
+      .then(res => (res.ok ? res.blob() : null))
+      .then((blob) => {
+        if (!blob || typeof URL.createObjectURL !== 'function') return null
+        reloadLogoObjectUrl = URL.createObjectURL(blob)
+        return reloadLogoObjectUrl
+      })
+      .catch(() => null)
+  }
+  return reloadLogoPromise
+}
 
 /**
  * 侧栏。
@@ -32,9 +69,35 @@ const { t, locale, setLocale } = useI18n()
 const colorMode = useColorMode()
 const route = useRoute()
 const { site } = useSiteSettings()
-const brandName = computed(() => props.brandLabelKey ? t(props.brandLabelKey) : site.value.siteName)
-const brandLogo = computed(() => safeImageUrl(site.value.logoUrl, '/logo.png'))
+const reloadedDefaultLogoUrl = ref<string | null>(null)
+const logoLoadFailed = ref(false)
+const siteBrandName = computed(() => site.value.siteName?.trim() || 'EUFrame')
+const accessibleBrandLabel = computed(() =>
+  props.brandLabelKey ? `${siteBrandName.value} · ${t(props.brandLabelKey)}` : siteBrandName.value
+)
+const configuredLogo = computed(() => {
+  const configured = site.value.logoUrl?.trim()
+  if (!configured) return ''
+  return safeImageUrl(configured === '/logo.png' ? '/logo.svg' : configured, '')
+})
+watch(configuredLogo, () => {
+  logoLoadFailed.value = false
+})
+const hasBrandLogo = computed(() => Boolean(configuredLogo.value) && !logoLoadFailed.value)
+const brandLogo = computed(() =>
+  configuredLogo.value === '/logo.svg' && reloadedDefaultLogoUrl.value
+    ? reloadedDefaultLogoUrl.value
+    : configuredLogo.value
+)
 const toggleLabel = computed(() => t(props.collapsed ? 'nav.expandSidebar' : 'nav.collapseSidebar'))
+
+onMounted(() => {
+  if (configuredLogo.value === '/logo.svg') {
+    void resolveReloadedSvgTimelineUrl().then((blobUrl) => {
+      if (blobUrl) reloadedDefaultLogoUrl.value = blobUrl
+    })
+  }
+})
 
 const resolvedGroups = computed(() => props.groups ?? defaultGroups)
 
@@ -69,7 +132,7 @@ function sidebarIcon(item: NavigationItem, active: boolean): string {
   return variants ? variants[active ? 'filled' : 'linear'] : item.icon
 }
 
-function badgeCount(item: NavigationItem): number {
+function badgeCount(item: NavigationItem | NavigationChild): number {
   if (!item.badgeKey) return 0
   return props.badges?.[item.badgeKey] ?? 0
 }
@@ -100,15 +163,17 @@ const allDeclaredPaths = computed<string[]>(() => {
   for (const group of resolvedGroups.value) {
     for (const item of group.items) {
       paths.add(cleanPath(item.to))
+      for (const extra of item.activePaths ?? []) paths.add(cleanPath(extra))
       for (const child of item.children ?? []) paths.add(cleanPath(child.to))
     }
   }
   return [...paths]
 })
 
-function hasMoreSpecificSiblingMatch(targetPath: string): boolean {
+function hasMoreSpecificSiblingMatch(targetPath: string, ownedPaths?: ReadonlySet<string>): boolean {
   return allDeclaredPaths.value.some(candidate =>
-    candidate.length > targetPath.length
+    !ownedPaths?.has(candidate)
+    && candidate.length > targetPath.length
     && candidate.startsWith(`${targetPath}/`)
     && matchesRoutePrefix(candidate))
 }
@@ -118,14 +183,18 @@ function hasMoreSpecificSiblingMatch(targetPath: string): boolean {
  * 子项不一定在父项路径之下：一组设置的父项直达第一项，其余几项与它是平级路径。
  */
 function isParentActive(item: NavigationItem): boolean {
-  if (item.children?.some(child => cleanPath(child.to) === route.path)) return true
+  if (item.children?.some(child => isChildActive(child))) return true
   const path = cleanPath(item.to)
-  return matchesRoutePrefix(path) && !hasMoreSpecificSiblingMatch(path)
+  const owned = new Set([path, ...(item.children ?? []).map(child => cleanPath(child.to))])
+  return matchesRoutePrefix(path) && !hasMoreSpecificSiblingMatch(path, owned)
 }
 
 function isLeafActive(item: NavigationItem): boolean {
-  const path = cleanPath(item.to)
-  return matchesRoutePrefix(path) && !hasMoreSpecificSiblingMatch(path)
+  const candidates = item.activePaths?.length
+    ? item.activePaths.map(cleanPath)
+    : [cleanPath(item.to)]
+  const owned = new Set(candidates)
+  return candidates.some(path => matchesRoutePrefix(path) && !hasMoreSpecificSiblingMatch(path, owned))
 }
 
 function routeQueryValue(key: string): string | undefined {
@@ -144,11 +213,29 @@ function childLabel(child: NavigationChild): string {
 
 function isChildActive(child: NavigationChild): boolean {
   const path = cleanPath(child.to)
-  if (route.path !== path) return false
+  const matchesExactOrNested = route.path === path || (
+    !WORKSPACE_ROOTS.has(path)
+    && route.path.startsWith(`${path}/`)
+    && !hasMoreSpecificSiblingMatch(path)
+  )
+  if (!matchesExactOrNested) return false
   if (child.absentQuery?.some(key => routeQueryValue(key) !== undefined)) return false
   if (!child.activeQuery) return true
   return Object.entries(child.activeQuery).every(([key, value]) => routeQueryValue(key) === value)
 }
+
+/** 侧栏子菜单严格由右侧箭头按钮手动收展（点击父级标签仅直达首子项路由并锁定父子激活态，不自动展开任何分组）。 */
+watch(resolvedGroups, (groups) => {
+  const validParentKeys = new Set<string>()
+  for (const group of groups) {
+    for (const item of group.items) {
+      if (hasChildren(item)) validParentKeys.add(item.key)
+    }
+  }
+  for (const key of [...openKeys]) {
+    if (!validParentKeys.has(key)) openKeys.delete(key)
+  }
+})
 
 function toggleItem(item: NavigationItem) {
   if (openKeys.has(item.key)) openKeys.delete(item.key)
@@ -202,28 +289,33 @@ const isDocumentationActive = computed(() =>
       ]"
     >
       <div
+        v-if="hasBrandLogo"
         data-testid="sidebar-logo"
         :data-rail="String(collapsed)"
         :aria-hidden="collapsed ? 'true' : undefined"
         class="sidebar-brand__logo flex size-9 shrink-0 items-center overflow-hidden"
       >
         <img
-          loading="lazy"
+          data-img-fade-ignore
           decoding="async"
           :src="brandLogo"
-          :alt="brandName"
+          :alt="accessibleBrandLabel"
           class="size-full object-contain object-left"
-          @error="($event.currentTarget as HTMLImageElement).src = '/logo.png'"
+          @error="logoLoadFailed = true"
         >
       </div>
       <Transition name="sidebar-detail">
         <div
           v-if="!collapsed"
           data-testid="sidebar-brand-name"
-          aria-hidden="true"
-          class="sr-only min-w-0 flex-1 truncate text-lg font-extrabold text-[var(--md-sys-color-primary)]"
+          :aria-label="accessibleBrandLabel !== siteBrandName ? accessibleBrandLabel : undefined"
+          :aria-hidden="hasBrandLogo ? 'true' : undefined"
+          :class="[
+            'min-w-0 flex-1 truncate text-lg font-extrabold text-[var(--md-sys-color-primary)]',
+            hasBrandLogo ? 'sr-only' : ''
+          ]"
         >
-          {{ brandName }}
+          {{ siteBrandName }}
         </div>
       </Transition>
       <md-filled-icon-button
@@ -325,13 +417,21 @@ const isDocumentationActive = computed(() =>
                     :aria-label="childLabel(child)"
                     :data-active="isChildActive(child) ? 'true' : 'false'"
                     :class="[
-                      'relative flex h-9 items-center rounded-md px-3 text-sm text-[var(--md-sys-color-on-surface-variant)] transition-colors duration-150 hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-primary)]',
+                      'relative flex h-9 items-center gap-2 rounded-md px-3 text-sm text-[var(--md-sys-color-on-surface-variant)] transition-colors duration-150 hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-primary)]',
                       isChildActive(child) ? 'bg-[var(--md-sys-color-surface-container-high)] font-semibold text-[var(--md-sys-color-primary)]' : ''
                     ]"
                     @click="emit('navigate')"
                   >
                     <md-ripple />
-                    <span class="truncate">{{ childLabel(child) }}</span>
+                    <span class="min-w-0 flex-1 truncate">{{ childLabel(child) }}</span>
+                    <span
+                      v-if="badgeCount(child) > 0"
+                      :data-nav-badge="child.key"
+                      :aria-label="t('admin.nav.pendingCount', { count: badgeCount(child) })"
+                      class="grid h-4.5 min-w-4.5 shrink-0 place-items-center rounded-full bg-[var(--md-sys-color-error-container)] px-1.5 text-[10px] font-bold leading-none text-[var(--md-sys-color-on-error-container)] tabular-nums"
+                    >
+                      {{ badgeLabel(badgeCount(child)) }}
+                    </span>
                   </NuxtLink>
                 </div>
               </Transition>

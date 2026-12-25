@@ -67,31 +67,50 @@ function track(index: number, lyrics: string | null): MusicTrack {
 }
 
 describe('ReviewArticlePreview', () => {
-  it('plays the chosen episode in the site player with its subtitles, full width and never taller than the screen', async () => {
+  it('plays the chosen episode in the site player with its subtitles and docks a compact anthology bar under multi-episode players', async () => {
     const wrapper = mount(ReviewArticlePreview, {
-      props: { article: article({ kind: 'VIDEO', episodes: [episode(1), episode(2)] }), episode: 0 },
+      props: {
+        article: article({ kind: 'VIDEO', episodes: [episode(1), episode(2), episode(3), episode(4), episode(5)] }),
+        episode: 0
+      },
       global
     })
     await flushPromises()
 
-    // 审核台的预览不带弹幕输入栏；标题、标签和分集在右栏，左栏不重复
+    // 审核台的预览不带弹幕输入栏；多集选集紧贴左栏播放器底部一体呈现，标题与分类标签保持在右栏
     expect(wrapper.find('[data-testid="video-player-panel"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="danmaku-input-bar"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="review-article-title"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="video-episode-list"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="review-episodes"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="review-episodes-expand"]').exists()).toBe(true)
     expect(wrapper.get('[data-testid="artplayer-container"]').attributes('style')).toContain('max-height')
     const art = lastPlayer()
     expect(art.url).toBe('/video/1.mp4')
     expect(art.subtitle.switch).toHaveBeenCalledWith('blob:/subs/1.ass', expect.objectContaining({ type: 'ass' }))
 
-    // 右栏选了第二集：同一个播放器换片源与字幕，并把播放器带回视野
+    // 点击左栏选集栏第二集或下一集按钮：同一个播放器平滑切换片源与字幕，并把舞台带回视野
     const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView')
-    await wrapper.setProps({ episode: 1 })
+    const episodeItems = wrapper.get('[data-testid="review-episodes"]').findAll('[data-testid="video-episode-item"]')
+    expect(episodeItems).toHaveLength(5)
+    await episodeItems[1]!.trigger('click')
     await flushPromises()
+    expect(wrapper.emitted('update:episode')).toEqual([[1]])
     expect(art.switchUrl).toHaveBeenCalledWith('/video/2.mp4')
     expect(art.subtitle.switch).toHaveBeenLastCalledWith('blob:/subs/2.ass', expect.objectContaining({ type: 'ass' }))
     expect(scrollIntoView).toHaveBeenCalledWith(expect.objectContaining({ block: 'nearest' }))
+
+    await wrapper.get('[data-testid="review-episode-next"]').trigger('click')
+    await flushPromises()
+    expect(art.switchUrl).toHaveBeenLastCalledWith('/video/3.mp4')
     scrollIntoView.mockRestore()
+
+    // 单集视频不渲染多余选集栏
+    const single = mount(ReviewArticlePreview, {
+      props: { article: article({ kind: 'VIDEO', episodes: [episode(1)] }) },
+      global
+    })
+    await flushPromises()
+    expect(single.find('[data-testid="review-episodes"]').exists()).toBe(false)
   })
 
   it('says which file is missing instead of a blank player', () => {
@@ -158,6 +177,11 @@ describe('ReviewArticlePreview', () => {
               downloadPolicy: 'REPLY',
               extractionCode: '8888'
             }]
+          }],
+          media: [{
+            position: 0,
+            label: '实机画面',
+            source: media('shot1', '/media/shot1.jpg', 'image/jpeg')
           }]
         }, {
           bodyHtml: '<p>介绍</p><div data-hide="signin"><p>隐藏补充说明</p></div>',
@@ -183,10 +207,19 @@ describe('ReviewArticlePreview', () => {
     const stage = wrapper.get('[data-testid="review-article-stage"]')
     const card = wrapper.get('[data-testid="review-article-card"]')
     expect(stage.find('[data-testid="review-game-preview"]').exists()).toBe(true)
+    expect(stage.find('[data-testid="review-game-showcase"]').exists()).toBe(true)
+    // 游戏安装包与网盘资源已统一收口至右栏「素材」页签，左栏不再重复渲染文件下载列表
+    expect(stage.find('[data-testid="review-game-resources"]').exists()).toBe(false)
     expect(card.find('[data-testid="review-game-preview"]').exists()).toBe(false)
-    expect(stage.get('[data-testid="review-game-package-policy-pkg1"]').text()).toContain('登录后下载')
-    expect(stage.get('[data-testid="review-game-link-policy-0"]').text()).toContain('评论后下载')
     expect(card.get('[data-testid="review-article-body"]').find('[data-hide="signin"]').exists()).toBe(true)
+
+    // 无实机展映媒体的游戏作品不渲染空置顶部舞台块，直接进入正文卡片
+    const plainGameWrapper = mount(ReviewArticlePreview, {
+      props: { article: article({ kind: 'GAME', developer: '', engine: '', releaseDate: null, releases: [], media: [] }) },
+      global
+    })
+    expect(plainGameWrapper.find('[data-testid="review-game-preview"]').exists()).toBe(false)
+    expect(plainGameWrapper.find('[data-testid="review-article-card"]').exists()).toBe(true)
 
     const novelWrapper = mount(ReviewArticlePreview, {
       props: { article: article({ kind: 'LITERATURE', wordCount: 1200, readingMinutes: 3, chapters: [] }) },
@@ -194,7 +227,8 @@ describe('ReviewArticlePreview', () => {
     })
     expect(novelWrapper.find('[data-testid="review-cover"]').exists()).toBe(false)
     expect(novelWrapper.get('[data-testid="review-article-stage"]').find('[data-testid="review-literature-preview"]').exists()).toBe(true)
-    expect(novelWrapper.get('[data-testid="review-article-card"]').find('[data-testid="review-literature-preview"]').exists()).toBe(false)
+    expect(novelWrapper.get('[data-testid="review-literature-foreword"]').text()).toContain('正文')
+    expect(novelWrapper.find('[data-testid="review-article-card"]').exists()).toBe(false)
   })
 
   it('keeps the player off the content card, which only holds the body', async () => {
@@ -210,14 +244,48 @@ describe('ReviewArticlePreview', () => {
     expect(card.get('[data-testid="review-article-body"]').text()).toContain('正文')
   })
 
-  it('starts gallery previews directly with an independent gallery stage above the body card', () => {
+  it('starts gallery previews directly with an independent gallery stage above the body card and hides empty media stages across types', () => {
     const wrapper = mount(ReviewArticlePreview, {
-      props: { article: article({ kind: 'GALLERY', layoutStyle: 'MASONRY', images: [] }) },
+      props: {
+        article: article({
+          kind: 'GALLERY',
+          layoutStyle: 'MASONRY',
+          images: [{
+            id: 'g1',
+            position: 0,
+            title: '插画',
+            caption: '',
+            altText: '',
+            source: media('img1', '/gallery/1.jpg', 'image/jpeg'),
+            thumbnail: null
+          }]
+        })
+      },
       global
     })
 
     expect(wrapper.find('[data-testid="review-cover"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="review-article-stage"]').find('[data-testid="gallery-image-collection"]').exists()).toBe(true)
     expect(wrapper.get('[data-testid="review-article-card"]').find('[data-testid="gallery-image-collection"]').exists()).toBe(false)
+
+    // 无曲目、无视频分集、无图集图片时均不渲染空占位框，直接展示正文卡片
+    const emptyMusic = mount(ReviewArticlePreview, {
+      props: { article: article({ kind: 'MUSIC', albumTitle: '', albumArtist: '', releaseDate: null, tracks: [] }) },
+      global
+    })
+    expect(emptyMusic.get('[data-testid="review-article-stage"]').element.children).toHaveLength(0)
+    expect(emptyMusic.get('[data-testid="review-article-card"]').text()).toContain('正文')
+
+    const emptyVideo = mount(ReviewArticlePreview, {
+      props: { article: article({ kind: 'VIDEO', episodes: [] }) },
+      global
+    })
+    expect(emptyVideo.get('[data-testid="review-article-stage"]').element.children).toHaveLength(0)
+
+    const emptyGallery = mount(ReviewArticlePreview, {
+      props: { article: article({ kind: 'GALLERY', layoutStyle: 'MASONRY', images: [] }) },
+      global
+    })
+    expect(emptyGallery.get('[data-testid="review-article-stage"]').element.children).toHaveLength(0)
   })
 })

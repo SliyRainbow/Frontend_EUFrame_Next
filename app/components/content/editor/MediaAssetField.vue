@@ -19,7 +19,7 @@ import { useUploadPolicy } from '../../../composables/system/useUploadPolicy'
 import MediaAssetLibraryDialog from './MediaAssetLibraryDialog.vue'
 import MediaAssetPreview from './MediaAssetPreview.vue'
 import ModalDialog from '../../ui/ModalDialog.vue'
-import UMdSelect from '../../UMdSelect.vue'
+import UMdSelect from '../../ui/UMdSelect.vue'
 
 const props = withDefaults(defineProps<{
   modelValue: string

@@ -7,7 +7,7 @@ import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state'
 import StarterKit from '@tiptap/starter-kit'
 import { EditorContent, useEditor } from '@tiptap/vue-3'
 import { useI18n } from '#imports'
-import UMdMenu, { type UMdMenuItem } from '../../UMdMenu.vue'
+import UMdMenu, { type UMdMenuItem } from '../../ui/UMdMenu.vue'
 import MediaAssetLibraryDialog from './MediaAssetLibraryDialog.vue'
 import MentionPicker from './MentionPicker.vue'
 import { MentionNode } from '../../../features/content/editor/mentionNode'
@@ -38,6 +38,8 @@ const props = withDefaults(defineProps<{
   preservedHiddenRules?: Readonly<Record<string, string>>
   /** 图片能力，见 RichTextImageMode。创建后不随 props 变化（上传能力在 setup 时决定）。 */
   images?: RichTextImageMode
+  /** 由宿主提供受限的图片选择器，确认时按选择顺序插入，取消时恢复焦点。 */
+  pickImages?: (insert: (assets: MediaAssetSummary[]) => void) => void
   /** 空编辑区里的提示文字，留空时用通用的正文提示 */
   placeholder?: string
 }>(), {
@@ -49,6 +51,7 @@ const props = withDefaults(defineProps<{
   hiddenContent: false,
   preservedHiddenRules: undefined,
   images: 'preserve',
+  pickImages: undefined,
   placeholder: ''
 })
 
@@ -122,7 +125,11 @@ const editorOptions = {
     }),
     Underline,
     QuoteTone,
-    CollapsibleContent,
+    CollapsibleContent.configure({
+      defaultTitle: t('creator.editor.richText.collapseDefault'),
+      titleLabel: t('creator.editor.richText.collapseTitle'),
+      titleTestId: `${props.testId}-collapse-title`
+    }),
     Spoiler,
     ...ScriptMarks,
     ...(acceptedRules.length ? [HiddenContent.configure({ rules: acceptedRules })] : []),
@@ -164,6 +171,7 @@ defineExpose({ editor })
 const imageUpload = props.images === 'upload' ? useRichTextImageUpload(editor) : null
 watch(() => Boolean(imageUpload?.pending.value.length), pending => emit('images-pending', pending), { immediate: true })
 const imageInput = ref<HTMLInputElement>()
+const imageLibraryButton = ref<HTMLButtonElement>()
 const imagePickerPosition = ref(0)
 const imageLibraryOpen = ref(false)
 const uploadPolicy = useUploadPolicy()
@@ -172,11 +180,36 @@ const imageSources = computed<UMdMenuItem[]>(() => [
   { key: 'upload', label: t('creator.editor.richText.imageUpload'), icon: 'i-lucide-upload' },
   { key: 'library', label: t('creator.editor.richText.imageLibrary'), icon: 'i-lucide-images' }
 ])
-const quoteColors = computed<UMdMenuItem[]>(() => QUOTE_TONES.map(key => ({ key, label: t(`creator.editor.richText.quoteTones.${key}`) })))
-const hiddenRules = computed<UMdMenuItem[]>(() => [
-  ...HIDDEN_CONTENT_RULES.map(key => ({ key, label: t(`creator.editor.richText.hiddenRules.${key}`), icon: 'i-lucide-lock' })),
-  { key: 'remove', label: t('creator.editor.richText.removeHidden'), icon: 'i-lucide-lock-open' }
-])
+const quoteColors = computed<UMdMenuItem[]>(() => {
+  const version = toolbarVersion.value
+  const activeTone = version >= 0 && editor.value?.isActive('blockquote')
+    ? String(editor.value.getAttributes('blockquote').tone ?? 'default')
+    : ''
+  return QUOTE_TONES.map(key => ({
+    key,
+    label: t(`creator.editor.richText.quoteTones.${key}`),
+    icon: activeTone === key ? 'i-lucide-check' : undefined
+  }))
+})
+const hiddenRules = computed<UMdMenuItem[]>(() => {
+  const version = toolbarVersion.value
+  const activeRule = version >= 0 && editor.value?.isActive('hiddenContent')
+    ? String(editor.value.getAttributes('hiddenContent').rule ?? '')
+    : ''
+  return [
+    ...HIDDEN_CONTENT_RULES.map(key => ({
+      key,
+      label: t(`creator.editor.richText.hiddenRules.${key}`),
+      icon: activeRule === key ? 'i-lucide-check' : 'i-lucide-lock'
+    })),
+    {
+      key: 'remove',
+      label: t('creator.editor.richText.removeHidden'),
+      icon: 'i-lucide-lock-open',
+      disabled: !activeRule
+    }
+  ]
+})
 const hiddenLabels = computed(() => Object.fromEntries(Object.entries(hiddenBlockLabels)
   .map(([rule, label]) => [`--hidden-${rule}-label`, JSON.stringify(t(label))])))
 
@@ -197,25 +230,38 @@ function chooseHiddenRule(item: UMdMenuItem) {
   }
 }
 function toggleCollapse() {
-  if (!editor.value) return
-  const chain = editor.value.chain().focus()
-  if (editor.value.isActive('collapsibleContent')) chain.lift('collapsibleContent').run()
-  else chain.wrapIn('collapsibleContent', { title: t('creator.editor.richText.collapseDefault') })
+  const currentEditor = editor.value
+  if (!currentEditor) return
+  if (currentEditor.isActive('collapsibleContent')) {
+    currentEditor.chain().focus().lift('collapsibleContent').run()
+    return
+  }
+  let collapsePos: number | undefined
+  currentEditor.chain().focus()
+    .wrapIn('collapsibleContent', { title: t('creator.editor.richText.collapseDefault') })
     .command(({ tr }) => {
-      let position: number | undefined
       tr.doc.nodesBetween(tr.selection.from, tr.selection.to, (node, pos) => {
-        if (position === undefined && node.type.name === 'collapsibleContent') position = pos + 1
-        return position === undefined
+        if (collapsePos === undefined && node.type.name === 'collapsibleContent') collapsePos = pos
+        return collapsePos === undefined
       })
-      if (position !== undefined) tr.setSelection(TextSelection.near(tr.doc.resolve(position)))
+      if (collapsePos !== undefined) {
+        tr.setSelection(TextSelection.near(tr.doc.resolve(collapsePos + 1)))
+      }
       return true
-    }).run()
-}
+    })
+    .run()
 
-function updateCollapseTitle(event: Event) {
-  editor.value?.commands.updateAttributes('collapsibleContent', {
-    title: (event.target as HTMLInputElement).value || t('creator.editor.richText.collapseDefault')
-  })
+  if (collapsePos !== undefined) {
+    const targetPos = collapsePos
+    nextTick(() => {
+      const nodeDom = currentEditor.view.nodeDOM(targetPos)
+      const input = nodeDom instanceof HTMLElement
+        ? nodeDom.querySelector<HTMLInputElement>('.rich-text-details-title')
+        : null
+      input?.focus()
+      input?.select()
+    })
+  }
 }
 
 const unsupportedImageNames = computed(() => new Intl.ListFormat(locale.value, { type: 'conjunction' })
@@ -242,7 +288,16 @@ function chooseImageSource(source: UMdMenuItem) {
 
 /** 弹窗开着时后台上传可能先插了图，编辑器的选区随事务映射过，此刻的光标就是正确位置。 */
 function insertLibraryImages(assets: MediaAssetSummary[]) {
-  editor.value?.chain().focus().insertContent(assets.map(asset => siteImageContent(asset.id))).run()
+  const current = editor.value
+  if (!current || current.isDestroyed || props.disabled) return
+  if (!assets.length) {
+    imageLibraryButton.value?.focus({ preventScroll: true })
+    return
+  }
+  // 移动端聚焦可能同步补全末尾段落，插图与恢复焦点需使用各自的编辑器状态。
+  current.commands.insertContent(assets.map(asset => siteImageContent(asset.id)))
+  current.view.focus()
+  current.commands.scrollIntoView()
 }
 
 function imagesPicked(event: Event) {
@@ -423,6 +478,20 @@ function insertMention(user: { id: string, label: string }) {
         </UMdMenu>
         <input ref="imageInput" :data-testid="`${testId}-image-input`" type="file" multiple :accept="imageAccept" class="sr-only" tabindex="-1" aria-hidden="true" @change="imagesPicked">
       </template>
+      <button
+        v-else-if="images === 'preserve' && pickImages"
+        ref="imageLibraryButton"
+        :data-testid="`${testId}-image`"
+        type="button"
+        :class="buttonClass(false)"
+        :disabled="disabled || !editor"
+        :title="t('creator.editor.richText.imageLibrary')"
+        :aria-label="t('creator.editor.richText.imageLibrary')"
+        aria-haspopup="dialog"
+        @click="pickImages(insertLibraryImages)"
+      >
+        <UIcon name="i-lucide-image-plus" class="size-5" />
+      </button>
 
       <span class="rich-text-editor__divider" aria-hidden="true" />
 
@@ -434,22 +503,20 @@ function insertMention(user: { id: string, label: string }) {
       </button>
     </div>
 
-    <label v-if="isActive('collapsibleContent')" class="flex items-center gap-3 border-b border-[var(--md-sys-color-outline-variant)] px-3 py-2 text-sm">
-      <span class="shrink-0">{{ t('creator.editor.richText.collapseTitle') }}</span>
-      <input :data-testid="`${testId}-collapse-title`" :value="editor?.getAttributes('collapsibleContent').title" :disabled="disabled" maxlength="160" class="min-w-0 flex-1 rounded px-2 py-1" @input="updateCollapseTitle">
-    </label>
-    <form v-if="linkPanelOpen" class="rich-text-editor__link-panel" :aria-label="t('creator.editor.richText.linkPanel')" @submit.prevent="applyLink" @mousedown.stop>
-      <input ref="linkInput" v-model="linkUrl" :data-testid="`${testId}-link-url`" type="url" inputmode="url" autocomplete="url" class="rich-text-editor__link-input" :placeholder="t('creator.editor.richText.linkPlaceholder')" :aria-label="t('creator.editor.richText.linkUrl')">
-      <button :data-testid="`${testId}-link-apply`" type="submit" class="rich-text-editor__link-action" :disabled="!linkUrl.trim()" :title="t('creator.editor.richText.applyLink')" :aria-label="t('creator.editor.richText.applyLink')">
-        <UIcon name="i-lucide-check" class="size-5" />
-      </button>
-      <button :data-testid="`${testId}-link-unset`" type="button" class="rich-text-editor__link-action" :disabled="!isActive('link')" :title="t('creator.editor.richText.removeLink')" :aria-label="t('creator.editor.richText.removeLink')" @click="unsetLink">
-        <UIcon name="i-lucide-link-2-off" class="size-5" />
-      </button>
-      <button type="button" class="rich-text-editor__link-action" :title="t('creator.editor.richText.closeLink')" :aria-label="t('creator.editor.richText.closeLink')" @click="linkPanelOpen = false">
-        <UIcon name="i-lucide-x" class="size-5" />
-      </button>
-    </form>
+    <Transition name="ui-expand">
+      <form v-if="linkPanelOpen" class="rich-text-editor__subbar" :aria-label="t('creator.editor.richText.linkPanel')" @submit.prevent="applyLink" @mousedown.stop>
+        <input ref="linkInput" v-model="linkUrl" :data-testid="`${testId}-link-url`" type="url" inputmode="url" autocomplete="url" class="rich-text-editor__link-input" :placeholder="t('creator.editor.richText.linkPlaceholder')" :aria-label="t('creator.editor.richText.linkUrl')">
+        <button :data-testid="`${testId}-link-apply`" type="submit" class="rich-text-editor__link-action" :disabled="!linkUrl.trim()" :title="t('creator.editor.richText.applyLink')" :aria-label="t('creator.editor.richText.applyLink')">
+          <UIcon name="i-lucide-check" class="size-5" />
+        </button>
+        <button :data-testid="`${testId}-link-unset`" type="button" class="rich-text-editor__link-action" :disabled="!isActive('link')" :title="t('creator.editor.richText.removeLink')" :aria-label="t('creator.editor.richText.removeLink')" @click="unsetLink">
+          <UIcon name="i-lucide-link-2-off" class="size-5" />
+        </button>
+        <button type="button" class="rich-text-editor__link-action" :title="t('creator.editor.richText.closeLink')" :aria-label="t('creator.editor.richText.closeLink')" @click="linkPanelOpen = false">
+          <UIcon name="i-lucide-x" class="size-5" />
+        </button>
+      </form>
+    </Transition>
 
     <EditorContent
       v-if="editor"
@@ -493,7 +560,7 @@ function insertMention(user: { id: string, label: string }) {
       multiple
       purpose="insert"
       @select-many="insertLibraryImages"
-      @cancel="editor?.commands.focus()"
+      @cancel="editor?.view.focus()"
     />
   </div>
 </template>
@@ -501,23 +568,24 @@ function insertMention(user: { id: string, label: string }) {
 <style scoped>
 .rich-text-editor {
   overflow: hidden;
-  border: 1px solid var(--md-sys-color-outline-variant);
-  border-radius: 8px;
-  background: var(--md-sys-color-surface-container-lowest);
-  transition: border-color 150ms ease, box-shadow 150ms ease;
+  border: 0;
+  border-radius: var(--md-sys-shape-large);
+  background: var(--md-sys-color-surface-container-low);
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+  transition: outline-color var(--ui-duration-fast, 160ms) var(--md-motion-emphasized), background-color var(--ui-duration-fast, 160ms) var(--md-motion-emphasized);
 }
 
-.rich-text-editor:focus-within {
-  border-color: var(--md-sys-color-primary);
-  box-shadow: 0 0 0 1px var(--md-sys-color-primary);
+.rich-text-editor:has(.rich-text-editor__content:focus-within) {
+  outline-color: var(--md-sys-color-primary);
 }
 
 .rich-text-editor--error {
-  border-color: var(--md-sys-color-error);
+  outline-color: var(--md-sys-color-error);
 }
 
 .rich-text-editor--error:focus-within {
-  box-shadow: 0 0 0 1px var(--md-sys-color-error);
+  outline-color: var(--md-sys-color-error);
 }
 
 .rich-text-editor--disabled {
@@ -528,12 +596,12 @@ function insertMention(user: { id: string, label: string }) {
    也不会用按钮总宽去撑宽外层布局 */
 .rich-text-editor__toolbar {
   display: flex;
-  min-height: 48px;
+  min-height: 50px;
   flex-wrap: wrap;
   align-items: center;
   gap: 2px;
-  padding: 4px 8px;
-  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+  padding: 5px 10px;
+  border-bottom: 0;
   background: var(--md-sys-color-surface-container);
 }
 
@@ -582,37 +650,43 @@ function insertMention(user: { id: string, label: string }) {
 
 .rich-text-editor__divider {
   width: 1px;
-  height: 24px;
+  height: 20px;
   flex: 0 0 1px;
   margin: 0 4px;
-  background: var(--md-sys-color-outline-variant);
+  border-radius: 999px;
+  background: rgba(121, 116, 126, 0.24);
 }
 
-.rich-text-editor__link-panel {
+.rich-text-editor__subbar {
   display: flex;
   min-height: 48px;
   align-items: center;
-  gap: 4px;
-  padding: 4px 8px;
-  border-bottom: 1px solid var(--md-sys-color-outline-variant);
-  background: var(--md-sys-color-surface-container-low);
+  gap: 8px;
+  padding: 6px 12px;
+  background: var(--md-sys-color-surface-container);
 }
 
 .rich-text-editor__link-input {
   min-width: 0;
-  height: 40px;
+  height: 36px;
   flex: 1;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--md-sys-shape-medium);
   padding: 0 12px;
+  font-size: 0.875rem;
   color: var(--md-sys-color-on-surface);
-  background: var(--md-sys-color-surface-container-highest);
+  background: var(--md-sys-color-surface-container-lowest);
   outline: none;
+  transition: box-shadow var(--ui-duration-fast, 160ms) var(--md-motion-emphasized);
+}
+
+.rich-text-editor__link-input:focus-visible {
+  box-shadow: inset 0 0 0 1.5px var(--md-sys-color-primary);
 }
 
 .rich-text-editor__content :deep(.tiptap) {
   min-height: 240px;
-  padding: 16px;
+  padding: 16px 18px;
   color: var(--md-sys-color-on-surface);
   font-size: 0.9375rem;
   line-height: 1.75;
@@ -655,30 +729,64 @@ function insertMention(user: { id: string, label: string }) {
   list-style: decimal;
 }
 
-.rich-text-editor__content :deep(.tiptap blockquote:not([data-tone])) {
-  border-left: 3px solid var(--md-sys-color-primary);
-  padding-left: 1rem;
-  color: var(--md-sys-color-on-surface-variant);
+.rich-text-editor__content :deep(.tiptap blockquote p:not(:last-child)) {
+  margin-bottom: 0.65em;
 }
 
 .rich-text-editor__content :deep(.tiptap code) {
-  border-radius: 4px;
-  padding: 0.1em 0.35em;
-  background: var(--md-sys-color-surface-container-highest);
+  border-radius: 0.375rem;
+  padding: 0.12em 0.38em;
+  font-size: 0.875em;
+  background-color: var(--rich-code-bg);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 
-.rich-text-editor__content :deep(.tiptap a) {
-  color: var(--md-sys-color-primary);
-  text-decoration: underline;
-  text-underline-offset: 2px;
+.rich-text-editor__content :deep(.tiptap pre) {
+  max-width: 100%;
+  margin-block: 1.125rem;
+  overflow-x: auto;
+  padding: 1rem 1.25rem;
+  background-color: var(--rich-pre-bg);
+  border-radius: 1.125rem;
+  line-height: 1.65;
+}
+
+.rich-text-editor__content :deep(.tiptap pre code) {
+  padding: 0;
+  background: none;
+  color: inherit;
+  border-radius: 0;
+}
+
+.rich-text-editor__content :deep(.tiptap hr) {
+  margin-block: 1.5rem;
+  height: 1px;
+  border: 0;
+  background-color: var(--rich-hr-bg);
+}
+
+.rich-text-editor__content :deep(.tiptap blockquote code),
+.rich-text-editor__content :deep(.tiptap blockquote pre) {
+  background-color: var(--quote-code-bg);
+  color: var(--quote-strong);
+}
+
+.rich-text-editor__content :deep(.tiptap blockquote pre code) {
+  background: none;
+}
+
+.rich-text-editor__content :deep(.tiptap blockquote strong),
+.rich-text-editor__content :deep(.tiptap blockquote b) {
+  color: var(--quote-strong);
 }
 
 .rich-text-editor__content :deep(.tiptap img) {
   display: inline-block;
   max-width: 100%;
   height: auto;
-  border-radius: 4px;
+  border-radius: 0.5rem;
   vertical-align: bottom;
 }
 
@@ -687,12 +795,12 @@ function insertMention(user: { id: string, label: string }) {
   outline-offset: 2px;
 }
 
-/* 编辑器内的 @ 提及胶囊，与正文渲染 (.rich-text-mention) 保持一致的观感 */
+/* 编辑器内的 @ 提及胶囊，与正文渲染 (.rich-text-mention) 保持一致的无边框色阶观感 */
 .rich-text-editor__content :deep(.tiptap span[data-mention]) {
-  padding: 0.05em 0.4em;
+  padding: 0.08em 0.48em;
   border-radius: 9999px;
-  background: var(--md-sys-color-primary-container);
-  color: var(--md-sys-color-on-primary-container);
+  background-color: var(--rich-mention-bg);
+  color: var(--rich-mention-fg);
   font-weight: 500;
   white-space: nowrap;
 }
@@ -711,16 +819,18 @@ function insertMention(user: { id: string, label: string }) {
 
 .rich-text-editor__loading {
   min-height: 240px;
-  padding: 16px;
+  padding: 16px 18px;
   color: var(--md-sys-color-on-surface-variant);
 }
 
 .rich-text-editor__uploads {
   display: grid;
   gap: 2px;
-  padding: 6px 8px;
-  border-top: 1px solid var(--md-sys-color-outline-variant);
-  background: var(--md-sys-color-surface-container-low);
+  margin: 0 10px 6px;
+  padding: 6px 10px;
+  border-top: 0;
+  border-radius: var(--md-sys-shape-medium);
+  background: var(--md-sys-color-surface-container);
 }
 
 .rich-text-editor__upload {
@@ -756,12 +866,12 @@ function insertMention(user: { id: string, label: string }) {
 
 .rich-text-editor__footer {
   display: flex;
-  min-height: 40px;
+  min-height: 36px;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 6px 12px;
-  border-top: 1px solid var(--md-sys-color-outline-variant);
+  padding: 4px 16px 10px;
+  border-top: 0;
   color: var(--md-sys-color-on-surface-variant);
   font-size: 0.75rem;
 }

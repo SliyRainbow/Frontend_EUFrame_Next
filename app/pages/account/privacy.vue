@@ -1,17 +1,52 @@
 <script setup lang="ts">
 import LoadErrorState from '../../components/ui/LoadErrorState.vue'
-import { computed } from 'vue'
-import { useI18n } from '#imports'
+import { computed, onMounted, ref } from 'vue'
+import { useI18n, useRuntimeConfig } from '#imports'
 import { useAccountPrivacy, type PrivacySwitchKey } from '../../composables/account/useAccountPrivacy'
 import { useSeo } from '../../composables/ui/useSeo'
-import type { ProfileVisibility } from '../../features/account/api/userPrivacy'
+import type { DirectMessagePolicy, ProfileVisibility } from '../../features/user/api/userPrivacy'
+import { fetchBlockedUsers, unblockUser, type BlockedUserItem } from '../../features/user/api/userBlocks'
+import { safeImageUrl } from '../../utils/safeUrl'
 
 const { t } = useI18n()
+const apiBase = useRuntimeConfig().public.apiBase as string | undefined
 const privacy = useAccountPrivacy()
 const keys: PrivacySwitchKey[] = ['collectionPublic', 'followingListPublic', 'followerListPublic', 'birthdayPublic']
 const profileOptions = computed(() => ['PUBLIC', 'FRIENDS', 'PRIVATE'].map(value => ({
   value, label: t(`account.profile.privacy.${value === 'PUBLIC' ? 'public' : value === 'FRIENDS' ? 'friends' : 'private'}`)
 })))
+const dmOptions = computed(() => (['ALL', 'FOLLOWING_ONLY', 'MUTUAL_FOLLOW', 'NONE'] as const).map(value => ({
+  value, label: t(`account.privacy.directMessageOptions.${value}`)
+})))
+
+const blockedUsers = ref<BlockedUserItem[]>([])
+const unblockingId = ref<string | null>(null)
+
+async function loadBlocksSilently() {
+  try {
+    blockedUsers.value = await fetchBlockedUsers({ apiBase })
+  } catch {
+    blockedUsers.value = []
+  }
+}
+
+async function handleUnblock(userId: string) {
+  if (unblockingId.value) return
+  unblockingId.value = userId
+  try {
+    await unblockUser(userId, { apiBase })
+    blockedUsers.value = blockedUsers.value.filter(item => item.userId !== userId)
+  } catch {
+    // Global error feedback handles network failure if any.
+  } finally {
+    unblockingId.value = null
+  }
+}
+
+onMounted(() => {
+  void loadBlocksSilently()
+})
+
 useSeo({ title: () => t('account.tabs.privacy'), robots: 'noindex,follow' })
 
 function toggle(key: PrivacySwitchKey, event: Event) {
@@ -38,9 +73,30 @@ function toggle(key: PrivacySwitchKey, event: Event) {
       </label>
     </div>
 
-    <div v-if="!privacy.pending.value" class="mt-8 max-w-md">
+    <div v-if="!privacy.pending.value" class="mt-8 grid max-w-2xl gap-5 @min-[600px]:grid-cols-2">
       <UMdSelect :model-value="privacy.profile.value?.profileVisibility ?? ''" :options="profileOptions" :label="t('account.privacy.profileVisibility')" :disabled="privacy.disabled('profileVisibility')" test-id="privacy-profile-visibility" @update:model-value="privacy.save('profileVisibility', $event as ProfileVisibility)" />
+      <UMdSelect :model-value="privacy.profile.value?.directMessagePolicy ?? 'ALL'" :options="dmOptions" :label="t('account.privacy.directMessagePolicy')" :disabled="privacy.disabled('directMessagePolicy')" test-id="privacy-direct-message-policy" @update:model-value="privacy.save('directMessagePolicy', $event as DirectMessagePolicy)" />
     </div>
+
+    <div v-if="!privacy.pending.value && blockedUsers.length > 0" data-testid="privacy-blocked-users" class="mt-8 border-t border-[var(--md-sys-color-outline-variant)] pt-6">
+      <h2 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('account.privacy.blockedUsersTitle') }}</h2>
+      <p class="mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('account.privacy.blockedUsersHint') }}</p>
+      <ul class="mt-3 divide-y divide-[var(--md-sys-color-outline-variant)]">
+        <li v-for="item in blockedUsers" :key="item.userId" class="flex items-center justify-between gap-3 py-2.5">
+          <div class="flex min-w-0 items-center gap-2.5">
+            <img v-if="safeImageUrl(item.avatar)" :src="safeImageUrl(item.avatar)" :alt="item.nickname || item.username" class="size-8 shrink-0 rounded-full object-cover">
+            <span v-else class="grid size-8 shrink-0 place-items-center rounded-full bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)]">
+              <UIcon name="i-lucide-user" class="size-4" />
+            </span>
+            <span class="truncate text-sm font-medium text-[var(--md-sys-color-on-surface)]">{{ item.nickname || item.username }}</span>
+          </div>
+          <button type="button" :disabled="unblockingId === item.userId" class="shrink-0 rounded-full border border-[var(--md-sys-color-outline)] px-3 py-1 text-xs font-medium text-[var(--md-sys-color-on-surface)] transition hover:bg-[var(--md-sys-color-surface-container)] disabled:opacity-50" @click="handleUnblock(item.userId)">
+            {{ t('account.privacy.unblock') }}
+          </button>
+        </li>
+      </ul>
+    </div>
+
     <LoadErrorState v-if="privacy.error.value" compact :message="privacy.error.value" :pending="privacy.saving.value !== null || undefined" @retry="privacy.load" />
     <p v-else-if="privacy.saving.value || privacy.saved.value" class="mt-4 text-xs text-[var(--md-sys-color-on-surface-variant)]" role="status">{{ privacy.saving.value ? t('common.saving') : t('account.privacy.saved') }}</p>
   </section>

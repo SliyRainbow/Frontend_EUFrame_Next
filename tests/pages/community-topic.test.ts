@@ -93,6 +93,8 @@ describe('CommunityTopicPage', () => {
     const wrapper = mount(Host, { global })
     await flushPromises()
 
+    expect(wrapper.get('[data-testid="forum-breadcrumb-root"]').text()).toContain('社区讨论')
+    expect(wrapper.get('[data-testid="forum-breadcrumb-board"]').text()).toContain('聊天灌水')
     expect(wrapper.get('h1').text()).toContain('讨论帖标题')
     expect(wrapper.text()).toContain('帖子正文内容')
     expect(wrapper.find('[data-testid="forum-topic-cover"]').exists()).toBe(false)
@@ -183,6 +185,17 @@ describe('CommunityTopicPage', () => {
     expect(wrapper.find('[data-testid="forum-topic-cover"] img').exists()).toBe(true)
     expect(wrapper.find('[data-testid="forum-topic-banned-notice"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="author-profile-card"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('wraps the desktop right sidebar stack in a sticky rail with dynamic top offset variable', async () => {
+    stubFetch(async () => detail('42', '侧栏滚动跟随测试'))
+    const wrapper = mount(Host, { global })
+    await flushPromises()
+
+    const rail = wrapper.get('[data-testid="forum-topic-sidebar-rail"]')
+    expect(rail.classes()).toContain('xl:sticky')
+    expect(rail.attributes('style')).toContain('--ef-sticky-sidebar-top:')
     wrapper.unmount()
   })
 })

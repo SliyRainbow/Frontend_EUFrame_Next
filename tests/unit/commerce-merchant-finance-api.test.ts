@@ -14,7 +14,7 @@ import {
   fetchSettlementSummary,
   fetchWithdrawalPolicy,
   fetchWithdrawals,
-  isWithdrawalStale,
+  isMerchantWithdrawalStale,
   requestWithdrawal,
   savePayoutAccount
 } from '../../app/features/commerce/api/merchantFinance'
@@ -101,12 +101,23 @@ describe('merchant finance api', () => {
     const alipay = recordingFetcher(saved)
 
     const result = await savePayoutAccount(
-      // 从银行卡切回支付宝时表单里可能还留着开户行：不能送上去
-      { method: 'ALIPAY', holderName: '张三', accountNo: '13800001234', bankName: '招商银行' }, { fetcher: alipay.fetcher })
+      // 从银行卡切回支付宝时表单里可能残留开户行，接口层应置为 null
+      { method: 'ALIPAY', holderName: '张三', accountNo: '13800001234', bankName: '招商银行', currentPassword: 'FixturePassword1234' },
+      { fetcher: alipay.fetcher }
+    )
 
     expect(alipay.calls[0]).toMatchObject({
       url: '/api/v1/commerce/merchant/payout',
-      options: { method: 'PUT', body: { method: 'ALIPAY', holderName: '张三', accountNo: '13800001234', bankName: null } }
+      options: {
+        method: 'PUT',
+        body: {
+          method: 'ALIPAY',
+          holderName: '张三',
+          accountNo: '13800001234',
+          bankName: null,
+          currentPassword: 'FixturePassword1234'
+        }
+      }
     })
     // 写操作带 CSRF 头
     expect(alipay.calls[0]?.options.headers).toMatchObject({ 'X-EUFrame-CSRF': '1' })
@@ -114,9 +125,16 @@ describe('merchant finance api', () => {
 
     const bank = recordingFetcher({ ...saved, method: 'BANK_CARD', bankName: '招商银行' })
     await savePayoutAccount(
-      { method: 'BANK_CARD', holderName: '张三', accountNo: '6225 8888 1234', bankName: '招商银行' }, { fetcher: bank.fetcher })
-    expect(bank.calls[0]?.options.body)
-      .toEqual({ method: 'BANK_CARD', holderName: '张三', accountNo: '6225 8888 1234', bankName: '招商银行' })
+      { method: 'BANK_CARD', holderName: '张三', accountNo: '6225 8888 1234', bankName: '招商银行', currentPassword: 'FixturePassword1234' },
+      { fetcher: bank.fetcher }
+    )
+    expect(bank.calls[0]?.options.body).toEqual({
+      method: 'BANK_CARD',
+      holderName: '张三',
+      accountNo: '6225 8888 1234',
+      bankName: '招商银行',
+      currentPassword: 'FixturePassword1234'
+    })
   })
 
   it('fetchWithdrawalPolicy turns the minimum into a string', async () => {
@@ -169,7 +187,9 @@ describe('merchant finance api', () => {
       ['fetchSettlements', () => fetchSettlements({ page: 1, size: 20 }, { fetcher: failing })],
       ['fetchPayoutAccount', () => fetchPayoutAccount({ fetcher: failing })],
       ['savePayoutAccount', () => savePayoutAccount(
-        { method: 'ALIPAY', holderName: '张三', accountNo: '13800001234', bankName: null }, { fetcher: failing })],
+        { method: 'ALIPAY', holderName: '张三', accountNo: '13800001234', bankName: null, currentPassword: 'FixturePassword1234' },
+        { fetcher: failing }
+      )],
       ['fetchWithdrawalPolicy', () => fetchWithdrawalPolicy({ fetcher: failing })],
       ['fetchWithdrawals', () => fetchWithdrawals({ page: 1, size: 20 }, { fetcher: failing })],
       ['requestWithdrawal', () => requestWithdrawal('120', { fetcher: failing })],
@@ -185,12 +205,12 @@ describe('merchant finance api', () => {
     const conflict = (messageKey: string, code = 409) =>
       new ApiError(code, '后端的说法', messageKey, apiProblem(code, messageKey, '后端的说法'))
 
-    expect(isWithdrawalStale(conflict('commerce.withdrawal.pending_exists'))).toBe(true)
-    expect(isWithdrawalStale(conflict('commerce.withdrawal.processing'))).toBe(true)
-    expect(isWithdrawalStale(conflict('commerce.withdrawal.below_minimum', 400))).toBe(true)
+    expect(isMerchantWithdrawalStale(conflict('commerce.withdrawal.pending_exists'))).toBe(true)
+    expect(isMerchantWithdrawalStale(conflict('commerce.withdrawal.processing'))).toBe(true)
+    expect(isMerchantWithdrawalStale(conflict('commerce.withdrawal.below_minimum', 400))).toBe(true)
     // 格式问题是表单的事，重拉也改变不了什么
-    expect(isWithdrawalStale(conflict('commerce.withdrawal.amount_invalid', 400))).toBe(false)
-    expect(isWithdrawalStale(conflict('commerce.withdrawal.not_found', 404))).toBe(false)
-    expect(isWithdrawalStale(new Error('offline'))).toBe(false)
+    expect(isMerchantWithdrawalStale(conflict('commerce.withdrawal.amount_invalid', 400))).toBe(false)
+    expect(isMerchantWithdrawalStale(conflict('commerce.withdrawal.not_found', 404))).toBe(false)
+    expect(isMerchantWithdrawalStale(new Error('offline'))).toBe(false)
   })
 })

@@ -59,32 +59,39 @@ export default defineNuxtPlugin((nuxtApp) => {
       session.bootRefreshPending.value = false
       return
     }
+    // 同步对齐 SSR 的 bootRefreshPending 状态，将真实续期与会话写回延后至 app:suspense:resolve（异步布局与页面水合全部落定）后单次执行，
+    // 防止本地/快网环境下续期在 AsyncComponentWrapper / Suspense 水合中途返回而改写 currentUser 导致 Hydration Mismatch。
     session.bootRefreshPending.value = true
-    void coordinator.refreshOnce().then(async (outcome) => {
-      if (outcome !== 'refreshed') return
-      const restored = await nuxtApp.runWithContext(() => session.fetchSession())
-      if (!restored) return
-      await nuxtApp.runWithContext(() => {
-        const route = useRoute()
-        const { authDialog, closeAuthDialog, hasRouteAuthQuery } = useAuthDialog()
-        const pendingRedirect = authDialog.value.open
-          ? safeInternalRoute(authDialog.value.redirect)
-          : (hasRouteAuthQuery(route.query) && typeof route.query.redirect === 'string'
-              ? safeInternalRoute(route.query.redirect)
-              : '')
-        closeAuthDialog()
-        // 恢复会话后回到首屏因访问 Cookie 过期而被暂存的受保护目标路由，并清理一次性认证查询参数。
-        if (pendingRedirect && pendingRedirect !== route.fullPath) {
-          return navigateTo(pendingRedirect, { replace: true })
-        }
-        if (hasRouteAuthQuery(route.query)) {
-          return navigateTo(route.path || '/', { replace: true })
-        }
+    let bootRefreshStarted = false
+    nuxtApp.hook('app:suspense:resolve', () => {
+      if (bootRefreshStarted) return
+      bootRefreshStarted = true
+      void coordinator.refreshOnce().then(async (outcome) => {
+        if (outcome !== 'refreshed') return
+        const restored = await nuxtApp.runWithContext(() => session.fetchSession())
+        if (!restored) return
+        await nuxtApp.runWithContext(() => {
+          const route = useRoute()
+          const { authDialog, closeAuthDialog, hasRouteAuthQuery } = useAuthDialog()
+          const pendingRedirect = authDialog.value.open
+            ? safeInternalRoute(authDialog.value.redirect)
+            : (hasRouteAuthQuery(route.query) && typeof route.query.redirect === 'string'
+                ? safeInternalRoute(route.query.redirect)
+                : '')
+          closeAuthDialog()
+          // 恢复会话后回到首屏因访问 Cookie 过期而被暂存的受保护目标路由，并清理一次性认证查询参数。
+          if (pendingRedirect && pendingRedirect !== route.fullPath) {
+            return navigateTo(pendingRedirect, { replace: true })
+          }
+          if (hasRouteAuthQuery(route.query)) {
+            return navigateTo(route.path || '/', { replace: true })
+          }
+        })
+      }).catch(() => {
+        /* Keep anonymous SSR state on transport failure; later requests may retry. */
+      }).finally(() => {
+        session.bootRefreshPending.value = false
       })
-    }).catch(() => {
-      /* Keep anonymous SSR state on transport failure; later requests may retry. */
-    }).finally(() => {
-      session.bootRefreshPending.value = false
     })
   })
 })

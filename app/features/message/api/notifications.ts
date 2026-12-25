@@ -18,6 +18,10 @@ export type NotificationType =
   | 'FORUM_TOPIC_FEATURED'
   | 'FORUM_TOPIC_MOVED'
   | 'FORUM_REPLY_HIGHLIGHTED'
+  | 'FORUM_MODERATOR_APPROVED'
+  | 'FORUM_MODERATOR_REJECTED'
+  | 'ARTICLE_COMMENT'
+  | 'ARTICLE_COMMENT_REPLY'
   | 'ARTICLE_COMMENT_MENTION'
   | 'CONTENT_APPROVED'
   | 'CONTENT_REJECTED'
@@ -76,13 +80,27 @@ type ApiNotificationPage = Omit<NotificationPage, 'list' | 'nextCursor'> & {
   nextCursor: ApiId | null
 }
 
-function mapItem(value: ApiNotificationItem): NotificationItem {
+export function mapNotificationItem(value: ApiNotificationItem): NotificationItem {
   return {
     ...value,
     id: normalizeId(value.id, 'notification id'),
     actorId: value.actorId == null ? null : normalizeId(value.actorId, 'actor id'),
     payload: value.payload ?? {}
   }
+}
+
+export async function fetchNotificationUnreadTotal(
+  options: NotificationServiceOptions = {}
+): Promise<number> {
+  const fetcher = options.fetcher ?? getDefaultFetcher()
+  const result = await unwrap(
+    () => fetcher<{ total?: number }>('/api/v1/messages/notifications/unread', buildOptions({
+      apiBase: options.apiBase,
+      signal: options.signal
+    })),
+    'api.message.fetchNotificationUnread'
+  )
+  return Math.max(0, Number(result?.total ?? 0) || 0)
 }
 
 export async function fetchNotifications(
@@ -99,23 +117,11 @@ export async function fetchNotifications(
     'api.message.fetchNotifications'
   )
   return {
-    list: page.list.map(mapItem),
+    list: page.list.map(mapNotificationItem),
     nextCursor: page.nextCursor == null ? null : normalizeId(page.nextCursor, 'cursor'),
     hasMore: page.hasMore,
     unreadCount: page.unreadCount
   }
-}
-
-export async function fetchNotificationUnreadCount(
-  options: NotificationServiceOptions = {}
-): Promise<number> {
-  const fetcher = options.fetcher ?? getDefaultFetcher()
-  const result = await unwrap(
-    () => fetcher<{ total: number }>('/api/v1/messages/notifications/unread',
-      buildOptions({ apiBase: options.apiBase, signal: options.signal })),
-    'api.message.fetchNotificationUnreadCount'
-  )
-  return result.total
 }
 
 export async function markNotificationRead(

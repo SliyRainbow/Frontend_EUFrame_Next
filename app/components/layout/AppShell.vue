@@ -1,13 +1,11 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from '#imports'
 import AppFooter from './AppFooter.vue'
 import AppSidebar from './AppSidebar.vue'
 import AppTopbar from './AppTopbar.vue'
 import GlobalAnnouncement from './GlobalAnnouncement.vue'
 import MiniPlayerBar from './MiniPlayerBar.vue'
-import MascotCompanion from '../mascot/MascotCompanion.vue'
-import ThemeEditorPanel from '../theme/ThemeEditorPanel.vue'
 import type { AppShellMode, NavigationGroup } from '../../types/layout'
 import { navigationGroups as defaultGroups } from '../../config/navigation'
 import { useSidebarState } from '../../composables/ui/useSidebarState'
@@ -16,6 +14,9 @@ import { useThemeEditor } from '../../composables/theme/useThemeEditor'
 import { useUserTheme } from '../../composables/theme/useUserTheme'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { useAuthDialog } from '../../composables/auth/useAuthDialog'
+
+const MascotCompanion = defineAsyncComponent(() => import('../mascot/MascotCompanion.vue'))
+const ThemeEditorPanel = defineAsyncComponent(() => import('../theme/ThemeEditorPanel.vue'))
 
 /**
  * 全站布局外壳，组合导航、顶栏、主内容及页脚。
@@ -148,6 +149,7 @@ function toggleDesktopSidebar() {
     if (!reduced) {
       cullOffscreenCardsForSidebarTransition()
       document.documentElement.dataset.sidebarTransitioning = 'true'
+      window.dispatchEvent(new CustomEvent('euframe:sidebar-transition-start'))
       if (sidebarTransitionTimer !== null) clearTimeout(sidebarTransitionTimer)
       sidebarTransitionTimer = setTimeout(finishSidebarTransition, 360)
     }
@@ -193,8 +195,9 @@ onMounted(() => {
   void siteSettings.ensureLoaded()
 })
 
-// 从手机侧栏的用户菜单打开主题编辑器：侧栏抽屉一并收起，关了编辑器不再看见它挡在那儿
-watch(useThemeEditor().open, (open) => { if (open) closeMobileSidebar() })
+// 从手机侧栏的用户菜单打开主题编辑器：侧栏抽屉一并收起
+const themeEditor = useThemeEditor()
+watch(themeEditor.open, (open) => { if (open) closeMobileSidebar() })
 watch(useAuthDialog().authDialog, ({ open }) => { if (open) closeMobileSidebar() })
 
 function toggleMobileSidebar() {
@@ -259,13 +262,13 @@ function closeMobileSidebar() {
         @navigate="closeMobileSidebar"
       />
     </div>
-    <div data-testid="app-frame" class="app-frame relative flex min-h-0 min-w-0 flex-1 flex-col lg:h-full">
+    <div data-testid="app-frame" class="app-frame relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden lg:h-full">
       <AppTopbar :mode="shellMode" @toggle-mobile-sidebar="toggleMobileSidebar" />
       <main
         ref="contentElement"
         data-testid="app-content"
         :class="[
-          'app-content min-h-0 min-w-0 flex-1 overflow-auto bg-[var(--md-sys-color-surface)] p-4 sm:p-5 lg:rounded-tl-2xl lg:px-8',
+          'app-content min-h-0 min-w-0 flex-1 overflow-auto overscroll-y-contain bg-[var(--md-sys-color-surface)] p-4 sm:p-5 lg:rounded-tl-2xl lg:px-8',
           shellMode !== 'admin' ? 'lg:rounded-bl-2xl' : ''
         ]"
       >
@@ -277,12 +280,12 @@ function closeMobileSidebar() {
           class="-mx-4 -mb-4 mt-8 sm:-mx-5 sm:-mb-5 lg:hidden"
         />
       </main>
-      <!-- 全局迷你播放条按页脚可见高度避让；音频不随 shell 卸载停止 -->
+      <!-- 全局迷你播放条按页脚可见高度避让；管理后台保持纯净工作区，不挂载前台娱乐浮层 -->
       <ClientOnly>
-        <MascotCompanion v-if="shellMode !== 'admin'" />
-        <MiniPlayerBar />
-        <!-- 主题编辑器：常驻外壳，换页不关，改的时候整站实时跟着变 -->
-        <ThemeEditorPanel v-if="shellMode !== 'admin' && shellMode !== 'merchant'" />
+        <MascotCompanion v-if="shellMode !== 'admin' && siteSettings.isModuleEnabled('mascot')" />
+        <MiniPlayerBar v-if="shellMode !== 'admin'" />
+        <!-- 主题编辑器：仅在用户实际唤起编辑或存在草稿且模块启用时按需加载挂载 -->
+        <ThemeEditorPanel v-if="shellMode !== 'admin' && shellMode !== 'merchant' && siteSettings.isModuleEnabled('userTheme') && (themeEditor.open.value || Boolean(themeEditor.draft.value))" />
       </ClientOnly>
       <div
         v-if="shellMode !== 'admin'"
@@ -317,7 +320,10 @@ function closeMobileSidebar() {
 }
 .footer-actions:empty { display: none; }
 @media (max-width: 1023px) {
-  .app-shell, .app-frame { height: 100dvh; }
+  .app-shell {
+    height: 100vh;
+    height: 100dvh;
+  }
   .app-content {
     padding-bottom: calc(var(--footer-dock-height) + 1rem);
     scroll-padding-bottom: calc(var(--footer-dock-height) + 1rem);
@@ -326,6 +332,9 @@ function closeMobileSidebar() {
     position: absolute;
     inset: auto 0 0;
     z-index: 30;
+    will-change: transform;
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
     transition: transform 180ms ease;
   }
   .app-footer-dock[data-has-actions="true"] {

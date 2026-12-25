@@ -2,26 +2,20 @@
 import { computed } from 'vue'
 import { navigateTo, useI18n } from '#imports'
 import OrderPrice from './OrderPrice.vue'
-import type { PassOrder } from '../../features/account/api/orders'
-import { durationLabel, expiryLabel } from '../../features/system-shop/presentation/walletPrice'
+import type { PassOrder } from '../../features/commerce/api/accountOrders'
+import { durationLabel, expiryLabel } from '../../features/wallet-pay/presentation/walletPrice'
+import { formatBusinessDate, formatBusinessDateTime } from '../../utils/dateTime'
 
 const props = defineProps<{ order: PassOrder }>()
 const { t, locale } = useI18n()
 
 const passExpiryValue = computed(() => {
   if (props.order.expiresAt === null) return expiryLabel(null, true, locale.value, t)
-  const time = new Date(props.order.expiresAt)
-  if (!Number.isFinite(time.getTime())) return '—'
-  return new Intl.DateTimeFormat(locale.value, { year: 'numeric', month: '2-digit', day: '2-digit' }).format(time)
+  return formatBusinessDate(props.order.expiresAt, locale.value)
 })
 
 function formatDateTime(iso: string | null): string {
-  if (!iso) return '—'
-  const ts = Date.parse(iso)
-  if (!Number.isFinite(ts)) return iso
-  const d = new Date(ts)
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+  return formatBusinessDateTime(iso, locale.value)
 }
 </script>
 

@@ -1,4 +1,4 @@
-import { computed, onMounted, onScopeDispose, toValue, watch, type MaybeRefOrGetter, type Ref } from 'vue'
+import { computed, getCurrentScope, onMounted, onScopeDispose, toValue, watch, type MaybeRefOrGetter, type Ref } from 'vue'
 import { useRuntimeConfig } from '#imports'
 import { useAuthSession } from '../auth/useAuthSession'
 import { reportRecommendationExposure } from '../../features/recommendation/api/recommendations'
@@ -97,7 +97,7 @@ export function useRecommendationImpressions(root: Ref<HTMLElement | null>, item
     observe()
     document.addEventListener('visibilitychange', visibilityChanged)
   })
-  onScopeDispose(() => {
+  if (getCurrentScope()) onScopeDispose(() => {
     disconnect()
     controller.abort()
     clearTimeout(flushTimer)

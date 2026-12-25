@@ -252,7 +252,7 @@ const confirmLabel = computed(() => (step.value === 'view' ? '' : t(`${PAGE}.${s
           'rounded-[var(--md-sys-shape-medium)] p-3 leading-6',
           step === 'deny'
             ? 'bg-[var(--md-sys-color-error-container)] text-[var(--md-sys-color-on-error-container)]'
-            : 'bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200'
+            : 'bg-[var(--md-custom-color-warning-container)] text-[var(--md-custom-color-on-warning-container)]'
         ]"
         data-testid="admin-after-sale-consequence"
       >
@@ -272,6 +272,7 @@ const confirmLabel = computed(() => (step.value === 'view' ? '' : t(`${PAGE}.${s
             :maxlength="AFTER_SALE_TEXT_MAX_LENGTH"
             :placeholder="t(`${PAGE}.${step}.note`)"
             class="ui-dialog-field__input"
+            :aria-label="t(`${PAGE}.${step}.note`)"
           />
         </label>
         <p class="ui-dialog-field__hint m-0">{{ t(`${PAGE}.${step}.noteHint`) }}</p>
@@ -290,7 +291,7 @@ const confirmLabel = computed(() => (step.value === 'view' ? '' : t(`${PAGE}.${s
         <p
           v-if="canDecide"
           data-testid="admin-after-sale-escalated-hint"
-          class="rounded-[var(--md-sys-shape-medium)] bg-amber-50 p-3 leading-6 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+          class="rounded-[var(--md-sys-shape-medium)] bg-[var(--md-custom-color-warning-container)] p-3 leading-6 text-[var(--md-custom-color-on-warning-container)]"
         >
           {{ t(`${PAGE}.detail.escalatedHint`) }}
         </p>
@@ -407,16 +408,16 @@ const confirmLabel = computed(() => (step.value === 'view' ? '' : t(`${PAGE}.${s
         <p
           v-else-if="retryState === 'retry'"
           data-testid="admin-after-sale-refund-failed"
-          class="rounded-[var(--md-sys-shape-medium)] bg-amber-50 p-3 leading-6 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+          class="rounded-[var(--md-sys-shape-medium)] bg-[var(--md-custom-color-warning-container)] p-3 leading-6 text-[var(--md-custom-color-on-warning-container)]"
         >
           {{ t(`${PAGE}.refunds.failedHint`) }}
         </p>
-        <ul v-if="detail?.refunds.length" class="divide-y divide-[var(--md-sys-color-outline-variant)] rounded-[var(--md-sys-shape-medium)]">
+        <ul v-if="detail?.refunds.length" class="space-y-2">
           <li
             v-for="refund in detail.refunds"
             :key="refund.id"
             :data-testid="`admin-after-sale-refund-${refund.id}`"
-            class="space-y-1 p-3"
+            class="space-y-1 rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-surface-container)] p-3"
           >
             <div class="flex flex-wrap items-center gap-2">
               <AdminCommerceStatus kind="refund" :status="refund.status" />

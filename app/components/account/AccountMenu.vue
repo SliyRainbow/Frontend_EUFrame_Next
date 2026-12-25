@@ -7,23 +7,36 @@
  * 唯一事实源来自 [accountNavigation](../../config/accountNavigation.ts)；
  * 「我的资产」已收敛至上方 [AccountWalletCard](./AccountWalletCard.vue) 标题入口，避免左栏重复出现。
  */
+import { computed } from 'vue'
 import { useI18n } from '#imports'
 import {
-  ACCOUNT_GRID_ITEMS,
-  ACCOUNT_LIST_ITEMS,
+  ACCOUNT_MENU_ITEMS,
   type AccountMenuItem,
   type AccountSection
 } from '../../config/accountNavigation'
 
-defineProps<{
+const props = withDefaults(defineProps<{
   active: AccountSection
-}>()
+  items?: readonly AccountMenuItem[]
+}>(), {
+  items: () => ACCOUNT_MENU_ITEMS
+})
 
 const emit = defineEmits<{
   navigate: [item: AccountMenuItem]
 }>()
 
 const { t } = useI18n()
+const gridItems = computed(() => props.items.filter(item => item.group === 'grid'))
+const listItems = computed(() => props.items.filter(item => item.group === 'list'))
+const gridColsClass = computed(() => {
+  switch (gridItems.value.length) {
+    case 1: return 'grid-cols-1'
+    case 2: return 'grid-cols-2'
+    case 3: return 'grid-cols-3'
+    default: return 'grid-cols-4'
+  }
+})
 </script>
 
 <template>
@@ -33,12 +46,13 @@ const { t } = useI18n()
     class="space-y-4"
   >
     <div
+      v-if="gridItems.length > 0"
       data-testid="account-menu-grid"
       class="ef-account-panel px-2.5 py-3.5"
     >
-      <div class="grid grid-cols-4 gap-1">
+      <div :class="['grid gap-1', gridColsClass]">
         <button
-          v-for="item in ACCOUNT_GRID_ITEMS"
+          v-for="item in gridItems"
           :key="item.key"
           type="button"
           :data-testid="`account-menu-item-${item.key}`"
@@ -72,11 +86,12 @@ const { t } = useI18n()
     </div>
 
     <div
+      v-if="listItems.length > 0"
       data-testid="account-menu-list"
       class="ef-account-panel flex flex-col gap-1 p-3"
     >
       <button
-        v-for="item in ACCOUNT_LIST_ITEMS"
+        v-for="item in listItems"
         :key="item.key"
         type="button"
         :data-testid="`account-menu-item-${item.key}`"

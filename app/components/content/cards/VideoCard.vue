@@ -5,6 +5,7 @@
  * 封面保持视频比例，标签支持展开；悬停和键盘聚焦遵循共享卡片交互规范。
  */
 import { computed, ref, watch } from 'vue'
+import { useI18n } from '#imports'
 import { safeImageUrl } from '../../../utils/safeUrl'
 import { vImageFailure } from '../../../utils/imageFailure'
 import type { VideoCardData } from '../../../types/content'
@@ -13,6 +14,7 @@ import ContentCardTags from '../common/ContentCardTags.vue'
 import ContentCardSummary from '../common/ContentCardSummary.vue'
 
 const props = withDefaults(defineProps<{ data: VideoCardData; rank?: number }>(), { rank: 0 })
+const { t } = useI18n()
 const coverFailed = ref(false)
 const avatarFailed = ref(false)
 
@@ -99,7 +101,7 @@ watch(() => props.data.avatarUrl, () => {
           v-if="data.followed"
           data-testid="video-card-followed"
           class="content-card-meta__badge shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[0.625rem] font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
-        >已关注</span>
+        >{{ t('video.detail.author.followed') }}</span>
         <span
           data-testid="video-card-stats"
           class="ml-auto inline-flex shrink-0 items-center gap-2 text-slate-400 dark:text-slate-500"

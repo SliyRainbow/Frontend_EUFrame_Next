@@ -1,14 +1,15 @@
 /**
  * 后台内容列表：待审队列（新投稿与修订稿排在一起，先提交的在前）与按状态查看的全部作品。
- * 队列按提交先后处理，不做关键词搜索；作品列表可以按标题搜。
+ * 支持按内容分区（VIDEO/MUSIC/GALLERY/LITERATURE/GAME）与送审性质（SUBMISSION/REVISION）细筛。
  */
 import { computed, ref, watch } from 'vue'
 import { useRuntimeConfig } from '#imports'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useRequestScope } from '../ui/useRequestScope'
 import { fetchAdminContentList, fetchReviewQueue } from '../../features/content/api/review'
+import type { ContentType } from '../../features/content/api/taxonomy'
 import type { ArticleStatus } from '../../features/content/model/article'
-import type { AdminContentItem, ReviewQueueItem } from '../../features/content/model/review'
+import type { AdminContentItem, ReviewQueueItem, ReviewSubject } from '../../features/content/model/review'
 import type { SpringPage } from '../../services/http'
 
 export type AdminContentView = 'queue' | 'all' | 'published' | 'rejected'
@@ -23,6 +24,8 @@ export function useAdminContentList() {
   const apiBase = config.public.apiBase as string | undefined
 
   const view = ref<AdminContentView>('queue')
+  const typeFilter = ref<ContentType | ''>('')
+  const subjectFilter = ref<ReviewSubject | ''>('')
   /** 标题关键词，只用于作品列表 */
   const keyword = ref('')
   const currentPage = ref(1)
@@ -30,11 +33,20 @@ export function useAdminContentList() {
   const works = ref<SpringPage<AdminContentItem> | null>(null)
   const pending = ref(false)
   const { sessionKey } = useAuthSession()
-  const identity = computed(() => JSON.stringify([sessionKey.value, view.value, keyword.value, currentPage.value]))
+  const identity = computed(() => JSON.stringify([
+    sessionKey.value,
+    view.value,
+    typeFilter.value,
+    subjectFilter.value,
+    keyword.value,
+    currentPage.value
+  ]))
   const reads = useRequestScope(identity)
   const decisions = useRequestScope(sessionKey)
   watch(sessionKey, () => {
     queue.value = works.value = null
+    typeFilter.value = ''
+    subjectFilter.value = ''
     keyword.value = ''
     currentPage.value = 1
     pending.value = false
@@ -52,10 +64,16 @@ export function useAdminContentList() {
     pending.value = true
     try {
       if (view.value === 'queue') {
-        const result = await fetchReviewQueue({ page: currentPage.value, size: PAGE_SIZE }, { apiBase, signal: request.signal })
+        const result = await fetchReviewQueue({
+          ...(typeFilter.value ? { type: typeFilter.value } : {}),
+          ...(subjectFilter.value ? { subject: subjectFilter.value } : {}),
+          page: currentPage.value,
+          size: PAGE_SIZE
+        }, { apiBase, signal: request.signal })
         if (request.current()) queue.value = result
       } else {
         const result = await fetchAdminContentList({
+          ...(typeFilter.value ? { type: typeFilter.value } : {}),
           status: STATUS_OF_VIEW[view.value],
           keyword: keyword.value.trim() || undefined,
           page: currentPage.value,
@@ -73,6 +91,18 @@ export function useAdminContentList() {
 
   function setView(next: AdminContentView) {
     view.value = next
+    currentPage.value = 1
+    return load()
+  }
+
+  function setTypeFilter(next: ContentType | '') {
+    typeFilter.value = next
+    currentPage.value = 1
+    return load()
+  }
+
+  function setSubjectFilter(next: ReviewSubject | '') {
+    subjectFilter.value = next
     currentPage.value = 1
     return load()
   }
@@ -108,6 +138,8 @@ export function useAdminContentList() {
 
   return {
     view,
+    typeFilter,
+    subjectFilter,
     keyword,
     currentPage,
     queueItems,
@@ -117,6 +149,8 @@ export function useAdminContentList() {
     pending,
     load,
     setView,
+    setTypeFilter,
+    setSubjectFilter,
     search,
     goToPage,
     reloadQueueAndFindNext

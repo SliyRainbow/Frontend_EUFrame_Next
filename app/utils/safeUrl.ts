@@ -54,21 +54,30 @@ export function safeInternalRoute(raw: string | null | undefined, fallback = '')
 export function safeUrl(raw: string | null | undefined, fallback = ''): string {
   if (!raw) return fallback
   const trimmed = String(raw).trim()
-  if (!trimmed) return fallback
+  if (!trimmed || CONTROL_CHARACTERS.test(trimmed)) return fallback
 
-  // 协议相对：//cdn.example.com/foo —— 必须在站内相对路径判断前处理，
-  // 否则会被 safeInternalRoute 按双斜杠拒绝。
-  if (trimmed.startsWith('//')) return trimmed
+  // 协议相对：//cdn.example.com/foo —— 须校验主机合法且不含凭据或反斜杠混淆
+  if (trimmed.startsWith('//')) {
+    if (trimmed.startsWith('///') || trimmed.includes('\\')) return fallback
+    try {
+      const parsed = new URL(`https:${trimmed}`)
+      if (parsed.username || parsed.password || !parsed.hostname) return fallback
+      return trimmed
+    } catch {
+      return fallback
+    }
+  }
 
   // 站内相对路径必须是单个 / 开头，拒绝反斜杠混淆。
   if (trimmed.startsWith('/')) return safeInternalRoute(trimmed, fallback)
 
-  // data:image/*  允许（头像裁剪 / 占位图常见），其它 data: 全拒
+  // data:image/* 允许（头像裁剪 / 占位图常见），其它 data: 全拒
   if (trimmed.toLowerCase().startsWith('data:image/')) return trimmed
 
   // 完整 URL：解析 protocol 检查白名单
   try {
     const u = new URL(trimmed)
+    if (u.username || u.password) return fallback
     if (SAFE_PROTOCOLS.has(u.protocol)) return trimmed
   } catch {
     // 解析失败 → 不是合法 URL，丢弃
@@ -78,7 +87,7 @@ export function safeUrl(raw: string | null | undefined, fallback = ''): string {
 }
 
 /**
- * 头像/图片专用 URL 清洗。
+ * 头像/图片与媒体专用 URL 清洗。
  *
  * 与 safeUrl 的通用链接契约不同：当前 CSP 的 img-src 不允许普通外部 HTTP 图片，
  * 因此这里只兼容精确命中的腾讯历史头像域名，并把它们升级为 HTTPS。其它外部 HTTP
@@ -87,8 +96,8 @@ export function safeUrl(raw: string | null | undefined, fallback = ''): string {
 export function safeMediaUrl(raw: string | null | undefined, options: { allowBlob?: boolean } = {}, fallback = ''): string {
   if (!raw) return fallback
   const trimmed = String(raw).trim()
-  if (!trimmed) return fallback
-  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return trimmed
+  if (!trimmed || CONTROL_CHARACTERS.test(trimmed)) return fallback
+  if (trimmed.startsWith('/')) return safeInternalRoute(trimmed, fallback)
   if (options.allowBlob && trimmed.toLowerCase().startsWith('blob:')) return trimmed
   try {
     const url = new URL(trimmed)
@@ -103,16 +112,17 @@ export function safeMediaUrl(raw: string | null | undefined, options: { allowBlo
 export function safeImageUrl(raw: string | null | undefined, fallback = ''): string {
   if (!raw) return fallback
   const trimmed = String(raw).trim()
-  if (!trimmed) return fallback
+  if (!trimmed || CONTROL_CHARACTERS.test(trimmed)) return fallback
 
-  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return trimmed
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return safeInternalRoute(trimmed, fallback)
   if (trimmed.toLowerCase().startsWith('data:image/')) return trimmed
   if (trimmed.toLowerCase().startsWith('blob:')) return trimmed
 
   const protocolRelative = trimmed.startsWith('//')
+  if (protocolRelative && (trimmed.startsWith('///') || trimmed.includes('\\'))) return fallback
   try {
     const url = new URL(protocolRelative ? `https:${trimmed}` : trimmed)
-    if (url.username || url.password) return fallback
+    if (url.username || url.password || !url.hostname) return fallback
     if (url.protocol === 'https:') return protocolRelative ? `https:${trimmed}` : trimmed
     if (url.protocol === 'http:' && TRUSTED_LEGACY_TENCENT_AVATAR_HOSTS.has(url.hostname.toLowerCase())) {
       url.protocol = 'https:'

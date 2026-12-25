@@ -36,19 +36,21 @@ watch(() => props.disabled, disabled => { if (disabled) open.value = false })
 </script>
 
 <template>
-  <button
-    type="button"
-    data-testid="forum-subject-picker"
-    class="forum-subject-picker"
-    :class="{ 'forum-subject-picker--selected': Boolean(modelValue) }"
-    :disabled="disabled"
-    :aria-label="modelValue ? t('forum.subject.change', { name: modelValue }) : t('forum.subject.choose')"
-    @click="begin"
-  >
-    <UIcon name="i-lucide-hash" class="size-3.5 shrink-0 text-[var(--md-sys-color-primary)]" aria-hidden="true" />
-    <span class="truncate">{{ modelValue || t('forum.editor.topicLabel') }}</span>
-    <md-ripple :disabled="disabled" />
-  </button>
+  <slot name="trigger" :open="begin">
+    <button
+      type="button"
+      data-testid="forum-subject-picker"
+      class="forum-subject-picker"
+      :class="{ 'forum-subject-picker--selected': Boolean(modelValue) }"
+      :disabled="disabled"
+      :aria-label="modelValue ? t('forum.subject.change', { name: modelValue }) : t('forum.subject.choose')"
+      @click="begin"
+    >
+      <UIcon name="i-lucide-hash" class="size-3.5 shrink-0 text-[var(--md-sys-color-primary)]" aria-hidden="true" />
+      <span class="truncate">{{ modelValue || t('forum.editor.topicLabel') }}</span>
+      <md-ripple :disabled="disabled" />
+    </button>
+  </slot>
   <ModalDialog :open="open" icon="i-lucide-hash" :title="t('forum.subject.choose')" closable data-testid="forum-subject-dialog" @close="open = false">
     <form class="ui-dialog-form" @submit.prevent="name && choose(name)">
       <div class="ui-dialog-field-group">
@@ -64,6 +66,7 @@ watch(() => props.disabled, disabled => { if (disabled) open.value = false })
             data-testid="forum-subject-query"
             autocomplete="off"
             class="ui-dialog-field__input"
+            :aria-label="t('forum.subject.searchOrCreate')"
           >
           <span class="forum-subject-dialog__counter" aria-hidden="true">{{ query.length }}/{{ FORUM_SUBJECT_MAX_LENGTH }}</span>
         </label>
@@ -83,6 +86,7 @@ watch(() => props.disabled, disabled => { if (disabled) open.value = false })
           >
             <span class="forum-subject-dialog__badge" aria-hidden="true">#</span>
             <span class="min-w-0 flex-1 break-words font-medium"><span class="sr-only"># </span>{{ item.name }}</span>
+            <span v-if="item.pinned" class="forum-subject-dialog__pinned">{{ t('forum.subject.pinned') }}</span>
             <span class="forum-subject-dialog__count">{{ t('forum.subject.posts', { count: n(item.postCount) }) }}</span>
             <UIcon v-if="isSelected(item.name)" name="i-lucide-check" class="size-4 shrink-0 text-[var(--md-sys-color-primary)]" aria-hidden="true" />
             <md-ripple />
@@ -119,7 +123,10 @@ watch(() => props.disabled, disabled => { if (disabled) open.value = false })
 }
 .forum-subject-picker:hover:not(:disabled) { background: var(--md-sys-color-surface-container-high); }
 .forum-subject-picker--selected { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); font-weight: 600; }
-.forum-subject-picker--selected:hover:not(:disabled) { background: color-mix(in srgb, var(--md-sys-color-primary) 12%, var(--md-sys-color-secondary-container)); }
+.forum-subject-picker--selected:hover:not(:disabled) { background: var(--md-sys-color-surface-container-highest); }
+@supports (color: color-mix(in srgb, black, white)) {
+  .forum-subject-picker--selected:hover:not(:disabled) { background: color-mix(in srgb, var(--md-sys-color-primary) 12%, var(--md-sys-color-secondary-container)); }
+}
 .forum-subject-picker:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 2px; }
 .forum-subject-picker:disabled { opacity: 0.5; cursor: not-allowed; }
 
@@ -171,6 +178,7 @@ watch(() => props.disabled, disabled => { if (disabled) open.value = false })
   background: var(--md-sys-color-primary);
   color: var(--md-sys-color-on-primary);
 }
+.forum-subject-dialog__pinned { flex-shrink: 0; border-radius: var(--md-sys-shape-full); background: var(--md-sys-color-primary-container); padding: 0.0625rem 0.5rem; color: var(--md-sys-color-on-primary-container); font-size: 0.6875rem; font-weight: 600; line-height: 1.4; }
 .forum-subject-dialog__count { flex-shrink: 0; color: var(--md-sys-color-on-surface-variant); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
 .forum-subject-dialog__option--selected .forum-subject-dialog__count { color: inherit; opacity: 0.85; }
 .forum-subject-dialog__empty { border-radius: var(--md-sys-shape-medium); background: var(--md-sys-color-surface-container); padding: 0.875rem; text-align: center; font-size: 0.8125rem; color: var(--md-sys-color-on-surface-variant); }

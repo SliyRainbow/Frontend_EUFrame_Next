@@ -42,10 +42,16 @@ export interface MascotAssistantReply {
   gesture: 'nod' | 'greet' | 'shake'
 }
 
+export interface MascotBrandContext {
+  mascotName?: string
+  siteName?: string
+  contactEmail?: string
+}
+
 interface KnowledgeRule {
   id: string
-  match: (query: string) => boolean
-  reply: () => Omit<MascotAssistantReply, 'resources'>
+  match: (query: string, brand: Required<MascotBrandContext>) => boolean
+  reply: (brand: Required<MascotBrandContext>) => Omit<MascotAssistantReply, 'resources'>
 }
 
 const TYPE_ROUTE_PREFIX: Record<string, { path: string; label: string }> = {
@@ -56,15 +62,30 @@ const TYPE_ROUTE_PREFIX: Record<string, { path: string; label: string }> = {
   GAME: { path: '/games', label: '游戏' }
 }
 
+function normalizeBrandContext(brand?: MascotBrandContext): Required<MascotBrandContext> {
+  return {
+    mascotName: brand?.mascotName?.trim() || '溯光',
+    siteName: brand?.siteName?.trim() || '',
+    contactEmail: brand?.contactEmail?.trim() || ''
+  }
+}
+
 const KNOWLEDGE_RULES: KnowledgeRule[] = [
   {
     id: 'mascot.about',
-    match: q => /^(?:你好|您好|嗨|哈喽|hello|hi|在吗|你是谁|你叫什么|介绍一下自己)|(?:溯光|馆长|沙漏).{0,8}(?:是谁|是什么|含义|作用|设定)/i.test(q),
-    reply: () => ({
-      text: '我是溯光，马国记忆的麒麟馆长，胸前的沙漏「往日之影」连结着大家留下的同人创作记忆。你可以直接输入关键词让我帮你找作品，也可以问我投稿、商城和社区怎么走。',
-      links: [{ label: '探索首页', to: '/' }],
-      gesture: 'greet'
-    })
+    match: (q, brand) => {
+      if (/^(?:你好|您好|嗨|哈喽|hello|hi|在吗|你是谁|你叫什么|介绍一下自己)/i.test(q)) return true
+      const escaped = brand.mascotName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      return new RegExp(`(?:${escaped}|溯光|馆长|沙漏).{0,8}(?:是谁|是什么|含义|作用|设定)`, 'i').test(q)
+    },
+    reply: (brand) => {
+      const hostLabel = brand.siteName && brand.siteName !== 'EUFrame' ? `「${brand.siteName}」的` : '站内'
+      return {
+        text: `我是${brand.mascotName}，${hostLabel}馆藏向导。你可以直接输入关键词让我帮你查找作品，也可以问我投稿、商城和社区怎么走。`,
+        links: [{ label: '探索首页', to: '/' }],
+        gesture: 'greet'
+      }
+    }
   },
   {
     id: 'contribution',
@@ -78,8 +99,8 @@ const KNOWLEDGE_RULES: KnowledgeRule[] = [
   {
     id: 'market',
     match: q => /商城|周边|买东西|市集|订单|售后|购物车/.test(q),
-    reply: () => ({
-      text: '同人周边与商品可以在「周边商城」浏览选购；已购订单与售后进度可在个人账号中心查看，遇到疑问也可联系 support@eqmemory.cn。',
+    reply: (brand) => ({
+      text: `文创周边与商品可以在「周边商城」浏览选购；已购订单与售后进度可在个人账号中心查看${brand.contactEmail ? `，遇到疑问也可联系 ${brand.contactEmail}` : ''}。`,
       links: [
         { label: '前往周边商城', to: '/market' },
         { label: '账号中心', to: '/account' }
@@ -90,8 +111,8 @@ const KNOWLEDGE_RULES: KnowledgeRule[] = [
   {
     id: 'feedback',
     match: q => /反馈|bug|报错|漏洞|建议|提需求|论坛|社区|发帖/i.test(q),
-    reply: () => ({
-      text: '发现页面异常、希望提出功能建议，或想和同好交流，都可以前往「社区讨论」对应版块发帖；涉及账号隐私的问题可发邮件至 support@eqmemory.cn。',
+    reply: (brand) => ({
+      text: `发现页面异常、希望提出功能建议，或想和同好交流，都可以前往「社区讨论」对应版块发帖${brand.contactEmail ? `；涉及账号隐私的问题可发邮件至 ${brand.contactEmail}` : ''}。`,
       links: [
         { label: '前往社区讨论', to: '/community' },
         { label: '查看全部版块', to: '/community/boards' }
@@ -158,16 +179,17 @@ function mapSummaryToMascotCard(item: MascotSearchItemSummary): MascotResourceCa
   }
 }
 
-export function matchMascotKnowledge(rawInput: string): MascotAssistantReply | null {
+export function matchMascotKnowledge(rawInput: string, brandContext?: MascotBrandContext): MascotAssistantReply | null {
   const trimmed = rawInput.normalize('NFKC').trim()
   if (!trimmed) return null
   // 明确包含书名号或「找/搜 + 具体词」时优先走馆藏检索
   if (/《[^》]+》/.test(trimmed)) return null
   if (/^(?:找|搜|搜索|查找)\s*\S+/.test(trimmed) && !/怎么|如何|在哪|入口/.test(trimmed)) return null
 
-  const matched = KNOWLEDGE_RULES.find(rule => rule.match(trimmed))
+  const normalizedBrand = normalizeBrandContext(brandContext)
+  const matched = KNOWLEDGE_RULES.find(rule => rule.match(trimmed, normalizedBrand))
   if (!matched) return null
-  return { ...matched.reply(), resources: [] }
+  return { ...matched.reply(normalizedBrand), resources: [] }
 }
 
 export async function queryMascotAssistant(
@@ -175,9 +197,10 @@ export async function queryMascotAssistant(
   options: {
     signal?: AbortSignal
     searchArchive: MascotArchiveSearchPort
+    brand?: MascotBrandContext
   }
 ): Promise<MascotAssistantReply> {
-  const knowledgeHit = matchMascotKnowledge(rawInput)
+  const knowledgeHit = matchMascotKnowledge(rawInput, options.brand)
   if (knowledgeHit) return knowledgeHit
 
   const { keyword, searchType } = extractSearchIntent(rawInput)

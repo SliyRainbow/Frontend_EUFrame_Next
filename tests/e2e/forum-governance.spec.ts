@@ -1,4 +1,4 @@
-import { readActionData } from '../fixtures/live-action'
+import { readActionData, readResponseText } from '../fixtures/live-action'
 import { expect, test, type Page } from '@playwright/test'
 import { loginLiveFixture } from '../fixtures/live-login'
 
@@ -10,7 +10,7 @@ async function action(page: Page, path: string, click: () => Promise<void>, meth
     page.waitForResponse(response => response.request().method() === method
       && new URL(response.url()).pathname === path, { timeout: 15_000 }), click()
   ])
-  expect(response.ok(), `${path}: ${await response.text()}`).toBe(true)
+  expect(response.ok(), `${path}: ${await readResponseText(response)}`).toBe(true)
   return readActionData(response)
 }
 
@@ -37,8 +37,7 @@ test('board appointment, review, voting, moderation and revocation respect role 
     const boardName = `治理验收 ${device}`
     const boardSlug = `governance-${device}`
 
-    await admin.goto('/admin/forum')
-    await admin.getByTestId('admin-forum-tab-boards').click()
+    await admin.goto('/admin/forum/boards')
     await admin.getByTestId('admin-forum-board-create').click()
     await admin.getByTestId('admin-forum-board-slug').fill(boardSlug)
     await admin.getByTestId('admin-forum-board-name').fill(boardName)
@@ -118,13 +117,14 @@ test('board appointment, review, voting, moderation and revocation respect role 
     await expect(author.getByTestId('comment-submit')).toHaveJSProperty('disabled', true)
     await menuAction('lock')
     await moderator.getByTestId('moderator-menu').click()
-    await moderator.getByTestId('moderator-menu-item-hide').click()
-    await moderator.getByTestId('moderator-reason-input').fill('验收隐藏及恢复。')
-    await action(moderator, `/api/v1/forum/moderation/topics/${topicId}/hide`, () => moderator.getByTestId('forum-confirm-submit').click())
+    await moderator.getByTestId('moderator-menu-item-takeDown').click()
+    await moderator.getByTestId('moderator-reason-input').fill('验收下架退回及恢复。')
+    await action(moderator, `/api/v1/forum/moderation/topics/${topicId}/withdraw`, () => moderator.getByTestId('forum-confirm-submit').click())
     await expect(moderator.getByTestId('moderator-restore')).toBeVisible()
-    expect((await author.request.get(`/api/v1/forum/topics/${topicId}`)).status()).toBe(404)
+    expect((await request.get(`${baseURL}/api/v1/forum/topics/${topicId}`)).status()).toBe(404)
+    expect((await (await author.request.get(`/api/v1/forum/topics/${topicId}`)).json()).data.status).toBe('REJECTED')
     await action(moderator, `/api/v1/forum/moderation/topics/${topicId}/restore`, () => moderator.getByTestId('moderator-restore').click())
-    expect((await author.request.get(`/api/v1/forum/topics/${topicId}`)).status()).toBe(200)
+    expect((await request.get(`${baseURL}/api/v1/forum/topics/${topicId}`)).status()).toBe(200)
 
     await test.step('report handling, author mute and unmute apply to the actual posting permission', async () => {
       await expect(moderator.getByTestId('forum-topic-heading')).toContainText(title)
@@ -183,8 +183,7 @@ test('board appointment, review, voting, moderation and revocation respect role 
       await expect(author.getByTestId('comment-item').filter({ hasText: '解除禁言后恢复发言。' })).toBeVisible()
     })
 
-    await admin.goto('/admin/forum')
-    await admin.getByTestId('admin-forum-tab-boards').click()
+    await admin.goto('/admin/forum/boards')
     await admin.getByTestId('admin-forum-boards-table').getByRole('row').filter({ hasText: boardName })
       .getByTestId('admin-forum-board-moderators').click()
 

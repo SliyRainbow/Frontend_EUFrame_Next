@@ -23,6 +23,10 @@ function createMaterialWebLoaders(): MaterialWebGroupLoaders {
       import('@material/web/select/outlined-select.js'),
       import('@material/web/select/select-option.js')
     ]),
+    menu: () => Promise.all([
+      import('@material/web/menu/menu.js'),
+      import('@material/web/menu/menu-item.js')
+    ]),
     chips: () => Promise.all([
       import('@material/web/chips/assist-chip.js'),
       import('@material/web/chips/chip-set.js'),
@@ -54,6 +58,15 @@ function createMaterialWebLoaders(): MaterialWebGroupLoaders {
  * 注入与全局一致的 MD3 扁平胶囊滚动条样式表，消除 Shadow DOM 隔离导致的 Windows 原生箭头滚动条。
  */
 const SHADOW_SCROLLBAR_CSS = `
+  .items {
+    padding-inline: 6px;
+    border: 1px solid var(--ef-menu-outline, rgba(121, 116, 126, 0.22));
+    box-shadow: 0 10px 28px -4px var(--ef-menu-shadow-color, rgba(29, 27, 32, 0.18)), 0 2px 8px -2px rgba(0, 0, 0, 0.06);
+  }
+  ::slotted(:is(md-divider, [role="separator"])) {
+    margin: 5px 6px !important;
+    opacity: 0.55;
+  }
   *::-webkit-scrollbar {
     width: 10px;
     height: 10px;
@@ -156,6 +169,8 @@ export default defineNuxtPlugin((nuxtApp) => {
   const route = useRoute()
   const router = useRouter()
 
+  // 保持插件同步初始化以确保 Nuxt SSR 水合在 authRefresh.client 异步续期写回前原子完成；
+  // 懒加载分组在首屏并行预热，未升级帧由 main.css 中全量 `:not(:defined)` 令牌几何规则无缝兜底。
   void loader.preloadForPath(route.path)
 
   router.beforeResolve(async (to) => {

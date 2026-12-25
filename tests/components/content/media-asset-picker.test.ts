@@ -393,6 +393,29 @@ describe('MediaAssetLibraryDialog', () => {
     wrapper.unmount()
   })
 
+  it('keeps mixed file rows lightweight and switches to preview cards when filtered by video', async () => {
+    const video = { ...asset({ kind: 'VIDEO', mimeType: 'video/mp4', originalFilename: 'episode.mp4' }), usedInArticle: true }
+    catalogItems.value = [video]
+    const wrapper = mount(MediaAssetLibraryDialog, {
+      attachTo: document.body,
+      props: { open: true, kinds: ['VIDEO', 'SUBTITLE'], multiple: true },
+      global: { stubs }
+    })
+    await flushPromises()
+    const option = () => document.body.querySelector<HTMLElement>('[role="option"]')!
+    expect(option().textContent).toContain('本稿已引用')
+    expect(option().querySelector('.media-preview-surface')).toBeNull()
+    expect(resolveMediaAccess).not.toHaveBeenCalled()
+    option().click()
+    document.body.querySelector<HTMLElement>('[data-testid="media-library-kind-VIDEO"]')!.click()
+    await flushPromises()
+    expect(option().getAttribute('aria-selected')).toBe('true')
+    expect(option().querySelector('.media-preview-surface')).not.toBeNull()
+    expect(option().querySelector('.library-option__check')?.textContent).toBe('1')
+    expect(option().textContent).toContain('episode.mp4')
+    wrapper.unmount()
+  })
+
   it('confirms a single pick on double click', async () => {
     catalogItems.value = [asset(), asset({ id: 'asset-2' })]
     const wrapper = mount(MediaAssetLibraryDialog, {
@@ -525,6 +548,34 @@ describe('MediaAssetLibraryDialog multiple selection', () => {
 })
 
 describe('MediaAssetPreview', () => {
+  it('shows the audio icon without requesting playback until the preview is interactive', async () => {
+    const audio = asset({ kind: 'AUDIO', mimeType: 'audio/mpeg', originalFilename: 'track.mp3' })
+    const wrapper = mount(MediaAssetPreview, { props: { asset: audio, interactive: false }, global: { stubs } })
+    await flushPromises()
+    expect(wrapper.find('[data-icon=i-lucide-music-2]').exists()).toBe(true)
+    expect(wrapper.find('audio').exists()).toBe(false)
+    expect(resolveMediaAccess).not.toHaveBeenCalled()
+    await wrapper.setProps({ interactive: true })
+    await flushPromises()
+    expect(wrapper.get('audio').element.controls).toBe(true)
+    expect(resolveMediaAccess).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
+
+  it('keeps a video placeholder until the first frame and resets it for a new library asset', async () => {
+    const video = asset({ kind: 'VIDEO', mimeType: 'video/mp4', originalFilename: 'episode.mp4' })
+    const wrapper = mount(MediaAssetPreview, { props: { asset: video, interactive: false }, global: { stubs } })
+    const icon = '[data-icon="i-lucide-film"]'
+    await flushPromises()
+    expect(wrapper.find(icon).exists()).toBe(true)
+    await wrapper.get('video').trigger('loadeddata')
+    expect(wrapper.find(icon).exists()).toBe(false)
+    await wrapper.setProps({ asset: { ...video, id: 'asset-2' } })
+    await flushPromises()
+    expect(wrapper.find(icon).exists()).toBe(true)
+    wrapper.unmount()
+  })
+
   it.each(['VIDEO', 'AUDIO'] as const)('shows %s metadata without fetching media or mounting a player in a file row', async (kind) => {
     const wrapper = mount(MediaAssetPreview, {
       props: { layout: 'row', asset: asset({ kind, mimeType: kind === 'VIDEO' ? 'video/mp4' : 'audio/mpeg', byteSize: 0 }) },

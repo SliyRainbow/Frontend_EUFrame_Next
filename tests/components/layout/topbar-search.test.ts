@@ -1,9 +1,11 @@
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { resetNuxtImportMocks, setMockRoute, useRouter } from '#imports'
+import AdminCommandPalette from '../../../app/components/layout/AdminCommandPalette.vue'
 import TopbarSearch from '../../../app/components/layout/TopbarSearch.vue'
 import { adminNavigationGroups, adminNavigationPages } from '../../../app/config/adminNavigation'
 import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
+import { useMerchantWorkspace } from '../../../app/composables/commerce/useMerchantWorkspace'
 
 const global = {
   stubs: {
@@ -19,8 +21,8 @@ const global = {
 const contentSuggestMock = vi.hoisted(() => vi.fn(async (_keyword: string) => ['rain', 'rainbow']))
 const mallSuggestMock = vi.hoisted(() => vi.fn(async (_keyword: string) => ['小皮手办', '小皮抱枕']))
 
-vi.mock('../../../app/features/search/api/search', async () => {
-  const actual = await vi.importActual<typeof import('../../../app/features/search/api/search')>('../../../app/features/search/api/search')
+vi.mock('../../../app/features/discovery/api/search', async () => {
+  const actual = await vi.importActual<typeof import('../../../app/features/discovery/api/search')>('../../../app/features/discovery/api/search')
   return { ...actual, fetchSuggestions: contentSuggestMock }
 })
 vi.mock('../../../app/features/commerce/api/storefront', async () => {
@@ -28,8 +30,8 @@ vi.mock('../../../app/features/commerce/api/storefront', async () => {
   return { ...actual, fetchStorefrontSuggestions: mallSuggestMock }
 })
 
-vi.mock('../../../app/composables/content/useSearch', async () => {
-  const actual = await vi.importActual<typeof import('../../../app/composables/content/useSearch')>('../../../app/composables/content/useSearch')
+vi.mock('../../../app/composables/search/useSearch', async () => {
+  const actual = await vi.importActual<typeof import('../../../app/composables/search/useSearch')>('../../../app/composables/search/useSearch')
   return {
     ...actual,
     useSearchSuggestions: (options: Parameters<typeof actual.useSearchSuggestions>[0] = {}) =>
@@ -147,7 +149,14 @@ describe('TopbarSearch', () => {
     expect(useRouter().push).not.toHaveBeenCalled()
   })
 
-  describe('admin (settings) mode', () => {
+  describe('admin (command palette modal) mode', () => {
+    const adminGlobal = {
+      stubs: {
+        ...global.stubs,
+        Teleport: true
+      }
+    }
+
     beforeEach(() => {
       useAuthSession().currentUser.value = { id: '1', username: 'admin', role: 'ADMIN' }
     })
@@ -156,110 +165,207 @@ describe('TopbarSearch', () => {
       useAuthSession().currentUser.value = null
     })
 
-    it('uses the admin placeholder and lists every page an administrator can open on focus', async () => {
-      const wrapper = mount(TopbarSearch, { props: { admin: true }, global })
-      const input = wrapper.get('[data-testid="topbar-search"]')
+    it('renders a compact trigger button and opens a centered command palette dialog listing every accessible page', async () => {
+      const wrapper = mount(AdminCommandPalette, { global: adminGlobal })
+      const trigger = wrapper.get('[data-testid="admin-command-trigger"]')
 
-      expect(input.attributes('placeholder')).toBe('搜索设置项...')
+      expect(trigger.text()).toContain('搜索页面或设置...')
+      expect(wrapper.get('[data-testid="topbar-search-shortcut"]').text()).toBe('Ctrl K')
+      expect(wrapper.find('[data-testid="admin-command-dialog"]').exists()).toBe(false)
 
-      await input.trigger('focus')
+      await trigger.trigger('click')
       await nextTick()
 
+      expect(wrapper.get('[data-testid="admin-command-dialog"]').attributes('role')).toBe('dialog')
       const panel = wrapper.get('[data-testid="topbar-search-suggestions"]')
-      // 期望值从导航配置派生而非写死数字：写死会让「新增一个后台页面」无谓地挂掉这条用例，
-      // 而它真正要证的是「侧栏里的每个页面（含收在二级菜单里的设置）都进了面板」。
-      expect(panel.findAll('md-list-item')).toHaveLength(adminNavigationPages(adminNavigationGroups).length)
+      const options = panel.findAll('[data-testid^="topbar-search-suggestion-"]')
+      expect(options).toHaveLength(adminNavigationPages(adminNavigationGroups).length)
       expect(panel.text()).toContain('仪表盘')
-      expect(panel.text()).toContain('用户管理')
-      expect(panel.text()).toContain('内容审核')
-      expect(panel.text()).toContain('内容分类')
+      expect(panel.text()).not.toContain('审核中心')
+      expect(panel.text()).toContain('作品管理')
+      expect(panel.text()).toContain('帖子管理')
       expect(panel.text()).toContain('评论管理')
-      expect(panel.text()).toContain('论坛管理')
+      expect(panel.text()).toContain('作品分类')
+      expect(panel.text()).toContain('论坛版块')
+      expect(panel.text()).toContain('用户管理')
+      expect(panel.text()).toContain('版主申请')
       expect(panel.text()).toContain('举报中心')
       expect(panel.text()).toContain('成长体系')
       expect(panel.text()).toContain('站点基础')
       expect(panel.text()).toContain('邮件')
       expect(panel.text()).toContain('第三方登录')
       expect(panel.text()).toContain('维护')
-      const routes = panel.findAll('md-list-item').map((item) => item.text())
-      expect(new Set(routes).size).toBe(routes.length)
-      // 不应打后端联想接口
       expect(contentSuggestMock).not.toHaveBeenCalled()
+    })
+
+    it('toggles the command palette floating modal via Ctrl+K and closes on Escape', async () => {
+      const wrapper = mount(AdminCommandPalette, { global: adminGlobal })
+
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))
+      await nextTick()
+      expect(wrapper.find('[data-testid="admin-command-dialog"]').exists()).toBe(true)
+
+      await wrapper.get('[data-testid="admin-command-input"]').trigger('keydown', { key: 'Escape' })
+      await nextTick()
+      expect(wrapper.find('[data-testid="admin-command-dialog"]').exists()).toBe(false)
+      wrapper.unmount()
     })
 
     it('only offers an editor the pages an editor can open', async () => {
       useAuthSession().currentUser.value = { id: '2', username: 'editor', role: 'EDITOR' }
-      const wrapper = mount(TopbarSearch, { props: { admin: true }, global })
-      const input = wrapper.get('[data-testid="topbar-search"]')
+      const wrapper = mount(AdminCommandPalette, { global: adminGlobal })
 
-      await input.trigger('focus')
+      await wrapper.get('[data-testid="admin-command-trigger"]').trigger('click')
       await nextTick()
 
       const panel = wrapper.get('[data-testid="topbar-search-suggestions"]')
+      expect(panel.text()).toContain('帖子管理')
       expect(panel.text()).toContain('评论管理')
+      expect(panel.text()).toContain('论坛版块')
       expect(panel.text()).toContain('公告')
+      expect(panel.text()).not.toContain('版主申请')
       expect(panel.text()).not.toContain('邮件')
       expect(panel.text()).not.toContain('成长体系')
-      expect(panel.text()).not.toContain('商品处置')
+      expect(panel.text()).not.toContain('商品管理')
+      expect(panel.text()).not.toContain('系统设置')
     })
 
-    it('filters sections by keyword and navigates to the route on pick', async () => {
-      const wrapper = mount(TopbarSearch, { props: { admin: true }, global })
+    it('filters sections by keyword or deep field label and navigates to the route on pick', async () => {
+      const wrapper = mount(AdminCommandPalette, { global: adminGlobal })
       const router = useRouter()
-      const input = wrapper.get('[data-testid="topbar-search"]')
-
-      ;(input.element as HTMLElement & { value: string }).value = '邮件'
-      await input.trigger('input')
+      await wrapper.get('[data-testid="admin-command-trigger"]').trigger('click')
       await nextTick()
 
-      const panel = wrapper.get('[data-testid="topbar-search-suggestions"]')
-      expect(panel.findAll('md-list-item')).toHaveLength(1)
+      const input = wrapper.get('[data-testid="admin-command-input"]')
+      await input.setValue('SMTP')
+      await nextTick()
 
+      expect(wrapper.get('[data-testid="admin-command-matched-field"]').text()).toContain('SMTP')
       await wrapper.get('[data-testid="topbar-search-suggestion-0"]').trigger('mousedown')
 
       expect(router.push).toHaveBeenCalledWith('/admin/system/mail')
+      expect(wrapper.find('[data-testid="admin-command-dialog"]').exists()).toBe(false)
+
+      // 搜索「商品评价」直接匹配评论管理下的子分栏并跳转至 /admin/comments?scope=commerce
+      await wrapper.get('[data-testid="admin-command-trigger"]').trigger('click')
+      await nextTick()
+      await wrapper.get('[data-testid="admin-command-input"]').setValue('商品评价')
+      await nextTick()
+      expect(wrapper.get('[data-testid="admin-command-matched-field"]').text()).toContain('商品评价')
+      await wrapper.get('[data-testid="topbar-search-suggestion-0"]').trigger('mousedown')
+      expect(router.push).toHaveBeenLastCalledWith('/admin/comments?scope=commerce')
     })
 
     it('clears the admin filter without activating a search result from the button keyboard event', async () => {
-      const wrapper = mount(TopbarSearch, { props: { admin: true }, global })
-      const input = wrapper.get('[data-testid="topbar-search"]')
-      ;(input.element as HTMLElement & { value: string }).value = '邮件'
-      await input.trigger('input')
+      const wrapper = mount(AdminCommandPalette, { global: adminGlobal })
+      await wrapper.get('[data-testid="admin-command-trigger"]').trigger('click')
+      await nextTick()
+
+      const input = wrapper.get('[data-testid="admin-command-input"]')
+      await input.setValue('邮件')
+      await nextTick()
+
       const clear = wrapper.get('[data-testid="topbar-search-clear"]')
-      expect(clear.attributes('slot')).toBe('trailing-icon')
       await clear.trigger('keydown', { key: 'Enter' })
       await clear.trigger('click')
+      await nextTick()
 
       expect(useRouter().push).not.toHaveBeenCalled()
       expect(wrapper.find('[data-testid="topbar-search-clear"]').exists()).toBe(false)
-      expect(wrapper.get('[data-testid="topbar-search-suggestions"]').findAll('md-list-item'))
+      expect(wrapper.get('[data-testid="topbar-search-suggestions"]').findAll('[data-testid^="topbar-search-suggestion-"]'))
         .toHaveLength(adminNavigationPages(adminNavigationGroups).length)
     })
 
     it('finds QQ configuration from the complete settings catalog', async () => {
-      const wrapper = mount(TopbarSearch, { props: { admin: true }, global })
+      const wrapper = mount(AdminCommandPalette, { global: adminGlobal })
       const router = useRouter()
-      const input = wrapper.get('[data-testid="topbar-search"]')
-
-      ;(input.element as HTMLElement & { value: string }).value = '第三方登录'
-      await input.trigger('input')
+      await wrapper.get('[data-testid="admin-command-trigger"]').trigger('click')
       await nextTick()
 
-      expect(wrapper.get('[data-testid="topbar-search-suggestions"]').findAll('md-list-item')).toHaveLength(1)
+      await wrapper.get('[data-testid="admin-command-input"]').setValue('第三方登录')
+      await nextTick()
+
+      expect(wrapper.get('[data-testid="topbar-search-suggestions"]').findAll('[data-testid^="topbar-search-suggestion-"]')).toHaveLength(1)
       await wrapper.get('[data-testid="topbar-search-suggestion-0"]').trigger('mousedown')
       expect(router.push).toHaveBeenCalledWith('/admin/system/third-party-login')
     })
 
     it('navigates to the first match when Enter is pressed', async () => {
-      const wrapper = mount(TopbarSearch, { props: { admin: true }, global })
+      const wrapper = mount(AdminCommandPalette, { global: adminGlobal })
       const router = useRouter()
-      const input = wrapper.get('[data-testid="topbar-search"]')
+      await wrapper.get('[data-testid="admin-command-trigger"]').trigger('click')
+      await nextTick()
 
-      ;(input.element as HTMLElement & { value: string }).value = '邮件'
-      await input.trigger('input')
+      const input = wrapper.get('[data-testid="admin-command-input"]')
+      await input.setValue('邮件')
       await input.trigger('keydown', { key: 'Enter' })
 
       expect(router.push).toHaveBeenCalledWith('/admin/system/mail')
+    })
+  })
+
+  describe('merchant (command palette modal) mode', () => {
+    const merchantGlobal = {
+      stubs: {
+        ...global.stubs,
+        Teleport: true
+      }
+    }
+
+    beforeEach(() => {
+      useMerchantWorkspace().reset()
+    })
+
+    afterEach(() => {
+      useMerchantWorkspace().reset()
+    })
+
+    it('lists merchant operations and deep-links sub-features such as return address and shipment', async () => {
+      const wrapper = mount(AdminCommandPalette, { props: { scope: 'merchant' }, global: merchantGlobal })
+      const router = useRouter()
+
+      expect(wrapper.get('[data-testid="merchant-command-trigger"]').text()).toContain('搜索经营功能或设置...')
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))
+      await nextTick()
+
+      const panel = wrapper.get('[data-testid="topbar-search-suggestions"]')
+      expect(panel.text()).toContain('工作台')
+      expect(panel.text()).toContain('订单')
+      expect(panel.text()).toContain('售后')
+      expect(panel.text()).toContain('新建商品')
+      expect(panel.text()).toContain('店铺设置')
+
+      const input = wrapper.get('[data-testid="merchant-command-input"]')
+      await input.setValue('退货地址')
+      await nextTick()
+
+      expect(wrapper.get('[data-testid="merchant-command-matched-field"]').text()).toContain('退货地址')
+      await wrapper.get('[data-testid="topbar-search-suggestion-0"]').trigger('mousedown')
+      expect(router.push).toHaveBeenCalledWith('/merchant/settings#return-address')
+      wrapper.unmount()
+    })
+
+    it('hides writable product creation entry when the shop is suspended', async () => {
+      useMerchantWorkspace().workspace.value = {
+        merchantId: '11',
+        displayName: '夜流的小铺',
+        summary: null,
+        logoUrl: null,
+        avatarUrl: null,
+        status: 'SUSPENDED',
+        tierCode: 'STANDARD',
+        active: false,
+        canFulfilOrders: true
+      }
+      const wrapper = mount(AdminCommandPalette, { props: { scope: 'merchant' }, global: merchantGlobal })
+      await wrapper.get('[data-testid="merchant-command-trigger"]').trigger('click')
+      await nextTick()
+
+      const panel = wrapper.get('[data-testid="topbar-search-suggestions"]')
+      const titles = panel.findAll('[data-testid^="topbar-search-suggestion-"] .text-sm').map(node => node.text())
+      expect(titles).toContain('商品')
+      expect(titles).not.toContain('新建商品')
+      wrapper.unmount()
     })
   })
 

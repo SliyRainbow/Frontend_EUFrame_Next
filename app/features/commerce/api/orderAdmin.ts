@@ -17,11 +17,9 @@ import type { Order, OrderStatus } from '../model/order'
 import type { AdminOrderDetail, CashPayment } from '../model/orderAdmin'
 
 /**
- * 管理后台的订单总览：全站订单、单张订单的状态变迁、现金支付、售后与退款，
- * 以及收到了钱却没能入账、等着退回的款项。只读——处置（裁定、退款）随售后与退款核对一起做。
+ * 管理端全站订单、状态流转事件、现金支付及关联售后/退款只读查询客户端。
  *
- * <p>订单里有买家的收货信息，只给管理员。订单与事件的映射复用 order-mapping.ts，售后与退款复用
- * after-sale-mapping.ts：买家、店主、平台看到的是同一份视图，归一规则只写一处。</p>
+ * 订单与售后响应分别复用 `orderMapping.ts` 与 `afterSaleMapping.ts` 归一化。
  */
 export interface AdminOrderRequestOptions {
   apiBase?: string

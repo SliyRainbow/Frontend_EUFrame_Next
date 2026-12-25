@@ -8,7 +8,7 @@
  */
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
-import { fetchSearchResult, type SearchUser } from '../../../features/search/api/search'
+import { fetchSearchResult, type SearchUser } from '../../../features/discovery/api/search'
 import { useFloatingPanel } from '../../../composables/ui/useFloatingPanel'
 
 const props = withDefaults(defineProps<{

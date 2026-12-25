@@ -4,6 +4,7 @@
  * 钉住：切回去过的标签回到原处；没去过的标签不把已吸顶的标签栏滚回去（最多回到吸顶的位置），还没吸顶就不动；
  * 内容还在排版、不够高时接下来几帧里补上；换了人全部忘掉。
  */
+import { effectScope } from 'vue'
 import { resetNuxtImportMocks } from '#imports'
 import { useTabScrollMemory } from '../../app/composables/ui/useTabScrollMemory'
 
@@ -91,5 +92,22 @@ describe('useTabScrollMemory', () => {
     memory.restore('a')
 
     expect(element.scrollTop).toBe(STUCK)
+  })
+
+  it('cancels pending animation frames when the owning effect scope is disposed', () => {
+    const cancelSpy = vi.spyOn(globalThis, 'cancelAnimationFrame').mockImplementation(() => undefined)
+    vi.spyOn(globalThis, 'requestAnimationFrame').mockReturnValue(42)
+    const { element, box } = scrollBox(10_000)
+    const scope = effectScope()
+    const memory = scope.run(() => memoryFor(element))!
+
+    element.scrollTop = 1800
+    memory.remember('a')
+    box.max = 500
+    memory.restore('a')
+
+    scope.stop()
+    expect(cancelSpy).toHaveBeenCalledWith(42)
+    vi.restoreAllMocks()
   })
 })

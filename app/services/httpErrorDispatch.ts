@@ -22,9 +22,8 @@ export interface ErrorDispatchDeps {
 /**
  * 会话结束（刷新令牌被拒）：清掉本地登录态，提示一次「登录已过期」。
  *
- * 由刷新协调器在发现时调用（plugins/auth-refresh.client.ts 的 onSessionInvalid），不放在各个请求的错误里：
- * 等这次刷新的请求可能有好几个；而且轮到它们的错误时本地登录态已经清掉，再凭「现在是不是游客」判断，
- * 就会把过期说成「请先登录」。
+ * 由会话刷新协调器在刷新令牌失效时统一触发（参见 `plugins/authRefresh.client.ts` 的 `onSessionInvalid`），
+ * 避免多个并发等待刷新的请求重复弹出提示或在本地状态清空后误报为未登录访客。
  */
 export function announceSessionEnded(deps: Pick<ErrorDispatchDeps, 'feedback' | 'logout' | 't'>): void {
   deps.logout()

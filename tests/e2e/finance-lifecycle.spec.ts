@@ -1,4 +1,4 @@
-import { readActionData } from '../fixtures/live-action'
+import { gotoHydrated, readActionData, readResponseText, reloadHydrated } from '../fixtures/live-action'
 import { expect, test, type Page } from '@playwright/test'
 import { loginLiveFixture } from '../fixtures/live-login'
 
@@ -15,7 +15,7 @@ async function action(page: Page, method: string, path: string, click: () => Pro
       && new URL(response.url()).pathname === path, { timeout: 15_000 }),
     click()
   ])
-  expect(response.ok(), await response.text()).toBe(true)
+  expect(response.ok(), await readResponseText(response)).toBe(true)
   return readActionData(response)
 }
 
@@ -33,7 +33,7 @@ test('settled funds support withdrawal cancellation, rejection and a synthetic m
     }
     await loginLiveFixture(seller, `acceptance_seller_${device}`)
     await loginLiveFixture(admin, `acceptance_admin_${device}`)
-    await seller.goto('/merchant/finance')
+    await gotoHydrated(seller, '/merchant/finance')
     await expect(seller.getByTestId('merchant-finance-available')).toContainText('9.50')
     const summary = (await (await seller.request.get('/api/v1/commerce/merchant/settlements/summary')).json()).data
     expect(Number(summary.settledCommissionAmount)).toBe(0.5)
@@ -45,6 +45,7 @@ test('settled funds support withdrawal cancellation, rejection and a synthetic m
     await seller.getByTestId('merchant-finance-account-edit').click()
     await field(seller, 'merchant-payout-account-holder', '合成测试收款人')
     await field(seller, 'merchant-payout-account-no', `acceptance-${device}@example.test`)
+    await field(seller, 'merchant-payout-account-password', 'FixturePassword1234')
     const account = await action(seller, 'PUT', '/api/v1/commerce/merchant/payout',
       () => seller.getByTestId('merchant-payout-account-save').click())
     expect(account.accountMask).not.toContain(`acceptance-${device}`)
@@ -65,17 +66,17 @@ test('settled funds support withdrawal cancellation, rejection and a synthetic m
     await expect(seller.getByTestId('merchant-finance-available')).toContainText('9.50')
 
     const rejected = await withdraw('3.00')
-    await admin.goto('/admin/commerce/withdrawals')
+    await gotoHydrated(admin, '/admin/commerce/withdrawals')
     await admin.getByTestId(`admin-withdrawals-reject-${rejected}`).click()
     await field(admin, 'admin-withdrawals-reject-reason', '验收驳回释放可提现余额。')
     await action(admin, 'POST', `/api/v1/admin/commerce/withdrawals/${rejected}/reject`,
       () => admin.getByTestId('admin-withdrawals-reject-confirm').click())
-    await seller.reload()
+    await reloadHydrated(seller)
     await expect(seller.getByTestId('merchant-finance-available')).toContainText('9.50')
     await expect(seller.getByTestId(`merchant-withdrawal-rejected-${rejected}`)).toContainText('验收驳回')
 
     const paid = await withdraw('4.00')
-    await admin.reload()
+    await reloadHydrated(admin)
     await admin.getByTestId(`admin-withdrawals-start-${paid}`).click()
     const payout = await action(admin, 'POST', `/api/v1/admin/commerce/withdrawals/${paid}/payout`,
       () => admin.getByTestId('admin-withdrawal-payout-claim').click())
@@ -88,7 +89,7 @@ test('settled funds support withdrawal cancellation, rejection and a synthetic m
     await field(admin, 'admin-withdrawal-payout-reference', `TEST-NO-TRANSFER-${device}`)
     await action(admin, 'POST', `/api/v1/admin/commerce/withdrawals/${paid}/paid`,
       () => admin.getByTestId('admin-withdrawal-payout-submit').click())
-    await seller.reload()
+    await reloadHydrated(seller)
     await expect(seller.getByTestId('merchant-finance-available')).toContainText('5.50')
     await expect(seller.getByTestId(`merchant-withdrawal-reference-${paid}`)).toContainText(`TEST-NO-TRANSFER-${device}`)
     const finalFunds = (await (await seller.request.get('/api/v1/commerce/merchant/settlements/summary')).json()).data

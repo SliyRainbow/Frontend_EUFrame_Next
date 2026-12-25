@@ -1,3 +1,8 @@
+/**
+ * 开发者 OAuth 2.0 接入应用管理状态编排。
+ *
+ * 错误文案由对应面板就地渲染，所有捕获的 {@link ApiError} 均标记为 `silent` 以抑制重复全局弹窗。
+ */
 import { onMounted, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import {
@@ -8,7 +13,8 @@ import {
   updateApplication,
   type ApplicationCredential,
   type DeveloperApplication
-} from '../../features/developer/api/applications'
+} from '../../features/user/api/developerApplications'
+import { ApiError } from '../../services/http'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useRequestScope } from '../ui/useRequestScope'
 import { resolveErrorMessage } from '../../utils/errorMessage'
@@ -40,6 +46,7 @@ export function useDeveloperApplications() {
       const result = await listApplications({ apiBase, signal: request.signal })
       if (request.current()) applications.value = result
     } catch (error) {
+      if (error instanceof ApiError) error.silent = true
       if (request.current()) loadError.value = resolveErrorMessage(error, t, 'developer.loadFailed')
     } finally {
       if (request.current()) loading.value = false
@@ -78,6 +85,7 @@ export function useDeveloperApplications() {
       await load()
       return request.current()
     } catch (error) {
+      if (error instanceof ApiError) error.silent = true
       if (request.current()) saveError.value = resolveErrorMessage(error, t, 'developer.saveFailed')
       return false
     } finally {

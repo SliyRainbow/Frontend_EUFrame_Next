@@ -134,6 +134,7 @@ describe('MerchantAfterSalesPage', () => {
     await flushPromises()
 
     expect(listCalls()).toEqual([{ status: 'RETURN_SHIPPED', page: 1, size: 20 }])
+    expect(wrapper.get('[data-testid="merchant-after-sales-empty"]').classes()).toContain('ui-empty-state--plain')
     expect(wrapper.get('[data-testid="empty-state-message"]').text()).toBe('没有等你确认收货的退货。')
   })
 

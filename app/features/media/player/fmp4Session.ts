@@ -12,6 +12,7 @@ import {
   parseMfraFragments,
   parseUnindexedFmp4Header
 } from './fmp4Parser'
+import { readBoundedResponse, ResponseBodyTooLargeError } from '../../../utils/responseBody'
 
 export interface Fmp4StreamSession {
   objectUrl: string
@@ -24,6 +25,9 @@ export interface PreparedFmp4Stream {
   destroy: () => void
 }
 
+/** 预嗅探阶段的最大等待时长：超时后直接回退至浏览器原生 `<video>`，避免网络拥塞拖住播放器 UI 骨架屏。 */
+export const DEFAULT_FMP4_PROBE_TIMEOUT_MS = 3_000
+
 const PROBE_BYTES = 32 * 1024
 const TAIL_PROBE_BYTES = 64 * 1024
 const PAUSED_AHEAD_SECONDS = 4
@@ -33,14 +37,30 @@ const MAX_BATCH_BYTES = 4 * 1024 * 1024
 const BACK_BUFFER_EVICT_THRESHOLD_SEC = 60
 const BACK_BUFFER_KEEP_SEC = 30
 
-function parseContentRangeTotal(contentRange: string | null): number | null {
-  if (!contentRange) return null
-  const slash = contentRange.lastIndexOf('/')
-  if (slash === -1) return null
-  const total = Number(contentRange.slice(slash + 1).trim())
-  return Number.isFinite(total) && total > 0 ? total : null
+interface ParsedContentRange {
+  start: number
+  end: number
+  total: number
 }
 
+function parseContentRange(contentRange: string | null): ParsedContentRange | null {
+  if (!contentRange) return null
+  const match = /^bytes\s+(\d+)-(\d+)\/(\d+)$/i.exec(contentRange.trim())
+  if (!match) return null
+  const start = Number(match[1])
+  const end = Number(match[2])
+  const total = Number(match[3])
+  if (!Number.isFinite(start) || !Number.isFinite(end) || !Number.isFinite(total) || total <= 0 || end < start) {
+    return null
+  }
+  return { start, end, total }
+}
+
+/**
+ * 按精确字节区间拉取媒体分片，并在响应头与流读取两个阶段施加严格上限保护：
+ * - 若上游忽略 `Range` 返回 `200 OK`（例如超过 CDN 单文件缓存上限的 GB 级视频），立即取消响应流并返回，绝不将完整文件读入内存；
+ * - 若 `Content-Range` 缺失、起始偏移不匹配或流体积超出请求区间，立即中断底层读取流。
+ */
 async function fetchByteRange(
   url: string,
   start: number,
@@ -48,14 +68,53 @@ async function fetchByteRange(
   credentials: RequestCredentials,
   signal: AbortSignal
 ): Promise<{ status: number; totalSize: number | null; bytes: Uint8Array }> {
+  const maxBytes = end - start + 1
   const response = await fetch(url, {
     headers: { Range: `bytes=${start}-${end}` },
     credentials,
     signal
   })
-  const totalSize = parseContentRangeTotal(response.headers.get('content-range'))
-  const buffer = await response.arrayBuffer()
-  return { status: response.status, totalSize, bytes: new Uint8Array(buffer) }
+  if (response.status !== 206) {
+    await response.body?.cancel().catch(() => undefined)
+    return { status: response.status, totalSize: null, bytes: new Uint8Array(0) }
+  }
+  const range = parseContentRange(response.headers.get('content-range'))
+  if (!range || range.start !== start || range.end - range.start + 1 > maxBytes) {
+    await response.body?.cancel().catch(() => undefined)
+    return { status: 416, totalSize: range?.total ?? null, bytes: new Uint8Array(0) }
+  }
+  try {
+    const bytes = await readBoundedResponse(response, maxBytes, signal)
+    return { status: 206, totalSize: range.total, bytes }
+  } catch (error) {
+    if (error instanceof ResponseBodyTooLargeError) {
+      return { status: 413, totalSize: range.total, bytes: new Uint8Array(0) }
+    }
+    throw error
+  }
+}
+
+function createProbeScope(parentSignal: AbortSignal, timeoutMs: number): {
+  signal: AbortSignal
+  cleanup: () => void
+} {
+  const controller = new AbortController()
+  const forwardAbort = () => controller.abort(parentSignal.reason)
+  if (parentSignal.aborted) {
+    forwardAbort()
+  } else {
+    parentSignal.addEventListener('abort', forwardAbort, { once: true })
+  }
+  const timer = timeoutMs > 0
+    ? setTimeout(() => controller.abort(new DOMException('fMP4 header probe timed out', 'TimeoutError')), timeoutMs)
+    : null
+  return {
+    signal: controller.signal,
+    cleanup: () => {
+      if (timer !== null) clearTimeout(timer)
+      parentSignal.removeEventListener('abort', forwardAbort)
+    }
+  }
 }
 
 function bufferedAheadEnd(buffered: TimeRanges, timeSec: number): number | null {
@@ -72,55 +131,62 @@ function bufferedAheadEnd(buffered: TimeRanges, timeSec: number): number | null 
 /**
  * 预嗅探目标地址是否为无头部索引分片 MP4（如 OBS 默认录制）：若是则读取末尾 `mfra` 索引并准备
  * `MediaSource` 对象地址，待播放器 `<video>` 元素就绪后通过 `attach(video)` 启动按需分片流。
- * 普通 MP4、WebM 或带 `sidx` 的媒体直接返回 `null`。
+ * 普通 MP4、WebM、带 `sidx` 的媒体或不支持 `206` 分片读取的上游直接返回 `null`。
  */
 export async function prepareFmp4Stream(options: {
   url: string
   credentials: RequestCredentials
   signal: AbortSignal
+  probeTimeoutMs?: number
 }): Promise<PreparedFmp4Stream | null> {
-  const { url, credentials, signal } = options
+  const { url, credentials, signal, probeTimeoutMs = DEFAULT_FMP4_PROBE_TIMEOUT_MS } = options
   if (typeof window === 'undefined' || typeof MediaSource === 'undefined') return null
   if (!/^https?:\/\//i.test(url)) return null
 
+  const probeScope = createProbeScope(signal, probeTimeoutMs)
   let headProbe: { status: number; totalSize: number | null; bytes: Uint8Array }
-  try {
-    headProbe = await fetchByteRange(url, 0, PROBE_BYTES - 1, credentials, signal)
-  } catch {
-    return null
-  }
-  if (signal.aborted) return null
-  if (headProbe.status !== 206 || !headProbe.totalSize || headProbe.totalSize <= TAIL_PROBE_BYTES) {
-    return null
-  }
-
-  const header = parseUnindexedFmp4Header(headProbe.bytes)
-  if (!header || !MediaSource.isTypeSupported(header.mimeCodec)) {
-    return null
-  }
-
-  const totalSize = headProbe.totalSize
+  let header: ReturnType<typeof parseUnindexedFmp4Header>
   let mfraBytes: Uint8Array
   let mfraFileOffset: number
   try {
-    const tailLen = Math.min(TAIL_PROBE_BYTES, totalSize)
-    const tailStart = totalSize - tailLen
-    const tailRes = await fetchByteRange(url, tailStart, totalSize - 1, credentials, signal)
-    if (tailRes.status !== 206) return null
-    const mfraSize = extractMfraSizeFromTail(tailRes.bytes)
-    if (!mfraSize || mfraSize >= totalSize - header.initEnd) return null
-    mfraFileOffset = totalSize - mfraSize
-    if (mfraSize <= tailRes.bytes.byteLength) {
-      mfraBytes = tailRes.bytes.subarray(tailRes.bytes.byteLength - mfraSize)
-    } else {
-      const fullMfra = await fetchByteRange(url, mfraFileOffset, totalSize - 1, credentials, signal)
-      if (fullMfra.status !== 206) return null
-      mfraBytes = fullMfra.bytes
+    try {
+      headProbe = await fetchByteRange(url, 0, PROBE_BYTES - 1, credentials, probeScope.signal)
+    } catch {
+      return null
     }
-  } catch {
-    return null
+    if (signal.aborted || probeScope.signal.aborted) return null
+    if (headProbe.status !== 206 || !headProbe.totalSize || headProbe.totalSize <= TAIL_PROBE_BYTES) {
+      return null
+    }
+
+    header = parseUnindexedFmp4Header(headProbe.bytes)
+    if (!header || !MediaSource.isTypeSupported(header.mimeCodec)) {
+      return null
+    }
+
+    const totalSize = headProbe.totalSize
+    try {
+      const tailLen = Math.min(TAIL_PROBE_BYTES, totalSize)
+      const tailStart = totalSize - tailLen
+      const tailRes = await fetchByteRange(url, tailStart, totalSize - 1, credentials, probeScope.signal)
+      if (tailRes.status !== 206) return null
+      const mfraSize = extractMfraSizeFromTail(tailRes.bytes)
+      if (!mfraSize || mfraSize >= totalSize - header.initEnd) return null
+      mfraFileOffset = totalSize - mfraSize
+      if (mfraSize <= tailRes.bytes.byteLength) {
+        mfraBytes = tailRes.bytes.subarray(tailRes.bytes.byteLength - mfraSize)
+      } else {
+        const fullMfra = await fetchByteRange(url, mfraFileOffset, totalSize - 1, credentials, probeScope.signal)
+        if (fullMfra.status !== 206) return null
+        mfraBytes = fullMfra.bytes
+      }
+    } catch {
+      return null
+    }
+    if (signal.aborted || probeScope.signal.aborted) return null
+  } finally {
+    probeScope.cleanup()
   }
-  if (signal.aborted) return null
 
   const indexResult = parseMfraFragments(mfraBytes, mfraFileOffset, header)
   if (!indexResult) return null
@@ -135,6 +201,7 @@ export async function prepareFmp4Stream(options: {
   let activeCleanup: (() => void) | null = null
 
   const destroyPrepared = () => {
+    signal.removeEventListener('abort', destroyPrepared)
     if (activeCleanup) {
       activeCleanup()
       activeCleanup = null
@@ -339,8 +406,12 @@ export async function prepareFmp4Stream(options: {
     const destroy = () => {
       if (disposed) return
       disposed = true
+      signal.removeEventListener('abort', destroyPrepared)
       fetchAbort?.abort()
       fetchAbort = null
+      if (sourceBuffer && mediaSource.readyState === 'open') {
+        try { sourceBuffer.abort() } catch { /* noop */ }
+      }
       mediaSource.removeEventListener('sourceopen', onSourceOpen)
       video.removeEventListener('timeupdate', onProgressTick)
       video.removeEventListener('play', onProgressTick)
@@ -368,6 +439,7 @@ export async function createFmp4StreamSession(options: {
   url: string
   credentials: RequestCredentials
   signal: AbortSignal
+  probeTimeoutMs?: number
   onError?: () => void
 }): Promise<Fmp4StreamSession | null> {
   const prepared = await prepareFmp4Stream(options)

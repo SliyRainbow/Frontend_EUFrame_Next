@@ -4,9 +4,9 @@
  * <p>平台运营的虚拟物品，用站内钱包（积分或余额）购买，与商户商城分开。余额不够先去钱包充值——
  * 充值走的是商城那条在线支付，所以两边是同一个钱包、同一条收款通道。</p>
  *
- * <p>标价、付款方式与钱够不够的判断与内容通行证共用，见 features/system-shop。</p>
+ * <p>标价、付款方式与钱够不够的判断与内容通行证共用，见 features/wallet-pay。</p>
  */
-import type { WalletPaymentMethod, WalletPriced } from '../../system-shop/model/walletPrice'
+import type { WalletPaymentMethod, WalletPriced } from '../../wallet-pay/model/walletPrice'
 
 /** 装扮种类：每种各占一个穿戴槽位，每人每种至多穿一件。 */
 export type DecorationKind = 'AVATAR_FRAME' | 'USER_TITLE'

@@ -1,14 +1,11 @@
 <script setup lang="ts">
 /**
- * 收款账户（对话框）：平台打款打到哪。整份替换——收款方式、户名、账号，银行卡还要开户行。
+ * 商户收款账户配置对话框组件。
  *
- * <p>后端只回打码后的样子（户名露第一个字、账号露后四位），所以修改时户名与账号不预填：
- * 拿打码的值去保存会把「张*」存成户名。收款方式与开户行不敏感，照原样预填。
- * 每次打开都从当前账户重新开始——完整账号不在表单里留到下一次。</p>
+ * <p>由于后端仅返回脱敏收款视图，编辑已有账户时仅预填收款方式与开户行，户名、完整账号及重认证密码均需重新输入，
+ * 避免误将脱敏掩码提交落库，并在提交成功或会话失效时立即清空敏感输入状态。</p>
  *
- * <p>长度上限与后端一致（模型常量）；银行卡必须有开户行，支付宝不送开户行（接口层置 null）。
- * 账号格式（去掉空白后至少 4 位）由后端判，说法由全局错误钩子提示，表单内容留着好改。
- * 修改不影响已经申请的提现：它们存的是申请那一刻的账户。</p>
+ * <p>各字段长度上限对齐领域模型常量；保存收款账户属于资金流向变更敏感操作，必须附带当前账号登录密码完成重认证。</p>
  */
 import { computed, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
@@ -22,6 +19,7 @@ import {
   PAYOUT_ACCOUNT_NO_MAX_LENGTH,
   PAYOUT_BANK_NAME_MAX_LENGTH,
   PAYOUT_HOLDER_NAME_MAX_LENGTH,
+  PAYOUT_PASSWORD_MAX_LENGTH,
   type PayoutAccount,
   type PayoutMethod
 } from '../../features/commerce/model/settlement'
@@ -50,39 +48,47 @@ const method = ref<PayoutMethod>('ALIPAY')
 const holderName = ref('')
 const accountNo = ref('')
 const bankName = ref('')
+const currentPassword = ref('')
 const saving = ref(false)
 const { sessionKey } = useAuthSession()
 const requests = useRequestScope(() => JSON.stringify([sessionKey.value, props.open]))
 watch(sessionKey, () => {
-  holderName.value = accountNo.value = bankName.value = ''
+  holderName.value = accountNo.value = bankName.value = currentPassword.value = ''
   saving.value = false
   emit('close')
 }, { flush: 'sync' })
 
-/** 打开时从当前账户重新开始：方式与开户行预填，户名与账号留空（只有打码后的值）。 */
+/** 弹窗打开时按当前脱敏账户重置表单：预填方式与开户行，敏感户名、账号与密码保持为空。 */
 watch(() => props.open, (open) => {
   saving.value = false
-  holderName.value = accountNo.value = ''
+  holderName.value = accountNo.value = currentPassword.value = ''
   if (!open) return
   method.value = props.account?.method ?? 'ALIPAY'
   holderName.value = ''
   accountNo.value = ''
   bankName.value = props.account?.bankName ?? ''
+  currentPassword.value = ''
 }, { immediate: true, flush: 'sync' })
 
 const isBankCard = computed(() => method.value === 'BANK_CARD')
 
-/** 去掉首尾空白后非空、不超过上限：与后端 PayoutAccount 同一口径。 */
+/** 校验去除首尾空白后非空且长度不超过领域上限。 */
 function filled(value: string, max: number): boolean {
   const trimmed = value.trim()
   return trimmed.length > 0 && trimmed.length <= max
+}
+
+/** 校验登录密码非空白且原始长度不超过上限，保留密码原文不作截断。 */
+function passwordReady(value: string): boolean {
+  return value.trim().length > 0 && value.length <= PAYOUT_PASSWORD_MAX_LENGTH
 }
 
 const bankMissing = computed(() => isBankCard.value && !bankName.value.trim())
 
 const ready = computed(() => filled(holderName.value, PAYOUT_HOLDER_NAME_MAX_LENGTH)
   && filled(accountNo.value, PAYOUT_ACCOUNT_NO_MAX_LENGTH)
-  && (!isBankCard.value || filled(bankName.value, PAYOUT_BANK_NAME_MAX_LENGTH)))
+  && (!isBankCard.value || filled(bankName.value, PAYOUT_BANK_NAME_MAX_LENGTH))
+  && passwordReady(currentPassword.value))
 
 function methodKey(value: PayoutMethod): string {
   return value.toLowerCase()
@@ -98,16 +104,18 @@ async function submit() {
       method: method.value,
       holderName: holderName.value.trim(),
       accountNo: accountNo.value.trim(),
-      bankName: isBankCard.value ? bankName.value.trim() : null
+      bankName: isBankCard.value ? bankName.value.trim() : null,
+      currentPassword: currentPassword.value
     }, { apiBase, signal: request.signal })
     if (!request.current()) return
-    // 完整账号不再留在表单里：保存之后这里只认打码后的样子
     holderName.value = ''
     accountNo.value = ''
+    currentPassword.value = ''
     feedback.success(t(`${FORM}.saved`))
     emit('saved', saved)
   } catch (error) {
-    // 后端的说法（账号格式不对之类）由全局错误钩子提示；表单内容留着好改
+    // 校验或密码错误由全局请求错误拦截器统一提示，保留已填账号信息并清空密码框以便重试
+    if (request.current()) currentPassword.value = ''
     if (!request.current() && error instanceof ApiError) error.silent = true
   } finally {
     if (request.current()) saving.value = false
@@ -200,11 +208,29 @@ async function submit() {
             :placeholder="t(`${FORM}.bankName`)"
             :maxlength="PAYOUT_BANK_NAME_MAX_LENGTH"
             class="ui-dialog-field__input"
+            :aria-label="t(`${FORM}.bankName`)"
           >
         </label>
         <p v-if="bankMissing" data-testid="merchant-payout-account-bank-required" class="ui-dialog-field__hint m-0">
           {{ t(`${FORM}.bankRequired`) }}
         </p>
+      </div>
+
+      <div class="ui-dialog-field-group">
+        <span class="ui-dialog-field-label">{{ t(`${FORM}.currentPassword`) }}</span>
+        <label class="ui-dialog-field">
+          <input
+            v-model="currentPassword"
+            type="password"
+            required
+            autocomplete="current-password"
+            data-testid="merchant-payout-account-password"
+            :aria-label="t(`${FORM}.currentPassword`)"
+            :placeholder="t(`${FORM}.currentPasswordPlaceholder`)"
+            :maxlength="PAYOUT_PASSWORD_MAX_LENGTH"
+            class="ui-dialog-field__input"
+          >
+        </label>
       </div>
 
       <div class="space-y-1 rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-surface-container)] px-4 py-3 text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]">

@@ -4,6 +4,7 @@
 export default {
   forum: {
     title: 'Community',
+    breadcrumbLabel: 'Community breadcrumb',
     description: 'Chat, discuss and share feedback with fellow bronies',
     allBoards: 'All',
     compose: 'New topic',
@@ -12,7 +13,7 @@ export default {
       minLevelRequired: 'Reach Lv.{level} to publish new topics.'
     },
     subject: {
-      title: 'Subject', popular: 'Popular subjects', discover: 'Discover subjects', search: 'Search subjects', choose: 'Choose a subject',
+      title: 'Subject', popular: 'Popular subjects', discover: 'Discover subjects', search: 'Search subjects', choose: 'Choose a subject', pinned: 'Featured',
       change: 'Change subject: {name}', browse: 'Browse subject: {name}', searchOrCreate: 'Search existing subjects or enter a new name',
       creationHint: 'Choose one subject per post. New subjects become discoverable when the post is published.', useName: 'Use this subject', clear: 'Remove subject',
       clearFilter: 'All subjects', posts: '{count} posts', totalPosts: '{count} visible posts in this subject',
@@ -87,7 +88,7 @@ export default {
       generalChat: 'General chat',
       water: 'Off-topic',
       canonTalk: 'Canon talk',
-      ponyTips: 'Pony tips',
+      ponyTips: 'Tips & guides',
       experience: 'Experiences',
       bugReport: 'Bug reports',
       featureRequest: 'Feature requests',
@@ -123,9 +124,8 @@ export default {
       unfeature: 'Unfeature',
       lock: 'Lock',
       unlock: 'Unlock',
-      hide: 'Hide',
+      takeDown: 'Take down',
       restore: 'Restore',
-      hiddenNotice: 'This topic is hidden — only moderators and admins can see it.',
       delete: 'Delete',
       edit: 'Edit topic',
       move: 'Move to board',
@@ -135,7 +135,7 @@ export default {
       reasonPlaceholder: 'Reason (optional, recorded in the moderation log)',
       confirm: {
         reject: 'Reject this topic?',
-        hide: 'Hide this topic? It will no longer be visible to members.',
+        takeDown: 'Take down and return this topic? Enter a reason; the author will be notified to revise it.',
         delete: 'Delete this topic?',
         move: 'Which board should this topic move to?'
       },
@@ -155,8 +155,7 @@ export default {
         DRAFT: 'Draft',
         PUBLISHED: 'Published',
         PENDING: 'Pending review',
-        REJECTED: 'Rejected',
-        HIDDEN: 'Hidden'
+        REJECTED: 'Rejected'
       },
       edit: 'Edit',
       view: 'View',

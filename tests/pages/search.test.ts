@@ -3,7 +3,7 @@ import { nextTick } from 'vue'
 import { resetNuxtImportMocks, setMockRoute, useRouter } from '#imports'
 import SearchPage from '../../app/pages/search.vue'
 import GameCard from '../../app/components/content/cards/GameCard.vue'
-import type { SearchPage as SearchPageDTO, SearchResultRequest, SearchUser, SearchTopicItem } from '../../app/features/search/api/search'
+import type { SearchPage as SearchPageDTO, SearchResultRequest, SearchUser, SearchTopicItem } from '../../app/features/discovery/api/search'
 import type { ContentSummary } from '../../app/features/content/model/summary'
 
 const searchState = vi.hoisted(() => ({
@@ -17,8 +17,8 @@ const searchState = vi.hoisted(() => ({
   reset: vi.fn()
 }))
 
-vi.mock('../../app/composables/content/useSearch', async () => {
-  const actual = await vi.importActual<typeof import('../../app/composables/content/useSearch')>('../../app/composables/content/useSearch')
+vi.mock('../../app/composables/search/useSearch', async () => {
+  const actual = await vi.importActual<typeof import('../../app/composables/search/useSearch')>('../../app/composables/search/useSearch')
   return {
     ...actual,
     useSearchResults: () => ({

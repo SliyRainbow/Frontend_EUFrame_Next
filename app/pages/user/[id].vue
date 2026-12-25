@@ -31,6 +31,7 @@ import { useAuthDialog } from '../../composables/auth/useAuthDialog'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useFollow } from '../../composables/user/useFollow'
+import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { useReportDialog } from '../../composables/moderation/useReportDialog'
 import { usePublicProfile } from '../../composables/user/usePublicProfile'
 import { useUserContent, type FavoriteKind, type UserContentTabKey } from '../../composables/user/useUserContent'
@@ -52,6 +53,7 @@ const route = useRoute()
 const router = useRouter()
 const { currentUser, isAuthenticated, sessionKey } = useAuthSession()
 const { openAuthDialog } = useAuthDialog()
+const siteSettings = useSiteSettings()
 const feedback = useFeedback()
 
 const userId = computed(() => Array.isArray(route.params.id) ? route.params.id[0] : route.params.id)
@@ -86,7 +88,7 @@ interface TabDef {
   labelKey: string
   icon: string
 }
-const tabs: TabDef[] = [
+const allTabs: TabDef[] = [
   { key: 'works',     labelKey: 'userHome.tabs.works',     icon: 'i-lucide-layout-grid' },
   { key: 'posts',     labelKey: 'userHome.tabs.posts',     icon: 'i-lucide-message-square-text' },
   { key: 'favorites', labelKey: 'userHome.tabs.favorites', icon: 'i-lucide-bookmark' },
@@ -94,6 +96,9 @@ const tabs: TabDef[] = [
   { key: 'following', labelKey: 'userHome.stats.following', icon: 'i-lucide-users' },
   { key: 'followers', labelKey: 'userHome.tabs.followers', icon: 'i-lucide-users' }
 ]
+const tabs = computed(() =>
+  allTabs.filter(tab => tab.key !== 'posts' || siteSettings.isModuleEnabled('community'))
+)
 /**
  * 当前 tab 由 URL 的 ?tab= 决定，而不是组件内部 ref。
  *
@@ -101,7 +106,7 @@ const tabs: TabDef[] = [
  * 顺带让 tab 可被分享、可被前进/后退还原。写回用 replace 而不是 push：
  * 来回点几下 tab 不该在历史里堆一串记录，否则用户按返回得点很多次才回得去。
  */
-const TAB_KEYS: readonly UserContentTabKey[] = tabs.map(tab => tab.key)
+const TAB_KEYS: readonly UserContentTabKey[] = allTabs.map(tab => tab.key)
 
 function queryValue(value: unknown): string | undefined {
   const raw = Array.isArray(value) ? value[0] : value
@@ -133,11 +138,18 @@ const content = useUserContent()
  * 这个边界是有意的。
  */
 const FAVORITE_KINDS: readonly FavoriteKind[] = ['articles', 'topics', 'products']
+const visibleFavoriteKinds = computed(() =>
+  FAVORITE_KINDS.filter((kind) => {
+    if (kind === 'topics' && !siteSettings.isModuleEnabled('community')) return false
+    if (kind === 'products' && !siteSettings.isModuleEnabled('market')) return false
+    return true
+  })
+)
 
 const favoriteKind = computed<FavoriteKind>(() => {
   if (!isSelf.value) return 'articles'
   const raw = queryValue(route.query.kind) as FavoriteKind | undefined
-  return raw && FAVORITE_KINDS.includes(raw) ? raw : 'articles'
+  return raw && visibleFavoriteKinds.value.includes(raw) ? raw : 'articles'
 })
 
 function selectFavoriteKind(kind: FavoriteKind) {
@@ -396,6 +408,7 @@ function onMessage() {
                 {{ profile.followed ? t('userHome.actions.following') : t('userHome.actions.follow') }}
               </button>
               <button
+                v-if="siteSettings.isModuleEnabled('messages')"
                 type="button"
                 class="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-4 text-sm font-semibold text-[var(--md-sys-color-on-surface)] transition hover:bg-[var(--md-sys-color-surface-container)]"
                 @click="onMessage"
@@ -456,12 +469,12 @@ function onMessage() {
           接口也只认登录态，别人来看这里就只有公开的作品收藏，不必多一排空壳按钮。
         -->
         <div
-          v-if="activeTab === 'favorites' && isSelf"
+          v-if="activeTab === 'favorites' && isSelf && visibleFavoriteKinds.length > 1"
           data-testid="user-home-favorite-kinds"
           class="flex gap-2 px-4 pt-2.5 pb-0 sm:px-6"
         >
           <button
-            v-for="kind in FAVORITE_KINDS"
+            v-for="kind in visibleFavoriteKinds"
             :key="kind"
             type="button"
             :data-testid="`user-home-favorite-kind-${kind}`"

@@ -1,4 +1,4 @@
-import { onScopeDispose, toValue, watch, type MaybeRefOrGetter } from 'vue'
+import { getCurrentScope, onScopeDispose, toValue, watch, type MaybeRefOrGetter } from 'vue'
 import { useI18n } from '#imports'
 import { escapeHtml } from '../../utils/htmlEscape'
 import { loadSubtitleBlobUrl, MediaFileLoadError } from '../../features/media/api/files'
@@ -102,6 +102,6 @@ export function useVideoSubtitles(identity: MaybeRefOrGetter<string>, player: ()
   }
 
   watch(() => toValue(identity), clear, { flush: 'sync' })
-  onScopeDispose(clear)
+  if (getCurrentScope()) onScopeDispose(clear)
   return { apply, clear }
 }

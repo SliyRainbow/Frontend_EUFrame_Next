@@ -116,13 +116,15 @@ defineExpose({
             {{ t('video.detail.send') }}
           </button>
 
-          <!-- 样式面板 popover：从胶囊上方弹出 -->
-          <div
-            v-if="stylePanelOpen"
-            data-testid="danmaku-style-panel"
-            role="dialog"
-            class="absolute bottom-full left-0 z-20 mb-2 w-64 space-y-3 rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] p-3"
-          >
+          <!-- 样式面板 popover：从胶囊上方带 MD3 动效弹出 -->
+          <Transition name="ui-popover">
+            <div
+              v-if="stylePanelOpen"
+              data-testid="danmaku-style-panel"
+              data-origin="bottom-start"
+              role="dialog"
+              class="absolute bottom-full left-0 z-20 mb-2 w-64 space-y-3 rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] p-3"
+            >
             <div>
               <div class="mb-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">{{ t('video.detail.styleModeLabel') }}</div>
               <div class="grid grid-cols-3 gap-1.5">
@@ -159,7 +161,8 @@ defineExpose({
                 />
               </div>
             </div>
-          </div>
+            </div>
+          </Transition>
         </div>
       </template>
 

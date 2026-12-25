@@ -130,4 +130,65 @@ describe('ReviewLiteraturePreview', () => {
     expect(fetchBatch).toHaveBeenCalledWith('8', ['1'], expect.any(Object))
     expect(wrapper.get('[data-testid="review-literature-stream"]').text()).toContain('批量正文-1')
   })
+
+  it('surfaces audit radar signals, tracks read chapters in TOC, keeps the paper card free of buttons, and scrolls to top on chapter switch', async () => {
+    const fetchChapter = loader({
+      1: '<p>短句</p><img src="/api/v1/media/12/content"><a href="https://example.com">外链</a><div data-hide="signin"><p>隐藏</p></div>',
+      2: '<p>第二章完整正文</p>'
+    })
+
+    const scroller = document.createElement('div')
+    scroller.setAttribute('data-testid', 'app-content')
+    scroller.scrollTop = 640
+    const scrollTo = vi.fn()
+    scroller.scrollTo = scrollTo
+    vi.spyOn(scroller, 'getBoundingClientRect').mockReturnValue({
+      top: 0, bottom: 800, left: 0, right: 1000, width: 1000, height: 800, x: 0, y: 0, toJSON: () => ({})
+    })
+    document.body.appendChild(scroller)
+
+    const wrapper = mount(ReviewLiteraturePreview, {
+      attachTo: scroller,
+      props: {
+        articleId: '19',
+        introHtml: '<p>作者导读说明</p>',
+        chapters: [chapter('1', '第一章 巡检'), { ...chapter('2', '第二章 续篇'), wordCount: 180 }],
+        fetchChapter
+      },
+      global
+    })
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="review-literature-foreword"]').text()).toContain('作者导读说明')
+    expect(wrapper.find('[data-testid="review-chapter-radar-short"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="review-chapter-radar-image"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="review-chapter-radar-link"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="review-chapter-radar-hidden"]').exists()).toBe(true)
+
+    // 纸张卡片内部仅含章节标题与正文，无操作按钮与冗余全书统计
+    const readerCard = wrapper.get('.review-novel__reader')
+    expect(readerCard.find('[data-testid^="review-chapter-flag-"]').exists()).toBe(false)
+    expect(readerCard.text()).not.toContain('第 1 章')
+    expect(wrapper.get('[data-testid="review-chapter-0"]').attributes('data-read')).toBe('true')
+    expect(wrapper.get('[data-testid="review-chapter-1"]').attributes('data-read')).toBeUndefined()
+
+    // 模拟已滚至章末（工具栏滚出视口上方），点击「下一章」后自动回滚到阅读舞台顶部
+    const barHost = wrapper.get('.review-novel__bar-host').element
+    vi.spyOn(barHost, 'getBoundingClientRect').mockReturnValue({
+      top: -420, bottom: -380, left: 0, right: 1000, width: 1000, height: 40, x: 0, y: -420, toJSON: () => ({})
+    })
+    await wrapper.get('[data-testid="review-chapter-next"]').trigger('click')
+    await flushPromises()
+
+    expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 210 }))
+    expect(wrapper.get('[data-testid="review-chapter-body"]').text()).toContain('第二章完整正文')
+    expect(wrapper.get('[data-testid="review-chapter-1"]').attributes('data-read')).toBe('true')
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }))
+    await flushPromises()
+    expect(wrapper.get('[data-testid="review-chapter-body"]').text()).toContain('短句')
+
+    wrapper.unmount()
+    scroller.remove()
+  })
 })

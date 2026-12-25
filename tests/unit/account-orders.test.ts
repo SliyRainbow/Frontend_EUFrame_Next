@@ -1,4 +1,4 @@
-import { fetchAccountOrders } from '../../app/features/account/api/orders'
+import { fetchAccountOrders } from '../../app/features/commerce/api/accountOrders'
 import { fetchWalletHistory } from '../../app/features/user/api/wallet'
 import type { Fetcher } from '../../app/services/http'
 

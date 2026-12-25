@@ -45,7 +45,7 @@ const groups = computed<NavigationGroup[]>(() => {
   }))
   return arrangeNavigation(withChildren, theme.settings.value.sidebar)
 })
-const brandKey = computed(() => isCreator.value ? 'creator.brand' : 'app.name')
+const brandKey = computed(() => isCreator.value ? 'creator.brand' : undefined)
 </script>
 
 <template>

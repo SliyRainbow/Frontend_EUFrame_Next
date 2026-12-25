@@ -2,7 +2,7 @@
 /**
  * 个人访问令牌（PAT）管理面板：面向脚本、机器人与命令行工具的一键签发与随时吊销。
  */
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import { usePersonalTokens } from '../../../composables/account/usePersonalTokens'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
@@ -10,7 +10,8 @@ import { useFeedback } from '../../../composables/ui/useFeedback'
 import ConfirmDialog from '../../ui/ConfirmDialog.vue'
 import EmptyState from '../../ui/EmptyState.vue'
 import LoadErrorState from '../../ui/LoadErrorState.vue'
-import type { PersonalAccessToken } from '../../../features/developer/api/personalTokens'
+import UMdSelect, { type UMdSelectOption } from '../../ui/UMdSelect.vue'
+import type { PersonalAccessToken } from '../../../features/user/api/personalTokens'
 
 const EXPIRY_OPTIONS = [7, 30, 90, 365] as const
 
@@ -20,6 +21,16 @@ const { tokens, issuedToken, loading, saving, loadError, saveError, load, issue,
 
 const tokenName = ref('')
 const expiresInDays = ref<number>(90)
+const expiryValue = computed({
+  get: () => String(expiresInDays.value),
+  set: (val: string) => { expiresInDays.value = Number(val) || 90 }
+})
+const expirySelectOptions = computed<UMdSelectOption[]>(() =>
+  EXPIRY_OPTIONS.map(days => ({
+    value: String(days),
+    label: t('developer.tokens.expiryDays', { days })
+  }))
+)
 const revokingToken = ref<PersonalAccessToken | null>(null)
 
 const authSession = useAuthSession()
@@ -91,20 +102,19 @@ async function copyText(value: string) {
         >
       </div>
 
-      <div class="w-full space-y-1.5 sm:w-36">
-        <label for="personal-token-expiry" class="block text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
+      <div class="w-full space-y-1.5 sm:w-40">
+        <span class="block text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
           {{ t('developer.tokens.expiry') }}
-        </label>
-        <select
-          id="personal-token-expiry"
-          v-model.number="expiresInDays"
+        </span>
+        <UMdSelect
+          v-model="expiryValue"
+          :options="expirySelectOptions"
+          :aria-label="t('developer.tokens.expiry')"
           :disabled="saving"
-          class="developer-field block h-10 w-full rounded-xl px-3.5 text-sm text-[var(--md-sys-color-on-surface)] outline-none transition disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          <option v-for="days in EXPIRY_OPTIONS" :key="days" :value="days">
-            {{ t('developer.tokens.expiryDays', { days }) }}
-          </option>
-        </select>
+          variant="outlined"
+          size="sm"
+          test-id="personal-token-expiry"
+        />
       </div>
 
       <md-filled-button class="shrink-0" type="submit" :disabled="saving || !tokenName.trim()">

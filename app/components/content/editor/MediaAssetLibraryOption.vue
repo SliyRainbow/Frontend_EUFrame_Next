@@ -1,18 +1,13 @@
 <script setup lang="ts">
-/**
- * 资源库里的一个选项。图片按缩略图方块展示——挑图靠看图，文件名与类型是次要信息；
- * 视频、音频等沿用带文件信息的预览卡。
- *
- * 只管展示与点选：选中顺序、上限、是否已在用都由弹窗算好传进来。
- */
+/** 资源库选项。弹窗负责管理选中顺序和可选状态。 */
 import { computed, ref } from 'vue'
 import { useI18n } from '#imports'
 import MediaAssetPreview from './MediaAssetPreview.vue'
 import { siteImageSrc } from '../../../features/content/editor/richTextImage'
 import type { MediaAssetSummary } from '../../../features/media/model/asset'
 
-const props = defineProps<{
-  asset: MediaAssetSummary
+const props = withDefaults(defineProps<{
+  asset: MediaAssetSummary & { usedInArticle?: boolean }
   /** 选中序号（从 1 起，多选时即插入/添加顺序）；0 表示未选中 */
   order: number
   multiple: boolean
@@ -20,7 +15,11 @@ const props = defineProps<{
   used: boolean
   /** 已选满：未选中的项暂时不能再选 */
   blocked: boolean
-}>()
+  /** 混排网格中统一按紧凑文件行展示，保持卡片高度整齐 */
+  compactRow?: boolean
+}>(), {
+  compactRow: false
+})
 
 const emit = defineEmits<{
   toggle: []
@@ -30,7 +29,11 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const imageFailed = ref(false)
-const isImage = computed(() => props.asset.kind === 'IMAGE')
+const layout = computed(() => {
+  if (props.compactRow) return 'row'
+  if (props.asset.kind === 'IMAGE') return 'image'
+  return props.asset.kind === 'VIDEO' || props.asset.kind === 'AUDIO' ? 'card' : 'row'
+})
 </script>
 
 <template>
@@ -42,14 +45,15 @@ const isImage = computed(() => props.asset.kind === 'IMAGE')
     :aria-disabled="used || blocked"
     class="library-option"
     :class="{
-      'library-option--image': isImage,
+      'library-option--row': layout === 'row',
       'library-option--selected': order > 0,
       'library-option--unavailable': used || blocked
     }"
     @click="emit('toggle')"
     @dblclick="emit('activate')"
   >
-    <span v-if="isImage" class="library-option__frame">
+    <md-ripple v-if="!used && !blocked" />
+    <span v-if="layout === 'image'" class="library-option__frame">
       <img
         v-if="!imageFailed"
         :src="siteImageSrc(asset.id)"
@@ -63,10 +67,15 @@ const isImage = computed(() => props.asset.kind === 'IMAGE')
       >
       <UIcon v-else name="i-lucide-image-off" class="size-7 text-[var(--md-sys-color-on-surface-variant)]" />
       <span v-if="used" class="library-option__used">{{ t('creator.mediaAsset.library.used') }}</span>
+      <span v-else-if="asset.usedInArticle" class="library-option__in-work">{{ t('creator.mediaAsset.library.inCurrentWork') }}</span>
     </span>
-    <MediaAssetPreview v-else :asset="asset" compact defer :interactive="false" />
+    <template v-else>
+      <MediaAssetPreview :key="layout" class="min-w-0 flex-1" :asset="asset" :layout="layout" compact defer :interactive="false" />
+      <span v-if="used" class="library-option__badge">{{ t('creator.mediaAsset.library.used') }}</span>
+      <span v-else-if="asset.usedInArticle" class="library-option__badge library-option__badge--work">{{ t('creator.mediaAsset.library.inCurrentWork') }}</span>
+    </template>
 
-    <span v-if="isImage" class="library-option__caption">
+    <span v-if="layout === 'image'" class="library-option__caption">
       <span class="truncate" :title="asset.originalFilename">{{ asset.originalFilename }}</span>
       <span v-if="asset.width != null && asset.height != null" class="library-option__size">{{ asset.width }} × {{ asset.height }}</span>
     </span>
@@ -98,6 +107,8 @@ const isImage = computed(() => props.asset.kind === 'IMAGE')
   background: var(--md-sys-color-surface-container-low);
   text-align: left;
   transition: border-color 150ms ease, background-color 150ms ease;
+  --md-ripple-hover-color: var(--md-sys-color-primary);
+  --md-ripple-pressed-color: var(--md-sys-color-primary);
 }
 
 .library-option:hover:not(.library-option--unavailable) {
@@ -118,7 +129,7 @@ const isImage = computed(() => props.asset.kind === 'IMAGE')
   cursor: not-allowed;
 }
 
-.library-option--unavailable:not(.library-option--selected) > :not(.library-option__check) {
+.library-option--unavailable:not(.library-option--selected) > :not(.library-option__check, .library-option__badge) {
   opacity: 0.45;
 }
 
@@ -144,16 +155,33 @@ const isImage = computed(() => props.asset.kind === 'IMAGE')
   transform: scale(0.86);
 }
 
-.library-option__used {
+.library-option__used,
+.library-option__in-work,
+.library-option__badge {
   position: absolute;
-  bottom: 6px;
-  left: 6px;
   border-radius: 9999px;
   padding: 2px 8px;
   color: var(--md-sys-color-on-secondary-container);
   background: var(--md-sys-color-secondary-container);
   font-size: 0.75rem;
   font-weight: 600;
+}
+
+.library-option__used,
+.library-option__in-work {
+  bottom: 6px;
+  left: 6px;
+}
+
+.library-option__badge {
+  top: 8px;
+  left: 8px;
+}
+
+.library-option__in-work,
+.library-option__badge--work {
+  color: var(--md-sys-color-on-tertiary-container);
+  background: var(--md-sys-color-tertiary-container);
 }
 
 .library-option__caption {
@@ -192,6 +220,54 @@ const isImage = computed(() => props.asset.kind === 'IMAGE')
 .library-option__check--on {
   border-color: var(--md-sys-color-primary);
   background: var(--md-sys-color-primary);
+}
+
+/* 文件行按标记的实际宽度排版，采用标准 MD3 空心轮廓圈 / 实心主色选中圈，不使用画面浮层的黑底白边投影。 */
+.library-option--row {
+  flex-direction: row;
+  align-items: center;
+  border-radius: 14px;
+  padding-inline-end: 14px;
+  border-color: color-mix(in srgb, var(--md-sys-color-outline-variant) 55%, transparent);
+}
+
+.library-option--row:hover:not(.library-option--unavailable):not(.library-option--selected) {
+  background: var(--md-sys-color-surface-container);
+  border-color: var(--md-sys-color-outline);
+}
+
+.library-option--row.library-option--selected {
+  border-color: var(--md-sys-color-primary);
+  background: color-mix(in srgb, var(--md-sys-color-primary-container) 52%, var(--md-sys-color-surface));
+}
+
+.library-option--row .library-option__badge,
+.library-option--row .library-option__check {
+  position: static;
+  flex-shrink: 0;
+}
+
+.library-option--row .library-option__check {
+  width: 22px;
+  height: 22px;
+  border: 1.75px solid var(--md-sys-color-outline);
+  background: transparent;
+  box-shadow: none;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.library-option--row:hover:not(.library-option--unavailable):not(.library-option--selected) .library-option__check {
+  border-color: var(--md-sys-color-primary);
+}
+
+.library-option--row .library-option__check--on {
+  border-color: var(--md-sys-color-primary);
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+}
+
+.library-option--row .library-option__badge + .library-option__check {
+  margin-inline-start: 8px;
 }
 
 @media (prefers-reduced-motion: reduce) {

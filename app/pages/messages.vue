@@ -2,14 +2,16 @@
 import EmptyState from '../components/ui/EmptyState.vue'
 import LoadErrorState from '../components/ui/LoadErrorState.vue'
 import ShopConversationContext from '../components/commerce/ShopConversationContext.vue'
-import { watch } from 'vue'
-import { navigateTo } from '#imports'
-import PageHeader from '../components/content/common/PageHeader.vue'
+import { computed, ref, watch } from 'vue'
+import { navigateTo, useRuntimeConfig } from '#imports'
+import PageHeader from '../components/ui/PageHeader.vue'
 import SmileyPicker from '../components/shared/SmileyPicker.vue'
 import SmileyText from '../components/shared/SmileyText.vue'
 import { useMessagesPage } from '../composables/message/useMessagesPage'
 import { useAuthSession } from '../composables/auth/useAuthSession'
 import { useNotifications } from '../composables/message/useNotifications'
+import { useFeedback } from '../composables/ui/useFeedback'
+import { blockUser, fetchBlockStatus, unblockUser } from '../features/user/api/userBlocks'
 import { safeImageUrl } from '../utils/safeUrl'
 import { notificationDestination } from '../features/message/presentation/notificationDestination'
 import { commerceNotificationDetails } from '../features/message/presentation/notificationDetails'
@@ -42,12 +44,60 @@ const {
   onSubmit
 } = useMessagesPage()
 
-// 互动通知：首次切到"互动"tab 才加载
+// 登录态进入消息中心即预热通知列表，确保顶部标签角标与"系统/互动"双视图即时就绪
 const notifications = useNotifications()
-const { sessionKey } = useAuthSession()
-watch([activeTab, isAuthenticated, sessionKey], ([tab, authed]) => {
-  if (tab === 'interactions' && authed) void notifications.load()
+const feedback = useFeedback()
+const apiBase = useRuntimeConfig().public.apiBase as string | undefined
+const { sessionKey, bootRefreshPending } = useAuthSession()
+watch([isAuthenticated, sessionKey], ([authed]) => {
+  if (authed) void notifications.load()
 }, { immediate: true })
+
+const activeBlocked = ref(false)
+const blockBusy = ref(false)
+watch(() => activeConversation.value?.otherUserId, async (otherId) => {
+  activeBlocked.value = false
+  if (!otherId || !isAuthenticated.value) return
+  try {
+    const res = await fetchBlockStatus(String(otherId), { apiBase })
+    if (String(activeConversation.value?.otherUserId) === String(otherId)) {
+      activeBlocked.value = Boolean(res?.blocked)
+    }
+  } catch {
+    activeBlocked.value = false
+  }
+}, { immediate: true })
+
+async function toggleBlockActiveUser() {
+  const otherId = activeConversation.value?.otherUserId
+  if (!otherId || blockBusy.value) return
+  blockBusy.value = true
+  try {
+    if (activeBlocked.value) {
+      await unblockUser(String(otherId), { apiBase })
+      activeBlocked.value = false
+      feedback.success(t('messages.unblockedSuccess'))
+    } else {
+      await blockUser(String(otherId), { apiBase })
+      activeBlocked.value = true
+      feedback.success(t('messages.blockedSuccess'))
+    }
+  } catch {
+    // Error handled by global interceptor
+  } finally {
+    blockBusy.value = false
+  }
+}
+
+const visibleNotifications = computed(() =>
+  activeTab.value === 'system'
+    ? notifications.items.value.filter(isSystemNotification)
+    : notifications.items.value
+)
+
+const systemUnreadCount = computed(() =>
+  notifications.items.value.filter(item => isSystemNotification(item) && !item.read).length
+)
 
 /** 审核结果类通知没有 actor，用系统文案；其余是"{actor} {动作}"。 */
 function notificationText(item: NotificationItem): string {
@@ -82,7 +132,16 @@ async function openNotification(item: NotificationItem) {
     />
 
     <div
-      v-if="!isAuthenticated"
+      v-if="bootRefreshPending"
+      data-testid="messages-boot-loading"
+      class="mt-3 flex min-h-0 flex-1 items-center justify-center rounded-2xl bg-white dark:bg-slate-900"
+      role="status"
+    >
+      <span class="size-7 animate-spin rounded-full border-2 border-[var(--md-sys-color-primary)] border-t-transparent" />
+    </div>
+
+    <div
+      v-else-if="!isAuthenticated"
       data-testid="messages-guest"
       class="mx-auto mt-10 max-w-md rounded-[var(--md-sys-shape-extra-large)] bg-white p-8 text-center dark:bg-slate-900"
     >
@@ -125,7 +184,21 @@ async function openNotification(item: NotificationItem) {
             <UIcon :name="tab.icon" class="size-4" />
             {{ t(tab.labelKey) }}
             <span
-              v-if="tab.key === 'interactions' && notifications.unreadCount.value > 0"
+              v-if="tab.key === 'chats' && center.unreadTotal.value > 0"
+              data-testid="messages-tab-chats-unread"
+              class="grid h-4 min-w-4 place-items-center rounded-full bg-red-500 px-1 text-[10px] font-bold leading-none text-white"
+            >
+              {{ center.unreadTotal.value > 99 ? '99+' : center.unreadTotal.value }}
+            </span>
+            <span
+              v-else-if="tab.key === 'system' && systemUnreadCount > 0"
+              data-testid="messages-tab-system-unread"
+              class="grid h-4 min-w-4 place-items-center rounded-full bg-red-500 px-1 text-[10px] font-bold leading-none text-white"
+            >
+              {{ systemUnreadCount > 99 ? '99+' : systemUnreadCount }}
+            </span>
+            <span
+              v-else-if="tab.key === 'interactions' && notifications.unreadCount.value > 0"
               data-testid="messages-tab-interactions-unread"
               class="grid h-4 min-w-4 place-items-center rounded-full bg-red-500 px-1 text-[10px] font-bold leading-none text-white"
             >
@@ -196,10 +269,10 @@ async function openNotification(item: NotificationItem) {
             </li>
           </ul>
 
-          <!-- 互动通知：回帖 / 采纳 / 审核结果 -->
-          <div v-else-if="activeTab === 'interactions'" data-testid="messages-notifications">
+          <!-- 站内通知：系统通知切面（activeTab === 'system'）与全量互动通知切面（activeTab === 'interactions'） -->
+          <div v-else data-testid="messages-notifications">
             <div
-              v-if="notifications.items.value.length > 0"
+              v-if="visibleNotifications.length > 0"
               class="flex items-center justify-end border-b border-slate-100 px-3 py-1.5 dark:border-slate-800"
             >
               <button
@@ -213,13 +286,13 @@ async function openNotification(item: NotificationItem) {
               </button>
             </div>
             <LoadErrorState v-if="notifications.failed.value" compact :message="t('common.loadFailed')" retry-test-id="notifications-retry" @retry="notifications.load(true)" />
-            <p v-else-if="notifications.pending.value && notifications.items.value.length === 0" class="px-4 py-6 text-center text-xs text-slate-400">
+            <p v-else-if="notifications.pending.value && visibleNotifications.length === 0" class="px-4 py-6 text-center text-xs text-slate-400">
               {{ t('messages.loading') }}
             </p>
-            <EmptyState v-else-if="notifications.items.value.length === 0" data-testid="notifications-empty" compact icon="i-lucide-bell" :message="t('messages.notifications.empty')" />
+            <EmptyState v-else-if="visibleNotifications.length === 0" data-testid="notifications-empty" compact :icon="activeTab === 'system' ? 'i-lucide-megaphone' : 'i-lucide-bell'" :message="t(activeTab === 'system' ? 'messages.notifications.emptySystem' : 'messages.notifications.empty')" />
             <ul v-else class="divide-y divide-slate-100 dark:divide-slate-800">
               <li
-                v-for="item in notifications.items.value"
+                v-for="item in visibleNotifications"
                 :key="item.id"
                 :data-testid="`notification-${item.id}`"
                 class="flex cursor-pointer items-start gap-3 px-3 py-3 transition hover:bg-slate-50 dark:hover:bg-slate-800/50"
@@ -245,8 +318,8 @@ async function openNotification(item: NotificationItem) {
                     <span v-else class="font-semibold">{{ t('messages.notifications.system') }}</span>
                     {{ notificationText(item) }}
                   </p>
-                  <p v-if="item.payload.topicTitle || item.payload.title" class="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
-                    《{{ item.payload.topicTitle || item.payload.title }}》
+                  <p v-if="item.payload.topicTitle || item.payload.articleTitle || item.payload.title" class="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                    《{{ item.payload.topicTitle || item.payload.articleTitle || item.payload.title }}》
                   </p>
                   <p v-if="item.payload.excerpt" class="mt-0.5 truncate text-[11px] text-slate-400">
                     {{ item.payload.excerpt }}
@@ -284,11 +357,6 @@ async function openNotification(item: NotificationItem) {
                 {{ t('messages.notifications.loadMore') }}
               </button>
             </div>
-          </div>
-
-          <div v-else data-testid="messages-stub-panel" class="px-4 py-12 text-center">
-            <UIcon name="i-lucide-megaphone" class="mx-auto size-8 text-slate-300 dark:text-slate-600" />
-            <p class="mt-3 text-xs text-slate-400">{{ t('messages.stubComing') }}</p>
           </div>
         </div>
       </aside>
@@ -338,6 +406,16 @@ async function openNotification(item: NotificationItem) {
               <span class="ml-1">{{ center.connected.value ? t('messages.connectionReady') : t('messages.connectionLost') }}</span>
             </p>
           </div>
+          <button
+            data-testid="messages-block-toggle"
+            type="button"
+            :disabled="blockBusy"
+            class="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-slate-200 px-3 text-xs font-medium text-slate-600 transition hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+            @click="toggleBlockActiveUser"
+          >
+            <UIcon :name="activeBlocked ? 'i-lucide-user-check' : 'i-lucide-ban'" class="size-3.5" />
+            <span>{{ activeBlocked ? t('messages.unblockUser') : t('messages.blockUser') }}</span>
+          </button>
         </header>
         <div
           v-else-if="!contactPending && !contactError"
@@ -399,8 +477,11 @@ async function openNotification(item: NotificationItem) {
                 >
                   <span>{{ formatTime(msg.createdAt) }}</span>
                   <span v-if="msg.senderId === myId" class="inline-flex items-center">
+                    <span v-if="msg.errorMessage" data-testid="messages-send-error" class="text-red-200 dark:text-red-300">
+                      {{ msg.errorMessage }}
+                    </span>
                     <button
-                      v-if="msg.status === -1 || msg.unconfirmed" type="button"
+                      v-else-if="msg.status === -1 || msg.unconfirmed" type="button"
                       :disabled="!center.connected.value" class="inline-flex items-center gap-1 underline disabled:opacity-60"
                       @click="center.retryMessage(msg)">
                       {{ t(msg.unconfirmed ? 'messages.unconfirmed' : 'messages.sendFailed') }} · {{ t('messages.retrySend') }}

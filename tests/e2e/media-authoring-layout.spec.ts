@@ -119,6 +119,9 @@ for (const type of ['VIDEO', 'MUSIC', 'GALLERY', 'GAME', 'LITERATURE'] as const)
     })
     await context.route('**/api/v1/messages/unread', route => fulfill(route, { total: 0 }))
     await context.route('**/api/v1/messages/notifications/unread', route => fulfill(route, { total: 0 }))
+    await context.route('**/api/v1/recommendations/interests', route => route.request().method() === 'GET'
+      ? fulfill(route, { options: [], declared: [], onboardingPending: false })
+      : route.fallback())
     await context.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, profile) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
     await context.route('**/api/v1/auth/login', async route => {
       signedIn = true
@@ -126,7 +129,7 @@ for (const type of ['VIDEO', 'MUSIC', 'GALLERY', 'GAME', 'LITERATURE'] as const)
       await fulfill(route, profile)
     })
     await page.route('**/api/v1/content/articles/678/edit', route => fulfill(route, { article, rejectionReason: null, revision: null }))
-    await page.route('**/api/v1/content/taxonomy?**', route => fulfill(route, { dimensions: [] }))
+    await page.route('**/api/v1/content/taxonomy?**', route => fulfill(route, { terms: [] }))
     await page.route('**/api/v1/media/lookup?**', route => {
       const ids = new URL(route.request().url()).searchParams.get('ids')!.split(',')
       return fulfill(route, assets.filter(asset => ids.includes(asset.id)))
@@ -141,7 +144,8 @@ for (const type of ['VIDEO', 'MUSIC', 'GALLERY', 'GAME', 'LITERATURE'] as const)
     })
     await page.route('**/api/v1/media/*/content', route => {
       const id = new URL(route.request().url()).pathname.split('/').at(-2)
-      const asset = assets.find(asset => asset.id === id)!
+      const asset = assets.find(asset => asset.id === id)
+      if (!asset) return route.fallback()
       return route.fulfill({ contentType: asset.mimeType, body: asset.kind === 'VIDEO' ? playback : asset.kind === 'AUDIO' ? audio : Number(id) >= 900 ? portrait : image })
     })
     let saved: ContentArticleWriteRequest | undefined

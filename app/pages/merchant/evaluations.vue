@@ -7,7 +7,7 @@ import LoadErrorState from '../../components/ui/LoadErrorState.vue'
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n } from '#imports'
-import PageHeader from '../../components/content/common/PageHeader.vue'
+import PageHeader from '../../components/ui/PageHeader.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import PaginationBar from '../../components/shared/PaginationBar.vue'
 import EvaluationItem from '../../components/commerce/EvaluationItem.vue'
@@ -90,7 +90,7 @@ useSeo({ title: () => t('merchant.evaluations.title'), robots: 'noindex,nofollow
 
     <MerchantSuspendedNotice />
 
-    <div class="flex flex-wrap items-center justify-between gap-3 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-low)] px-3.5 py-2.5">
+    <div class="flex flex-wrap items-center justify-between gap-3">
       <div data-testid="merchant-evaluations-filters" class="flex flex-wrap gap-2">
         <md-filter-chip
           v-for="filter in REPLY_FILTERS"
@@ -113,6 +113,7 @@ useSeo({ title: () => t('merchant.evaluations.title'), robots: 'noindex,nofollow
 
     <EmptyState
       v-else-if="evaluations.evaluations.value.length === 0"
+      plain
       data-testid="merchant-evaluations-empty"
       icon="i-lucide-message-square-text"
       :message="t(`merchant.evaluations.empty.${evaluations.replied.value}`)"

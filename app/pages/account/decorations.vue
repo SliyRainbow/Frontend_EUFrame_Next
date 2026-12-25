@@ -15,7 +15,7 @@ import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProf
 import { useSeo } from '../../composables/ui/useSeo'
 import { DECORATION_KINDS, wardrobeByKind, type WardrobeItem } from '../../features/decoration/model/decoration'
 import { kindLabel } from '../../features/decoration/presentation/decoration'
-import { expiryLabel } from '../../features/system-shop/presentation/walletPrice'
+import { expiryLabel } from '../../features/wallet-pay/presentation/walletPrice'
 
 definePageMeta({ middleware: 'auth' })
 

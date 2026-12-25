@@ -59,12 +59,12 @@ test('creator manages owned uploads and downloads published novels in reader for
   await page.goto('/literature/977003')
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   await expect(page.getByRole('heading', { level: 1 })).toContainText('搜索回归文学')
-  for (const format of ['EPUB', 'TXT', 'MOBI']) {
+  for (const format of ['EPUB', 'TXT']) {
     await page.getByTestId('article-action-rail').getByRole('button', { name: /下载/ }).click()
     const downloadDialog = page.getByTestId('content-download-dialog')
     await expect(downloadDialog).toBeVisible()
     const rows = downloadDialog.getByTestId('download-group-ebook').getByTestId('download-resource-row')
-    await expect(rows).toHaveCount(3)
+    await expect(rows).toHaveCount(2)
     if (format !== 'EPUB') {
       await rows.filter({ hasText: 'EPUB' }).click()
       await rows.filter({ hasText: format }).click()
@@ -80,8 +80,9 @@ test('creator manages owned uploads and downloads published novels in reader for
       const text = bytes.toString('utf8')
       expect(text).toContain('小马在晨光里醒来。')
       expect(text.indexOf('第一章')).toBeLessThan(text.indexOf('第二章'))
-    } else if (format === 'EPUB') expect(bytes.subarray(0, 2).toString()).toBe('PK')
-    else expect(bytes.subarray(60, 68).toString()).toBe('BOOKMOBI')
+    } else {
+      expect(bytes.subarray(0, 2).toString()).toBe('PK')
+    }
     await expect(downloadDialog).toHaveCount(0)
   }
   expect(errors).toEqual([])

@@ -18,6 +18,7 @@ function deferred<T>() {
 const result = (title: string, hasMore = false) => ({ items: [{ id: title, title }], hasMore, nextCursor: hasMore ? 'next' : null } as ForumTopicPage)
 function mountPage() {
   return mount(Page, { global: { stubs: {
+    NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
     PageHeader: true, EmptyState: { props: ['message'], template: '<div>{{ message }}</div>' },
     ForumTopicItem: { props: ['topic'], template: '<p>{{ topic.title }}</p>' }, ForumTopicItemSkeleton: true
   } } })

@@ -12,7 +12,7 @@ import LoadErrorState from '../../../components/ui/LoadErrorState.vue'
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRoute, useRuntimeConfig } from '#imports'
-import PageHeader from '../../../components/content/common/PageHeader.vue'
+import PageHeader from '../../../components/ui/PageHeader.vue'
 import EmptyState from '../../../components/ui/EmptyState.vue'
 import MerchantSuspendedNotice from '../../../components/merchant/MerchantSuspendedNotice.vue'
 import PaginationBar from '../../../components/shared/PaginationBar.vue'
@@ -146,7 +146,7 @@ useSeo({ title: () => t('merchant.afterSales.title'), robots: 'noindex,nofollow'
 
     <MerchantSuspendedNotice />
 
-    <div class="flex flex-wrap items-center justify-between gap-3 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-low)] px-3.5 py-2.5">
+    <div class="flex flex-wrap items-center justify-between gap-3">
       <div data-testid="merchant-after-sales-filters" class="flex flex-wrap gap-2">
         <md-filter-chip
           v-for="filter in FILTERS"
@@ -167,7 +167,7 @@ useSeo({ title: () => t('merchant.afterSales.title'), robots: 'noindex,nofollow'
       <div v-for="placeholder in 3" :key="placeholder" class="ef-shimmer h-32 rounded-[var(--md-sys-shape-large)]" />
     </div>
 
-    <EmptyState v-else-if="!afterSales.length" data-testid="merchant-after-sales-empty" icon="i-lucide-shield-check" :message="emptyMessage" />
+    <EmptyState v-else-if="!afterSales.length" plain data-testid="merchant-after-sales-empty" icon="i-lucide-shield-check" :message="emptyMessage" />
 
     <div v-else class="space-y-3">
       <article

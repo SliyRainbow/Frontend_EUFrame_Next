@@ -8,6 +8,7 @@ import type { ArticleStatus, ContentArticleDetail, ContentArticleType } from './
 import type { ContentRevisionStatus } from './draft'
 
 export type ContentReviewSubject = 'SUBMISSION' | 'REVISION'
+export type ReviewSubject = ContentReviewSubject
 
 /** 内容管理列表的一行；revisionStatus 为作品修订稿的状态，没有修订稿时为 null */
 export interface AdminContentItem {
@@ -26,6 +27,8 @@ export interface AdminContentItem {
   updatedAt: string
   rejectionReason: string | null
   revisionStatus: ContentRevisionStatus | null
+  chapterCount?: number | null
+  wordCount?: number | null
 }
 
 /** 待审队列的一项，先提交的在前。修订稿送审时 title 是修订稿里的标题：审核员看到的就是改后的样子 */
@@ -40,6 +43,8 @@ export interface ReviewQueueItem {
   coverUrl: string | null
   submittedAt: string
   version: number
+  chapterCount?: number | null
+  wordCount?: number | null
 }
 
 /** submissionCount：作者名下未删除的作品数；rejectedCount：其中处于驳回状态的 */
@@ -146,11 +151,11 @@ export function reviewedArticle(detail: ContentReviewDetail): ContentArticleDeta
 }
 
 /**
- * 审核员修订改的是线上内容，只有待审核或已发布的作品能改；
- * 修订稿送审期间不能改——修订稿一通过就会整份替换线上内容。
+ * 审核员修订：待审新投稿或线上已发布作品直接修订作品本身；
+ * 当已发布作品存在待审修订稿（`pending === 'REVISION'`）时，原位修订待审修订稿且不污染线上公开版本。
  */
 export function canReviseAsModerator(detail: ContentReviewDetail): boolean {
-  return detail.pending !== 'REVISION' && (detail.status === 'IN_REVIEW' || detail.status === 'PUBLISHED')
+  return detail.status === 'IN_REVIEW' || detail.status === 'PUBLISHED'
 }
 
 /** 只有已发布的作品可以下架退回 */

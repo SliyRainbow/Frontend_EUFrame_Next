@@ -5,7 +5,8 @@ import {
   STORAGE_ORIGINS_RETRY_MS,
   createBrowserPolicyPatcher,
   createStorageOrigins,
-  exactStorageOrigins
+  exactStorageOrigins,
+  runtimeRealtimeOrigins
 } from '../../server/utils/storageOrigins'
 
 const runtime = vi.hoisted(() => ({ config: {} as Record<string, unknown> }))
@@ -73,6 +74,19 @@ describe('exactStorageOrigins', () => {
   it('caps the list', () => {
     const many = Array.from({ length: 40 }, (_, index) => `https://s${index}.example.test`)
     expect(exactStorageOrigins(many)).toHaveLength(32)
+  })
+})
+
+describe('runtimeRealtimeOrigins', () => {
+  it('derives http(s) and ws(s) origins from runtime wsBase or public HTTPS siteUrl', () => {
+    expect(runtimeRealtimeOrigins('https://ws.eqmemory.cn/realtime', 'https://eqmemory.cn'))
+      .toEqual(['https://ws.eqmemory.cn', 'wss://ws.eqmemory.cn'])
+    expect(runtimeRealtimeOrigins('', 'https://next.eqmemory.cn'))
+      .toEqual(['https://next.eqmemory.cn', 'wss://next.eqmemory.cn'])
+    expect(runtimeRealtimeOrigins('http://localhost:8080', 'http://localhost:3000'))
+      .toEqual(['http://localhost:8080', 'ws://localhost:8080'])
+    expect(runtimeRealtimeOrigins('', 'http://localhost:3000')).toEqual([])
+    expect(runtimeRealtimeOrigins('http://ws.eqmemory.cn', 'https://eqmemory.cn')).toEqual([])
   })
 })
 

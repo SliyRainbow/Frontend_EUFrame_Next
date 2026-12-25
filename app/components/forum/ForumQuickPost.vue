@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, toRef } from 'vue'
 import { useI18n } from '#imports'
-import UMdMenu from '../UMdMenu.vue'
+import UMdMenu from '../ui/UMdMenu.vue'
 import ContentPublisherAvatar from '../content/common/ContentPublisherAvatar.vue'
 import UnsavedChangesGuard from '../ui/UnsavedChangesGuard.vue'
 import ForumSubjectPicker from './ForumSubjectPicker.vue'

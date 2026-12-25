@@ -16,6 +16,7 @@ export interface MessageCenterState {
   conversationPage: number
   hasMoreConversations: boolean
   unreadTotal: number
+  notificationUnreadTotal: number
   pending: boolean
   error: unknown
   activeOtherUserId: string | null
@@ -35,6 +36,7 @@ export const useMessageCenterStore = defineStore('message-center', {
     conversationPage: 0,
     hasMoreConversations: false,
     unreadTotal: 0,
+    notificationUnreadTotal: 0,
     pending: false,
     error: null,
     activeOtherUserId: null,
@@ -48,7 +50,9 @@ export const useMessageCenterStore = defineStore('message-center', {
   }),
 
   getters: {
-    hasUnread: state => state.unreadTotal > 0
+    hasUnread: state => state.unreadTotal > 0,
+    totalUnread: state => state.unreadTotal + state.notificationUnreadTotal,
+    hasAnyUnread: state => state.unreadTotal + state.notificationUnreadTotal > 0
   },
 
   actions: {

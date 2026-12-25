@@ -4,7 +4,7 @@
  */
 import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
-import PassPlansPage from '../../app/pages/admin/content-pass-plans.vue'
+import PassPlansPage from '../../app/pages/admin/operations/pass-plans.vue'
 import type { PassPlan } from '../../app/features/content-pass/api/admin'
 
 const api = vi.hoisted(() => ({ fetchPassPlans: vi.fn(), deletePassPlan: vi.fn(), createPassPlan: vi.fn(), updatePassPlan: vi.fn() }))

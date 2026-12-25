@@ -4,7 +4,7 @@
  * 草稿放在共享状态里，整站（样式、侧栏、顶栏、首页）都按它实时变。抽屉跟着页面外壳常驻，
  * 换页也不关——改首页布局时可以直接去首页看效果。保存之前什么都不生效，刷新页面草稿就没了。
  */
-import { computed, onScopeDispose, watch } from 'vue'
+import { computed, getCurrentScope, onScopeDispose, watch } from 'vue'
 import { useI18n, useRuntimeConfig, useState } from '#imports'
 import { fetchMyTheme, saveMyTheme } from '../../features/theme/api/theme'
 import { defaultThemeSettings, normalizeThemeSettings, shortcutProblem, type ThemeSettings } from '../../features/theme/model/settings'
@@ -30,7 +30,7 @@ export function useThemeEditor() {
   const { sessionKey } = useAuthSession()
   const requests = useRequestScope(() => JSON.stringify([sessionKey.value, generation.value]))
   let ownedGeneration: number | null = null
-  onScopeDispose(() => {
+  if (getCurrentScope()) onScopeDispose(() => {
     if (ownedGeneration === generation.value) {
       generation.value += 1
       busy.value = false

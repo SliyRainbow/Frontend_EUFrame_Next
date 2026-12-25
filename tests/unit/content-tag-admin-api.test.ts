@@ -1,23 +1,25 @@
 /**
- * 后台标签治理与兴趣引导选项的传输契约。
- *
- * 钉住：列表页码从 1 开始（Spring 的 number 从 0 开始）、空关键词不带；合并的请求体与结果；
- * 取消同义词与读同义词各走自己的路径；选项整份替换、顺序原样提交、id 按字符串。
+ * 后台标签治理、同义词挖掘与检索引擎同步接口的传输契约。
  */
 import {
+  addContentTagAliasByName,
   aliasContentTag,
+  excludeContentTagCandidatePair,
   fetchAdminContentTags,
+  fetchContentSearchEngineStatus,
   fetchContentTagAliases,
-  removeContentTagAlias
+  fetchContentTagCandidates,
+  removeContentTagAlias,
+  synchronizeContentSearchIndex
 } from '../../app/features/content/api/tagAdmin'
 import { fetchInterestOptions, saveInterestOptions } from '../../app/features/recommendation/api/interestOptionAdmin'
 import type { FetchOptions, Fetcher } from '../../app/services/http'
 
 function recordingFetcher(data: unknown) {
-  const calls: Array<{ url: string; options: FetchOptions }> = []
+  const calls: Array<{ url: string, options: FetchOptions }> = []
   const fetcher = vi.fn(async (url: string, options: FetchOptions = {}) => {
     calls.push({ url, options })
-    return options.method === 'DELETE' ? undefined : { data }
+    return options.method === 'DELETE' || data === undefined ? undefined : { data }
   }) as unknown as Fetcher
   return { calls, fetcher }
 }
@@ -43,7 +45,7 @@ describe('content tag admin api', () => {
     expect(page.items[1]).toEqual({ id: '21', name: '紫悦', usageCount: 0, canonical: { id: '20', name: '暮光闪闪' }, aliasCount: 0 })
   })
 
-  it('merges a tag into its canonical tag and reports the moved works', async () => {
+  it('merges a tag into its canonical tag and supports adding a synonym directly by name', async () => {
     const { calls, fetcher } = recordingFetcher({
       alias: { id: '21', name: '紫悦' }, canonical: { id: '20', name: '暮光闪闪' }, movedArticles: 178
     })
@@ -51,9 +53,16 @@ describe('content tag admin api', () => {
     await expect(aliasContentTag('21', '20', { fetcher })).resolves.toEqual({
       alias: { id: '21', name: '紫悦' }, canonical: { id: '20', name: '暮光闪闪' }, movedArticles: 178
     })
+    await expect(addContentTagAliasByName('20', '  紫悦  ', { fetcher })).resolves.toEqual({
+      alias: { id: '21', name: '紫悦' }, canonical: { id: '20', name: '暮光闪闪' }, movedArticles: 178
+    })
     expect(calls[0]).toMatchObject({
       url: '/api/v1/admin/content/tags/21/alias',
       options: { method: 'PUT', body: { canonicalTagId: '20' }, headers: { 'X-EUFrame-CSRF': '1' } }
+    })
+    expect(calls[1]).toMatchObject({
+      url: '/api/v1/admin/content/tags/20/aliases',
+      options: { method: 'POST', body: { aliasName: '紫悦' }, headers: { 'X-EUFrame-CSRF': '1' } }
     })
   })
 
@@ -67,6 +76,48 @@ describe('content tag admin api', () => {
       ['GET', '/api/v1/admin/content/tags/20/aliases'],
       ['DELETE', '/api/v1/admin/content/tags/21/alias']
     ])
+  })
+
+  it('fetches algorithmic synonym candidates, records pair exclusions, and syncs search engine index', async () => {
+    const candidateCall = recordingFetcher([{
+      alias: { id: '21', name: '紫悦', usageCount: 15, canonical: null, aliasCount: 0 },
+      canonical: { id: '20', name: '暮光闪闪', usageCount: 288, canonical: null, aliasCount: 1 },
+      reasonCode: 'DOMAIN_LEXICON',
+      confidencePercent: 94,
+      sharedArticles: 3
+    }])
+    const candidates = await fetchContentTagCandidates(12, { fetcher: candidateCall.fetcher })
+    expect(candidates).toHaveLength(1)
+    expect(candidates[0]).toMatchObject({ reasonCode: 'DOMAIN_LEXICON', confidencePercent: 94, sharedArticles: 3 })
+    expect(candidateCall.calls[0]).toMatchObject({
+      url: '/api/v1/admin/content/tags/candidates',
+      options: { query: { limit: 12 } }
+    })
+
+    const exclusionCall = recordingFetcher(undefined)
+    await excludeContentTagCandidatePair('21', '20', { fetcher: exclusionCall.fetcher })
+    expect(exclusionCall.calls[0]).toMatchObject({
+      url: '/api/v1/admin/content/tags/exclusions',
+      options: { method: 'PUT', body: { firstTagId: '21', secondTagId: '20' } }
+    })
+
+    const searchCall = recordingFetcher({
+      activeEngine: 'MEILISEARCH',
+      meilisearchConfigured: true,
+      meilisearchHealthy: true,
+      indexReady: true,
+      indexedDocuments: 1420,
+      activeSynonymGroups: 18,
+      lastSyncedAt: '2026-12-14T08:00:00Z'
+    })
+    const status = await fetchContentSearchEngineStatus({ fetcher: searchCall.fetcher })
+    expect(status.activeEngine).toBe('MEILISEARCH')
+    expect(status.activeSynonymGroups).toBe(18)
+    await synchronizeContentSearchIndex(true, { fetcher: searchCall.fetcher })
+    expect(searchCall.calls[1]).toMatchObject({
+      url: '/api/v1/admin/content/search/reindex',
+      options: { method: 'POST', query: { full: true } }
+    })
   })
 })
 

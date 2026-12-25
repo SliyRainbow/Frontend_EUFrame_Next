@@ -4,6 +4,7 @@
  */
 import { computed } from 'vue'
 import { useI18n } from '#imports'
+import ReviewEmptyState from './ReviewEmptyState.vue'
 import type { ArticleTaxonomyTerm, ContentArticleDetail } from '../../../features/content/model/article'
 import { summarizeRevisionChanges, type ReviewChange } from '../../../features/content/model/reviewChanges'
 
@@ -62,14 +63,11 @@ function counted(added: string[], removed: string[], changed: string[]): string[
 
 <template>
   <section data-testid="review-revision-changes" class="revision-changes">
-    <header class="flex items-start gap-2.5">
+    <header class="flex items-center gap-2.5">
       <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]">
         <UIcon name="i-lucide-git-compare-arrows" class="size-4" />
       </span>
-      <div>
-        <h2>{{ t(`${CHANGES}.heading`) }}</h2>
-        <p>{{ t(`${CHANGES}.hint`) }}</p>
-      </div>
+      <h2>{{ t(`${CHANGES}.heading`) }}</h2>
     </header>
     <ul v-if="changes.length">
       <li v-for="(change, index) in changes" :key="`${change.kind}-${index}`" :data-testid="`review-change-${change.kind}`">
@@ -77,18 +75,17 @@ function counted(added: string[], removed: string[], changed: string[]): string[
         <span v-for="line in change.lines" :key="line">{{ line }}</span>
       </li>
     </ul>
-    <p v-else class="revision-changes__none">{{ t(`${CHANGES}.none`) }}</p>
+    <ReviewEmptyState v-else compact icon="i-lucide-circle-check" :message="t(`${CHANGES}.none`)" />
   </section>
 </template>
 
 <style scoped>
 .revision-changes {
   display: grid;
-  gap: 14px;
+  gap: 12px;
   padding: 18px 20px;
-  border-radius: var(--md-sys-shape-large, 16px);
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 75%, transparent);
-  background: var(--md-sys-color-surface-container-lowest);
+  border-radius: var(--md-sys-shape-extra-large, 24px);
+  background: var(--md-sys-color-surface-container-low);
 }
 
 .revision-changes h2 {
@@ -97,21 +94,14 @@ function counted(added: string[], removed: string[], changed: string[]): string[
   font-weight: 700;
 }
 
-.revision-changes header p,
-.revision-changes__none {
-  margin: 2px 0 0;
-  color: var(--md-sys-color-on-surface-variant);
-  font-size: 12px;
-}
-
 .revision-changes ul {
   display: grid;
   gap: 8px;
   margin: 0;
-  padding: 10px 12px;
+  padding: 12px 14px;
   list-style: none;
-  border-radius: 12px;
-  background: var(--md-sys-color-surface-container-low);
+  border-radius: 14px;
+  background: var(--md-sys-color-surface-container);
 }
 
 .revision-changes li {

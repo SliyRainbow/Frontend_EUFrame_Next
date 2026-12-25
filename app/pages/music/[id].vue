@@ -172,6 +172,17 @@ const { activeKeys: activeActionKeys, busyKeys, actionCount, bumpActionCount, in
   initialStatus: () => ({ liked: detail.value.liked, collected: detail.value.collected }),
   onStatusChange: status => { detail.value.liked = status.liked; detail.value.collected = status.collected },
   title: () => detail.value.title,
+  sharePayload: () => loaded.value ? {
+    kind: 'MUSIC',
+    title: detail.value.title,
+    coverUrl: detail.value.coverUrl || null,
+    authorName: detail.value.artist || detail.value.author.nickname,
+    authorAvatarUrl: detail.value.author.avatarUrl,
+    metaBadge: detail.value.album || (detail.value.audioSources.length > 1 ? `${detail.value.audioSources.length} 首` : null),
+    summary: detail.value.summary || richTextToPlainText(detail.value.description),
+    tags: detail.value.tags,
+    publishedAt: detail.value.publishedAt
+  } : null,
   services: {
     fetchStatus: fetchArticleActionStatus,
     setLike: setArticleLike,
@@ -195,7 +206,8 @@ const {
   submit: submitComment,
   loadMore: loadMoreComments,
   changeSort: handleCommentSortChange,
-  toggleLike: handleCommentLike
+  toggleLike: handleCommentLike,
+  removeComment: handleCommentDelete
 } = useArticleComments({
     targetCommentId, commentsReady: () => loaded.value && !commentsPending.value,
   articleId: () => detail.value.id,
@@ -263,6 +275,7 @@ const contentDownload = useContentDownload()
           :likes="titleLikeCount"
         />
         <MusicPlayer
+          v-if="showSkeleton || detail.audioSources.length > 0"
           :title="detail.title"
           :artist="detail.artist"
           :album="detail.album"
@@ -301,6 +314,7 @@ const contentDownload = useContentDownload()
         <LoadErrorState v-if="commentsError" compact :pending="commentsPending" retry-test-id="comments-retry" @retry="retrySection('comments')" />
         <CommentPanel
           v-if="!commentsError"
+          deletable
           reportable
           mentionable
           multiline
@@ -317,6 +331,7 @@ const contentDownload = useContentDownload()
           @comment-expand-children="expandCommentChildren"
           @comment-submit="submitComment"
           @comment-like="handleCommentLike"
+          @comment-delete="handleCommentDelete"
           @load-more="loadMoreComments"
           @sort-change="handleCommentSortChange"
           @comment-report="({ commentId }) => report.open({ targetType: 'COMMENT', targetId: commentId })"
@@ -338,7 +353,11 @@ const contentDownload = useContentDownload()
           @view-author="handleViewAuthor"
         />
         <LoadErrorState v-if="recommendationsError" compact :pending="recommendationsPending" retry-test-id="recommendations-retry" @retry="retrySection('recommendations')" />
-        <ContentRecommendationList :items="detail.recommendations" :loading="showSkeleton || recommendationsPending" />
+        <ContentRecommendationList
+          v-if="detail.recommendations.length || showSkeleton || recommendationsPending"
+          :items="detail.recommendations"
+          :loading="showSkeleton || recommendationsPending"
+        />
       </template>
     </ContentDetailLayout>
     <ReportDialog

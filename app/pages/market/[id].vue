@@ -22,6 +22,7 @@ import { useProductEvaluations } from '../../composables/commerce/useProductEval
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useAuthDialog } from '../../composables/auth/useAuthDialog'
 import { useFeedback } from '../../composables/ui/useFeedback'
+import { useSharePoster } from '../../composables/ui/useSharePoster'
 import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { useSeo } from '../../composables/ui/useSeo'
 import { useReducedMotion } from '../../composables/ui/useReducedMotion'
@@ -34,6 +35,9 @@ import {
   unfavoriteProduct
 } from '../../features/commerce/api/productFavorite'
 import { ApiError } from '../../services/http'
+import { richTextToPlainText } from '../../features/content/presentation/richTextSanitizer'
+import { formatContentDate } from '../../features/content/presentation/detailPresentation'
+import { priceOptionsLabel } from '../../features/commerce/presentation/order'
 import { purchaseLimit, skuInStock, type ProductSku } from '../../features/commerce/model/storefront'
 
 const { t } = useI18n()
@@ -47,6 +51,7 @@ const evaluations = useProductEvaluations()
 const { isAuthenticated, sessionKey } = useAuthSession()
 const { openAuthDialog } = useAuthDialog()
 const feedback = useFeedback()
+const { openSharePoster } = useSharePoster()
 const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
 
@@ -175,6 +180,28 @@ async function toggleFavorite() {
   }
 }
 
+function shareProduct() {
+  const product = detail.product.value
+  if (!product) return
+  const sku = detail.selectedSku.value
+  const amount = sku ? (sku.acceptsMoney ? sku.priceAmount : null) : product.minPriceAmount
+  const points = sku ? (sku.acceptsPoints ? sku.pricePoints : null) : product.minPricePoints
+  const selectedCover = (sku && skuImageShown(sku)) || product.coverUrl || product.imageUrls[0] || null
+
+  openSharePoster({
+    kind: 'PRODUCT',
+    title: product.title,
+    coverUrl: selectedCover,
+    authorName: product.merchantName || t('pages.market.card.unknownSeller'),
+    authorAvatarUrl: product.merchantAvatarUrl,
+    metaBadge: sku?.displayName || null,
+    priceLabel: priceOptionsLabel(amount, points, t) || null,
+    summary: product.subtitle || richTextToPlainText(product.description),
+    tags: product.attributes.slice(0, 3).map(attr => `${attr.name}：${attr.value}`),
+    publishedAt: product.listedAt ? formatContentDate(product.listedAt) : null
+  })
+}
+
 /** 结算使用当前商品、规格与数量的快照。 */
 const checkoutSource = ref<CheckoutSource | null>(null)
 
@@ -275,7 +302,20 @@ useSeo({
           <template #header>
             <header class="space-y-2">
               <span v-if="detail.product.value.soldOut" data-testid="market-detail-sold-out" class="inline-block rounded-full bg-[var(--md-sys-color-error-container)] px-3 py-1 text-xs font-medium text-[var(--md-sys-color-on-error-container)]">{{ t('pages.market.card.soldOut') }}</span>
-              <h1 data-testid="market-detail-title" class="break-words text-2xl font-bold leading-snug text-[var(--md-sys-color-on-surface)]">{{ detail.product.value.title }}</h1>
+              <div class="flex items-start justify-between gap-2.5">
+                <h1 data-testid="market-detail-title" class="min-w-0 flex-1 break-words text-2xl font-bold leading-snug text-[var(--md-sys-color-on-surface)]">{{ detail.product.value.title }}</h1>
+                <button
+                  type="button"
+                  data-testid="market-detail-share"
+                  :aria-label="t('sharePoster.trigger')"
+                  :title="t('sharePoster.trigger')"
+                  class="mt-0.5 inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-[var(--md-sys-color-surface-container)] px-3 text-xs font-medium text-[var(--md-sys-color-on-surface-variant)] transition-colors hover:bg-[var(--md-sys-color-secondary-container)] hover:text-[var(--md-sys-color-on-secondary-container)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-primary)]"
+                  @click="shareProduct"
+                >
+                  <UIcon name="i-lucide-share-2" class="size-3.5 shrink-0" aria-hidden="true" />
+                  <span class="whitespace-nowrap">{{ t('sharePoster.trigger') }}</span>
+                </button>
+              </div>
               <p v-if="detail.product.value.subtitle" class="break-words text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{{ detail.product.value.subtitle }}</p>
             </header>
           </template>

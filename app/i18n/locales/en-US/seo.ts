@@ -1,70 +1,69 @@
 /**
- * SEO copy: title and description i18n namespace.
+ * SEO copy: default page titles and descriptions.
  *
- * Mirrors zh-CN/seo.ts. Adding a key here without zh-CN equivalent (or vice-versa) breaks i18n
- * type checking — keep both in sync. Length guidelines: titles unsuffixed (titleTemplate adds
- * "- EUFrame NEXT"), descriptions 150-160 chars with a self-contained first sentence.
+ * Mirrors zh-CN/seo.ts. Home description prefers admin-configured `site_basic.description`
+ * when present, falling back to generic creator-community copy here.
  */
 export default {
   seo: {
     home: {
       title: 'Home',
-      description: 'EUFrame NEXT is a next-generation archive and curation platform for My Little Pony fan creations — videos, art, music, fiction, games and merch from the global Brony community.'
+      description: 'A multi-media creative archive and community platform bringing together videos, illustrations, music, literature, games, and creator merchandise.'
     },
     forum: {
       index: {
         title: 'Forum',
-        description: 'The community forum of EUFrame NEXT: introductions, casual chat, canon discussion and site feedback. Start a topic and talk with bronies around the world.'
+        description: 'Community discussion boards for introductions, creative exchange, Q&A, and site feedback.'
       },
       topic: {
-        descriptionFallback: 'Join this discussion on the EUFrame NEXT forum and share your thoughts with fellow fans.'
+        descriptionFallback: 'Join this community discussion and share your thoughts with fellow creators and readers.'
       }
     },
     video: {
       index: {
         title: 'Videos',
-        description: 'A festival of light and rhythm — fan animations, PMVs, lore breakdowns and beat-synced edits. From technically dazzling shorts to "20% cooler" moments, every frame reflects Brony creators’ love.'
+        description: 'Explore animations, music videos, breakdowns, and creative shorts with adaptive streaming and real-time danmaku.'
       },
       detail: {
-        descriptionFallback: 'Watch this MLP fan video on EUFrame NEXT and join the global Brony community to share what you discover.'
+        descriptionFallback: 'Watch this video release online and join the community discussion.'
       }
     },
     gallery: {
       title: 'Gallery',
-      description: 'A kaleidoscope of Equestria built by artists worldwide — from the Mane 6’s warmest moments, to epic battles, to the boundless possibilities of OC characters. Every piece is a window into a parallel pony universe.'
+      description: 'Discover illustrations, comics, concept art, and visual collections crafted by community artists.'
     },
     music: {
       title: 'Music',
-      description: 'Friendship is the universe’s most harmonious song. Original MLP fan music — electronic remixes of the show, symphonic epics for beloved characters, soul-touching originals. Put on your headphones and feel the harmony.'
+      description: 'Listen to original tracks, remixes, instrumental albums, and vocal releases with multi-disc playlists and synced lyrics.'
     },
     musicPopular: {
       title: 'Popular Music',
-      description: 'Browse the MLP fan music and popular releases getting the most community attention.'
+      description: 'Browse the music releases and tracks receiving the most attention across the community.'
     },
     musicLatest: {
       title: 'Latest Music',
-      description: 'Discover newly published MLP fan music, fresh tracks, and recent releases.'
+      description: 'Discover newly published tracks, albums, and audio works.'
     },
     games: {
       title: 'Games',
-      description: 'Step hoof-first into Equestria. Fan-made MLP games from Brony developers worldwide give imagination a new interactive form, letting you live the adventures you’ve always dreamed of.'
+      description: 'Explore indie games, interactive fiction, mods, and multi-platform releases from community developers.'
     },
     literature: {
       title: 'Literature',
-      description: 'When the animation curtain falls, the story continues. Original MLP fan fiction — Canterlot court intrigue, Everfree Forest expeditions, intimate slice-of-life moments and world-shaking epics. Ready for a text adventure?'
+      description: 'Read serialized novels, short stories, lore essays, and creative writing with chapter navigation and e-book export.'
     },
     community: {
       title: 'Discussions',
-      description: 'Where minds and hearts collide — show lore, fan creation showcases, the latest movie and season discussions. Join the global Brony community to talk about Equestria’s past, present and future.'
+      description: 'Connect over creative craft, work reviews, Q&A, and community topics in a welcoming space.'
     },
     market: {
       title: 'Market',
       searchTitle: 'Products matching “{keyword}”',
-      description: 'Bring a piece of Equestria home. Curated merch from official and fan creators — pins, figures, art books, apparel, and limited collabs. Carry your love for the show from screen to everyday life.'
+      description: 'Shop curated creator merchandise, art books, collectibles, and original goods.'
     },
     user: {
       descriptionWithBio: '{nickname}: {bio}',
-      descriptionFallback: '{nickname}’s profile on EUFrame NEXT — see their submitted creations, activity and favorites.'
+      descriptionFallback: '{nickname}’s profile — explore their published works, community posts, and public favorites.'
     },
     account: {
       hubTitle: '{nickname}’s account center',

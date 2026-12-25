@@ -60,9 +60,15 @@ describe('theme settings', () => {
   })
 
   it('takes only image addresses the upload service hands out, with nothing that could break out of url()', () => {
-    for (const url of ['/api/uploads/a.png', 'https://cdn.example.com/x/a.webp']) expect(isThemeImageUrl(url)).toBe(true)
+    for (const url of [
+      '/api/v1/media/1/content',
+      '/api/v1/media/123456789012345678/content',
+      '/api/uploads/a.png',
+      'https://cdn.example.com/x/a.webp'
+    ]) expect(isThemeImageUrl(url), url).toBe(true)
     for (const url of [
       'javascript:alert(1)', 'data:image/png;base64,AAAA', 'http://cdn.example.com/a.png', '//evil.example.com/a.png',
+      '/api/v1/media/0/content', '/api/v1/media/1234567890123456789/content', '/api/v1/media/12/content?x=1',
       '/api/uploads/../secret.png', '/elsewhere/a.png', 'https://cdn.example.com', 'https://cdn.example.com/a.png")}body{x:y',
       'https://cdn.example.com/a b.png', "https://cdn.example.com/a'.png", 'https://cdn.example.com/a(1).png',
       'https://user:pw@cdn.example.com/a.png', 'HTTPS://cdn.example.com/a.png'

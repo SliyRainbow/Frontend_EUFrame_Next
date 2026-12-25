@@ -30,13 +30,13 @@ const toneToBg: Record<'blue' | 'amber' | 'emerald' | 'rose' | 'slate', string> 
   <NuxtLink
     v-if="to"
     :to="to"
-    class="group flex items-center gap-4 rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)] p-5 transition-colors hover:bg-[var(--md-sys-color-surface-container)]"
+    class="admin-surface-card group flex items-center gap-3.5 p-4 transition-colors hover:bg-[var(--md-sys-color-surface-container)]"
   >
     <span
       v-if="icon"
-      :class="['grid size-12 shrink-0 place-items-center rounded-xl', toneToBg[tone ?? 'blue']]"
+      :class="['grid size-11 shrink-0 place-items-center rounded-xl', toneToBg[tone ?? 'blue']]"
     >
-      <UIcon :name="icon" class="size-6" />
+      <UIcon :name="icon" class="size-5" />
     </span>
     <div class="min-w-0 flex-1">
       <div class="flex items-center justify-between gap-2 text-sm text-[var(--md-sys-color-on-surface-variant)]">
@@ -50,13 +50,13 @@ const toneToBg: Record<'blue' | 'amber' | 'emerald' | 'rose' | 'slate', string> 
   </NuxtLink>
   <div
     v-else
-    class="flex items-center gap-4 rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)] p-5"
+    class="admin-surface-card flex items-center gap-3.5 p-4"
   >
     <span
       v-if="icon"
-      :class="['grid size-12 shrink-0 place-items-center rounded-xl', toneToBg[tone ?? 'blue']]"
+      :class="['grid size-11 shrink-0 place-items-center rounded-xl', toneToBg[tone ?? 'blue']]"
     >
-      <UIcon :name="icon" class="size-6" />
+      <UIcon :name="icon" class="size-5" />
     </span>
     <div class="min-w-0 flex-1">
       <div class="text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ label }}</div>

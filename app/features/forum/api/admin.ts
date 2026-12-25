@@ -6,8 +6,9 @@
 import { buildOptions, getDefaultFetcher, unwrap, type SpringPage, type ApiRequestOptions } from '../../../services/http'
 import { normalizeId, type ApiId } from '../../../utils/id'
 import { safeImageUrl } from '../../../utils/safeUrl'
+import type { MediaAssetCatalogPage } from '../../media/model/asset'
 
-export type AdminForumTopicStatus = 'PUBLISHED' | 'PENDING' | 'REJECTED' | 'HIDDEN' | 'DELETED'
+export type AdminForumTopicStatus = 'PUBLISHED' | 'PENDING' | 'REJECTED' | 'DELETED'
 
 export type AdminForumViewAccess = 'PUBLIC' | 'SIGNIN' | 'VIP'
 export type AdminForumPostAccess = 'ALL' | 'SIGNIN' | 'VIP' | 'MODERATOR'
@@ -205,6 +206,30 @@ export async function fetchAdminForumTopics(
   return { ...page, content: page.content.map(mapTopic) }
 }
 
+export interface AdminForumTopicEvent {
+  id: string
+  action: string
+  detail: string
+  operatorName: string
+  createdAt: string
+}
+
+export async function fetchAdminForumTopicHistory(
+  topicId: ApiId,
+  page: number,
+  options: ApiRequestOptions = {}
+): Promise<SpringPage<AdminForumTopicEvent>> {
+  const fetcher = options.fetcher ?? getDefaultFetcher()
+  const id = encodeURIComponent(normalizeId(topicId, 'topic id'))
+  const result = await unwrap(
+    () => fetcher<SpringPage<AdminForumTopicEvent>>(`/api/v1/admin/forum/topics/${id}/history`, buildOptions({
+      apiBase: options.apiBase, signal: options.signal, query: { page, size: 12 }
+    })),
+    'api.admin.fetchAdminForumTopicHistory'
+  )
+  return { ...result, content: result.content.map(event => ({ ...event, id: normalizeId(event.id, 'event id') })) }
+}
+
 export async function reviewAdminForumTopic(
   topicId: ApiId,
   payload: { action: 'approve' | 'reject', reason?: string },
@@ -235,9 +260,46 @@ export async function moderateAdminForumTopic(
   )
 }
 
+export type ForumImageScope = 'SELF' | 'TOPIC'
+
+export async function fetchAdminForumTopicImages(
+  topicId: ApiId,
+  query: { scope: ForumImageScope, keyword?: string, cursor?: string, size?: number },
+  options: ApiRequestOptions = {}
+): Promise<MediaAssetCatalogPage> {
+  const fetcher = options.fetcher ?? getDefaultFetcher()
+  const page = await unwrap(() => fetcher<MediaAssetCatalogPage>(
+    `/api/v1/admin/forum/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}/media`,
+    buildOptions({
+      apiBase: options.apiBase,
+      signal: options.signal,
+      query: {
+        scope: query.scope,
+        keyword: query.keyword?.trim() || undefined,
+        cursor: query.cursor,
+        size: query.size ?? 30
+      }
+    })
+  ), 'api.content.listMediaAssets')
+  return {
+    items: page.items.map(asset => ({ ...asset, id: normalizeId(asset.id, 'media id') })),
+    ...(page.nextCursor ? { nextCursor: page.nextCursor } : {})
+  }
+}
+
+export interface AdminForumTopicRevisionPayload {
+  title: string
+  content: string
+  coverImage?: string
+  viewAccess?: 'PUBLIC' | 'SIGNIN' | 'REPLY' | 'VIP'
+  topic?: string
+  tags?: string[]
+  note: string
+}
+
 async function topicAction(
   topicId: ApiId,
-  action: 'hide' | 'restore' | 'delete',
+  action: 'withdraw' | 'restore' | 'delete',
   reason: string | undefined,
   options: ApiRequestOptions
 ): Promise<void> {
@@ -251,8 +313,23 @@ async function topicAction(
   )
 }
 
-export function hideAdminForumTopic(topicId: ApiId, reason?: string, options: ApiRequestOptions = {}) {
-  return topicAction(topicId, 'hide', reason, options)
+export function takeDownAdminForumTopic(topicId: ApiId, reason: string, options: ApiRequestOptions = {}) {
+  return topicAction(topicId, 'withdraw', reason, options)
+}
+
+export async function reviseAdminForumTopic(
+  topicId: ApiId,
+  payload: AdminForumTopicRevisionPayload,
+  options: ApiRequestOptions = {}
+): Promise<void> {
+  const fetcher = options.fetcher ?? getDefaultFetcher()
+  await unwrap(
+    () => fetcher<string>(
+      `/api/v1/admin/forum/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}/revise`,
+      buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'POST', body: payload })
+    ),
+    'api.admin.topicAction'
+  )
 }
 
 export function restoreAdminForumTopic(topicId: ApiId, options: ApiRequestOptions = {}) {
@@ -261,6 +338,113 @@ export function restoreAdminForumTopic(topicId: ApiId, options: ApiRequestOption
 
 export function deleteAdminForumTopic(topicId: ApiId, reason?: string, options: ApiRequestOptions = {}) {
   return topicAction(topicId, 'delete', reason, options)
+}
+
+// ---------- 回帖巡检与治理 ----------
+
+export type AdminForumReplyStatus = 'PUBLISHED' | 'DELETED'
+
+export interface AdminForumReplyItem {
+  id: string
+  topicId: string
+  topicTitle: string
+  boardSlug: string
+  boardName: string
+  authorId: string
+  authorName: string
+  authorAvatarUrl: string
+  parentReplyId: string | null
+  floorNo: number | null
+  parentFloorNo: number | null
+  parentAuthorName: string | null
+  parentExcerpt: string | null
+  parentDeleted: boolean
+  replyToAuthorName: string | null
+  content: string
+  imageUrls: string[]
+  status: AdminForumReplyStatus
+  reactionCount: number
+  childCount: number
+  highlighted: boolean
+  accepted: boolean
+  createdAt: string
+  deletedBy: string | null
+  deletedByName: string | null
+  deletedAt: string | null
+  deleteReason: string | null
+}
+
+export interface AdminForumReplyQuery {
+  status?: AdminForumReplyStatus
+  topicId?: ApiId
+  userId?: ApiId
+  keyword?: string
+  page?: number
+  size?: number
+}
+
+type RawAdminForumReplyItem = Omit<
+  AdminForumReplyItem,
+  'id' | 'topicId' | 'authorId' | 'parentReplyId' | 'deletedBy'
+> & {
+  id: ApiId
+  topicId: ApiId
+  authorId: ApiId
+  parentReplyId: ApiId | null
+  deletedBy: ApiId | null
+}
+
+function mapAdminReply(raw: RawAdminForumReplyItem): AdminForumReplyItem {
+  return {
+    ...raw,
+    id: normalizeId(raw.id, 'reply id'),
+    topicId: normalizeId(raw.topicId, 'topic id'),
+    authorId: normalizeId(raw.authorId, 'author id'),
+    parentReplyId: raw.parentReplyId == null ? null : normalizeId(raw.parentReplyId, 'parent reply id'),
+    deletedBy: raw.deletedBy == null ? null : normalizeId(raw.deletedBy, 'deletedBy id'),
+    imageUrls: Array.isArray(raw.imageUrls) ? raw.imageUrls : []
+  }
+}
+
+export async function fetchAdminForumReplies(
+  query: AdminForumReplyQuery = {},
+  options: ApiRequestOptions = {}
+): Promise<SpringPage<AdminForumReplyItem>> {
+  const fetcher = options.fetcher ?? getDefaultFetcher()
+  const page = await unwrap(
+    () => fetcher<SpringPage<RawAdminForumReplyItem>>('/api/v1/admin/forum/replies', buildOptions({
+      apiBase: options.apiBase,
+      signal: options.signal,
+      query: {
+        status: query.status,
+        topicId: query.topicId == null || query.topicId === '' ? undefined : normalizeId(query.topicId, 'topic id'),
+        userId: query.userId == null || query.userId === '' ? undefined : normalizeId(query.userId, 'user id'),
+        keyword: query.keyword?.trim() || undefined,
+        page: query.page,
+        size: query.size
+      }
+    })),
+    'api.admin.fetchAdminForumReplies'
+  )
+  return {
+    ...page,
+    content: (page.content ?? []).map(mapAdminReply)
+  }
+}
+
+export async function highlightAdminForumReply(
+  replyId: ApiId,
+  highlighted: boolean,
+  options: ApiRequestOptions = {}
+): Promise<void> {
+  const fetcher = options.fetcher ?? getDefaultFetcher()
+  await unwrap(
+    () => fetcher<string>(
+      `/api/v1/admin/forum/replies/${encodeURIComponent(normalizeId(replyId, 'reply id'))}/highlight`,
+      buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'POST', body: { highlighted } })
+    ),
+    'api.admin.highlightAdminForumReply'
+  )
 }
 
 export async function deleteAdminForumReply(
@@ -387,4 +571,190 @@ export function handleAdminForumModeratorApplication(
     ),
     'api.admin.handleAdminForumModeratorApplication'
   )
+}
+
+// ---------- 话题与标签治理 ----------
+
+export type AdminForumTagKind = 'TOPIC' | 'TAG'
+export type AdminForumTagFilter = 'TOPIC' | 'TAG' | 'UNUSED'
+
+export interface AdminForumTagItem {
+  id: string
+  kind: AdminForumTagKind
+  name: string
+  pinned: boolean
+  usageCount: number
+  publishedCount: number
+  createdAt: string
+}
+
+export interface AdminForumTagPage {
+  items: AdminForumTagItem[]
+  page: number
+  totalPages: number
+  totalElements: number
+}
+
+export interface AdminForumTagMergeResult {
+  sourceId: string
+  sourceName: string
+  target: AdminForumTagItem
+  affectedTopics: number
+}
+
+export interface AdminForumTagPurgeResult {
+  deletedCount: number
+}
+
+type ApiForumTagItem = Omit<AdminForumTagItem, 'id'> & { id: ApiId }
+type ApiForumTagMergeResult = Omit<AdminForumTagMergeResult, 'sourceId' | 'target'> & {
+  sourceId: ApiId
+  target: ApiForumTagItem
+}
+
+function mapForumTag(raw: ApiForumTagItem): AdminForumTagItem {
+  return {
+    id: normalizeId(raw.id, 'forum tag id'),
+    kind: raw.kind === 'TAG' ? 'TAG' : 'TOPIC',
+    name: String(raw.name ?? ''),
+    pinned: Boolean(raw.pinned),
+    usageCount: Number(raw.usageCount ?? 0),
+    publishedCount: Number(raw.publishedCount ?? 0),
+    createdAt: String(raw.createdAt ?? '')
+  }
+}
+
+export async function fetchAdminForumTags(
+  request: { filter?: AdminForumTagFilter, keyword?: string, page?: number, size?: number } = {},
+  options: ApiRequestOptions = {}
+): Promise<AdminForumTagPage> {
+  const fetcher = options.fetcher ?? getDefaultFetcher()
+  const trimmed = request.keyword?.trim()
+  const raw = await unwrap(
+    () => fetcher<SpringPage<ApiForumTagItem>>('/api/v1/admin/forum/tags', buildOptions({
+      apiBase: options.apiBase,
+      signal: options.signal,
+      query: {
+        filter: request.filter ?? 'TOPIC',
+        keyword: trimmed || undefined,
+        page: request.page ?? 1,
+        size: request.size ?? 20
+      }
+    })),
+    'api.admin.fetchAdminForumTags'
+  )
+  return {
+    items: (raw.content ?? []).map(mapForumTag),
+    page: (raw.number ?? 0) + 1,
+    totalPages: Number(raw.totalPages ?? 0),
+    totalElements: Number(raw.totalElements ?? 0)
+  }
+}
+
+export async function createAdminForumTag(
+  payload: { kind?: AdminForumTagKind, name: string, pinned?: boolean },
+  options: ApiRequestOptions = {}
+): Promise<AdminForumTagItem> {
+  const fetcher = options.fetcher ?? getDefaultFetcher()
+  const created = await unwrap(
+    () => fetcher<ApiForumTagItem>('/api/v1/admin/forum/tags', buildOptions({
+      apiBase: options.apiBase,
+      signal: options.signal,
+      method: 'POST',
+      body: {
+        kind: payload.kind ?? 'TOPIC',
+        name: payload.name,
+        pinned: Boolean(payload.pinned)
+      }
+    })),
+    'api.admin.createAdminForumTag'
+  )
+  return mapForumTag(created)
+}
+
+export async function renameAdminForumTag(
+  tagId: ApiId,
+  name: string,
+  options: ApiRequestOptions = {}
+): Promise<AdminForumTagItem> {
+  const fetcher = options.fetcher ?? getDefaultFetcher()
+  const updated = await unwrap(
+    () => fetcher<ApiForumTagItem>(
+      `/api/v1/admin/forum/tags/${encodeURIComponent(normalizeId(tagId, 'forum tag id'))}`,
+      buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'PUT', body: { name } })
+    ),
+    'api.admin.renameAdminForumTag'
+  )
+  return mapForumTag(updated)
+}
+
+export async function pinAdminForumTag(
+  tagId: ApiId,
+  pinned: boolean,
+  options: ApiRequestOptions = {}
+): Promise<AdminForumTagItem> {
+  const fetcher = options.fetcher ?? getDefaultFetcher()
+  const updated = await unwrap(
+    () => fetcher<ApiForumTagItem>(
+      `/api/v1/admin/forum/tags/${encodeURIComponent(normalizeId(tagId, 'forum tag id'))}/pin`,
+      buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'PUT', body: { pinned } })
+    ),
+    'api.admin.pinAdminForumTag'
+  )
+  return mapForumTag(updated)
+}
+
+export async function mergeAdminForumTag(
+  sourceTagId: ApiId,
+  targetTagId: ApiId,
+  options: ApiRequestOptions = {}
+): Promise<AdminForumTagMergeResult> {
+  const fetcher = options.fetcher ?? getDefaultFetcher()
+  const result = await unwrap(
+    () => fetcher<ApiForumTagMergeResult>(
+      `/api/v1/admin/forum/tags/${encodeURIComponent(normalizeId(sourceTagId, 'source tag id'))}/merge`,
+      buildOptions({
+        apiBase: options.apiBase,
+        signal: options.signal,
+        method: 'POST',
+        body: { targetTagId: normalizeId(targetTagId, 'target tag id') }
+      })
+    ),
+    'api.admin.mergeAdminForumTag'
+  )
+  return {
+    sourceId: normalizeId(result.sourceId, 'source tag id'),
+    sourceName: String(result.sourceName ?? ''),
+    target: mapForumTag(result.target),
+    affectedTopics: Number(result.affectedTopics ?? 0)
+  }
+}
+
+export async function deleteAdminForumTag(
+  tagId: ApiId,
+  options: ApiRequestOptions = {}
+): Promise<void> {
+  const fetcher = options.fetcher ?? getDefaultFetcher()
+  await unwrap(
+    () => fetcher<void>(
+      `/api/v1/admin/forum/tags/${encodeURIComponent(normalizeId(tagId, 'forum tag id'))}`,
+      buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'DELETE' })
+    ),
+    'api.admin.deleteAdminForumTag'
+  )
+}
+
+export async function purgeUnusedAdminForumTags(
+  options: ApiRequestOptions = {}
+): Promise<AdminForumTagPurgeResult> {
+  const fetcher = options.fetcher ?? getDefaultFetcher()
+  const result = await unwrap(
+    () => fetcher<AdminForumTagPurgeResult>('/api/v1/admin/forum/tags/unused', buildOptions({
+      apiBase: options.apiBase,
+      signal: options.signal,
+      method: 'DELETE'
+    })),
+    'api.admin.purgeUnusedAdminForumTags'
+  )
+  return { deletedCount: Number(result.deletedCount ?? 0) }
 }

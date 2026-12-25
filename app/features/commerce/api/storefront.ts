@@ -93,8 +93,7 @@ export type StorefrontProductWire = Omit<StorefrontProduct, 'id' | 'merchantId' 
 }
 
 /**
- * 收藏列表（product-favorite.ts）返回的是同一份店面商品视图，共用这一个映射：
- * 各归一各的，迟早会在 id 字符串化或金额精度上分叉。
+ * 将店面商品传输 DTO 归一化为领域对象（与 `productFavorite.ts` 收藏商品列表共享一致映射）。
  */
 export function mapStorefrontProduct(wire: StorefrontProductWire): StorefrontProduct {
   return {

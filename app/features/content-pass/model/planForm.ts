@@ -1,4 +1,4 @@
-/** 高级通行证套餐表单，支持30天与15天两种时长，统一授予 ADULT 访问权限。 */
+/** 通行证套餐表单：支持 TEEN（全年龄会员）与 ADULT（成人与会员）分级，支持 1–3650 天自定义时长或永久套餐。 */
 import {
   emptyListingForm,
   listingDraftOf,
@@ -10,7 +10,7 @@ import {
   type ListingIdentityProblem,
   type ListingTermsProblem,
   type Listed
-} from '../../system-shop/model/listingForm'
+} from '../../wallet-pay/model/listingForm'
 import type { PassRating } from './contentPass'
 
 export interface PassPlanForm extends ListingForm {
@@ -24,7 +24,7 @@ export interface PassPlanDraft extends ListingDraft {
 export type PassPlanFormProblem = ListingIdentityProblem | ListingTermsProblem
 
 export function emptyPassPlanForm(): PassPlanForm {
-  return { ...emptyListingForm(), name: '高级通行证', rating: 'ADULT' }
+  return { ...emptyListingForm(), name: '高级通行证', durationDays: '30', rating: 'ADULT' }
 }
 
 export function passPlanFormOf(plan: Listed & { rating: PassRating }): PassPlanForm {
@@ -33,10 +33,9 @@ export function passPlanFormOf(plan: Listed & { rating: PassRating }): PassPlanF
 
 /** 第一处不合规的地方；都合规为 null。 */
 export function passPlanFormProblem(form: PassPlanForm): PassPlanFormProblem | null {
-  if (form.permanent || !['15', '30'].includes(form.durationDays)) return 'duration'
   return listingIdentityProblem(form) ?? listingTermsProblem(form)
 }
 
 export function passPlanDraftOf(form: PassPlanForm): PassPlanDraft {
-  return { ...listingDraftOf(form), rating: 'ADULT', name: form.durationDays === '15' ? '临时高级通行证' : '高级通行证' }
+  return { ...listingDraftOf(form), rating: form.rating }
 }

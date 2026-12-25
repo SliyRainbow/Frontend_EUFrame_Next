@@ -1,5 +1,5 @@
 import { httpFailure } from '../fixtures/api-problem'
-import { fetchSearchResult, fetchSuggestions, type SearchPage, type SearchFetcher } from '../../app/features/search/api/search'
+import { fetchSearchResult, fetchSuggestions, type SearchPage, type SearchFetcher } from '../../app/features/discovery/api/search'
 import { mapContentSummaryToFeedItem, type ContentSummary } from '../../app/features/content/model/summary'
 import { mapContentToMusicTrack } from '../../app/features/content/presentation/feedMappers'
 

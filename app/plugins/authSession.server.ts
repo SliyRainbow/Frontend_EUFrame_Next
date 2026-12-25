@@ -19,6 +19,7 @@ interface MeResponse {
 export default defineNuxtPlugin({
   name: 'auth-session',
   enforce: 'pre',
+  parallel: true,
   async setup() {
     const cookie = useRequestHeaders(['cookie']).cookie
     if (!cookie) return

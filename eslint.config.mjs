@@ -204,7 +204,7 @@ export default withNuxt({
       patterns: [...sourceIsolationPatterns, ...uiStatePatterns]
     }],
     'euframe/domain-boundary': ['error', {
-      forbidDomains: ['content', 'commerce', 'forum', 'admin', 'account', 'decoration', 'content-pass', 'system-shop', 'mascot'],
+      forbidDomains: ['content', 'commerce', 'forum', 'discovery', 'decoration', 'content-pass', 'wallet-pay', 'mascot'],
       reason: 'Horizontal media infrastructure must remain domain-neutral and never depend on vertical business slices.'
     }]
   }
@@ -222,17 +222,17 @@ export default withNuxt({
   plugins: { euframe: euframeArchitecturePlugin },
   rules: {
     'euframe/domain-boundary': ['error', {
-      forbidDomains: ['commerce', 'content', 'forum', 'admin'],
-      reason: 'User domain modules mirror euframe-user and must not depend on commerce, content, forum or admin.'
+      forbidDomains: ['commerce', 'content', 'forum', 'discovery'],
+      reason: 'User domain modules mirror euframe-user and must not depend on commerce, content, forum or discovery.'
     }]
   }
 }, {
-  files: ['app/features/system-shop/**/*.ts'],
+  files: ['app/features/wallet-pay/**/*.ts'],
   plugins: { euframe: euframeArchitecturePlugin },
   rules: {
     'euframe/domain-boundary': ['error', {
-      forbidDomains: ['decoration', 'content-pass', 'commerce', 'content', 'forum', 'admin', 'account'],
-      reason: 'System-shop shared kernel must remain below vertical virtual-goods slices and never depend on decoration, content-pass, commerce, content, forum, admin or account.'
+      forbidDomains: ['decoration', 'content-pass', 'commerce', 'content', 'forum', 'discovery'],
+      reason: 'Wallet-pay shared kernel must remain below vertical virtual-goods slices and never depend on decoration, content-pass, commerce, content, forum or discovery.'
     }]
   }
 }, {
@@ -240,8 +240,8 @@ export default withNuxt({
   plugins: { euframe: euframeArchitecturePlugin },
   rules: {
     'euframe/domain-boundary': ['error', {
-      forbidDomains: ['content-pass', 'commerce', 'content', 'forum', 'admin'],
-      reason: 'Decoration domain must stay isolated from content-pass, commerce, content, forum and admin; share wallet pricing and listing rules via features/system-shop.'
+      forbidDomains: ['content-pass', 'commerce', 'content', 'forum', 'discovery'],
+      reason: 'Decoration domain must stay isolated from content-pass, commerce, content, forum and discovery; share wallet pricing and listing rules via features/wallet-pay.'
     }]
   }
 }, {
@@ -249,8 +249,45 @@ export default withNuxt({
   plugins: { euframe: euframeArchitecturePlugin },
   rules: {
     'euframe/domain-boundary': ['error', {
-      forbidDomains: ['decoration', 'commerce', 'content', 'forum', 'admin'],
-      reason: 'Content-pass domain must stay isolated from decoration, commerce, content, forum and admin; share wallet pricing and listing rules via features/system-shop.'
+      forbidDomains: ['decoration', 'commerce', 'content', 'forum', 'discovery'],
+      reason: 'Content-pass domain must stay isolated from decoration, commerce, content, forum and discovery; share wallet pricing and listing rules via features/wallet-pay.'
+    }]
+  }
+}, {
+  files: ['app/features/forum/**/*.ts'],
+  plugins: { euframe: euframeArchitecturePlugin },
+  rules: {
+    'euframe/domain-boundary': ['error', {
+      forbidDomains: ['commerce', 'discovery', 'decoration', 'content-pass', 'wallet-pay', 'mascot'],
+      reason: 'Forum domain modules must remain isolated from commerce, virtual-shop, mascot and discovery slices.'
+    }]
+  }
+}, {
+  files: ['app/features/message/**/*.ts'],
+  plugins: { euframe: euframeArchitecturePlugin },
+  rules: {
+    'euframe/domain-boundary': ['error', {
+      forbidDomains: ['commerce', 'content', 'forum', 'discovery', 'decoration', 'content-pass', 'wallet-pay', 'mascot'],
+      reason: 'Messaging and notification modules must remain isolated from vertical content, forum, commerce and discovery slices.'
+    }]
+  }
+}, {
+  files: ['app/features/moderation/**/*.ts'],
+  plugins: { euframe: euframeArchitecturePlugin },
+  rules: {
+    'euframe/domain-boundary': ['error', {
+      forbidDomains: ['commerce', 'content', 'forum', 'discovery', 'decoration', 'content-pass', 'wallet-pay', 'mascot'],
+      reason: 'Moderation reporting contract must stay domain-neutral and never depend on vertical business slices.'
+    }]
+  }
+}, {
+  files: ['app/composables/ui/**/*.ts'],
+  rules: {
+    'no-restricted-imports': ['error', {
+      patterns: [...sourceIsolationPatterns, {
+        group: ['**/features/**', '**/stores/**'],
+        message: 'Design-system UI composables must remain domain-neutral and never depend on business features or stores.'
+      }]
     }]
   }
 }, {
@@ -268,7 +305,7 @@ export default withNuxt({
   plugins: { euframe: euframeArchitecturePlugin },
   rules: {
     'euframe/domain-boundary': ['error', {
-      forbidDomains: ['commerce', 'moderation', 'user', 'account', 'decoration', 'content-pass', 'system-shop', 'forum', 'admin'],
+      forbidDomains: ['commerce', 'moderation', 'user', 'decoration', 'content-pass', 'wallet-pay', 'forum', 'discovery'],
       reason: 'Shared components must remain cross-domain and never couple to vertical business slices; place domain-specific components in their owning folder.'
     }]
   }
@@ -290,6 +327,7 @@ export default withNuxt({
     'app/plugins/**/*.ts',
     'app/types/**/*.ts',
     'app/i18n/locales/*/*.ts',
+    'server/middleware/**/*.ts',
     'server/plugins/**/*.ts',
     'server/utils/**/*.ts'
   ],

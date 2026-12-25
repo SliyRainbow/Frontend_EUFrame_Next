@@ -9,7 +9,7 @@ import { useI18n, useRuntimeConfig } from '#imports'
 import { safeImageUrl } from '../../utils/safeUrl'
 import { formatCount } from '../../features/content/presentation/feedMappers'
 import { setFollowing } from '../../features/user/api/follow'
-import type { SuggestedCreator } from '../../features/feed/model/followingTimeline'
+import type { SuggestedCreator } from '../../features/discovery/model/followingTimeline'
 
 withDefaults(defineProps<{
   creators: SuggestedCreator[]

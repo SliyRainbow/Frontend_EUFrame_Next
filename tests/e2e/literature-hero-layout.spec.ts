@@ -77,7 +77,7 @@ for (const scenario of [
       await pendingFeed
       await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data: { items: books, nextCursor: null, hasMore: false, size: 20 } }) })
     })
-    await page.route('**/api/v1/content/taxonomy**', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data: { dimensions: [] } }) }))
+    await page.route('**/api/v1/content/taxonomy**', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data: { terms: [] } }) }))
     await page.route('**/hero-cover-*.svg', route => {
       const index = Number(route.request().url().match(/hero-cover-(\d)/)![1])
       const [width, height] = sizes[index]!

@@ -6,7 +6,7 @@
  * 3. 激活态默认静音内联预览（遵循系统减少动态效果偏好），切走或卸载时自动暂停并释放流会话。
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useI18n } from '#imports'
+import { useI18n, useRuntimeConfig } from '#imports'
 import { useReducedMotion } from '../../composables/ui/useReducedMotion'
 import { resolveMediaReadRequest } from '../../features/media/api/read'
 import { createFmp4StreamSession, type Fmp4StreamSession } from '../../features/media/player/fmp4Session'
@@ -25,6 +25,7 @@ const props = withDefaults(defineProps<{
 })
 
 const { t } = useI18n()
+const config = useRuntimeConfig()
 const reducedMotion = useReducedMotion()
 const containerRef = ref<HTMLElement | null>(null)
 const videoRef = ref<HTMLVideoElement | null>(null)
@@ -110,7 +111,10 @@ async function loadSource() {
   const controller = new AbortController()
   resolveController = controller
   try {
-    const access = await resolveMediaReadRequest(props.src, { signal: controller.signal })
+    const access = await resolveMediaReadRequest(props.src, {
+      apiBase: config.public.apiBase as string | undefined,
+      signal: controller.signal
+    })
     if (seq !== resolveSequence) return
     await nextTick()
     if (seq !== resolveSequence) return
@@ -260,6 +264,7 @@ defineExpose({ pause: pausePlayback })
       <video
         ref="videoRef"
         :data-testid="testIdPrefix"
+        :aria-label="title"
         :src="resolvedSrc || undefined"
         :crossorigin="resolvedCrossOrigin"
         :poster="poster || undefined"

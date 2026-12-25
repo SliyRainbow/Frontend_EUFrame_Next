@@ -10,6 +10,7 @@ import type { ContentReviewDetail } from '../../../app/features/content/model/re
 const global = {
   stubs: {
     UIcon: { props: ['name'], template: '<span :data-icon="name" />' },
+    NuxtLink: { template: '<a><slot /></a>' },
     ReviewModeratorEditor: { template: '<div data-testid="moderator-editor-stub" />' },
     // 播放器另有测试；这里不等它异步加载，挂真的会在测试结束后才去加载播放器
     VideoPlayerPanel: { props: ['player'], template: '<div data-testid="video-player-stub" :data-source="player.sourceUrl" />' }
@@ -38,6 +39,11 @@ function detail(overrides: Partial<ContentReviewDetail> = {}): ContentReviewDeta
 }
 
 describe('ReviewWorkbench', () => {
+  beforeEach(() => {
+    // 这些用例直接操作常驻检查卡，窄屏抽屉的开关与滚动由浏览器用例覆盖。
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+  })
+
   it('decides a submission: approve and reject carry the internal note', async () => {
     const wrapper = mount(ReviewWorkbench, { props: { detail: detail() }, global })
 
@@ -54,7 +60,7 @@ describe('ReviewWorkbench', () => {
     expect(wrapper.find('[data-testid="review-take-down"]').exists()).toBe(false)
   })
 
-  it('compares a submitted revision with the live version and keeps moderator edits off', async () => {
+  it('compares a submitted revision with the live version and allows in-place moderator editing of the pending revision', async () => {
     const wrapper = mount(ReviewWorkbench, {
       props: {
         detail: detail({
@@ -68,11 +74,9 @@ describe('ReviewWorkbench', () => {
     expect(wrapper.get('[data-testid="review-change-title"]').text()).toContain('「线上标题」→「改后的标题」')
     expect(wrapper.get('[data-testid="review-article-title"]').text()).toBe('改后的标题')
     expect(wrapper.get('[data-testid="review-decision"]').text()).toContain('驳回则线上版本保持不变')
-    expect(wrapper.find('[data-testid="review-start-editing"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="review-start-editing"]').exists()).toBe(true)
 
-    const tabs = wrapper.get('md-tabs')
-    ;(tabs.element as HTMLElement & { activeTabIndex: number }).activeTabIndex = 1
-    await tabs.trigger('change')
+    await wrapper.get('[data-testid="review-version-current"]').trigger('click')
     expect(wrapper.get('[data-testid="review-article-title"]').text()).toBe('线上标题')
   })
 
@@ -111,9 +115,7 @@ describe('ReviewWorkbench', () => {
     await wrapper.get('[data-testid="review-episodes"]').findAll('[data-testid="video-episode-item"]')[1]!.trigger('click')
     expect(source()).toBe('/media/102')
 
-    const tabs = wrapper.get('md-tabs')
-    ;(tabs.element as HTMLElement & { activeTabIndex: number }).activeTabIndex = 1
-    await tabs.trigger('change')
+    await wrapper.get('[data-testid="review-version-current"]').trigger('click')
     expect(wrapper.get('[data-testid="review-article-title"]').text()).toBe('线上标题')
     expect(source()).toBe('/media/101')
   })

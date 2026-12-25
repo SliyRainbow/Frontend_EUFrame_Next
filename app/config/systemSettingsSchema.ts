@@ -15,6 +15,7 @@ export type SettingsFieldType =
   | 'boolean'
   | 'select'
   | 'url'
+  | 'image'
   | 'password'
   | 'quote-list'
 
@@ -36,8 +37,10 @@ export interface SettingsField {
   /** 是否有帮助文案（admin.system.help.<section>.<field>） */
   hasHelp?: boolean
   status?: SettingsStatus
-  /** 是否独占双栏整行（例如总开关或长描述项） */
+  /** 是否独占双栏整行（例如总开关、图片上传项或长描述项） */
   wide?: boolean
+  /** 同分组关联的主开关字段名（未开启时提示可预先配置，主开关开启后生效） */
+  dependsOn?: string
 }
 
 export interface SettingsSection {
@@ -52,17 +55,21 @@ export const systemSettingsSchema: SettingsSection[] = [
     key: 'site_basic',
     icon: 'i-lucide-globe',
     fields: [
-      { key: 'siteName', type: 'text', default: 'EUFrame' },
-      { key: 'siteUrl', type: 'url', default: '' },
-      { key: 'logoUrl', type: 'url', default: '' },
-      { key: 'faviconUrl', type: 'url', default: '' },
-      { key: 'slogan', type: 'text', default: '' },
-      { key: 'description', type: 'textarea', default: '' },
+      { key: 'siteName', type: 'text', default: 'EUFrame', hasHelp: true },
+      { key: 'siteUrl', type: 'url', default: '', hasHelp: true },
+      { key: 'slogan', type: 'text', default: '', hasHelp: true },
+      { key: 'mascotName', type: 'text', default: '', hasHelp: true },
+      { key: 'logoUrl', type: 'image', default: '', hasHelp: true, wide: true },
+      { key: 'faviconUrl', type: 'image', default: '', hasHelp: true, wide: true },
+      { key: 'homeHeroUrl', type: 'image', default: '', hasHelp: true, wide: true },
+      { key: 'authBannerUrl', type: 'image', default: '', hasHelp: true, wide: true },
+      { key: 'ogImageUrl', type: 'image', default: '', hasHelp: true, wide: true },
+      { key: 'description', type: 'textarea', default: '', hasHelp: true },
       { key: 'keywords', type: 'text', default: '', hasHelp: true },
+      { key: 'contactEmail', type: 'text', default: '', hasHelp: true },
+      { key: 'copyright', type: 'text', default: '', hasHelp: true },
       { key: 'icpBeian', type: 'text', default: '' },
-      { key: 'policeBeian', type: 'text', default: '' },
-      { key: 'copyright', type: 'text', default: '' },
-      { key: 'contactEmail', type: 'text', default: '' }
+      { key: 'policeBeian', type: 'text', default: '', hasHelp: true }
     ]
   },
   {
@@ -70,7 +77,7 @@ export const systemSettingsSchema: SettingsSection[] = [
     icon: 'i-lucide-quote',
     fields: [
       { key: 'enabled', type: 'boolean', default: false, wide: true },
-      { key: 'entries', type: 'quote-list', default: [] }
+      { key: 'entries', type: 'quote-list', default: [], dependsOn: 'enabled' }
     ]
   },
   {
@@ -83,8 +90,14 @@ export const systemSettingsSchema: SettingsSection[] = [
       { key: 'literature', type: 'boolean', default: true },
       { key: 'games', type: 'boolean', default: true },
       { key: 'community', type: 'boolean', default: true },
-      { key: 'market', type: 'boolean', default: true },
-      { key: 'search', type: 'boolean', default: true }
+      { key: 'market', type: 'boolean', default: true, hasHelp: true },
+      { key: 'search', type: 'boolean', default: true },
+      { key: 'mascot', type: 'boolean', default: true },
+      { key: 'checkin', type: 'boolean', default: true },
+      { key: 'contentPass', type: 'boolean', default: true },
+      { key: 'decorations', type: 'boolean', default: true },
+      { key: 'userTheme', type: 'boolean', default: true },
+      { key: 'messages', type: 'boolean', default: true }
     ]
   },
   {
@@ -92,9 +105,10 @@ export const systemSettingsSchema: SettingsSection[] = [
     icon: 'i-lucide-user-cog',
     fields: [
       { key: 'allowRegistration', type: 'boolean', default: true },
-      { key: 'requireEmailVerification', type: 'boolean', default: false, hasHelp: true },
-      { key: 'allowGuestBrowse', type: 'boolean', default: true },
+      { key: 'requireEmailVerification', type: 'boolean', default: false, hasHelp: true, dependsOn: 'allowRegistration' },
+      { key: 'allowGuestBrowse', type: 'boolean', default: true, hasHelp: true },
       { key: 'allowChangeUsername', type: 'boolean', default: true },
+      { key: 'enableProfileRace', type: 'boolean', default: true, hasHelp: true },
       {
         key: 'defaultRole',
         type: 'select',
@@ -106,7 +120,7 @@ export const systemSettingsSchema: SettingsSection[] = [
       },
       { key: 'usernameMinLength', type: 'number', default: 3 },
       { key: 'passwordMinLength', type: 'number', default: 8 },
-      { key: 'defaultAvatarUrl', type: 'url', default: '' }
+      { key: 'defaultAvatarUrl', type: 'image', default: '', hasHelp: true, wide: true }
     ]
   },
   {
@@ -115,7 +129,7 @@ export const systemSettingsSchema: SettingsSection[] = [
     fields: [
       { key: 'requireReviewBeforePublish', type: 'boolean', default: true },
       { key: 'allowComments', type: 'boolean', default: true },
-      { key: 'commentRequireReview', type: 'boolean', default: false },
+      { key: 'commentRequireReview', type: 'boolean', default: false, dependsOn: 'allowComments' },
       { key: 'allowDanmaku', type: 'boolean', default: true },
       { key: 'sensitiveWords', type: 'textarea', default: '', hasHelp: true }
     ]
@@ -130,7 +144,11 @@ export const systemSettingsSchema: SettingsSection[] = [
       { key: 'passPerMinute', type: 'number', default: 60 },
       { key: 'passPerHour', type: 'number', default: 600 },
       { key: 'ipPerHour', type: 'number', default: 400, hasHelp: true },
-      // 默认值展示内置列表，管理员在其上增删；保存后以存下的列表为准
+      { key: 'previewUserPerMinute', type: 'number', default: 120 },
+      { key: 'previewUserPerHour', type: 'number', default: 1200 },
+      { key: 'previewPassPerMinute', type: 'number', default: 300 },
+      { key: 'previewPassPerHour', type: 'number', default: 3000 },
+      { key: 'previewIpPerHour', type: 'number', default: 2000, hasHelp: true },
       { key: 'linkHosts', type: 'textarea', default: DEFAULT_LINK_HOSTS.join('\n'), hasHelp: true }
     ]
   },
@@ -139,24 +157,21 @@ export const systemSettingsSchema: SettingsSection[] = [
     icon: 'i-lucide-message-square',
     fields: [
       { key: 'allowNewThreads', type: 'boolean', default: true },
-      { key: 'threadRequireReview', type: 'boolean', default: false },
+      { key: 'threadRequireReview', type: 'boolean', default: false, dependsOn: 'allowNewThreads' },
       { key: 'allowGuestView', type: 'boolean', default: true },
-      { key: 'dailyPostLimit', type: 'number', default: 0, hasHelp: true },
-      { key: 'minLevelToPost', type: 'number', default: 0 }
+      { key: 'dailyPostLimit', type: 'number', default: 0, hasHelp: true, dependsOn: 'allowNewThreads' },
+      { key: 'minLevelToPost', type: 'number', default: 0, hasHelp: true, dependsOn: 'allowNewThreads' }
     ]
   },
   {
     key: 'mall_policy',
-    // 每一项后端都在用。货币符号、积分兑换比例、全站运费已退役：只收人民币，积分与现金是商品上两种独立的价格，
-    // 运费归店铺——后端白名单也删了它们，再提交会被拒（「配置包含未知字段」）。
     status: 'active',
     icon: 'i-lucide-shopping-bag',
     fields: [
-      { key: 'mallEnabled', type: 'boolean', default: true },
-      { key: 'requireProductReview', type: 'boolean', default: true, hasHelp: true },
-      { key: 'allowPointsPayment', type: 'boolean', default: true },
-      // 店铺单笔提现的下限（元），缺省与后端 RuntimeSettingsProvider 一致
-      { key: 'minWithdrawAmount', type: 'number', default: 100, hasHelp: true }
+      { key: 'mallEnabled', type: 'boolean', default: true, hasHelp: true },
+      { key: 'requireProductReview', type: 'boolean', default: true, hasHelp: true, dependsOn: 'mallEnabled' },
+      { key: 'allowPointsPayment', type: 'boolean', default: true, dependsOn: 'mallEnabled' },
+      { key: 'minWithdrawAmount', type: 'number', default: 100, hasHelp: true, dependsOn: 'mallEnabled' }
     ]
   },
   {
@@ -164,43 +179,41 @@ export const systemSettingsSchema: SettingsSection[] = [
     icon: 'i-lucide-credit-card',
     fields: [
       { key: 'epayEnabled', type: 'boolean', default: false, wide: true },
-      { key: 'epayAlipayEnabled', type: 'boolean', default: false, hasHelp: true },
-      { key: 'epayWechatEnabled', type: 'boolean', default: false, hasHelp: true },
+      { key: 'epayAlipayEnabled', type: 'boolean', default: false, hasHelp: true, dependsOn: 'epayEnabled' },
+      { key: 'epayWechatEnabled', type: 'boolean', default: false, hasHelp: true, dependsOn: 'epayEnabled' },
       { key: 'rechargePresetAmounts', type: 'text', default: '10, 20, 50, 100, 200, 500', hasHelp: true, wide: true },
       { key: 'rechargeNotice', type: 'textarea', default: '', hasHelp: true, wide: true },
-      { key: 'epayGateway', type: 'url', default: 'https://order.eqmemory.cn', hasHelp: true },
-      { key: 'epayPid', type: 'text', default: '' },
-      // 密钥只写不读：与邮件密码同一套 sensitive 语义，不经公开接口下发
-      { key: 'epayMerchantPrivateKey', type: 'textarea', default: '', sensitive: true, hasHelp: true, wide: true },
-      { key: 'epayPlatformPublicKey', type: 'textarea', default: '', sensitive: true, hasHelp: true, wide: true }
+      { key: 'epayGateway', type: 'url', default: '', hasHelp: true, dependsOn: 'epayEnabled' },
+      { key: 'epayPid', type: 'text', default: '', dependsOn: 'epayEnabled' },
+      { key: 'epayMerchantPrivateKey', type: 'textarea', default: '', sensitive: true, hasHelp: true, wide: true, dependsOn: 'epayEnabled' },
+      { key: 'epayPlatformPublicKey', type: 'textarea', default: '', sensitive: true, hasHelp: true, wide: true, dependsOn: 'epayEnabled' }
     ]
   },
   {
-    // 注册验证码、找回密码、更换邮箱都靠它发信；设置存库（密码加密），不读环境变量
     key: 'mail_config',
     icon: 'i-lucide-mail',
     fields: [
       { key: 'mailEnabled', type: 'boolean', default: false, hasHelp: true, wide: true },
-      { key: 'smtpHost', type: 'text', default: '' },
-      { key: 'smtpPort', type: 'number', default: 465, hasHelp: true },
+      { key: 'smtpHost', type: 'text', default: '', dependsOn: 'mailEnabled' },
+      { key: 'smtpPort', type: 'number', default: 465, hasHelp: true, dependsOn: 'mailEnabled' },
       {
         key: 'smtpSecurity',
         type: 'select',
         default: 'SSL',
+        dependsOn: 'mailEnabled',
         options: [
           { value: 'SSL', labelKey: 'admin.system.opt.smtpSecurity.SSL' },
           { value: 'STARTTLS', labelKey: 'admin.system.opt.smtpSecurity.STARTTLS' },
           { value: 'NONE', labelKey: 'admin.system.opt.smtpSecurity.NONE' }
         ]
       },
-      // 旧站 PHPMailer 的 SMTPAuth：发信前用账号密码登录服务器
-      { key: 'smtpAuth', type: 'boolean', default: true, hasHelp: true },
-      { key: 'smtpUsername', type: 'text', default: '' },
-      { key: 'smtpPassword', type: 'password', default: '', sensitive: true, hasHelp: true },
-      { key: 'fromAddress', type: 'text', default: '' },
-      { key: 'fromName', type: 'text', default: '' },
-      { key: 'subjectPrefix', type: 'text', default: '', hasHelp: true },
-      { key: 'footerText', type: 'textarea', default: '', hasHelp: true }
+      { key: 'smtpAuth', type: 'boolean', default: true, hasHelp: true, dependsOn: 'mailEnabled' },
+      { key: 'smtpUsername', type: 'text', default: '', dependsOn: 'smtpAuth' },
+      { key: 'smtpPassword', type: 'password', default: '', sensitive: true, hasHelp: true, dependsOn: 'smtpAuth' },
+      { key: 'fromAddress', type: 'text', default: '', dependsOn: 'mailEnabled' },
+      { key: 'fromName', type: 'text', default: '', dependsOn: 'mailEnabled' },
+      { key: 'subjectPrefix', type: 'text', default: '', hasHelp: true, dependsOn: 'mailEnabled' },
+      { key: 'footerText', type: 'textarea', default: '', hasHelp: true, dependsOn: 'mailEnabled' }
     ]
   },
   {
@@ -208,9 +221,9 @@ export const systemSettingsSchema: SettingsSection[] = [
     icon: 'i-lucide-log-in',
     fields: [
       { key: 'qqEnabled', type: 'boolean', default: false, wide: true },
-      { key: 'qqAppId', type: 'text', default: '' },
-      { key: 'qqAppKey', type: 'password', default: '', sensitive: true },
-      { key: 'qqRedirectUri', type: 'url', default: '', wide: true }
+      { key: 'qqAppId', type: 'text', default: '', dependsOn: 'qqEnabled' },
+      { key: 'qqAppKey', type: 'password', default: '', sensitive: true, dependsOn: 'qqEnabled' },
+      { key: 'qqRedirectUri', type: 'url', default: '', hasHelp: true, wide: true, dependsOn: 'qqEnabled' }
     ]
   },
   {
@@ -218,13 +231,14 @@ export const systemSettingsSchema: SettingsSection[] = [
     icon: 'i-lucide-megaphone',
     fields: [
       { key: 'maintenanceMode', type: 'boolean', default: false, hasHelp: true, wide: true },
-      { key: 'maintenanceNotice', type: 'textarea', default: '' },
+      { key: 'maintenanceNotice', type: 'textarea', default: '', dependsOn: 'maintenanceMode' },
       { key: 'announcementEnabled', type: 'boolean', default: false, wide: true },
-      { key: 'announcementText', type: 'textarea', default: '' },
+      { key: 'announcementText', type: 'textarea', default: '', dependsOn: 'announcementEnabled' },
       {
         key: 'announcementLevel',
         type: 'select',
         default: 'info',
+        dependsOn: 'announcementEnabled',
         options: [
           { value: 'info', labelKey: 'admin.system.opt.level.info' },
           { value: 'warning', labelKey: 'admin.system.opt.level.warning' },

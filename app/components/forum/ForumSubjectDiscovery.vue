@@ -33,9 +33,13 @@ function retry() { if (searching.value) void results.retry(); else emit('retry')
     <ul v-else-if="rows.length" class="forum-subjects__list">
       <li v-for="(item, index) in rows" :key="item.id">
         <NuxtLink :to="forumSubjectRoute(item.id)" :aria-current="item.id === activeId ? 'page' : undefined" class="forum-subjects__item" :data-testid="`forum-subject-discovery-${item.id}`">
-          <span v-if="!searching" class="forum-subjects__rank" :data-top="index < 3 || undefined" aria-hidden="true">{{ index + 1 }}</span>
+          <span v-if="!searching && item.pinned" class="forum-subjects__rank" data-top aria-hidden="true">
+            <UIcon name="i-lucide-pin" class="mx-auto size-3.5" />
+          </span>
+          <span v-else-if="!searching" class="forum-subjects__rank" :data-top="index < 3 || undefined" aria-hidden="true">{{ index + 1 }}</span>
           <span v-else class="forum-subjects__hash" aria-hidden="true">#</span>
           <span class="forum-subjects__name"><span class="sr-only"># </span>{{ item.name }}</span>
+          <span v-if="item.pinned" class="forum-subjects__pinned">{{ t('forum.subject.pinned') }}</span>
           <span class="forum-subjects__count">{{ t('forum.subject.posts', { count: n(item.postCount) }) }}</span>
           <md-ripple />
         </NuxtLink>
@@ -58,6 +62,7 @@ function retry() { if (searching.value) void results.retry(); else emit('retry')
 .forum-subjects__rank, .forum-subjects__hash { width: 1.125rem; flex-shrink: 0; text-align: center; color: var(--md-sys-color-on-surface-variant); font-size: 0.75rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .forum-subjects__rank[data-top] { color: var(--md-sys-color-primary); font-weight: 700; }
 .forum-subjects__name { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.forum-subjects__pinned { flex-shrink: 0; border-radius: var(--md-sys-shape-full); background: var(--md-sys-color-primary-container); padding: 0.0625rem 0.4375rem; color: var(--md-sys-color-on-primary-container); font-size: 0.6875rem; font-weight: 600; line-height: 1.35; }
 .forum-subjects__count { flex-shrink: 0; color: var(--md-sys-color-on-surface-variant); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
 .forum-subjects__item[aria-current="page"] .forum-subjects__count { color: inherit; }
 @media (hover: hover) {

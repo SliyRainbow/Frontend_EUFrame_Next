@@ -86,22 +86,36 @@ export function prepareImageFade(img: HTMLImageElement, tracked: WeakSet<HTMLIma
  */
 export function observeImageFade(root: ParentNode & Node = document): () => void {
   const tracked = new WeakSet<HTMLImageElement>()
-  const prewarmObservers = new Map<Element | null, IntersectionObserver>()
+  const prewarmObservers = new WeakMap<Element, IntersectionObserver>()
+  const activeObservers = new Set<WeakRef<IntersectionObserver>>()
+  let viewportObserver: IntersectionObserver | null = null
+
+  const createPrewarmObserver = (scrollRoot: Element | null): IntersectionObserver => {
+    const io = new IntersectionObserver((entries, activeObserver) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue
+        const img = entry.target as HTMLImageElement
+        if (img.getAttribute('loading') === 'lazy') {
+          img.loading = 'eager'
+        }
+        activeObserver.unobserve(img)
+      }
+    }, { root: scrollRoot, rootMargin: PREWARM_MARGIN })
+    if (typeof WeakRef === 'function') {
+      activeObservers.add(new WeakRef(io))
+    }
+    return io
+  }
 
   const getPrewarmObserver = (scrollRoot: Element | null): IntersectionObserver | null => {
     if (typeof IntersectionObserver !== 'function') return null
+    if (scrollRoot === null) {
+      viewportObserver ??= createPrewarmObserver(null)
+      return viewportObserver
+    }
     let io = prewarmObservers.get(scrollRoot)
     if (!io) {
-      io = new IntersectionObserver((entries, activeObserver) => {
-        for (const entry of entries) {
-          if (!entry.isIntersecting) continue
-          const img = entry.target as HTMLImageElement
-          if (img.getAttribute('loading') === 'lazy') {
-            img.loading = 'eager'
-          }
-          activeObserver.unobserve(img)
-        }
-      }, { root: scrollRoot, rootMargin: PREWARM_MARGIN })
+      io = createPrewarmObserver(scrollRoot)
       prewarmObservers.set(scrollRoot, io)
     }
     return io
@@ -138,7 +152,9 @@ export function observeImageFade(root: ParentNode & Node = document): () => void
 
   return () => {
     observer.disconnect()
-    prewarmObservers.forEach(io => io.disconnect())
-    prewarmObservers.clear()
+    viewportObserver?.disconnect()
+    viewportObserver = null
+    activeObservers.forEach(ref => ref.deref()?.disconnect())
+    activeObservers.clear()
   }
 }

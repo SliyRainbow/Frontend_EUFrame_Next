@@ -3,23 +3,21 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import ModalDialog from '../ui/ModalDialog.vue'
-import WalletPaymentPicker from '../system-shop/WalletPaymentPicker.vue'
+import WalletPaymentPicker from '../wallet-pay/WalletPaymentPicker.vue'
 import { useFeedback } from '../../composables/ui/useFeedback'
-import { useWalletPayment } from '../../composables/system-shop/useWalletPayment'
+import { useWalletPayment } from '../../composables/wallet-pay/useWalletPayment'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { isStalePassOfferError, purchasePass } from '../../features/content-pass/api/contentPass'
-import type { MyPass, PassPlanOffer, PassPurchaseReceipt } from '../../features/content-pass/model/contentPass'
+import type { PassPlanOffer, PassPurchaseReceipt } from '../../features/content-pass/model/contentPass'
 import { ratingHint } from '../../features/content-pass/presentation/contentPass'
-import { isInsufficientFundsError } from '../../features/system-shop/api/walletErrors'
-import { durationLabel, expiryLabel, priceLabel } from '../../features/system-shop/presentation/walletPrice'
+import { isInsufficientFundsError } from '../../features/wallet-pay/api/walletErrors'
+import { durationLabel, expiryLabel, priceLabel } from '../../features/wallet-pay/presentation/walletPrice'
 import { ApiError } from '../../services/http'
 
 const props = defineProps<{
-  /** 要买的那一档；null 即关闭。 */
+  /** 目标购买档位；为 null 时关闭弹窗。 */
   offer: PassPlanOffer | null
-  /** 当前通行证；兑换后的有效期以服务端报价为准。 */
-  current: MyPass | null
 }>()
 
 const emit = defineEmits<{
@@ -38,6 +36,7 @@ const requests = useRequestScope(() => JSON.stringify([sessionKey.value, props.o
 
 const busy = ref(false)
 const ageAttested = ref(false)
+const shorterPassAccepted = ref(false)
 const receipt = ref<PassPurchaseReceipt | null>(null)
 let idempotencyKey = ''
 
@@ -46,6 +45,7 @@ watch(() => props.offer, (offer) => {
   busy.value = false
   receipt.value = null
   ageAttested.value = false
+  shorterPassAccepted.value = false
   if (!offer) return
   idempotencyKey = crypto.randomUUID()
   payment.reset()
@@ -54,6 +54,7 @@ watch(sessionKey, () => {
   busy.value = false
   receipt.value = null
   ageAttested.value = false
+  shorterPassAccepted.value = false
   emit('close')
 }, { flush: 'sync' })
 
@@ -76,6 +77,7 @@ const canBuy = computed(() => {
   const offer = props.offer
   if (!offer || offer.change === null || busy.value || !payment.selected.value?.affordable) return false
   if (offer.ageAttestationRequired && !ageAttested.value) return false
+  if (offer.shortensCurrent && !shorterPassAccepted.value) return false
   return true
 })
 
@@ -96,7 +98,7 @@ async function buy() {
       planId: offer.id,
       paymentMethod: method,
       confirmedPrice: price,
-      acceptShorterPass: false,
+      acceptShorterPass: shorterPassAccepted.value,
       ageAttested: ageAttested.value,
       idempotencyKey
     }, { apiBase, signal: request.signal })
@@ -160,6 +162,23 @@ async function buy() {
               @change="ageAttested = checkedOf($event)"
             />
             {{ t('contentPass.purchase.ageAttestation') }}
+          </label>
+        </div>
+
+        <div v-if="offer.shortensCurrent" data-testid="content-pass-purchase-shorter" class="space-y-2 rounded-lg bg-[var(--md-sys-color-error-container)] p-3 text-sm text-[var(--md-sys-color-on-error-container)]">
+          <p class="leading-relaxed">
+            {{ t('contentPass.purchase.shorterHint', {
+              current: expiryLabel(offer.currentExpiresAt ?? null, true, locale, t),
+              next: expiryLabel(offer.resultingExpiresAt, true, locale, t)
+            }) }}
+          </p>
+          <label class="flex items-start gap-2">
+            <md-checkbox
+              data-testid="content-pass-shorter-attested"
+              :checked="shorterPassAccepted || undefined"
+              @change="shorterPassAccepted = checkedOf($event)"
+            />
+            <span>{{ t('contentPass.purchase.shorterAttestation') }}</span>
           </label>
         </div>
 

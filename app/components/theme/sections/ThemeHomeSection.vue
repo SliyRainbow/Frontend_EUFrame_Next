@@ -7,6 +7,7 @@ import { computed, ref } from 'vue'
 import { useI18n, useRouter } from '#imports'
 import ThemeOptionChips from '../ThemeOptionChips.vue'
 import ThemeOrderList from '../ThemeOrderList.vue'
+import { useSiteSettings } from '../../../composables/system/useSiteSettings'
 import { useFileUpload } from '../../../composables/ui/useFileUpload'
 import { HOME_FEEDS, visibleFeeds } from '../../../features/theme/model/layout'
 import {
@@ -26,6 +27,7 @@ const home = defineModel<HomeLayout>('home', { required: true })
 
 const { t } = useI18n()
 const router = useRouter()
+const siteSettings = useSiteSettings()
 const uploader = useFileUpload()
 const fileInput = ref<HTMLInputElement | null>(null)
 const uploadError = ref<string | null>(null)
@@ -48,8 +50,12 @@ const columnOptions = computed(() => Array.from(
   { length: COLUMNS_RANGE.max - COLUMNS_RANGE.min + 1 },
   (_, index) => ({ value: COLUMNS_RANGE.min + index, label: t('theme.home.columnsOption', { count: COLUMNS_RANGE.min + index }) })
 ))
-/** 地址已过 isThemeImageUrl（不含引号、括号、空白），可以直接放进 url("…") */
-const heroPreview = computed(() => `url("${home.value.hero.image ?? '/home/hero.png'}")`)
+/** 地址已过 isThemeImageUrl（不含引号、括号、空白），未单独上传个人横幅时与首页保持一致优先使用站点配置的 homeHeroUrl。 */
+const defaultHeroImage = computed(() => {
+  const configured = siteSettings.site.value.homeHeroUrl?.trim()
+  return configured && isThemeImageUrl(configured) ? configured : '/home/hero.png'
+})
+const heroPreview = computed(() => `url("${home.value.hero.image ?? defaultHeroImage.value}")`)
 
 function updateHero(patch: Partial<HomeHero>) {
   home.value = { ...home.value, hero: { ...home.value.hero, ...patch } }

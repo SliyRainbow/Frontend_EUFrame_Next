@@ -9,11 +9,16 @@ import { nextTick, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import type { MascotExchange } from '../../composables/mascot/useMascotCompanion'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   open: boolean
   busy: boolean
   exchange: MascotExchange | null
-}>()
+  mascotName?: string
+  siteName?: string
+}>(), {
+  mascotName: '溯光',
+  siteName: 'EUFrame'
+})
 
 const emit = defineEmits<{
   (e: 'close'): void
@@ -48,14 +53,14 @@ watch(() => props.open, (isOpen) => {
       data-testid="mascot-assistant-popover"
       class="mascot-popover"
       role="dialog"
-      :aria-label="t('mascot.askTitle')"
+      :aria-label="t('mascot.askTitle', { name: mascotName })"
     >
       <header class="mascot-popover__head">
         <div class="flex min-w-0 items-center gap-1.5">
           <span class="mascot-popover__badge">
             <UIcon name="i-lucide-hourglass" class="size-3.5" />
           </span>
-          <h3 class="truncate text-sm font-bold">{{ t('mascot.askTitle') }}</h3>
+          <h3 class="truncate text-sm font-bold">{{ t('mascot.askTitle', { name: mascotName }) }}</h3>
         </div>
         <div class="flex items-center gap-0.5">
           <button
@@ -126,7 +131,7 @@ watch(() => props.open, (isOpen) => {
 
         <template v-else>
           <p class="text-[0.8125rem] leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
-            {{ t('mascot.askIntro') }}
+            {{ t('mascot.askIntro', { name: mascotName, site: siteName }) }}
           </p>
           <div class="mt-2.5 flex flex-wrap gap-1.5">
             <button type="button" data-testid="mascot-chip-random" class="mascot-popover__chip" @click="emit('chip', 'random')">

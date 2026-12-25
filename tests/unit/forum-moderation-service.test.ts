@@ -28,7 +28,7 @@ describe('forum moderation service', () => {
       [{ kind: 'pin', value: true }, 'pin', { value: true }],
       [{ kind: 'feature', value: false }, 'feature', { value: false }],
       [{ kind: 'lock', value: true }, 'lock', { value: true }],
-      [{ kind: 'hide', reason: '广告' }, 'hide', { reason: '广告' }],
+      [{ kind: 'takeDown', reason: '广告' }, 'withdraw', { reason: '广告' }],
       [{ kind: 'restore' }, 'restore', {}],
       [{ kind: 'delete' }, 'delete', { reason: undefined }],
       [{ kind: 'move', board: 'water' }, 'move', { board: 'water' }]

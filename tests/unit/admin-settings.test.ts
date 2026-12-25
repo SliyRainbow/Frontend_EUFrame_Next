@@ -67,4 +67,25 @@ describe('admin settings catalog', () => {
     // 商户密钥只写不读：与邮件密码同一套 sensitive 语义
     expect(fields.find((field) => field.key === 'epayMerchantPrivateKey')?.sensitive).toBe(true)
   })
+
+  it('exposes both file download and online media preview rate limits under download-policy', () => {
+    const downloadPolicy = resolveAdminSettingsEntry('download-policy')!
+
+    expect(downloadPolicy.configKey).toBe('download_policy')
+    expect(downloadPolicy.route).toBe('/admin/system/download-policy')
+    expect(fieldsForAdminSettingsEntry(downloadPolicy).map((field) => field.key)).toEqual([
+      'requireLogin',
+      'userPerMinute',
+      'userPerHour',
+      'passPerMinute',
+      'passPerHour',
+      'ipPerHour',
+      'previewUserPerMinute',
+      'previewUserPerHour',
+      'previewPassPerMinute',
+      'previewPassPerHour',
+      'previewIpPerHour',
+      'linkHosts'
+    ])
+  })
 })

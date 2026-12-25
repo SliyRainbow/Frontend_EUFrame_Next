@@ -1,7 +1,7 @@
 import { nextTick, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
 import { useColorMode } from '#imports'
 import { useUserTheme } from '../theme/useUserTheme'
-import type { MaterialChartPalette } from '../../features/analytics/model/chart'
+import type { MaterialChartPalette } from '../../types/chartPalette'
 
 /** Canvas charts consume resolved colors; mirror the same tokens as Material Web controls. */
 export function useMaterialChartPalette() {

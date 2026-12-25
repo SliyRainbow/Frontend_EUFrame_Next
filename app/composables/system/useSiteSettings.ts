@@ -27,6 +27,10 @@ export function defaultPublicSettings(): PublicSiteSettings {
       siteUrl: '',
       logoUrl: '',
       faviconUrl: '',
+      homeHeroUrl: '',
+      authBannerUrl: '',
+      ogImageUrl: '',
+      mascotName: '',
       slogan: '',
       description: '',
       keywords: '',
@@ -43,13 +47,20 @@ export function defaultPublicSettings(): PublicSiteSettings {
       games: true,
       community: true,
       market: true,
-      search: true
+      search: true,
+      mascot: true,
+      checkin: true,
+      contentPass: true,
+      decorations: true,
+      userTheme: true,
+      messages: true
     },
     registration: {
       allowRegistration: true,
       requireEmailVerification: false,
       allowGuestBrowse: true,
       allowChangeUsername: true,
+      enableProfileRace: true,
       usernameMinLength: 3,
       passwordMinLength: 8,
       mailAvailable: false
@@ -130,6 +141,9 @@ export function normalizePublicSettings(value: unknown): PublicSiteSettings {
       allowChangeUsername: registration.allowChangeUsername === undefined
         ? defaults.registration.allowChangeUsername
         : registration.allowChangeUsername !== false,
+      enableProfileRace: registration.enableProfileRace === undefined
+        ? defaults.registration.enableProfileRace
+        : registration.enableProfileRace !== false,
       usernameMinLength: clampInt(registration.usernameMinLength, 3, 20, defaults.registration.usernameMinLength),
       passwordMinLength: clampInt(registration.passwordMinLength, 6, 32, defaults.registration.passwordMinLength),
       mailAvailable: registration.mailAvailable === true
@@ -256,11 +270,12 @@ export function useSiteSettings() {
 
   // 多个组件可能同时 ensureLoaded/refresh。共享同一 promise，避免 pending 时调用者提前返回，
   // 让 SSR 顶层 await 真正等待正在进行的请求。
-  async function load() {
+  async function load(options?: { silent?: boolean }) {
     const existing = activeRequests.get(stateKey)
     if (existing) return existing
+    const showPending = !options?.silent || !loaded.value
     const request = (async () => {
-      pending.value = true
+      if (showPending) pending.value = true
       error.value = null
       try {
         settings.value = normalizePublicSettings(await fetchPublicSiteSettings({ apiBase }))
@@ -269,9 +284,9 @@ export function useSiteSettings() {
       } catch (err) {
         // 失败保留上一次成功值/默认值，但不标记 loaded，确保 ensureLoaded 后续可重试。
         error.value = toErrorMessage(err, '站点设置加载失败')
-        loaded.value = false
+        if (!loaded.value) loaded.value = false
       } finally {
-        pending.value = false
+        if (showPending) pending.value = false
         activeRequests.delete(stateKey)
       }
     })()
@@ -279,9 +294,9 @@ export function useSiteSettings() {
     return request
   }
 
-  async function refresh() {
+  async function refresh(options?: { silent?: boolean }) {
     invalidated.value = true
-    await load()
+    await load(options)
   }
 
   function invalidate() {

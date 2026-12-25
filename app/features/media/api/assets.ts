@@ -17,11 +17,13 @@ export interface ContentMediaAssetApiOptions {
   apiBase?: string
   fetcher?: Fetcher
   signal?: AbortSignal
+  silent?: boolean
 }
 
 export interface ListMediaAssetsInput {
   kind?: MediaAssetKind
   status?: MediaAssetStatus
+  keyword?: string
   cursor?: string
   size?: number
 }
@@ -49,11 +51,13 @@ export async function listMediaAssets(
   input: ListMediaAssetsInput,
   request: ContentMediaAssetApiOptions = {}
 ): Promise<MediaAssetCatalogPage> {
+  const trimmedKeyword = input.keyword?.trim()
   const page = await unwrap(() => requestFetcher(request)<MediaAssetCatalogPage>(
     '/api/v1/media',
     requestOptions(request, {
       kind: input.kind,
       status: input.status ?? 'READY',
+      ...(trimmedKeyword ? { keyword: trimmedKeyword } : {}),
       cursor: input.cursor,
       size: input.size ?? 30
     })
@@ -99,5 +103,5 @@ export async function getMediaAssetAccess(assetId: string, request: ContentMedia
   return unwrap(() => requestFetcher(request)<MediaAssetAccess>(
     `/api/v1/media/${encodeURIComponent(assetId)}/grants`,
     buildOptions({ apiBase: request.apiBase, signal: request.signal, method: 'POST', body: { purpose: 'PREVIEW' } })
-  ), 'api.content.mediaAssetAccess')
+  ), 'api.content.mediaAssetAccess', { silent: request.silent })
 }

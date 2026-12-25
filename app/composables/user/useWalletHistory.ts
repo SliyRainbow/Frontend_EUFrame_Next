@@ -1,4 +1,4 @@
-import { computed, onMounted, onScopeDispose, reactive, toValue, watch, type MaybeRefOrGetter } from 'vue'
+import { computed, getCurrentScope, onMounted, onScopeDispose, reactive, toValue, watch, type MaybeRefOrGetter } from 'vue'
 import { useRuntimeConfig } from '#imports'
 import { ApiError, type SpringPage } from '../../services/http'
 import { fetchWalletHistory, type WalletTransactionType, type WalletTransactionVO } from '../../features/user/api/wallet'
@@ -58,7 +58,7 @@ export function useWalletHistory(selectedTab: MaybeRefOrGetter<WalletTransaction
   }, { flush: 'sync' })
   watch([sessionKey, activeTab], ensureSelectedTab)
   onMounted(() => { mounted = true; ensureSelectedTab() })
-  onScopeDispose(() => { mounted = false })
+  if (getCurrentScope()) onScopeDispose(() => { mounted = false })
 
   const currentState = computed(() => states[activeTab.value])
   return {

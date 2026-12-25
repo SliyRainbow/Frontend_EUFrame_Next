@@ -19,6 +19,10 @@ export interface PublicSiteSettings {
     siteUrl: string
     logoUrl: string
     faviconUrl: string
+    homeHeroUrl: string
+    authBannerUrl: string
+    ogImageUrl: string
+    mascotName: string
     slogan: string
     description: string
     keywords: string
@@ -36,6 +40,12 @@ export interface PublicSiteSettings {
     community: boolean
     market: boolean
     search: boolean
+    mascot: boolean
+    checkin: boolean
+    contentPass: boolean
+    decorations: boolean
+    userTheme: boolean
+    messages: boolean
   }
   registration: {
     allowRegistration: boolean
@@ -44,6 +54,8 @@ export interface PublicSiteSettings {
     allowGuestBrowse: boolean
     /** 是否允许用户自行修改用户名 */
     allowChangeUsername: boolean
+    /** 是否开启个人资料「种族/身份设定」字段 */
+    enableProfileRace: boolean
     /** 用户名最小长度（区间 3–20） */
     usernameMinLength: number
     /** 密码最小长度（区间 6–32） */

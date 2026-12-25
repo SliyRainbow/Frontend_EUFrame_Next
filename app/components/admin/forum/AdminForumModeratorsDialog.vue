@@ -13,7 +13,7 @@ import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { safeImageUrl } from '../../../utils/safeUrl'
 import { ApiError } from '../../../services/http'
-import { fetchSearchResult, type SearchUser } from '../../../features/search/api/search'
+import { fetchSearchResult, type SearchUser } from '../../../features/discovery/api/search'
 import {
   fetchAdminForumModerators,
   grantAdminForumModerator,
@@ -201,6 +201,7 @@ function report(error: unknown) {
             :placeholder="t('admin.forum.moderators.searchLabel')"
             maxlength="40"
             class="ui-dialog-field__input"
+            :aria-label="t('admin.forum.moderators.searchLabel')"
           >
         </label>
         <p class="ui-dialog-field__hint m-0">{{ t('admin.forum.moderators.searchHint') }}</p>

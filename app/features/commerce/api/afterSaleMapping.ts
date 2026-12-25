@@ -3,11 +3,7 @@ import { normalizeAmount, type ApiAmount } from '../../../utils/amount'
 import type { AfterSale, AfterSaleDetail, AfterSaleEvent, Refund } from '../model/afterSale'
 
 /**
- * 售后与退款的线上形态 → 模型的归一化。
- *
- * <p>买家、店主、平台三侧拿到的是后端同一份 `AfterSaleView` / `RefundView` / `AfterSaleDetail`，
- * 映射也必须完全一致（与 `order-mapping.ts` 同理）：id 的 number→string（Long 超过 2^53 丢精度），
- * 金额的 number→string（BigDecimal 线上是 JSON number）。</p>
+ * 售后与退款传输 DTO 到领域模型的统一归一化映射（与 `orderMapping.ts` 保持一致的 64 位 ID 与十进制金额字符串化规则）。
  */
 
 export type AfterSaleApiView = Omit<AfterSale, 'id' | 'orderId' | 'buyerUserId' | 'merchantId' | 'refundAmount'> & {

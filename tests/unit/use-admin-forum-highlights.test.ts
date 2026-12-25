@@ -2,7 +2,7 @@ import { effectScope, ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { resetNuxtAppMock } from '#imports'
 import { ApiError } from '../../app/services/http'
-import { useAdminForumHighlights } from '../../app/composables/forum/useAdminForumHighlights'
+import { useAdminForumHighlights } from '../../app/composables/admin/useAdminForumHighlights'
 import type { ForumHighlightSlot } from '../../app/features/forum/model/highlight'
 
 const api = vi.hoisted(() => ({ load: vi.fn(), save: vi.fn(), search: vi.fn() }))

@@ -22,6 +22,8 @@ export function useAdminSystemConfig() {
 
   /** configKey -> 该配置的 value map（缺失即未配置过） */
   const configs = ref<Record<string, Record<string, unknown>>>({})
+  /** configKey -> 已在后端加密库中非空保存过的敏感字段集合（仅布尔存在性，零明文） */
+  const configuredSecrets = ref<Record<string, string[]>>({})
   const pending = ref(false)
   const error = ref<unknown>(null)
   const loaded = ref(false)
@@ -30,6 +32,7 @@ export function useAdminSystemConfig() {
   const writes = useRequestScope(sessionKey)
   watch(sessionKey, () => {
     configs.value = {}
+    configuredSecrets.value = {}
     pending.value = loaded.value = false
     error.value = null
   }, { flush: 'sync' })
@@ -43,10 +46,15 @@ export function useAdminSystemConfig() {
       const list = await fetchAllAdminSystemConfigs({ apiBase, signal: request.signal })
       if (!request.current()) return false
       const next: Record<string, Record<string, unknown>> = {}
+      const secretsNext: Record<string, string[]> = {}
       for (const item of list) {
         next[item.configKey] = item.configValue ?? {}
+        if (Array.isArray(item.configuredSecrets)) {
+          secretsNext[item.configKey] = [...item.configuredSecrets]
+        }
       }
       configs.value = next
+      configuredSecrets.value = secretsNext
       loaded.value = true
       return true
     } catch (err) {
@@ -81,8 +89,31 @@ export function useAdminSystemConfig() {
     try {
       await saveAdminSystemConfig(next, { apiBase, signal: request.signal })
       if (!request.current()) return false
-      // 同一后端记录可能拆成多个管理视图；保存时合并，避免覆盖其它视图字段。
-      configs.value = { ...configs.value, [next.configKey]: merged }
+      const updatedConfigs: Record<string, Record<string, unknown>> = {
+        ...configs.value,
+        [next.configKey]: merged
+      }
+      // 同步后端双向单轨关联开关，避免跨分组切换时读取到陈旧缓存
+      if (next.configKey === 'feature_modules' && typeof next.configValue?.market === 'boolean') {
+        updatedConfigs.mall_policy = { ...(updatedConfigs.mall_policy ?? {}), mallEnabled: next.configValue.market }
+      } else if (next.configKey === 'mall_policy' && typeof next.configValue?.mallEnabled === 'boolean') {
+        updatedConfigs.feature_modules = { ...(updatedConfigs.feature_modules ?? {}), market: next.configValue.mallEnabled }
+      }
+      configs.value = updatedConfigs
+
+      if (secretFields.length > 0) {
+        const existingSecrets = new Set(configuredSecrets.value[next.configKey] ?? [])
+        for (const field of secretFields) {
+          const submitted = next.configValue?.[field]
+          if (typeof submitted === 'string' && submitted.trim()) {
+            existingSecrets.add(field)
+          }
+        }
+        configuredSecrets.value = {
+          ...configuredSecrets.value,
+          [next.configKey]: [...existingSecrets]
+        }
+      }
       return true
     } catch (err) {
       if (request.current()) throw err
@@ -90,13 +121,19 @@ export function useAdminSystemConfig() {
     } finally { request.finish() }
   }
 
+  function hasSecret(configKey: string, fieldKey: string): boolean {
+    return configuredSecrets.value[configKey]?.includes(fieldKey) ?? false
+  }
+
   return {
     configs,
+    configuredSecrets,
     pending,
     loaded,
     error,
     loadAll,
     getSection,
+    hasSecret,
     save
   }
 }

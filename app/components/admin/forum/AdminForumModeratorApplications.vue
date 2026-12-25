@@ -1,20 +1,21 @@
 <script setup lang="ts">
 /**
- * 论坛管理·版主申请收件箱。
- *
- * 批准即授权（后端同事务写 forum.board_moderator + 审计），所以这一页只有管理员进得来——
- * 版主不能自己发展下线。默认只看待处理的，切换到"全部"才看历史。
+ * 用户与风控 · 版主申请收件箱组件：
+ * 批准即授权（后端同事务写 forum.board_moderator + 审计），限管理员访问；
+ * 筛选栏目顺序（`待审队列` 置首）、64px 行高、申请人头像与信息块、版块紧凑徽章与「作品管理」视觉规范统一。
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import ModalDialog from '../../ui/ModalDialog.vue'
-import AdminListToolbar from '../AdminListToolbar.vue'
+import AdminListToolbar, { type AdminToolbarTab } from '../AdminListToolbar.vue'
+import StatusBadge from '../../ui/StatusBadge.vue'
+import AdminUserAvatar from '../AdminUserAvatar.vue'
 import DataTable, { type AdminTableColumn } from '../DataTable.vue'
+import { useAdminNavBadges } from '../../../composables/admin/useAdminNavBadges'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { ApiError } from '../../../services/http'
-import { formatMessageTime } from '../../../utils/messageTime'
 import {
   fetchAdminForumModeratorApplications,
   handleAdminForumModeratorApplication,
@@ -22,16 +23,16 @@ import {
   type AdminForumModeratorApplication
 } from '../../../features/forum/api/admin'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const feedback = useFeedback()
+const navBadges = useAdminNavBadges()
 
-const STATUS_FILTERS: Array<AdminForumApplicationStatus | 'ALL'> = ['PENDING', 'APPROVED', 'REJECTED', 'ALL']
+const STATUS_FILTERS: ReadonlyArray<AdminForumApplicationStatus | 'ALL'> = ['PENDING', 'ALL', 'APPROVED', 'REJECTED']
 
 const rows = ref<AdminForumModeratorApplication[]>([])
 const pending = ref(false)
 const saving = ref(false)
 const status = ref<AdminForumApplicationStatus | 'ALL'>('PENDING')
-/** 处置弹层：目标申请 + 决定；null 关闭 */
 const deciding = ref<{ target: AdminForumModeratorApplication, decision: 'approve' | 'reject' } | null>(null)
 const note = ref('')
 const { sessionKey } = useAuthSession()
@@ -41,17 +42,18 @@ watch(sessionKey, () => {
   rows.value = []; pending.value = false; saving.value = false; deciding.value = null; note.value = ''
 }, { flush: 'sync' })
 
-const statusTabs = computed(() => STATUS_FILTERS.map(key => ({
+const statusTabs = computed<AdminToolbarTab[]>(() => STATUS_FILTERS.map(key => ({
   key,
-  label: t(`admin.forum.applications.filters.${key}`)
+  label: t(`admin.forum.applications.filters.${key}`),
+  badge: key === 'PENDING' ? navBadges.counts?.value.moderatorApplications : undefined
 })))
 
 const columns = computed<AdminTableColumn[]>(() => [
-  { key: 'applicant', label: t('admin.forum.applications.columns.applicant') },
-  { key: 'board', label: t('admin.forum.applications.columns.board'), width: '10rem' },
+  { key: 'applicant', label: t('admin.forum.applications.columns.applicant'), width: '13rem' },
+  { key: 'board', label: t('admin.forum.applications.columns.board'), width: '9rem' },
   { key: 'reason', label: t('admin.forum.applications.columns.reason') },
-  { key: 'status', label: t('admin.forum.applications.columns.status'), width: '7rem' },
-  { key: 'createdAt', label: t('admin.forum.applications.columns.createdAt'), width: '9rem' },
+  { key: 'status', label: t('admin.forum.applications.columns.status'), width: '7.5rem' },
+  { key: 'createdAt', label: t('admin.forum.applications.columns.createdAt'), width: '10.5rem' },
   { key: 'actions', label: t('admin.forum.applications.columns.actions'), align: 'right', width: '11rem' }
 ])
 
@@ -90,6 +92,7 @@ async function confirmDecision() {
     if (!request.current()) return
     feedback.success(message)
     if (deciding.value === current) deciding.value = null
+    void navBadges.refresh()
     await load()
   } catch (error) {
     if (request.current()) handleError(error)
@@ -97,6 +100,14 @@ async function confirmDecision() {
     if (request.current()) saving.value = false
     request.finish()
   }
+}
+
+function formatDate(iso: string | null | undefined): string {
+  if (!iso) return '—'
+  const date = new Date(iso)
+  return Number.isNaN(date.getTime())
+    ? iso
+    : new Intl.DateTimeFormat(locale.value, { dateStyle: 'short', timeStyle: 'short' }).format(date)
 }
 
 watch(status, () => { void load() })
@@ -107,82 +118,103 @@ onMounted(() => { void load() })
 <!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <div class="space-y-3">
-    <AdminListToolbar
-      :tabs="statusTabs"
-      :active-key="status"
-      :tabs-label="t('admin.forum.applications.statusFilterLabel')"
-      :count-label="t('admin.forum.applications.count', { count: rows.length })"
-      :pending="pending"
-      test-id="admin-forum-applications-toolbar"
-      @update:active-key="status = $event as AdminForumApplicationStatus | 'ALL'"
-      @refresh="load"
-    />
+    <div class="admin-table-card">
+      <AdminListToolbar
+        :tabs="statusTabs"
+        :active-key="status"
+        :tabs-label="t('admin.forum.applications.statusFilterLabel')"
+        :pending="pending"
+        test-id="admin-forum-applications-toolbar"
+        @update:active-key="status = $event as AdminForumApplicationStatus | 'ALL'"
+      />
 
-    <DataTable
-      :columns="columns"
-      :rows="rows"
-      :loading="pending"
-      :empty-text="t('admin.forum.applications.empty')"
-      data-testid="admin-forum-applications-table"
-    >
-      <template #cell-applicant="{ row }">
-        <div class="flex min-w-0 items-center gap-2">
-          <img
-            v-if="(row as AdminForumModeratorApplication).avatarUrl"
-            loading="lazy"
-            decoding="async"
-            :src="(row as AdminForumModeratorApplication).avatarUrl"
-            :alt="(row as AdminForumModeratorApplication).displayName"
-            class="size-7 shrink-0 rounded-full object-cover"
+      <DataTable
+        class="review-list-table"
+        :columns="columns"
+        :rows="rows"
+        :loading="pending && !rows.length"
+        :refreshing="pending && rows.length > 0"
+        :empty-text="status === 'PENDING' ? t('admin.forum.applications.queueEmpty') : t('admin.forum.applications.empty')"
+        :row-key="row => (row as AdminForumModeratorApplication).id"
+        data-testid="admin-forum-applications-table"
+      >
+        <template #cell-applicant="{ row }">
+          <NuxtLink
+            v-if="(row as AdminForumModeratorApplication).userId"
+            :to="`/admin/users/${(row as AdminForumModeratorApplication).userId}`"
+            class="group inline-flex max-w-full min-w-0 items-center gap-2.5 rounded-xl px-2.5 py-1 -ml-2.5 no-underline transition-colors hover:bg-[var(--md-sys-color-surface-container-highest)]"
           >
-          <span class="truncate font-semibold">{{ (row as AdminForumModeratorApplication).displayName }}</span>
-        </div>
-      </template>
-      <template #cell-reason="{ row }">
-        <span class="line-clamp-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
-          {{ (row as AdminForumModeratorApplication).reason || '—' }}
-        </span>
-      </template>
-      <template #cell-status="{ row }">
-        <span
-          :class="[
-            'inline-flex rounded-full px-2 py-0.5 text-xs font-semibold',
-            (row as AdminForumModeratorApplication).status === 'PENDING'
-              ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
-              : (row as AdminForumModeratorApplication).status === 'APPROVED'
-                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
-                : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-          ]"
-        >
-          {{ t(`admin.forum.applications.status.${(row as AdminForumModeratorApplication).status}`) }}
-        </span>
-      </template>
-      <template #cell-createdAt="{ row }">
-        <span class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
-          {{ formatMessageTime((row as AdminForumModeratorApplication).createdAt) }}
-        </span>
-      </template>
-      <template #cell-actions="{ row }">
-        <!-- 已处理的申请不再给动作：重复批准只会造成重复审计 -->
-        <template v-if="(row as AdminForumModeratorApplication).status === 'PENDING'">
-          <md-text-button
-            type="button"
-            data-testid="admin-forum-application-approve"
-            @click="openDecision(row as AdminForumModeratorApplication, 'approve')"
-          >
-            {{ t('admin.forum.applications.approve') }}
-          </md-text-button>
-          <md-text-button
-            type="button"
-            data-testid="admin-forum-application-reject"
-            @click="openDecision(row as AdminForumModeratorApplication, 'reject')"
-          >
-            {{ t('admin.forum.applications.reject') }}
-          </md-text-button>
+            <AdminUserAvatar
+              :src="(row as AdminForumModeratorApplication).avatarUrl"
+              :name="(row as AdminForumModeratorApplication).displayName || `UID ${(row as AdminForumModeratorApplication).userId}`"
+              size="sm"
+            />
+            <div class="min-w-0">
+              <p class="truncate text-sm font-semibold text-[var(--md-sys-color-on-surface)] transition-colors group-hover:text-[var(--md-sys-color-primary)]">
+                {{ (row as AdminForumModeratorApplication).displayName }}
+              </p>
+              <p class="truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                UID {{ (row as AdminForumModeratorApplication).userId }}
+              </p>
+            </div>
+          </NuxtLink>
+          <span v-else class="font-semibold">{{ (row as AdminForumModeratorApplication).displayName }}</span>
         </template>
-        <span v-else class="text-xs text-[var(--md-sys-color-on-surface-variant)]">—</span>
-      </template>
-    </DataTable>
+
+        <template #cell-board="{ row }">
+          <StatusBadge
+            size="sm"
+            tone="neutral"
+            :label="(row as AdminForumModeratorApplication).boardName"
+          />
+        </template>
+
+        <template #cell-reason="{ row }">
+          <p class="line-clamp-2 text-sm text-[var(--md-sys-color-on-surface)]">
+            {{ (row as AdminForumModeratorApplication).reason || '—' }}
+          </p>
+        </template>
+
+        <template #cell-status="{ row }">
+          <StatusBadge
+            size="sm"
+            :tone="(row as AdminForumModeratorApplication).status === 'PENDING'
+              ? 'warning'
+              : (row as AdminForumModeratorApplication).status === 'APPROVED'
+                ? 'success'
+                : 'danger'"
+            :label="t(`admin.forum.applications.status.${(row as AdminForumModeratorApplication).status}`)"
+          />
+        </template>
+
+        <template #cell-createdAt="{ row }">
+          <span class="text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
+            {{ formatDate((row as AdminForumModeratorApplication).createdAt) }}
+          </span>
+        </template>
+
+        <template #cell-actions="{ row }">
+          <div v-if="(row as AdminForumModeratorApplication).status === 'PENDING'" class="flex items-center justify-end gap-0.5">
+            <md-text-button
+              type="button"
+              data-testid="admin-forum-application-approve"
+              @click="openDecision(row as AdminForumModeratorApplication, 'approve')"
+            >
+              {{ t('admin.forum.applications.approve') }}
+            </md-text-button>
+            <md-text-button
+              type="button"
+              class="danger-action"
+              data-testid="admin-forum-application-reject"
+              @click="openDecision(row as AdminForumModeratorApplication, 'reject')"
+            >
+              {{ t('admin.forum.applications.reject') }}
+            </md-text-button>
+          </div>
+          <span v-else class="text-xs text-[var(--md-sys-color-on-surface-variant)]">—</span>
+        </template>
+      </DataTable>
+    </div>
 
     <ModalDialog
       :open="deciding !== null"
@@ -210,6 +242,7 @@ onMounted(() => { void load() })
               :placeholder="t('admin.forum.applications.note')"
               maxlength="500"
               class="ui-dialog-field__input"
+              :aria-label="t('admin.forum.applications.note')"
             />
           </label>
         </div>
@@ -232,3 +265,17 @@ onMounted(() => { void load() })
     </ModalDialog>
   </div>
 </template>
+
+<style scoped>
+@media (min-width: 768px) {
+  :deep(.review-list-table tbody tr.ui-table__row > td) {
+    height: 64px;
+  }
+}
+
+.danger-action {
+  --md-text-button-label-text-color: var(--md-sys-color-error);
+  --md-text-button-hover-label-text-color: var(--md-sys-color-error);
+  --md-text-button-pressed-label-text-color: var(--md-sys-color-error);
+}
+</style>

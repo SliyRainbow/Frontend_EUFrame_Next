@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { useI18n } from '#imports'
 import { safeImageUrl } from '../../../utils/safeUrl'
+import { vImageFailure } from '../../../utils/imageFailure'
 import { useAutoGrowTextarea } from '../../../composables/ui/useAutoGrowTextarea'
 import type { DraftMention } from '../../../composables/content/useMentionDraft'
 import MentionPicker from '../editor/MentionPicker.vue'
@@ -89,8 +90,16 @@ const hiddenChildCount = computed(() =>
   Math.max(0, (props.comment.childCount ?? 0) - (props.comment.children?.length ?? 0)))
 const expandingChildren = computed(() => (props.expandingIds ?? []).includes(props.comment.id))
 
+const failedAvatars = ref<Record<string, boolean>>({})
+
 function avatarUrl(raw: string | null | undefined): string {
-  return safeImageUrl(raw)
+  const safe = safeImageUrl(raw)
+  return safe && !failedAvatars.value[safe] ? safe : ''
+}
+
+function markAvatarFailed(source: string) {
+  if (!source || failedAvatars.value[source]) return
+  failedAvatars.value = { ...failedAvatars.value, [source]: true }
 }
 
 /** 这条评论的作者穿着什么；老站游客没有账号，什么都不穿。 */
@@ -123,14 +132,14 @@ function appearanceOf(target: ArticleCommentView): Appearance | null {
       :aria-label="comment.author"
       @click="comment.userId && emit('view-user', comment.userId)"
     >
-      <img v-if="avatarUrl(comment.avatarUrl)" loading="lazy" decoding="async" data-testid="comment-avatar-image" class="size-11 rounded-full object-cover" :src="avatarUrl(comment.avatarUrl)" :alt="comment.author">
+      <img v-if="avatarUrl(comment.avatarUrl)" v-image-failure="markAvatarFailed" loading="lazy" decoding="async" data-testid="comment-avatar-image" class="size-11 rounded-full object-cover" :src="avatarUrl(comment.avatarUrl)" :alt="comment.author">
       <div v-else data-testid="comment-avatar-fallback" class="grid size-11 place-items-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500">
         <UIcon name="i-lucide-user" class="size-5" />
       </div>
       <AvatarFrameOverlay :src="appearanceOf(comment)?.avatarFrame?.imageUrl" />
     </button>
     <div class="min-w-0 flex-1">
-      <div class="flex items-center gap-2 text-xs">
+      <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
         <template v-if="comment.authorGuest">
           <span data-testid="comment-guest-author" class="font-bold text-slate-800 dark:text-slate-100">{{ comment.author }}</span>
           <span
@@ -185,25 +194,25 @@ function appearanceOf(target: ArticleCommentView): Appearance | null {
         variant="comment"
       />
       <p v-else class="mt-1 text-sm text-slate-700 dark:text-slate-200"><SmileyText :text="comment.content" :mentions="comment.mentions" /></p>
-      <div class="mt-2 flex items-center gap-4 text-xs">
-        <span class="text-slate-400">{{ comment.postedAt }}</span>
+      <div data-testid="comment-meta-bar" class="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs sm:gap-x-4">
+        <span data-testid="comment-posted-at" class="shrink-0 whitespace-nowrap tabular-nums text-slate-400">{{ comment.postedAt }}</span>
         <!-- 被屏蔽的楼层不再提供点赞、回复等操作：点赞后端会 403，其余对看不到的内容也没有意义 -->
-        <template v-if="!comment.contentMasked">
+        <div v-if="!comment.contentMasked" class="flex flex-wrap items-center gap-x-2.5 gap-y-1 sm:gap-x-4">
           <button
             type="button"
             data-testid="comment-like-button"
             :disabled="likingSet.has(comment.id)"
-            :class="['inline-flex items-center gap-1 transition disabled:opacity-60', comment.isLiked ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 hover:text-blue-600 dark:hover:text-blue-400']"
+            :class="['inline-flex shrink-0 items-center gap-1 whitespace-nowrap transition disabled:opacity-60', comment.isLiked ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 hover:text-blue-600 dark:hover:text-blue-400']"
             @click="emit('like', comment)"
           >
-            <UIcon name="i-lucide-thumbs-up" class="size-3.5" />
+            <UIcon name="i-lucide-thumbs-up" class="size-3.5 shrink-0" />
             <span>{{ comment.likes || t(`${prefix}.comments.like`) }}</span>
           </button>
           <button
             v-if="creationAllowed"
             type="button"
             data-testid="comment-reply-button"
-            class="text-slate-400 hover:text-blue-600 dark:hover:text-blue-400"
+            class="shrink-0 whitespace-nowrap text-slate-400 transition hover:text-blue-600 dark:hover:text-blue-400"
             @click="emit('reply-toggle', comment.id)"
           >
             {{ replyingToId === comment.id ? t(`${prefix}.comments.cancelReply`) : t(`${prefix}.comments.reply`) }}
@@ -212,7 +221,7 @@ function appearanceOf(target: ArticleCommentView): Appearance | null {
             v-if="acceptable && !comment.accepted"
             type="button"
             data-testid="comment-accept-button"
-            class="text-emerald-600 transition hover:text-emerald-700"
+            class="shrink-0 whitespace-nowrap text-emerald-600 transition hover:text-emerald-700"
             @click="emit('accept', comment)"
           >
             {{ t(`${prefix}.commentItem.accept`) }}
@@ -222,7 +231,7 @@ function appearanceOf(target: ArticleCommentView): Appearance | null {
             v-if="moderating && comment.floorNo != null"
             type="button"
             data-testid="comment-highlight-button"
-            :class="['transition', comment.highlighted ? 'text-amber-600 hover:text-amber-700' : 'text-slate-400 hover:text-amber-600']"
+            :class="['shrink-0 whitespace-nowrap transition', comment.highlighted ? 'text-amber-600 hover:text-amber-700' : 'text-slate-400 hover:text-amber-600']"
             @click="emit('highlight', comment)"
           >
             {{ comment.highlighted ? t(`${prefix}.commentItem.unhighlight`) : t(`${prefix}.commentItem.highlight`) }}
@@ -231,7 +240,7 @@ function appearanceOf(target: ArticleCommentView): Appearance | null {
             v-if="canDelete(comment)"
             type="button"
             data-testid="comment-delete-button"
-            class="text-slate-400 transition hover:text-red-500"
+            class="shrink-0 whitespace-nowrap text-slate-400 transition hover:text-red-500"
             @click="emit('delete', comment)"
           >
             {{ t('forum.topic.replyDelete') }}
@@ -240,12 +249,12 @@ function appearanceOf(target: ArticleCommentView): Appearance | null {
             v-else-if="reportable && !isMine(comment)"
             type="button"
             data-testid="comment-report-button"
-            class="text-slate-400 transition hover:text-orange-500"
+            class="shrink-0 whitespace-nowrap text-slate-400 transition hover:text-orange-500"
             @click="emit('report', comment)"
           >
             {{ t('report.action') }}
           </button>
-        </template>
+        </div>
       </div>
 
       <!-- 回复框与主评论框同构：输入在上，表情/@ 与提交同处下方工具条 -->
@@ -296,7 +305,7 @@ function appearanceOf(target: ArticleCommentView): Appearance | null {
             type="button"
             data-testid="comment-reply-submit"
             :disabled="!replyDraft.trim()"
-            class="ml-auto h-7 rounded-full bg-blue-600 px-4 text-xs font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 dark:disabled:bg-slate-800"
+            class="ml-auto h-7 shrink-0 whitespace-nowrap rounded-full bg-blue-600 px-4 text-xs font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 dark:disabled:bg-slate-800"
             @click="comment.userId && emit('reply-submit', comment.id, comment.userId)"
           >
             {{ t(`${prefix}.comments.submit`) }}
@@ -322,7 +331,7 @@ function appearanceOf(target: ArticleCommentView): Appearance | null {
             <UIcon name="i-lucide-user" class="size-4" />
           </div>
           <button v-else type="button" class="relative size-8 shrink-0 rounded-full transition hover:ring-2 hover:ring-blue-200 dark:hover:ring-blue-900" :aria-label="child.author" @click="child.userId && emit('view-user', child.userId)">
-            <img v-if="avatarUrl(child.avatarUrl)" loading="lazy" decoding="async" class="size-8 rounded-full object-cover" :src="avatarUrl(child.avatarUrl)" :alt="child.author">
+            <img v-if="avatarUrl(child.avatarUrl)" v-image-failure="markAvatarFailed" loading="lazy" decoding="async" class="size-8 rounded-full object-cover" :src="avatarUrl(child.avatarUrl)" :alt="child.author">
             <div v-else class="grid size-8 place-items-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500"><UIcon name="i-lucide-user" class="size-4" /></div>
             <AvatarFrameOverlay :src="appearanceOf(child)?.avatarFrame?.imageUrl" />
           </button>
@@ -363,17 +372,17 @@ function appearanceOf(target: ArticleCommentView): Appearance | null {
               variant="comment"
             />
             <p v-else class="mt-0.5 text-sm text-slate-700 dark:text-slate-200"><SmileyText :text="child.content" :mentions="child.mentions" /></p>
-            <div class="mt-1 flex items-center gap-3 text-xs">
-              <span class="text-slate-400">{{ child.postedAt }}</span>
-              <template v-if="!child.contentMasked">
-                <button type="button" :disabled="likingSet.has(child.id)" :class="['inline-flex items-center gap-1 transition disabled:opacity-60', child.isLiked ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 hover:text-blue-600 dark:hover:text-blue-400']" @click="emit('like', child)">
-                  <UIcon name="i-lucide-thumbs-up" class="size-3" />
+            <div class="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:gap-x-3">
+              <span class="shrink-0 whitespace-nowrap tabular-nums text-slate-400">{{ child.postedAt }}</span>
+              <div v-if="!child.contentMasked" class="flex flex-wrap items-center gap-x-2.5 gap-y-1 sm:gap-x-3">
+                <button type="button" :disabled="likingSet.has(child.id)" :class="['inline-flex shrink-0 items-center gap-1 whitespace-nowrap transition disabled:opacity-60', child.isLiked ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 hover:text-blue-600 dark:hover:text-blue-400']" @click="emit('like', child)">
+                  <UIcon name="i-lucide-thumbs-up" class="size-3 shrink-0" />
                   <span>{{ child.likes || t(`${prefix}.comments.like`) }}</span>
                 </button>
                 <button
                   v-if="canDelete(child)"
                   type="button"
-                  class="text-slate-400 transition hover:text-red-500"
+                  class="shrink-0 whitespace-nowrap text-slate-400 transition hover:text-red-500"
                   @click="emit('delete', child)"
                 >
                   {{ t('forum.topic.replyDelete') }}
@@ -381,12 +390,12 @@ function appearanceOf(target: ArticleCommentView): Appearance | null {
                 <button
                   v-else-if="reportable && !isMine(child)"
                   type="button"
-                  class="text-slate-400 transition hover:text-orange-500"
+                  class="shrink-0 whitespace-nowrap text-slate-400 transition hover:text-orange-500"
                   @click="emit('report', child)"
                 >
                   {{ t('report.action') }}
                 </button>
-              </template>
+              </div>
             </div>
           </div>
         </article>

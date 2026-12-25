@@ -31,6 +31,12 @@ vi.mock('../../app/composables/system/useSiteSettings', async () => {
   }
 })
 
+const mediaApi = vi.hoisted(() => ({ listMediaAssets: vi.fn() }))
+vi.mock('../../app/features/media/api/assets', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../app/features/media/api/assets')>()),
+  ...mediaApi
+}))
+
 const feedback = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }))
 vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
 
@@ -42,6 +48,7 @@ const Host = defineComponent({
 
 const global = {
   stubs: {
+    NuxtLink: { props: ['to'], template: '<a><slot /></a>' },
     UIcon: { props: ['name'], template: '<span :name="name" />' },
     MailTestPanel: {
       props: ['dirty', 'defaultRecipient'],
@@ -209,5 +216,76 @@ describe('admin system settings section', () => {
     await flushPromises()
     expect(api.saveAdminSystemConfig).not.toHaveBeenCalled()
     expect(feedback.error).toHaveBeenCalledWith(expect.stringContaining('请填写不重复的句子'))
+  })
+
+  it('displays encrypted secret status badge and updates it immediately upon saving a new secret', async () => {
+    const wrapper = mount(Host, { global })
+    await flushPromises()
+    expect(wrapper.get('[data-testid="secret-status-smtpPassword"]').text()).toContain('尚未配置')
+
+    await typeInto(wrapper, 'field-smtpPassword', 'new-secret-pass')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="secret-status-smtpPassword"]').text()).toContain('已加密保存')
+    wrapper.unmount()
+  })
+
+  it('renders visual image upload fields, supports media library selection, and clears in one click', async () => {
+    setMockRoute({ params: { section: 'site-basics' }, path: '/admin/system/site-basics' })
+    api.fetchAllAdminSystemConfigs.mockResolvedValue([{
+      configKey: 'site_basic',
+      configValue: { siteName: 'EUFrameNext', logoUrl: '/logo.svg', authBannerUrl: '', ogImageUrl: '' }
+    }])
+    mediaApi.listMediaAssets.mockResolvedValue({
+      items: [{
+        id: '88',
+        originalFilename: 'eqmemory-banner.webp',
+        kind: 'IMAGE',
+        mimeType: 'image/webp',
+        byteSize: 40960,
+        width: 1200,
+        height: 630,
+        durationMs: null,
+        status: 'READY',
+        createdAt: '2026-12-19T12:00:00Z',
+        previewable: true
+      }]
+    })
+    const wrapper = mount(Host, { global })
+    await flushPromises()
+
+    expect(fieldValue(wrapper, 'field-logoUrl')).toBe('/logo.svg')
+    expect(wrapper.find('[data-testid="field-authBannerUrl-library"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="field-ogImageUrl-library"]').exists()).toBe(true)
+
+    await wrapper.get('[data-testid="field-authBannerUrl-library"]').trigger('click')
+    await flushPromises()
+    // Wait for async MediaAssetLibraryDialog component & catalog load
+    await vi.dynamicImportSettled()
+    await flushPromises()
+
+    const dialog = wrapper.findComponent({ name: 'MediaAssetLibraryDialog' })
+    expect(dialog.exists()).toBe(true)
+    dialog.vm.$emit('select', {
+      id: '88',
+      originalFilename: 'eqmemory-banner.webp',
+      kind: 'IMAGE',
+      mimeType: 'image/webp',
+      byteSize: 40960,
+      width: 1200,
+      height: 630,
+      durationMs: null,
+      status: 'READY',
+      createdAt: '2026-12-19T12:00:00Z',
+      previewable: true
+    })
+    await flushPromises()
+    expect(fieldValue(wrapper, 'field-authBannerUrl')).toBe('/api/v1/media/88/content')
+
+    await wrapper.get('[data-testid="field-logoUrl-clear"]').trigger('click')
+    await flushPromises()
+    expect(fieldValue(wrapper, 'field-logoUrl')).toBe('')
+    wrapper.unmount()
   })
 })

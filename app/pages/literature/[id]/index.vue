@@ -120,6 +120,17 @@ const { activeKeys, busyKeys, actionCount, bumpActionCount, initialize, refresh,
   initialStatus: () => ({ liked: detail.value.liked, collected: detail.value.collected }),
   onStatusChange: status => { detail.value.liked = status.liked; detail.value.collected = status.collected },
   title: () => detail.value.title,
+  sharePayload: () => loaded.value ? {
+    kind: 'LITERATURE',
+    title: detail.value.title,
+    coverUrl: detail.value.coverUrl || null,
+    authorName: detail.value.author.nickname,
+    authorAvatarUrl: detail.value.author.avatarUrl,
+    metaBadge: detail.value.chapters.length > 1 ? `${detail.value.chapters.length} 章` : null,
+    summary: detail.value.summary || richTextToPlainText(detail.value.bodyHtml),
+    tags: detail.value.tags,
+    publishedAt: detail.value.publishedAt
+  } : null,
   services: { fetchStatus: fetchArticleActionStatus, setLike: setArticleLike, setCollect: setArticleCollected }
 })
 
@@ -135,7 +146,8 @@ const {
   submit: submitComment,
   loadMore: loadMoreComments,
   changeSort: handleCommentSortChange,
-  toggleLike: toggleCommentLike
+  toggleLike: toggleCommentLike,
+  removeComment: deleteComment
 } = useArticleComments({
     targetCommentId, commentsReady: () => loaded.value && !commentsPending.value,
   articleId: () => detail.value.id,
@@ -224,7 +236,7 @@ const contentDownload = useContentDownload({ identity: id })
       </div>
 
       <LoadErrorState v-if="commentsError" compact :pending="commentsPending" retry-test-id="comments-retry" @retry="retrySection('comments')" />
-      <CommentPanel v-if="!isRatingRestricted && !commentsError" reportable mentionable multiline :comments="detail.comments" i18n-prefix="literature.detail" :total-count="commentTotalCount" :submitting="commentSubmitting" :has-more="commentHasMore" :loading-more="commentLoadingMore" :liking-ids="commentLikingIds" :expanding-ids="commentExpandingIds" :target-comment-id="targetCommentId" :loading="showSkeleton || commentsPending" :allow-creation="siteSettings.settings.value.content.allowComments" :sort="commentSort" @comment-expand-children="expandCommentChildren" @comment-submit="submitComment" @comment-like="toggleCommentLike" @load-more="loadMoreComments" @sort-change="handleCommentSortChange" @view-user="handleViewUser" @comment-report="({ commentId }) => report.open({ targetType: 'COMMENT', targetId: commentId })" />
+      <CommentPanel v-if="!isRatingRestricted && !commentsError" deletable reportable mentionable multiline :comments="detail.comments" i18n-prefix="literature.detail" :total-count="commentTotalCount" :submitting="commentSubmitting" :has-more="commentHasMore" :loading-more="commentLoadingMore" :liking-ids="commentLikingIds" :expanding-ids="commentExpandingIds" :target-comment-id="targetCommentId" :loading="showSkeleton || commentsPending" :allow-creation="siteSettings.settings.value.content.allowComments" :sort="commentSort" @comment-expand-children="expandCommentChildren" @comment-submit="submitComment" @comment-like="toggleCommentLike" @comment-delete="deleteComment" @load-more="loadMoreComments" @sort-change="handleCommentSortChange" @view-user="handleViewUser" @comment-report="({ commentId }) => report.open({ targetType: 'COMMENT', targetId: commentId })" />
 
       <template v-if="!isRatingRestricted" #sidebar>
         <AuthorProfileCard v-if="hasAuthor || showSkeleton" :author="detail.author" i18n-prefix="literature.detail" :follow-busy="followBusy" :is-self="isAuthorSelf" :loading="showSkeleton" @follow-toggle="handleFollowToggle" @direct-message="handleDirectMessage" @compose-article="handleComposeArticle" @view-user-center="handleViewUserCenter" @view-author="handleViewAuthor" />

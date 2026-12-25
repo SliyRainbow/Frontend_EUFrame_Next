@@ -8,7 +8,7 @@ import LoadErrorState from '../../components/ui/LoadErrorState.vue'
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRuntimeConfig } from '#imports'
-import AdminStatusBadge, { type AdminStatusTone } from '../../components/admin/AdminStatusBadge.vue'
+import StatusBadge, { type StatusTone } from '../../components/ui/StatusBadge.vue'
 import MerchantAvatar from '../../components/commerce/MerchantAvatar.vue'
 import MerchantOverviewCharts from '../../components/merchant/MerchantOverviewCharts.vue'
 import MerchantSuspendedNotice from '../../components/merchant/MerchantSuspendedNotice.vue'
@@ -56,7 +56,7 @@ async function loadFunds() {
   }
 }
 
-const shopStatusTone = computed<AdminStatusTone>(() => {
+const shopStatusTone = computed<StatusTone>(() => {
   const status = merchant.workspace.value?.status
   if (status === 'ACTIVE') return 'success'
   if (status === 'SUSPENDED') return 'warning'
@@ -128,7 +128,7 @@ useSeo({
             <h1 class="truncate text-lg font-bold text-[var(--md-sys-color-on-surface)] sm:text-xl">
               {{ merchant.workspace.value?.displayName ?? t('merchant.dashboard.title') }}
             </h1>
-            <AdminStatusBadge
+            <StatusBadge
               v-if="merchant.workspace.value"
               :tone="shopStatusTone"
               :label="t(`merchant.settings.statusValue.${merchant.workspace.value.status.toLowerCase()}`)"

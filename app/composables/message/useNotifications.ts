@@ -2,10 +2,12 @@
  * 互动通知列表状态：keyset 翻页 + 已读标记（乐观更新）。
  * 首次进入"互动"tab 时加载；未读数随列表响应一并回来。
  */
-import { computed, ref, watch } from 'vue'
+import { computed, getCurrentScope, onScopeDispose, ref, watch } from 'vue'
 import { useRuntimeConfig } from '#imports'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useRequestScope } from '../ui/useRequestScope'
+import { useMessageCenterStore } from '../../stores/messageCenter'
+import { useMessageCenter } from './useMessageCenter'
 import {
   fetchNotifications,
   markAllNotificationsRead,
@@ -26,8 +28,19 @@ export function useNotifications() {
   const loadingMore = ref(false)
   const failed = ref(false)
   const { sessionKey } = useAuthSession()
+  const centerStore = useMessageCenterStore()
+  const center = useMessageCenter()
   const reads = useRequestScope(sessionKey)
   const writes = useRequestScope(sessionKey)
+  const stopIncoming = center.onIncomingNotification((incoming) => {
+    if (!items.value.some(existing => existing.id === incoming.id)) {
+      items.value = [incoming, ...items.value]
+    }
+    unreadCount.value = centerStore.notificationUnreadTotal
+  })
+  if (getCurrentScope()) {
+    onScopeDispose(stopIncoming)
+  }
   watch(sessionKey, () => {
     items.value = []
     nextCursor.value = null
@@ -48,6 +61,7 @@ export function useNotifications() {
       nextCursor.value = page.nextCursor
       hasMore.value = page.hasMore
       unreadCount.value = page.unreadCount
+      centerStore.notificationUnreadTotal = page.unreadCount
       loaded.value = true
     } catch {
       if (request.current()) failed.value = true
@@ -68,6 +82,7 @@ export function useNotifications() {
       nextCursor.value = page.nextCursor
       hasMore.value = page.hasMore
       unreadCount.value = page.unreadCount
+      centerStore.notificationUnreadTotal = page.unreadCount
     } catch {
       // Preserve the existing page and cursor so the same button retries.
     } finally {
@@ -84,6 +99,7 @@ export function useNotifications() {
     pending.value = loadingMore.value = false
     items.value = items.value.map(item => item.id === notification.id ? { ...item, read: true } : item)
     unreadCount.value = Math.max(0, unreadCount.value - 1)
+    centerStore.notificationUnreadTotal = unreadCount.value
     try {
       await markNotificationRead(notification.id, { apiBase, signal: request.signal })
     } catch {
@@ -98,6 +114,7 @@ export function useNotifications() {
     pending.value = loadingMore.value = false
     items.value = items.value.map(item => ({ ...item, read: true }))
     unreadCount.value = 0
+    centerStore.notificationUnreadTotal = 0
     try {
       await markAllNotificationsRead({ apiBase, signal: request.signal })
     } catch {

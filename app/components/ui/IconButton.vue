@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import UIcon from '../UIcon.vue'
+import UIcon from './UIcon.vue'
 
 const props = withDefaults(defineProps<{
   label: string

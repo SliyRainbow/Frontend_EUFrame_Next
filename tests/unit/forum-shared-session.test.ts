@@ -102,13 +102,13 @@ describe('shared forum data belongs to the current session', () => {
     const pending = deferred<string>()
     moderationApi.moderateTopic.mockReturnValueOnce(pending.promise)
     const moderation = scope.run(() => useForumModeration())!
-    const saving = moderation.runTopicAction('1', { kind: 'hide' })
+    const saving = moderation.runTopicAction('1', { kind: 'takeDown', reason: '广告' })
     session.isAuthenticated.value = false
     session.sessionKey.value = 'guest'
     expect(moderation.submitting.value).toBe(false)
-    pending.resolve('Hidden')
+    pending.resolve('Taken down')
     expect(await saving).toBeNull()
-    expect(await moderation.runTopicAction('2', { kind: 'hide' })).toBeNull()
+    expect(await moderation.runTopicAction('2', { kind: 'takeDown', reason: '广告' })).toBeNull()
     expect(moderationApi.moderateTopic).toHaveBeenCalledTimes(1)
   })
 })

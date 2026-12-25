@@ -4,7 +4,8 @@
 export default {
   forum: {
     title: '社区讨论',
-    description: '灌水、讨论、反馈，和小马们唠起来',
+    breadcrumbLabel: '社区路径导航',
+    description: '交流、讨论、分享与反馈，和伙伴们畅所欲言',
     allBoards: '全部',
     compose: '发帖',
     policy: {
@@ -12,7 +13,7 @@ export default {
       minLevelRequired: '账号需达到 Lv.{level} 后方可发布新帖。'
     },
     subject: {
-      title: '话题', popular: '热门话题', discover: '发现话题', search: '搜索话题', choose: '选择话题',
+      title: '话题', popular: '热门话题', discover: '发现话题', search: '搜索话题', choose: '选择话题', pinned: '推荐',
       change: '更换话题：{name}', browse: '浏览话题：{name}', searchOrCreate: '搜索已有话题，或输入新话题名称',
       creationHint: '每篇帖子可选一个话题；新话题随帖子发布后开放浏览。', useName: '使用此话题', clear: '移除话题',
       clearFilter: '全部话题', posts: '{count} 篇', totalPosts: '话题共 {count} 篇可见帖子',
@@ -87,7 +88,7 @@ export default {
       generalChat: '摸鱼交流',
       water: '聊天灌水',
       canonTalk: '正剧交流',
-      ponyTips: '小马经验杂谈',
+      ponyTips: '经验杂谈',
       experience: '体验分享',
       bugReport: 'BUG提交',
       featureRequest: '需求提交',
@@ -123,9 +124,8 @@ export default {
       unfeature: '取消精华',
       lock: '锁定',
       unlock: '解锁',
-      hide: '隐藏',
-      restore: '恢复显示',
-      hiddenNotice: '该帖已隐藏，只有版主和管理员能看到。',
+      takeDown: '下架退回',
+      restore: '恢复发布',
       delete: '删除',
       edit: '编辑此帖',
       move: '移动到版块',
@@ -135,7 +135,7 @@ export default {
       reasonPlaceholder: '填写理由（可选，会记入管理日志）',
       confirm: {
         reject: '驳回这篇帖子？',
-        hide: '隐藏这篇帖子？隐藏后普通用户不可见。',
+        takeDown: '下架退回这篇帖子？请填写修改原因，帖子将从公开列表撤下并通知作者修改。',
         delete: '删除这篇帖子？',
         move: '把这篇帖子移动到哪个版块？'
       },
@@ -155,8 +155,7 @@ export default {
         DRAFT: '草稿',
         PUBLISHED: '已发布',
         PENDING: '待审核',
-        REJECTED: '已驳回',
-        HIDDEN: '已隐藏'
+        REJECTED: '已驳回'
       },
       edit: '编辑',
       view: '查看',

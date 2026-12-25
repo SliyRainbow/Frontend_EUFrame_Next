@@ -6,9 +6,9 @@
  * 所以进页先主动 payment/sync 查单补单，状态以 sync 结果为准，而不是信回跳参数。
  * 还是待支付时给用户一个「刷新状态」按钮再 sync 一次，而不是只能干等。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { definePageMeta, navigateTo, useI18n, useRoute, useRuntimeConfig } from '#imports'
-import PageHeader from '../../../components/content/common/PageHeader.vue'
+import PageHeader from '../../../components/ui/PageHeader.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useSeo } from '../../../composables/ui/useSeo'
 import { ApiError } from '../../../services/http'
@@ -32,34 +32,71 @@ const syncing = ref(false)
 /** 首次 sync 是否已完成：完成前按「确认中」展示，不能闪一下「异常」。 */
 const synced = ref(false)
 const queryFailed = ref(false)
+const POLL_DELAYS_MS = [1_500, 3_000, 6_000]
+let pollTimer: ReturnType<typeof setTimeout> | null = null
+let unmounted = false
 
 const resultState = computed<'success' | 'pending' | 'failed'>(() => {
   if (!orderId) return 'failed'
   const current = order.value
   if (!current) return 'pending'
-  if (current.status === 'PAID' || current.status === 'FULFILLED') return 'success'
+  if (current.status === 'PAID' || current.status === 'SHIPPED' || current.status === 'FULFILLED') return 'success'
   if (current.status === 'PENDING_PAYMENT') return 'pending'
   return 'failed'
 })
 
-async function sync() {
-  if (!orderId || syncing.value) return
+function clearPollTimer() {
+  if (!pollTimer) return
+  clearTimeout(pollTimer)
+  pollTimer = null
+}
+
+async function sync(silent = false): Promise<boolean> {
+  if (!orderId || syncing.value) return false
+  clearPollTimer()
   syncing.value = true
   queryFailed.value = false
   try {
     order.value = await syncPayment(orderId, { apiBase })
     synced.value = true
+    return true
   } catch (error) {
     // 查询失败不能伪装成「渠道未支付」，也不能提示买家重新付款。
     queryFailed.value = true
     if (error instanceof ApiError) error.silent = true
-    feedback.error(error instanceof Error ? error : t('pages.payResult.syncFailed'))
+    if (!silent) {
+      feedback.error(error instanceof Error ? error : t('pages.payResult.syncFailed'))
+    }
+    return false
   } finally {
     syncing.value = false
   }
 }
 
-onMounted(() => { void sync() })
+function scheduleAutoSync(step = 0) {
+  if (unmounted || step >= POLL_DELAYS_MS.length || resultState.value !== 'pending' || queryFailed.value) return
+  clearPollTimer()
+  pollTimer = setTimeout(async () => {
+    pollTimer = null
+    if (unmounted) return
+    const ok = await sync(true)
+    if (ok && resultState.value === 'pending') {
+      scheduleAutoSync(step + 1)
+    }
+  }, POLL_DELAYS_MS[step])
+}
+
+onMounted(async () => {
+  const ok = await sync()
+  if (ok && resultState.value === 'pending') {
+    scheduleAutoSync(0)
+  }
+})
+
+onBeforeUnmount(() => {
+  unmounted = true
+  clearPollTimer()
+})
 </script>
 
 <template>

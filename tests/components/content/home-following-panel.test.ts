@@ -18,7 +18,7 @@ import type {
   FollowingEntry,
   FollowingFilter,
   SuggestedCreator
-} from '../../../app/features/feed/model/followingTimeline'
+} from '../../../app/features/discovery/model/followingTimeline'
 
 
 const authenticated = ref(true)

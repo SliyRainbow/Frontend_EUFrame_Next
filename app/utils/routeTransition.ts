@@ -138,12 +138,19 @@ export function setupCrossLayoutViewTransition(
   }
 }
 
+function notifyPageTransition(phase: 'start' | 'end') {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(`euframe:page-transition-${phase}`))
+  }
+}
+
 /** 不支持原生 View Transitions 的浏览器回退：在新 layout 的主内容容器挂载后执行平滑上浮淡入。 */
 export function animateCrossLayoutContentFallback(root: ParentNode = document): void {
   if (prefersReducedMotion()) return
   const content = root.querySelector<HTMLElement>('[data-testid="app-content"]')
   if (!content) return
   gsap.killTweensOf(content)
+  notifyPageTransition('start')
   gsap.fromTo(
     content,
     { autoAlpha: 0, y: 8 },
@@ -152,7 +159,10 @@ export function animateCrossLayoutContentFallback(root: ParentNode = document): 
       y: 0,
       duration: 0.3,
       ease: 'power2.out',
-      onComplete: () => clearTransitionStyles(content)
+      onComplete: () => {
+        clearTransitionStyles(content)
+        notifyPageTransition('end')
+      }
     }
   )
 }
@@ -172,6 +182,7 @@ export function createSameLayoutPageTransition(applyPendingScroll: (element: Ele
   function finishTransition(element: Element) {
     clearTransitionStyles(element)
     interaction.restore(element)
+    notifyPageTransition('end')
   }
 
   function cancelTransition(element: Element) {
@@ -190,6 +201,7 @@ export function createSameLayoutPageTransition(applyPendingScroll: (element: Ele
         finishTransition(element)
         return
       }
+      notifyPageTransition('start')
       gsap.set(element, { autoAlpha: 1, y: 0 })
     },
     onLeave(element: Element, done: () => void) {
@@ -217,6 +229,7 @@ export function createSameLayoutPageTransition(applyPendingScroll: (element: Ele
         finishTransition(element)
         return
       }
+      notifyPageTransition('start')
       gsap.set(element, { autoAlpha: 0, y: 5 })
     },
     onEnter(element: Element, done: () => void) {

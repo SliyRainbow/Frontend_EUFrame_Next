@@ -4,14 +4,15 @@
  */
 import { computed, type MaybeRefOrGetter, toValue } from 'vue'
 import { useHead, useRequestURL, useRuntimeConfig, useSeoMeta } from '#imports'
+import { useSiteSettings } from '../system/useSiteSettings'
 import { resolveSiteOrigin, resolveSiteUrl } from '../../utils/siteUrl'
 
 export interface SeoOptions {
-  /** 页面标题，不带 ' - EUFrame NEXT' 后缀；titleTemplate 会自动拼接 */
+  /** 页面标题，不带站点后缀；titleTemplate 会自动拼接 */
   title?: MaybeRefOrGetter<string>
   /** Meta description；建议 70-90 个汉字，第一句独立可读 */
   description?: MaybeRefOrGetter<string>
-  /** OG/Twitter card 图片 URL，缺省走 /og-default.png */
+  /** OG/Twitter card 图片 URL，缺省优先读取后台 site_basic.ogImageUrl，再回退 /og-default.png */
   image?: MaybeRefOrGetter<string | null | undefined>
   /**
    * robots：对私人页传 'noindex,follow'，允许爬虫抓取链接但不索引页面本身。
@@ -29,13 +30,14 @@ const DEFAULT_OG_IMAGE = '/og-default.png'
 export function useSeo(options: SeoOptions = {}) {
   const url = useRequestURL()
   const config = useRuntimeConfig()
-  const origin = resolveSiteOrigin({
-    configured: config.public.siteUrl,
+  const siteSettings = useSiteSettings()
+  const origin = computed(() => resolveSiteOrigin({
+    configured: siteSettings.site.value.siteUrl?.trim() || config.public.siteUrl,
     requestUrl: url,
     dev: import.meta.dev
-  })
+  }))
 
-  const canonical = computed(() => resolveSiteUrl(origin, url.pathname))
+  const canonical = computed(() => resolveSiteUrl(origin.value, url.pathname))
 
   const description = computed(() => toValue(options.description) ?? '')
   const title = computed(() => {
@@ -43,11 +45,11 @@ export function useSeo(options: SeoOptions = {}) {
     return v ? v : undefined
   })
   const image = computed(() => {
-    const raw = toValue(options.image)
-    if (!raw) return resolveSiteUrl(origin, DEFAULT_OG_IMAGE)
+    const raw = toValue(options.image) || siteSettings.site.value.ogImageUrl?.trim()
+    if (!raw) return resolveSiteUrl(origin.value, DEFAULT_OG_IMAGE)
     // 外部内容图保留其 HTTPS 绝对地址；站内相对图统一挂到可信 origin。
     if (raw.startsWith('http://') || raw.startsWith('https://')) return raw
-    return resolveSiteUrl(origin, raw)
+    return resolveSiteUrl(origin.value, raw)
   })
 
   useSeoMeta({

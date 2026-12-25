@@ -1,4 +1,4 @@
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useNuxtApp, useState } from '#imports'
 import { fetchAdminReportSummary } from '../../features/moderation/api/reportAdmin'
 import { useAuthSession } from '../auth/useAuthSession'
@@ -11,7 +11,9 @@ const emptyState = (): BadgeState => ({ sessionKey: '', openTotal: 0, loaded: fa
 /** Shared within one Nuxt application, with responses fenced to the initiating session. */
 export function useAdminReportBadge() {
   const app = useNuxtApp()
-  const { sessionKey, isBackoffice } = useAuthSession()
+  const auth = useAuthSession()
+  const sessionKey = auth.sessionKey ?? ref('guest')
+  const isBackoffice = auth.isBackoffice ?? computed(() => false)
   const state = useState<BadgeState>('admin-report-badge', emptyState)
   const valid = computed(() => isBackoffice.value && state.value.sessionKey === sessionKey.value)
   const openTotal = computed(() => valid.value ? state.value.openTotal : 0)
@@ -44,9 +46,20 @@ export function useAdminReportBadge() {
     return promise
   }
 
+  function seed(total: number) {
+    if (!isBackoffice.value) return
+    state.value = {
+      sessionKey: sessionKey.value,
+      openTotal: Math.max(0, Number(total) || 0),
+      loaded: true,
+      lastLoadedAt: Date.now()
+    }
+  }
+
   return {
     openTotal,
     loaded,
+    seed,
     ensureLoaded: () => loaded.value ? Promise.resolve() : load(),
     refresh: load,
     refreshIfStale: () => !loaded.value || Date.now() - state.value.lastLoadedAt >= REFRESH_THROTTLE_MS

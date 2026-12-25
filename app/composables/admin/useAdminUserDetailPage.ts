@@ -97,11 +97,11 @@ export function useAdminUserDetailPage(userId: Readonly<Ref<string>>) {
     if (!hasValidUserId.value || profileSaving.value || !detail.user.value) return
     const request = writes.begin()
     const payload: AdminUserUpdatePayload = {
-      username: profileForm.username.trim() || undefined,
+      username: isAdministrator.value ? (profileForm.username.trim() || undefined) : undefined,
       role: isAdministrator.value ? profileForm.role : undefined,
       status: profileForm.status
     }
-    const password = profileForm.password.trim()
+    const password = isAdministrator.value ? profileForm.password.trim() : ''
     if (password) payload.password = password
 
     profileSaving.value = true

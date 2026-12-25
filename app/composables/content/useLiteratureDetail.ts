@@ -42,8 +42,7 @@ export function useLiteratureDetail(id: string | Ref<string>, options: UseLitera
       comments: articleCommentsSection<LiteratureDetailDTO>(options.commentPagination, options.commentsFetcher),
       recommendations: {
         fetcher: options.recommendationsFetcher ?? fetchCanonicalLiteratureRecommendations,
-        apply(value, recommendations: ContentRecommendationItem[]) { return { ...value, recommendations } },
-        warnLabel: '推荐'
+        apply(value, recommendations: ContentRecommendationItem[]) { return { ...value, recommendations } }
       }
     }
   })

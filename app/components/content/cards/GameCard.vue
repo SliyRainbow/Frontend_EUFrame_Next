@@ -101,8 +101,41 @@ const canHoverPreview = computed(() => hasCover.value && visibleScreenshots.valu
 const showProgress = computed(() => previewActive.value && visibleScreenshots.value.length > 1)
 const detailHref = computed(() => `/games/${encodeURIComponent(props.data.id)}`)
 
+/**
+ * 渐进式挂载悬停实机图：仅挂载当前帧及已就绪帧的下一张预热帧，避免悬停瞬间并发拉取全部高清截图。
+ */
+const mountedScreenshotCount = computed(() => {
+  if (!previewMounted.value) return 0
+  const shots = visibleScreenshots.value
+  let highestLoaded = -1
+  for (let i = 0; i < shots.length; i++) {
+    if (loadedShots.value.has(shots[i]!)) highestLoaded = i
+  }
+  const desired = Math.max(1, activeShotIndex.value + 1, highestLoaded + 2)
+  return Math.min(shots.length, desired)
+})
+
+const renderedScreenshots = computed(() => visibleScreenshots.value.slice(0, mountedScreenshotCount.value))
+
 function isTouchOnly(): boolean {
   return typeof window !== 'undefined' && Boolean(window.matchMedia?.('(hover: none)').matches)
+}
+
+function ensureRotationTimer() {
+  if (!previewActive.value || rotateTimer !== null || visibleScreenshots.value.length <= 1) return
+  const firstShot = visibleScreenshots.value[0]
+  if (!firstShot || !loadedShots.value.has(firstShot)) return
+  rotateTimer = setInterval(() => {
+    const shots = visibleScreenshots.value
+    const count = shots.length
+    if (count <= 1) {
+      clearTimers()
+      return
+    }
+    const currentUrl = shots[activeShotIndex.value]
+    if (currentUrl && !loadedShots.value.has(currentUrl)) return
+    activeShotIndex.value = (activeShotIndex.value + 1) % count
+  }, SHOT_ROTATE_INTERVAL_MS)
 }
 
 function onCardEnter() {
@@ -114,22 +147,15 @@ function onCardEnter() {
     previewMounted.value = true
     previewActive.value = true
     activeShotIndex.value = 0
-    if (visibleScreenshots.value.length > 1) {
-      rotateTimer = setInterval(() => {
-        const count = visibleScreenshots.value.length
-        if (count <= 1) {
-          clearTimers()
-          return
-        }
-        activeShotIndex.value = (activeShotIndex.value + 1) % count
-      }, SHOT_ROTATE_INTERVAL_MS)
-    }
+    ensureRotationTimer()
   }, HOVER_PREVIEW_DELAY_MS)
 }
 
 function markShotLoaded(url: string) {
-  if (loadedShots.value.has(url)) return
-  loadedShots.value = new Set([...loadedShots.value, url])
+  if (!loadedShots.value.has(url)) {
+    loadedShots.value = new Set([...loadedShots.value, url])
+  }
+  ensureRotationTimer()
 }
 
 function onShotLoad(url: string, event?: Event) {
@@ -191,7 +217,7 @@ function onShotError(url: string) {
 
         <template v-if="previewMounted && hasCover">
           <img
-            v-for="(shot, index) in visibleScreenshots"
+            v-for="(shot, index) in renderedScreenshots"
             :key="shot"
             :data-testid="`game-card-shot-${index}`"
             data-img-fade-ignore

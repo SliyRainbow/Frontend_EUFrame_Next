@@ -1,24 +1,29 @@
-import { unwrap, type ApiData } from '../../../services/http'
+import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
 import type { VideoEpisodeWatching } from '../model/videoEpisodeStats'
 
 export interface VideoEpisodeStatsFetchOptions {
   baseURL?: string
-  fetcher?: <T>(url: string, options?: { baseURL?: string; credentials?: 'include' }) => Promise<ApiData<T>>
+  signal?: AbortSignal
+  fetcher?: Fetcher
 }
 
+/**
+ * 拉取视频分集当前在看人数快照。
+ *
+ * 该快照作为实时订阅建立后的补充数据，失败不影响播放与实时推送，故以静默模式解包。
+ */
 export async function fetchVideoEpisodeWatching(
   episodeId: string,
   options: VideoEpisodeStatsFetchOptions = {}
 ): Promise<VideoEpisodeWatching> {
-  const fetcher = options.fetcher ?? (globalThis as { $fetch?: VideoEpisodeStatsFetchOptions['fetcher'] }).$fetch
-  if (!fetcher) throw new Error('Nuxt $fetch is not available')
+  const fetcher = options.fetcher ?? getDefaultFetcher()
   const payload = await unwrap(() => fetcher<{ watching?: number }>(
     `/api/v1/content/videos/episodes/${encodeURIComponent(episodeId)}/watching`,
-    {
-      ...(options.baseURL ? { baseURL: options.baseURL } : {}),
-      credentials: 'include'
-    }
-  ), 'Failed to load the current viewer count')
+    buildOptions({
+      apiBase: options.baseURL,
+      signal: options.signal
+    })
+  ), 'api.content.fetchVideoEpisodeWatching', { silent: true })
   const watching = typeof payload?.watching === 'number' && Number.isFinite(payload.watching)
     ? Math.max(0, Math.floor(payload.watching))
     : 0

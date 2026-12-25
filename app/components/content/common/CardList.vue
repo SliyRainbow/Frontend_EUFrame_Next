@@ -1,7 +1,8 @@
 <script setup lang="ts" generic="T">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { gsap } from 'gsap'
 import { useReducedMotion } from '../../../composables/ui/useReducedMotion'
+
+let gsapModule: typeof import('gsap').gsap | null = null
 
 const props = withDefaults(defineProps<{
   items: T[]
@@ -58,6 +59,8 @@ async function revealInitialItems() {
     return
   }
 
+  gsapModule ??= (await import('gsap')).gsap
+  const gsap = gsapModule
   gsap.fromTo(cards, { autoAlpha: 0, y: 14 }, {
     autoAlpha: 1,
     y: 0,
@@ -77,11 +80,11 @@ watch(() => props.items.length, () => {
   void revealInitialItems()
 }, { flush: 'post' })
 
-watch(reducedMotion, reduced => {
+watch(reducedMotion, (reduced) => {
   if (!reduced || !revealTargets.length) return
-  gsap.killTweensOf(revealTargets)
+  gsapModule?.killTweensOf(revealTargets)
   feedEntering.value = false
-  gsap.set(revealTargets, { clearProps: 'opacity,transform,visibility' })
+  gsapModule?.set(revealTargets, { clearProps: 'opacity,transform,visibility' })
 })
 
 onMounted(() => {
@@ -89,9 +92,9 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
-  if (!revealTargets.length) return
-  gsap.killTweensOf(revealTargets)
-  gsap.set(revealTargets, { clearProps: 'opacity,transform,visibility' })
+  if (!revealTargets.length || !gsapModule) return
+  gsapModule.killTweensOf(revealTargets)
+  gsapModule.set(revealTargets, { clearProps: 'opacity,transform,visibility' })
 })
 </script>
 

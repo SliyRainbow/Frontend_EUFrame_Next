@@ -10,7 +10,7 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import ModalDialog from '../ui/ModalDialog.vue'
-import ListingFields from './system-shop/ListingFields.vue'
+import ListingFields from './wallet-pay/ListingFields.vue'
 import DecorationPreview from '../decoration/DecorationPreview.vue'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useFileUpload } from '../../composables/ui/useFileUpload'

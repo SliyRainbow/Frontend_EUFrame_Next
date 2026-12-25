@@ -5,12 +5,12 @@
  */
 import { computed } from 'vue'
 import { definePageMeta, navigateTo, useI18n, useRoute } from '#imports'
-import PageHeader from '../../../../components/content/common/PageHeader.vue'
+import PageHeader from '../../../../components/ui/PageHeader.vue'
 import AdminOrderDetailPanel from '../../../../components/admin/commerce/AdminOrderDetailPanel.vue'
 import { useSeo } from '../../../../composables/ui/useSeo'
 import { routeParamId } from '../../../../utils/id'
 
-definePageMeta({ layout: 'admin', middleware: ['admin', 'administrator'] })
+definePageMeta({ layout: 'admin', middleware: ['backoffice', 'administrator'] })
 
 const PAGE = 'admin.orders.detail'
 const { t } = useI18n()

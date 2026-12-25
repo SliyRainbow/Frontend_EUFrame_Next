@@ -8,15 +8,10 @@ import {
 import type { AdminWithdrawal, WithdrawalPayout, WithdrawalStatus } from '../model/settlement'
 
 /**
- * 管理后台的提现打款台接口：店铺把结算所得申请提现，平台在系统外人工转账（支付宝 / 网银），在这里认领、登记或驳回。
+ * 管理端提现认领、打款登记与驳回接口客户端（仅管理员可调用）。
  *
- * <p><strong>同一笔钱不能打两次。</strong>{@link startWithdrawalPayout} 取出收款账户明文的同时认领这笔提现：
- * 此后店主不能撤回，只有认领的这位管理员能登记打款或驳回（钱转没转只有经办人知道），他可以再取一次账户；
- * 还在排队的，任何管理员都能直接驳回。按钮该不该亮看 model/settlement.ts 的 `withdrawalAdminState`，
- * 后端仍是最终裁判。只给管理员。</p>
- *
- * <p>收款账户明文只出现在 {@link startWithdrawalPayout} 的返回里：调用方只把它放进打款弹窗的组件状态，
- * 不进地址栏、store、本地存储与日志。响应统一过 settlement-mapping.ts。</p>
+ * `startWithdrawalPayout` 在读取收款账户明文的同时执行经办人认领锁定；收款账户明文仅保留在弹窗临时组件状态中，
+ * 不写入 URL、全局存储或日志。响应统一经 `settlementMapping.ts` 归一化。
  */
 export interface AdminWithdrawalRequestOptions {
   apiBase?: string
@@ -94,11 +89,9 @@ export async function rejectWithdrawal(
 }
 
 /**
- * 页面是按旧状态画的：别的管理员先认领了、已经办结、还没开始打款就登记（409），或这笔提现不在了（404）。
- * 调用方据此重拉。认状态码而不细分 messageKey：每一种都是「页面过时了」；
- * 400（流水号、原因没填）不算——那是表单的事。
+ * 判断后台提现操作返回的错误是否代表当前页面快照已过期（已被其他管理员认领、已办结或记录不存在）。
  */
-export function isWithdrawalStale(error: unknown): boolean {
+export function isAdminWithdrawalStale(error: unknown): boolean {
   return error instanceof ApiError && (error.status === 409 || error.status === 404)
 }
 

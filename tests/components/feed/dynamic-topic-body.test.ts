@@ -7,7 +7,7 @@
  */
 import { mount } from '@vue/test-utils'
 import DynamicTopicBody from '../../../app/components/feed/DynamicTopicBody.vue'
-import type { FollowingTopicItem } from '../../../app/features/feed/model/followingTimeline'
+import type { FollowingTopicItem } from '../../../app/features/discovery/model/followingTimeline'
 
 const global = {
   stubs: {

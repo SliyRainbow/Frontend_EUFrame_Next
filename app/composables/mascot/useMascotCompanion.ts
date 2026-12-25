@@ -17,8 +17,9 @@ import {
   type MascotRouteLink
 } from '../../features/mascot/model/assistant'
 import type { MascotGesture } from '../../features/mascot/engine/types'
-import { fetchSearchResult } from '../../features/search/api/search'
+import { fetchSearchResult } from '../../features/discovery/api/search'
 import { useMusicPlayer } from '../music/useMusicPlayer'
+import { useSiteSettings } from '../system/useSiteSettings'
 import { useThemeEditor } from '../theme/useThemeEditor'
 import { useImageLightbox } from '../ui/useImageLightbox'
 
@@ -39,10 +40,15 @@ export interface MascotExchange {
 export function useMascotCompanion(hooks: {
   onSpeak?: (text: string, gesture?: MascotGesture) => void
 } = {}) {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const route = useRoute()
   const router = useRouter()
   const config = useRuntimeConfig()
+  const siteSettings = useSiteSettings()
+  const mascotName = computed(() =>
+    siteSettings.site.value.mascotName?.trim() || (locale.value === 'en-US' ? 'SuGuang' : '溯光')
+  )
+  const siteName = computed(() => siteSettings.site.value.siteName?.trim() || 'EUFrame')
   const musicPlayer = useMusicPlayer()
   const themeEditor = useThemeEditor()
   const { lightbox } = useImageLightbox()
@@ -80,7 +86,7 @@ export function useMascotCompanion(hooks: {
     visibleResourceLinks.value.length > 0
   ))
 
-  const signState = computed(() => resolveMascotSign(routeContext.value))
+  const signState = computed(() => resolveMascotSign(routeContext.value, mascotName.value))
 
   function showBubble(text: string, gesture?: MascotGesture, durationMs = 4600) {
     if (!text) return
@@ -190,7 +196,7 @@ export function useMascotCompanion(hooks: {
 
   function handleCharacterTap() {
     assistantOpen.value = false
-    const text = resolveMascotTapDialogue(routeContext.value, tapCounter++)
+    const text = resolveMascotTapDialogue(routeContext.value, tapCounter++, mascotName.value)
     showBubble(text, 'greet')
   }
 
@@ -204,7 +210,15 @@ export function useMascotCompanion(hooks: {
       showBubble('为你从当前列表中拾起了一份作品记忆。', 'nod')
       return true
     }
-    const fallbackChannels = ['/video', '/music', '/gallery', '/literature', '/games']
+    const allChannels: Array<{ path: string, key: string }> = [
+      { path: '/video', key: 'video' },
+      { path: '/music', key: 'music' },
+      { path: '/gallery', key: 'gallery' },
+      { path: '/literature', key: 'literature' },
+      { path: '/games', key: 'games' }
+    ]
+    const enabledChannels = allChannels.filter(c => siteSettings.isModuleEnabled(c.key)).map(c => c.path)
+    const fallbackChannels = enabledChannels.length > 0 ? enabledChannels : ['/']
     const nextChannel = fallbackChannels[Math.floor(Math.random() * fallbackChannels.length)]!
     assistantOpen.value = false
     await router.push(nextChannel)
@@ -250,6 +264,11 @@ export function useMascotCompanion(hooks: {
     try {
       const reply: MascotAssistantReply = await queryMascotAssistant(trimmed, {
         signal: controller.signal,
+        brand: {
+          mascotName: siteSettings.site.value.mascotName,
+          siteName: siteSettings.site.value.siteName,
+          contactEmail: siteSettings.site.value.contactEmail
+        },
         searchArchive: ({ keyword, type, page, size, signal }) => fetchSearchResult<ContentSummary>(
           { keyword, type, page, size },
           { apiBase: config.public.apiBase as string | undefined, signal }
@@ -344,6 +363,8 @@ export function useMascotCompanion(hooks: {
     assistantBusy,
     exchange,
     bubbleText,
+    mascotName,
+    siteName,
     miniPlayerVisible,
     workspaceHidden,
     signState,

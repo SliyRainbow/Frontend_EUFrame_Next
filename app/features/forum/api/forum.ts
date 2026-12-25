@@ -11,7 +11,7 @@ export type ForumTopicSort = 'latest-reply' | 'newest' | 'hot' | 'score'
 /** 列表栏目筛选（与排序正交），对齐老站论坛首页栏目。following 需登录。 */
 export type ForumTopicFilter = 'all' | 'featured' | 'question' | 'solved' | 'poll' | 'following'
 export type ForumTopicType = 'DISCUSSION' | 'QUESTION'
-export type ForumTopicStatus = 'DRAFT' | 'PUBLISHED' | 'PENDING' | 'REJECTED' | 'HIDDEN' | 'DELETED'
+export type ForumTopicStatus = 'DRAFT' | 'PUBLISHED' | 'PENDING' | 'REJECTED' | 'DELETED'
 /** asc/desc 按楼层序，hot 按点赞数倒序 */
 export type ForumReplySort = 'asc' | 'desc' | 'hot'
 export type ForumViewAccess = 'PUBLIC' | 'SIGNIN' | 'REPLY' | 'VIP'
@@ -130,6 +130,7 @@ export interface ForumTopicDetail {
    * 也不再接受评分、收藏与投票（后端 403）。版主与管理员照常看原文，此时只有 authorBanned 为 true。
    */
   contentMasked: boolean
+  version?: number
 }
 
 export interface ForumTopicPage {
@@ -227,6 +228,7 @@ export interface UpdateForumTopicPayload {
   tags?: string[]
   viewAccess?: ForumViewAccess
   poll?: { kind: ForumPollKind, durationDays?: number, keepDeadline?: boolean, options: string[] }
+  version?: number
 }
 
 export async function fetchForumBoards(options: ForumServiceOptions = {}): Promise<ForumBoard[]> {

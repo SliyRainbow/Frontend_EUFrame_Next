@@ -102,7 +102,7 @@ export function buildDownloadManifest(article: ContentArticleDetail): DownloadRe
     }
     case 'LITERATURE': {
       if (content.chapters.length) {
-        const formats: LiteratureExportFormat[] = ['EPUB', 'TXT', 'MOBI']
+        const formats: LiteratureExportFormat[] = ['EPUB', 'TXT']
         groups.push({ key: 'ebook', labelKey: 'download.groups.ebook', resources: formats.map(format => ({
           key: `ebook:${format}`, kind: 'document', labelKey: `download.ebook.${format}`, byteSize: 0,
           ebook: { articleId: String(article.id), format }

@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import imageFadePlugin from '../../app/plugins/imageFade.client'
 import { IMAGE_FADE_IGNORE_ATTR, IMAGE_PENDING_ATTR, observeImageFade, prepareImageFade } from '../../app/utils/imageFade'
+
+vi.hoisted(() => {
+  ;(globalThis as { defineNuxtPlugin?: unknown }).defineNuxtPlugin = (plugin: unknown) => plugin
+})
 
 /** happy-dom 不会真的去拉网络，complete/naturalWidth 只能自己摆。 */
 function makeImage(loaded = false) {
@@ -164,5 +169,39 @@ describe('image fade', () => {
     stop()
     stop = null
     expect(disconnect).toHaveBeenCalledTimes(1)
+  })
+
+  it('defers DOM takeover until app:suspense:resolve while Nuxt async Suspense hydration is still in flight', () => {
+    const img = makeImage(false)
+    img.setAttribute('loading', 'lazy')
+
+    const hooks = new Map<string, () => void>()
+    let unmountCb: (() => void) | undefined
+    const fakeNuxtApp = {
+      isHydrating: true,
+      hook: (name: string, cb: () => void) => {
+        hooks.set(name, cb)
+      },
+      vueApp: {
+        onUnmount: (cb: () => void) => {
+          unmountCb = cb
+        }
+      }
+    }
+
+    ;(imageFadePlugin as unknown as (app: typeof fakeNuxtApp) => void)(fakeNuxtApp)
+
+    // app:mounted 触发时异步页面仍在 hydrating，严禁提前改写 SSR <img> 属性引发水合失配
+    hooks.get('app:mounted')?.()
+    expect(img.hasAttribute(IMAGE_PENDING_ATTR)).toBe(false)
+    expect(img.style.opacity).toBe('')
+
+    // 所有嵌套 Suspense 水合完毕触发 app:suspense:resolve 后再安全接管
+    fakeNuxtApp.isHydrating = false
+    hooks.get('app:suspense:resolve')?.()
+    expect(img.hasAttribute(IMAGE_PENDING_ATTR)).toBe(true)
+    expect(img.style.opacity).toBe('0')
+
+    unmountCb?.()
   })
 })

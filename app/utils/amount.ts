@@ -85,9 +85,8 @@ export function isZeroAmount(amount: string): boolean {
 }
 
 /**
- * 精确比较两个 BigDecimal 字符串：a<b → 负，相等 → 0，a>b → 正；非法输入返回 null。
- * 余额够不够付这类判断必须走它——`Number('0.10') >= Number('0.10')` 看着没事，
- * 但金额比较一旦走浮点，边界值（0.07 + 0.01 这类）迟早出鬼。
+ * 基于定点十进制整数精确比较两个 BigDecimal 金额字符串：`a < b` 返回 `-1`，相等返回 `0`，`a > b` 返回 `1`；非法格式返回 `null`。
+ * 涉及金额上下限或余额充足性校验时必须通过本函数比较，避免 IEEE 754 浮点数二进制舍入误差。
  */
 export function compareAmounts(a: string, b: string): number | null {
   const pa = toScaledInt(a)

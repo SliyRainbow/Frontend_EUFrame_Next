@@ -11,6 +11,7 @@ export type MaterialWebGroupKey =
   | 'outlined-button'
   | 'outlined-text-field'
   | 'select'
+  | 'menu'
   | 'chips'
   | 'checkbox'
   | 'switch'
@@ -25,6 +26,7 @@ export const MATERIAL_WEB_GROUP_TAGS: Readonly<Record<MaterialWebGroupKey, reado
   'outlined-button': ['md-outlined-button'],
   'outlined-text-field': ['md-outlined-text-field'],
   select: ['md-outlined-select', 'md-select-option'],
+  menu: ['md-menu', 'md-menu-item'],
   chips: ['md-chip-set', 'md-filter-chip', 'md-input-chip', 'md-assist-chip'],
   checkbox: ['md-checkbox'],
   switch: ['md-switch'],
@@ -49,7 +51,7 @@ interface RoutePreloadRule {
 const ROUTE_PRELOAD_RULES: readonly RoutePreloadRule[] = [
   {
     prefix: '/admin',
-    groups: ['outlined-button', 'outlined-text-field', 'select', 'chips', 'checkbox', 'switch', 'radio', 'tabs', 'list', 'progress', 'divider']
+    groups: ['outlined-button', 'outlined-text-field', 'select', 'menu', 'chips', 'checkbox', 'switch', 'radio', 'tabs', 'list', 'progress', 'divider']
   },
   {
     prefix: '/merchant',

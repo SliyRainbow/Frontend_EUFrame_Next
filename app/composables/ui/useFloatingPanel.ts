@@ -1,4 +1,4 @@
-import { nextTick, onScopeDispose, ref, watch, type CSSProperties, type Ref } from 'vue'
+import { getCurrentScope, nextTick, onScopeDispose, ref, watch, type CSSProperties, type Ref } from 'vue'
 
 export interface FloatingPanelOptions {
   /** 优先与触发元素左边对齐（start）还是右边对齐（end）；放不下时换另一边 */
@@ -105,7 +105,7 @@ export function useFloatingPanel(
     listen(true)
   }, { immediate: true })
 
-  onScopeDispose(() => {
+  if (getCurrentScope()) onScopeDispose(() => {
     listen(false)
     if (typeof window !== 'undefined') cancelAnimationFrame(frame)
   })

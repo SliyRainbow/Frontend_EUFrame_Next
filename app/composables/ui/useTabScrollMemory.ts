@@ -1,49 +1,63 @@
+import { getCurrentScope, onScopeDispose } from 'vue'
 import { useState } from '#imports'
 
-/** 新显示的标签还在排版时，最多再补这么多帧（约 1/3 秒） */
+/** 新激活面板重排期间补偿 scrollTop 的最大帧数（约 1/3 秒）。 */
 const MAX_RESTORE_FRAMES = 20
 
 export interface TabScrollMemoryOptions {
-  /** 几个标签共用的滚动容器 */
+  /** 多页签共享的主滚动容器访问器。 */
   container: () => HTMLElement | null
-  /** 标签栏刚好吸顶时容器的 scrollTop：没去过的标签最多滚回到这里 */
+  /** 页签栏精确吸顶时的 scrollTop，未访问页签最多回退至该吸顶线。 */
   stuckScrollTop: () => number
 }
 
 export interface TabScrollMemory<Tab extends string> {
-  /** 切走之前调用：记下这个标签看到了哪里 */
+  /** 离开当前页签前记录其滚动偏移。 */
   remember: (tab: Tab) => void
-  /** 这个标签已经显示出来之后调用：回到它上次的位置 */
+  /** 目标页签可见后恢复其历史滚动偏移。 */
   restore: (tab: Tab) => void
-  /** 换了人：记下的位置对下一个人没有意义 */
+  /** 会话切换时清空历史滚动记忆并取消未完成帧回调。 */
   forget: () => void
 }
 
 /**
- * 同一个滚动容器里切换的几个标签页，各记各的滚动位置：切走时记下，切回来时还原。
- * 没去过的标签从头看，但不把已经吸顶的标签栏又滚回去——最多回到刚好吸顶的位置；还没吸顶就不动。
- *
- * 位置放在 useState：进详情页再回到首页，另外几个标签也还记得。刚显示出来的标签可能还在排版
- * （瀑布流要重新量尺寸），内容不够高时浏览器会把 scrollTop 截短，所以接下来几帧里再补。
+ * 为共享同一滚动容器的多页签视图维护独立滚动偏移记忆，并在作用域销毁或容器脱离 DOM 时自动终止动画帧。
  */
 export function useTabScrollMemory<Tab extends string>(key: string, options: TabScrollMemoryOptions): TabScrollMemory<Tab> {
   const positions = useState<Partial<Record<Tab, number>>>(key, () => ({}))
   let frame = 0
 
+  function cancelPendingFrame(): void {
+    if (frame !== 0) {
+      cancelAnimationFrame(frame)
+      frame = 0
+    }
+  }
+
+  if (getCurrentScope()) {
+    if (getCurrentScope()) onScopeDispose(cancelPendingFrame)
+  }
+
   function remember(tab: Tab): void {
     const container = options.container()
-    if (container) positions.value = { ...positions.value, [tab]: container.scrollTop }
+    if (container) {
+      positions.value = { ...positions.value, [tab]: container.scrollTop }
+    }
   }
 
   function restore(tab: Tab): void {
     const container = options.container()
     if (!container) return
+    const wasConnected = container.isConnected
     const target = positions.value[tab] ?? Math.min(container.scrollTop, options.stuckScrollTop())
-    cancelAnimationFrame(frame)
+    cancelPendingFrame()
     let attempts = 0
     const apply = () => {
-      container.scrollTop = target
-      if (Math.abs(container.scrollTop - target) > 1 && ++attempts < MAX_RESTORE_FRAMES) {
+      frame = 0
+      const current = options.container()
+      if (!current || current !== container || (wasConnected && !current.isConnected)) return
+      current.scrollTop = target
+      if (Math.abs(current.scrollTop - target) > 1 && ++attempts < MAX_RESTORE_FRAMES) {
         frame = requestAnimationFrame(apply)
       }
     }
@@ -51,7 +65,7 @@ export function useTabScrollMemory<Tab extends string>(key: string, options: Tab
   }
 
   function forget(): void {
-    cancelAnimationFrame(frame)
+    cancelPendingFrame()
     positions.value = {}
   }
 

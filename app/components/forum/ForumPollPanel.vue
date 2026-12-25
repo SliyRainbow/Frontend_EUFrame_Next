@@ -18,8 +18,11 @@ const selected = ref<string[]>([])
 const hasVoted = computed(() => props.poll.votedOptionIds.length > 0)
 const showResult = computed(() => hasVoted.value || props.poll.ended || !props.canVote)
 const multiple = computed(() => props.poll.kind === 'MULTIPLE')
+const isPk = computed(() => props.poll.kind === 'PK' && props.poll.options.length === 2)
 const totalVotes = computed(() =>
   props.poll.options.reduce((sum, option) => sum + option.voteCount, 0))
+const denominator = computed(() =>
+  multiple.value && props.poll.voterCount > 0 ? props.poll.voterCount : totalVotes.value)
 
 function toggleOption(id: string) {
   if (multiple.value) {
@@ -32,8 +35,14 @@ function toggleOption(id: string) {
 }
 
 function percent(count: number): number {
-  return totalVotes.value === 0 ? 0 : Math.round((count / totalVotes.value) * 100)
+  return denominator.value === 0 ? 0 : Math.min(100, Math.round((count / denominator.value) * 100))
 }
+
+const pkLeftRatio = computed(() => {
+  if (!isPk.value) return 50
+  if (totalVotes.value === 0) return 50
+  return Math.round(((props.poll.options[0]?.voteCount ?? 0) / totalVotes.value) * 100)
+})
 </script>
 
 <template>
@@ -42,7 +51,7 @@ function percent(count: number): number {
     class="mt-5 rounded-2xl bg-slate-50/60 p-4 dark:bg-slate-800/40"
   >
     <p class="flex flex-wrap items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-200">
-      <UIcon name="i-lucide-bar-chart-3" class="size-4 text-blue-600" />
+      <UIcon :name="isPk ? 'i-lucide-swords' : 'i-lucide-bar-chart-3'" class="size-4 text-blue-600" />
       {{ t('forum.topic.poll.title') }}
       <span class="text-xs font-normal text-slate-400">{{ t('forum.topic.poll.voters', { count: poll.voterCount }) }}</span>
       <span v-if="multiple" class="text-xs font-normal text-slate-400">{{ t('forum.topic.poll.multipleHint') }}</span>
@@ -54,8 +63,28 @@ function percent(count: number): number {
       </span>
     </p>
 
-    <!-- 结果视图 -->
-    <div v-if="showResult" class="mt-3 space-y-2.5">
+    <!-- PK 双阵营对决结果视图 -->
+    <div v-if="showResult && isPk" data-testid="poll-pk-result" class="mt-3 space-y-2.5">
+      <div class="flex items-baseline justify-between gap-3 text-sm font-semibold">
+        <span class="flex min-w-0 items-center gap-1.5 text-blue-600 dark:text-blue-400">
+          <span class="truncate">{{ poll.options[0]!.label }}</span>
+          <UIcon v-if="poll.votedOptionIds.includes(poll.options[0]!.id)" name="i-lucide-check-circle-2" class="size-3.5 shrink-0" />
+          <span class="shrink-0 text-xs font-normal opacity-80">{{ poll.options[0]!.voteCount }} ({{ pkLeftRatio }}%)</span>
+        </span>
+        <span class="flex min-w-0 items-center justify-end gap-1.5 text-rose-600 dark:text-rose-400">
+          <span class="shrink-0 text-xs font-normal opacity-80">({{ 100 - pkLeftRatio }}%) {{ poll.options[1]!.voteCount }}</span>
+          <UIcon v-if="poll.votedOptionIds.includes(poll.options[1]!.id)" name="i-lucide-check-circle-2" class="size-3.5 shrink-0" />
+          <span class="truncate">{{ poll.options[1]!.label }}</span>
+        </span>
+      </div>
+      <div class="flex h-3 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+        <div class="h-full bg-blue-500 transition-[width] duration-300" :style="{ width: `${pkLeftRatio}%` }" />
+        <div class="h-full bg-rose-500 transition-[width] duration-300" :style="{ width: `${100 - pkLeftRatio}%` }" />
+      </div>
+    </div>
+
+    <!-- 常规结果视图 -->
+    <div v-else-if="showResult" class="mt-3 space-y-2.5">
       <div v-for="option in poll.options" :key="option.id" data-testid="poll-result-row">
         <div class="flex items-baseline justify-between gap-2 text-sm">
           <span class="flex min-w-0 items-center gap-1.5 text-slate-700 dark:text-slate-200">

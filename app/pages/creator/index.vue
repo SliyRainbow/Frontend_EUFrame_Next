@@ -10,6 +10,7 @@ import { useCreatorDashboard } from '../../composables/content/useCreatorDashboa
 import { useSeo } from '../../composables/ui/useSeo'
 import { resolveCreatorWorkRoute } from '../../features/content/presentation/articleDetailRoute'
 import type { CreatorWorkItem, CreatorWorkStatus } from '../../features/content/api/creatorDashboard'
+import { BUSINESS_TIME_ZONE } from '../../utils/dateTime'
 
 
 definePageMeta({ layout: 'default', layoutProps: { mode: 'creator' }, middleware: 'auth' })
@@ -45,8 +46,8 @@ function formatDate(value?: string | null, withTime = false): string {
   const parsed = Date.parse(value)
   if (!Number.isFinite(parsed)) return value
   return new Intl.DateTimeFormat(locale.value, withTime
-    ? { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }
-    : { year: 'numeric', month: 'short', day: 'numeric' }
+    ? { timeZone: BUSINESS_TIME_ZONE, month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }
+    : { timeZone: BUSINESS_TIME_ZONE, year: 'numeric', month: 'short', day: 'numeric' }
   ).format(new Date(parsed))
 }
 
@@ -102,7 +103,7 @@ onMounted(() => { void reload() })
 
       <CreatorOverviewCharts v-if="hasWorks" :dashboard="dashboard" />
 
-      <EmptyState v-if="!hasWorks" data-testid="creator-dashboard-empty" icon="i-lucide-rocket" :title="t('creator.dashboard.onboarding.title')" :message="t('creator.dashboard.onboarding.description')" />
+      <EmptyState v-if="!hasWorks" plain data-testid="creator-dashboard-empty" icon="i-lucide-rocket" :title="t('creator.dashboard.onboarding.title')" :message="t('creator.dashboard.onboarding.description')" />
 
       <div v-else class="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
         <main class="min-w-0 space-y-5">

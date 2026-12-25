@@ -4,8 +4,7 @@ import { CONTENT_SECTION_BY_TYPE, useContentTaxonomyCatalog } from './useContent
 import type { ContentTaxonomyTerm, ContentType } from '../../features/content/api/taxonomy'
 
 /**
- * 解析某分区当前 `?category` 命中的子分类 term（供子分类页头与标题使用）。
- * 复用共享分类目录、无额外请求；名称随 locale 局部化；未命中（无效/已下线）时 found=false、name 为空。
+ * 解析某内容主分区当前 `?category` 命中的子分类词条（供子分类页头与页面标题使用）。
  */
 export function useContentCategory(type: ContentType, key: MaybeRefOrGetter<string>) {
   const { locale } = useI18n()
@@ -19,12 +18,7 @@ export function useContentCategory(type: ContentType, key: MaybeRefOrGetter<stri
   const term = computed<ContentTaxonomyTerm | null>(() => {
     const target = toValue(key)
     if (!target) return null
-    for (const dimension of catalog.value.dimensions) {
-      if (dimension.articleType !== type) continue
-      const hit = dimension.terms.find(item => item.key === target)
-      if (hit) return hit
-    }
-    return null
+    return (catalog.value?.terms ?? []).find(item => item.articleType === type && item.key === target) ?? null
   })
 
   const name = computed(() => (term.value ? localizedName(term.value) : ''))

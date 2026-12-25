@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n, useRouter } from '#imports'
 import type { ContentType } from '../../../features/content/api/taxonomy'
 import { useContentDiscovery, type ContentDiscoveryOrder } from '../../../composables/content/useContentDiscovery'
 import { useContentTaxonomyCatalog } from '../../../composables/content/useContentTaxonomyCatalog'
+import { useViewportPinnedBar } from '../../../composables/ui/useViewportPinnedBar'
 
 const props = defineProps<{
   type: ContentType
@@ -13,15 +14,28 @@ const props = defineProps<{
 const emit = defineEmits<{ navigate: []; refresh: [event: MouseEvent] }>()
 const { t, locale } = useI18n()
 const router = useRouter()
+const headerRef = ref<HTMLElement | null>(null)
+const headerSpacerRef = ref<HTMLElement | null>(null)
+const {
+  isPinned: headerPinned,
+  pinnedStyle: headerPinnedStyle,
+  spacerStyle: headerSpacerStyle
+} = useViewportPinnedBar(headerRef, headerSpacerRef, {
+  fullBleed: true,
+  pinAtRest: false
+})
 const { category, sort, section } = useContentDiscovery(props.type)
 const { catalog } = useContentTaxonomyCatalog()
-const categories = computed(() => catalog.value.dimensions
-  .filter(dimension => dimension.articleType === props.type && dimension.active)
-  .flatMap(dimension => dimension.terms.filter(term => term.active))
+const categories = computed(() => catalog.value.terms
+  .filter(term => term.articleType === props.type && term.active && term.parentId === null)
   .filter((term, index, terms) => terms.findIndex(item => item.key === term.key) === index))
 const categoryLinks = computed(() => [
-  { key: '', label: t('contentDiscovery.allCategories') },
-  ...categories.value.map(term => ({ key: term.key, label: locale.value.startsWith('zh') ? term.nameZh : (term.nameEn || term.nameZh) }))
+  { key: '', label: t('contentDiscovery.allCategories'), icon: null as string | null },
+  ...categories.value.map(term => ({
+    key: term.key,
+    label: locale.value.startsWith('zh') ? term.nameZh : (term.nameEn || term.nameZh),
+    icon: term.icon?.trim() || null
+  }))
 ])
 
 function destination(categoryKey = category.value, ordering: ContentDiscoveryOrder = sort.value) {
@@ -40,13 +54,22 @@ async function navigate(event: MouseEvent, target: ReturnType<typeof destination
 </script>
 
 <template>
+  <div
+    v-show="headerPinned"
+    ref="headerSpacerRef"
+    data-viewport-pinned-spacer="true"
+    aria-hidden="true"
+    class="pointer-events-none w-full"
+    :style="headerSpacerStyle"
+  />
   <header
+    ref="headerRef"
     data-testid="content-feed-header"
     :data-stuck="String(Boolean(stuck))"
-    :class="[
-      'sticky -top-4 z-30 -mx-4 mb-4 border-b bg-[var(--md-sys-color-surface)] px-4 py-2.5 transition-[border-color] duration-150 sm:-top-5 sm:-mx-5 sm:px-5 lg:-mx-8 lg:px-8',
-      stuck ? 'border-[var(--md-sys-color-outline-variant)]' : 'border-transparent'
-    ]"
+    :data-viewport-pinned="headerPinned ? 'true' : undefined"
+    :data-viewport-pinned-bleed="headerPinned ? 'true' : undefined"
+    :style="headerPinnedStyle"
+    class="sticky -top-4 z-30 -mx-4 mb-4 bg-[var(--md-sys-color-surface)] px-4 py-2.5 sm:-top-5 sm:-mx-5 sm:px-5 lg:-mx-8 lg:px-8"
   >
     <div class="mx-auto flex w-full max-w-[96rem] flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
       <div class="flex max-w-full shrink-0 flex-wrap items-center gap-2 sm:order-2 sm:ml-auto">
@@ -93,10 +116,10 @@ async function navigate(event: MouseEvent, target: ReturnType<typeof destination
             :href="href ?? undefined"
             :data-testid="`content-feed-category-${link.key || 'all'}`"
             :aria-current="category === link.key ? 'page' : undefined"
-            class="content-feed-category"
+            class="content-feed-category inline-flex items-center gap-1.5"
             :class="{ 'is-active': category === link.key }"
             @click="navigate($event, destination(link.key))"
-          >{{ link.label }}</a>
+          ><UIcon v-if="link.icon" :name="link.icon" class="size-3.5 shrink-0" aria-hidden="true" /><span>{{ link.label }}</span></a>
         </NuxtLink>
       </nav>
     </div>

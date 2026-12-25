@@ -1,19 +1,20 @@
 import { defineEventHandler, setHeader } from 'h3'
-import { resolveSiteOrigin, resolveSiteUrl } from '../../app/utils/siteUrl'
+import { resolveSiteUrl } from '../../app/utils/siteUrl'
+import { readServerPublicSettings } from '../utils/publicSiteSettings'
 
-const PUBLIC_PATHS = [
-  '/',
-  '/video',
-  '/music',
-  '/music/explore/latest',
-  '/music/explore/popular',
-  '/gallery',
-  '/literature',
-  '/games',
-  '/market',
-  '/community',
-  '/docs'
-] as const
+const PUBLIC_PATHS: ReadonlyArray<{ path: string, module?: string }> = [
+  { path: '/' },
+  { path: '/video', module: 'video' },
+  { path: '/music', module: 'music' },
+  { path: '/music/explore/latest', module: 'music' },
+  { path: '/music/explore/popular', module: 'music' },
+  { path: '/gallery', module: 'gallery' },
+  { path: '/literature', module: 'literature' },
+  { path: '/games', module: 'games' },
+  { path: '/market', module: 'market' },
+  { path: '/community', module: 'community' },
+  { path: '/docs' }
+]
 
 function escapeXml(value: string): string {
   return value.replace(/[<>&'"]/g, character => ({
@@ -25,14 +26,11 @@ function escapeXml(value: string): string {
   })[character]!)
 }
 
-export default defineEventHandler((event) => {
-  const config = useRuntimeConfig(event)
-  const origin = resolveSiteOrigin({
-    configured: config.public.siteUrl,
-    dev: import.meta.dev
-  })
+export default defineEventHandler(async (event) => {
+  const { origin, modules } = await readServerPublicSettings(event)
   const urls = PUBLIC_PATHS
-    .map(path => `  <url><loc>${escapeXml(resolveSiteUrl(origin, path))}</loc></url>`)
+    .filter(entry => !entry.module || modules[entry.module] !== false)
+    .map(entry => `  <url><loc>${escapeXml(resolveSiteUrl(origin, entry.path))}</loc></url>`)
     .join('\n')
 
   setHeader(event, 'content-type', 'application/xml; charset=utf-8')

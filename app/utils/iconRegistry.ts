@@ -1,6 +1,6 @@
 import type { IconifyIcon, IconifyJSON } from '@iconify/types'
-import { icons as lucideIcons } from '@iconify-json/lucide'
 import { addCollection, getIcon } from '@iconify/vue'
+import { lucideIcons } from './lucideIcons'
 import { mdiIcons } from './mdiIcons'
 
 // Both collections are bundled with the application. UIcon resolves icon data from

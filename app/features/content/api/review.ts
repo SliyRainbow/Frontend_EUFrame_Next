@@ -8,6 +8,10 @@ import { normalizeId, type ApiId } from '../../../utils/id'
 import { mapApiContentArticle, type ApiContentArticleDetail } from './article'
 import type { ArticleStatus, ContentArticleDetail } from '../model/article'
 import type { DownloadPolicy } from '../model/downloadSettings'
+import type { GameArchitecture, GamePlatform } from '../model/game'
+import type { LyricsFormat } from '../model/musicDraft'
+import type { SubtitleFormat } from '../model/videoDraft'
+import type { MediaAssetCatalogPage, MediaAssetKind, MediaAssetSummary } from '../../media/model/asset'
 import type { ContentType } from './taxonomy'
 import type {
   AdminContentItem,
@@ -44,7 +48,12 @@ export interface ModerationInput extends Partial<ModerationReason> {
   version: number
 }
 
-/** 审核员修订：修正线上内容的展示字段、内容分级/可见性、子分类、下载权限、媒体引用，以及各品类专属规格与章节；note 为必填的内部说明 */
+/**
+ * 审核员原位修订载荷：
+ * - 基础字段（标题、简介、正文、封面、分级、可见性、标签、子分类）全品类共享；
+ * - 五类结构化资源（视频分集+海报+多语字幕、音乐曲目+单曲封面+LRC歌词、图集图片、游戏发行版本/安装包/网盘与展示媒体、小说章节）按增量提交；
+ * - 站内下载权限与额外独立附加下载文件统一收口至 `downloads`（`content.article_download` 单一真源）。
+ */
 export interface ModeratorRevisionPayload {
   title: string
   summary?: string
@@ -54,33 +63,112 @@ export interface ModeratorRevisionPayload {
   visibility?: ContentArticleDetail['visibility']
   tags: string[]
   taxonomyTermIds?: string[]
-  attachments: ModeratorAttachmentPayload[]
-  mediaReplacements: ModeratorMediaReplacementPayload[]
   chapters?: ModeratorChapterRevisionPayload[]
+  removedChapterIds?: string[]
+  removedChapterPositions?: number[]
+  videoEpisodes?: ModeratorVideoEpisodePayload[]
+  musicTracks?: ModeratorMusicTrackPayload[]
+  galleryImages?: ModeratorGalleryImagePayload[]
+  gameReleases?: ModeratorGameReleasePayload[]
+  gameMedia?: ModeratorGameMediaPayload[]
   gameMetadata?: ModeratorGameMetadataPayload
   musicMetadata?: ModeratorMusicMetadataPayload
   galleryLayout?: 'MASONRY' | 'GRID' | 'SLIDESHOW'
   downloads?: ModeratorDownloadsPayload
-  gameLinkPolicies?: ModeratorGameLinkPolicyPayload[]
   note: string
   version: number
 }
 
-export interface ModeratorAttachmentPayload {
-  assetId: string
-  role: 'ATTACHMENT' | 'SOURCE' | 'DOWNLOAD' | 'PROMOTION'
-  caption?: string
-}
-
-export interface ModeratorMediaReplacementPayload {
-  oldAssetId: string
-  newAssetId: string
-}
-
 export interface ModeratorChapterRevisionPayload {
-  chapterId: string
+  chapterId?: string | null
+  position?: number
   title: string
   bodyHtml: string
+}
+
+export interface ModeratorVideoSubtitlePayload {
+  subtitleId?: string | null
+  assetId: string
+  languageTag: string
+  label: string
+  format: SubtitleFormat
+  defaultSubtitle: boolean
+  position: number
+}
+
+export interface ModeratorVideoEpisodePayload {
+  episodeId?: string | null
+  title: string
+  position: number
+  videoAssetId: string
+  posterAssetId?: string | null
+  subtitles: ModeratorVideoSubtitlePayload[]
+}
+
+export interface ModeratorMusicLyricsPayload {
+  lyricsId?: string | null
+  languageTag: string
+  format: LyricsFormat
+  contentText?: string
+  sourceAssetId?: string | null
+  offsetMs: number
+  defaultLyrics: boolean
+}
+
+export interface ModeratorMusicTrackPayload {
+  trackId?: string | null
+  title: string
+  artist: string
+  discNumber: number
+  trackNumber: number
+  position: number
+  audioAssetId: string
+  coverAssetId?: string | null
+  lyrics: ModeratorMusicLyricsPayload[]
+}
+
+export interface ModeratorGalleryImagePayload {
+  imageId?: string | null
+  imageAssetId: string
+  position: number
+  title: string
+  caption: string
+  altText: string
+}
+
+export interface ModeratorGamePackagePayload {
+  packageId?: string | null
+  assetId: string
+  label: string
+  platform: GamePlatform
+  architecture: GameArchitecture
+  position: number
+}
+
+export interface ModeratorGameDownloadLinkPayload {
+  linkId?: string | null
+  label: string
+  url: string
+  extractionCode?: string
+  platform: GamePlatform
+  position: number
+  downloadPolicy: DownloadPolicy
+}
+
+export interface ModeratorGameReleasePayload {
+  releaseId?: string | null
+  versionName: string
+  releaseDate?: string | null
+  notes: string
+  position: number
+  packages: ModeratorGamePackagePayload[]
+  links: ModeratorGameDownloadLinkPayload[]
+}
+
+export interface ModeratorGameMediaPayload {
+  assetId: string
+  position: number
+  label: string
 }
 
 export interface ModeratorGameMetadataPayload {
@@ -100,9 +188,22 @@ export interface ModeratorDownloadsPayload {
   ebookPolicy: DownloadPolicy
 }
 
-export interface ModeratorGameLinkPolicyPayload {
-  linkId: string
-  downloadPolicy: DownloadPolicy
+export type ReviewMediaScope = 'AUTHOR' | 'SELF'
+
+export interface ReviewMediaLibraryItem extends MediaAssetSummary {
+  usedInArticle?: boolean
+}
+
+export interface ReviewMediaLibraryPage extends MediaAssetCatalogPage {
+  items: ReviewMediaLibraryItem[]
+}
+
+export interface ReviewMediaLibraryQuery {
+  scope?: ReviewMediaScope
+  kinds?: readonly MediaAssetKind[]
+  keyword?: string
+  cursor?: string
+  size?: number
 }
 
 type Wire<T, IdFields extends keyof T> = Omit<T, IdFields> & { [K in IdFields]: ApiId }
@@ -142,19 +243,39 @@ export async function fetchAdminContentList(
     ...item,
     id: normalizeId(item.id, 'content id'),
     authorId: normalizeId(item.authorId, 'author id'),
-    revisionStatus: item.revisionStatus ?? null
+    revisionStatus: item.revisionStatus ?? null,
+    chapterCount: item.chapterCount ?? null,
+    wordCount: item.wordCount ?? null
   }))
 }
 
+export interface AdminReviewQueueQuery {
+  type?: ContentType
+  subject?: 'SUBMISSION' | 'REVISION'
+  page?: number
+  size?: number
+}
+
 export async function fetchReviewQueue(
-  query: { page?: number, size?: number } = {}, options: ContentReviewApiOptions = {}
+  query: AdminReviewQueueQuery = {}, options: ContentReviewApiOptions = {}
 ): Promise<SpringPage<ReviewQueueItem>> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const page = await unwrap(() => fetcher<SpringPage<ApiQueueItem>>(`${BASE_PATH}/reviews`, buildOptions({
-    apiBase: options.apiBase, signal: options.signal, query: { page: query.page, size: query.size }
+    apiBase: options.apiBase,
+    signal: options.signal,
+    query: {
+      ...(query.type ? { type: query.type } : {}),
+      ...(query.subject ? { subject: query.subject } : {}),
+      page: query.page,
+      size: query.size
+    }
   })), 'api.admin.fetchReviewQueue')
   return mapPage(page, item => ({
-    ...item, id: normalizeId(item.id, 'content id'), authorId: normalizeId(item.authorId, 'author id')
+    ...item,
+    id: normalizeId(item.id, 'content id'),
+    authorId: normalizeId(item.authorId, 'author id'),
+    chapterCount: item.chapterCount ?? null,
+    wordCount: item.wordCount ?? null
   }))
 }
 
@@ -216,6 +337,40 @@ export async function fetchReviewChapters(
     id: normalizeId(chapter.id, 'chapter id'),
     bodyHtml: chapter.bodyHtml ?? ''
   }))
+}
+
+/**
+ * 审核员修订指定稿件时的受控媒体库游标分页查询（`AUTHOR` 原作者作品级素材 | `SELF` 审核员本人素材）。
+ */
+export async function fetchReviewMediaLibrary(
+  articleId: string,
+  query: ReviewMediaLibraryQuery = {},
+  options: ContentReviewApiOptions = {}
+): Promise<ReviewMediaLibraryPage> {
+  const fetcher = options.fetcher ?? getDefaultFetcher()
+  const trimmedKeyword = query.keyword?.trim()
+  const normalizedKinds = query.kinds?.filter(Boolean)
+  const page = await unwrap(() => fetcher<{ items: Array<Wire<ReviewMediaLibraryItem, 'id'>>; nextCursor?: string | null }>(
+    contentPath(articleId, '/media'),
+    buildOptions({
+      apiBase: options.apiBase,
+      signal: options.signal,
+      query: {
+        scope: query.scope ?? 'AUTHOR',
+        ...(normalizedKinds?.length ? { kind: normalizedKinds.join(',') } : {}),
+        ...(trimmedKeyword ? { keyword: trimmedKeyword } : {}),
+        cursor: query.cursor,
+        size: query.size ?? 30
+      }
+    })
+  ), 'api.admin.fetchReviewMediaLibrary')
+  return {
+    items: (page.items ?? []).map(item => ({
+      ...item,
+      id: normalizeId(item.id, 'media id')
+    })),
+    ...(page.nextCursor ? { nextCursor: page.nextCursor } : {})
+  }
 }
 
 /** 审核送审的内容：是作品本身还是修订稿由后端按作品当前的状态判断 */

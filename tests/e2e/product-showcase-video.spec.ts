@@ -19,7 +19,7 @@ async function setupCommonRoutes(page: Page) {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await mockAuthenticatedBackground(page)
   await page.route('**/api/v1/system/settings', route => fulfill(route, {}))
-  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
+  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { terms: [] }))
   await page.route('**/api/v1/commerce/storefront/categories', route => fulfill(route, []))
   await page.route('**/product-layout-*.svg', route => {
     const back = route.request().url().includes('back')

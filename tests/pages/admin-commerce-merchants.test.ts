@@ -335,9 +335,7 @@ describe('AdminCommerceMerchantsPage', () => {
     const wrapper = mount(MerchantsPage, { global })
     await flushPromises()
 
-    const tabs = wrapper.get('[data-testid="admin-merchants-toolbar"] md-tabs')
-    ;(tabs.element as HTMLElement & { activeTabIndex: number }).activeTabIndex = 2
-    await tabs.trigger('change')
+    await wrapper.findAll('[data-testid="admin-merchants-toolbar"] [role="tab"]')[2]!.trigger('click')
     await flushPromises()
 
     expect(api.fetchAdminMerchants).toHaveBeenLastCalledWith({ status: 'SUSPENDED', page: 1, size: 20 }, expect.anything())

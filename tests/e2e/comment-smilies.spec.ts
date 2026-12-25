@@ -16,7 +16,7 @@ async function login(page: Page, target: string) {
   await page.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, profile) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
   await page.route('**/api/v1/users/42', route => fulfill(route, profile))
   await page.route('**/api/v1/system/settings', route => fulfill(route, { content: { allowComments: true } }))
-  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
+  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { terms: [] }))
   await page.route('**/api/v1/decorations/appearances**', route => fulfill(route, {}))
   await page.route('**/api/v1/messages/unread', route => fulfill(route, { total: 0 }))
   await page.route('**/api/v1/messages/notifications/unread', route => fulfill(route, { total: 0 }))

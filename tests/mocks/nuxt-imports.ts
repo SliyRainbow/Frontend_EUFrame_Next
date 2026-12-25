@@ -114,7 +114,9 @@ export function useRouter() {
  * 真实运行时守卫挂在当前路由记录上；测试里没有 RouterView，不收集就无从触发。
  */
 export const routeLeaveGuards: Array<() => unknown> = []
+export const routeUpdateGuards: Array<(to: typeof routeState, from: typeof routeState) => unknown> = []
 export const onBeforeRouteLeave = vi.fn((guard: () => unknown) => { routeLeaveGuards.push(guard) })
+export const onBeforeRouteUpdate = vi.fn((guard: (to: typeof routeState, from: typeof routeState) => unknown) => { routeUpdateGuards.push(guard) })
 
 /** Nuxt navigateTo 桩：只记录调用，用例通过 navigateTo.mock.calls 断言跳转目标。 */
 export const navigateTo = vi.fn(async (_to: unknown, _options?: { replace?: boolean }) => undefined as unknown)
@@ -410,7 +412,9 @@ export function resetNuxtImportMocks() {
   navigateTo.mockClear()
   preloadRouteComponents.mockClear()
   onBeforeRouteLeave.mockClear()
+  onBeforeRouteUpdate.mockClear()
   routeLeaveGuards.length = 0
+  routeUpdateGuards.length = 0
   resetToastMocks()
   // 清 useAsyncData 的快照表与 payload / static：每个测试从冷启动开始，
   // 不带上一个用例残留的 SWR 缓存。与 stateStore 不同——SWR 数据是按 key 独立的请求结果，

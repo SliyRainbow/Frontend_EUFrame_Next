@@ -7,7 +7,7 @@
  */
 import { computed } from 'vue'
 import { useI18n } from '#imports'
-import UIcon from '../UIcon.vue'
+import UIcon from '../ui/UIcon.vue'
 import { formatMoneyAmount } from '../../utils/amount'
 
 const props = withDefaults(defineProps<{

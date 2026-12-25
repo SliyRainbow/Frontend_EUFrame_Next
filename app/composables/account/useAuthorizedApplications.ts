@@ -1,10 +1,14 @@
+/**
+ * 用户已授权的第三方/官方 OAuth 2.0 应用查询与整族撤销状态编排。
+ */
 import { onMounted, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import {
   listAuthorizedApplications,
   revokeAuthorizedApplication,
   type AuthorizedOAuthApplication
-} from '../../features/developer/api/authorizations'
+} from '../../features/user/api/oauthAuthorizations'
+import { ApiError } from '../../services/http'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useRequestScope } from '../ui/useRequestScope'
 import { resolveErrorMessage } from '../../utils/errorMessage'
@@ -30,6 +34,7 @@ export function useAuthorizedApplications() {
       const result = await listAuthorizedApplications({ apiBase, signal: request.signal })
       if (request.current()) authorizedApps.value = result
     } catch (error) {
+      if (error instanceof ApiError) error.silent = true
       if (request.current()) loadError.value = resolveErrorMessage(error, t, 'developer.authorized.loadFailed')
     } finally {
       if (request.current()) loading.value = false
@@ -48,6 +53,7 @@ export function useAuthorizedApplications() {
       await load()
       return request.current()
     } catch (error) {
+      if (error instanceof ApiError) error.silent = true
       if (request.current()) saveError.value = resolveErrorMessage(error, t, 'developer.authorized.revokeFailed')
       return false
     } finally {

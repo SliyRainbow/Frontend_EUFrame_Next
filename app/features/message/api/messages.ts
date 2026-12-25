@@ -40,6 +40,8 @@ export interface ChatMessageDTO {
   pending?: boolean
   /** Delivery is unconfirmed. Retrying reuses the original client ID. */
   unconfirmed?: boolean
+  /** 服务端明确拒绝该消息时的业务错误文案（如触发敏感词、禁言或接收方隐私拦截），无需再盲目重试。 */
+  errorMessage?: string
 }
 
 type ApiConversationDTO = Omit<ConversationDTO, 'otherUserId'> & { otherUserId: ApiId }

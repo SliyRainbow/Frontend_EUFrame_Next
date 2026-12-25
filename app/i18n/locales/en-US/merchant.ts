@@ -18,6 +18,7 @@ export default {
     suspended: 'The platform has suspended this shop: you cannot add or edit products, reply to reviews or change shop details for now. Orders buyers have already paid for must still ship on time, and refund requests still need your answer. Contact the platform if this is unexpected.',
     closed: 'This shop is closed and read-only: you can no longer ship orders or handle refund requests. Open requests are settled automatically by the system when their deadlines pass. Contact the platform if this is unexpected.',
     nav: {
+      breadcrumbLabel: 'Merchant breadcrumb',
       groups: {
         overview: 'Overview',
         operations: 'Operations',
@@ -123,6 +124,8 @@ export default {
         accountNo: { alipay: 'Alipay account (phone or email)', bank_card: 'Card number' },
         bankName: 'Bank branch (e.g. China Merchants Bank, Hangzhou Branch)',
         bankRequired: 'A bank card needs its bank branch.',
+        currentPassword: 'Current login password',
+        currentPasswordPlaceholder: 'Enter your current login password to confirm',
         reenter: 'For your security, enter the full account holder and account again when changing it.',
         notice: 'The full account number is not shown again after saving. Changing it does not affect withdrawals already requested — they still go to the account used at the time.',
         save: 'Save',

@@ -1,4 +1,4 @@
-import { computed, onScopeDispose, shallowRef, triggerRef, type Ref } from 'vue'
+import { computed, getCurrentScope, onScopeDispose, shallowRef, triggerRef, type Ref } from 'vue'
 import { useRuntimeConfig } from '#imports'
 import { registerLogoutHook } from '../auth/useAuthSession'
 import type { Fetcher } from '../../services/http'
@@ -143,7 +143,7 @@ export function useMediaUpload(options: UseMediaUploadOptions = {}): UseMediaUpl
     tasks.value = []
     pending.value = []
   })
-  onScopeDispose(() => {
+  if (getCurrentScope()) onScopeDispose(() => {
     clearAccountTasks()
     for (const task of runtimeTasks) task.dispose()
     runtimeTasks.clear()

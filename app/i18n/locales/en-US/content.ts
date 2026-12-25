@@ -625,7 +625,7 @@ export default {
     links: { reveal: 'Get link', revealNamed: 'Get the link for {name}', open: 'Open link', extractionCode: 'Code', copyCode: 'Copy the extraction code' },
     feedback: { started: 'Started downloading the selected resources' },
     groups: { video: 'Video files', audio: 'Audio files', image: 'Images', cover: 'Cover', poster: 'Posters', subtitle: 'Subtitles', lyrics: 'Lyrics', archive: 'Game packages', ebook: 'Novel ebook' },
-    ebook: { EPUB: 'EPUB · Chapter navigation', TXT: 'TXT · UTF-8 plain text', MOBI: 'MOBI · Kindle compatible', notice: 'Exports all currently published chapters. EPUB and MOBI include a table of contents; illustrations are represented by text descriptions. Choose a format supported by your reader. Generation may take a moment.', failed: 'Could not download the ebook. Please retry.' },
+    ebook: { EPUB: 'EPUB · Chapter navigation', TXT: 'TXT · UTF-8 plain text', notice: 'Exports all currently published chapters. EPUB includes a table of contents; illustrations are represented by text descriptions. Choose a format supported by your reader.', failed: 'Could not download the ebook. Please retry.' },
     resource: { video: 'Video file', audio: 'Audio file', image: 'Image', cover: 'Cover', poster: 'Poster', subtitle: 'Subtitle', lyrics: 'Lyrics', archive: 'Archive', document: 'Document' }
   },
   taxonomy: {
@@ -926,7 +926,12 @@ export default {
         confirm: { select: 'Select', insert: 'Insert', add: 'Add' },
         confirmCount: { select: 'Select ({count})', insert: 'Insert ({count})', add: 'Add ({count})' },
         picked: '{count} selected', pickedOf: '{count} of {max} selected', clear: 'Clear', full: 'Limit reached. Deselect one to choose another.', used: 'Added',
-        loading: 'Loading', failed: 'My Files could not be loaded', empty: 'No files are available', retry: 'Try again', loadMore: 'Load more'
+        inCurrentWork: 'In this work',
+        allKinds: 'All types',
+        searchPlaceholder: 'Search by filename (e.g. EP01, .ass, cover)…',
+        clearSearch: 'Clear search query',
+        emptySearch: 'No matching files found',
+        loading: 'Loading', failed: 'Media library could not be loaded', empty: 'No files are available', retry: 'Try again', loadMore: 'Load more'
       },
       kind: { IMAGE: 'Image', VIDEO: 'Video', AUDIO: 'Audio', SUBTITLE: 'Subtitle', LYRICS: 'Lyrics', ARCHIVE: 'Archive', DOCUMENT: 'Document', OTHER: 'File' }
     },

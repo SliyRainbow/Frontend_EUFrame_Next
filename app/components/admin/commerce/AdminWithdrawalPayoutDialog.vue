@@ -14,7 +14,7 @@ import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { ApiError } from '../../../services/http'
 import {
-  isWithdrawalStale,
+  isAdminWithdrawalStale,
   markWithdrawalPaid,
   rejectWithdrawal,
   startWithdrawalPayout
@@ -140,7 +140,7 @@ async function claim() {
   } catch (error) {
     if (!request.current()) return
     handleError(error)
-    if (isWithdrawalStale(error)) settleStale(opened)
+    if (isAdminWithdrawalStale(error)) settleStale(opened)
     else if (opened === session) {
       // 认领没成：回到确认这一步可以再试；再取账户没成就关掉，列表上点「继续打款」再来
       if (claiming) step.value = 'confirm'
@@ -201,7 +201,7 @@ async function finish(action: (id: string, signal: AbortSignal) => Promise<Admin
   } catch (error) {
     if (!request.current()) return
     handleError(error)
-    if (isWithdrawalStale(error)) settleStale(opened)
+    if (isAdminWithdrawalStale(error)) settleStale(opened)
   } finally {
     if (request.current() && opened === session) busy.value = false
     request.finish()
@@ -242,7 +242,7 @@ function merchantLabel(withdrawal: AdminWithdrawal): string {
     <div v-if="step === 'confirm' && withdrawal" class="space-y-4 text-sm" data-testid="admin-withdrawal-payout-step-confirm">
       <div
         data-testid="admin-withdrawal-payout-warning"
-        class="space-y-2 rounded-[var(--md-sys-shape-medium)] bg-amber-50 p-3 leading-6 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+        class="space-y-2 rounded-[var(--md-sys-shape-medium)] bg-[var(--md-custom-color-warning-container)] p-3 leading-6 text-[var(--md-custom-color-on-warning-container)]"
       >
         <p class="font-semibold">{{ t(`${PAGE}.payout.warningTitle`) }}</p>
         <p>{{ t(`${PAGE}.payout.warning`) }}</p>
@@ -343,7 +343,7 @@ function merchantLabel(withdrawal: AdminWithdrawal): string {
         </dl>
         <p
           data-testid="admin-withdrawal-payout-consequence"
-          class="rounded-[var(--md-sys-shape-medium)] bg-amber-50 p-3 leading-6 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+          class="rounded-[var(--md-sys-shape-medium)] bg-[var(--md-custom-color-warning-container)] p-3 leading-6 text-[var(--md-custom-color-on-warning-container)]"
         >
           {{ t(`${PAGE}.payout.paid.consequence`) }}
         </p>
@@ -358,6 +358,7 @@ function merchantLabel(withdrawal: AdminWithdrawal): string {
               required
               :maxlength="PAYMENT_REFERENCE_MAX_LENGTH"
               class="ui-dialog-field__input"
+              :aria-label="t(`${PAGE}.payout.paid.reference`)"
             >
           </label>
           <p class="ui-dialog-field__hint m-0">{{ t(`${PAGE}.payout.paid.referenceHint`, { max: PAYMENT_REFERENCE_MAX_LENGTH }) }}</p>
@@ -384,6 +385,7 @@ function merchantLabel(withdrawal: AdminWithdrawal): string {
               required
               :maxlength="WITHDRAWAL_REJECT_REASON_MAX_LENGTH"
               class="ui-dialog-field__input"
+              :aria-label="t(`${PAGE}.reject.reason`)"
             />
           </label>
           <p class="ui-dialog-field__hint m-0">{{ t(`${PAGE}.reject.reasonHint`, { max: WITHDRAWAL_REJECT_REASON_MAX_LENGTH }) }}</p>

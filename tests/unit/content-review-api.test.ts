@@ -8,6 +8,7 @@ import {
   fetchReviewChapter,
   fetchReviewChapters,
   fetchReviewDetail,
+  fetchReviewMediaLibrary,
   fetchReviewQueue,
   reviewContent,
   reviseContentByModerator,
@@ -109,8 +110,50 @@ describe('content review api', () => {
 
   it('returns the new version after a moderator revision', async () => {
     const fetcher = fetcherReturning(4)
-    const payload = { title: '标题', tags: [], attachments: [], mediaReplacements: [], note: '改错字', version: 3 }
+    const payload = { title: '标题', tags: [], note: '改错字', version: 3 }
     await expect(reviseContentByModerator('5', payload, { fetcher })).resolves.toBe(4)
     expect(fetcher.mock.calls[0]![0]).toBe('/api/v1/admin/content/5/revision')
+  })
+
+  it('queries the article-scoped moderator media library with canonical /media path and decimal string IDs', async () => {
+    const fetcher = fetcherReturning({
+      items: [
+        {
+          id: '9007199254740993',
+          originalFilename: 'ep02.zh-CN.ass',
+          kind: 'SUBTITLE',
+          mimeType: 'text/x-ssa',
+          byteSize: 4096,
+          width: null,
+          height: null,
+          durationMs: null,
+          status: 'READY',
+          createdAt: '2026-12-17T08:00:00Z',
+          previewable: true,
+          inUse: false,
+          usedInArticle: false
+        }
+      ],
+      nextCursor: 'cursor-next'
+    })
+
+    const page = await fetchReviewMediaLibrary('801', {
+      scope: 'AUTHOR',
+      kinds: ['SUBTITLE'],
+      keyword: '  ep02  ',
+      size: 20
+    }, { fetcher })
+
+    expect(fetcher.mock.calls[0]![0]).toBe('/api/v1/admin/content/801/media')
+    expect(fetcher.mock.calls[0]![1]).toMatchObject({
+      query: {
+        scope: 'AUTHOR',
+        kind: 'SUBTITLE',
+        keyword: 'ep02',
+        size: 20
+      }
+    })
+    expect(page.items[0]?.id).toBe('9007199254740993')
+    expect(page.nextCursor).toBe('cursor-next')
   })
 })

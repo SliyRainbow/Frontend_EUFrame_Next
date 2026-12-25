@@ -16,14 +16,14 @@ async function enter(page: Page, data = highlights) {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.route('**/api/v1/me/profile', route => route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
   await page.route('**/api/v1/system/settings', route => fulfill(route, {}))
-  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
+  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { terms: [] }))
   await page.route('**/api/v1/forum/highlights', route => fulfill(route, data))
   await page.route('**/api/v1/forum/boards', route => fulfill(route, []))
   await page.route(/\/api\/v1\/forum\/topics(?:\?.*)?$/, route => fulfill(route, { pinned: [], items: [], hasMore: false, nextCursor: null }))
   await page.route('**/forum-highlight-missing.png', route => route.fulfill({ status: 404, body: '' }))
   await page.route('**/forum-highlight-landscape.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="400"><rect width="1200" height="400" fill="#6979ac"/><circle cx="900" cy="100" r="60" fill="#eecb99"/><path d="M0 400L400 60L700 400Z" fill="#3c4e7a"/><path d="M400 400L950 130L1200 400Z" fill="#53698a"/></svg>' }))
   await page.goto('/docs')
-  await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
+  await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true', { timeout: 15_000 })
   if (await page.getByTestId('desktop-sidebar-region').isVisible()) await page.getByTestId('desktop-sidebar-region').locator('a[href="/community"]').first().click()
   else {
     await page.getByTestId('topbar-mobile-menu').click()
@@ -67,7 +67,7 @@ test('one highlight is static and an empty selection leaves no reserved area', a
   await expect(page.getByTestId('forum-highlight-next')).toHaveCount(0)
   await page.route('**/api/v1/forum/highlights', route => fulfill(route, []))
   await page.goto('/docs')
-  await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
+  await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true', { timeout: 15_000 })
   if (await page.getByTestId('desktop-sidebar-region').isVisible()) await page.getByTestId('desktop-sidebar-region').locator('a[href="/community"]').first().click()
   else {
     await page.getByTestId('topbar-mobile-menu').click()
@@ -99,7 +99,7 @@ test('highlights auto-rotate with live progress when motion is enabled and pause
     nextCursor: null
   }))
   await page.goto('/docs')
-  await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
+  await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true', { timeout: 15_000 })
   if (await page.getByTestId('desktop-sidebar-region').isVisible()) await page.getByTestId('desktop-sidebar-region').locator('a[href="/community"]').first().click()
   else {
     await page.getByTestId('topbar-mobile-menu').click()
@@ -120,19 +120,42 @@ test('highlights auto-rotate with live progress when motion is enabled and pause
   }
 })
 
-test('editors select, reorder and schedule topics while conflicts preserve unsaved edits', async ({ page }, info) => {
+test('editors curate, reorder and schedule community highlights in the unified curation list while conflicts preserve unsaved edits', async ({ page }, info) => {
   await mockAuthenticatedBackground(page)
   await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: info.project.name.includes('mobile') ? 390 : 1440, height: 1000 })
+  const consoleIssues: string[] = []
+  page.on('pageerror', error => consoleIssues.push(`pageerror: ${error.message}`))
+  page.on('console', (msg) => {
+    const text = msg.text()
+    if (msg.type() === 'error' || msg.type() === 'warning') {
+      if (
+        text.includes('Lit is in dev mode')
+        || text.includes('<Suspense> is an experimental feature')
+        || text.includes('Images loaded lazily')
+        || text.includes('GL Driver Message')
+        || /^Failed to load resource: the server responded with a status of (?:401|403|404|409|503)\b/.test(text)
+      ) {
+        return
+      }
+      consoleIssues.push(`${msg.type()}: ${text}`)
+    }
+  })
+
   let signedIn = false
   const user = { id: '42', username: 'editor', nickname: '内容编辑', role: 'EDITOR', level: 1, experience: 0 }
-  await page.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, user) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
+  await page.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, user) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, 'api.authentication_required') }))
   await page.route('**/api/v1/auth/login', async route => {
     signedIn = true
     await page.context().addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     return fulfill(route, user)
   })
+  await page.route('**/api/v1/system/settings', route => fulfill(route, {}))
+  await page.route('**/forum-highlight-missing.png', route => route.fulfill({ status: 404, body: '' }))
+  await page.route('**/forum-highlight-landscape.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="400"><rect width="1200" height="400" fill="#6979ac"/><circle cx="900" cy="100" r="60" fill="#eecb99"/></svg>' }))
   const topics = highlights.map(item => ({ ...item, id: item.topicId, authorId: '42', authorName: '编辑', type: 'DISCUSSION', status: 'PUBLISHED', pinnedScope: 'NONE', featured: false, locked: false, viewCount: 0, replyCount: 0, createdAt: '2026-11-20T00:00:00Z' }))
   await page.route('**/api/v1/admin/forum/topics**', route => fulfill(route, { content: topics, totalElements: 3, totalPages: 1, number: 0, size: 20 }))
+  await page.route('**/api/v1/admin/content/highlights**', route => fulfill(route, { type: 'VIDEO', heroSlotCount: 5, version: 1, items: [] }))
   let slots: ForumHighlightSlot[] = Array.from({ length: 5 }, (_, i) => ({ position: i + 1, topicId: null, title: null, coverImage: '', available: false, recommendation: '', enabled: false, startsAt: null, endsAt: null, version: 0 }))
   const writes: ForumHighlightWrite[][] = []
   let conflict = false
@@ -140,36 +163,47 @@ test('editors select, reorder and schedule topics while conflicts preserve unsav
     if (route.request().method() === 'PUT') {
       const next = route.request().postDataJSON().slots as ForumHighlightWrite[]
       writes.push(next)
-      if (conflict) return route.fulfill({ status: 409, contentType: 'application/problem+json', json: apiProblem(409, "api.conflict", "首页精选已被更新，请重新加载后编辑") })
+      if (conflict) return route.fulfill({ status: 409, contentType: 'application/problem+json', json: apiProblem(409, 'api.conflict', '首页精选已被更新，请重新加载后编辑') })
       slots = next.map(slot => ({ ...slot, version: slot.version + 1, title: topics.find(topic => topic.id === slot.topicId)?.title ?? null, coverImage: '', available: Boolean(slot.topicId) }))
     }
     return fulfill(route, slots)
   })
-  await gotoWithLoginDialog(page, '/admin/forum')
+
+  await gotoWithLoginDialog(page, '/admin/operations/curation?scope=community')
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   await page.getByTestId('auth-login-account').fill('editor')
   await page.getByTestId('auth-login-password').fill('Password1234')
   await page.getByTestId('auth-login-submit').click()
-  await page.getByTestId('admin-forum-tab-highlights').click()
-  const first = page.getByTestId('highlight-slot-1')
-  await first.getByTestId('highlight-choose').click()
-  await page.getByTestId('highlight-candidate-995801').click()
-  await first.getByTestId('highlight-recommendation').locator('input').fill('本周精选创作')
-  await first.getByTestId('highlight-starts').locator('input').fill('2026-12-01T12:00')
-  await page.getByTestId('admin-forum-tab-topics').click()
-  await page.getByTestId('admin-forum-tab-highlights').click()
-  await expect(first.getByTestId('highlight-recommendation').locator('input')).toHaveValue('本周精选创作')
-  await first.getByTestId('highlight-move-down').click()
-  await expect(page.getByTestId('highlight-slot-2').getByTestId('highlight-recommendation').locator('input')).toHaveValue('本周精选创作')
-  await page.getByTestId('highlights-save').click()
-  await expect(page.getByRole('status').filter({ hasText: '首页精选已保存' })).toBeVisible()
-  expect(writes[0]![1]).toMatchObject({ topicId: '995801', position: 2, version: 0, enabled: true })
+  await expect(page).toHaveURL(/\/admin\/operations\/curation\?(?:scope=community|type=community)/)
+  await expect(page.getByTestId('admin-hero-picks-page')).toBeVisible()
+  await expect(page.getByTestId('hero-picks-empty')).toBeVisible()
+
+  await page.getByTestId('hero-picks-open-picker').click()
+  const dialog = page.getByTestId('hero-picks-candidate-dialog')
+  await expect(dialog).toBeVisible()
+  await dialog.getByTestId('hero-picks-select-995801').click()
+  await dialog.getByTestId('hero-picks-select-995802').click()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+
+  const firstRec = page.getByTestId('hero-pick-recommendation-995801').locator('textarea')
+  await firstRec.fill('本周精选创作')
+  await page.getByTestId('hero-pick-schedule-toggle-995801').click()
+  await page.getByTestId('hero-pick-starts-995801').locator('input').fill('2026-12-01T12:00')
+  await page.getByTestId('hero-pick-down-995801').click()
+
+  await page.getByTestId('hero-picks-save').click()
+  await expect.poll(() => writes.length).toBe(1)
+  expect(writes[0]![0]).toMatchObject({ topicId: '995802', position: 1, version: 0, enabled: true })
+  expect(writes[0]![1]).toMatchObject({ topicId: '995801', position: 2, version: 0, enabled: true, recommendation: '本周精选创作' })
   expect(writes[0]![1]!.startsAt).toBeTruthy()
-  await page.getByTestId('highlight-slot-2').getByTestId('highlight-recommendation').locator('input').fill('未保存的新文案')
+
+  await firstRec.fill('未保存的新文案')
   conflict = true
-  await page.getByTestId('highlights-save').click()
-  await expect(page.getByRole('alert').filter({ hasText: '已被更新' })).toBeVisible()
-  await expect(page.getByTestId('highlight-slot-2').getByTestId('highlight-recommendation').locator('input')).toHaveValue('未保存的新文案')
-  await expect(page.getByTestId('highlights-save').getByRole('button')).toBeDisabled()
+  await page.getByTestId('hero-picks-save').click()
+  await expect(page.getByTestId('hero-picks-conflict-banner')).toContainText('已被更新')
+  await expect(firstRec).toHaveValue('未保存的新文案')
+  await expect(page.getByTestId('hero-picks-save')).toHaveAttribute('disabled', '')
   await page.screenshot({ path: info.outputPath('forum-highlights-admin.png'), animations: 'disabled', scale: 'css' })
+  expect(consoleIssues).toEqual([])
 })

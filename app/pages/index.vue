@@ -3,11 +3,13 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import { useI18n, useRequestFetch, useRuntimeConfig, useState } from '#imports'
 import { useSeo } from '../composables/ui/useSeo'
 import { useReducedMotion } from '../composables/ui/useReducedMotion'
+import { useViewportPinnedBar } from '../composables/ui/useViewportPinnedBar'
 import { useRequestScope } from '../composables/ui/useRequestScope'
 import { useTabScrollMemory } from '../composables/ui/useTabScrollMemory'
 import { scrollMainTo, suspendScrollAnchoring } from '../utils/scrollNavigation'
 import { useContentFeed, type ContentFeedHandle } from '../composables/content/useContentFeed'
 import { useAuthSession } from '../composables/auth/useAuthSession'
+import { useSiteSettings } from '../composables/system/useSiteSettings'
 import { useUserTheme } from '../composables/theme/useUserTheme'
 import { initialFeed, visibleFeeds } from '../features/theme/model/layout'
 import { fetchRecommendations } from '../features/recommendation/api/recommendations'
@@ -19,10 +21,11 @@ import InterestOnboarding from '../components/recommendation/InterestOnboarding.
 
 const { t } = useI18n()
 const config = useRuntimeConfig()
+const siteSettings = useSiteSettings()
 
 useSeo({
   title: () => t('seo.home.title'),
-  description: () => t('seo.home.description')
+  description: () => siteSettings.site.value.description?.trim() || t('seo.home.description')
 })
 
 /**
@@ -51,7 +54,7 @@ const userTheme = useUserTheme()
 const homeLayout = computed(() => userTheme.settings.value.home)
 const tabs = computed(() => visibleFeeds(homeLayout.value.feeds).map(id => ({ id, ...CHANNEL_TABS[id] })))
 const hero = computed(() => homeLayout.value.hero)
-const heroImage = computed(() => hero.value.image ?? '/home/hero.png')
+const heroImage = computed(() => hero.value.image ?? (siteSettings.site.value.homeHeroUrl?.trim() || '/home/hero.png'))
 
 // 频道选择也进入 Nuxt state：返回首页时恢复用户上次浏览的 tab
 const activeTab = useState<ChannelKey>('home-active-feed-tab', () => initialFeed(homeLayout.value.feeds))
@@ -79,6 +82,18 @@ const panelPhase = reactive<Record<ChannelKey, 'shown' | 'fading' | 'hidden'>>({
 // 新面板进入时挂 fade-in 动画，播完移除以便下次切换复用
 const entering = reactive<Record<ChannelKey, boolean>>({ recommended: false, latest: false, following: false })
 let panelHideTimer: ReturnType<typeof setTimeout> | null = null
+let panelEnterTimer: ReturnType<typeof setTimeout> | null = null
+
+function clearPanelTimers() {
+  if (panelHideTimer !== null) {
+    clearTimeout(panelHideTimer)
+    panelHideTimer = null
+  }
+  if (panelEnterTimer !== null) {
+    clearTimeout(panelEnterTimer)
+    panelEnterTimer = null
+  }
+}
 
 function isFeedChannel(id: ChannelKey): id is FeedChannel {
   return id === 'recommended' || id === 'latest'
@@ -169,10 +184,7 @@ async function selectTab(id: ChannelKey) {
   }
   const from = currentVisibleChannel()
   if (from === id) {
-    if (panelHideTimer) {
-      clearTimeout(panelHideTimer)
-      panelHideTimer = null
-    }
+    clearPanelTimers()
     panelPhase[id] = 'shown'
     activeTab.value = id
     tabBurstSeq[id]++
@@ -185,7 +197,7 @@ async function selectTab(id: ChannelKey) {
   tabBurstSeq[id]++
   void ensureChannelLoaded(id)
   panelPhase[from] = 'fading'
-  if (panelHideTimer) clearTimeout(panelHideTimer)
+  clearPanelTimers()
   panelHideTimer = setTimeout(() => {
     panelHideTimer = null
     panelPhase[from] = 'hidden'
@@ -195,7 +207,10 @@ async function selectTab(id: ChannelKey) {
       entering[id] = true
       scrollMemory.restore(id)
     })
-    setTimeout(() => { entering[id] = false }, TRANSITION_MS + 50)
+    panelEnterTimer = setTimeout(() => {
+      panelEnterTimer = null
+      entering[id] = false
+    }, TRANSITION_MS + 50)
   }, TRANSITION_MS)
 }
 
@@ -254,7 +269,18 @@ watch(tabs, (shown) => {
 const channelPanelStuck = ref(false)
 const channelPanelSentinel = ref<HTMLElement | null>(null)
 const channelPanelRef = ref<HTMLElement | null>(null)
+const channelPanelSpacerRef = ref<HTMLElement | null>(null)
 let stickyObserver: IntersectionObserver | null = null
+
+const {
+  isPinned: channelPanelPinned,
+  pinnedStyle: channelPanelPinnedStyle,
+  spacerStyle: channelPanelSpacerStyle,
+  marginTopPx: channelPanelPinnedMarginTop
+} = useViewportPinnedBar(channelPanelRef, channelPanelSpacerRef, {
+  fullBleed: true,
+  pinAtRest: false
+})
 
 function scrollContainer(): HTMLElement | null {
   return channelPanelSentinel.value?.closest<HTMLElement>('[data-testid="app-content"]') ?? null
@@ -268,9 +294,11 @@ function stuckScrollTop(): number {
   const sentinel = channelPanelSentinel.value
   const container = scrollContainer()
   if (!sentinel || !container) return 0
-  const panelMarginTop = channelPanelRef.value && typeof getComputedStyle === 'function'
-    ? (Number.parseFloat(getComputedStyle(channelPanelRef.value).marginTop) || 0)
-    : 0
+  const panelMarginTop = channelPanelPinned.value
+    ? channelPanelPinnedMarginTop.value
+    : (channelPanelRef.value && typeof getComputedStyle === 'function'
+        ? (Number.parseFloat(getComputedStyle(channelPanelRef.value).marginTop) || 0)
+        : 0)
   const sentinelBottom = sentinel.getBoundingClientRect().top
     - container.getBoundingClientRect().top
     - container.clientTop
@@ -292,6 +320,7 @@ function setupStickyObserver() {
 
 onMounted(setupStickyObserver)
 onBeforeUnmount(() => {
+  clearPanelTimers()
   stickyObserver?.disconnect()
   stickyObserver = null
 })
@@ -325,10 +354,10 @@ onBeforeUnmount(() => {
         <div v-if="hero.image" data-testid="home-hero-scrim" aria-hidden="true" class="absolute inset-0 bg-gradient-to-t from-black/60 via-black/20 to-transparent" />
         <div class="relative mx-auto w-full max-w-[96rem]">
           <h1 data-testid="home-hero-title" class="text-3xl font-black tracking-tight sm:text-4xl">
-            {{ hero.title ?? t('home.heroTitle') }}
+            {{ hero.title ?? (siteSettings.site.value.siteName && siteSettings.site.value.siteName !== 'EUFrame' ? siteSettings.site.value.siteName : t('home.heroTitle')) }}
           </h1>
           <p data-testid="home-hero-subtitle" class="mt-2 text-xs font-bold tracking-[0.35em]">
-            {{ hero.subtitle ?? t('home.heroSubtitle') }}
+            {{ hero.subtitle ?? (siteSettings.site.value.slogan?.trim() || t('home.heroSubtitle')) }}
           </p>
         </div>
       </section>
@@ -340,12 +369,22 @@ onBeforeUnmount(() => {
     >
       <div ref="channelPanelSentinel" data-testid="home-channel-sentinel" aria-hidden="true" class="h-px w-full" />
       <div
+        v-show="channelPanelPinned"
+        ref="channelPanelSpacerRef"
+        data-viewport-pinned-spacer="true"
+        aria-hidden="true"
+        class="pointer-events-none w-full"
+        :style="channelPanelSpacerStyle"
+      />
+      <div
         ref="channelPanelRef"
         data-testid="home-channel-panel"
+        :data-viewport-pinned="channelPanelPinned ? 'true' : undefined"
+        :data-viewport-pinned-bleed="channelPanelPinned ? 'true' : undefined"
+        :style="channelPanelPinnedStyle"
         :class="[
-          'sticky -top-4 z-30 -mx-4 border-b bg-[var(--md-sys-color-surface)] px-4 transition-[border-color] duration-150 sm:-top-5 sm:-mx-5 sm:px-5 lg:-mx-8 lg:px-8',
-          hero.display === 'HIDDEN' ? '' : 'mt-2',
-          channelPanelStuck ? 'border-[var(--md-sys-color-outline-variant)]' : 'border-transparent'
+          'sticky -top-4 z-30 -mx-4 bg-[var(--md-sys-color-surface)] px-4 sm:-top-5 sm:-mx-5 sm:px-5 lg:-mx-8 lg:px-8',
+          hero.display === 'HIDDEN' ? '' : 'mt-2'
         ]"
         :data-stuck="String(channelPanelStuck)"
       >

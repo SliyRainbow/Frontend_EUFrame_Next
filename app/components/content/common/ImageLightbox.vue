@@ -10,7 +10,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, trigge
 import { useI18n } from '#imports'
 import type { LightboxImageItem } from '../../../composables/ui/useImageLightbox'
 import { useReducedMotion } from '../../../composables/ui/useReducedMotion'
-import UIcon from '../../UIcon.vue'
+import UIcon from '../../ui/UIcon.vue'
 
 const THUMB_SIZE = 52
 const THUMB_GAP = 8

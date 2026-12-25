@@ -64,17 +64,17 @@ async function send() {
 <!-- Material Web components use native named slots; Vue's deprecated slot-attribute rule only targets Vue components. -->
 <!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
-  <section data-testid="mail-test-panel" class="space-y-3 rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)] p-6">
+  <section data-testid="mail-test-panel" class="admin-surface-card space-y-3 p-5 sm:p-6">
     <div>
       <h3 class="m-0 flex items-center gap-2 text-base font-bold text-[var(--md-sys-color-on-surface)]">
-        <UIcon name="i-lucide-send" class="size-5 text-blue-600 dark:text-blue-400" />
+        <UIcon name="i-lucide-send" class="size-5 text-[var(--md-sys-color-primary)]" />
         {{ t(`${PANEL}.title`) }}
       </h3>
       <p class="m-0 mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PANEL}.description`) }}</p>
     </div>
-    <form class="flex flex-wrap items-start gap-3" @submit.prevent="send">
+    <form class="flex flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-start" @submit.prevent="send">
       <md-outlined-text-field
-        class="min-w-[16rem] flex-1" data-testid="mail-test-recipient" type="email" :label="t(`${PANEL}.recipient`)"
+        class="w-full sm:min-w-[16rem] sm:flex-1" data-testid="mail-test-recipient" type="email" :label="t(`${PANEL}.recipient`)"
         :value="recipient" @input="recipient = valueFromEvent($event)"
       />
       <md-filled-tonal-button type="submit" data-testid="mail-test-send" :disabled="busy || dirty || !valid || undefined">
@@ -82,14 +82,14 @@ async function send() {
         {{ busy ? t(`${PANEL}.sending`) : t(`${PANEL}.send`) }}
       </md-filled-tonal-button>
     </form>
-    <p v-if="dirty" data-testid="mail-test-dirty" class="m-0 text-xs text-amber-600 dark:text-amber-300">{{ t(`${PANEL}.saveFirst`) }}</p>
+    <p v-if="dirty" data-testid="mail-test-dirty" class="m-0 text-xs font-medium text-[var(--md-custom-color-on-warning-container)]">{{ t(`${PANEL}.saveFirst`) }}</p>
 
     <div
       v-if="result" role="status" data-testid="mail-test-result" :data-delivered="String(result.delivered)"
       :class="[
         'rounded-xl px-4 py-3 text-sm',
         result.delivered
-          ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+          ? 'bg-[var(--md-custom-color-success-container)] text-[var(--md-custom-color-on-success-container)]'
           : 'bg-[var(--md-sys-color-error-container)] text-[var(--md-sys-color-on-error-container)]'
       ]"
     >

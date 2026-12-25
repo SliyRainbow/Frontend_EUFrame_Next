@@ -160,7 +160,6 @@ test('staff maintain categories alongside the document catalog', async ({ page, 
     await expect(page.getByTestId('documentation-manager-skeleton')).toBeVisible()
     await expect(manager).toHaveAttribute('aria-busy', 'true')
     await expect(page.getByTestId('documentation-toolbar')).toHaveCount(0)
-    await expect(page.getByTestId('document-categories-trigger').locator('button')).toBeDisabled()
     await expect(page.locator('.md3-toast')).toHaveCount(0, { timeout: 7000 })
     await page.screenshot({ path: info.outputPath('documentation-manager-loading.png'), scale: 'css' })
   } finally { catalogResponse.release() }
@@ -173,12 +172,26 @@ test('staff maintain categories alongside the document catalog', async ({ page, 
   await expect(manager).toContainText('注册与登录')
   await expect(page.locator('.md3-toast')).toHaveCount(0, { timeout: 7000 })
   await page.screenshot({ path: info.outputPath('documentation-manager.png'), scale: 'css' })
-  await page.getByTestId('document-categories-trigger').click()
+  async function openAdminDocSubmenu(targetPath: string) {
+    const desktop = page.getByTestId('desktop-sidebar-region')
+    const nav = (await desktop.isVisible()) ? desktop : await (async () => {
+      const drawer = page.getByTestId('mobile-sidebar-drawer')
+      if ((await drawer.getAttribute('data-open')) !== 'true') await page.getByTestId('topbar-mobile-menu').click()
+      return drawer
+    })()
+    const toggle = nav.locator('[data-nav-toggle="admin-documentation"]')
+    if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click()
+    await nav.locator(`a[href="${targetPath}"]`).last().click()
+  }
+  await openAdminDocSubmenu('/admin/content/document-categories')
+  await expect(page).toHaveURL(/\/admin\/content\/document-categories$/)
   await page.getByTestId('document-category-new').click()
   await page.getByTestId('document-category-title').fill('资源管理')
   await page.getByTestId('document-category-slug').fill('resources')
   await page.getByTestId('document-category-save').click()
   await expect(page.getByTestId('document-category-title')).toHaveCount(0)
+  await expect(page.getByTestId('admin-document-categories-table')).toContainText('资源管理')
+  await openAdminDocSubmenu('/admin/content/documents')
   await expect(manager).toContainText('资源管理')
   expect(categories.at(-1)?.slug).toBe('resources')
 })

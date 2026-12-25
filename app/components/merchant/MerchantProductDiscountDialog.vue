@@ -186,6 +186,7 @@ async function end() {
               :placeholder="t('merchant.promotions.productDiscount.name')"
               :maxlength="PRODUCT_DISCOUNT_NAME_MAX_LENGTH"
               class="ui-dialog-field__input"
+              :aria-label="t('merchant.promotions.productDiscount.name')"
             >
           </label>
         </div>
@@ -200,6 +201,7 @@ async function end() {
               :placeholder="t('merchant.promotions.productDiscount.tenths')"
               :aria-invalid="problem === 'rate' || undefined"
               class="ui-dialog-field__input"
+              :aria-label="t('merchant.promotions.productDiscount.tenths')"
             >
             <span class="shrink-0 text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">{{ t('merchant.promotions.productDiscount.tenthsSuffix') }}</span>
           </label>

@@ -11,7 +11,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { safeImageUrl } from '../../utils/safeUrl'
-import type { FollowingAuthor } from '../../features/feed/model/followingTimeline'
+import type { FollowingAuthor } from '../../features/discovery/model/followingTimeline'
 import { fetchFollowing } from '../../features/user/api/follow'
 import type { UserProfileVO } from '../../features/user/api/profile'
 

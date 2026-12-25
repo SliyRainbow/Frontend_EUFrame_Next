@@ -89,18 +89,20 @@ onBeforeUnmount(() => {
       <UIcon name="i-lucide-smile" class="size-5" />
     </button>
 
-    <div
-      v-if="open"
-      data-testid="smiley-picker-panel"
-      :class="[
-        // 宽度要给按钮的左侧缩进留出余量：面板从按钮左缘往右展开，
-        // 手机上编辑框本身已经缩进（头像 + 内边距 + 楼中楼嵌套），
-        // 固定 19.5rem 会把最后一列挤出屏幕。
-        'absolute z-40 w-[min(19.5rem,calc(100vw-10rem))] rounded-xl border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-900',
-        placement === 'top' ? 'bottom-full mb-2' : 'top-full mt-2',
-        align === 'end' ? 'right-0' : 'left-0'
-      ]"
-    >
+    <Transition name="ui-popover">
+      <div
+        v-if="open"
+        data-testid="smiley-picker-panel"
+        :data-origin="`${placement === 'top' ? 'bottom' : 'top'}-${align === 'end' ? 'end' : 'start'}`"
+        :class="[
+          // 宽度要给按钮的左侧缩进留出余量：面板从按钮左缘往右展开，
+          // 手机上编辑框本身已经缩进（头像 + 内边距 + 楼中楼嵌套），
+          // 固定 19.5rem 会把最后一列挤出屏幕。
+          'absolute z-40 w-[min(19.5rem,calc(100vw-10rem))] rounded-xl border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-900',
+          placement === 'top' ? 'bottom-full mb-2' : 'top-full mt-2',
+          align === 'end' ? 'right-0' : 'left-0'
+        ]"
+      >
       <div class="flex gap-1 border-b border-slate-100 px-2 pt-2 dark:border-slate-800">
         <button
           v-for="category in SMILEY_CATEGORIES"
@@ -136,6 +138,7 @@ onBeforeUnmount(() => {
           >
         </button>
       </div>
-    </div>
+      </div>
+    </Transition>
   </div>
 </template>

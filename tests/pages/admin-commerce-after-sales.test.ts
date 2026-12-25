@@ -181,10 +181,8 @@ describe('AdminCommerceAfterSalesPage', () => {
     const wrapper = mount(AfterSalesPage, { global })
     await flushPromises()
 
-    // md-tabs 只在 change 事件的 target 上给出新下标；第二栏是「全部」
-    const tabs = wrapper.get('[data-testid="admin-after-sales-toolbar"] md-tabs')
-    ;(tabs.element as HTMLElement & { activeTabIndex: number }).activeTabIndex = 1
-    await tabs.trigger('change')
+    // 第二栏是「全部」
+    await wrapper.findAll('[data-testid="admin-after-sales-toolbar"] [role="tab"]')[1]!.trigger('click')
     await flushPromises()
 
     expect(api.fetchAdminAfterSales).toHaveBeenLastCalledWith({ status: null, page: 1, size: 20 }, expect.anything())

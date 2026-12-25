@@ -2,6 +2,7 @@ export interface ForumSubject {
   id: string
   name: string
   postCount: number
+  pinned?: boolean
 }
 
 export const FORUM_SUBJECT_MAX_LENGTH = 24

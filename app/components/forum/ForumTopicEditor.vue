@@ -14,6 +14,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig, navigateTo } from '#imports'
 import ContentRichTextEditor from '../content/editor/ContentRichTextEditor.vue'
 import ForumSubjectPicker from './ForumSubjectPicker.vue'
+import UnsavedChangesGuard from '../ui/UnsavedChangesGuard.vue'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useForumBoards } from '../../composables/forum/useForumBoards'
 import { useForumModeration } from '../../composables/forum/useForumModeration'
@@ -60,11 +61,18 @@ const requests = useRequestScope(identity)
 const editing = computed(() => !!props.topicId)
 /** 编辑目标的当前状态；null 表示还没加载完 */
 const loadedStatus = ref<ForumTopicStatus | null>(null)
+const loadedVersion = ref<number | null>(null)
 const loadingTopic = ref(false)
 const topicLoadFailed = ref(false)
 const isDraftTarget = computed(() => loadedStatus.value === 'DRAFT')
-/** 已发布/待审/被驳回：版块、类型与投票锁定，只能改正文域字段 */
+const loadedPollVoterCount = ref(0)
+/** 已发布帖子锁定版块、类型与投票；待审/被驳回但尚未产生投票的帖子仍允许修正投票选项 */
 const structureLocked = computed(() => editing.value && loadedStatus.value !== null && !isDraftTarget.value)
+const pollLocked = computed(() =>
+  editing.value
+  && loadedStatus.value !== null
+  && (loadedStatus.value === 'PUBLISHED' || loadedPollVoterCount.value > 0)
+)
 
 const board = ref('')
 const type = ref<ForumTopicType>('DISCUSSION')
@@ -86,10 +94,13 @@ const pollOptions = ref<string[]>(['', ''])
 const distinctPollOptions = computed(() => [...new Set(pollOptions.value.map(option => option.trim()).filter(Boolean))])
 const submitting = ref(false)
 const savingDraft = ref(false)
+const bodyImagesPending = ref(false)
+const savedSnapshot = ref('')
 const formError = ref<string | null>(null)
 const coverFileInput = ref<HTMLInputElement | null>(null)
 const canWrite = computed(() => isAuthenticated.value && !loadingTopic.value
-  && (!editing.value || loadedStatus.value !== null) && !submitting.value && !savingDraft.value && !coverUploading.value)
+  && (!editing.value || loadedStatus.value !== null) && !submitting.value && !savingDraft.value
+  && !coverUploading.value && !bodyImagesPending.value)
 const publishingNewOrDraft = computed(() => !editing.value || isDraftTarget.value)
 const canBypassCommunityPolicy = computed(() =>
   Boolean(isBackoffice?.value) || Boolean(board.value && canModerate(board.value))
@@ -104,7 +115,21 @@ const postingRestrictionReason = computed<string | null>(() => {
   return null
 })
 
-const hasContent = computed(() => content.value.replace(/<[^>]*>/g, '').trim().length > 0)
+const hasContent = computed(() =>
+  content.value.replace(/<[^>]*>/g, '').trim().length > 0 || /<img\b/i.test(content.value)
+)
+
+function computeSnapshot(): string {
+  return JSON.stringify([
+    board.value, type.value, title.value, coverImage.value,
+    topicName.value, tags.value, content.value, viewAccess.value,
+    pollEnabled.value, pollKind.value, pollDuration.value, pollOptions.value
+  ])
+}
+
+const dirty = computed(() =>
+  !loadingTopic.value && Boolean(savedSnapshot.value) && computeSnapshot() !== savedSnapshot.value
+)
 const boardOptions = computed(() => boards.value.map(item => ({ value: item.slug, label: item.name })))
 const VIEW_ACCESS_OPTIONS: ForumViewAccess[] = ['PUBLIC', 'SIGNIN', 'REPLY', 'VIP']
 const viewAccessOptions = computed(() => VIEW_ACCESS_OPTIONS.map(option => ({
@@ -157,6 +182,7 @@ watch(pollKind, (kind) => {
 
 function resetForm() {
   loadedStatus.value = null
+  loadedVersion.value = null
   loadingTopic.value = false
   topicLoadFailed.value = false
   board.value = ''
@@ -191,6 +217,7 @@ async function loadTopic() {
       const detail = await fetchForumTopic(target, { apiBase, signal: request.signal })
       if (!request.current()) return
       loadedStatus.value = detail.status
+      loadedVersion.value = detail.version ?? null
       board.value = detail.boardSlug
       type.value = detail.type
       title.value = detail.title
@@ -199,8 +226,8 @@ async function loadTopic() {
       viewAccess.value = detail.topicViewAccess ?? detail.viewAccess
       topicName.value = detail.labels.find(label => label.kind === 'TOPIC')?.name ?? ''
       tags.value = detail.labels.filter(label => label.kind === 'TAG').map(label => label.name)
-      // 只有草稿的投票可编辑（发布后投票不可改，编辑页直接隐藏该区块）
-      if (detail.poll && detail.status === 'DRAFT') {
+      loadedPollVoterCount.value = detail.poll?.voterCount ?? 0
+      if (detail.poll && (detail.status === 'DRAFT' || ((detail.status === 'PENDING' || detail.status === 'REJECTED') && detail.poll.voterCount === 0))) {
         pollEnabled.value = true
         pollKind.value = detail.poll.kind
         existingDeadline.value = detail.poll.endAt
@@ -209,6 +236,7 @@ async function loadTopic() {
       }
     }
     if (!board.value) board.value = boards.value.find(item => item.slug === props.initialBoard)?.slug ?? boards.value[0]?.slug ?? ''
+    savedSnapshot.value = computeSnapshot()
   } catch (err) {
     if (err instanceof ApiError) err.silent = true
     if (request.current()) {
@@ -292,7 +320,8 @@ function buildUpdatePayload(): UpdateForumTopicPayload {
     topic: topicName.value.trim() || undefined,
     tags: tags.value,
     viewAccess: viewAccess.value,
-    poll: isDraftTarget.value ? buildPollSpec() : undefined
+    poll: !pollLocked.value ? buildPollSpec() : undefined,
+    version: loadedVersion.value ?? undefined
   }
 }
 
@@ -323,6 +352,7 @@ async function submit() {
         poll: buildPollSpec()
       }, options)
       if (!request.current()) return
+      savedSnapshot.value = computeSnapshot()
       feedback.success({
         title: created.status === 'PENDING' ? t('forum.editor.pendingNotice') : t('forum.editor.success')
       })
@@ -335,12 +365,14 @@ async function submit() {
     if (status === 'DRAFT') {
       const published = await publishForumTopic(target, options)
       if (!request.current()) return
+      savedSnapshot.value = computeSnapshot()
       feedback.success({
         title: published.status === 'PENDING' ? t('forum.editor.pendingNotice') : t('forum.editor.success')
       })
       await navigateTo(published.status === 'PUBLISHED' ? `/community/topic/${published.id}` : '/creator/topics')
       return
     }
+    savedSnapshot.value = computeSnapshot()
     feedback.success({ title: t('forum.editor.updateSuccess') })
     await navigateTo(status === 'PUBLISHED' ? `/community/topic/${target}` : '/creator/topics')
   } catch (err) {
@@ -378,6 +410,7 @@ async function saveDraft() {
       await updateForumTopic(target, buildUpdatePayload(), options)
     }
     if (!request.current()) return
+    savedSnapshot.value = computeSnapshot()
     feedback.success({ title: t('forum.editor.draftSaved') })
     await navigateTo('/creator/topics')
   } catch (err) {
@@ -450,18 +483,26 @@ const submitLabel = computed(() => {
             <div class="forum-field-body space-y-1.5">
               <span class="block text-sm font-medium leading-5">{{ t('creator.editor.body') }} <span class="text-[var(--md-sys-color-error)]">*</span></span>
               <ClientOnly>
-                <ContentRichTextEditor v-model="content" :max-length="300000" :preserved-hidden-rules="forumHiddenRuleLabels" mentions test-id="editor-content" />
+                <ContentRichTextEditor
+                  v-model="content"
+                  images="upload"
+                  :max-length="300000"
+                  :preserved-hidden-rules="forumHiddenRuleLabels"
+                  mentions
+                  test-id="editor-content"
+                  @images-pending="bodyImagesPending = $event"
+                />
                 <template #fallback>
-                  <div data-testid="editor-content-loading" class="min-h-[16rem] rounded-lg border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)]" aria-busy="true">
+                  <div data-testid="editor-content-loading" class="min-h-[16rem] rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-low)]" aria-busy="true">
                     <span class="sr-only">{{ t('creator.editor.richText.loading') }}</span>
                   </div>
                 </template>
               </ClientOnly>
             </div>
 
-            <!-- 投票：未开启时仅为单行紧凑开关条；发布后不可修改，编辑非草稿时隐藏 -->
+            <!-- 投票：未开启时仅为单行紧凑开关条；已发布或已有用户投票后隐藏 -->
             <div
-              v-if="!structureLocked"
+              v-if="!pollLocked"
               data-testid="forum-poll-card"
               class="forum-field-poll rounded-xl transition-colors"
               :class="pollEnabled
@@ -777,6 +818,7 @@ const submitLabel = computed(() => {
         </div>
       </div>
     </footer>
+    <UnsavedChangesGuard :dirty="dirty" />
   </div>
 </template>
 

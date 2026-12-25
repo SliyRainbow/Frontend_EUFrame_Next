@@ -5,42 +5,84 @@ export default {
   admin: {
     brand: '管理中心',
     reviewBrand: '审核中心',
+    roles: {
+      administrator: '管理员',
+      editor: '审核员'
+    },
+    moderation: {
+      title: '审核中心',
+      description: '集中审阅待处理的作品投稿与修订、论坛待审帖、作品待审评论及版主申请',
+      switchLabel: '切换待审队列',
+      cover: {
+        empty: '未设置封面', unavailable: '封面预览不可用', pickLibrary: '媒体库',
+        uploadCover: '上传封面', replaceUpload: '上传替换', uploading: '上传中…', clearCover: '移除'
+      },
+      queues: {
+        works: '作品投稿',
+        topics: '论坛帖子',
+        comments: '作品评论',
+        applications: '版主申请'
+      }
+    },
     nav: {
+      breadcrumbLabel: '后台路径导航',
       groups: {
-        overview: '总览',
-        content: '内容',
+        overview: '工作台',
+        moderation: '审核与风控',
+        governance: '用户与风控',
+        content: '内容与社区',
         community: '社区',
-        operations: '运营',
-        commerce: '商城',
-        system: '系统'
+        operations: '运营与激励',
+        commerce: '商城与资金',
+        system: '系统设置'
       },
       items: {
         dashboard: '仪表盘',
+        moderationHub: '审核中心',
         users: '用户管理',
-        content: '内容审核',
-        heroPicks: '分区精选',
+        userList: '用户列表',
+        moderatorApplications: '版主申请',
+        content: '作品管理',
+        contentList: '作品列表',
+        heroPicks: '精选编排',
         comments: '评论管理',
+        workComments: '作品评论',
         catalog: '分类与标签',
-        taxonomy: '内容分类',
-        contentTags: '标签管理',
+        taxonomy: '作品分类',
+        forumBoards: '论坛版块',
+        forumBoardCategories: '版块分类',
+        forumTags: '话题与标签',
+        documentCategories: '文档分类',
+        contentTags: '标签与同义词',
+        documentation: '用户文档',
+        documentList: '文档列表',
+        documentEditor: '文档编辑',
         contentSettings: '内容设置',
-        recommendationMetrics: '推荐效果',
-        forum: '论坛管理',
+        recommendationMetrics: '推荐与搜索',
+        communityForum: '社区论坛',
+        forum: '帖子管理',
+        forumTopics: '帖子管理',
         reports: '举报中心',
         communitySettings: '社区设置',
+        commerceSupply: '商户与商品',
+        commerceFinance: '交易与资金',
         merchantApplications: '商户入驻',
         merchants: '店铺管理',
-        products: '商品处置',
-        evaluations: '评价处置',
+        merchantList: '店铺列表',
+        products: '商品管理',
+        productList: '商品列表',
+        evaluations: '商品评价',
         productCategories: '商品分类',
         orders: '订单总览',
         afterSales: '售后裁定',
         refunds: '退款核对',
         withdrawals: '提现打款',
         commerceSettings: '商城设置',
+        platformIncentives: '成长与权益',
         growth: '成长体系',
         decorations: '装扮商城',
         contentPassPlans: '通行证套餐',
+        systemSettings: '系统设置',
         siteSettings: '站点设置',
         serviceSettings: '服务接入'
       },
@@ -150,28 +192,34 @@ export default {
       }
     },
     forum: {
-      title: '论坛管理',
-      description: '帖子审核处置与版块运营',
+      title: '帖子管理',
+      description: '检索并维护全站社区主题帖状态，支持同页进入全画布正文审阅与治理工作台',
+      boardsDescription: '按版块分类一体式维护社区讨论版块层级、阅读与发帖门槛及版主名单',
+      categoriesDescription: '维护社区版块的上级分组结构与展示排序',
+      applicationsDescription: '审阅社区成员提交的版主权限申请，批准后自动授予对应版块治理权限',
       tabs: { topics: '帖子', boards: '版块', categories: '版块分类', applications: '版主申请' },
       topics: {
         filterLabel: '帖子状态筛选',
         filters: {
-          all: '全部',
-          PENDING: '待审核',
+          PENDING: '待审队列',
+          all: '全部帖子',
           PUBLISHED: '已发布',
           REJECTED: '已驳回',
-          HIDDEN: '已隐藏',
           DELETED: '回收站'
         },
         keywordPlaceholder: '按标题搜索…',
+        queueCount: '待审 {count} 篇',
         totalCount: '共 {count} 篇',
+        queueEmpty: '当前暂无待审核帖子',
         columns: {
           id: 'ID',
           title: '标题',
           board: '版块',
+          type: '类型',
           author: '作者',
           status: '状态',
           stats: '数据',
+          submittedAt: '提交时间',
           createdAt: '发布时间',
           actions: '操作'
         },
@@ -179,25 +227,137 @@ export default {
           PUBLISHED: '已发布',
           PENDING: '待审核',
           REJECTED: '已驳回',
-          HIDDEN: '已隐藏',
           DELETED: '回收站'
         },
         statsCell: '{replies} 回复 · {views} 浏览',
         actions: {
+          preview: '速览正文',
           approve: '通过',
           reject: '驳回',
           view: '查看',
           pin: '置顶',
+          pinBoard: '设为版内置顶',
+          pinGlobal: '升级全站置顶',
+          unpin: '取消置顶',
           feature: '精华',
+          setFeatured: '设为精华',
+          unfeature: '取消精华',
+          featuredBadge: '精华',
           lock: '锁定',
-          unlock: '解锁',
-          hide: '隐藏',
+          lockReplies: '锁定回复',
+          unlock: '解除锁定',
+          lockedBadge: '已锁定',
+          moreActions: '更多操作',
+          takeDown: '下架退回',
           restore: '恢复',
           delete: '删除'
+        },
+        drawer: {
+          openPublic: '前台页面',
+          pollTitle: '投票选项预览',
+          pollVoters: '共 {count} 人参与',
+          types: {
+            DISCUSSION: '讨论帖',
+            QUESTION: '提问帖'
+          },
+          viewAccess: {
+            PUBLIC: '公开阅读',
+            SIGNIN: '登录可见',
+            REPLY: '回复可见',
+            VIP: '通行证可见'
+          }
+        },
+        workbench: {
+          rootLabel: '帖子审核与治理工作台',
+          inspectorToggle: '帖子信息',
+          closeInspector: '关闭帖子信息',
+          back: '返回列表',
+          eyebrow: '帖子审阅',
+          startEditing: '修订',
+          queueRemaining: '队列剩余 {count} 篇',
+          loadingDetail: '正在加载帖子详情…',
+          tabs: { overview: '概览', history: '历史' },
+          inspection: {
+            open: '待解决', characters: '{count} 字',
+            more: '加载更多', noHistory: '暂无操作记录',
+            actions: {
+              APPROVE: '审核通过', REJECT: '审核驳回', TAKE_DOWN: '下架退回', REVISE: '修订帖子',
+              RESTORE: '恢复发布', DELETE: '移入回收站', MODERATE: '调整运营属性', MOVE_BOARD: '移动版块',
+              ACCEPT_ANSWER: '采纳回答', HOME_HIGHLIGHT: '调整首页推荐',
+              pinBoard: '版块置顶', pinGlobal: '全站置顶', unpin: '取消置顶', feature: '设为精华',
+              unfeature: '取消精华', lock: '锁定回复', unlock: '解除锁定', other: '更新帖子'
+            }
+          },
+          bodyEmpty: '暂无正文内容',
+          deletedNoticeTitle: '帖子位于回收站',
+          deletedNoticeHint: '回收站中的帖子不对外展示，点击右上角「恢复」即可重新上架。',
+          authorBannedNotice: '作者账号已封禁，前台已自动屏蔽该帖内容。',
+          poll: {
+            optionCount: '{count} 个选项',
+            voters: '{count} 人参与',
+            votersAndVotes: '{count} 人参与，共 {votes} 票',
+            ended: '已截止',
+            endedAt: '{date} 已截止',
+            endsAt: '{date} 截止',
+            voteShare: '占比按各选项票数除以总票数计算。',
+            kinds: {
+              SINGLE: '单选投票',
+              MULTIPLE: '多选投票',
+              PK: 'PK 投票'
+            },
+            votes: '{count} 票'
+          },
+          moderation: {
+            eyebrow: '运营属性'
+          },
+          info: {
+            eyebrow: '帖子概览',
+            cover: '帖子封面（点击查看原图）',
+            coverTitle: '帖子封面',
+            coverHint: '点击查看原图',
+            coverEmpty: '未设置封面',
+            labels: '话题与标签',
+            reactions: '收藏与评分',
+            board: '所属版块',
+            type: '帖子类型',
+            solved: '已解决',
+            viewAccess: '整帖可见范围',
+            publishAccess: '发布后可见范围',
+            engagement: '浏览与回复'
+          },
+          author: {
+            eyebrow: '作者',
+            uid: 'UID {id}',
+            level: 'Lv.{level}',
+            favorites: '收藏',
+            score: '评分'
+          },
+          editor: {
+            contentHeading: '帖子信息与正文',
+            title: '帖子标题',
+            viewAccess: '阅读门槛',
+            topicPlaceholder: '无需输入 #，如 冬季创作节',
+            tags: '帖子标签',
+            tagPlaceholder: '回车添加，最多 5 个',
+            bodyLabel: '正文',
+            coverHeading: '帖子封面',
+            myImages: '我的公开图片',
+            topicImages: '本帖图片',
+            note: '修订记录',
+            noteHint: '简要说明修改内容与原因（仅内部可见）'
+          },
+          decision: {
+            heading: '审核结论',
+            hint: '通过后帖子立即在对应版块公开；驳回后帖子不予展示并将原因发送给作者。'
+          }
         },
         pinScopes: { NONE: '不置顶', BOARD: '版内置顶', GLOBAL: '全站置顶' },
         rejectTitle: '驳回帖子',
         rejectPlaceholder: '驳回原因（将通知作者）',
+        takeDownTitle: '下架退回帖子',
+        takeDownHint: '下架《{title}》后帖子将从社区撤下并退回作者修改，处理说明将通过通知发送给作者。',
+        takeDownPlaceholder: '请说明具体问题及修改建议（必填，将通知作者）',
+        takeDownConfirm: '确认下架',
         reasonPlaceholder: '处置说明（选填，记入审计日志）',
         approveSuccess: '已通过并发布',
         rejectSuccess: '已驳回',
@@ -206,16 +366,23 @@ export default {
         featuredOff: '已取消精华',
         lockedOn: '帖子已锁定，禁止新回复',
         lockedOff: '帖子已解锁，恢复回复',
-        hideSuccess: '已隐藏',
+        takeDownSuccess: '已下架退回并通知作者',
+        reviseSuccess: '帖子修订已保存',
         restoreSuccess: '已恢复',
         deleteSuccess: '已移入回收站',
         empty: '没有符合条件的帖子'
       },
       boards: {
         create: '新建版块',
+        allCategories: '全部分类',
+        categoryBadge: '版块分类',
+        addBoard: '添加版块',
+        expandAll: '全部展开',
+        collapseAll: '全部收起',
+        boardsCount: '{count} 个版块',
         columns: {
           id: 'ID',
-          board: '版块',
+          board: '分类与版块',
           slug: '标识',
           category: '分类',
           access: '门槛',
@@ -237,7 +404,7 @@ export default {
           slugPlaceholder: '如 general-chat，小写字母/数字/连字符',
           name: '名称',
           description: '简介',
-          icon: '图标（i-lucide-*）',
+          icon: '版块图标',
           sort: '排序（越小越靠前）',
           status: '状态',
           category: '所属分类',
@@ -261,7 +428,7 @@ export default {
           createTitle: '新建分类',
           editTitle: '编辑分类',
           slug: '标识（创建后不可修改）',
-          slugPlaceholder: '如 pony-talk，小写字母/数字/连字符',
+          slugPlaceholder: '如 tech-talk，小写字母/数字/连字符',
           name: '名称',
           sort: '排序（越小越靠前）'
         },
@@ -272,8 +439,10 @@ export default {
       },
       applications: {
         statusFilterLabel: '申请状态筛选',
-        filters: { PENDING: '待处理', APPROVED: '已批准', REJECTED: '已驳回', ALL: '全部' },
+        filters: { PENDING: '待审队列', ALL: '全部申请', APPROVED: '已批准', REJECTED: '已驳回' },
+        queueCount: '待审 {count} 条',
         count: '共 {count} 条',
+        queueEmpty: '当前暂无待审核版主申请',
         columns: {
           applicant: '申请人',
           board: '版块',
@@ -300,6 +469,93 @@ export default {
         revoke: '移除',
         searchLabel: '搜索用户',
         searchHint: '输入昵称或用户名检索并任命版主'
+      },
+      tags: {
+        title: '话题与标签',
+        description: '治理社区跨版块 #话题 与帖子标签，支持官方推荐话题置顶冷启动、错词重命名、同义合并及空置词条清理',
+        createTopic: '新建话题',
+        purgeUnused: '清理空置词条',
+        searchPlaceholder: '搜索话题或帖子标签名称…',
+        tabs: {
+          TOPIC: '#话题',
+          TAG: '帖子标签',
+          UNUSED: '空置词条'
+        },
+        count: {
+          TOPIC: '共 {count} 个话题',
+          TAG: '共 {count} 个标签',
+          UNUSED: '共 {count} 个空置项'
+        },
+        empty: {
+          TOPIC: '暂无符合条件的 #话题',
+          TAG: '暂无符合条件的帖子标签',
+          UNUSED: '当前没有零引用的空置话题或标签'
+        },
+        columns: {
+          name: '名称',
+          usage: '关联帖子',
+          createdAt: '创建时间',
+          actions: '操作'
+        },
+        badges: {
+          pinned: '置顶推荐',
+          TOPIC: '#话题',
+          TAG: '帖子标签'
+        },
+        usageCell: {
+          publishedOnly: '{published} 篇公开',
+          withTotal: '{published} 篇公开 · 共 {total}'
+        },
+        actions: {
+          pin: '置顶推荐',
+          unpin: '取消置顶',
+          rename: '重命名',
+          merge: '合并…',
+          delete: '删除'
+        },
+        form: {
+          createTitle: '新建 #话题',
+          renameTopicTitle: '重命名 #话题「#{name}」',
+          renameTagTitle: '重命名帖子标签「#{name}」',
+          createHint: '无需输入 # 号；开启置顶推荐后，即使当前暂无帖子也会在社区话题榜与发帖选择器顶部展示。',
+          renameHint: '修改名称后将同步更新所有关联帖子的展示与搜索索引；若目标名称已存在，请改用「合并」。',
+          nameLabel: '名称',
+          namePlaceholder: '输入名称（最多 24 字）',
+          pinnedLabel: '设为置顶推荐话题',
+          pinnedHint: '优先展示于社区右侧热门话题榜与发帖话题选择器顶部，引导成员参与讨论',
+          confirmCreate: '创建话题',
+          confirmRename: '保存名称'
+        },
+        merge: {
+          topicTitle: '合并 #话题「#{name}」',
+          tagTitle: '合并帖子标签「#{name}」',
+          hint: '搜索并选择保留的目标词条，原词条关联的帖子将全部归并至目标词条，原词条随即移除。',
+          searchPlaceholder: '输入目标名称搜索…',
+          usage: '关联 {total} 篇帖子（{published} 篇公开）',
+          noCandidates: '未找到可合并的同类词条',
+          consequence: '将把「#{source}」关联的 {count} 篇帖子统一归并至「#{target}」，并移除「#{source}」。',
+          confirm: '确认合并'
+        },
+        deleteDialog: {
+          title: '删除「#{name}」',
+          hintWithUsage: '删除后将从已关联的 {count} 篇帖子中摘除该标记（不会删除帖子本身），此操作不可恢复。',
+          hintUnused: '该词条当前未关联任何帖子，确定永久删除吗？',
+          confirm: '确认删除'
+        },
+        purgeDialog: {
+          title: '清理全部空置词条',
+          hint: '将一次性移除所有未置顶且未关联任何帖子的空置 #话题 与帖子标签，保持词库整洁。',
+          confirm: '立即清理'
+        },
+        toasts: {
+          created: '已创建话题「#{name}」',
+          renamed: '已更名为「#{name}」',
+          pinned: '已将「#{name}」设为置顶推荐',
+          unpinned: '已取消「#{name}」的置顶推荐',
+          merged: '已将「#{source}」合并至「#{target}」（迁移 {count} 篇帖子）',
+          deleted: '已删除「#{name}」',
+          purged: '已清理 {count} 个空置词条'
+        }
       }
     },
     merchantApplications: {
@@ -934,6 +1190,7 @@ export default {
       },
       detail: {
         title: '订单详情',
+        breadcrumb: '订单详情',
         drawerSubtitle: '查看商品明细、收货物流与支付售后记录',
         closeDrawer: '关闭订单详情',
         buyerUnknown: '（账号已注销）',
@@ -990,7 +1247,13 @@ export default {
     },
     comments: {
       title: '评论管理',
-      description: '检索并管理全站作品评论与删除记录',
+      description: '集中巡查与治理全站作品评论、社区帖子回帖及商城商品评价',
+      scopeLabel: '评论业务分类',
+      scopes: {
+        works: '作品评论',
+        forum: '帖子评论',
+        commerce: '商品评价'
+      },
       tabsLabel: '评论状态',
       tabs: { visible: '可见', pending: '待审核', deleted: '已删除' },
       totalCount: '共 {count} 条',
@@ -1037,6 +1300,70 @@ export default {
         confirm: '删除'
       }
     },
+    forumReplies: {
+      description: '跨帖巡查社区主楼与楼中楼回复，支持标记精彩回复与审计删除',
+      tabsLabel: '回帖状态',
+      tabs: { PUBLISHED: '可见', DELETED: '已删除' },
+      totalCount: '共 {count} 条',
+      searchPlaceholder: '搜索回帖正文或所属帖子标题…',
+      columns: {
+        reply: '回帖内容',
+        author: '作者',
+        topic: '所属帖子',
+        createdAt: '发表时间',
+        deletion: '删除记录',
+        actions: '操作'
+      },
+      filters: {
+        label: '筛选条件',
+        topic: '帖子：{name}',
+        user: '作者：{name}',
+        remove: '移除此筛选条件'
+      },
+      onlyThisUser: '仅看该作者回帖',
+      onlyThisTopic: '仅看该帖子回帖',
+      floorBadge: '#{floor} 楼',
+      subReplyBadge: '楼中楼',
+      parentFloorRef: '回复 #{floor} 楼',
+      parentFallback: '回复楼层 #{id}',
+      parentDeleted: '原楼层已删除',
+      replyToUser: '回复 {name}',
+      childReplies: '{count} 条楼中楼',
+      reactions: '{count} 赞',
+      imageOnly: '（纯图片回复，共 {count} 张）',
+      photoAlt: '回帖配图 {index}',
+      highlightedBadge: '精彩回复',
+      acceptedBadge: '已采纳回答',
+      acceptedProtectedHint: '已被采纳为最佳回答，不可直接删除',
+      highlight: '设为精彩',
+      unhighlight: '取消精彩',
+      highlightedToast: '已设为精彩回复',
+      unhighlightedToast: '已取消精彩回复',
+      delete: '删除',
+      deletedToast: '回帖已删除',
+      deletedBy: '{name} 删除于 {time}',
+      legacyDeleted: '已删除（无后台审计详情）',
+      unknownModerator: '已注销账号',
+      empty: {
+        PUBLISHED: '没有符合条件的帖子评论',
+        DELETED: '暂无已删除的帖子评论'
+      },
+      deleteDialog: {
+        title: '删除帖子评论',
+        withChildren: '该回帖为主楼层，删除后其下 {count} 条楼中楼回复将一并删除。',
+        presetsLabel: '常见原因',
+        presets: {
+          abuse: '人身攻击或引战谩骂',
+          advertising: '广告或站外引流',
+          flooding: '恶意刷屏或无意义灌水',
+          offTopic: '严重偏离版块或主题讨论',
+          illegal: '违法违规内容'
+        },
+        reason: '删除原因',
+        reasonHint: '必填，同步写入论坛治理审计流水',
+        confirm: '确认删除'
+      }
+    },
     sanctions: {
       title: '禁言',
       description: '被禁言用户在期限内无法发帖、回复和发表评论，到期自动解除',
@@ -1070,6 +1397,7 @@ export default {
       typeFilterLabel: '举报目标类型筛选',
       statusFilters: { OPEN: '待处理', RESOLVED: '已处理', DISMISSED: '已驳回' },
       allTypes: '全部类型',
+      batchResolveSiblings: '同时并案处理当前页同目标的其余 {count} 条待处理举报',
       columns: {
         id: 'ID',
         target: '被举报内容',
@@ -1107,10 +1435,10 @@ export default {
           hint: '该回复下的楼中楼将一并删除，处置说明记入论坛管理日志。',
           success: '举报已处理，回复已删除'
         },
-        hideTopic: {
-          label: '同步隐藏该帖子',
-          hint: '帖子将从论坛前台隐藏（可在论坛管理中恢复），处置说明记入管理日志。',
-          success: '举报已处理，帖子已隐藏'
+        takeDownTopic: {
+          label: '同步下架退回该帖子',
+          hint: '帖子将从论坛撤下并退回作者修改，处置说明将通知作者并记入管理日志。',
+          success: '举报已处理，帖子已下架退回'
         }
       },
       articleHint: '作品下架与删除请前往内容审核台操作',
@@ -1125,6 +1453,8 @@ export default {
       empty: '暂无相关举报记录'
     },
     common: {
+      close: '关闭',
+      policySettings: '策略设置',
       refresh: '刷新',
       reload: '重新加载',
       save: '保存',
@@ -1148,8 +1478,27 @@ export default {
     },
     dashboard: {
       title: '仪表盘',
-      subtitle: '查看全站核心数据、内容审核队列与商城待办事项',
+      subtitle: '查看全站实时待办事项、核心业务数据与常用管理入口',
       updatedAt: '更新于 {time}',
+      todos: {
+        title: '全站待办调度',
+        subtitle: '按业务模块实时汇总待审核与待处置事项，点击直达对应工作流',
+        allClear: '当前无积压待办',
+        pendingBadge: '{count} 待处理',
+        clearHint: '当前已全部处理完毕',
+        works: '待审作品',
+        worksHint: '新投稿与作品修订审核队列',
+        topics: '待审帖子',
+        topicsHint: '社区讨论待审核主题帖',
+        comments: '待审评论',
+        commentsHint: '五类作品下的待审核评论',
+        reports: '未结举报',
+        reportsHint: '跨内容与用户的待受理举报',
+        moderatorApps: '版主申请',
+        moderatorAppsHint: '社区版块版主权限申请',
+        commerceSupply: '入驻与商品待审',
+        commerceSupplyHint: '商户入驻 {merchants} · 商品上架 {products}'
+      },
       stats: {
         totalUsers: '注册用户',
         totalUsersHint: '全站累计账号',
@@ -1229,6 +1578,7 @@ export default {
       },
       detail: {
         title: '用户详情',
+        breadcrumb: '用户详情',
         backToList: '返回列表',
         viewComments: '查看历史评论',
         viewPublicProfile: '公开主页',
@@ -1262,14 +1612,20 @@ export default {
       }
     },
     heroPicks: {
-      title: '分区精选',
-      description: '配置各内容分区顶部推荐位作品、展示顺序与编辑推荐语',
-      channelTabsLabel: '选择内容分区',
+      title: '精选编排',
+      description: '统一编排五类内容分区顶部推荐池与社区讨论首页精选轮播位',
+      communityTab: '社区讨论',
+      channelTabsLabel: '选择精选分区',
       addWork: '添加推荐作品',
+      addTopic: '添加推荐帖子',
       slotSummary: '已设 {picked}/{max} 篇 · Hero 首屏 {slots} 席',
       ruleHint: '{channel}分区顶部推荐位优先按顺位展示前 {slots} 篇可见作品；不足 {slots} 篇或作品不可见时，自动由分区热门作品补齐。',
+      communityRuleHint: '社区讨论首页顶部轮播位按顺位展示最多 {slots} 篇可见公开帖子；未配置时自动收起精选区，未到展示时间、已过期或不可公开阅读的帖子将自动跳过。',
       emptyTitle: '{channel}分区暂未设置编辑精选',
       emptyDescription: '当前顶部推荐位默认按分区热度自动展示前 {slots} 篇作品，点击下方按钮可手动指定推荐作品与推荐语。',
+      communityEmptyTitle: '社区讨论暂未设置首页精选',
+      communityEmptyDescription: '当前社区讨论首页默认收起精选轮播区，点击下方按钮可挑选公开帖子并配置推荐语与展示排期。',
+      communityTopicMeta: '社区主题帖',
       primarySlot: '首屏 #{position}',
       reserveSlot: '顺位 #{position}',
       moveUp: '上移顺位',
@@ -1278,11 +1634,18 @@ export default {
       authorSummaryPrefix: '作者简介：',
       unavailableBadge: '当前不可见',
       unavailableHint: '该作品已被设为非公开、下架或作者账号受限，前台推荐位将自动跳过此作品。',
+      communityUnavailableHint: '该帖目前不满足公开展示条件，恢复公开可读状态后前台精选位才会恢复展示。',
       recommendationLabel: '编辑推荐语',
       recommendationPlaceholder: '填写推荐语，将展示在分区顶部推荐卡片上（留空则显示作者原简介）',
       recommendationHint: '独立于作者作品简介，移出精选时自动清除',
+      communityRecommendationPlaceholder: '填写推荐语，将展示在社区首页精选轮播卡片上（可选，最多 160 字）',
+      communityRecommendationHint: '独立于帖子正文摘要，移出精选时自动清除',
+      scheduleToggle: '定时展示排期（可选）',
+      scheduleActiveBadge: '已设展示排期',
+      scheduleClear: '清除排期',
       unsavedHint: '当前有未保存的顺位或推荐语修改',
       upToDateHint: '当前配置已保存（版本 v{version}）',
+      communityUpToDateHint: '当前配置已保存',
       resetChanges: '放弃修改',
       save: '保存精选配置',
       saving: '正在保存…',
@@ -1302,6 +1665,13 @@ export default {
         select: '选入',
         alreadyPicked: '已选入'
       },
+      communityPicker: {
+        title: '挑选社区讨论推荐帖子',
+        description: '仅检索已发布的社区帖子，最多可编排 {max} 篇首页精选顺位。',
+        searchPlaceholder: '输入帖子标题搜索…',
+        fullHint: '社区讨论精选已达 {max} 篇上限，如需加入新帖子请先移除现有条目。',
+        empty: '没有找到符合条件的已发布帖子'
+      },
       discardDialog: {
         title: '放弃未保存的改动？',
         message: '当前分区还有未保存的精选编排或推荐语修改，继续切换或刷新将丢失这些改动。',
@@ -1309,12 +1679,14 @@ export default {
       }
     },
     content: {
-      title: '内容审核',
-      description: '审核新投稿与作品修订稿，管理已发布作品的修订、下架与删除',
+      title: '作品管理',
+      description: '检索并维护全站五类投稿作品状态，支持进入深度审核与修订工作台',
       filterLabel: '内容筛选',
       keywordPlaceholder: '按标题搜索…',
       totalCount: { queue: '待审 {count} 篇', works: '共 {count} 篇' },
       views: { queue: '待审队列', all: '全部作品', published: '已发布', rejected: '已驳回' },
+      allTypes: '全部分区',
+      allSubjects: '全部送审',
       columns: {
         id: 'ID', title: '标题', type: '类型', subject: '送审内容', author: '作者', status: '状态',
         submittedAt: '提交时间', updatedAt: '更新时间', actions: '操作'
@@ -1322,6 +1694,8 @@ export default {
       subject: { SUBMISSION: '新投稿', REVISION: '修订稿' },
       revisionStatus: { DRAFT: '有未提交的修订稿', IN_REVIEW: '修订稿待审', REJECTED: '修订稿被驳回' },
       actions: { review: '审核', open: '打开' },
+      literatureScale: '共 {chapters} 章 · {words} 字',
+      literatureChaptersOnly: '共 {chapters} 章',
       untitled: '未命名稿件',
       noSummary: '作者未填写简介',
       queueEmpty: '当前暂无待审核稿件',
@@ -1355,9 +1729,11 @@ export default {
           rootLabel: '稿件审核台',
           back: '返回列表',
           eyebrow: '内容审核',
-          editTitle: '审核员修订',
           version: '版本 {version}',
           queueRemaining: '队列剩余 {count} 篇',
+          moreActions: '更多操作',
+          inspectorToggle: '作品信息',
+          closeInspector: '关闭作品信息',
           startEditing: '修订',
           takeDown: '下架退回',
           delete: '删除',
@@ -1372,9 +1748,8 @@ export default {
           }
         },
         changes: {
-          heading: '本次修订变更摘要',
-          hint: '以下为相对于线上版本的变更项，可切换版本对比详情。',
-          none: '修订稿与线上版本内容一致。',
+          heading: '本次修订变更',
+          none: '修订稿与线上版本内容一致',
           separator: '、',
           colon: '：',
           andMore: '{names} 等 {count} 项',
@@ -1387,7 +1762,7 @@ export default {
           title: '标题', summary: '简介', body: '正文', cover: '封面', tags: '标签', taxonomy: '分类', downloads: '下载权限',
           rating: '内容分级', visibility: '可见范围', details: '作品信息',
           fields: { albumTitle: '专辑名', albumArtist: '专辑艺人', releaseDate: '发行日期', layoutStyle: '排版方式', developer: '开发者', engine: '引擎' },
-          units: { episode: '视频分集', track: '曲目', image: '图集图片', release: '游戏版本', chapter: '章节' }
+          units: { episode: '视频分集', track: '曲目', image: '图集图片', release: '游戏版本', showcase: '展示媒体', chapter: '章节' }
         },
         preview: {
           coverAlt: '作品封面',
@@ -1397,16 +1772,27 @@ export default {
           bodyEmpty: '暂无正文内容',
           unavailable: '文件不可用',
           unavailableFile: '文件 #{id} 已不可用（处理中、已隔离或已删除）',
-          video: { empty: '暂无视频分集' },
+          video: {
+            empty: '暂无视频分集',
+            episodesTitle: '视频选集',
+            episodeFallback: '第 {number} 集',
+            prevEpisode: '上一集',
+            nextEpisode: '下一集',
+            expandAll: '展开全部',
+            collapseList: '收起',
+            subtitlesCount: '字幕 {count}'
+          },
           music: { empty: '暂无音频曲目' },
           game: {
             developer: '开发者', engine: '引擎', releaseDate: '发行日期', empty: '暂无发行版本', unnamedRelease: '未标注版本',
             releasesHeading: '版本与下载资源核验',
             releasesSummary: '共 {releases} 个发行版本 · {packages} 个安装包 · {links} 条网盘链接',
             releaseResourceCount: '{packages} 个文件 · {links} 条链接',
-            extraDownloads: '其他附加下载资源',
+            extraDownloads: '附加文件',
             showcaseHeading: '游戏展示媒体 ({count})',
-            download: '下载', extractionCode: '提取码：{code}', noCode: '无提取码', noResources: '该版本未包含下载资源'
+            download: '下载', extractionCode: '提取码 {code}', codeCopied: '已复制 {code}', noCode: '无提取码', noResources: '该版本未包含下载资源',
+            versionFallback: '版本 {number}',
+            marks: { added: '新增', modified: '已更新' }
           },
           literature: {
             empty: '当前作品暂无章节', toc: '目录', chapterNumber: '第 {number} 章', words: '{count} 字',
@@ -1414,26 +1800,59 @@ export default {
             changedCount: '变更 {count} 章',
             flaggedCount: '已标问题 {count} 章',
             onlyChanged: '仅看变更 ({count})',
-            showToc: '展开目录 ({count})',
+            showAllChapters: '查看全书 ({count})',
+            nextChanged: '下一变更章',
+            showToc: '目录 ({count})',
             hideToc: '收起目录',
-            flagIssue: '标记待改',
-            flagged: '已标问题',
+            tocTrigger: '目录 · {current}/{total}',
+            tocSearchPlaceholder: '搜索章节标题…',
+            tocSortAsc: '正序',
+            tocSortDesc: '倒序',
+            tocNoMatch: '没有匹配的章节',
+            readProgress: '已阅 {read}/{total}',
+            revisionSummary: '本次新增 {added} 章 · 修改 {modified} 章 · 变更部分共 {words} 字',
+            forewordHeading: '作品导读与前言',
+            forewordShow: '展开导读',
+            forewordHide: '收起导读',
+            radar: {
+              image: '含图',
+              link: '外链',
+              hidden: '隐藏块',
+              short: '短章'
+            },
+            typography: {
+              button: 'Aa',
+              ariaLabel: '阅读排版偏好',
+              heading: '阅读排版',
+              fontFamily: '字体',
+              sans: '黑体',
+              serif: '宋体',
+              fontSize: '字号',
+              sizes: { sm: '小', md: '标准', lg: '大', xl: '特大' },
+              lineSpacing: '行距',
+              spacings: { compact: '紧凑', normal: '适中', relaxed: '舒展' },
+              reset: '恢复默认'
+            },
+            flagIssue: '待改',
+            flagged: '已标待改',
             loadMoreChapters: '继续加载后续 {count} 章（剩余 {remaining} 章）',
-            modes: { single: '单章审阅', stream: '连续流式审阅' },
+            modes: { single: '单章', stream: '流式' },
             diff: {
-              toggle: '对比线上改动',
+              toggle: '对比改动',
               removed: '线上原段',
               added: '修订新段',
               expandUnchanged: '展开未改动的 {count} 段正文'
             },
-            loading: '正在加载章节正文…', loadFailed: '章节正文加载失败', retry: '重试', emptyBody: '当前章节暂无正文内容',
+            loading: '正在加载章节正文…', loadFailed: '章节正文加载失败', retry: '重试', emptyBody: '暂无章节正文',
             previous: '上一章', next: '下一章',
+            keyboardHint: '支持 ← / → 键快速切章',
             marks: { added: '新增章节', rewritten: '正文修改', renamed: '标题修改' }
           }
         },
         inspector: {
+          tabs: { overview: '概览', media: '素材', history: '记录', label: '检查器视图切换' },
           work: {
-            eyebrow: '作品信息', cover: '作品封面（点击查看原图）', coverEmpty: '未设置封面',
+            eyebrow: '作品信息', cover: '作品封面（点击查看原图）', coverTitle: '作品封面', coverHint: '点击查看原图', coverEmpty: '未设置封面',
             coverUnavailable: '封面文件 #{id} 已不可用', summaryEmpty: '未填写作品简介'
           },
           specs: {
@@ -1466,7 +1885,8 @@ export default {
           },
           author: { eyebrow: '作者', publisherEyebrow: '发布账号', submissions: '名下作品', rejected: '已驳回' },
           basics: {
-            eyebrow: '稿件属性', type: '类型', status: '作品状态', visibility: '可见范围', rating: '内容分级',
+            eyebrow: '稿件属性', type: '类型', taxonomy: '所属分类', taxonomyEmpty: '未分类', tags: '作品标签',
+            status: '作品状态', visibility: '可见范围', rating: '内容分级',
             createdAt: '创建时间', updatedAt: '更新时间', publishedAt: '发布时间', rejectionReason: '驳回原因：{reason}'
           },
           revision: {
@@ -1475,20 +1895,35 @@ export default {
           },
           checks: { eyebrow: '自动检查', okTitle: '基础检查通过', okDescription: '未检测到内容缺失或异常文件，内容质量与合规性请结合人工审阅判断。' },
           risk: {
-            EMPTY_SUMMARY: { title: '缺少简介', description: '作品未填写简介，列表与分享卡片将缺少摘要展示，可提醒作者补充。' },
-            MISSING_REQUIRED_MEDIA: { title: '缺少主体内容', description: '缺少核心媒体资源（如视频无分集、音乐无曲目、图集无图片或游戏无下载资源）。' },
-            MEDIA_NOT_READY: { title: '有文件不可用', description: '部分引用文件仍在处理、处理失败或已被隔离（已在预览中标出），建议暂缓通过。' },
+            EMPTY_SUMMARY: { title: '缺少简介', description: '列表与分享卡片将不展示摘要。' },
+            MISSING_REQUIRED_MEDIA: {
+              title: '缺少主体内容',
+              description: '当前作品未包含核心媒体或下载资源。',
+              byType: {
+                VIDEO: '当前视频作品未上传分集片源。',
+                MUSIC: '当前音乐作品未上传音频曲目。',
+                GALLERY: '当前图集作品未上传图片。',
+                GAME: '当前游戏作品未配置安装包或网盘链接。',
+                LITERATURE: '当前文学作品未包含章节内容。'
+              }
+            },
+            MEDIA_NOT_READY: { title: '有文件不可用', description: '部分引用文件仍在处理、处理失败或已被隔离，建议暂缓通过。' },
             NO_CHAPTER: { title: '没有章节', description: '文学作品至少需包含一个章节方可发布。' },
             unknownTitle: '需要人工确认',
-            unknownDescription: '系统返回检查代码：{code}'
+            unknownDescription: '检查代码：{code}'
           },
           media: {
-            eyebrow: '引用的文件', hint: '当前稿件引用的全部媒体与附件，点击文件名可查看。', empty: '暂无引用文件', fallback: '素材 #{id}',
-            allRoles: '全部', expandAll: '展开全部 {count} 个文件', collapse: '收起列表'
+            eyebrow: '引用的文件', empty: '暂无引用素材', fallback: '素材 #{id}',
+            allRoles: '全部', expandAll: '展开全部 {count} 个文件', collapse: '收起列表', preview: '预览图片', download: '下载文件',
+            deliverablesHeading: '发行与下载',
+            visualMediaHeading: '封面与展示媒体',
+            copyCode: '复制提取码',
+            copyHash: '复制 SHA-256 校验值',
+            viewDeliverables: '核验资源'
           },
           roles: {
             COVER: '封面', GALLERY_IMAGE: '图集图片', GALLERY_THUMBNAIL: '图集缩略图', VIDEO: '视频', POSTER: '海报',
-            SUBTITLE: '字幕', AUDIO: '音频', TRACK_COVER: '曲目封面', LYRICS: '歌词文件', GAME_PACKAGE: '游戏文件',
+            SUBTITLE: '字幕', AUDIO: '音频', TRACK_COVER: '曲目封面', LYRICS: '歌词文件', GAME_PACKAGE: '游戏文件', GAME_MEDIA: '游戏展示媒体',
             BODY_IMAGE: '正文插图', ATTACHMENT: '附件', SOURCE: '来源材料', DOWNLOAD: '下载资源', PROMOTION: '宣传材料'
           },
           mediaStatus: { UPLOADING: '上传中', PROCESSING: '处理中', READY: '可用', FAILED: '处理失败', QUARANTINED: '已隔离', DELETED: '已删除' },
@@ -1500,19 +1935,147 @@ export default {
         },
         moderatorEditor: {
           info: {
-            eyebrow: '审核员修订', heading: '基本信息', hint: '直接修正线上展示内容（作者与作品类型不可更改），修订操作将记入审核历史。',
-            title: '标题', rating: '内容分级', ratingHint: '影响读者浏览与年龄门禁', visibility: '可见范围', summary: '简介', tags: '标签', tagsHint: '用逗号分隔多个标签，最多 30 个', tagsLabel: '作品标签'
+            eyebrow: '审核员修订', heading: '基本信息',
+            pendingRevisionHint: '当前正在原位修订待审修订稿，通过后一并更新至线上版本。',
+            title: '标题', rating: '内容分级', visibility: '可见范围', summary: '简介', tags: '标签', tagsPlaceholder: '逗号或回车分隔', tagsLabel: '作品标签'
           },
           cover: {
-            eyebrow: '封面', heading: '选择封面', selectedAlt: '当前选择的封面', empty: '不使用封面', groupLabel: '作品封面',
-            none: '不使用封面', imageFallback: '图片 #{id}', noImages: '当前作品暂无可用作封面的图片',
+            eyebrow: '封面', heading: '作品封面', groupLabel: '作品封面',
+            none: '不使用封面', imageFallback: '图片 #{id}', noImages: '暂无可用作封面的图片',
             candidateCount: '可选图片 {count} 张'
           },
-          downloads: {
-            heading: '资源下载与权限控制',
-            hint: '按文件或网盘链接设置下载门槛（允许 / 禁止 / 登录 / 评论 / 通行证），也可补充独立下载附件。'
+          mediaLibrary: {
+            pickAction: '从媒体库选择',
+            pickShort: '媒体库',
+            scopeAuthor: '原作者素材 ({author})',
+            scopeAuthorHint: '仅展示该作者已就绪的作品素材（只读引用）',
+            scopeSelf: '我的工作媒体库',
+            scopeSelfHint: '展示你本人上传的校对素材与补丁文件'
           },
-          media: { eyebrow: '文件', heading: '附件与引用', hint: '补充附加文件，或替换稿件中引用的媒体资源' },
+          inspector: {
+            submitHeading: '修订说明与提交',
+            pendingRevisionBadge: '合并至待审修订稿',
+            publishingHeading: '公开范围与分级',
+            classificationHeading: '作品分类与标签',
+            selectedTerms: '已选 {count}',
+            generalCategoryGroup: '主分类',
+            addTagAction: '添加标签',
+            tagCount: '{count} / {max}',
+            noChangesYet: '尚未修改内容',
+            changedSummary: '已改动 {count} 处',
+            fillNotePrompt: '填写修订说明',
+            fillNoteShort: '填写说明',
+            changedFields: {
+              title: '标题',
+              summary: '简介',
+              body: '正文',
+              cover: '封面',
+              publishing: '公开与分级',
+              taxonomy: '分类',
+              tags: '标签',
+              media: '主媒体与元数据',
+              chapters: '章节内容',
+              downloads: '下载与导出权限'
+            },
+            blockReasons: {
+              missingTitle: '请填写作品标题',
+              missingNote: '请填写修订说明后再保存',
+              invalidDate: '日期需按 YYYY-MM-DD 格式填写',
+              invalidChapter: '存在标题为空的已修改章节',
+              invalidMedia: '请补齐主媒体资源的必填标题或文件',
+              loadingChapter: '正在加载章节正文，请稍候'
+            }
+          },
+          downloads: {
+            heading: '附加下载',
+            literatureHeading: '附加下载与电子书',
+            ebookFormat: 'EPUB / TXT 整书导出',
+            addExtra: '上传文件',
+            emptyExtra: '暂无附加文件'
+          },
+          videoEpisodes: {
+            heading: '视频分集',
+            addEpisode: '新增分集',
+            episodeLabel: '第 {number} 集',
+            episodeTitle: '分集标题',
+            videoSource: '视频片源',
+            uploadVideo: '上传视频',
+            replaceVideo: '更换视频',
+            posterSource: '分集海报（可选）',
+            uploadPoster: '上传海报',
+            replacePoster: '更换海报',
+            clearPoster: '移除海报',
+            noPoster: '默认沿用主封面',
+            subtitlesHeading: '关联字幕轨',
+            addSubtitle: '添加字幕轨',
+            noSubtitles: '暂无外挂字幕',
+            subtitleLanguage: '字幕语种',
+            subtitleLabel: '显示名称（如：简体双语）',
+            subtitleFormat: '格式',
+            defaultSubtitle: '默认开启',
+            replaceSubtitle: '更换字幕',
+            removeSubtitle: '移除字幕',
+            removeEpisode: '移除本集',
+            minOneEpisode: '至少需保留 1 个视频分集'
+          },
+          musicTracks: {
+            heading: '音频曲目',
+            addTrack: '新增曲目',
+            trackTitle: '曲目标题',
+            trackArtist: '单曲艺人（留空沿用专辑艺人）',
+            audioSource: '音频文件',
+            uploadAudio: '上传音频',
+            replaceAudio: '更换音频',
+            trackCover: '单曲封面（可选）',
+            uploadCover: '上传单曲封面',
+            replaceCover: '更换封面',
+            clearCover: '移除封面',
+            noCover: '默认沿用专辑封面',
+            lyricsHeading: '关联歌词',
+            uploadLyrics: '上传歌词 (.lrc / .txt)',
+            replaceLyrics: '更换歌词文件',
+            clearLyrics: '移除歌词',
+            noLyrics: '暂无歌词文件',
+            legacyInlineLyrics: '老站内嵌文本歌词（上传 .lrc 可覆盖升级）',
+            lyricsFormat: '歌词格式',
+            offsetMs: '时间轴偏移 (ms)',
+            removeTrack: '移除本曲',
+            minOneTrack: '至少需保留 1 首曲目'
+          },
+          galleryImages: {
+            heading: '图集图片',
+            addImage: '补充图片',
+            replaceImage: '更换图片',
+            removeImage: '移除此图',
+            imageTitle: '图片标题（可选）',
+            imageCaption: '图片说明（可选）',
+            minOneImage: '至少需保留 1 张图集图片'
+          },
+          gameResources: {
+            showcaseHeading: '展示媒体',
+            addShowcase: '添加截图/视频',
+            showcaseLabel: '画面说明（可选）',
+            showcaseEmpty: '暂无展示媒体',
+            releasesHeading: '发行版本',
+            addRelease: '新增版本',
+            versionName: '版本号（如 v1.2.0）',
+            releaseDate: '版本日期 (YYYY-MM-DD)',
+            releaseNotes: '版本更新说明',
+            packagesHeading: '直传安装包',
+            packagesEmpty: '暂无安装包',
+            addPackage: '添加安装包',
+            packageLabel: '包体说明（如 Windows 64位）',
+            platform: '运行平台',
+            architecture: '架构',
+            replacePackage: '更换包体',
+            linksHeading: '外部网盘链接',
+            linksEmpty: '暂无网盘链接',
+            addLink: '添加网盘链接',
+            linkLabel: '网盘名称（如 百度网盘）',
+            linkUrl: '分享链接 (https://...)',
+            extractionCode: '提取码（可选）',
+            minOneResource: '游戏至少需保留 1 个安装包或 1 条网盘链接'
+          },
           game: {
             developer: '开发团队',
             engine: '游戏引擎',
@@ -1528,59 +2091,32 @@ export default {
             layoutStyle: '排版方式'
           },
           chapters: {
-            heading: '章节内容修订',
-            hint: '按章选择并修正章节标题或错漏字；仅修改过的章节会在保存时更新。',
+            heading: '章节内容',
             selectLabel: '选择要修订的章节',
             chapterTitle: '章节标题',
             loading: '正在加载章节内容…',
             loadFailed: '章节正文加载失败',
             modifiedBadge: '已修改',
-            dirtyCount: '已修改 {count} 章'
+            newInRevisionBadge: '修订新增',
+            removedBadge: '待移除',
+            dirtyCount: '已修改 {count} 章',
+            removedCount: '待移除 {count} 章',
+            removeChapter: '移除本章',
+            restoreChapter: '撤销移除',
+            minOneChapterHint: '至少需保留 1 个章节',
+            removedNotice: '已将《{title}》标记为待移除，保存修订后将从目录中删除。'
           },
           body: { eyebrow: '正文', heading: '正文', literatureHeading: '作品介绍' },
           note: '修订说明',
-          noteHint: '仅审核团队内部可见，请简要说明修改内容与原因',
+          noteHint: '简要说明修改内容与原因（仅内部可见）',
           cancel: '取消',
           save: '保存修订'
         },
         downloadEditor: {
           batchLabel: '批量下载条件',
-          batchApply: '应用到全部资源',
-          ebookHint: '控制读者导出 EPUB / TXT / MOBI 电子书的下载门槛',
-          linksHeading: '外部网盘链接权限',
-          filesHeading: '站内资源与附加下载文件',
-          expandAll: '展开全部 {count} 个下载文件',
-          collapse: '收起列表',
-          empty: '当前作品暂无可配置下载条件的资源文件，可点击上方按钮添加下载附件。'
+          batchApply: '应用到全部'
         },
         mediaEditor: {
-          attachments: {
-            heading: '文章附件',
-            hint: '添加说明文件、来源材料或下载资源。',
-            role: '附件用途',
-            add: '新增附件',
-            replace: '更换附件',
-            remove: '移除 {name}',
-            empty: '暂无可编辑附件。原有主媒体不会在这里被删除。',
-            expandAll: '展开全部 {count} 个附件',
-            collapse: '收起列表'
-          },
-          references: {
-            heading: '媒体引用',
-            hint: '更换视频、音频、图片、字幕、歌词或游戏包；新文件必须与原文件类型一致。',
-            undo: '撤销',
-            replace: '更换文件',
-            empty: '该稿件没有可替换的媒体引用。',
-            expandAll: '展开全部 {count} 项媒体引用',
-            collapse: '收起列表'
-          },
-          assetFallback: '素材 #{id}',
-          willReplace: '将替换为素材 #{id}',
-          role: { ATTACHMENT: '普通附件', SOURCE: '来源材料', DOWNLOAD: '下载资源', PROMOTION: '宣传材料' },
-          kind: {
-            IMAGE: '图片', VIDEO: '视频', AUDIO: '音频',
-            SUBTITLE: '字幕', LYRICS: '歌词', ARCHIVE: '压缩包', DOCUMENT: '文档'
-          },
           upload: {
             uploading: '正在上传 {name}…',
             done: '{name} 已上传，保存修订后生效',
@@ -1592,6 +2128,13 @@ export default {
       }
     },
     recommendationMetrics: {
+      workspaceTitle: '推荐与搜索',
+      workspaceDescription: '统一观测个性化推荐召回转化指标、编排新用户冷启动兴趣引导并管理搜索引擎索引',
+      tabs: {
+        metrics: '推荐效果指标',
+        interests: '冷启动兴趣引导',
+        searchEngine: '检索引擎与索引'
+      },
       scopeLabel: '展示范围', scopes: { ALL: '全部实际曝光', HOME: '首页', VIDEO: '视频', MUSIC: '音乐', GALLERY: '图集', LITERATURE: '文学', GAME: '游戏', LEGACY: '旧版统计' },
       title: '推荐效果',
       description: '查看首页及各分区个性化推荐的曝光、点击与点击率统计',
@@ -1623,9 +2166,15 @@ export default {
       }
     },
     contentTags: {
-      title: '标签管理',
-      description: '管理全站作品标签、同义词合并及新用户兴趣引导词条',
-      searchPlaceholder: '搜索标签名',
+      title: '标签与同义词',
+      description: '维护全站作品标签、同义词归并与新用户兴趣引导标签',
+      filters: {
+        all: '全部标签',
+        withAliases: '含同义词',
+        aliased: '已归并',
+        onboarding: '兴趣引导'
+      },
+      searchPlaceholder: '搜索标签或同义词名称…',
       total: '共 {count} 个标签',
       empty: '没有符合条件的标签',
       usage: '{count} 部作品',
@@ -1634,6 +2183,7 @@ export default {
       aliasSeparator: '、',
       noAliases: '无同义词',
       inOnboarding: '引导选项',
+      addAlias: '添加同义词',
       mergeInto: '设为同义词…',
       removeAlias: '取消同义词',
       aliasRemoved: '已解除「{name}」的同义词映射，已合并的历史作品标签保持不变',
@@ -1642,6 +2192,45 @@ export default {
         usage: '作品数',
         status: '同义词',
         actions: '操作'
+      },
+      searchEngine: {
+        title: '全文检索与同义词引擎',
+        meiliActive: 'Meilisearch 分词引擎运行中',
+        postgresFallback: 'PostgreSQL 相关性引擎（自动兜底 / 本地模式）',
+        synonymGroups: '生效同义词组 {count} 组',
+        indexedDocs: '已索引文档 {count} 条',
+        syncNow: '同步同义词与增量索引',
+        fullReindex: '全量重建索引',
+        syncedToast: '同义词词典与检索索引已同步完成'
+      },
+      candidates: {
+        title: '待确认同义词',
+        hint: '合并后旧标签下的作品自动归入主标签，并同步生效至站内搜索。',
+        empty: '当前暂无待确认的相近标签',
+        columns: {
+          pair: '相近标签 → 建议主标签',
+          reason: '识别依据'
+        },
+        count: '{count} 组',
+        confidence: '匹配度 {percent}%',
+        sharedWorks: '共现 {count} 部作品',
+        approve: '采纳合并',
+        swapAndApprove: '反向合并',
+        dismiss: '忽略',
+        dismissedToast: '已标记「{first}」与「{second}」非同义词，后续不再推荐',
+        reasons: {
+          LEXICAL_NORMALIZED: '拼写/标点归一',
+          DOMAIN_LEXICON: '社区译名/简称词表',
+          NAME_SIMILARITY: '名称高度近似',
+          BILINGUAL_CO_OCCURRENCE: '双语作品高频共现'
+        }
+      },
+      addAliasDialog: {
+        title: '为「{name}」添加同义词',
+        hint: '可直接输入社区常用译名、英文名或简称（如“紫悦”、“Twilight Sparkle”）。若该词条尚未作为标签出现过将自动建档绑定；若已有作品使用该标签将自动归并至「{name}」，并同步生效于全站搜索。',
+        placeholder: '输入同义词名称（最多 60 字符）',
+        confirm: '添加并绑定',
+        done: '已将「{alias}」添加为「{canonical}」的同义词（归并 {count} 部存量作品）'
       },
       merge: {
         title: '将「{name}」设为同义词',
@@ -1666,46 +2255,66 @@ export default {
       }
     },
     taxonomy: {
-      title: '内容分类',
-      description: '维护各内容分区的分类维度与子分类目录',
+      title: '作品分类',
+      description: '按视频、音乐、文学、图集、游戏五大主分区一体式维护作品子分类层级目录',
+      mainPartitionBadge: '主分区',
+      addChildTerm: '添加子分类',
+      expandAll: '全部展开',
+      collapseAll: '全部收起',
+      deleteTerm: '删除',
+      deleteTermTitle: '删除分类',
+      deleteTermConfirm: '确定删除分类「{name}」吗？仅无下级且未被任何作品引用的分类支持物理删除。',
+      termDeleted: '已删除分类「{name}」',
       typeFilter: '内容分区',
       allTypes: '全部分区',
+      searchPlaceholder: '按分类名称、英文名或 Key 搜索…',
+      termCountSummary: '共 {count} 个分类',
       catalogHint: '停用分类仅隐藏前台筛选项，不影响历史作品的已有分类关联。',
-      toolbarSummary: '{dimensions} 个维度 · {terms} 个子分类',
-      dimensionTermCount: '{count} 个子分类',
-      dimensionPosition: '排序 {position}',
-      selectTypeFirst: '请先选择一个内容分区',
+      dimensionTermCount: '{count} 个分类',
       loadFailed: '分类目录加载失败',
       saveFailed: '分类目录保存失败',
-      newDimension: '新增分类维度',
-      newDimensionHint: '维度用于表达一个独立的分类角度，例如题材、形式或长度。',
-      editDimension: '编辑分类维度',
-      editDimensionAction: '编辑维度',
       editTerm: '编辑子分类',
       key: 'Key',
       nameZh: '中文名称',
       nameEn: '英文名称',
       descriptionField: '说明',
-      selectionMode: '选择模式',
-      single: '单选',
-      multi: '多选',
+      icon: '分类图标',
       position: '排序',
       active: '启用',
       inactive: '已停用',
       terms: '子分类',
-      addTerm: '新增子分类',
-      noTerms: '当前维度暂无子分类，点击右上角「新增子分类」添加。',
+      addTerm: '新增分类',
+      noTermsInFilter: '没有符合筛选条件的分类',
       parent: '父分类',
       root: '顶级分类',
       childTerm: '子分类',
-      empty: '当前分区暂未配置分类维度',
-      emptyHint: '每个分类维度代表一种筛选角度（如题材、形式、篇幅），可点击右上角「新增分类维度」开始建立目录。',
-      columns: { name: '子分类名称', key: '标识 Key', parent: '上级分类', position: '排序', status: '状态', actions: '操作' },
-      dimensionCreated: '分类维度已创建',
-      dimensionSaved: '分类维度已保存',
-      termCreated: '子分类已创建',
-      termSaved: '子分类已保存',
+      columns: { name: '分类名称', key: '标识 Key', parent: '上级分类', position: '排序', status: '状态', actions: '操作' },
+      termCreated: '分类已创建',
+      termSaved: '分类已保存',
       types: { VIDEO: '视频', MUSIC: '音乐', LITERATURE: '文学', GALLERY: '图集', GAME: '游戏' }
+    },
+    iconPicker: {
+      noneSelected: '未指定（跟随默认）',
+      choose: '选择图标',
+      collapse: '收起',
+      clear: '清除',
+      searchPlaceholder: '输入中英文关键词搜索图标（如：动画、音乐、茶馆）…',
+      empty: '未找到匹配的图标',
+      categories: {
+        all: '全部',
+        media: '影音',
+        creative: '图文',
+        reading: '文学',
+        gamingTech: '游戏与科技',
+        community: '社区交流',
+        badges: '标识与勋章'
+      }
+    },
+    documentCategories: {
+      description: '维护用户文档中心的一级分类目录、地址标识与导航排序',
+      searchPlaceholder: '搜索分类标题或标识…',
+      totalCount: '共 {count} 个分类',
+      docCount: '共 {count} 篇文档'
     },
     growth: {
       title: '成长体系',
@@ -1744,17 +2353,35 @@ export default {
         replaceHint: '保存时将整套覆盖当前签到周期的全部奖励配置。'
       },
       deleteTitle: '删除规则',
-      deleteConfirm: '已保存的规则会立即从系统中删除，此操作无法撤销。'
+      deleteConfirm: '已保存的规则会立即从系统中删除，此操作无法撤销。',
+      createLevel: '新建等级',
+      editLevel: '编辑等级',
+      createTask: '新建任务',
+      editTask: '编辑任务',
+      createSignIn: '新增签到日',
+      editSignIn: '编辑签到日',
+      ruleCount: '共 {count} 条规则',
+      unlimited: '不限'
     },
     system: {
       title: '系统设置',
       subtitle: '集中管理站点信息、功能模块、用户与内容策略等全局配置',
       allSettings: '全部设置',
       reset: '重置',
+      searchPlaceholder: '搜索设置项或字段（如 SMTP、限流、易支付、QQ）…',
+      searchEmpty: '未找到匹配的设置分组或配置字段',
+      entryCount: '共 {count} 项',
+      categories: {
+        site: '站点与功能',
+        userAuth: '用户与认证',
+        contentMedia: '内容与媒体',
+        communityCommerce: '社区与商城',
+        infrastructure: '通知与基础设施'
+      },
       entries: {
         'user-policy': { title: '用户策略', desc: '注册、验证与默认账号规则' },
         'content-policy': { title: '内容策略', desc: '发布审核、评论与弹幕开关' },
-        'download-policy': { title: '下载策略', desc: '下载登录要求与分档限流（标准用户 / 通行证）' },
+        'download-policy': { title: '下载与媒体策略', desc: '下载登录要求与分档限流（附件下载 / 在线媒体预览）' },
         'upload-policy': { title: '上传设置', desc: '全局后缀白名单、黑名单与各类文件大小' },
         'community-policy': { title: '社区策略', desc: '社区发帖、审核与浏览权限' },
         'mall-policy': { title: '商城策略', desc: '商城总开关、上架审核、积分支付与最低提现额' },
@@ -1815,12 +2442,34 @@ export default {
       },
       status: { active: '已生效', presentation: '仅展示', planned: '规划中', restartRequired: '需重启' },
       statusHelp: { active: '保存后运行时生效。', presentation: '此项仅供展示，无法保存。', planned: '该功能尚未实现，当前只读。', restartRequired: '支持保存，但需要重启服务后生效。' },
+      secretConfigured: '已加密保存 · 留空保持不变',
+      secretUnconfigured: '尚未配置',
+      imageField: {
+        pickLibrary: '从媒体库选择',
+        upload: '本地上传',
+        replaceUpload: '重新上传',
+        zoom: '查看大图',
+        clear: '清空',
+        empty: '未设置',
+        unavailable: '预览不可用'
+      },
+      shortcuts: {
+        title: '关联运营与站点内容管理',
+        subtitle: '签到等级规则、会员通行证档位、装扮商品、推荐位与协议文档均可在对应专页零代码维护',
+        items: {
+          growth: { title: '等级与签到规则', desc: '调整经验门槛与每日签到奖励' },
+          passPlans: { title: '内容通行证套餐', desc: '管理会员与分级通行证时长与定价' },
+          decorations: { title: '装扮商城目录', desc: '管理头像框与头衔徽章上下架' },
+          curation: { title: '频道精选推荐', desc: '编排首页与各分区焦点横幅' },
+          documents: { title: '站点协议与文档', desc: '编辑关于我们、用户协议与帮助页' }
+        }
+      },
       sections: {
         site_basic: { title: '站点基础', desc: '站点名称、Logo、备案与版权等基础信息' },
         feature_modules: { title: '功能模块', desc: '开关各内容模块，关闭后将从前台导航隐藏' },
         user_policy: { title: '用户与注册', desc: '注册开关、验证方式与默认账号策略' },
         content_policy: { title: '内容与审核', desc: '发布审核、评论与弹幕开关' },
-        download_policy: { title: '下载策略', desc: '下载登录要求、标准用户与通行证用户的限流阈值' },
+        download_policy: { title: '下载与媒体策略', desc: '下载登录要求、附件下载与在线媒体预览的分档限流阈值' },
         community_policy: { title: '社区论坛', desc: '发帖、审核与浏览权限' },
         mall_policy: { title: '社区商城', desc: '商城总开关、上架审核、积分支付与最低提现额' },
         mall_payment: { title: '商城支付', desc: '易支付（现金）通道配置' },
@@ -1833,8 +2482,12 @@ export default {
         site_basic: {
           siteName: '站点名称',
           siteUrl: '站点地址',
-          logoUrl: 'Logo 链接',
-          faviconUrl: 'Favicon 链接',
+          logoUrl: '站点 Logo 图片',
+          faviconUrl: '浏览器图标（Favicon）',
+          homeHeroUrl: '首页默认横幅背景',
+          authBannerUrl: '登录弹窗品牌插画',
+          ogImageUrl: '社交分享默认封面（OG Image）',
+          mascotName: '看板娘助手名称',
           slogan: '站点标语',
           description: '站点描述',
           keywords: 'SEO 关键词',
@@ -1851,13 +2504,20 @@ export default {
           games: '游戏',
           community: '社区论坛',
           market: '社区商城',
-          search: '搜索'
+          search: '搜索',
+          mascot: '看板娘助手',
+          checkin: '每日签到',
+          contentPass: '内容通行证',
+          decorations: '个性装扮',
+          userTheme: '自定义主题',
+          messages: '站内私信'
         },
         user_policy: {
           allowRegistration: '开放注册',
           requireEmailVerification: '注册需邮箱验证',
           allowGuestBrowse: '允许游客浏览',
           allowChangeUsername: '允许修改用户名',
+          enableProfileRace: '显示资料种族/设定字段',
           defaultRole: '默认角色',
           usernameMinLength: '用户名最小长度',
           passwordMinLength: '密码最小长度',
@@ -1872,11 +2532,16 @@ export default {
         },
         download_policy: {
           requireLogin: '下载需登录',
-          userPerMinute: '标准用户·每分钟',
-          userPerHour: '标准用户·每小时',
-          passPerMinute: '通行证用户·每分钟',
-          passPerHour: '通行证用户·每小时',
-          ipPerHour: '单 IP·每小时',
+          userPerMinute: '附件下载·标准用户每分钟',
+          userPerHour: '附件下载·标准用户每小时',
+          passPerMinute: '附件下载·通行证用户每分钟',
+          passPerHour: '附件下载·通行证用户每小时',
+          ipPerHour: '附件下载·单 IP 每小时',
+          previewUserPerMinute: '在线预览·标准用户每分钟',
+          previewUserPerHour: '在线预览·标准用户每小时',
+          previewPassPerMinute: '在线预览·通行证用户每分钟',
+          previewPassPerHour: '在线预览·通行证用户每小时',
+          previewIpPerHour: '在线预览·单 IP 每小时',
           linkHosts: '游戏网盘链接允许的域名'
         },
         community_policy: {
@@ -1941,17 +2606,40 @@ export default {
         }
       },
       help: {
-        site_basic: { keywords: '多个关键词用英文逗号分隔' },
+        site_basic: {
+          siteName: '用于网页标题后缀、页脚版权及无 Logo 图片时的全站统一文字标识',
+          siteUrl: '完整站点根地址（如 https://example.com），用于生成 Sitemap、规范链接、CORS/WebSocket 安全源及默认 OAuth 回调',
+          slogan: '展示在首页横幅副标题与无插画登录面板的品牌标语',
+          mascotName: '自定义全站看板娘助手称呼（留空默认「溯光」）',
+          logoUrl: '可直接上传或填写图片地址；留空时全站四套工作台统一展示纯文字站点名称',
+          faviconUrl: '浏览器标签页小图标（建议正方形 PNG/ICO/SVG，留空使用内置 /favicon.ico）',
+          homeHeroUrl: '首页顶部氛围横幅默认背景图（建议宽幅 1920×480，用户未自设个人主题横幅时展示）',
+          authBannerUrl: '桌面端登录/注册弹窗左侧竖幅插画（留空时自动渲染站点主题色几何品牌画布）',
+          ogImageUrl: '链接分享至社交平台或聊天窗口时的默认预览大图（建议 1200×630）',
+          description: '用于搜索引擎摘要与社交卡片默认简介（建议 70–120 字）',
+          keywords: '多个关键词用英文逗号分隔',
+          contactEmail: '展示在页脚与维护通知页的站务联系邮箱',
+          copyright: '自定义页脚版权声明文本（留空自动生成 © 站点名称）',
+          policeBeian: '填写网安备案号后页脚将自动生成全国互联网安全管理服务平台查询链接'
+        },
+        feature_modules: {
+          market: '与「社区商城 → 启用商城」双向实时同步；关闭后前台导航、个人中心商户及售后入口一并收起'
+        },
         content_policy: {
           sensitiveWords: '命中词条时拒绝提交，覆盖稿件、评论、论坛、弹幕、商品评价与账号名称；支持换行、逗号或分号分隔'
         },
         download_policy: {
           requireLogin: '关闭后未登录访客亦可下载资源（不建议关闭）',
-          ipPerHour: '单 IP 每小时跨账号总下载次数上限，用于防范批量抓取',
+          ipPerHour: '单 IP 每小时跨账号总下载次数上限（1 至 1000000），用于防范批量抓取',
+          previewIpPerHour: '视频、音频与字幕等在线媒体读取票据的单 IP 每小时上限（在线预览各限流项填 0 表示不限制）',
           linkHosts: '每行一个域名，自动放行其子域名；清空则恢复内置常用网盘列表。仅在作者保存游戏时校验，已发布链接不受影响。'
         },
-        community_policy: { dailyPostLimit: '0 表示不限制' },
+        community_policy: {
+          dailyPostLimit: '0 表示不限制',
+          minLevelToPost: '0 表示不限等级，大于 0 时用户须达到指定等级方可发布新帖'
+        },
         mall_policy: {
+          mallEnabled: '与「功能模块 → 社区商城」双向实时同步',
           requireProductReview: '开启时商户提交的商品先进入待审队列，关闭则直接上架；管理员始终可修改、驳回、强制下架或删除商品。',
           minWithdrawAmount: '商户单笔提现最低金额（最多两位小数，上限 100000 元）。'
         },
@@ -1966,18 +2654,24 @@ export default {
           mediaUploadProvider: '切换后仅影响新建上传会话；已有会话继续使用创建时绑定的存储服务。凭据通过服务端环境变量配置。',
           mediaDeliveryMode: 'S3 预签名与 Worker 网关均为短期授权；Worker 模式需先部署品牌域名网关。',
           s3Endpoint: 'Cloudflare R2、MinIO、OSS/COS S3 兼容接口均可使用。',
-          workerGatewayBaseUrl: '例如 https://bucket.eqmemory.cn，不包含对象路径。'
+          workerGatewayBaseUrl: '例如 https://cdn.example.com，不包含对象路径。'
         },
         announcement: { maintenanceMode: '开启后仅管理员可正常访问，未登录访客与普通成员将看到维护公告页' },
+        oauth_config: {
+          qqRedirectUri: '留空将自动按「站点地址」推导标准回调地址'
+        },
         user_policy: {
-          requireEmailVerification: '开启后新用户注册须完成邮箱验证码校验。启用前请先在「邮件」设置中开启 SMTP 发信并通过连接测试，否则将无法完成注册。'
+          requireEmailVerification: '开启后新用户注册须完成邮箱验证码校验。启用前请先在「邮件」设置中开启 SMTP 发信并通过连接测试，否则将无法完成注册。',
+          allowGuestBrowse: '关闭后未登录访客访问内容详情或列表将自动引导登录（变为私密会员制社区）',
+          enableProfileRace: '关闭后在个人资料编辑页隐藏「种族/设定身份」扩展字段',
+          defaultAvatarUrl: '新注册且尚未上传头像的用户默认展示的头像图片（留空展示默认用户图标）'
         },
         mail_config: {
           mailEnabled: '关闭时系统不发送任何邮件，找回密码与更换邮箱功能将提示暂不可用。',
           smtpPort: '常见组合：SSL 用 465，STARTTLS 用 587。',
           smtpAuth: '发信前使用下方账号密码进行 SMTP 登录认证；公网邮箱服务通常必须开启，仅受信内网中继可关闭。',
           smtpPassword: '部分邮箱服务商（如 QQ 邮箱、网易邮箱）需填写客户端授权码而非登录密码。',
-          subjectPrefix: '自动添加在邮件标题前，如 [EquestriaMemory]。',
+          subjectPrefix: '自动添加在邮件标题前，如 [EUFrame]。',
           footerText: '自动附加在邮件正文末尾，如「本邮件由系统自动发出，请勿直接回复」。'
         }
       },

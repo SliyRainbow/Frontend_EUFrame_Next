@@ -24,6 +24,7 @@ const { t } = useI18n()
 const root = ref<HTMLElement | null>(null)
 const active = ref(false)
 const mediaFailed = ref(false)
+const frameReady = ref(false)
 const mounted = ref(false)
 const access = useMediaAssetAccess()
 let observer: IntersectionObserver | null = null
@@ -32,7 +33,7 @@ const previewType = computed<'image' | 'video' | 'audio' | null>(() => {
   if (!props.asset.previewable) return null
   if (props.asset.kind === 'IMAGE' && props.asset.mimeType.startsWith('image/')) return 'image'
   if (props.asset.kind === 'VIDEO' && props.asset.mimeType.startsWith('video/')) return 'video'
-  if (props.asset.kind === 'AUDIO' && props.asset.mimeType.startsWith('audio/')) return 'audio'
+  if (props.interactive && props.asset.kind === 'AUDIO' && props.asset.mimeType.startsWith('audio/')) return 'audio'
   return null
 })
 
@@ -42,6 +43,8 @@ const kindIcon = computed(() => ({
   IMAGE: 'i-lucide-image',
   VIDEO: 'i-lucide-film',
   AUDIO: 'i-lucide-music-2',
+  SUBTITLE: 'i-lucide-captions',
+  LYRICS: 'i-lucide-scroll-text',
   ARCHIVE: 'i-lucide-file-archive'
 } as Partial<Record<MediaAssetSummary['kind'], string>>)[props.asset.kind] ?? 'i-lucide-file-text')
 const kindLabel = computed(() => t(`creator.mediaAsset.kind.${props.asset.kind}`))
@@ -68,6 +71,7 @@ function previewError(): void {
 watch(() => props.asset.id, () => {
   access.clear()
   mediaFailed.value = false
+  frameReady.value = false
   requestPreview()
 })
 watch([active, previewType], requestPreview)
@@ -92,10 +96,10 @@ onBeforeUnmount(() => observer?.disconnect())
 </script>
 
 <template>
-  <div v-if="fileOnly" ref="root" data-testid="media-asset-preview" class="flex min-w-0 items-center gap-3 px-3 py-3">
-    <span class="grid size-10 shrink-0 place-items-center overflow-hidden rounded-md bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)]">
+  <div v-if="fileOnly" ref="root" data-testid="media-asset-preview" class="flex min-w-0 items-center gap-3 px-3.5 py-2.5">
+    <span class="grid size-9 shrink-0 place-items-center overflow-hidden rounded-xl bg-[var(--md-sys-color-secondary-container)]/70 text-[var(--md-sys-color-on-secondary-container)]">
       <img v-if="previewType === 'image' && access.url.value && !mediaFailed" :src="access.url.value" alt="" class="size-full object-cover" loading="lazy" decoding="async" referrerpolicy="no-referrer" @error="previewError">
-      <UIcon v-else :name="kindIcon" class="size-5" />
+      <UIcon v-else :name="kindIcon" class="size-4.5" />
     </span>
     <div class="min-w-0">
       <p class="truncate text-sm font-semibold text-[var(--md-sys-color-on-surface)]" :title="asset.originalFilename">
@@ -122,14 +126,18 @@ onBeforeUnmount(() => observer?.disconnect())
         referrerpolicy="no-referrer"
         @error="previewError"
       >
-      <video
-        v-else-if="previewType === 'video' && access.url.value && !mediaFailed"
-        :src="access.url.value"
-        class="absolute inset-0 block size-full min-h-0 min-w-0 object-contain"
-        :controls="interactive"
-        preload="metadata"
-        @error="previewError"
-      />
+      <template v-else-if="previewType === 'video' && access.url.value && !mediaFailed">
+        <video
+          :src="access.url.value"
+          class="absolute inset-0 block size-full min-h-0 min-w-0"
+          :class="interactive ? 'object-contain' : 'object-cover'"
+          :controls="interactive"
+          preload="metadata"
+          @loadeddata="frameReady = true"
+          @error="previewError"
+        />
+        <UIcon v-if="!interactive && !frameReady" :name="kindIcon" class="relative size-7 text-[var(--md-sys-color-on-surface-variant)]" />
+      </template>
       <audio
         v-else-if="previewType === 'audio' && access.url.value && !mediaFailed"
         :src="access.url.value"

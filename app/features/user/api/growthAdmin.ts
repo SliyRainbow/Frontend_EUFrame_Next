@@ -69,10 +69,11 @@ export async function saveAdminLevel(
 }
 
 export async function deleteAdminLevel(
-  id: number,
+  id: ApiId,
   options: ApiRequestOptions = {}
 ): Promise<void> {
-  await requestNoContent(`/api/v1/admin/growth/levels/${id}`, { ...options, method: 'DELETE' }, 'api.admin.deleteAdminLevel')
+  const safeId = encodeURIComponent(normalizeId(id, 'level rule id'))
+  await requestNoContent(`/api/v1/admin/growth/levels/${safeId}`, { ...options, method: 'DELETE' }, 'api.admin.deleteAdminLevel')
 }
 
 // ============ 任务规则 ============
@@ -96,10 +97,11 @@ export async function saveAdminTask(
 }
 
 export async function deleteAdminTask(
-  id: number,
+  id: ApiId,
   options: ApiRequestOptions = {}
 ): Promise<void> {
-  await requestNoContent(`/api/v1/admin/growth/tasks/${id}`, { ...options, method: 'DELETE' }, 'api.admin.deleteAdminTask')
+  const safeId = encodeURIComponent(normalizeId(id, 'task rule id'))
+  await requestNoContent(`/api/v1/admin/growth/tasks/${safeId}`, { ...options, method: 'DELETE' }, 'api.admin.deleteAdminTask')
 }
 
 // ============ 签到配置 ============

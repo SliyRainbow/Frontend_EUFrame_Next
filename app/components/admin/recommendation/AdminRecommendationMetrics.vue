@@ -7,7 +7,7 @@
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
-import PageHeader from '../../content/common/PageHeader.vue'
+import PageHeader from '../../ui/PageHeader.vue'
 import AdminListToolbar, { type AdminToolbarTab } from '../AdminListToolbar.vue'
 import DataTable, { type AdminTableColumn } from '../DataTable.vue'
 import StatCard from '../StatCard.vue'
@@ -23,6 +23,12 @@ import {
   type ReasonMetrics,
   type RecommendationReasonChannel
 } from '../../../features/recommendation/model/recommendation'
+
+withDefaults(defineProps<{
+  showHeader?: boolean
+}>(), {
+  showHeader: true
+})
 
 const RANGES = [7, 14, 30, 90] as const
 const REASON_ORDER = new Map(RECOMMENDATION_REASON_CHANNELS.map((reason, index) => [reason, index]))
@@ -118,6 +124,7 @@ watch(scope, () => { metrics.value = null; void load() })
 <template>
   <div data-testid="admin-recommendation-metrics-page" class="space-y-4">
     <PageHeader
+      v-if="showHeader"
       icon="i-lucide-chart-column"
       :title="t('admin.recommendationMetrics.title')"
       :description="t('admin.recommendationMetrics.description')"
@@ -127,13 +134,19 @@ watch(scope, () => { metrics.value = null; void load() })
       :tabs="tabs"
       :active-key="String(days)"
       :tabs-label="t('admin.recommendationMetrics.rangeLabel')"
-      :count-label="period"
       :pending="pending"
+      :searchable="false"
       test-id="admin-recommendation-metrics-toolbar"
       @update:active-key="pickRange"
-      @refresh="load"
     >
       <template #extra>
+        <span
+          v-if="period"
+          data-testid="admin-recommendation-period"
+          class="text-xs font-medium tabular-nums text-[var(--md-sys-color-on-surface-variant)]"
+        >
+          {{ period }}
+        </span>
         <md-outlined-select
           data-testid="admin-recommendation-scope"
           class="scope-select"

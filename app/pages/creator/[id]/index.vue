@@ -3,6 +3,7 @@ import LoadErrorState from '../../../components/ui/LoadErrorState.vue'
 import { computed } from 'vue'
 import { definePageMeta, useAsyncData, useI18n, useRequestFetch, useRoute, useRouter, useRuntimeConfig } from '#imports'
 import ContentEditorShell from '../../../components/content/editor/ContentEditorShell.vue'
+import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useSeo } from '../../../composables/ui/useSeo'
 import { fetchEditableContentArticle } from '../../../features/content/api/authoring'
 import { routeParamId } from '../../../utils/id'
@@ -11,13 +12,14 @@ import type { Fetcher } from '../../../services/http'
 definePageMeta({ layout: 'default', layoutProps: { mode: 'creator' }, middleware: 'auth' })
 
 const { t } = useI18n()
+const { sessionKey } = useAuthSession()
 const route = useRoute()
 const router = useRouter()
 const config = useRuntimeConfig()
 const requestFetch = import.meta.server ? useRequestFetch() as Fetcher : undefined
 const articleId = computed(() => routeParamId(route.params.id))
 const { data: draft, pending, error, refresh } = await useAsyncData(
-  () => `creator-edit:${articleId.value}`,
+  () => `creator-edit:${sessionKey.value}:${articleId.value}`,
   () => fetchEditableContentArticle(articleId.value, { apiBase: config.public.apiBase, fetcher: requestFetch })
 )
 

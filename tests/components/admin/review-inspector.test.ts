@@ -7,7 +7,12 @@ import ReviewInspector from '../../../app/components/admin/review/ReviewInspecto
 import type { ArticleTypedContent, ContentArticleDetail, MediaSource, VideoEpisode } from '../../../app/features/content/model/article'
 import type { ContentReviewDetail } from '../../../app/features/content/model/review'
 
-const global = { stubs: { UIcon: { props: ['name'], template: '<span :data-icon="name" />' } } }
+const global = {
+  stubs: {
+    UIcon: { props: ['name'], template: '<span :data-icon="name" />' },
+    NuxtLink: { props: ['to'], template: '<a :href="typeof to === \'string\' ? to : \'\'"><slot /></a>' }
+  }
+}
 
 function media(id: string, url: string): MediaSource {
   return { id, url, mimeType: 'image/jpeg', byteSize: 1, durationMs: 60_000, width: null, height: null }
@@ -22,7 +27,6 @@ function article(content: ArticleTypedContent, overrides: Partial<ContentArticle
     id: '5', authorId: '9', type: content.kind, status: 'IN_REVIEW', visibility: 'PUBLIC', title: '送审作品', summary: '',
     bodyHtml: '', rating: 'GENERAL', publishedAt: null, updatedAt: '2026-09-27T00:00:00Z', version: 1, tags: ['小马'],
     taxonomy: [{
-      dimensionKey: 'category', dimensionNameZh: '分类', dimensionNameEn: 'Category',
       termId: '3', termKey: 'animation', termNameZh: '动画', termNameEn: 'Animation'
     }],
     cover: media('cover', '/cover.jpg'), author: null, stats: { views: 0, likes: 0, comments: 0, favorites: 0 },
@@ -39,19 +43,59 @@ function detail(current: ContentArticleDetail): ContentReviewDetail {
   }
 }
 
-function mountInspector(shown: ContentArticleDetail, episodeIndex = 0) {
-  return mount(ReviewInspector, { props: { detail: detail(shown), article: shown, note: '', episode: episodeIndex }, global })
+function mountInspector(shown: ContentArticleDetail) {
+  return mount(ReviewInspector, { props: { detail: detail(shown), article: shown, note: '' }, global })
 }
 
 describe('ReviewInspector', () => {
-  it('shows what readers get to see about the work, with the cover when the left column is a player', () => {
-    const info = mountInspector(article({ kind: 'VIDEO', episodes: [episode(1)] })).get('[data-testid="review-work-info"]')
+  it('shows the shared history icon only for an empty review timeline', async () => {
+    const shown = article({ kind: 'VIDEO', episodes: [episode(1)] })
+    const wrapper = mountInspector(shown)
+    const tab = wrapper.get('[data-testid="review-inspector-tab-history"]')
+    await tab.trigger('click')
+    expect(tab.text()).toBe('记录')
+    const empty = wrapper.get('[data-testid="review-history-empty"]')
+    expect(empty.text()).toBe('暂无审核记录')
+    expect(empty.find('[data-icon="i-lucide-history"]').exists()).toBe(true)
 
-    expect(info.get('[data-testid="review-cover-thumb"] a').attributes('href')).toBe('/cover.jpg')
+    await wrapper.setProps({ detail: {
+      ...detail(shown),
+      history: [{
+        id: '91', reviewerId: '3', reviewerName: '林夏', action: 'REVISE', revision: false,
+        fromStatus: 'IN_REVIEW', toStatus: 'IN_REVIEW', createdAt: '2026-09-27T00:00:00Z',
+        reasonCode: null, reason: null, internalNote: '调整了标题'
+      }]
+    } })
+    expect(wrapper.find('[data-testid="review-history-empty"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="review-event-91"]').text()).toContain('调整了标题')
+    expect(tab.text()).toContain('1')
+  })
+
+  it('shows what readers get to see about the work, with the cover integrated at the top of the inspector card', () => {
+    const wrapper = mountInspector(article({ kind: 'VIDEO', episodes: [episode(1)] }))
+    const info = wrapper.get('[data-testid="review-work-info"]')
+
+    expect(wrapper.get('[data-testid="review-cover-thumb"] img').attributes('src')).toBe('/cover.jpg')
+    expect(wrapper.find('[data-testid="review-cover-thumb"] a').exists()).toBe(false)
     expect(info.get('[data-testid="review-article-title"]').text()).toBe('送审作品')
     expect(info.text()).toContain('未填写作品简介')
-    expect(info.text()).toContain('动画')
-    expect(info.text()).toContain('#小马')
+    const basics = info.get('[data-testid="review-basics"]')
+    expect(basics.get('[data-testid="review-inspector-taxonomy"]').text()).toContain('动画')
+    expect(basics.get('[data-testid="review-inspector-tags"]').text()).toContain('#小马')
+    expect(basics.text()).toContain('公开')
+    expect(basics.text()).toContain('全年龄')
+  })
+
+  it('avoids duplicate summary hints without hiding the summary of another version', async () => {
+    const shown = article({ kind: 'VIDEO', episodes: [episode(1)] }, { summary: '  ' })
+    const wrapper = mountInspector(shown)
+    await wrapper.setProps({ detail: { ...detail(shown), riskFlags: ['EMPTY_SUMMARY', 'MEDIA_NOT_READY'] } })
+
+    expect(wrapper.get('[data-testid="review-check-EMPTY_SUMMARY"]').text()).toContain('缺少简介')
+    expect(wrapper.get('[data-testid="review-check-MEDIA_NOT_READY"]').text()).toContain('有文件不可用')
+    expect(wrapper.get('[data-testid="review-work-info"]').text()).not.toContain('未填写作品简介')
+    await wrapper.setProps({ article: { ...shown, summary: '原稿简介' } })
+    expect(wrapper.get('[data-testid="review-work-info"]').text()).toContain('原稿简介')
   })
 
   it('shows the cover thumbnail and type-specific specifications for every content type in the work card', () => {
@@ -74,7 +118,7 @@ describe('ReviewInspector', () => {
       }]
     }))
 
-    expect(gameWrapper.get('[data-testid="review-cover-thumb"] a').attributes('href')).toBe('/cover.jpg')
+    expect(gameWrapper.get('[data-testid="review-cover-thumb"] img').attributes('src')).toBe('/cover.jpg')
     const gameSpecs = gameWrapper.get('[data-testid="review-type-specs"]').text()
     expect(gameSpecs).toContain('Windows')
     expect(gameSpecs).toContain('溯光工作室')
@@ -89,22 +133,18 @@ describe('ReviewInspector', () => {
       readingMinutes: 8,
       chapters: [{ id: '101', title: '第一章', position: 0, wordCount: 3600, publishedAt: null }]
     }))
-    expect(novelWrapper.get('[data-testid="review-cover-thumb"]').classes()).toContain('work-cover--book')
+    expect(novelWrapper.get('[data-testid="review-cover-thumb"]').classes()).toContain('inspector-cover-hero')
     expect(novelWrapper.get('[data-testid="review-type-specs"]').text()).toContain('1 章')
     expect(novelWrapper.get('[data-testid="review-type-specs"]').text()).toContain('8')
 
     expect(mountInspector(article({ kind: 'GALLERY', layoutStyle: 'MASONRY', images: [] })).find('[data-testid="review-cover-thumb"]').exists()).toBe(true)
   })
 
-  it('switches episodes with the site episode list and hides it for a single episode', async () => {
+  it('keeps the overview pane focused on pure metadata and reports episode count without embedding the playback selector', () => {
     const wrapper = mountInspector(article({ kind: 'VIDEO', episodes: [episode(1), episode(2)] }))
 
-    const items = wrapper.get('[data-testid="review-episodes"]').findAll('[data-testid="video-episode-item"]')
-    expect(items.map(item => item.text())).toEqual([expect.stringContaining('第 1 集'), expect.stringContaining('第 2 集')])
-    await items[1]!.trigger('click')
-    expect(wrapper.emitted('update:episode')).toEqual([[1]])
-
-    expect(mountInspector(article({ kind: 'VIDEO', episodes: [episode(1)] })).find('[data-testid="review-episodes"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="review-episodes"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="review-type-specs"]').text()).toContain('2')
   })
 
   it('shows the avatar readers see next to the author and falls back to the initial', async () => {
@@ -155,5 +195,29 @@ describe('ReviewInspector', () => {
     expect(wrapper.findAll('.compact-media-list li')).toHaveLength(6)
     await wrapper.get('.media-collapse-toggle').trigger('click')
     expect(wrapper.findAll('.compact-media-list li')).toHaveLength(8)
+  })
+
+  it('renders type-specific missing media notice and shared icon empty state on media tab', () => {
+    const shown = article({ kind: 'VIDEO', episodes: [] })
+    const wrapper = mount(ReviewInspector, {
+      props: {
+        detail: {
+          ...detail(shown),
+          media: [],
+          riskFlags: ['MISSING_REQUIRED_MEDIA']
+        },
+        article: shown,
+        note: ''
+      },
+      global
+    })
+
+    const alertText = wrapper.get('[data-testid="review-check-MISSING_REQUIRED_MEDIA"]').text()
+    expect(alertText).toContain('当前视频作品未上传分集片源')
+    expect(alertText).not.toContain('音乐无曲目')
+
+    const mediaEmpty = wrapper.get('[data-testid="review-media-empty"]')
+    expect(mediaEmpty.find('[data-icon="i-lucide-folder-open"]').exists()).toBe(true)
+    expect(mediaEmpty.text()).toBe('暂无引用素材')
   })
 })

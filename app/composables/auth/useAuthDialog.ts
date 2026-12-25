@@ -1,4 +1,4 @@
-import { navigateTo, useNuxtApp, useRoute, useRouter, useState } from '#imports'
+import { navigateTo, useNuxtApp, useRouter, useState } from '#imports'
 import { safeInternalRoute } from '../../utils/safeUrl'
 
 /** 全站统一认证弹窗支持的表单模式。 */
@@ -57,19 +57,24 @@ export function buildAuthLandingRoute(
 }
 
 export function useAuthDialog() {
-  const route = useRoute()
+  // 禁止在此处调用 useRoute()：本组合式函数会被全局与命名路由中间件调用，
+  // 在中间件执行期调用 useRoute() 会触发 Nuxt 4 [NUXT_E2005] 告警；中间件路径均显式传入 to/from，
+  // 组件交互期统一通过 router.currentRoute.value 按需读取当前已提交路由。
   const router = useRouter()
   const authDialog = useState<AuthDialogState>('auth-dialog', initialState)
   /** 记录访客主动关闭认证弹窗时所在的完整路径，防止同一路由上的策略监听立即重复弹窗。 */
   const dismissedPath = useState<string>('auth-dialog-dismissed', () => '')
 
   function resolveCurrentDestination(): string {
-    if (route.path.startsWith('/auth/')) return '/'
-    if (parseAuthModeQuery(route.query.auth)) {
-      const rawRedirect = Array.isArray(route.query.redirect) ? route.query.redirect[0] : route.query.redirect
+    const currentRoute = router.currentRoute.value
+    if (currentRoute.path.startsWith('/auth/')) return '/'
+    if (parseAuthModeQuery(currentRoute.query.auth)) {
+      const rawRedirect = Array.isArray(currentRoute.query.redirect)
+        ? currentRoute.query.redirect[0]
+        : currentRoute.query.redirect
       return sanitizeDestination(typeof rawRedirect === 'string' ? rawRedirect : undefined, '/')
     }
-    return sanitizeDestination(route.fullPath, '/')
+    return sanitizeDestination(currentRoute.fullPath, '/')
   }
 
   function openAuthDialog(mode: AuthMode = 'login', options?: { redirect?: string }) {
@@ -92,10 +97,11 @@ export function useAuthDialog() {
    * 若当前地址栏携带一次性 `auth` 唤起参数则一并原地擦除，保持公开页地址整洁。
    */
   function dismissAuthDialog() {
+    const currentRoute = router.currentRoute.value
     closeAuthDialog()
-    if (!import.meta.server && parseAuthModeQuery(route.query.auth)) {
+    if (!import.meta.server && parseAuthModeQuery(currentRoute.query.auth)) {
       const nextQuery: Record<string, string | string[]> = {}
-      for (const [key, value] of Object.entries(route.query)) {
+      for (const [key, value] of Object.entries(currentRoute.query)) {
         if (key === 'auth' || key === 'redirect' || value == null) continue
         nextQuery[key] = Array.isArray(value)
           ? value.filter((item): item is string => typeof item === 'string')
@@ -106,11 +112,11 @@ export function useAuthDialog() {
         for (const entry of Array.isArray(value) ? value : [value]) search.append(key, entry)
       }
       const queryText = search.toString()
-      dismissedPath.value = queryText ? `${route.path}?${queryText}` : route.path
-      void router.replace({ path: route.path, query: nextQuery })
+      dismissedPath.value = queryText ? `${currentRoute.path}?${queryText}` : currentRoute.path
+      void router.replace({ path: currentRoute.path, query: nextQuery })
       return
     }
-    dismissedPath.value = route.fullPath
+    dismissedPath.value = currentRoute.fullPath
   }
 
   /** 将路由查询参数中的一次性认证意图同步至认证弹窗状态。 */

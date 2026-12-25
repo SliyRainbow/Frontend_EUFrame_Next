@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils'
-import UMdSelect from '../../app/components/UMdSelect.vue'
+import UMdSelect from '../../app/components/ui/UMdSelect.vue'
 
 const UIcon = { template: '<span aria-hidden="true" />' }
 const options = [

@@ -15,8 +15,7 @@ export const CONTENT_SECTION_BY_TYPE: Record<ContentType, { navKey: string; path
 }
 
 /**
- * 分类目录的共享取数：一次拉全部维度（activeOnly），按固定 key 缓存/去重。
- * 侧栏子菜单与子分类页头共用同一份数据槽（同 key 命中同缓存），不重复请求、SSR 安全。
+ * 分类目录共享取数：一次拉取全部主分区的启用子分类，按固定 key 缓存去重，SSR 安全。
  */
 export function useContentTaxonomyCatalog() {
   const config = useRuntimeConfig()
@@ -24,8 +23,8 @@ export function useContentTaxonomyCatalog() {
   const { data } = useAsyncData(
     'content-taxonomy',
     () => fetchContentTaxonomy({ activeOnly: true, apiBase }),
-    { default: () => ({ dimensions: [] }) }
+    { default: () => ({ terms: [] }) }
   )
-  const catalog = computed<ContentTaxonomyCatalog>(() => data.value ?? { dimensions: [] })
+  const catalog = computed<ContentTaxonomyCatalog>(() => data.value ?? { terms: [] })
   return { catalog }
 }

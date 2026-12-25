@@ -1,6 +1,5 @@
 /**
- * 后台的通行证套餐编辑框：选分级（成人分级写明只卖给成年人），共用的名称、标价、时长字段；
- * 点过保存才亮出错误；新建与编辑各走各的接口，草稿带分级。
+ * 后台的通行证套餐编辑框：选分级（全年龄会员 TEEN / 成人 ADULT），支持自定义名称与时长。
  */
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
@@ -33,20 +32,21 @@ describe('AdminContentPassPlanDialog', () => {
     api.updatePassPlan.mockReset()
   })
 
-  it('creates a plan with the chosen rating once the form is valid', async () => {
-    api.createPassPlan.mockResolvedValue({ ...YEAR, id: '10', rating: 'TEEN' })
+  it('creates an all-ages or adult plan with custom duration once the form is valid', async () => {
+    api.createPassPlan.mockResolvedValue({ ...YEAR, id: '10', rating: 'TEEN', durationDays: 90 })
     const wrapper = mount(AdminContentPassPlanDialog, { props: { open: true, editing: null }, global })
 
-    expect(wrapper.find('[data-testid="admin-content-pass-plan-rating-teen"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="admin-content-pass-plan-rating-teen"]').exists()).toBe(true)
     await wrapper.get('[data-testid="admin-content-pass-plan-save"]').trigger('click')
     expect(api.createPassPlan).not.toHaveBeenCalled()
-    await wrapper.get('[data-testid="admin-content-pass-plan-duration-15"]').trigger('click')
+    await wrapper.get('[data-testid="admin-content-pass-plan-rating-teen"]').trigger('click')
+    await type(wrapper, 'admin-content-pass-plan-duration', '90')
     await type(wrapper, 'admin-content-pass-plan-price-points', '300')
     await wrapper.get('[data-testid="admin-content-pass-plan-save"]').trigger('click')
     await flushPromises()
 
     expect(api.createPassPlan).toHaveBeenCalledWith({
-      name: '临时高级通行证', description: null, rating: 'ADULT', pricePoints: 300, priceAmount: null, durationDays: 15,
+      name: '全年龄会员通行证', description: null, rating: 'TEEN', pricePoints: 300, priceAmount: null, durationDays: 90,
       listed: false, sortOrder: 0
     }, expect.anything())
     expect(wrapper.emitted('saved')).toHaveLength(1)

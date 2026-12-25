@@ -9,7 +9,7 @@ import LoadErrorState from '../ui/LoadErrorState.vue'
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
-import AdminStatusBadge, { type AdminStatusTone } from '../admin/AdminStatusBadge.vue'
+import StatusBadge, { type StatusTone } from '../ui/StatusBadge.vue'
 import DateTimeField from '../ui/DateTimeField.vue'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../composables/ui/useRequestScope'
@@ -61,7 +61,7 @@ const preview = computed(() => (problem.value ? null : spendDiscountTiersLabel(d
 const status = computed(() => (current.value
   ? promotionStatus(current.value.startsAt, current.value.endsAt, new Date())
   : null))
-const statusTone = computed<AdminStatusTone>(() => {
+const statusTone = computed<StatusTone>(() => {
   if (status.value === 'running') return 'success'
   if (status.value === 'upcoming') return 'info'
   return 'neutral'
@@ -161,7 +161,7 @@ onMounted(() => { mounted = true; void load() })
           {{ t('merchant.promotions.spendDiscount.hint') }}
         </p>
       </div>
-      <AdminStatusBadge
+      <StatusBadge
         v-if="status"
         data-testid="merchant-spend-discount-status"
         :tone="statusTone"

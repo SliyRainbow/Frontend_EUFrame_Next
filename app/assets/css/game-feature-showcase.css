@@ -68,7 +68,6 @@
   .game-showcase__story > * { order: initial; }
   .game-showcase__media { position: absolute; inset: 0; aspect-ratio: auto; height: 100%; border: 0; border-radius: 0; }
   .game-showcase__image { object-fit: cover; }
-  .game-showcase__case-mark,
   .game-showcase__identity { display: none; }
   .game-showcase__footer { display: flex; width: 100%; min-width: 0; flex-wrap: wrap; align-items: center; gap: 1rem; }
   .game-showcase__artwork,

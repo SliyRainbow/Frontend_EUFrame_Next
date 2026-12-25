@@ -35,16 +35,10 @@ vi.mock('../../app/features/content/api/taxonomy', () => ({ fetchContentTaxonomy
 
 function catalog(): ContentTaxonomyCatalog {
   return {
-    dimensions: [
-      {
-        id: '1', articleType: 'VIDEO', key: 'genre', nameZh: '题材', nameEn: 'Genre',
-        description: null, selectionMode: 'SINGLE', active: true, position: 0,
-        terms: [
-          { id: '10', dimensionId: '1', key: 'anim', nameZh: '动画', nameEn: 'Animation', description: null, parentId: null, active: true, position: 0 },
-          { id: '11', dimensionId: '1', key: 'pmv', nameZh: '音乐剪辑', nameEn: 'PMV / AMV', description: null, parentId: null, active: true, position: 1 },
-          { id: '12', dimensionId: '1', key: 'documentary', nameZh: '纪实节目', nameEn: 'Documentary', description: null, parentId: null, active: true, position: 2 }
-        ]
-      }
+    terms: [
+      { id: '10', articleType: 'VIDEO', key: 'anim', nameZh: '动画', nameEn: 'Animation', description: null, parentId: null, active: true, position: 0 },
+      { id: '11', articleType: 'VIDEO', key: 'pmv', nameZh: '音乐剪辑', nameEn: 'PMV / AMV', description: null, parentId: null, active: true, position: 1 },
+      { id: '12', articleType: 'VIDEO', key: 'documentary', nameZh: '纪实节目', nameEn: 'Documentary', description: null, parentId: null, active: true, position: 2 }
     ]
   }
 }

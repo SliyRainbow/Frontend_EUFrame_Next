@@ -22,6 +22,7 @@ import { useWalletNavigation } from '../../composables/user/useWalletNavigation'
 import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { ApiError } from '../../services/http'
+import { formatBusinessDateTime } from '../../utils/dateTime'
 import { createWalletRecharge, syncWalletRecharge, type WalletRecharge } from '../../features/commerce/api/walletRecharge'
 import { formatMoneyAmount, formatIntegerAmount, normalizeAmount, compareAmounts } from '../../utils/amount'
 import { rechargePayNoFromReturn } from '../../features/commerce/model/rechargeReturn'
@@ -356,7 +357,7 @@ function amountTone(amount: string | number) {
             <div class="min-w-0 flex-1">
               <div class="truncate text-sm font-medium text-[var(--md-sys-color-on-surface)]">{{ row.recharge ? t('account.wallet.recharge.record') : row.description || '-' }}</div>
               <p v-if="row.recharge" class="mt-0.5 break-all text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ row.recharge.payNo }} · {{ t(`account.wallet.rechargeHistory.status.${row.recharge.status}`) }}</p>
-              <div class="mt-0.5 text-xs tabular-nums text-slate-400">{{ row.createTime ? new Date(row.createTime).toLocaleString(locale) : '—' }}</div>
+              <div class="mt-0.5 text-xs tabular-nums text-slate-400">{{ formatBusinessDateTime(row.createTime, locale) }}</div>
             </div>
             <span :class="['shrink-0 font-mono text-sm font-bold tabular-nums', row.amount === null ? 'text-slate-500' : amountTone(row.amount)]">
               {{ row.amount === null ? formatMoneyAmount(row.recharge?.amount ?? '0') : formatAmount(row.type, row.amount) }}

@@ -11,7 +11,8 @@ import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProf
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useSeo } from '../../composables/ui/useSeo'
-import type { UserUpdatePayload } from '../../features/user/api/profile'
+import UMdSelect from '../../components/ui/UMdSelect.vue'
+import type { UserProfileVO, UserUpdatePayload } from '../../features/user/api/profile'
 import { validateUsername } from '../../features/user/model/accountValidation'
 import { resolveErrorMessage } from '../../utils/errorMessage'
 
@@ -47,21 +48,66 @@ const emptyDraft = (): Draft => ({
 })
 
 const draft = reactive<Draft>(emptyDraft())
+const editedFields = reactive(new Set<keyof Draft>())
+const lastSyncedAccountId = ref<string | null>(null)
 const saving = ref(false)
 const saveError = ref<string | null>(null)
 const saveSuccess = ref(false)
 
+function markEdited(field: keyof Draft) {
+  editedFields.add(field)
+}
+
+function syncDraftFromProfile(p: UserProfileVO, preserveEdited = true) {
+  const accountId = String(p.id)
+  if (lastSyncedAccountId.value !== null && lastSyncedAccountId.value !== accountId) {
+    editedFields.clear()
+  }
+  lastSyncedAccountId.value = accountId
+  if (!preserveEdited || !editedFields.has('username')) draft.username = p.username ?? ''
+  if (!preserveEdited || !editedFields.has('nickname')) draft.nickname = p.nickname ?? ''
+  if (!preserveEdited || !editedFields.has('bio')) draft.bio = p.bio ?? ''
+  if (!preserveEdited || !editedFields.has('birthday')) draft.birthday = (p.birthday ?? '').slice(0, 10)
+  if (!preserveEdited || !editedFields.has('qqId')) draft.qqId = p.qqId ?? ''
+  if (!preserveEdited || !editedFields.has('gender')) draft.gender = p.gender ?? 'SECRET'
+  if (!preserveEdited || !editedFields.has('race')) draft.race = p.race ?? ''
+  if (!preserveEdited || !editedFields.has('location')) draft.location = p.location ?? ''
+}
+
+const PRE_HYDRATION_INPUT_IDS: ReadonlyArray<readonly [keyof Draft, string]> = [
+  ['username', 'acc-username'],
+  ['nickname', 'acc-nickname'],
+  ['bio', 'acc-bio'],
+  ['birthday', 'acc-birthday'],
+  ['qqId', 'acc-qq'],
+  ['race', 'acc-race'],
+  ['location', 'acc-location']
+]
+
+/**
+ * 吸收 SSR 首屏在客户端水合完成前用户已键入的原生表单值。
+ *
+ * Vue 的 `v-model` 指令在挂载阶段会将 `el.value` 重置为响应式绑定值；
+ * 若水合前用户已修改过 SSR 渲染的 `<input>`（此时 `el.value !== el.defaultValue`），
+ * 需先将其同步到 `draft` 并标记为已编辑，防止水合或后续资料重拉覆盖用户输入。
+ */
+function adoptPreHydrationInputs() {
+  if (typeof document === 'undefined') return
+  for (const [field, elementId] of PRE_HYDRATION_INPUT_IDS) {
+    const el = document.getElementById(elementId)
+    if (el instanceof HTMLInputElement && el.value !== el.defaultValue) {
+      draft[field] = el.value
+      editedFields.add(field)
+    }
+  }
+}
+
 watch(profile, (p) => {
   if (!p) return
-  draft.username = p.username ?? ''
-  draft.nickname = p.nickname ?? ''
-  draft.bio = p.bio ?? ''
-  draft.birthday = (p.birthday ?? '').slice(0, 10)
-  draft.qqId = p.qqId ?? ''
-  draft.gender = p.gender ?? 'SECRET'
-  draft.race = p.race ?? ''
-  draft.location = p.location ?? ''
+  syncDraftFromProfile(p, !saving.value)
 }, { immediate: true })
+
+adoptPreHydrationInputs()
 
 const usernameChanged = computed(() => {
   const p = profile.value
@@ -124,7 +170,9 @@ async function onSave() {
   if (draft.race !== (p.race ?? '')) payload.race = draft.race
   if (draft.location !== (p.location ?? '')) payload.location = draft.location
   try {
-    await update(payload)
+    const updated = await update(payload)
+    editedFields.clear()
+    syncDraftFromProfile(updated, false)
     saveSuccess.value = true
     feedback.success(t('feedback.actions.profileSaved'))
   } catch (err) {
@@ -139,13 +187,15 @@ async function onSave() {
 }
 
 async function onReset() {
-  await refresh()
+  editedFields.clear()
+  const latest = await refresh()
+  if (latest) syncDraftFromProfile(latest, false)
+  else if (profile.value) syncDraftFromProfile(profile.value, false)
 }
 
 const fieldRowClass = 'grid grid-cols-[5rem_minmax(0,1fr)] items-center gap-4 sm:grid-cols-[6rem_minmax(0,1fr)]'
 const labelClass = 'text-sm text-slate-500 dark:text-slate-400'
 const inputClass = 'block h-11 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none transition focus:border-blue-300 focus:ring-2 focus:ring-blue-200 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-blue-700 dark:focus:ring-blue-900'
-const selectClass = inputClass + ' appearance-none pr-10'
 </script>
 
 <template>
@@ -181,6 +231,7 @@ const selectClass = inputClass + ' appearance-none pr-10'
               autocomplete="username"
               :disabled="!allowChangeUsername"
               :class="[inputClass, !allowChangeUsername ? 'cursor-not-allowed bg-slate-50 text-slate-400 dark:bg-slate-900 dark:text-slate-500' : '']"
+              @input="markEdited('username')"
             >
             <p v-if="usernameError" class="mt-1 text-xs text-red-500">{{ usernameError }}</p>
             <p v-else class="mt-1 text-xs text-slate-400">
@@ -201,6 +252,7 @@ const selectClass = inputClass + ' appearance-none pr-10'
               type="text"
               maxlength="32"
               :class="inputClass"
+              @input="markEdited('nickname')"
             >
             <p v-if="nicknameError" class="mt-1 text-xs text-red-500">{{ nicknameError }}</p>
           </div>
@@ -217,6 +269,7 @@ const selectClass = inputClass + ' appearance-none pr-10'
               maxlength="200"
               :class="inputClass"
               :placeholder="t('account.profile.fields.bioPlaceholder')"
+              @input="markEdited('bio')"
             >
             <div class="mt-1 flex items-center justify-between text-xs">
               <p :class="bioError ? 'text-red-500' : 'text-slate-400'">
@@ -235,6 +288,8 @@ const selectClass = inputClass + ' appearance-none pr-10'
             v-model="draft.birthday"
             type="date"
             :class="inputClass"
+            @input="markEdited('birthday')"
+            @change="markEdited('birthday')"
           >
         </div>
 
@@ -248,22 +303,26 @@ const selectClass = inputClass + ' appearance-none pr-10'
             maxlength="20"
             :class="inputClass"
             :placeholder="t('account.profile.fields.qqPlaceholder')"
+            @input="markEdited('qqId')"
           >
         </div>
 
         <!-- 性别 -->
         <div :class="fieldRowClass">
-          <label :class="labelClass" for="acc-gender">{{ t('account.profile.fields.gender') }}</label>
-          <div class="relative">
-            <select id="acc-gender" v-model="draft.gender" :class="selectClass">
-              <option v-for="opt in genderOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
-            </select>
-            <UIcon name="i-lucide-chevron-down" class="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-          </div>
+          <span :class="labelClass">{{ t('account.profile.fields.gender') }}</span>
+          <UMdSelect
+            v-model="draft.gender"
+            :options="genderOptions"
+            :aria-label="t('account.profile.fields.gender')"
+            variant="outlined"
+            size="md"
+            test-id="account-profile-gender"
+            @update:model-value="markEdited('gender')"
+          />
         </div>
 
-        <!-- 种族 -->
-        <div :class="fieldRowClass">
+        <!-- 种族/身份设定（可在后台用户策略中关闭） -->
+        <div v-if="siteSettings.settings.value.registration.enableProfileRace !== false" :class="fieldRowClass">
           <label :class="labelClass" for="acc-race">{{ t('account.profile.fields.race') }}</label>
           <input
             id="acc-race"
@@ -272,6 +331,7 @@ const selectClass = inputClass + ' appearance-none pr-10'
             maxlength="20"
             :class="inputClass"
             :placeholder="t('account.profile.fields.racePlaceholder')"
+            @input="markEdited('race')"
           >
         </div>
 
@@ -285,6 +345,7 @@ const selectClass = inputClass + ' appearance-none pr-10'
             maxlength="40"
             :class="inputClass"
             :placeholder="t('account.profile.fields.locationPlaceholder')"
+            @input="markEdited('location')"
           >
         </div>
       </div>

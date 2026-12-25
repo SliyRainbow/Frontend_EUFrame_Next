@@ -1,4 +1,4 @@
-import { computed, onMounted, onScopeDispose, ref, toValue, watch, type MaybeRefOrGetter } from 'vue'
+import { computed, getCurrentScope, onMounted, onScopeDispose, ref, toValue, watch, type MaybeRefOrGetter } from 'vue'
 import { useRuntimeConfig } from '#imports'
 import { ApiError, type SpringPage } from '../../services/http'
 import { fetchExperienceLogs, type GrowthExpLogVO } from '../../features/user/api/growth'
@@ -70,7 +70,7 @@ export function useExperienceLogs(active: MaybeRefOrGetter<boolean> = true) {
     mounted = true
     ensureLoaded()
   })
-  onScopeDispose(() => {
+  if (getCurrentScope()) onScopeDispose(() => {
     mounted = false
   })
 

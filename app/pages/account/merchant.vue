@@ -13,6 +13,7 @@ import { useMerchantWorkspace } from '../../composables/commerce/useMerchantWork
 import { useSeo } from '../../composables/ui/useSeo'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { SHOP_NAME_MAX_LENGTH, INTENDED_PRODUCTS_MAX_LENGTH } from '../../features/commerce/model/merchantApplication'
+import { formatBusinessDate } from '../../utils/dateTime'
 
 definePageMeta({
   middleware: 'auth'
@@ -77,10 +78,7 @@ const shopPrivilegeLabel = computed(() => {
 
 const approvedDateLabel = computed(() => {
   const iso = merchant.application.value?.reviewedAt
-  if (!iso) return ''
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return ''
-  return new Intl.DateTimeFormat(locale.value, { year: 'numeric', month: '2-digit', day: '2-digit' }).format(date)
+  return formatBusinessDate(iso, locale.value, '')
 })
 
 const ownerDisplay = computed(() => {

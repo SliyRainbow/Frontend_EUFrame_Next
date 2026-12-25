@@ -32,7 +32,7 @@ async function enterVideo(page: Page, mediaReady: Promise<void> = Promise.resolv
       stats: { views: 1, likes: 0, comments: 0, favorites: 0 }, publishedAt: '2026-11-13T00:00:00Z',
       tags: [], preview: { kind: 'VIDEO', durationMs: 30_000 } }], nextCursor: null, hasMore: false, size: 20
   }))
-  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
+  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { terms: [] }))
   await page.route(`**/api/v1/content/articles/${articleId}`, route => fulfill(route, {
     id: articleId, authorId: '42', type: 'VIDEO', status: 'PUBLISHED', visibility: 'PUBLIC', rating: 'GENERAL',
     title, summary: '', bodyHtml: '', version: 1, tags: [], taxonomy: [], cover: null,

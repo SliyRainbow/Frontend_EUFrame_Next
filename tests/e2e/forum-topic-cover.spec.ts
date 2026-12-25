@@ -43,7 +43,7 @@ async function mockForum(page: Page, detail: ForumTopicDetail, options: {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.route('**/api/v1/system/settings', route => fulfill(route, {}))
   await page.route('**/api/v1/forum/highlights', route => fulfill(route, []))
-  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
+  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { terms: [] }))
   await page.route('**/api/v1/forum/subjects**', route => fulfill(route, []))
   await page.route('**/api/v1/forum/boards', route => fulfill(route, [{ id: '994600', slug: 'general', name: '社区讨论', description: '分享创作与日常。',
     icon: 'i-lucide-messages-square', categorySlug: 'community', categoryName: '社区', viewAccess: 'PUBLIC', postAccess: 'SIGNIN',

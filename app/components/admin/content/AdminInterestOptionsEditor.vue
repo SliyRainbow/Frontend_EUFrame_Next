@@ -94,12 +94,13 @@ function remove(index: number) {
 <style scoped>
 .option-pill {
   display: inline-flex;
-  height: 2rem;
+  height: 2.125rem;
   align-items: center;
   gap: 0.125rem;
-  border: 1px solid var(--md-sys-color-outline-variant);
+  border: none;
   border-radius: var(--md-sys-shape-full);
-  padding: 0 0.25rem;
+  background: var(--md-sys-color-surface-container-high);
+  padding: 0 0.375rem;
 }
 /* 胶囊里的三个小按钮：默认 40px 的点击区太大，收成 24px */
 .option-pill__action {

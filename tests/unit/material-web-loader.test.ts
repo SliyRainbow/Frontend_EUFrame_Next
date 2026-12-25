@@ -11,6 +11,7 @@ function stubLoaders() {
     'outlined-button': 0,
     'outlined-text-field': 0,
     select: 0,
+    menu: 0,
     chips: 0,
     checkbox: 0,
     switch: 0,

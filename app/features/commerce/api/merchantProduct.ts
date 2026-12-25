@@ -20,13 +20,7 @@ export interface ProductPage {
 const BASE_PATH = '/api/v1/commerce/merchant/products'
 
 /**
- * 商户后台的"我的商品"。
- *
- * <p>接口刻意没有 merchantId 入参——归属由登录者的商户身份决定。
- * 让前端传商户 id 就等于把归属交给调用方声明。</p>
- *
- * <p>所有响应都过 {@link mapProduct}：线上 id 可能是 JSON number、
- * BigDecimal 金额可能是 number，归一规则集中在 product-wire.ts。</p>
+ * 查询当前登录商户名下的商品分页列表（归属由服务端会话身份决定，响应经 `productWire.ts` 统一归一化）。
  */
 export async function fetchMyProducts(
   params: { status?: ProductStatus; page: number; size: number },

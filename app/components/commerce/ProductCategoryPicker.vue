@@ -10,7 +10,7 @@
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
-import UMdSelect from '../UMdSelect.vue'
+import UMdSelect from '../ui/UMdSelect.vue'
 import { fetchStorefrontCategories } from '../../features/commerce/api/storefront'
 import { childCategories, rootCategories, type ProductCategoryOption } from '../../features/commerce/model/storefront'
 

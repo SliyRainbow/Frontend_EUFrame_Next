@@ -1,23 +1,28 @@
 /**
- * 仪表盘上的商城待办（只给管理员）。
+ * 仪表盘全站待办调度与快捷入口测试。
  *
- * 钉住：待平台裁定的售后、结果不明的退款、排队等打款的提现各用列表接口取 1 条拿总数；有几件写几件、没有就说没有；
- * 取不到就退回入口说明、不弹错误（增强信息不拖累仪表盘）；编辑看不到这三个入口，也不去查。
+ * 钉住：通过单次聚合接口 `fetchAdminDashboardBadges` 获取全部待办计数（消除原先售后、退款、提现的独立列表扇出请求）；
+ * 管理员可查看包含版主申请、入驻与商品待审、售后裁定、退款核对、提现打款在内的全部 9 张待办调度卡；
+ * 审核员仅展示职责范围内的 4 张内容/社区/举报待办卡，不渲染任何商城与资金入口；
+ * 聚合角标接口异常时静默回退且不弹出全局错误提示，账号切换时立即清空旧会话计数。
  */
 import { flushPromises, mount } from '@vue/test-utils'
-import { resetNuxtImportMocks } from '#imports'
-import { ref } from 'vue'
+import { resetNuxtAppMock } from '#imports'
+import { computed, ref } from 'vue'
 import DashboardPage from '../../app/pages/admin/index.vue'
 import { ApiError } from '../../app/services/http'
 
 const session = vi.hoisted(() => ({ administrator: true }))
 const sessionKey = ref('admin:1')
-vi.mock('../../app/composables/auth/useAuthSession', async () => {
-  const { ref } = await import('vue')
-  return { useAuthSession: () => ({ isAdministrator: ref(session.administrator), sessionKey }) }
-})
+vi.mock('../../app/composables/auth/useAuthSession', () => ({
+  useAuthSession: () => ({
+    isAdministrator: computed(() => session.administrator),
+    isBackoffice: ref(true),
+    sessionKey
+  })
+}))
 
-const dashboard = vi.hoisted(() => ({ load: vi.fn() }))
+const dashboard = vi.hoisted(() => ({ load: vi.fn(async () => {}) }))
 vi.mock('../../app/composables/admin/useAdminDashboard', async () => {
   const { ref } = await import('vue')
   return {
@@ -30,36 +35,18 @@ vi.mock('../../app/composables/admin/useAdminDashboard', async () => {
       recentUsers: ref([]),
       pending: ref(false),
       error: ref(null),
+      queueFailed: ref(false),
       lastUpdated: ref(null),
       load: dashboard.load
     })
   }
 })
 
-const afterSaleApi = vi.hoisted(() => ({
-  fetchAdminAfterSales: vi.fn(),
-  fetchAdminAfterSale: vi.fn(),
-  upholdAfterSale: vi.fn(),
-  denyAfterSale: vi.fn(),
-  retryAfterSaleRefund: vi.fn()
+const badgesApi = vi.hoisted(() => ({
+  fetchAdminDashboardBadges: vi.fn(),
+  fetchAdminDashboardStats: vi.fn()
 }))
-vi.mock('../../app/features/commerce/api/afterSaleAdmin', () => afterSaleApi)
-
-const refundApi = vi.hoisted(() => ({
-  fetchAdminRefunds: vi.fn(),
-  resolveRefund: vi.fn(),
-  returnUnappliedPayment: vi.fn()
-}))
-vi.mock('../../app/features/commerce/api/refundAdmin', () => refundApi)
-
-const withdrawalApi = vi.hoisted(() => ({
-  fetchAdminWithdrawals: vi.fn(),
-  startWithdrawalPayout: vi.fn(),
-  markWithdrawalPaid: vi.fn(),
-  rejectWithdrawal: vi.fn(),
-  isWithdrawalStale: vi.fn()
-}))
-vi.mock('../../app/features/commerce/api/withdrawalAdmin', () => withdrawalApi)
+vi.mock('../../app/features/system/api/adminDashboard', () => badgesApi)
 
 const feedback = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }))
 vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
@@ -67,91 +54,107 @@ vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feed
 const global = {
   stubs: {
     UIcon: { props: ['name'], template: '<span :name="name" />' },
-    NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' }
+    NuxtLink: { props: ['to'], template: '<a :href="typeof to === \'string\' ? to : to.path"><slot /></a>' }
   }
 }
 
-function total(count: number) {
-  return { content: [], totalElements: count, totalPages: count, number: 0, size: 1 }
+function badgesPayload(overrides: Record<string, number> = {}) {
+  return {
+    content: 1,
+    forumTopics: 2,
+    comments: 0,
+    openReports: 1,
+    moderatorApplications: 1,
+    merchantApplications: 1,
+    products: 2,
+    afterSales: 3,
+    refunds: 0,
+    withdrawals: 2,
+    ...overrides
+  }
 }
 
-describe('AdminDashboardPage · shop to-dos', () => {
+describe('AdminDashboardPage · aggregated domain to-dos', () => {
   beforeEach(() => {
-    resetNuxtImportMocks()
+    resetNuxtAppMock()
     session.administrator = true
     sessionKey.value = 'admin:1'
-    for (const mock of [...Object.values(afterSaleApi), ...Object.values(refundApi), ...Object.values(withdrawalApi), dashboard.load]) {
-      mock.mockReset()
-    }
+    dashboard.load.mockReset().mockResolvedValue(undefined)
+    badgesApi.fetchAdminDashboardBadges.mockReset().mockResolvedValue(badgesPayload())
     for (const spy of Object.values(feedback)) spy.mockClear()
-    afterSaleApi.fetchAdminAfterSales.mockResolvedValue(total(3))
-    refundApi.fetchAdminRefunds.mockResolvedValue(total(0))
-    withdrawalApi.fetchAdminWithdrawals.mockResolvedValue(total(2))
   })
 
-  it('counts the escalated after-sales, the unknown refunds and the queued withdrawals with one-row queries', async () => {
+  it('renders escalated after-sales, unknown refunds, and queued withdrawals from the single aggregated badges payload', async () => {
     const wrapper = mount(DashboardPage, { global })
     await flushPromises()
 
-    expect(afterSaleApi.fetchAdminAfterSales).toHaveBeenCalledWith({ status: 'ESCALATED', page: 1, size: 1 }, expect.anything())
-    expect(refundApi.fetchAdminRefunds).toHaveBeenCalledWith({ status: 'UNKNOWN', page: 1, size: 1 }, expect.anything())
-    expect(withdrawalApi.fetchAdminWithdrawals).toHaveBeenCalledWith({ status: 'REQUESTED', page: 1, size: 1 }, expect.anything())
-    expect(wrapper.get('a[href="/admin/commerce/after-sales"]').text()).toContain('3 件售后待平台裁定')
-    expect(wrapper.get('a[href="/admin/commerce/refunds"]').text()).toContain('暂无结果不明的退款')
-    expect(wrapper.get('a[href="/admin/commerce/withdrawals"]').text()).toContain('提现打款')
-    expect(wrapper.get('a[href="/admin/commerce/withdrawals"]').text()).toContain('2 笔提现申请待打款')
+    expect(badgesApi.fetchAdminDashboardBadges).toHaveBeenCalledTimes(1)
+    expect(wrapper.get('[data-testid="admin-dashboard-todo-afterSales"]').text()).toContain('3 件售后待平台裁定')
+    expect(wrapper.get('[data-testid="admin-dashboard-todo-refunds"]').text()).toContain('当前已全部处理完毕')
+    expect(wrapper.get('[data-testid="admin-dashboard-todo-withdrawals"]').text()).toContain('2 笔提现申请待打款')
+    expect(wrapper.get('[data-testid="admin-dashboard-todo-moderatorApps"]').attributes('href')).toBe('/admin/forum/moderators')
+    wrapper.unmount()
   })
 
-  it('says so when no withdrawal is waiting, and falls back to the entry description without an error when the count fails', async () => {
-    withdrawalApi.fetchAdminWithdrawals.mockResolvedValue(total(0))
-    const clear = mount(DashboardPage, { global })
-    await flushPromises()
-    expect(clear.get('a[href="/admin/commerce/withdrawals"]').text()).toContain('暂无待打款的提现')
-
-    const failure = new ApiError(500, 'boom', 'api.commerce.fetchAdminWithdrawals')
-    withdrawalApi.fetchAdminWithdrawals.mockRejectedValue(failure)
-    const failed = mount(DashboardPage, { global })
-    await flushPromises()
-
-    expect(failed.get('a[href="/admin/commerce/withdrawals"]').text()).toContain('处理商户提现申请并登记打款流水')
-    expect(failure.silent).toBe(true)
-    expect(feedback.error).not.toHaveBeenCalled()
-  })
-
-  it('falls back to the entry description without an error toast when a count cannot be loaded', async () => {
-    const failure = new ApiError(500, 'boom', 'api.commerce.fetchAdminRefunds')
-    refundApi.fetchAdminRefunds.mockRejectedValue(failure)
+  it('falls back silently to zero counts without an error toast when the aggregated badges request fails', async () => {
+    const failure = new ApiError(500, 'boom', 'api.admin.fetchDashboardStats')
+    badgesApi.fetchAdminDashboardBadges.mockRejectedValueOnce(failure)
     const wrapper = mount(DashboardPage, { global })
     await flushPromises()
 
-    expect(wrapper.get('a[href="/admin/commerce/refunds"]').text()).toContain('核对结果不明与失败的退款记录')
     expect(failure.silent).toBe(true)
     expect(feedback.error).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-testid="admin-dashboard-todo-withdrawals"]').text()).toContain('0')
+    wrapper.unmount()
   })
 
-  it('shows editors neither the entries nor the queries behind them', async () => {
+  it('shows editors only the four content/community/report todo cards and hides commerce entries', async () => {
     session.administrator = false
     const wrapper = mount(DashboardPage, { global })
     await flushPromises()
 
-    expect(afterSaleApi.fetchAdminAfterSales).not.toHaveBeenCalled()
-    expect(refundApi.fetchAdminRefunds).not.toHaveBeenCalled()
-    expect(withdrawalApi.fetchAdminWithdrawals).not.toHaveBeenCalled()
     expect(wrapper.find('a[href="/admin/commerce/after-sales"]').exists()).toBe(false)
     expect(wrapper.find('a[href="/admin/commerce/refunds"]').exists()).toBe(false)
     expect(wrapper.find('a[href="/admin/commerce/withdrawals"]').exists()).toBe(false)
+    expect(wrapper.findAll('[data-testid^="admin-dashboard-todo-"]').map(el => el.attributes('data-testid'))).toEqual([
+      'admin-dashboard-todo-works',
+      'admin-dashboard-todo-topics',
+      'admin-dashboard-todo-comments',
+      'admin-dashboard-todo-reports'
+    ])
+    wrapper.unmount()
   })
 
-  it('discards previous account commerce counts after a session change', async () => {
-    let resolve!: (value: ReturnType<typeof total>) => void
-    afterSaleApi.fetchAdminAfterSales.mockReturnValue(new Promise(res => { resolve = res }))
+  it('exposes all nine domain todo dispatch cards to administrators', async () => {
     const wrapper = mount(DashboardPage, { global })
     await flushPromises()
-    sessionKey.value = 'admin:2'
-    resolve(total(99))
+
+    expect(wrapper.findAll('[data-testid^="admin-dashboard-todo-"]').map(el => el.attributes('data-testid'))).toEqual([
+      'admin-dashboard-todo-works',
+      'admin-dashboard-todo-topics',
+      'admin-dashboard-todo-comments',
+      'admin-dashboard-todo-reports',
+      'admin-dashboard-todo-moderatorApps',
+      'admin-dashboard-todo-commerceSupply',
+      'admin-dashboard-todo-afterSales',
+      'admin-dashboard-todo-refunds',
+      'admin-dashboard-todo-withdrawals'
+    ])
+    wrapper.unmount()
+  })
+
+  it('discards previous account badge counts after a session change', async () => {
+    let resolveBadges!: (value: ReturnType<typeof badgesPayload>) => void
+    badgesApi.fetchAdminDashboardBadges.mockReturnValue(new Promise(res => { resolveBadges = res }))
+    const wrapper = mount(DashboardPage, { global })
     await flushPromises()
-    expect(afterSaleApi.fetchAdminAfterSales.mock.calls[0]![1].signal.aborted).toBe(true)
-    expect(wrapper.get('a[href="/admin/commerce/after-sales"]').text()).not.toContain('99')
+
+    sessionKey.value = 'admin:2'
+    resolveBadges(badgesPayload({ afterSales: 99 }))
+    await flushPromises()
+
+    expect(badgesApi.fetchAdminDashboardBadges.mock.calls[0]![0].signal.aborted).toBe(true)
+    expect(wrapper.get('[data-testid="admin-dashboard-todo-afterSales"]').text()).not.toContain('99')
     wrapper.unmount()
   })
 })

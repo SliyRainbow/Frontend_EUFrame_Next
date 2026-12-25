@@ -1,7 +1,9 @@
 import { useI18n } from '#imports'
 import type { UploadCategoryKey, UploadRule } from '../../types/system'
-import { acceptAttribute, checkUpload, uploadSizeLabel } from '../../utils/uploadPolicy'
+import { acceptAttribute, checkUpload, defaultUploadRules, uploadSizeLabel } from '../../utils/uploadPolicy'
 import { useSiteSettings } from './useSiteSettings'
+
+const FALLBACK_UPLOAD_RULES = defaultUploadRules()
 
 /**
  * 上传规则（后台「上传设置」配置，经公开站点设置下发）：选文件框的 accept、给作者的提示、上传前的预检。
@@ -12,7 +14,7 @@ export function useUploadPolicy() {
   const { settings } = useSiteSettings()
 
   function rule(category: UploadCategoryKey): UploadRule {
-    return settings.value.upload[category]
+    return settings?.value?.upload?.[category] ?? FALLBACK_UPLOAD_RULES[category]
   }
 
   function formats(category: UploadCategoryKey): string {

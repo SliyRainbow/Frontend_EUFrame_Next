@@ -39,7 +39,7 @@ function article(bodyHtml: string) {
 test('authors create, rename and save native disclosures and spoilers', async ({ page, context }, info) => {
   const current = article('<p>Hidden ending</p>')
   await page.route('**/api/v1/content/articles/678/edit', route => response(route, { article: current, revision: null, rejectionReason: null }))
-  await page.route('**/api/v1/content/taxonomy?**', route => response(route, { dimensions: [] }))
+  await page.route('**/api/v1/content/taxonomy?**', route => response(route, { terms: [] }))
   let saved = ''
   await page.route('**/api/v1/content/articles/678', route => {
     saved = route.request().postDataJSON().bodyHtml
@@ -60,7 +60,7 @@ test('authors create, rename and save native disclosures and spoilers', async ({
   expect(saved).toContain('<summary>Permission details</summary>')
   expect(saved).toContain('data-spoiler=""')
   expect(saved).not.toContain('[collapse')
-  await expect(editor.locator('summary')).toHaveText('Permission details')
+  await expect(editor.locator('summary input')).toHaveValue('Permission details')
   await expect(editor.locator('[data-spoiler]')).toHaveText('Hidden ending')
   await page.getByTestId('content-body-input-field').screenshot({ path: info.outputPath('native-editor.png') })
 })

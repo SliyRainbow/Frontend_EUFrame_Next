@@ -5,7 +5,7 @@
 import { useI18n } from '#imports'
 import type { MyPass } from '../../features/content-pass/model/contentPass'
 import { methodLabel } from '../../features/content-pass/presentation/contentPass'
-import { expiryLabel } from '../../features/system-shop/presentation/walletPrice'
+import { expiryLabel } from '../../features/wallet-pay/presentation/walletPrice'
 
 defineProps<{ pass: MyPass | null }>()
 

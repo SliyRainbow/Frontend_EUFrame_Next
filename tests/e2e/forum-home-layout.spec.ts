@@ -36,7 +36,7 @@ async function enterCommunity(page: Page) {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.route('**/api/v1/me/profile', route => route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
   await page.route('**/api/v1/system/settings', route => fulfill(route, {}))
-  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
+  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { terms: [] }))
   await page.route('**/forum-home-*.svg', route => route.fulfill({
     contentType: 'image/svg+xml',
     body: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c4d6"/><circle cx="300" cy="70" r="35" fill="#fff1cc"/><path d="M0 300L170 90L400 300" fill="#729d94"/></svg>'
@@ -271,7 +271,7 @@ test('signed-in forum controls remain usable with a long board name on narrow sc
   })
   await page.route('**/api/v1/messages/**', route => fulfill(route, { total: 0, content: [] }))
   await page.route('**/api/v1/system/settings', route => fulfill(route, {}))
-  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
+  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { terms: [] }))
   await page.route('**/api/v1/forum/boards', route => fulfill(route, [longBoard]))
   await page.route('**/api/v1/forum/moderation/scope', route => fulfill(route, { siteWide: false, boardSlugs: ['water'] }))
   await page.route(/\/api\/v1\/forum\/topics(?:\?.*)?$/, route => fulfill(route, initial))
@@ -319,7 +319,7 @@ test('the shared discussion row fits profile posts, saved topics and the moderat
   await page.route('**/api/v1/messages/notifications/unread', route => fulfill(route, { total: 0 }))
   await page.route('**/api/v1/commerce/cart', route => fulfill(route, { items: [] }))
   await page.route('**/api/v1/system/settings', route => fulfill(route, {}))
-  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
+  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { terms: [] }))
   await page.route('**/api/v1/forum/boards', route => fulfill(route, boards))
   await page.route('**/api/v1/forum/moderation/scope', route => fulfill(route, { siteWide: false, boardSlugs: ['water'] }))
   await page.route('**/api/v1/forum/moderation/queue**', route => fulfill(route, { ...initial, pinned: [], items: [topic('302', { title: '待审核的讨论', status: 'PENDING', coverImage: '', author: { id: '42', displayName: profile.nickname, avatarUrl: '' } })] }))

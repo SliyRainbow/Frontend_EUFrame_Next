@@ -17,6 +17,7 @@ export default {
     suspended: '店铺已被平台暂停：暂时不能上新、修改商品、回复评价或修改店铺资料。买家已付款的订单仍要按时发货，售后申请也要照常答复。如有疑问请联系平台。',
     closed: '店铺已关闭，后台只能查看，不能再发货或处理售后。还没处理完的售后到期后会由系统按规则自动处理。如有疑问请联系平台。',
     nav: {
+      breadcrumbLabel: '商户后台路径导航',
       groups: {
         overview: '概览',
         operations: '日常经营',
@@ -122,6 +123,8 @@ export default {
         accountNo: { alipay: '支付宝账号（手机号或邮箱）', bank_card: '银行卡号' },
         bankName: '开户行（如：招商银行杭州分行）',
         bankRequired: '银行卡需要填写开户行。',
+        currentPassword: '当前登录密码',
+        currentPasswordPlaceholder: '输入当前账号登录密码以确认身份',
         reenter: '出于安全考虑，修改时要重新填写完整的户名和账号。',
         notice: '保存后不再显示完整账号；修改不影响已经申请的提现，它们仍打到申请时的账户。',
         save: '保存',

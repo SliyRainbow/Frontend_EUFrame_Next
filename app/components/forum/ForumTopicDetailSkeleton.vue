@@ -8,7 +8,10 @@
 <template>
   <div data-testid="forum-topic-skeleton" class="space-y-4" aria-hidden="true">
     <div class="space-y-2.5">
-      <div class="ef-shimmer h-3.5 w-40 rounded-full" />
+      <div class="flex items-center gap-2">
+        <div class="ef-shimmer h-[1.875rem] w-24 rounded-full" />
+        <div class="ef-shimmer h-[1.875rem] w-28 rounded-full" />
+      </div>
       <div class="ef-shimmer h-8 w-3/4 rounded-lg" />
       <div class="ef-shimmer h-4 w-1/2 rounded-full" />
     </div>

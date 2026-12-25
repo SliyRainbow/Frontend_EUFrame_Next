@@ -1,5 +1,5 @@
 /**
- * 后台装扮表单：上架表单的共用部分（名称、标价、时长……，见 system-shop/model/listingForm）
+ * 后台装扮表单：上架表单的共用部分（名称、标价、时长……，见 wallet-pay/model/listingForm）
  * 加上各种装扮自己的外观字段。
  *
  * <p>外观规则与后端领域校验同口径（头衔 12 字、颜色 #rrggbb、头像框要有图）。</p>
@@ -14,7 +14,7 @@ import {
   type ListingForm,
   type ListingIdentityProblem,
   type ListingTermsProblem
-} from '../../system-shop/model/listingForm'
+} from '../../wallet-pay/model/listingForm'
 import type { DecorationItem, DecorationKind } from './decoration'
 
 export const TITLE_MAX_LENGTH = 12

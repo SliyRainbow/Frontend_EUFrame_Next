@@ -29,15 +29,11 @@ vi.mock('../../app/features/content/api/taxonomy', () => ({ fetchContentTaxonomy
 
 function catalog(): ContentTaxonomyCatalog {
   return {
-    dimensions: [{
-      id: '4', articleType: 'GAME', key: 'genre', nameZh: '类型', nameEn: 'Genre',
-      description: null, selectionMode: 'MULTI', active: true, position: 0,
-      terms: [
-        { id: '40', dimensionId: '4', key: 'rpg', nameZh: '角色扮演', nameEn: 'RPG', description: null, parentId: null, active: true, position: 0 },
-        { id: '41', dimensionId: '4', key: 'visual-novels', nameZh: '视觉小说', nameEn: 'Visual Novels', description: null, parentId: null, active: true, position: 1 },
-        { id: '42', dimensionId: '4', key: 'casual-arcade', nameZh: '休闲街机', nameEn: 'Arcade', description: null, parentId: null, active: true, position: 2 }
-      ]
-    }]
+    terms: [
+      { id: '40', articleType: 'GAME', key: 'rpg', nameZh: '角色扮演', nameEn: 'RPG', description: null, parentId: null, active: true, position: 0 },
+      { id: '41', articleType: 'GAME', key: 'visual-novels', nameZh: '视觉小说', nameEn: 'Visual Novels', description: null, parentId: null, active: true, position: 1 },
+      { id: '42', articleType: 'GAME', key: 'casual-arcade', nameZh: '休闲街机', nameEn: 'Arcade', description: null, parentId: null, active: true, position: 2 }
+    ]
   }
 }
 

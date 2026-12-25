@@ -1,13 +1,8 @@
 /**
- * 订单的买家视图模型。
+ * 订单买家视图模型。
  *
- * <p>取值与后端 `OrderStatus` / `OrderActor` / `PaymentMethod` 一一对应；状态机的迁移规则
- * （PENDING_PAYMENT → PAID → SHIPPED → FULFILLED，PENDING_PAYMENT → CANCELLED，
- * 以及售后整单退款后 PAID / SHIPPED / FULFILLED → REFUNDED）
- * 只在后端应用层执行，这里只是展示与按钮可用性的只读判断。</p>
- *
- * <p>id 一律字符串（Long/BIGINT 可能超出 Number.MAX_SAFE_INTEGER）；
- * 金额是 BigDecimal 字符串，展示直接用，不做 number 转换。</p>
+ * 取值与后端 `OrderStatus`、`OrderActor`、`PaymentMethod` 一一对应；状态机迁移规则由后端领域模型统一保障，
+ * 前端仅负责展示投影与操作按钮可用性只读判定。所有标识符保持十进制字符串，金额保持 BigDecimal 字符串。
  */
 export type OrderStatus = 'PENDING_PAYMENT' | 'PAID' | 'SHIPPED' | 'FULFILLED' | 'CANCELLED' | 'REFUNDED'
 

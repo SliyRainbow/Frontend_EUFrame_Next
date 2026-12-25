@@ -46,6 +46,16 @@ export default {
       birthdayPublic: 'Show my birthday',
       birthdayPublicHint: 'Only the month and day are shown, never the year.',
       profileVisibility: 'Social profile visibility',
+      directMessagePolicy: 'Who can message me',
+      directMessageOptions: {
+        ALL: 'Everyone',
+        FOLLOWING_ONLY: 'People I follow (or existing chats)',
+        MUTUAL_FOLLOW: 'Mutual followers only',
+        NONE: 'No direct messages (staff notices only)'
+      },
+      blockedUsersTitle: 'Blocked users',
+      blockedUsersHint: 'Blocked users cannot send you private messages.',
+      unblock: 'Unblock',
       saved: 'Privacy settings saved', loadFailed: 'Some privacy settings could not be loaded. Please retry.',
       saveFailed: 'Could not save. Your previous setting has been restored.'
     },
@@ -176,9 +186,9 @@ export default {
         privacy: 'Privacy',
         gender: 'Gender',
         race: 'Race',
-        racePlaceholder: 'e.g. Unicorn',
+        racePlaceholder: 'e.g. Creator / Persona',
         location: 'Location',
-        locationPlaceholder: 'e.g. Ponyville'
+        locationPlaceholder: 'e.g. San Francisco'
       },
       privacy: {
         public: 'Visible to everyone',

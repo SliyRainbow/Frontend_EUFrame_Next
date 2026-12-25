@@ -3,8 +3,8 @@ import {
   SEARCH_TAB_TYPE_MAP,
   useSearchResults,
   useSearchSuggestions
-} from '../../app/composables/content/useSearch'
-import type { SearchPage, SearchTopicItem, SearchUser, SearchResultRequest } from '../../app/features/search/api/search'
+} from '../../app/composables/search/useSearch'
+import type { SearchPage, SearchTopicItem, SearchUser, SearchResultRequest } from '../../app/features/discovery/api/search'
 import type { ContentSummary } from '../../app/features/content/model/summary'
 
 function makeContentPage(items: ContentSummary[]): SearchPage<ContentSummary> {

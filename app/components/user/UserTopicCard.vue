@@ -13,6 +13,7 @@ import { formatContentDate } from '../../features/content/presentation/detailPre
 import { safeImageUrl } from '../../utils/safeUrl'
 import { vImageFailure } from '../../utils/imageFailure'
 import type { ForumTopicSummary } from '../../features/forum/api/forum'
+import { formatForumScore, forumScoreIcon } from '../../features/forum/presentation/score'
 
 const props = withDefaults(defineProps<{
   topic: ForumTopicSummary
@@ -219,10 +220,13 @@ const badges = computed(() => {
         <span
           v-if="topic.scoreTotal"
           data-testid="forum-topic-score"
-          class="inline-flex h-7 items-center gap-1 rounded-full bg-[var(--md-sys-color-primary-container)] px-2.5 font-bold text-[var(--md-sys-color-on-primary-container)]"
+          class="inline-flex h-7 items-center gap-1 rounded-full px-2.5 font-bold"
+          :class="topic.scoreTotal > 0
+            ? 'bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]'
+            : 'bg-[var(--md-sys-color-surface-container)] font-medium text-[var(--md-sys-color-on-surface-variant)]'"
         >
-          <UIcon name="i-lucide-award" class="size-3.5" />
-          <span>{{ topic.scoreTotal > 0 ? `+${topic.scoreTotal}` : topic.scoreTotal }}</span>
+          <UIcon :name="forumScoreIcon(topic.scoreTotal)" class="size-3.5" aria-hidden="true" />
+          <span>{{ formatForumScore(topic.scoreTotal) }}</span>
         </span>
       </div>
     </div>

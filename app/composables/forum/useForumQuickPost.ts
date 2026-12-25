@@ -1,4 +1,4 @@
-import { computed, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
+import { computed, getCurrentScope, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useSiteSettings } from '../system/useSiteSettings'
@@ -96,7 +96,7 @@ export function useForumQuickPost(options: {
   if (options.activeSubject) watch(options.activeSubject, value => {
     if (!dirty.value && !busy.value) { topicName.value = value; inheritedSubject.value = value }
   })
-  onScopeDispose(() => files.clear())
+  if (getCurrentScope()) onScopeDispose(() => files.clear())
 
   function patchImage(id: number, values: Partial<QuickPostImage>) {
     images.value = images.value.map(image => image.id === id ? { ...image, ...values } : image)

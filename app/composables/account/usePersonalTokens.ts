@@ -1,3 +1,6 @@
+/**
+ * 个人访问令牌（PAT）列表加载、一次性签发回显与吊销状态编排。
+ */
 import { onMounted, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import {
@@ -6,7 +9,8 @@ import {
   revokePersonalToken,
   type IssuedPersonalAccessToken,
   type PersonalAccessToken
-} from '../../features/developer/api/personalTokens'
+} from '../../features/user/api/personalTokens'
+import { ApiError } from '../../services/http'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useRequestScope } from '../ui/useRequestScope'
 import { resolveErrorMessage } from '../../utils/errorMessage'
@@ -33,6 +37,7 @@ export function usePersonalTokens() {
       const result = await listPersonalTokens({ apiBase, signal: request.signal })
       if (request.current()) tokens.value = result
     } catch (error) {
+      if (error instanceof ApiError) error.silent = true
       if (request.current()) loadError.value = resolveErrorMessage(error, t, 'developer.tokens.loadFailed')
     } finally {
       if (request.current()) loading.value = false
@@ -52,6 +57,7 @@ export function usePersonalTokens() {
       await load()
       return request.current()
     } catch (error) {
+      if (error instanceof ApiError) error.silent = true
       if (request.current()) saveError.value = resolveErrorMessage(error, t, 'developer.tokens.saveFailed')
       return false
     } finally {
@@ -72,6 +78,7 @@ export function usePersonalTokens() {
       await load()
       return request.current()
     } catch (error) {
+      if (error instanceof ApiError) error.silent = true
       if (request.current()) saveError.value = resolveErrorMessage(error, t, 'developer.tokens.saveFailed')
       return false
     } finally {

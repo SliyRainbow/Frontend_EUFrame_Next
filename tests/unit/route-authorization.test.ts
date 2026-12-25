@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { navigateTo, resetNuxtImportMocks, useNuxtApp } from '#imports'
 import auth from '../../app/middleware/auth'
-import admin from '../../app/middleware/admin'
+import backoffice from '../../app/middleware/backoffice'
 import administrator from '../../app/middleware/administrator'
 import { useAuthDialog } from '../../app/composables/auth/useAuthDialog'
 
@@ -45,8 +45,8 @@ describe('route authorization', () => {
     )
 
     vi.mocked(navigateTo).mockClear()
-    const adminRoute = { path: '/admin/users', fullPath: '/admin/users' } as Parameters<typeof admin>[0]
-    admin(adminRoute, adminRoute)
+    const adminRoute = { path: '/admin/users', fullPath: '/admin/users' } as Parameters<typeof backoffice>[0]
+    backoffice(adminRoute, adminRoute)
     expect(navigateTo).toHaveBeenCalledWith(
       { path: '/', query: { auth: 'login', redirect: '/admin/users' } },
       { replace: true }
@@ -55,7 +55,7 @@ describe('route authorization', () => {
 
   it('permits reviewers in the backoffice but denies administrator-only pages', () => {
     Object.assign(authorization, { authenticated: true, backoffice: true })
-    admin(to, fromHome)
+    backoffice(to, fromHome)
     expect(navigateTo).not.toHaveBeenCalled()
     administrator(to, fromHome)
     expect(navigateTo).toHaveBeenCalledWith('/admin')
@@ -63,7 +63,7 @@ describe('route authorization', () => {
 
   it('rejects an ordinary signed-in user from the backoffice', () => {
     authorization.authenticated = true
-    admin(to, fromHome)
+    backoffice(to, fromHome)
     expect(navigateTo).toHaveBeenCalledWith('/')
   })
 })

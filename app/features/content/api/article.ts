@@ -85,9 +85,6 @@ export interface ApiContentArticleDetail {
   version: number
   tags: string[]
   taxonomy?: Array<{
-    dimensionKey: string
-    dimensionNameZh: string
-    dimensionNameEn: string
     termId: ApiId
     termKey: string
     termNameZh: string
@@ -270,7 +267,12 @@ export function mapApiContentArticle(
     id: id(payload.id), authorId: id(payload.authorId), type: payload.type, status: payload.status, visibility: payload.visibility,
     title: payload.title, summary: payload.summary ?? '', bodyHtml: payload.bodyHtml, rating: payload.rating,
     publishedAt: payload.publishedAt, updatedAt: payload.updatedAt, version: payload.version, tags: [...payload.tags],
-    taxonomy: (payload.taxonomy ?? []).map(term => ({ ...term, termId: id(term.termId) })),
+    taxonomy: (payload.taxonomy ?? []).map(term => ({
+      termId: id(term.termId),
+      termKey: term.termKey,
+      termNameZh: term.termNameZh,
+      termNameEn: term.termNameEn
+    })),
     downloads: payload.downloads,
     cover: media(payload.cover, true),
     author: payload.author ? { id: id(payload.author.id), displayName: payload.author.displayName, avatarUrl: safeImageUrl(payload.author.avatarUrl) } : null,

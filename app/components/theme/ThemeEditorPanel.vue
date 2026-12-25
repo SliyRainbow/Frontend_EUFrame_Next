@@ -78,13 +78,26 @@ function warnBeforeUnload(event: BeforeUnloadEvent) {
   if (editor.dirty.value) event.preventDefault()
 }
 
+let unloadBound = false
+function syncUnloadGuard(dirty: boolean) {
+  if (typeof window === 'undefined') return
+  if (dirty && !unloadBound) {
+    window.addEventListener('beforeunload', warnBeforeUnload)
+    unloadBound = true
+  } else if (!dirty && unloadBound) {
+    window.removeEventListener('beforeunload', warnBeforeUnload)
+    unloadBound = false
+  }
+}
+
+watch(editor.dirty, syncUnloadGuard, { immediate: true })
+
 onMounted(() => {
   window.addEventListener('keydown', onKeydown)
-  window.addEventListener('beforeunload', warnBeforeUnload)
 })
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown)
-  window.removeEventListener('beforeunload', warnBeforeUnload)
+  syncUnloadGuard(false)
 })
 </script>
 

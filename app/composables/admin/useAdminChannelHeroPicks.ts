@@ -43,7 +43,11 @@ export function resolveChannelHeroType(raw: unknown): ContentType | null {
   return (HERO_PICK_CHANNELS as readonly string[]).includes(upper) ? (upper as ContentType) : null
 }
 
-export function useAdminChannelHeroPicks(initialChannel: ContentType = 'VIDEO') {
+export function useAdminChannelHeroPicks(
+  initialChannel: ContentType = 'VIDEO',
+  options: { autoLoad?: boolean } = {}
+) {
+  const autoLoad = options.autoLoad ?? true
   const { t } = useI18n()
   const { sessionKey, isBackoffice } = useAuthSession()
   const feedback = useFeedback()
@@ -79,10 +83,11 @@ export function useAdminChannelHeroPicks(initialChannel: ContentType = 'VIDEO') 
   }
 
   function applyServerState(data: { type: ContentType; heroSlotCount: number; version: number; items: ChannelHeroPickItem[] }) {
-    activeChannel.value = data.type
-    heroSlotCount.value = data.heroSlotCount
-    version.value = data.version
-    const normalized = cloneItems(data.items)
+    const resolvedChannel = resolveChannelHeroType(data?.type) ?? activeChannel.value
+    activeChannel.value = resolvedChannel
+    heroSlotCount.value = typeof data?.heroSlotCount === 'number' ? data.heroSlotCount : defaultSlotCount(resolvedChannel)
+    version.value = typeof data?.version === 'number' ? data.version : 0
+    const normalized = cloneItems(Array.isArray(data?.items) ? data.items : [])
     items.value = normalized
     savedItems.value = cloneItems(normalized)
     baseline.value = serializeDraft(normalized)
@@ -281,11 +286,11 @@ export function useAdminChannelHeroPicks(initialChannel: ContentType = 'VIDEO') 
   watch(sessionKey, () => {
     const currentChannel = activeChannel.value
     resetAll()
-    void load(currentChannel)
+    if (autoLoad) void load(currentChannel)
   }, { flush: 'sync' })
 
   onMounted(() => {
-    void load(activeChannel.value)
+    if (autoLoad) void load(activeChannel.value)
   })
 
   return {

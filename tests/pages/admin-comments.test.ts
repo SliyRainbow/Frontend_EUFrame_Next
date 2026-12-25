@@ -16,6 +16,20 @@ const api = vi.hoisted(() => ({
 }))
 vi.mock('../../app/features/content/api/commentModeration', () => api)
 
+const forumRepliesApi = vi.hoisted(() => ({
+  fetchAdminForumReplies: vi.fn(),
+  highlightAdminForumReply: vi.fn(),
+  deleteAdminForumReply: vi.fn()
+}))
+vi.mock('../../app/features/forum/api/admin', () => forumRepliesApi)
+
+const commerceEvaluationsApi = vi.hoisted(() => ({
+  fetchAdminEvaluations: vi.fn(),
+  hideEvaluation: vi.fn(),
+  unhideEvaluation: vi.fn()
+}))
+vi.mock('../../app/features/commerce/api/evaluationModeration', () => commerceEvaluationsApi)
+
 const navBadges = vi.hoisted(() => ({ refresh: vi.fn() }))
 vi.mock('../../app/composables/admin/useAdminNavBadges', () => ({ useAdminNavBadges: () => navBadges }))
 
@@ -68,8 +82,16 @@ describe('AdminCommentsPage', () => {
   beforeEach(() => {
     resetNuxtImportMocks()
     for (const mock of Object.values(api)) mock.mockReset()
+    for (const mock of Object.values(forumRepliesApi)) mock.mockReset()
+    for (const mock of Object.values(commerceEvaluationsApi)) mock.mockReset()
     for (const spy of Object.values(feedback)) spy.mockClear()
     navBadges.refresh.mockClear()
+    forumRepliesApi.fetchAdminForumReplies.mockResolvedValue({
+      content: [], totalElements: 0, totalPages: 0, number: 0, size: 20
+    })
+    commerceEvaluationsApi.fetchAdminEvaluations.mockResolvedValue({
+      content: [], totalElements: 0, totalPages: 0, number: 1, size: 20
+    })
     api.fetchModerationComments.mockResolvedValue(pageOf([
       comment(),
       comment({ id: '502', parentId: '480', replyCount: 0, likeCount: 0, authorId: '3', authorName: '老站的小明', legacyGuest: true, content: '好看' })
@@ -161,9 +183,7 @@ describe('AdminCommentsPage', () => {
     const wrapper = mount(CommentsPage, { global })
     await flushPromises()
 
-    const tabs = wrapper.get('[data-testid="admin-comments-toolbar"] md-tabs')
-    ;(tabs.element as HTMLElement & { activeTabIndex: number }).activeTabIndex = 1
-    await tabs.trigger('change')
+    await wrapper.findAll('[data-testid="admin-comments-toolbar"] [role="tab"]')[1]!.trigger('click')
     await flushPromises()
 
     expect(api.fetchModerationComments).toHaveBeenLastCalledWith(
@@ -188,10 +208,7 @@ describe('AdminCommentsPage', () => {
     const wrapper = mount(CommentsPage, { global })
     await flushPromises()
 
-    // md-tabs 只在 change 事件的 target 上给出新下标
-    const tabs = wrapper.get('[data-testid="admin-comments-toolbar"] md-tabs')
-    ;(tabs.element as HTMLElement & { activeTabIndex: number }).activeTabIndex = 2
-    await tabs.trigger('change')
+    await wrapper.findAll('[data-testid="admin-comments-toolbar"] [role="tab"]')[2]!.trigger('click')
     await flushPromises()
 
     expect(api.fetchModerationComments).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'deleted', page: 1 }), expect.objectContaining({ signal: expect.any(AbortSignal) }))
@@ -242,9 +259,7 @@ describe('AdminCommentsPage', () => {
     expect(replyBody.text()).toContain('谢谢解答')
 
     // 切换到已删除列表：无操作人与时间的老站归档删除行显示清晰说明，而非断句
-    const tabs = wrapper.get('[data-testid="admin-comments-toolbar"] md-tabs')
-    ;(tabs.element as HTMLElement & { activeTabIndex: number }).activeTabIndex = 2
-    await tabs.trigger('change')
+    await wrapper.findAll('[data-testid="admin-comments-toolbar"] [role="tab"]')[2]!.trigger('click')
     await flushPromises()
 
     const archivedRow = wrapper.findAll('tbody tr')[1]!
@@ -264,5 +279,127 @@ describe('AdminCommentsPage', () => {
     expect(smileyImg.attributes('src')).toBe('/smilies/%E5%B0%8F%E9%A9%AC/flutteryay.png')
     expect(row.text()).toContain('太棒啦')
     expect(row.text()).not.toContain('[g=小马/flutteryay.png]')
+  })
+
+  it('switches between Work Comments, Topic Replies, and Product Reviews scopes and governs forum replies', async () => {
+    forumRepliesApi.fetchAdminForumReplies.mockResolvedValue({
+      content: [
+        {
+          id: '801',
+          topicId: '468',
+          topicTitle: '像素共绘活动总结帖',
+          boardSlug: 'pony-chat',
+          boardName: '小马经验杂谈',
+          authorId: '19',
+          authorName: '云宝画师',
+          authorAvatarUrl: '',
+          parentReplyId: null,
+          floorNo: 2,
+          parentFloorNo: null,
+          parentAuthorName: null,
+          parentExcerpt: null,
+          parentDeleted: false,
+          replyToAuthorName: null,
+          content: '这张像素全景图拼得太震撼了！',
+          imageUrls: [],
+          status: 'PUBLISHED',
+          reactionCount: 6,
+          childCount: 2,
+          highlighted: false,
+          accepted: false,
+          createdAt: '2026-12-15T10:00:00Z',
+          deletedBy: null,
+          deletedByName: null,
+          deletedAt: null,
+          deleteReason: null
+        },
+        {
+          id: '802',
+          topicId: '468',
+          topicTitle: '像素共绘活动总结帖',
+          boardSlug: 'pony-chat',
+          boardName: '小马经验杂谈',
+          authorId: '22',
+          authorName: '紫悦',
+          authorAvatarUrl: '',
+          parentReplyId: '801',
+          floorNo: null,
+          parentFloorNo: 2,
+          parentAuthorName: '云宝画师',
+          parentExcerpt: '这张像素全景图拼得太震撼了！',
+          parentDeleted: false,
+          replyToAuthorName: '云宝画师',
+          content: '标准最佳答案',
+          imageUrls: [],
+          status: 'PUBLISHED',
+          reactionCount: 0,
+          childCount: 0,
+          highlighted: true,
+          accepted: true,
+          createdAt: '2026-12-15T10:05:00Z',
+          deletedBy: null,
+          deletedByName: null,
+          deletedAt: null,
+          deleteReason: null
+        }
+      ],
+      totalElements: 2,
+      totalPages: 1,
+      number: 0,
+      size: 20
+    })
+    forumRepliesApi.highlightAdminForumReply.mockResolvedValue(undefined)
+    forumRepliesApi.deleteAdminForumReply.mockResolvedValue(undefined)
+
+    const wrapper = mount(CommentsPage, { global })
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="admin-comments-scope-works"]').attributes('aria-selected')).toBe('true')
+
+    // 切换到「帖子评论」分栏
+    await wrapper.get('[data-testid="admin-comments-scope-forum"]').trigger('click')
+    await flushPromises()
+
+    expect(useRouter().replace).toHaveBeenLastCalledWith({ query: { scope: 'forum' } })
+    expect(forumRepliesApi.fetchAdminForumReplies).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'PUBLISHED', page: 1, size: 20 }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    )
+    const rows = wrapper.findAll('[data-testid="admin-forum-replies-table"] tbody tr')
+    expect(rows).toHaveLength(2)
+    expect(rows[0]!.text()).toContain('#2 楼')
+    expect(rows[0]!.text()).toContain('2 条楼中楼')
+    expect(rows[1]!.text()).toContain('已采纳回答')
+    expect(rows[1]!.text()).toContain('精彩回复')
+    // 已采纳回答受保护不可直接删除
+    expect(wrapper.get('[data-testid="admin-forum-replies-delete-802"]').attributes('disabled')).toBeDefined()
+
+    // 标记精彩回复
+    await wrapper.get('[data-testid="admin-forum-replies-highlight-801"]').trigger('click')
+    await flushPromises()
+    expect(forumRepliesApi.highlightAdminForumReply).toHaveBeenCalledWith(
+      '801',
+      true,
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    )
+
+    // 删除主楼回帖：提示连带删除楼中楼并携带审计理由
+    await wrapper.get('[data-testid="admin-forum-replies-delete-801"]').trigger('click')
+    expect(wrapper.get('[data-testid="forum-reply-delete-children-warning"]').text()).toContain('2 条楼中楼回复将一并删除')
+    await wrapper.get('[data-preset="advertising"]').trigger('click')
+    await wrapper.get('[data-testid="forum-reply-delete-confirm"]').trigger('click')
+    await flushPromises()
+    expect(forumRepliesApi.deleteAdminForumReply).toHaveBeenCalledWith(
+      '801',
+      '广告或站外引流',
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    )
+
+    // 切换到「商品评价」分栏
+    await wrapper.get('[data-testid="admin-comments-scope-commerce"]').trigger('click')
+    await flushPromises()
+    expect(useRouter().replace).toHaveBeenLastCalledWith({ query: { scope: 'commerce' } })
+    expect(commerceEvaluationsApi.fetchAdminEvaluations).toHaveBeenCalled()
+    wrapper.unmount()
   })
 })

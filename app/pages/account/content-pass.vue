@@ -64,7 +64,6 @@ onMounted(() => { void load() })
 
     <ContentPassPurchaseDialog
       :offer="buying"
-      :current="overview?.pass ?? null"
       @close="buying = null"
       @purchased="purchased"
       @stale="load()"

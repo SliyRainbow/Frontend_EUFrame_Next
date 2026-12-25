@@ -34,6 +34,7 @@ vi.mock('../../app/composables/system/useSiteSettings', () => ({ useSiteSettings
 vi.mock('../../app/features/user/api/profile', () => ({ fetchUserProfile: vi.fn(async () => null) }))
 vi.mock('../../app/features/user/api/follow', () => ({ setFollowing: vi.fn() }))
 vi.mock('../../app/features/content/api/articleActions', () => ({
+  deleteArticleComment: vi.fn(async () => {}),
   fetchArticleCommentReplies: vi.fn(),
   fetchArticleCommentThread: vi.fn(),
   fetchArticleActionStatus: vi.fn(async () => ({ liked: false, collected: false })),

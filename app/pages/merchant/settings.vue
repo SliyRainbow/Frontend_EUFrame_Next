@@ -9,8 +9,8 @@ import LoadErrorState from '../../components/ui/LoadErrorState.vue'
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n } from '#imports'
-import AdminStatusBadge, { type AdminStatusTone } from '../../components/admin/AdminStatusBadge.vue'
-import PageHeader from '../../components/content/common/PageHeader.vue'
+import StatusBadge, { type StatusTone } from '../../components/ui/StatusBadge.vue'
+import PageHeader from '../../components/ui/PageHeader.vue'
 import ShopAvatarField from '../../components/commerce/ShopAvatarField.vue'
 import MerchantReturnAddressForm from '../../components/merchant/MerchantReturnAddressForm.vue'
 import MerchantShippingForm from '../../components/merchant/MerchantShippingForm.vue'
@@ -48,7 +48,7 @@ function valueFromEvent(event: Event): string {
 // 与后端 Merchant 的不变量同口径：裁掉空白再判空，粘贴带来的首尾空格不算已填写
 const formReady = computed(() => Boolean(form.value.displayName.trim()))
 
-function shopStatusTone(status: string | undefined): AdminStatusTone {
+function shopStatusTone(status: string | undefined): StatusTone {
   if (status === 'ACTIVE') return 'success'
   if (status === 'SUSPENDED') return 'warning'
   return 'neutral'
@@ -107,7 +107,7 @@ useSeo({ title: () => t('merchant.settings.title'), robots: 'noindex,nofollow' }
         <div class="space-y-1">
           <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('merchant.settings.status') }}</dt>
           <dd class="text-[var(--md-sys-color-on-surface)]">
-            <AdminStatusBadge
+            <StatusBadge
               :tone="shopStatusTone(merchant.workspace.value?.status)"
               :label="t(`merchant.settings.statusValue.${(merchant.workspace.value?.status ?? 'ACTIVE').toLowerCase()}`)"
             />

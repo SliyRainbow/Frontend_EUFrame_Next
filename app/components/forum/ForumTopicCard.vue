@@ -6,6 +6,7 @@ import { formatContentDate } from '../../features/content/presentation/detailPre
 import { safeImageUrl } from '../../utils/safeUrl'
 import { vImageFailure } from '../../utils/imageFailure'
 import type { ForumTopicSummary } from '../../features/forum/api/forum'
+import { formatForumScore, forumScoreIcon } from '../../features/forum/presentation/score'
 import ForumSubjectLink from './ForumSubjectLink.vue'
 
 const props = withDefaults(defineProps<{ topic: ForumTopicSummary; showBoard?: boolean }>(), { showBoard: true })
@@ -78,9 +79,15 @@ const activityLabel = computed(() => t(props.topic.replyCount > 0 ? 'forum.feed.
         </template>
       </div>
       <div class="forum-topic-card__metrics">
-        <span v-if="topic.scoreTotal" data-testid="forum-topic-score" class="forum-topic-card__score" :aria-label="t('forum.score.badge', { score: topic.scoreTotal })">
-          <UIcon name="i-lucide-award" class="size-3.5" aria-hidden="true" />
-          {{ topic.scoreTotal > 0 ? `+${topic.scoreTotal}` : topic.scoreTotal }}
+        <span
+          v-if="topic.scoreTotal"
+          data-testid="forum-topic-score"
+          class="forum-topic-card__score"
+          :class="topic.scoreTotal > 0 ? 'forum-topic-card__score--positive' : 'forum-topic-card__score--negative'"
+          :aria-label="t('forum.score.badge', { score: topic.scoreTotal })"
+        >
+          <UIcon :name="forumScoreIcon(topic.scoreTotal)" class="size-3.5" aria-hidden="true" />
+          {{ formatForumScore(topic.scoreTotal) }}
         </span>
         <span :aria-label="t('forum.feed.views', { count: n(topic.viewCount) })">
           <UIcon name="i-lucide-eye" class="size-3.5" aria-hidden="true" />{{ n(topic.viewCount) }}
@@ -131,7 +138,8 @@ const activityLabel = computed(() => t(props.topic.replyCount > 0 ? 'forum.feed.
 .forum-topic-card__tag { max-width: 10rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .forum-topic-card__metrics { display: flex; margin-left: auto; flex-shrink: 0; align-items: center; gap: 0.875rem; font-variant-numeric: tabular-nums; }
 .forum-topic-card__metrics > span { display: inline-flex; align-items: center; gap: 0.25rem; }
-.forum-topic-card__score { color: var(--md-sys-color-primary); font-weight: 600; }
+.forum-topic-card__score--positive { color: var(--md-sys-color-primary); font-weight: 600; }
+.forum-topic-card__score--negative { color: var(--md-sys-color-on-surface-variant); font-weight: 500; }
 @media (max-width: 639px) {
   .forum-topic-card { gap: 0.75rem; padding: 1rem; }
   .forum-topic-card__content { gap: 0.75rem; }

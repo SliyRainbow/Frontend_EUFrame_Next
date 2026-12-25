@@ -3,7 +3,7 @@
  *
  * 日历上的「昨天」「今年」都按业务时区（北京时间）判断，而不是浏览器所在时区——
  * 同一条动态在服务端渲染与客户端水合时必须算出同一个字符串，否则会触发水合不匹配。
- * 词语走 i18n；数字与日期格式沿用 [message-time](./message-time.ts) 的约定。
+ * 词语走 i18n；数字与日期解析规则沿用 `utils/messageTime.ts` 的约定。
  */
 import { parseMessageDate } from './messageTime'
 

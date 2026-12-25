@@ -48,8 +48,8 @@ describe('AuthPanel', () => {
     expect(wrapper.get('[data-testid="auth-login-form"]')).toBeTruthy()
     expect(wrapper.get('[data-testid="auth-link-register"]')).toBeTruthy()
     expect(wrapper.get('[data-testid="auth-link-forgot-password"]')).toBeTruthy()
-    expect(wrapper.get('[data-testid="auth-panel-terms"] a[href="/docs/user-agreement"]').text()).toBe('用户协议')
-    expect(wrapper.get('[data-testid="auth-panel-terms"] a[href="/docs/privacy-policy"]').text()).toBe('隐私政策')
+    expect(wrapper.get('[data-testid="auth-panel-terms"] a[href="/docs/terms"]').text()).toBe('用户协议')
+    expect(wrapper.get('[data-testid="auth-panel-terms"] a[href="/docs/privacy"]').text()).toBe('隐私政策')
   })
 
   it('switches between login, register and reset inside the same dialog', async () => {

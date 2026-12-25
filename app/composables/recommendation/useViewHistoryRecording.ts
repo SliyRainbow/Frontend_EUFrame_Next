@@ -1,4 +1,4 @@
-import { computed, onScopeDispose, ref, toValue, watch, type MaybeRefOrGetter } from 'vue'
+import { computed, getCurrentScope, onScopeDispose, ref, toValue, watch, type MaybeRefOrGetter } from 'vue'
 import { useRuntimeConfig } from '#imports'
 import { useAuthSession } from '../auth/useAuthSession'
 import { recordArticleView } from '../../features/recommendation/api/viewHistory'
@@ -80,7 +80,7 @@ export function useViewHistoryRecording(
 
   const onVisibilityChange = () => { pageVisible.value = document.visibilityState === 'visible' }
   document.addEventListener('visibilitychange', onVisibilityChange)
-  onScopeDispose(() => {
+  if (getCurrentScope()) onScopeDispose(() => {
     pause()
     document.removeEventListener('visibilitychange', onVisibilityChange)
   })

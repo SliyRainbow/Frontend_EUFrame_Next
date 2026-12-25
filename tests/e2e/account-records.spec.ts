@@ -11,7 +11,7 @@ async function login(page: Page, target: string) {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await mockAuthenticatedBackground(page)
   await page.route('**/api/v1/system/settings', route => fulfill(route, {}))
-  await page.route('**/api/v1/content/taxonomy', route => fulfill(route, { dimensions: [] }))
+  await page.route('**/api/v1/content/taxonomy', route => fulfill(route, { terms: [] }))
   let signedIn = false
   await page.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, profile) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
   await page.route('**/api/v1/users/42', route => fulfill(route, profile))

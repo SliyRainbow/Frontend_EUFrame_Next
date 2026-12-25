@@ -27,6 +27,7 @@ vi.mock('../../app/features/user/api/follow', () => ({
   setFollowing: interactionMocks.setAuthorFollowing
 }))
 vi.mock('../../app/features/content/api/articleActions', () => ({
+  deleteArticleComment: vi.fn(async () => {}),
   fetchArticleCommentReplies: vi.fn(),
   fetchArticleCommentThread: vi.fn(),
   fetchArticleComments: interactionMocks.fetchCommentsPage,
@@ -323,5 +324,21 @@ describe('VideoDetailPage', () => {
     expect(wrapper.find('[data-testid="load-error-state"]').exists()).toBe(true)
     // 传输层的原始文案任何情况下都不该出现在界面上。
     expect(wrapper.text()).not.toContain('网络断开')
+  })
+
+  it('omits the top video player stage when no playable sourceUrl exists once loaded', async () => {
+    const empty = createEmptyVideoDetail('77')
+    empty.title = '纯介绍视频稿件'
+    empty.description = '<p>外链视频介绍正文</p>'
+    detailState.detail.value = empty
+    detailState.loaded.value = true
+
+    const { default: VideoDetailPage } = await import('../../app/pages/video/[id].vue')
+    const wrapper = mount(VideoDetailPage, { global })
+    await Promise.resolve()
+
+    expect(wrapper.find('[data-testid="video-player-panel"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="video-player-empty"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="video-detail-description"]').text()).toContain('外链视频介绍正文')
   })
 })

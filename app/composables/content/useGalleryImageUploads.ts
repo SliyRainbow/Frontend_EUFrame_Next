@@ -1,4 +1,4 @@
-import { computed, onScopeDispose, ref, shallowRef, type Ref } from 'vue'
+import { computed, getCurrentScope, onScopeDispose, ref, shallowRef, type Ref } from 'vue'
 import { useMediaUpload } from '../media/useMediaUpload'
 import { batchUploadSlots } from '../../runtime/mediaUploadSlots.client'
 import type { UploadTask } from '../../runtime/mediaUpload.client'
@@ -119,7 +119,7 @@ export function useGalleryImageUploads(options: UseGalleryImageUploadsOptions) {
     deliver()
   }
 
-  onScopeDispose(() => {
+  if (getCurrentScope()) onScopeDispose(() => {
     entries.value.forEach(entry => URL.revokeObjectURL(entry.previewUrl))
     previews.forEach(url => URL.revokeObjectURL(url))
     previews.clear()

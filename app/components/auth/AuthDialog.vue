@@ -1,17 +1,31 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { navigateTo, useI18n, useRoute } from '#imports'
 import ModalDialog from '../ui/ModalDialog.vue'
 import AuthPanel from './AuthPanel.vue'
 import { useAuthDialog } from '../../composables/auth/useAuthDialog'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
-import { safeInternalRoute } from '../../utils/safeUrl'
+import { useSiteSettings } from '../../composables/system/useSiteSettings'
+import { safeImageUrl, safeInternalRoute } from '../../utils/safeUrl'
 
-/** Application-level authentication dialog with an optional decorative image. */
+/** Application-level authentication dialog with configurable brand artwork or MD3 expressive canvas. */
 const { t } = useI18n()
 const route = useRoute()
+const siteSettings = useSiteSettings()
 const { authDialog, closeAuthDialog, dismissAuthDialog, switchAuthMode, syncRouteAuthQuery } = useAuthDialog()
 const { currentUser, isAuthenticated, bootRefreshPending } = useAuthSession()
+
+const artFailed = ref(false)
+const configuredBannerUrl = computed(() => {
+  const raw = siteSettings.site.value.authBannerUrl?.trim()
+  return raw ? safeImageUrl(raw, '') : ''
+})
+watch(configuredBannerUrl, () => {
+  artFailed.value = false
+})
+const activeBannerUrl = computed(() => (!artFailed.value && configuredBannerUrl.value ? configuredBannerUrl.value : ''))
+const brandSiteName = computed(() => siteSettings.site.value.siteName?.trim() || 'EUFrame')
+const brandSlogan = computed(() => siteSettings.site.value.slogan?.trim() || '')
 
 const visible = computed(() => authDialog.value.open && !bootRefreshPending.value)
 const mode = computed(() => authDialog.value.mode)
@@ -50,18 +64,39 @@ watch(() => route.fullPath, () => {
     @close="dismissAuthDialog()"
   >
     <div class="auth-split">
-      <!-- Decorative image; excluded from the accessibility tree. -->
+      <!-- Decorative brand visual; uses custom authBannerUrl when configured, otherwise renders neutral MD3 brand canvas. -->
       <div class="auth-split__art" aria-hidden="true">
         <img
+          v-if="activeBannerUrl"
           loading="lazy"
           data-testid="auth-dialog-art"
           class="auth-split__image dark:brightness-[0.85]"
-          src="/auth/panel.webp"
+          :src="activeBannerUrl"
           alt=""
           decoding="async"
           width="440"
           height="594"
+          @error="artFailed = true"
         >
+        <div
+          v-else
+          data-testid="auth-dialog-art"
+          class="relative flex h-full w-full flex-col justify-between overflow-hidden bg-gradient-to-br from-[var(--md-sys-color-primary-container)] via-[var(--md-sys-color-surface-container)] to-[var(--md-sys-color-secondary-container)] p-8 text-[var(--md-sys-color-on-primary-container)]"
+        >
+          <div class="pointer-events-none absolute -right-12 -top-12 size-56 rounded-full bg-[var(--md-sys-color-primary)]/12 blur-2xl" />
+          <div class="pointer-events-none absolute -bottom-16 -left-10 size-64 rounded-full bg-[var(--md-sys-color-tertiary)]/14 blur-2xl" />
+          <div class="relative z-10 inline-flex size-12 items-center justify-center rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)]/80 text-[var(--md-sys-color-primary)] shadow-xs">
+            <UIcon name="i-lucide-sparkles" class="size-6" />
+          </div>
+          <div class="relative z-10 space-y-2">
+            <p class="text-2xl font-black tracking-tight text-[var(--md-sys-color-on-surface)]">
+              {{ brandSiteName }}
+            </p>
+            <p v-if="brandSlogan" class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+              {{ brandSlogan }}
+            </p>
+          </div>
+        </div>
       </div>
 
       <div class="auth-split__panel">

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from '#imports'
-import UIcon from '../UIcon.vue'
+import UIcon from './UIcon.vue'
 
 const props = withDefaults(defineProps<{
   modelValue: string

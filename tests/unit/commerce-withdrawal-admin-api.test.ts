@@ -8,7 +8,7 @@ import { httpFailure } from '../fixtures/api-problem'
  */
 import {
   fetchAdminWithdrawals,
-  isWithdrawalStale,
+  isAdminWithdrawalStale,
   markWithdrawalPaid,
   rejectWithdrawal,
   startWithdrawalPayout
@@ -122,9 +122,9 @@ describe('admin withdrawal api', () => {
 
     expect(error).toBeInstanceOf(ApiError)
     expect((error as ApiError).code).toBe('commerce.withdrawal.taken_by_other')
-    expect(isWithdrawalStale(error)).toBe(true)
-    expect(isWithdrawalStale(new ApiError(404, '提现记录不存在'))).toBe(true)
-    expect(isWithdrawalStale(new ApiError(400, '请填写打款流水号或备注'))).toBe(false)
-    expect(isWithdrawalStale(new Error('offline'))).toBe(false)
+    expect(isAdminWithdrawalStale(error)).toBe(true)
+    expect(isAdminWithdrawalStale(new ApiError(404, '提现记录不存在'))).toBe(true)
+    expect(isAdminWithdrawalStale(new ApiError(400, '请填写打款流水号或备注'))).toBe(false)
+    expect(isAdminWithdrawalStale(new Error('offline'))).toBe(false)
   })
 })

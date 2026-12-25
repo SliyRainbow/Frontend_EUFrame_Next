@@ -4,7 +4,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import ContentRichTextEditor from './ContentRichTextEditor.vue'
 import ModalDialog from '../../ui/ModalDialog.vue'
-import UMdSelect from '../../UMdSelect.vue'
+import UMdSelect from '../../ui/UMdSelect.vue'
 import { fetchEditableChapterBody } from '../../../features/content/api/authoring'
 import {
   DOWNLOAD_POLICIES,
@@ -46,6 +46,7 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
   'update:chapters': [chapters: LiteratureChapterDraft[]]
   'update:ebookPolicy': [policy: DownloadPolicy]
+  'images-pending': [pending: boolean]
 }>()
 
 const { t, locale } = useI18n()
@@ -249,9 +250,10 @@ watch(selected, (chapter) => { if (chapter) void loadBody(chapter) }, { immediat
               :placeholder="t('creator.literature.chapters.bodyPlaceholder')"
               test-id="literature-chapter-body-input"
               @update:model-value="update({ bodyHtml: $event })"
+              @images-pending="emit('images-pending', $event)"
             />
             <template #fallback>
-              <div class="min-h-[24rem] rounded-lg border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)]" aria-busy="true"><span class="sr-only">{{ t('creator.editor.richText.loading') }}</span></div>
+              <div class="min-h-[24rem] rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-low)]" aria-busy="true"><span class="sr-only">{{ t('creator.editor.richText.loading') }}</span></div>
             </template>
           </ClientOnly>
         </div>

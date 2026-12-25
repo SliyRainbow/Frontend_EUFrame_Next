@@ -4,7 +4,7 @@ import { useAdminDashboard } from '../../app/composables/admin/useAdminDashboard
 import { useAuthSession } from '../../app/composables/auth/useAuthSession'
 
 const api = vi.hoisted(() => ({ stats: vi.fn(), users: vi.fn(), queue: vi.fn() }))
-vi.mock('../../app/features/admin/api/dashboard', () => ({ fetchAdminDashboardStats: api.stats }))
+vi.mock('../../app/features/system/api/adminDashboard', () => ({ fetchAdminDashboardStats: api.stats }))
 vi.mock('../../app/features/user/api/admin', () => ({ fetchAdminUsers: api.users }))
 vi.mock('../../app/features/content/api/review', () => ({ fetchReviewQueue: api.queue }))
 

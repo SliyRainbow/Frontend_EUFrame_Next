@@ -14,8 +14,10 @@ import RichTextContent from '../../shared/RichTextContent.vue'
 import GalleryImageCollection from '../../content/detail/GalleryImageCollection.vue'
 import MusicPlayer from '../../content/music/MusicPlayer.vue'
 import VideoPlayerPanel from '../../content/detail/VideoPlayerPanel.vue'
+import ReviewEmptyState from './ReviewEmptyState.vue'
 import ReviewGamePreview from './preview/ReviewGamePreview.vue'
 import ReviewLiteraturePreview from './preview/ReviewLiteraturePreview.vue'
+import ReviewVideoEpisodes from './preview/ReviewVideoEpisodes.vue'
 import { createNativeAudioAdapter, useAudioPlayer } from '../../../composables/music/useAudioPlayer'
 import type { ContentArticleDetail } from '../../../features/content/model/article'
 import { mapGalleryImages } from '../../../features/content/presentation/galleryDetail'
@@ -39,6 +41,7 @@ const { t } = useI18n()
 const content = computed(() => props.article.content)
 
 const video = computed(() => content.value.kind === 'VIDEO' ? mapContentArticleToVideoDetail(props.article) : null)
+const videoEpisodes = computed(() => video.value?.episodes ?? [])
 const videoEpisode = computed(() => content.value.kind === 'VIDEO' ? content.value.episodes[episode.value] ?? null : null)
 const videoPlayer = computed(() => {
   const shown = video.value?.episodes[episode.value]
@@ -52,7 +55,7 @@ const musicPlayer = useAudioPlayer(
 )
 const musicLyrics = computed(() => music.value?.lyricsByTrackId[musicPlayer.activeId.value] ?? null)
 
-const showsBody = computed(() => props.article.type !== 'LITERATURE' || Boolean(props.article.bodyHtml.trim()))
+const showsBody = computed(() => props.article.type !== 'LITERATURE')
 const galleryImages = computed(() => mapGalleryImages(props.article))
 const baselineChapters = computed(() => props.baseline?.content.kind === 'LITERATURE' ? props.baseline.content.chapters : null)
 
@@ -69,12 +72,22 @@ watch(episode, () => {
     <!-- 顶部独立特色媒介舞台（视频播放器 / 音乐播放器 / 图集画廊 / 游戏版本资源核验台 / 多章小说审阅台） -->
     <section ref="stage" class="review-article__stage" data-testid="review-article-stage">
       <template v-if="content.kind === 'VIDEO'">
-        <VideoPlayerPanel v-if="videoPlayer" preview :player="videoPlayer" :max-height="PLAYER_MAX_HEIGHT" />
-        <div v-else class="review-article__screen">
-          <div class="review-unavailable review-unavailable--dark">
-            <UIcon :name="videoEpisode ? 'i-lucide-file-x' : 'i-lucide-film'" />
-            <span>{{ videoEpisode ? t(`${PREVIEW}.unavailableFile`, { id: videoEpisode.source.id }) : t(`${PREVIEW}.video.empty`) }}</span>
+        <div
+          v-if="videoPlayer || videoEpisode"
+          :class="['review-video-stage', { 'review-video-stage--multi': videoEpisodes.length > 1 }]"
+        >
+          <VideoPlayerPanel v-if="videoPlayer" preview :player="videoPlayer" :max-height="PLAYER_MAX_HEIGHT" />
+          <div v-else-if="videoEpisode" class="review-article__screen">
+            <div class="review-unavailable review-unavailable--dark">
+              <UIcon name="i-lucide-file-x" />
+              <span>{{ t(`${PREVIEW}.unavailableFile`, { id: videoEpisode.source.id }) }}</span>
+            </div>
           </div>
+          <ReviewVideoEpisodes
+            v-if="videoEpisodes.length > 1"
+            v-model="episode"
+            :episodes="videoEpisodes"
+          />
         </div>
       </template>
 
@@ -90,36 +103,46 @@ watch(episode, () => {
           :lyrics-source="musicLyrics"
           :player="musicPlayer"
         />
-        <div v-else class="review-unavailable review-article__placeholder">
-          <UIcon name="i-lucide-music" /><span>{{ t(`${PREVIEW}.music.empty`) }}</span>
-        </div>
       </template>
 
-      <div v-else-if="content.kind === 'GALLERY'" class="review-article__stage-card review-article__stage-card--gallery">
-        <GalleryImageCollection :images="galleryImages" :layout-style="content.layoutStyle" :title="article.title" />
+      <div v-else-if="content.kind === 'GALLERY' && galleryImages.length" class="review-article__stage-card review-article__stage-card--gallery">
+        <GalleryImageCollection :images="galleryImages" :layout-style="content.layoutStyle || 'MASONRY'" :title="article.title" />
       </div>
 
-      <div v-else-if="content.kind === 'GAME'" class="review-article__stage-card">
-        <ReviewGamePreview :content="content" :downloads="article.downloads" />
-      </div>
+      <ReviewGamePreview
+        v-else-if="content.kind === 'GAME'"
+        :article="article"
+        :content="content"
+      />
 
-      <div v-else-if="content.kind === 'LITERATURE'" class="review-article__stage-card">
-        <ReviewLiteraturePreview
-          :article-id="article.id"
-          :chapters="content.chapters"
-          :baseline="baselineChapters"
-          @flag-chapters="emit('flagChapters', $event)"
-        />
-      </div>
+      <ReviewLiteraturePreview
+        v-else-if="content.kind === 'LITERATURE'"
+        :article-id="article.id"
+        :chapters="content.chapters"
+        :baseline="baselineChapters"
+        :intro-html="article.bodyHtml"
+        @flag-chapters="emit('flagChapters', $event)"
+      />
     </section>
 
-    <!-- 底部独立正文 / 作品介绍卡片 -->
+    <!-- 底部独立文稿卡片（无冗余表单小标题，保持纯粹阅读流） -->
     <section v-if="showsBody" class="review-article__card" data-testid="review-article-card">
       <div class="review-article__body">
-        <h2>{{ t(`${PREVIEW}.${article.type === 'LITERATURE' ? 'introduction' : 'body'}`) }}</h2>
-        <RichTextContent :html="article.bodyHtml" reveal-hidden-rules data-testid="review-article-body">
+        <RichTextContent
+          v-if="article.bodyHtml?.trim()"
+          :html="article.bodyHtml"
+          variant="reading"
+          reveal-hidden-rules
+          data-testid="review-article-body"
+        >
           <template #empty>{{ t(`${PREVIEW}.bodyEmpty`) }}</template>
         </RichTextContent>
+        <ReviewEmptyState
+          v-else
+          data-testid="review-article-body"
+          icon="i-lucide-file-text"
+          :message="t(`${PREVIEW}.bodyEmpty`)"
+        />
       </div>
     </section>
   </div>
@@ -137,16 +160,19 @@ watch(episode, () => {
   min-width: 0;
 }
 
+.review-article__stage:empty {
+  display: none;
+}
+
 .review-article__stage-card,
 .review-article__card {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 24px;
-  padding: 24px 28px;
+  gap: 20px;
+  padding: 26px 30px;
   border-radius: var(--md-sys-shape-extra-large, 24px);
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 70%, transparent);
   overflow-wrap: break-word;
-  background: var(--md-sys-color-surface-container-lowest);
+  background: var(--md-sys-color-surface-container-low);
 }
 
 .review-article__stage-card--gallery {
@@ -158,16 +184,21 @@ watch(episode, () => {
   background: transparent;
 }
 
+.review-video-stage--multi {
+  overflow: hidden;
+  border-radius: var(--md-sys-shape-extra-large, 24px);
+  background: var(--md-sys-color-surface-container-low);
+}
+
+.review-video-stage--multi :deep([data-testid="video-player-panel"]),
+.review-video-stage--multi .review-article__screen {
+  border-radius: 0;
+}
+
 .review-article__screen {
   overflow: hidden;
   border-radius: var(--md-sys-shape-extra-large, 24px);
   background: #000;
-}
-
-.review-article__placeholder {
-  border-radius: var(--md-sys-shape-extra-large, 24px);
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 70%, transparent);
-  background: var(--md-sys-color-surface-container-lowest);
 }
 
 .review-article__body h2 {

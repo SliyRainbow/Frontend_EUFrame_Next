@@ -10,7 +10,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
 import ContentPassPurchaseDialog from '../../../app/components/content-pass/ContentPassPurchaseDialog.vue'
 import { ApiError } from '../../../app/services/http'
-import type { MyPass, PassPlanOffer } from '../../../app/features/content-pass/model/contentPass'
+import type { PassPlanOffer } from '../../../app/features/content-pass/model/contentPass'
 import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
 
 const api = vi.hoisted(() => ({ purchasePass: vi.fn() }))
@@ -43,10 +43,6 @@ const global = {
   }
 }
 
-const TEEN_FOR_A_YEAR: MyPass = {
-  rating: 'TEEN', method: 'PURCHASE', grantedAt: '2026-09-01T00:00:00Z', expiresAt: '2027-09-01T00:00:00Z', active: true
-}
-
 function offer(overrides: Partial<PassPlanOffer> = {}): PassPlanOffer {
   return {
     id: '3', name: '高级通行证', description: null, rating: 'ADULT', durationDays: 30, pricePoints: 500, priceAmount: '6.00',
@@ -61,7 +57,7 @@ const RECEIPT = {
 }
 
 function mountDialog(target: PassPlanOffer = offer()) {
-  return mount(ContentPassPurchaseDialog, { props: { offer: target, current: TEEN_FOR_A_YEAR }, global })
+  return mount(ContentPassPurchaseDialog, { props: { offer: target }, global })
 }
 
 async function check(wrapper: VueWrapper, testId: string) {
@@ -122,6 +118,21 @@ describe('ContentPassPurchaseDialog', () => {
     expect(confirmButton(wrapper).attributes('disabled')).toBeDefined()
     await check(wrapper, 'content-pass-age-attested')
     expect(confirmButton(wrapper).attributes('disabled')).toBeUndefined()
+  })
+
+  it('requires explicit consent when an upgrade shortens the current pass', async () => {
+    const wrapper = mountDialog(offer({
+      change: 'UPGRADE',
+      shortensCurrent: true,
+      currentExpiresAt: '2026-12-01T08:00:00Z',
+      resultingExpiresAt: '2026-11-04T08:00:00Z'
+    }))
+    expect(wrapper.get('[data-testid="content-pass-purchase-shorter"]').text()).toContain('2026')
+    await check(wrapper, 'content-pass-age-attested')
+    expect(confirmButton(wrapper).attributes('disabled')).toBeDefined()
+    await check(wrapper, 'content-pass-shorter-attested')
+    expect(confirmButton(wrapper).attributes('disabled')).toBeUndefined()
+    wrapper.unmount()
   })
 
   it('asks for nothing extra when buying a teen pass that does not cut anything short', () => {

@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from '#imports'
 import type { CreatorMetricTotals } from '../../features/content/api/creatorDashboard'
 import MaterialChart from '../charts/MaterialChart.vue'
-import type { ChartDatum } from '../../features/analytics/model/chart'
+import type { ChartDatum } from '../../utils/chart'
 
 const props = defineProps<{ totals: CreatorMetricTotals }>()
 const { t, locale } = useI18n()

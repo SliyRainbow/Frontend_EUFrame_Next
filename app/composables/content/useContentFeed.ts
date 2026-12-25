@@ -314,7 +314,7 @@ export function useContentFeed(options: UseContentFeedOptions): ContentFeedHandl
       try {
         const page = await fetchPage(undefined, controller.signal, seed)
         if (writeSnapshot({ ...snapshotFromPage(page), seed }, generation)) {
-          runtime.autoLoadCeiling = AUTO_LOAD_MAX_ITEMS
+          runtime.autoLoadCeiling.value = AUTO_LOAD_MAX_ITEMS
           asyncData.error.value = undefined
         }
       } catch (error) {
@@ -390,7 +390,7 @@ export function useContentFeed(options: UseContentFeedOptions): ContentFeedHandl
         if (runtime.generation === generation && error instanceof ApiError && (error.status === 400 || error.status === 410)) {
           // 游标可能在发布或排序窗口切换后失效，从第一页恢复一次，避免反复重试同一旧游标。
           await softRefresh()
-          runtime.autoLoadCeiling = AUTO_LOAD_MAX_ITEMS
+          runtime.autoLoadCeiling.value = AUTO_LOAD_MAX_ITEMS
           return
         }
         if (runtime.generation === generation) asyncData.error.value = toFeedAsyncError(error)
@@ -412,7 +412,7 @@ export function useContentFeed(options: UseContentFeedOptions): ContentFeedHandl
    * 只有用户动作能放宽窗口，哨兵的自动触发不能——否则上限永远不会生效。
    */
   async function continueAutoLoad(): Promise<void> {
-    runtime.autoLoadCeiling = ensureFingerprint().items.length + AUTO_LOAD_MAX_ITEMS
+    runtime.autoLoadCeiling.value = ensureFingerprint().items.length + AUTO_LOAD_MAX_ITEMS
     await loadMore()
   }
 
@@ -425,7 +425,7 @@ export function useContentFeed(options: UseContentFeedOptions): ContentFeedHandl
   function clear(): void {
     advanceGeneration(runtime)
     registry.value.entries[key] = createEntry(currentFingerprint())
-    runtime.autoLoadCeiling = AUTO_LOAD_MAX_ITEMS
+    runtime.autoLoadCeiling.value = AUTO_LOAD_MAX_ITEMS
     asyncData.error.value = undefined
   }
 
@@ -434,7 +434,7 @@ export function useContentFeed(options: UseContentFeedOptions): ContentFeedHandl
   const nextCursor = computed(() => entry().nextCursor)
   const hasMore = computed(() => entry().hasMore)
   // 还有下一页，但自动加载已到窗口上限：UI 改成显式「继续加载」入口
-  const autoLoadExhausted = computed(() => hasMore.value && items.value.length >= runtime.autoLoadCeiling)
+  const autoLoadExhausted = computed(() => hasMore.value && items.value.length >= runtime.autoLoadCeiling.value)
   const loaded = computed(() => entry().loaded)
   const updatedAt = computed(() => entry().updatedAt)
   const personalized = computed(() => entry().personalized === true)

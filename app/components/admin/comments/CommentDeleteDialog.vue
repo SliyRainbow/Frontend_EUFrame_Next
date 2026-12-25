@@ -82,6 +82,7 @@ function confirm() {
             :maxlength="COMMENT_DELETE_REASON_MAX_LENGTH"
             :placeholder="t(`${DIALOG}.reason`)"
             class="ui-dialog-field__input"
+            :aria-label="t(`${DIALOG}.reason`)"
           />
         </label>
         <p class="ui-dialog-field__hint m-0">{{ t(`${DIALOG}.reasonHint`) }}</p>

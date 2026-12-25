@@ -32,7 +32,7 @@ export type ForumTopicModerationAction =
   | { kind: 'pin', value: boolean }
   | { kind: 'feature', value: boolean }
   | { kind: 'lock', value: boolean }
-  | { kind: 'hide', reason?: string }
+  | { kind: 'takeDown', reason: string }
   | { kind: 'restore' }
   | { kind: 'delete', reason?: string }
   | { kind: 'move', board: string }
@@ -172,8 +172,8 @@ function topicRequest(action: ForumTopicModerationAction): { path: string, body:
       return { path: 'feature', body: { value: action.value } }
     case 'lock':
       return { path: 'lock', body: { value: action.value } }
-    case 'hide':
-      return { path: 'hide', body: { reason: trimmed(action.reason) } }
+    case 'takeDown':
+      return { path: 'withdraw', body: { reason: trimmed(action.reason) } }
     case 'restore':
       // 后端 restore 无请求体，但 POST 统一带空对象，避免 fetch 省略 Content-Type
       return { path: 'restore', body: {} }

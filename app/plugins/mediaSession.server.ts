@@ -1,5 +1,5 @@
 /**
- * 首屏之前给没有媒体会话的浏览器领一个（原因见 utils/media-session）。已有会话的请求什么都不做。
+ * SSR 首屏渲染前为尚未持有媒体会话的浏览器签发媒体访问会话 Cookie（详见 `utils/mediaSession.ts`）。
  */
 import { appendResponseHeader } from 'h3'
 import { defineNuxtPlugin, useRequestEvent, useRequestHeaders } from '#imports'
@@ -7,6 +7,7 @@ import { requestMediaSession } from '../utils/mediaSession'
 
 export default defineNuxtPlugin({
   name: 'media-session',
+  parallel: true,
   async setup() {
     const event = useRequestEvent()
     if (!event) return

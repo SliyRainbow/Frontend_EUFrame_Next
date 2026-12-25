@@ -7,9 +7,9 @@
  */
 import { onMounted, ref, watch } from 'vue'
 import { definePageMeta, navigateTo, useI18n } from '#imports'
-import AdminStatusBadge, { type AdminStatusTone } from '../../../components/admin/AdminStatusBadge.vue'
+import StatusBadge, { type StatusTone } from '../../../components/ui/StatusBadge.vue'
 import OrderLineThumbnail from '../../../components/commerce/OrderLineThumbnail.vue'
-import PageHeader from '../../../components/content/common/PageHeader.vue'
+import PageHeader from '../../../components/ui/PageHeader.vue'
 import MerchantProductDiscountDialog from '../../../components/merchant/MerchantProductDiscountDialog.vue'
 import MerchantQuickSkuDialog from '../../../components/merchant/MerchantQuickSkuDialog.vue'
 import MerchantSuspendedNotice from '../../../components/merchant/MerchantSuspendedNotice.vue'
@@ -72,7 +72,7 @@ function markCoverBroken(product: Product) {
   }
 }
 
-function productStatusTone(status: ProductStatus): AdminStatusTone {
+function productStatusTone(status: ProductStatus): StatusTone {
   if (status === 'LISTED') return 'success'
   if (status === 'IN_REVIEW') return 'warning'
   if (isPlatformDecision(status)) return 'danger'
@@ -214,7 +214,7 @@ useSeo({ title: () => t('merchant.products.title'), description: () => t('mercha
 
     <MerchantSuspendedNotice />
 
-    <div class="flex flex-wrap items-center justify-between gap-3 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-low)] px-3.5 py-2.5">
+    <div class="flex flex-wrap items-center justify-between gap-3">
       <div class="flex flex-wrap gap-2">
         <md-filter-chip
           v-for="filter in STATUS_FILTERS"
@@ -244,6 +244,7 @@ useSeo({ title: () => t('merchant.products.title'), description: () => t('mercha
 
     <EmptyState
       v-else-if="shop.isEmpty.value"
+      plain
       data-testid="merchant-products-empty"
       icon="i-lucide-package-open"
       :message="t('merchant.products.empty')"
@@ -288,7 +289,7 @@ useSeo({ title: () => t('merchant.products.title'), description: () => t('mercha
             <div class="min-w-0 flex-1 space-y-1">
               <div class="flex flex-wrap items-center gap-2">
                 <h2 class="truncate text-sm font-bold text-[var(--md-sys-color-on-surface)] sm:text-base">{{ product.title }}</h2>
-                <AdminStatusBadge
+                <StatusBadge
                   :tone="productStatusTone(product.status)"
                   :label="t(`merchant.products.status.${product.status.toLowerCase()}`)"
                 />

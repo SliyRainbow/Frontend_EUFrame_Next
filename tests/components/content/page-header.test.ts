@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
-import PageHeader from '../../../app/components/content/common/PageHeader.vue'
+import PageHeader from '../../../app/components/ui/PageHeader.vue'
 
 const global = {
   stubs: {
@@ -19,7 +19,7 @@ describe('PageHeader', () => {
     })
 
     expect(wrapper.get('[data-testid="page-header"]').classes()).toEqual(
-      expect.arrayContaining(['flex', 'items-center', 'justify-between', 'py-4', 'sm:h-20', 'sm:py-0'])
+      expect.arrayContaining(['flex', 'flex-wrap', 'items-center', 'justify-between', 'py-3', 'sm:min-h-20'])
     )
     expect(wrapper.get('[data-testid="page-header-icon"]').attributes('name')).toBe('i-lucide-video')
     expect(wrapper.get('[data-testid="page-header-title"]').text()).toBe('视频')

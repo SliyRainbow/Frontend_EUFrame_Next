@@ -20,7 +20,7 @@ function article(type: ArticleType, title = `${type} metadata example`) {
         : type === 'LITERATURE' ? { kind: type, wordCount: 2400, readingMinutes: 8, chapters: [] }
           : { kind: type, developer: 'Studio', engine: 'Godot', releaseDate: null, releases: [{ id: '1', versionName: '1.5', position: 0, releaseDate: null, notes: '', links: [], packages: ['WINDOWS', 'ANDROID'].map((platform, i) => ({ id: String(i + 1), label: 'Game', fileName: 'game.zip', position: i, platform, architecture: 'ANY', source: { ...source(i + 1), mimeType: 'application/zip' } })) }] }
   return { id: '678', authorId: '42', type, status: 'PUBLISHED', visibility: 'PUBLIC', rating: 'GENERAL', title, summary: '', bodyHtml: '<p>About this work.</p>',
-    version: 1, tags: [tag], taxonomy: [{ termId: '9', termKey: 'fan-work', termNameZh: '同人创作', termNameEn: 'Fan work', dimensionKey: 'genre', dimensionNameZh: '类型', dimensionNameEn: 'Genre' }], cover: null, publishedAt: '2026-11-08T00:00:00Z', updatedAt: '2026-11-08T00:00:00Z',
+    version: 1, tags: [tag], taxonomy: [{ termId: '9', termKey: 'fan-work', termNameZh: '同人创作', termNameEn: 'Fan work' }], cover: null, publishedAt: '2026-11-08T00:00:00Z', updatedAt: '2026-11-08T00:00:00Z',
     author: { id: '42', displayName: profile.nickname, avatarUrl: null }, stats: { views: 120, likes: 8, comments: 0, favorites: 1 }, content }
 }
 
@@ -113,7 +113,7 @@ async function expectSingleLine(title: Locator) {
 }
 
 for (const type of ['GALLERY', 'VIDEO', 'MUSIC'] as const) {
-  test(`${type} uses the shared empty-content presentation at desktop and mobile widths`, async ({ page, context }, info) => {
+  test(`${type} omits the empty top media stage and falls cleanly through to the description card at desktop and mobile widths`, async ({ page, context }, info) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     const errors: string[] = []
     page.on('pageerror', error => errors.push(error.message))
@@ -126,27 +126,33 @@ for (const type of ['GALLERY', 'VIDEO', 'MUSIC'] as const) {
     }))
     const routeName = { GALLERY: 'gallery', VIDEO: 'video', MUSIC: 'music' }[type]
     await login(page, context, `/${routeName}/678`)
-    const state = page.getByTestId({ GALLERY: 'gallery-images-empty', VIDEO: 'video-player-empty', MUSIC: 'music-player-empty' }[type])
-    await expect(state).toBeVisible()
-    await expect(state.getByTestId('empty-state-icon')).toBeVisible()
-    await expect(state).toContainText({ GALLERY: '暂无图片', VIDEO: '暂无视频', MUSIC: '没有可播放的音频来源' }[type])
+    const topStage = page.getByTestId({
+      GALLERY: 'gallery-image-collection',
+      VIDEO: 'video-player-panel',
+      MUSIC: 'music-player'
+    }[type])
+    const emptyStagePlaceholder = page.getByTestId({
+      GALLERY: 'gallery-images-empty',
+      VIDEO: 'video-player-empty',
+      MUSIC: 'music-player-empty'
+    }[type])
+    const bodyCard = page.getByTestId({
+      GALLERY: 'gallery-description-surface',
+      VIDEO: 'video-detail-description',
+      MUSIC: 'music-detail-description'
+    }[type])
+    await expect(bodyCard).toBeVisible()
+    await expect(topStage).toHaveCount(0)
+    await expect(emptyStagePlaceholder).toHaveCount(0)
     await expect(page.locator('.md3-toast')).toHaveCount(0, { timeout: 10000 })
     for (const theme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: theme })
       for (const width of info.project.name.includes('mobile') ? [412, 320] : [1440, 1024]) {
         await page.setViewportSize({ width, height: 1000 })
-        await state.scrollIntoViewIfNeeded()
-        expect(await state.evaluate(element => element.classList.contains('ui-empty-state')
-          && element.scrollWidth <= element.clientWidth + 1)).toBe(true)
-        if (type !== 'MUSIC') {
-          expect(await state.evaluate(element => {
-            const style = getComputedStyle(element)
-            return style.backgroundColor !== 'rgba(0, 0, 0, 0)' && Number.parseFloat(style.borderRadius) > 0
-          })).toBe(true)
-        }
+        await bodyCard.scrollIntoViewIfNeeded()
+        expect(await bodyCard.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-        const preview = type === 'MUSIC' ? page.getByTestId('music-player') : state
-        await preview.screenshot({ path: info.outputPath(`${routeName}-empty-${width}-${theme}.png`), animations: 'disabled', scale: 'css' })
+        await bodyCard.screenshot({ path: info.outputPath(`${routeName}-empty-${width}-${theme}.png`), animations: 'disabled', scale: 'css' })
       }
     }
     await expect(page.getByTestId('comment-empty')).not.toHaveClass(/ui-empty-state/)

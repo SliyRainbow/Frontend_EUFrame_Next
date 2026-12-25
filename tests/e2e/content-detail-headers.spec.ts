@@ -76,7 +76,7 @@ async function openDetail(page: Page, section: typeof sections[number]) {
   const detail = article(section.type)
   await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' })
   await page.route(/\/api\/v1\/(?:content\/feed|recommendations)(?:\?.*)?$/, route => fulfill(route, { items: [{ ...detail, preview: section.preview }], nextCursor: null, hasMore: false, size: 20 }))
-  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
+  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { terms: [] }))
   await page.route(`**/api/v1/content/articles/${articleId}`, route => fulfill(route, detail))
   await page.route(`**/api/v1/interaction/articles/${articleId}/comments?**`, route => fulfill(route, { items: [], nextCursor: null, hasMore: false, size: 20 }))
   await page.route(`**/api/v1/interaction/articles/${articleId}/status`, route => fulfill(route, { liked: false }))

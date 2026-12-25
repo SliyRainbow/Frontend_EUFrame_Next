@@ -2,7 +2,7 @@ import { mount } from '@vue/test-utils'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { nextTick } from 'vue'
-import { resetNuxtImportMocks, setMockRoute, useColorMode, useI18n, useState } from '#imports'
+import { resetNuxtAppMock, resetNuxtImportMocks, setMockRoute, useColorMode, useI18n, useState } from '#imports'
 import AppSidebar from '../../../app/components/layout/AppSidebar.vue'
 import { ADMIN_REPORTS_BADGE_KEY, adminNavigationGroups } from '../../../app/config/adminNavigation'
 import { creatorNavigationGroups } from '../../../app/config/creatorNavigation'
@@ -26,7 +26,7 @@ const global = {
 
 describe('AppSidebar', () => {
   beforeEach(() => {
-    resetNuxtImportMocks()
+    resetNuxtAppMock()
   })
 
   it('renders brand navigation groups and normalized icons', () => {
@@ -41,8 +41,10 @@ describe('AppSidebar', () => {
     expect(wrapper.get('[data-testid="app-sidebar"]').classes()).toContain('overflow-hidden')
     expect(wrapper.get('[data-testid="app-sidebar"]').classes()).toContain('lg:overflow-visible')
     expect(wrapper.get('[data-testid="sidebar-brand"]').classes()).toEqual(expect.arrayContaining(['h-16', 'px-4']))
-    expect(wrapper.get('[data-testid="sidebar-logo"]').classes()).toContain('size-9')
+    // 未配置 logoUrl 时全站统一渲染文字品牌，不渲染图片节点
+    expect(wrapper.find('[data-testid="sidebar-logo"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="sidebar-brand-name"]').classes()).toEqual(expect.arrayContaining(['min-w-0', 'flex-1', 'text-lg']))
+    expect(wrapper.get('[data-testid="sidebar-brand-name"]').classes()).not.toContain('sr-only')
     expect(wrapper.text()).toContain('探索')
     expect(wrapper.text()).toContain('首页')
     expect(wrapper.text()).toContain('视频')
@@ -105,6 +107,9 @@ describe('AppSidebar', () => {
   })
 
   it('hides labels and keeps accessible names when collapsed', () => {
+    useState<unknown>('site-settings').value = {
+      site: { siteName: 'EUFrame', logoUrl: '/logo.svg' }
+    }
     const wrapper = mount(AppSidebar, {
       props: {
         collapsed: true
@@ -247,35 +252,92 @@ describe('AppSidebar', () => {
     expect(css).not.toMatch(/nav a\.router-link-active\s*\{/)
   })
 
-  it('收起各领域的设置：标题直达第一项，二级项是链接', () => {
+  it('按高内聚业务域组织内容与社区、成长与权益、商城子分组，并在社区论坛下挂载版主申请', () => {
     const wrapper = mount(AppSidebar, {
-      props: { collapsed: false, groups: adminNavigationGroups },
+      props: { collapsed: false, mode: 'admin', groups: adminNavigationGroups },
       global
     })
 
-    expect(wrapper.get('[data-nav-key="admin-setting-announcement"]').attributes('href')).toBe('/admin/system/announcement')
-    expect(wrapper.get('[data-nav-key="admin-site-settings"]').attributes('href')).toBe('/admin/system/site-basics')
-    expect(wrapper.get('[data-nav-toggle="admin-site-settings"]').attributes('aria-expanded')).toBe('false')
-    const maintenance = wrapper.get('[data-nav-submenu="admin-site-settings"] [data-nav-key="admin-setting-maintenance"]')
-    expect(maintenance.element.tagName).toBe('A')
-    expect(maintenance.attributes('href')).toBe('/admin/system/maintenance')
-    expect(wrapper.get('[data-nav-submenu="admin-service-settings"] [data-nav-key="admin-setting-third-party-login"]')
-      .attributes('href')).toBe('/admin/system/third-party-login')
+    expect(wrapper.find('[data-nav-key="admin-setting-announcement"]').exists()).toBe(false)
+    expect(wrapper.get('[data-nav-key="admin-system-center"]').attributes('href')).toBe('/admin/system')
+    expect(wrapper.get('[data-nav-submenu="admin-forum"] [data-nav-key="admin-moderator-applications"]')
+      .attributes('href')).toBe('/admin/forum/moderators')
+    expect(wrapper.get('[data-nav-submenu="admin-forum"] [data-nav-key="admin-forum-boards"]')
+      .attributes('href')).toBe('/admin/forum/boards')
+    expect(wrapper.get('[data-nav-submenu="admin-works"] [data-nav-key="admin-content-taxonomy"]')
+      .attributes('href')).toBe('/admin/content/taxonomy')
+    expect(wrapper.get('[data-nav-key="admin-commerce-finance"]').attributes('href')).toBe('/admin/commerce/orders')
+    expect(wrapper.get('[data-nav-toggle="admin-commerce-finance"]').attributes('aria-expanded')).toBe('false')
+    const withdrawals = wrapper.get('[data-nav-submenu="admin-commerce-finance"] [data-nav-key="admin-withdrawals"]')
+    expect(withdrawals.element.tagName).toBe('A')
+    expect(withdrawals.attributes('href')).toBe('/admin/commerce/withdrawals')
+    expect(wrapper.get('[data-nav-submenu="admin-commerce-supply"] [data-nav-key="admin-product-categories"]')
+      .attributes('href')).toBe('/admin/commerce/categories')
+    expect(wrapper.find('[data-nav-submenu="admin-commerce-supply"] [data-nav-key="admin-evaluations"]').exists()).toBe(false)
+    expect(wrapper.get('[data-nav-key="admin-forum"]').text()).toContain('社区论坛')
   })
 
-  it('打开设置子路由时只更新选中态，子菜单保持收起', () => {
-    // 维护模式与这一组的标题（站点基础）是平级路径，不在它之下
-    setMockRoute({ path: '/admin/system/maintenance' })
+  it('后台模式与前台保持统一的手动收展契约：切换父级栏目自动锁定首子项高亮且绝不异常自动展开其他分组', async () => {
+    setMockRoute({ path: '/admin/content' })
     const wrapper = mount(AppSidebar, {
-      props: { collapsed: false, groups: adminNavigationGroups },
+      props: { collapsed: false, mode: 'admin', groups: adminNavigationGroups },
       global
     })
 
-    expect(wrapper.get('[data-nav-key="admin-site-settings"]').attributes('data-active')).toBe('true')
-    expect(wrapper.get('[data-nav-toggle="admin-site-settings"]').attributes('aria-expanded')).toBe('false')
-    expect(wrapper.get('[data-nav-key="admin-setting-maintenance"]').attributes('data-active')).toBe('true')
-    expect(wrapper.get('[data-nav-key="admin-service-settings"]').attributes('data-active')).toBe('false')
-    expect(wrapper.get('[data-nav-toggle="admin-service-settings"]').attributes('aria-expanded')).toBe('false')
+    expect(wrapper.get('[data-nav-key="admin-works"]').attributes('data-active')).toBe('true')
+    expect(wrapper.get('[data-nav-key="admin-content-list"]').attributes('data-active')).toBe('true')
+    expect(wrapper.get('[data-nav-key="admin-content-taxonomy"]').attributes('data-active')).toBe('false')
+    expect(wrapper.get('[data-nav-toggle="admin-works"]').attributes('aria-expanded')).toBe('false')
+    expect(wrapper.get('[data-nav-toggle="admin-forum"]').attributes('aria-expanded')).toBe('false')
+
+    // 从「作品管理」切换到「社区论坛」：作品管理与社区论坛均不会自动展开，且自动锁定「帖子管理」首子项
+    setMockRoute({ path: '/admin/forum' })
+    await nextTick()
+    expect(wrapper.get('[data-nav-key="admin-works"]').attributes('data-active')).toBe('false')
+    expect(wrapper.get('[data-nav-toggle="admin-works"]').attributes('aria-expanded')).toBe('false')
+    expect(wrapper.get('[data-nav-key="admin-forum"]').attributes('data-active')).toBe('true')
+    expect(wrapper.get('[data-nav-key="admin-forum-topics"]').attributes('data-active')).toBe('true')
+    expect(wrapper.get('[data-nav-key="admin-forum-tags"]').attributes('data-active')).toBe('false')
+    expect(wrapper.get('[data-nav-toggle="admin-forum"]').attributes('aria-expanded')).toBe('false')
+
+    // 再切换到同共享 /admin/content 前缀的「用户文档」：作品管理绝不误亮、不自动展开
+    setMockRoute({ path: '/admin/content/documents' })
+    await nextTick()
+    expect(wrapper.get('[data-nav-key="admin-works"]').attributes('data-active')).toBe('false')
+    expect(wrapper.get('[data-nav-toggle="admin-works"]').attributes('aria-expanded')).toBe('false')
+    expect(wrapper.get('[data-nav-key="admin-documentation"]').attributes('data-active')).toBe('true')
+    expect(wrapper.get('[data-nav-key="admin-document-list"]').attributes('data-active')).toBe('true')
+    expect(wrapper.get('[data-nav-toggle="admin-documentation"]').attributes('aria-expanded')).toBe('false')
+
+    // 仅点击右侧箭头按钮时才手动展开/收起目标分组
+    await wrapper.get('[data-nav-toggle="admin-forum"]').trigger('click')
+    expect(wrapper.get('[data-nav-toggle="admin-forum"]').attributes('aria-expanded')).toBe('true')
+    expect(wrapper.get('[data-nav-toggle="admin-works"]').attributes('aria-expanded')).toBe('false')
+
+    setMockRoute({ path: '/admin/commerce/withdrawals' })
+    await nextTick()
+    expect(wrapper.get('[data-nav-key="admin-commerce-finance"]').attributes('data-active')).toBe('true')
+    expect(wrapper.get('[data-nav-toggle="admin-commerce-finance"]').attributes('aria-expanded')).toBe('false')
+    expect(wrapper.get('[data-nav-key="admin-withdrawals"]').attributes('data-active')).toBe('true')
+    expect(wrapper.get('[data-nav-key="admin-orders"]').attributes('data-active')).toBe('false')
+    expect(wrapper.get('[data-nav-key="admin-commerce-supply"]').attributes('data-active')).toBe('false')
+
+    setMockRoute({ path: '/admin/forum/moderators' })
+    await nextTick()
+    expect(wrapper.get('[data-nav-key="admin-forum"]').attributes('data-active')).toBe('true')
+    expect(wrapper.get('[data-nav-key="admin-moderator-applications"]').attributes('data-active')).toBe('true')
+    expect(wrapper.get('[data-nav-key="admin-forum-topics"]').attributes('data-active')).toBe('false')
+    expect(wrapper.get('[data-nav-key="admin-users"]').attributes('data-active')).toBe('false')
+
+    setMockRoute({ path: '/admin/forum/boards' })
+    await nextTick()
+    expect(wrapper.get('[data-nav-key="admin-forum"]').attributes('data-active')).toBe('true')
+    expect(wrapper.get('[data-nav-key="admin-forum-boards"]').attributes('data-active')).toBe('true')
+    expect(wrapper.get('[data-nav-key="admin-forum-topics"]').attributes('data-active')).toBe('false')
+
+    setMockRoute({ path: '/admin/system/announcement' })
+    await nextTick()
+    expect(wrapper.get('[data-nav-key="admin-system-center"]').attributes('data-active')).toBe('true')
   })
 
   it('shows a pending-count badge on nav items that declare a badge key', () => {
@@ -336,12 +398,14 @@ describe('AppSidebar', () => {
 
     expect(wrapper.get('[data-nav-key="admin-dashboard"]').attributes('data-active')).toBe('false')
     expect(wrapper.get('[data-nav-key="admin-users"]').attributes('data-active')).toBe('true')
-    // 工作台侧栏顶部统一保持站点原版图形 Logo，标题仅保留给读屏软件
-    expect(wrapper.get('[data-testid="sidebar-brand-name"]').classes()).toContain('sr-only')
+    // 未配置 logoUrl 时管理台与前台保持一致：无图片、展示站点名称并带上工作区无障碍描述
+    expect(wrapper.find('[data-testid="sidebar-logo"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="sidebar-brand-name"]').classes()).not.toContain('sr-only')
+    expect(wrapper.get('[data-testid="sidebar-brand-name"]').text()).toBe('EUFrame')
   })
 
   it('renders unified documentation and policy shortcuts in non-admin sidebars and collapses cleanly to an icon on rail', async () => {
-    setMockRoute({ path: '/docs/submission-guide' })
+    setMockRoute({ path: '/docs/publishing' })
     useState<unknown>('site-settings').value = {
       site: { siteName: 'EUFrame', contactEmail: 'support@example.test' }
     }
@@ -359,8 +423,8 @@ describe('AppSidebar', () => {
     expect(expanded.get('[data-testid="sidebar-docs"]').attributes('href')).toBe('/docs')
     expect(expanded.get('[data-testid="sidebar-docs"]').classes()).toContain('font-semibold')
     expect(expanded.get('[data-testid="sidebar-about"]').attributes('href')).toBe('/docs/about')
-    expect(expanded.get('[data-testid="sidebar-privacy"]').attributes('href')).toBe('/docs/privacy-policy')
-    expect(expanded.get('[data-testid="sidebar-terms"]').attributes('href')).toBe('/docs/user-agreement')
+    expect(expanded.get('[data-testid="sidebar-privacy"]').attributes('href')).toBe('/docs/privacy')
+    expect(expanded.get('[data-testid="sidebar-terms"]').attributes('href')).toBe('/docs/terms')
     expect(expanded.get('[data-testid="sidebar-contact"]').attributes('href')).toBe('mailto:support@example.test')
 
     await expanded.get('[data-testid="sidebar-docs"]').trigger('click')
@@ -734,6 +798,96 @@ describe('UserMenu', () => {
       // 子菜单留在 DOM 里但收起（display:none）：直接 v-if 拔掉会让下面整列瞬间上移，
       // 收展动画里那一跳就是这么来的
       expect(wrapper.get('[data-nav-submenu="video"]').attributes('style')).toContain('display: none')
+    })
+  })
+
+  describe('unified text vs SVG/image brand logo across all workspaces', () => {
+    it('uniformly renders siteName text without image across public, creator, admin and merchant when logoUrl is empty', () => {
+      useState<unknown>('site-settings').value = {
+        site: { siteName: 'EUFrameNext', logoUrl: '' }
+      }
+      for (const workspace of [
+        { mode: 'public' as const, brandLabelKey: undefined },
+        { mode: 'creator' as const, brandLabelKey: 'creator.brand' },
+        { mode: 'admin' as const, brandLabelKey: 'admin.brand' },
+        { mode: 'merchant' as const, brandLabelKey: 'merchant.brand' }
+      ]) {
+        const wrapper = mount(AppSidebar, {
+          props: { collapsed: false, mode: workspace.mode, brandLabelKey: workspace.brandLabelKey },
+          global
+        })
+        expect(wrapper.find('[data-testid="sidebar-logo"]').exists()).toBe(false)
+        expect(wrapper.get('[data-testid="sidebar-brand-name"]').text()).toBe('EUFrameNext')
+        expect(wrapper.get('[data-testid="sidebar-brand-name"]').classes()).not.toContain('sr-only')
+      }
+    })
+
+    it('renders configured logoUrl uniformly across all workspaces, upgrades legacy /logo.png, and falls back to text on image error', async () => {
+      useState<unknown>('site-settings').value = {
+        site: { siteName: 'EUFrameNext', logoUrl: '/logo.png' }
+      }
+      for (const workspace of [
+        { mode: 'public' as const, brandLabelKey: undefined },
+        { mode: 'admin' as const, brandLabelKey: 'admin.brand' }
+      ]) {
+        const wrapper = mount(AppSidebar, {
+          props: { collapsed: false, mode: workspace.mode, brandLabelKey: workspace.brandLabelKey },
+          global
+        })
+        expect(wrapper.get('[data-testid="sidebar-logo"] img').attributes('src')).toBe('/logo.svg')
+        expect(wrapper.get('[data-testid="sidebar-brand-name"]').classes()).toContain('sr-only')
+      }
+
+      const brokenWrapper = mount(AppSidebar, {
+        props: { collapsed: false, mode: 'public' },
+        global
+      })
+      await brokenWrapper.get('[data-testid="sidebar-logo"] img').trigger('error')
+      expect(brokenWrapper.find('[data-testid="sidebar-logo"]').exists()).toBe(false)
+      expect(brokenWrapper.get('[data-testid="sidebar-brand-name"]').classes()).not.toContain('sr-only')
+    })
+
+    it('skips blob swap when reload already fetched a fresh SVG body, and swaps only on MemoryCache reuse', async () => {
+      useState<unknown>('site-settings').value = {
+        site: { siteName: 'EUFrameNext', logoUrl: '/logo.svg' }
+      }
+      const navSpy = vi.spyOn(performance, 'getEntriesByType').mockReturnValue([
+        { type: 'reload' } as unknown as PerformanceEntry
+      ])
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        new Response('<svg></svg>', { status: 200, headers: { 'Content-Type': 'image/svg+xml' } })
+      )
+      const createUrlSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:http://localhost/reloaded-logo')
+
+      // 场景 1：硬刷新或禁用缓存（encodedBodySize > 0），浏览器已在首帧开始播放，不得中途打断重播
+      const resSpy = vi.spyOn(performance, 'getEntriesByName').mockReturnValue([
+        { encodedBodySize: 67628 } as unknown as PerformanceEntry
+      ])
+      const freshWrapper = mount(AppSidebar, {
+        props: { collapsed: false },
+        global
+      })
+      await nextTick()
+      expect(freshWrapper.get('[data-testid="sidebar-logo"] img').attributes('src')).toBe('/logo.svg')
+      expect(fetchSpy).not.toHaveBeenCalled()
+
+      // 场景 2：软刷新命中 MemoryCache（encodedBodySize === 0），派生一次本地缓存 blob 重置时间轴
+      resSpy.mockReturnValue([
+        { encodedBodySize: 0 } as unknown as PerformanceEntry
+      ])
+      const cachedWrapper = mount(AppSidebar, {
+        props: { collapsed: false },
+        global
+      })
+      await vi.waitFor(() => {
+        expect(cachedWrapper.get('[data-testid="sidebar-logo"] img').attributes('src')).toBe('blob:http://localhost/reloaded-logo')
+      })
+      expect(fetchSpy).toHaveBeenCalledWith('/logo.svg', { cache: 'force-cache' })
+
+      resSpy.mockRestore()
+      navSpy.mockRestore()
+      fetchSpy.mockRestore()
+      createUrlSpy.mockRestore()
     })
   })
 })

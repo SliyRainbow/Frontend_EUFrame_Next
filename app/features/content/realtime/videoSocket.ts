@@ -4,9 +4,10 @@
  * 连接独立的 wsBase，握手使用短期票据；业务组合函数维护播放器与订阅的联动生命周期。
  */
 import type { RawStompClientLike } from '../../../services/stompTypes'
-import { bearerHeader, createRawStompClient } from '../../../services/stompClient'
+import { bearerHeader, createRawStompClient, resolveSockJsUrl } from '../../../services/stompClient'
 import { normalizeId, type ApiId } from '../../../utils/id'
 import { decodeTransportText } from '../../../utils/htmlEscape'
+import { createUuid } from '../../../utils/uuid'
 import type { VideoEpisodeWatching } from '../model/videoEpisodeStats'
 interface BackendDanmakuDTO {
   text: string
@@ -39,8 +40,8 @@ export interface VideoSocketSendPayload {
 
 export interface VideoSocketOptions {
   /**
-   * WebSocket 后端绝对地址（如 http://localhost:8080）。WS 必须直连后端——
-   * nitro proxy 不处理 Upgrade 头，会让握手失败。
+   * WebSocket 后端绝对地址（来自 `runtimeConfig.public.wsBase`）。
+   * Nitro HTTP 代理不处理 WebSocket Upgrade，需直连后端或经前置反向代理升级。
    */
   wsBase?: string
   /** Bearer Token，连接时通过 STOMP CONNECT 帧的 Authorization 头透传 */
@@ -48,11 +49,11 @@ export interface VideoSocketOptions {
   /** 延迟读取最新 WS ticket，避免 setup 时 token 仍为 null。优先级高于 authToken。 */
   getAuthToken?: () => string | null | undefined
   prepareAuthToken?: () => Promise<string | null>
-  /** 唯一的设备 ID；未登录时后端用它做在看人数维度，避免一个浏览器多次开窗户被算成多人 */
+  /** 浏览器端持久设备标识；匿名观看时供服务端去重统计并发在看人数。 */
   deviceId?: string
-  /** 自动重连间隔（毫秒）；0 表示禁用 */
+  /** 自动重连间隔（毫秒）；0 表示禁用。 */
   reconnectDelay?: number
-  /** 测试钩子：注入自定义 STOMP Client 工厂；生产环境无需传 */
+  /** 可选传输工厂，供测试环境替换默认 STOMP 客户端。 */
   clientFactory?: VideoSocketClientFactory
 }
 
@@ -76,28 +77,11 @@ export interface VideoSocketClient {
   sendDanmaku(episodeId: string, payload: VideoSocketSendPayload): void
 }
 
-/** 抽象接口：让单元测试可以塞一个 Mock STOMP Client */
 export type { RawStompClientLike } from '../../../services/stompTypes'
 
 export type VideoSocketClientFactory = (options: VideoSocketOptions) => Promise<RawStompClientLike>
 
 const HISTORICAL_DANMAKU_DEFAULT_COLOR = '#FFFFFF'
-
-function trimTrailingSlash(url: string): string {
-  return url.endsWith('/') ? url.slice(0, -1) : url
-}
-
-/**
- * 解析独立的 WebSocket 后端地址；生产调用方传入运行配置中的 wsBase。
- */
-function resolveWsBase(options: VideoSocketOptions): string {
-  if (options.wsBase && options.wsBase.trim()) return trimTrailingSlash(options.wsBase.trim())
-  return 'http://localhost:8080'
-}
-
-function resolveSockJsUrl(options: VideoSocketOptions): string {
-  return `${resolveWsBase(options)}/api/ws`
-}
 
 function resolveAuthToken(options: VideoSocketOptions): string | undefined {
   if (options.getAuthToken) return options.getAuthToken() ?? undefined
@@ -113,7 +97,7 @@ function normalizeOptionalId(value: ApiId | null | undefined, field: string): st
   }
 }
 
-/** 历史弹幕规整：与 video-detail.ts 中的 BackendDanmakuDTO → VideoDanmakuDTO 对齐 */
+/** 规整服务端弹幕载荷：与 `videoDetail.ts` 中的弹幕传输结构对齐。 */
 export function normalizeBackendDanmaku(raw: BackendDanmakuDTO | VideoSocketDanmaku): VideoSocketDanmaku {
   const text = typeof raw.text === 'string' ? decodeTransportText(raw.text) : ''
   const time = typeof raw.time === 'number' && Number.isFinite(raw.time) ? raw.time : 0
@@ -147,7 +131,7 @@ const defaultClientFactory: VideoSocketClientFactory = async (options) => {
   }
 
   return createRawStompClient({
-    sockJsUrl: resolveSockJsUrl(options),
+    sockJsUrl: resolveSockJsUrl(options.wsBase),
     connectHeaders: {},
     getConnectHeaders,
     reconnectDelayMs: options.reconnectDelay
@@ -264,7 +248,8 @@ export function createVideoSocketClient(options: VideoSocketOptions = {}): Video
     if (!raw) {
       throw new Error('VideoSocket 尚未连接，无法订阅弹幕')
     }
-    const destination = `/topic/video-episode.${episodeId}`
+    const safeEpisodeId = normalizeId(episodeId, 'episode id')
+    const destination = `/topic/video-episode.${safeEpisodeId}`
     const sub = raw.subscribe(destination, (frame) => {
       const payload = parseJsonBody<BackendDanmakuDTO | VideoSocketDanmaku>(frame.body, 'danmaku')
       if (!payload) return
@@ -281,10 +266,17 @@ export function createVideoSocketClient(options: VideoSocketOptions = {}): Video
     if (!raw) {
       throw new Error('VideoSocket 尚未连接，无法订阅在看人数')
     }
-    const destination = `/topic/video-episode.stats.${episodeId}`
-    const receiptId = `video-stats-${episodeId}-${Date.now()}-${Math.random().toString(36).slice(2)}`
-    if (onSubscribed && raw.watchForReceipt) raw.watchForReceipt(receiptId, onSubscribed)
+    const safeEpisodeId = normalizeId(episodeId, 'episode id')
+    const destination = `/topic/video-episode.stats.${safeEpisodeId}`
+    let subscribed = true
+    const receiptId = `video-stats-${safeEpisodeId}-${createUuid()}`
+    if (onSubscribed && raw.watchForReceipt) {
+      raw.watchForReceipt(receiptId, () => {
+        if (subscribed) onSubscribed()
+      })
+    }
     const sub = raw.subscribe(destination, (frame) => {
+      if (!subscribed) return
       const payload = parseJsonBody<{ watching?: number }>(frame.body, 'stats')
       if (!payload) return
       const value = typeof payload.watching === 'number' && Number.isFinite(payload.watching)
@@ -292,14 +284,24 @@ export function createVideoSocketClient(options: VideoSocketOptions = {}): Video
         : 0
       handler({ watching: value })
     }, { receipt: receiptId })
-    if (onSubscribed && !raw.watchForReceipt) queueMicrotask(onSubscribed)
-    return { unsubscribe: () => sub.unsubscribe() }
+    if (onSubscribed && !raw.watchForReceipt) {
+      queueMicrotask(() => {
+        if (subscribed) onSubscribed()
+      })
+    }
+    return {
+      unsubscribe: () => {
+        subscribed = false
+        sub.unsubscribe()
+      }
+    }
   }
 
   function sendDanmaku(episodeId: string, payload: VideoSocketSendPayload): void {
     if (!raw || !raw.connected) {
       throw new Error('VideoSocket 未连接，弹幕发送失败')
     }
+    const safeEpisodeId = normalizeId(episodeId, 'episode id')
     const body: BackendDanmakuDTO = {
       text: payload.text,
       time: payload.time,
@@ -307,10 +309,10 @@ export function createVideoSocketClient(options: VideoSocketOptions = {}): Video
       mode: payload.mode ?? 0,
       userId: null,
       articleId: null,
-      episodeId
+      episodeId: safeEpisodeId
     }
     raw.publish({
-      destination: `/app/video-episode.send.${episodeId}`,
+      destination: `/app/video-episode.send.${safeEpisodeId}`,
       body: JSON.stringify(body),
       headers: { 'content-type': 'application/json' }
     })

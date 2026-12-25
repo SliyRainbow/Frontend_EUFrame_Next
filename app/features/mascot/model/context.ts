@@ -81,7 +81,8 @@ export function resolveMascotRouteContext(
 /**
  * 根据当前路由与滚动进度生成溯光手中木牌的标题、副标题、可选进度条与点击动作。
  */
-export function resolveMascotSign(ctx: MascotRouteContext): MascotSignValue {
+export function resolveMascotSign(ctx: MascotRouteContext, mascotName?: string): MascotSignValue {
+  const name = mascotName?.trim() || '溯光'
   if (ctx.scrollProgress >= 0.45) {
     const pct = Math.min(100, Math.round(ctx.scrollProgress * 100))
     return {
@@ -110,7 +111,7 @@ export function resolveMascotSign(ctx: MascotRouteContext): MascotSignValue {
   if (ctx.pageType === 'home') {
     return {
       title: '抽取记忆',
-      subtitle: ctx.hasVisibleResources ? '随机挑一份作品' : '问问馆长溯光',
+      subtitle: ctx.hasVisibleResources ? '随机挑一份作品' : `问问向导${name}`,
       action: ctx.hasVisibleResources ? 'random' : 'ask',
       progress: null
     }
@@ -141,16 +142,11 @@ export function resolveMascotSign(ctx: MascotRouteContext): MascotSignValue {
     return { title: '掌柜助手', subtitle: '履约与经营指引', action: 'ask', progress: null }
   }
 
-  return { title: '记忆向导', subtitle: '点牌子问问溯光', action: 'ask', progress: null }
+  return { title: '站点向导', subtitle: `点牌子问问${name}`, action: 'ask', progress: null }
 }
 
-const TAP_HOME_LINES = [
-  '在呢。点我手里的木牌，试试今天会遇见哪份作品？',
-  '每份作品都像沙漏里的一粒微光，想找什么尽管告诉我。',
-  '我是麒麟馆长溯光，需要找作品或指路都可以点下方星标问我。'
-]
-
-export function resolveMascotTapDialogue(ctx: MascotRouteContext, count = 0): string {
+export function resolveMascotTapDialogue(ctx: MascotRouteContext, count = 0, mascotName?: string): string {
+  const name = mascotName?.trim() || '溯光'
   if (ctx.pageType === 'detail' && ctx.channel) {
     return `正在阅览${CHANNEL_LABELS[ctx.channel]}作品，点我手里的木牌就能快速定位内容。`
   }
@@ -161,7 +157,7 @@ export function resolveMascotTapDialogue(ctx: MascotRouteContext, count = 0): st
     return '来到社区讨论区啦，遇到问题或有新点子欢迎在对应版块交流。'
   }
   if (ctx.pageType === 'market') {
-    return '这里是马国周边商城，浏览心仪好物时有任何疑问都可以问我。'
+    return '这里是周边市集，浏览心仪好物时有任何疑问都可以问我。'
   }
   if (ctx.pageType === 'creator') {
     return '欢迎回到创作中心！需要了解投稿规范或查看我的作品，随时点下方星标问我。'
@@ -169,5 +165,10 @@ export function resolveMascotTapDialogue(ctx: MascotRouteContext, count = 0): st
   if (ctx.pageType === 'merchant') {
     return '辛苦打理小铺啦！订单发货、售后时效或结算规则有疑问都可以问我。'
   }
-  return TAP_HOME_LINES[count % TAP_HOME_LINES.length]!
+  const homeLines = [
+    '在呢。点我手里的木牌，试试今天会遇见哪份作品？',
+    '每份作品都像沙漏里的一粒微光，想找什么尽管告诉我。',
+    `我是站点向导${name}，需要找作品或指路都可以点下方星标问我。`
+  ]
+  return homeLines[count % homeLines.length]!
 }

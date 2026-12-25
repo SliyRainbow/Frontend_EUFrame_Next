@@ -22,7 +22,7 @@ import {
   fetchCatalog,
   updateCatalogItem
 } from '../../app/features/decoration/api/admin'
-import { isInsufficientFundsError } from '../../app/features/system-shop/api/walletErrors'
+import { isInsufficientFundsError } from '../../app/features/wallet-pay/api/walletErrors'
 import { ApiError, type Fetcher } from '../../app/services/http'
 
 interface RecordedOptions {

@@ -12,6 +12,10 @@ import {
   type MessageFetcher
 } from '../../features/message/api/messages'
 import {
+  fetchNotificationUnreadTotal,
+  type NotificationItem
+} from '../../features/message/api/notifications'
+import {
   createMessageSocketClient,
   type MessageSocketClient,
   type MessageSocketClientFactory
@@ -19,6 +23,7 @@ import {
 import { useMessageCenterClientRuntime } from '../../runtime/messageCenter.client'
 import { useMessageCenterStore } from '../../stores/messageCenter'
 import { useAuthSession } from '../auth/useAuthSession'
+import { useFeedback } from '../ui/useFeedback'
 import { mergeMessageHistory } from '../../features/message/model/history'
 import { isValidId, normalizeId, type ApiId } from '../../utils/id'
 
@@ -33,6 +38,7 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
   const store = useMessageCenterStore()
   const state = storeToRefs(store)
   const auth = useAuthSession()
+  const feedback = useFeedback()
   const config = useRuntimeConfig()
   const runtime = useMessageCenterClientRuntime()
 
@@ -55,7 +61,8 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
     runtime.apiBase = config.public.apiBase as string | undefined
   }
   if (runtime.wsBase === undefined) {
-    runtime.wsBase = (config.public.wsBase as string | undefined) || 'http://localhost:8080'
+    const configuredWsBase = typeof config.public.wsBase === 'string' ? config.public.wsBase.trim() : ''
+    if (configuredWsBase) runtime.wsBase = configuredWsBase
   }
 
   function buildServiceOptions() {
@@ -69,9 +76,13 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
     try { runtime.messagesSub?.unsubscribe() } catch { /* disconnected subscription */ }
     try { runtime.readSub?.unsubscribe() } catch { /* disconnected subscription */ }
     try { runtime.readBulkSub?.unsubscribe() } catch { /* disconnected subscription */ }
+    try { runtime.notificationsSub?.unsubscribe() } catch { /* disconnected subscription */ }
+    try { runtime.errorsSub?.unsubscribe() } catch { /* disconnected subscription */ }
     runtime.messagesSub = null
     runtime.readSub = null
     runtime.readBulkSub = null
+    runtime.notificationsSub = null
+    runtime.errorsSub = null
     if (runtime.unsubscribeConnection) {
       try { runtime.unsubscribeConnection() } catch { /* noop */ }
       runtime.unsubscribeConnection = null
@@ -136,6 +147,8 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
     try { runtime.messagesSub?.unsubscribe() } catch { /* noop */ }
     try { runtime.readSub?.unsubscribe() } catch { /* noop */ }
     try { runtime.readBulkSub?.unsubscribe() } catch { /* noop */ }
+    try { runtime.notificationsSub?.unsubscribe() } catch { /* noop */ }
+    try { runtime.errorsSub?.unsubscribe() } catch { /* noop */ }
     const generation = ++runtime.subscriptionGeneration
     const peerId = store.activeOtherUserId
     const anchor = store.activeMessages.findLast(message => isValidId(message.id))?.id
@@ -152,6 +165,24 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
     runtime.readBulkSub = client.subscribeReadBulk((receipt) => {
       store.markConversationReadThrough(receipt.readerId, receipt.readThroughId)
     })
+    runtime.notificationsSub = client.subscribeNotifications?.((item) => {
+      if (generation !== runtime.subscriptionGeneration) return
+      const dedupeKey = `notif:${item.id}`
+      if (runtime.recentDeliveries.has(dedupeKey)) return
+      runtime.recentDeliveries.add(dedupeKey)
+      if (runtime.recentDeliveries.size > 2048) runtime.recentDeliveries.delete(runtime.recentDeliveries.values().next().value!)
+      if (!item.read) {
+        store.notificationUnreadTotal += 1
+      }
+      for (const listener of Array.from(runtime.notificationListeners)) {
+        try { listener(item) } catch { /* ignore listener error */ }
+      }
+    }) ?? null
+    runtime.errorsSub = client.subscribeErrors?.((err) => {
+      if (generation !== runtime.subscriptionGeneration) return
+      delivery.reject(err.clientId, err.message)
+      feedback.error(err.message)
+    }) ?? null
   }
 
   async function connect() {
@@ -254,16 +285,32 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
     const accountId = currentAccountId()
     if (!accountId) {
       store.unreadTotal = 0
+      store.notificationUnreadTotal = 0
       return
     }
     const epoch = runtime.accountEpoch
     const request = ++runtime.unreadRequest
+    const serviceOpts = buildServiceOptions()
     try {
-      const total = await fetchUnreadTotal(buildServiceOptions())
-      if (epoch === runtime.accountEpoch && accountId === currentAccountId() && request === runtime.unreadRequest) store.unreadTotal = total
+      const [chatTotal, notifTotal] = await Promise.all([
+        fetchUnreadTotal(serviceOpts),
+        fetchNotificationUnreadTotal({
+          apiBase: serviceOpts.apiBase,
+          fetcher: serviceOpts.fetcher
+        }).catch(() => store.notificationUnreadTotal)
+      ])
+      if (epoch === runtime.accountEpoch && accountId === currentAccountId() && request === runtime.unreadRequest) {
+        store.unreadTotal = chatTotal
+        store.notificationUnreadTotal = notifTotal
+      }
     } catch (error) {
       if (epoch === runtime.accountEpoch && accountId === currentAccountId()) store.error = error
     }
+  }
+
+  function onIncomingNotification(listener: (item: NotificationItem) => void): () => void {
+    runtime.notificationListeners.add(listener)
+    return () => { runtime.notificationListeners.delete(listener) }
   }
 
   async function openConversation(otherUserId: ApiId) {
@@ -294,7 +341,7 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
       let fetchedOldest: string | undefined
       let hasMore: boolean
       do {
-        const page = await fetchHistory({ withUserId: peerId, beforeId, page: 0, size: anchor ? 100 : 30 }, buildServiceOptions())
+        const page = await fetchHistory({ withUserId: peerId, beforeId, page: 0, size: beforeId ? 100 : 30 }, buildServiceOptions())
         if (!current()) return
         history.push(...page.list)
         hasMore = page.hasMore
@@ -435,6 +482,9 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
   return {
     ...state,
     hasUnread: computed(() => store.hasUnread),
+    totalUnread: computed(() => store.totalUnread),
+    hasAnyUnread: computed(() => store.hasAnyUnread),
+    onIncomingNotification,
     connect,
     disconnect,
     loadConversations,

@@ -109,7 +109,7 @@ async function openMusicDetail(page: Page, withLyrics: boolean, discoveryShotPat
     hasMore: false,
     size: 12
   }))
-  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
+  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { terms: [] }))
   await page.route(`**/api/v1/content/articles/${articleId}`, route => fulfill(route, detail))
   await page.route(`**/api/v1/interaction/articles/${articleId}/comments?**`, route => fulfill(route, { items: [], nextCursor: null, hasMore: false, size: 20 }))
   await page.route(`**/api/v1/interaction/articles/${articleId}/status`, route => fulfill(route, { liked: false }))

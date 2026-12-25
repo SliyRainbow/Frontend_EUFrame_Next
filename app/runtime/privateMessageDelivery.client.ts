@@ -73,5 +73,23 @@ export function privateMessageDelivery(
     clearSendTimer(clientId)
     runtime.localSends.delete(clientId)
   }
-  return { sendMessage, retryMessage, confirm }
+
+  function reject(clientId: string | undefined, reason: string) {
+    if (!clientId) return
+    const local = runtime.localSends.get(clientId)
+    if (!local) return
+    clearSendTimer(clientId)
+    runtime.localSends.delete(clientId)
+    const rejected: ChatMessageDTO = {
+      ...local,
+      pending: false,
+      unconfirmed: false,
+      status: -1,
+      errorMessage: reason
+    }
+    const index = store.activeMessages.findIndex(row => row.id === local.id || row.clientId === clientId)
+    if (index >= 0) store.activeMessages.splice(index, 1, rejected)
+  }
+
+  return { sendMessage, retryMessage, confirm, reject }
 }

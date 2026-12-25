@@ -5,9 +5,9 @@ import { navigateTo, useI18n, useRoute, useRouter, useRuntimeConfig } from '#imp
 import { useSiteSettings } from '../composables/system/useSiteSettings'
 import { useAuthSession } from '../composables/auth/useAuthSession'
 import { useSeo } from '../composables/ui/useSeo'
-import { SEARCH_TAB_TYPE_MAP, useSearchResults, type SearchTabKey } from '../composables/content/useSearch'
-import type { SearchUser } from '../features/search/api/search'
-import PageHeader from '../components/content/common/PageHeader.vue'
+import { SEARCH_TAB_TYPE_MAP, useSearchResults, type SearchTabKey } from '../composables/search/useSearch'
+import type { SearchUser } from '../features/discovery/api/search'
+import PageHeader from '../components/ui/PageHeader.vue'
 import CardList from '../components/content/common/CardList.vue'
 import EmptyState from '../components/ui/EmptyState.vue'
 import SearchContentResults from '../components/content/search/SearchContentResults.vue'
@@ -77,6 +77,32 @@ function gotoPage(page: number) {
   if (page < 1 || page > totalPages.value || page === currentPage.value || search.pending.value) return
   void router.push({ path: '/search', query: { q: keyword.value || undefined, tag: tag.value || undefined, tab: activeTab.value === 'all' ? undefined : activeTab.value, page: String(page) } })
 }
+function tabHitCount(key: SearchTabKey): number {
+  const counts = search.overview?.value
+  if (!counts || tag.value) return 0
+  switch (key) {
+    case 'video': return counts.videoCount
+    case 'music': return counts.musicCount
+    case 'literature': return counts.literatureCount
+    case 'gallery': return counts.galleryCount
+    case 'game': return counts.gameCount
+    case 'topic': return counts.topicCount
+    case 'user': return counts.userCount
+    default: return 0
+  }
+}
+
+const crossDomainTopicCount = computed(() =>
+  activeTab.value === 'all' && !tag.value && tabs.value.some(item => item.key === 'topic')
+    ? (search.overview?.value?.topicCount ?? 0)
+    : 0
+)
+const crossDomainUserCount = computed(() =>
+  activeTab.value === 'all' && !tag.value && tabs.value.some(item => item.key === 'user')
+    ? (search.overview?.value?.userCount ?? 0)
+    : 0
+)
+
 function reload() {
   if (!keyword.value && !tag.value) { search.reset(); return }
   return search.loadByType({ keyword: keyword.value, ...(tag.value ? { tag: tag.value } : {}), type: SEARCH_TAB_TYPE_MAP[activeTab.value], page: currentPage.value, size: PAGE_SIZE })
@@ -93,9 +119,13 @@ watch(() => search.pending.value, pending => {
 onScopeDispose(() => { clearTimeout(loadingTimer) })
 
 watch(() => [keyword.value, tag.value, activeTab.value, currentPage.value, sessionKey.value], () => { void reload() }, { flush: 'sync' })
+watch(() => [keyword.value, tag.value, sessionKey.value], ([kw, tg]) => {
+  if (kw && !tg) void search.loadOverview?.(kw)
+}, { flush: 'sync' })
 if (siteSettings.loaded.value && !siteSettings.isModuleEnabled('search')) void navigateTo('/', { replace: true })
 onMounted(() => {
   void reload()
+  if (keyword.value && !tag.value) void search.loadOverview?.(keyword.value)
   void siteSettings.ensureLoaded().then(() => {
     if (!siteSettings.isModuleEnabled('search')) void navigateTo('/', { replace: true })
   })
@@ -117,11 +147,40 @@ onMounted(() => {
             : 'bg-white text-slate-500 ring-1 ring-slate-100 hover:text-blue-600 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-800 dark:hover:text-blue-300']"
         @click="gotoTab(tab.key)"
       >
-        <UIcon :name="tab.icon" class="size-3.5" />{{ t(`search.tabs.${tab.key}`) }}
+        <UIcon :name="tab.icon" class="size-3.5" />
+        <span>{{ t(`search.tabs.${tab.key}`) }}</span>
+        <span v-if="tabHitCount(tab.key) > 0" class="ml-0.5 text-[11px] tabular-nums opacity-75">
+          {{ tabHitCount(tab.key) > 99 ? '99+' : tabHitCount(tab.key) }}
+        </span>
       </button>
     </nav>
+    <div
+      v-if="crossDomainTopicCount > 0 || crossDomainUserCount > 0"
+      data-testid="search-cross-domain-bar"
+      class="mt-3 flex flex-wrap items-center gap-2 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] px-3.5 py-2 text-xs text-[var(--md-sys-color-on-surface-variant)]"
+    >
+      <span>{{ t('search.crossDomainHint') }}</span>
+      <button
+        v-if="crossDomainTopicCount > 0"
+        type="button"
+        class="inline-flex items-center gap-1 rounded-full bg-[var(--md-sys-color-secondary-container)] px-3 py-1 font-semibold text-[var(--md-sys-color-on-secondary-container)] transition hover:opacity-90"
+        @click="gotoTab('topic')"
+      >
+        <UIcon name="i-lucide-message-square" class="size-3.5" />
+        <span>{{ t('search.crossDomainTopics', { count: crossDomainTopicCount }) }}</span>
+      </button>
+      <button
+        v-if="crossDomainUserCount > 0"
+        type="button"
+        class="inline-flex items-center gap-1 rounded-full bg-[var(--md-sys-color-secondary-container)] px-3 py-1 font-semibold text-[var(--md-sys-color-on-secondary-container)] transition hover:opacity-90"
+        @click="gotoTab('user')"
+      >
+        <UIcon name="i-lucide-users" class="size-3.5" />
+        <span>{{ t('search.crossDomainUsers', { count: crossDomainUserCount }) }}</span>
+      </button>
+    </div>
     <section class="mt-6 min-h-48" :aria-busy="search.pending.value">
-      <EmptyState v-if="!keyword && !tag" :message="t('search.emptyKeyword')" />
+      <EmptyState v-if="!keyword && !tag" plain :message="t('search.emptyKeyword')" />
       <LoadErrorState v-else-if="search.error.value" data-testid="search-error" :message="t('search.loadFailed')" retry-test-id="search-retry" @retry="reload" />
       <div v-else-if="!search.loaded.value" data-testid="search-loading" class="min-h-48">
         <CardList v-if="showLoading && activeTab === 'user'" :items="[1, 2, 3, 4, 5, 6]" variant="grid" grid-gap-class="gap-5" aria-hidden="true">
@@ -132,7 +191,7 @@ onMounted(() => {
         </p>
       </div>
       <template v-else>
-        <EmptyState v-if="!hasResults" :message="t('search.empty')" />
+        <EmptyState v-if="!hasResults" plain :message="t('search.empty')" />
         <SearchContentResults v-else-if="contentType" :items="search.contentPage.value?.content ?? []" :type="contentType" />
         <div v-else-if="activeTab === 'topic'" data-testid="search-topic-list" class="grid gap-3">
           <ForumSearchResultRow v-for="topic in search.topicPage.value?.content" :key="topic.id" :data="topic" />

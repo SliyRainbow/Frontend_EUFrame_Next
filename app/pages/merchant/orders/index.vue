@@ -13,8 +13,8 @@ import LoadErrorState from '../../../components/ui/LoadErrorState.vue'
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRoute, useRouter } from '#imports'
-import AdminStatusBadge, { type AdminStatusTone } from '../../../components/admin/AdminStatusBadge.vue'
-import PageHeader from '../../../components/content/common/PageHeader.vue'
+import StatusBadge, { type StatusTone } from '../../../components/ui/StatusBadge.vue'
+import PageHeader from '../../../components/ui/PageHeader.vue'
 import EmptyState from '../../../components/ui/EmptyState.vue'
 import MerchantOrderDetailPanel from '../../../components/merchant/MerchantOrderDetailPanel.vue'
 import MerchantSuspendedNotice from '../../../components/merchant/MerchantSuspendedNotice.vue'
@@ -56,7 +56,7 @@ const { sessionKey } = useAuthSession()
 const STATUS_FILTERS: (OrderStatus | null)[] =
   [null, 'PAID', 'SHIPPED', 'PENDING_PAYMENT', 'FULFILLED', 'CANCELLED', 'REFUNDED']
 
-const ORDER_TONES: Record<OrderStatus, AdminStatusTone> = {
+const ORDER_TONES: Record<OrderStatus, StatusTone> = {
   PENDING_PAYMENT: 'neutral',
   PAID: 'warning',
   SHIPPED: 'info',
@@ -65,7 +65,7 @@ const ORDER_TONES: Record<OrderStatus, AdminStatusTone> = {
   REFUNDED: 'neutral'
 }
 
-function orderStatusTone(status: OrderStatus): AdminStatusTone {
+function orderStatusTone(status: OrderStatus): StatusTone {
   return ORDER_TONES[status] ?? 'neutral'
 }
 
@@ -185,7 +185,7 @@ useSeo({ title: () => t('merchant.orders.title'), robots: 'noindex,nofollow' })
 
     <MerchantSuspendedNotice />
 
-    <div class="flex flex-wrap items-center justify-between gap-3 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-low)] px-3.5 py-2.5">
+    <div class="flex flex-wrap items-center justify-between gap-3">
       <div data-testid="merchant-orders-filters" class="flex flex-wrap gap-2">
         <md-filter-chip
           v-for="filter in STATUS_FILTERS"
@@ -208,6 +208,7 @@ useSeo({ title: () => t('merchant.orders.title'), robots: 'noindex,nofollow' })
 
     <EmptyState
       v-else-if="orders.loaded.value && !orders.loadFailed.value && orders.orders.value.length === 0"
+      plain
       data-testid="merchant-orders-empty"
       icon="i-lucide-receipt"
       :message="t('merchant.orders.empty')"
@@ -222,7 +223,7 @@ useSeo({ title: () => t('merchant.orders.title'), robots: 'noindex,nofollow' })
       >
         <header class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-[var(--md-sys-color-outline-variant)]/45 bg-[var(--md-sys-color-surface-container-low)]/70 px-4 py-2.5 sm:px-5">
           <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
-            <AdminStatusBadge
+            <StatusBadge
               :tone="orderStatusTone(item.order.status)"
               :label="t(`merchant.orders.status.${item.order.status.toLowerCase()}`)"
             />
@@ -397,6 +398,7 @@ useSeo({ title: () => t('merchant.orders.title'), robots: 'noindex,nofollow' })
               :placeholder="t('merchant.orders.shipDialog.carrier')"
               required
               class="ui-dialog-field__input"
+              :aria-label="t('merchant.orders.shipDialog.carrier')"
             >
           </label>
         </div>
@@ -410,6 +412,7 @@ useSeo({ title: () => t('merchant.orders.title'), robots: 'noindex,nofollow' })
               :placeholder="t('merchant.orders.shipDialog.trackingNo')"
               required
               class="ui-dialog-field__input"
+              :aria-label="t('merchant.orders.shipDialog.trackingNo')"
             >
           </label>
         </div>
@@ -422,6 +425,7 @@ useSeo({ title: () => t('merchant.orders.title'), robots: 'noindex,nofollow' })
               rows="2"
               :placeholder="t('merchant.orders.shipDialog.note')"
               class="ui-dialog-field__input"
+              :aria-label="t('merchant.orders.shipDialog.note')"
             />
           </label>
         </div>

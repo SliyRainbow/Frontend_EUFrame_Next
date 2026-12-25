@@ -10,7 +10,7 @@ import {
   type PurchaseReceipt,
   type WardrobeItem
 } from '../model/decoration'
-import type { WalletPaymentMethod } from '../../system-shop/model/walletPrice'
+import type { WalletPaymentMethod } from '../../wallet-pay/model/walletPrice'
 
 /**
  * 系统商城的用户侧接口：逛货架、看别人穿着什么（对游客开放），以及我的衣柜、购买、穿戴（要登录）。

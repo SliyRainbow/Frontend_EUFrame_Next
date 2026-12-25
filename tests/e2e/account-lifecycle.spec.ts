@@ -1,4 +1,4 @@
-import { readActionData } from '../fixtures/live-action'
+import { readActionData, readResponseText } from '../fixtures/live-action'
 import { expect, test, type Page } from '@playwright/test'
 import { loginLiveFixture } from '../fixtures/live-login'
 
@@ -15,7 +15,7 @@ async function action(page: Page, method: string, path: string, click: () => Pro
       && new URL(response.url()).pathname === path, { timeout: 15_000 }),
     click()
   ])
-  expect(response.ok(), `${path}: ${await response.text()}`).toBe(true)
+  expect(response.ok(), `${path}: ${await readResponseText(response)}`).toBe(true)
   return readActionData(response)
 }
 
@@ -55,7 +55,7 @@ test('profile, premium purchases, unified records and personal theme persist thr
     })
 
     const plans = await test.step('the catalogue contains the two approved premium durations', async () => {
-      await admin.goto('/admin/content-pass-plans')
+      await admin.goto('/admin/operations/pass-plans')
       const response = await admin.request.get('/api/v1/admin/passes/plans')
       expect(response.status()).toBe(200)
       const catalogue = (await response.json()).data as Array<{
@@ -128,7 +128,7 @@ test('profile, premium purchases, unified records and personal theme persist thr
     })
 
     const decoration = await test.step('administrator publishes a permanent title', async () => {
-      await admin.goto('/admin/decorations')
+      await admin.goto('/admin/operations/decorations')
       await admin.getByTestId('admin-decorations-create').click()
       await admin.getByTestId('admin-decoration-kind-user_title').click()
       await field(admin, 'admin-decoration-name', `验收头衔 ${device}`)

@@ -13,8 +13,8 @@ export default {
     history: { title: 'Purchases', link: 'View purchases in orders and support', empty: 'No purchases yet', failed: 'Could not load purchases', redemption: 'Redeemed with a code' },
     noPlans: 'No content pass plans are on sale right now',
     ratings: {
-      TEEN: { label: 'Teen', hint: 'Opens works rated Teen and below' },
-      ADULT: { label: 'Premium pass', hint: 'Access ADULT works while the pass is active' }
+      TEEN: { label: 'All-Ages Member Pass', hint: 'Unlocks higher download/preview limits and member-only content without adult-rated works' },
+      ADULT: { label: 'Premium pass', hint: 'Access ADULT works and full member benefits while the pass is active' }
     },
     methods: {
       LEGACY_VIP: 'Migrated from the old site',
@@ -52,6 +52,8 @@ export default {
       result: 'After redeeming: {name}, {expiry}',
       ageHint: 'This plan includes adult-rated works and is only open to users aged 18 or over.',
       ageAttestation: 'I confirm I am 18 or older',
+      shorterHint: 'Your current pass expires on {current}. After this purchase it will expire on {next}.',
+      shorterAttestation: 'I understand and accept the shorter validity period',
       done: 'You bought “{name}”',
       stale: 'The price or your pass just changed, so nothing was charged. The page has been refreshed; check again before buying.',
       close: 'Done'

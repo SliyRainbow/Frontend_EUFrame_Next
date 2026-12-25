@@ -111,13 +111,13 @@ describe('buildDownloadManifest', () => {
     expect(buildDownloadManifest(article({ kind: 'LITERATURE', wordCount: 100, readingMinutes: 5, chapters: [] }))).toEqual([])
   })
 
-  it('literature: offers three real export formats before optional cover downloads', () => {
+  it('literature: offers pure-Java EPUB and TXT export formats before optional cover downloads', () => {
     const groups = buildDownloadManifest(article({ kind: 'LITERATURE', wordCount: 100, readingMinutes: 5,
       chapters: [{ id: '7', position: 0, title: '第一章', wordCount: 100, publishedAt: null }]
     }, media('cov')))
     expect(groups.map(group => group.key)).toEqual(['ebook', 'cover'])
     expect(groups[0]!.resources.map(resource => resource.ebook)).toEqual([
-      { articleId: '1', format: 'EPUB' }, { articleId: '1', format: 'TXT' }, { articleId: '1', format: 'MOBI' }
+      { articleId: '1', format: 'EPUB' }, { articleId: '1', format: 'TXT' }
     ])
     expect(groups[0]!.resources.every(resource => resource.assetId === undefined)).toBe(true)
   })

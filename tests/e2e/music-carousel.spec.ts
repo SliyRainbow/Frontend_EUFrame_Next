@@ -26,7 +26,7 @@ async function mocks(page: Page, gate = Promise.resolve(), requests: URLSearchPa
     await gate
     await fulfill(route, { items: tags ? items.map(item => ({ ...item, tags })) : items, nextCursor: null, hasMore: false, size: 12 })
   })
-  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
+  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { terms: [] }))
   await page.route('**/music-publisher.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48"><rect width="48" height="48" fill="#e4d6f5"/><circle cx="24" cy="18" r="8" fill="#65577d"/><path d="M8 48V40a16 16 0 0 1 32 0V48" fill="#65577d"/></svg>' }))
   await page.route('**/missing-music-publisher.svg', route => route.fulfill({ status: 404, body: '' }))
   await page.route('**/music-carousel-*.svg', route => {

@@ -1,4 +1,4 @@
-import { onMounted, onScopeDispose, shallowRef, watch, type Ref } from 'vue'
+import { getCurrentScope, onMounted, onScopeDispose, shallowRef, watch, type Ref } from 'vue'
 import type { VideoDanmakuDTO } from '../../features/content/model/videoDetail'
 import { fetchVideoEpisodeDanmaku, type VideoEpisodeDanmakuFetchOptions } from '../../features/content/api/videoEpisodeDanmaku'
 
@@ -46,6 +46,6 @@ export function useDanmakuWindow(episodeId: Ref<string>, options: VideoEpisodeDa
     void seek(0)
   })
   onMounted(() => { mounted = true; void seek(0) })
-  onScopeDispose(() => { mounted = false; generation++; controller?.abort() })
+  if (getCurrentScope()) onScopeDispose(() => { mounted = false; generation++; controller?.abort() })
   return { items, seek }
 }

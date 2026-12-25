@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { RouteLocationRaw } from 'vue-router'
-import UIcon from '../UIcon.vue'
+import UIcon from './UIcon.vue'
 
 withDefaults(defineProps<{
   to: RouteLocationRaw

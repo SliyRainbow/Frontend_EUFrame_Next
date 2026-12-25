@@ -2,7 +2,7 @@
 /** 商城导购：近期上架、当前活动与类目预览，共用真实商品和价格投影。 */
 import { computed, ref, watch } from 'vue'
 import { useI18n } from '#imports'
-import UIcon from '../UIcon.vue'
+import UIcon from '../ui/UIcon.vue'
 import ProductPrice from './ProductPrice.vue'
 import StorefrontPromotionCard from './StorefrontPromotionCard.vue'
 import CarouselPagination from '../content/common/CarouselPagination.vue'

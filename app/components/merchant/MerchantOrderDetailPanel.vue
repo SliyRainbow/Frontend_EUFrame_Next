@@ -4,7 +4,7 @@
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
-import AdminStatusBadge, { type AdminStatusTone } from '../admin/AdminStatusBadge.vue'
+import StatusBadge, { type StatusTone } from '../ui/StatusBadge.vue'
 import MerchantSuspendedNotice from './MerchantSuspendedNotice.vue'
 import BuyerAvatar from '../commerce/BuyerAvatar.vue'
 import OrderAmountSummary from '../commerce/OrderAmountSummary.vue'
@@ -66,7 +66,7 @@ const identity = computed(() => JSON.stringify([sessionKey.value, props.orderId]
 const reads = useRequestScope(identity)
 const writes = useRequestScope(identity)
 
-const ORDER_TONES: Record<OrderStatus, AdminStatusTone> = {
+const ORDER_TONES: Record<OrderStatus, StatusTone> = {
   PENDING_PAYMENT: 'neutral',
   PAID: 'warning',
   SHIPPED: 'info',
@@ -75,7 +75,7 @@ const ORDER_TONES: Record<OrderStatus, AdminStatusTone> = {
   REFUNDED: 'neutral'
 }
 
-function orderStatusTone(status: OrderStatus): AdminStatusTone {
+function orderStatusTone(status: OrderStatus): StatusTone {
   return ORDER_TONES[status] ?? 'neutral'
 }
 
@@ -191,7 +191,7 @@ onMounted(() => { void load() })
             <p class="font-mono text-base font-bold text-[var(--md-sys-color-on-surface)] sm:text-lg">
               #{{ order.orderNo }}
             </p>
-            <AdminStatusBadge
+            <StatusBadge
               :tone="orderStatusTone(order.status)"
               :label="t(`merchant.orders.status.${order.status.toLowerCase()}`)"
             />
@@ -414,6 +414,7 @@ onMounted(() => { void load() })
               :placeholder="t('merchant.orders.shipDialog.carrier')"
               required
               class="ui-dialog-field__input"
+              :aria-label="t('merchant.orders.shipDialog.carrier')"
             >
           </label>
         </div>
@@ -427,6 +428,7 @@ onMounted(() => { void load() })
               :placeholder="t('merchant.orders.shipDialog.trackingNo')"
               required
               class="ui-dialog-field__input"
+              :aria-label="t('merchant.orders.shipDialog.trackingNo')"
             >
           </label>
         </div>
@@ -439,6 +441,7 @@ onMounted(() => { void load() })
               rows="2"
               :placeholder="t('merchant.orders.shipDialog.note')"
               class="ui-dialog-field__input"
+              :aria-label="t('merchant.orders.shipDialog.note')"
             />
           </label>
         </div>

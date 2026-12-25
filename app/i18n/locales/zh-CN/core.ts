@@ -59,6 +59,9 @@ export default {
     },
     close: '关闭',
     cancel: '取消',
+    delete: '删除',
+    moveUp: '上移',
+    moveDown: '下移',
     save: '保存',
     saving: '保存中...',
     reset: '重置',
@@ -278,15 +281,74 @@ export default {
   },
   maintenance: {
     title: '站点正在维护中',
-    defaultNotice: '溯光正在帮忙整理馆藏与升级服务，请稍后再来看看吧。',
+    defaultNotice: '{name}正在协助整理内容与升级服务，请稍后再来看看吧。',
     signTitle: '维护中',
     signSubtitle: '稍后回来哟',
-    mascotLabel: '馆长溯光',
+    mascotLabel: '站点向导{name}',
     mascotTap: '正在努力检修中，稍等一下下哟～',
     stillActive: '还没忙完呢，再稍等一会儿吧',
     retry: '刷新试试',
     checking: '正在查看…',
     adminBanner: '全站维护模式已开启，仅管理员可正常浏览与操作',
     manageLink: '前往设置'
+  },
+  setup: {
+    pageTitle: '站点初始化向导',
+    title: '初始化你的站点',
+    subtitle: '创建首个超级管理员账号并配置站点名称，系统将自动准备初始协议文档与互动策略。',
+    alreadyInitializedTitle: '站点已完成初始化',
+    alreadyInitializedDesc: '当前站点已存在活跃的超级管理员，安装向导已自动锁定。请使用管理员账号登录后台管理更多设置。',
+    enterAdmin: '进入管理后台',
+    enterHome: '返回站点首页',
+    sections: {
+      site: '基础品牌信息',
+      admin: '超级管理员账号'
+    },
+    fields: {
+      siteName: '站点名称',
+      siteUrl: '站点访问域名',
+      slogan: '站点副标题',
+      username: '管理员用户名',
+      nickname: '显示昵称',
+      email: '管理员邮箱',
+      password: '登录密码',
+      confirmPassword: '确认密码'
+    },
+    placeholders: {
+      siteName: '例如：星光创作社区',
+      siteUrl: 'https://example.com',
+      slogan: '一句话介绍你的社区定位',
+      nickname: '选填，默认使用站点管理员昵称',
+      password: '至少 {min} 位，需包含字母与数字'
+    },
+    errors: {
+      siteNameRequired: '请填写站点名称',
+      passwordMismatch: '两次输入的密码不一致'
+    },
+    seedDocsHint: '完成后将自动生成可在线编辑的《关于我们》《隐私政策》《用户协议》初始页面。',
+    submit: '完成初始化并进入后台',
+    submitting: '正在初始化…',
+    successToast: '站点初始化完成，欢迎来到管理后台'
+  },
+  sharePoster: {
+    trigger: '分享',
+    dialogTitle: '分享与生成海报',
+    themeLabel: '海报风格',
+    themeLight: '浅色卡片',
+    themeDark: '深色卡片',
+    generating: '正在绘制高清海报…',
+    generateFailed: '海报生成失败，您仍可直接复制链接分享',
+    retry: '重新生成',
+    download: '保存海报',
+    copyImage: '复制图片',
+    copyLink: '复制链接',
+    nativeShare: '系统分享',
+    scanHint: '扫码或长按识别二维码查看详情',
+    anonymousAuthor: '匿名创作者',
+    emptyExcerpt: '点击或扫码前往站内阅读完整内容。',
+    copiedImage: '海报图片已复制，可直接粘贴发送',
+    copyImageUnsupported: '当前浏览器不支持直接复制图片，已为您触发保存海报',
+    copiedLink: '分享链接已复制到剪贴板',
+    savedPoster: '高清分享海报已保存'
   }
 }

@@ -150,12 +150,12 @@ test('editors curate channel Hero picks, write recommendations, resolve conflict
     })
   })
 
-  await gotoWithLoginDialog(page, '/admin/content/picks?type=game')
+  await gotoWithLoginDialog(page, '/admin/operations/curation?type=game')
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   await page.getByTestId('auth-login-account').fill('editor')
   await page.getByTestId('auth-login-password').fill('correct-password')
   await page.getByTestId('auth-login-submit').click()
-  await expect(page).toHaveURL(/\/admin\/content\/picks\?type=game$/)
+  await expect(page).toHaveURL(/\/admin\/operations\/curation\?type=game$/)
 
   await page.getByTestId('hero-picks-open-picker').click()
   const dialog = page.getByTestId('hero-picks-candidate-dialog')

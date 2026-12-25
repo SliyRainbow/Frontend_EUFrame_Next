@@ -1,12 +1,10 @@
 import { formatMoneyAmount } from '../../../utils/amount'
+import { formatBusinessDateTime } from '../../../utils/dateTime'
 import type { AfterSale, AfterSaleDetail, AfterSaleStatus } from '../model/afterSale'
 import type { Order, OrderActor, PaymentMethod } from '../model/order'
 
 /**
- * 售后的展示辅助：退多少、怎么退、这一步的期限说明、状态徽标的语气。
- *
- * <p>只管「怎么说」，不管「能不能做」——按钮该不该亮只看 model/after-sale.ts 的判定函数。
- * 买家与店主两侧共用，措辞的视角由各自的 i18n 前缀区分。</p>
+ * 售后与退款展示格式化辅助（买家与商户双视角共用，操作可用性判定统一由 `model/afterSale.ts` 负责）。
  */
 
 type Translate = (key: string, values?: Record<string, unknown>) => string
@@ -92,12 +90,7 @@ export function afterSaleDeadlineHint(
 }
 
 export function formatAfterSaleTime(iso: string | null, locale: string): string {
-  if (!iso) return '—'
-  const time = new Date(iso)
-  if (!Number.isFinite(time.getTime())) return '—'
-  return new Intl.DateTimeFormat(locale, {
-    year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
-  }).format(time)
+  return formatBusinessDateTime(iso, locale)
 }
 
 /**

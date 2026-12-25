@@ -1,16 +1,29 @@
 import { defineNitroPlugin, useRuntimeConfig } from 'nitropack/runtime'
-import { createBrowserPolicyPatcher, createStorageOrigins } from '../utils/storageOrigins'
+import { normalizeApiProxyTarget } from '../utils/apiProxy'
+import {
+  createBrowserPolicyPatcher,
+  createStorageOrigins,
+  runtimeRealtimeOrigins
+} from '../utils/storageOrigins'
 
 /**
- * 页面 CSP connect-src 的存储来源（媒体网关、对象存储）：启动后向后端要，之后每分钟刷新一次。
+ * 动态维护页面 CSP 的外部存储/实时通道来源（`connect-src`）与支付表单目标（`form-action`）。
  *
- * 只改 nuxt-security 的规则表（它的运行时钩子 nuxt-security:routeRules 交出来的那份）：每个请求开头它从规则表
- * 复制一份给本次响应，所以刷新落在请求之间，后台改了存储位置，一分钟内的新页面就带上新来源。
+ * 服务启动后向后端拉取最新配置，之后按固定间隔在请求间隙后台刷新；
+ * 仅更新 `nuxt-security:routeRules` 钩子交付的规则表，使后台配置变更在一分钟内对新页面生效。
  */
 export default defineNitroPlugin((nitroApp) => {
-  const { apiProxyTarget } = useRuntimeConfig()
+  const runtimeConfig = useRuntimeConfig()
+  const apiProxyTarget = normalizeApiProxyTarget(runtimeConfig.apiProxyTarget)
+  const publicConfig = (runtimeConfig.public ?? {}) as { wsBase?: unknown; siteUrl?: unknown }
+  const realtimeOrigins = runtimeRealtimeOrigins(publicConfig.wsBase, publicConfig.siteUrl)
   const patch = createBrowserPolicyPatcher()
   let routeRules: Record<string, unknown> | undefined
+
+  function applyPatch() {
+    if (!routeRules) return
+    patch(routeRules, [...realtimeOrigins, ...storageOrigins.current()], paymentOrigins.current())
+  }
 
   const paymentOrigins = createStorageOrigins({
     load: async () => {
@@ -19,8 +32,8 @@ export default defineNitroPlugin((nitroApp) => {
       )
       return answer.data?.payments?.formOrigins ?? []
     },
-    onUpdate: (origins) => { if (routeRules) patch(routeRules, storageOrigins.current(), origins) },
-    onError: () => { console.warn('[payment-origins] Payment destinations could not be refreshed') }
+    onUpdate: () => { applyPatch() },
+    onError: () => { console.warn('[payment-origins] Failed to refresh payment form-action origins; retaining last snapshot') }
   })
   const storageOrigins = createStorageOrigins({
     load: async () => {
@@ -30,17 +43,18 @@ export default defineNitroPlugin((nitroApp) => {
       )
       return answer?.data?.origins
     },
-    onUpdate: (origins) => {
-      if (routeRules) patch(routeRules, origins, paymentOrigins.current())
-    },
+    onUpdate: () => { applyPatch() },
     onError: (error) => {
-      console.warn('[storage-origins] 读不到存储来源，页面 CSP 先沿用上次的：', error instanceof Error ? error.message : error)
+      console.warn(
+        '[storage-origins] Failed to refresh storage connect-src origins; retaining last snapshot:',
+        error instanceof Error ? error.message : error
+      )
     }
   })
 
   nitroApp.hooks.hook('nuxt-security:routeRules', async (rules) => {
     routeRules = rules
-    patch(rules, storageOrigins.current(), paymentOrigins.current())
+    applyPatch()
     await Promise.all([storageOrigins.refresh(), paymentOrigins.refresh()])
   })
   nitroApp.hooks.hook('request', () => {

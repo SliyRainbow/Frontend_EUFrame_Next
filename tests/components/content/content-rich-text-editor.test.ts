@@ -27,13 +27,48 @@ function selectAll(wrapper: Awaited<ReturnType<typeof mountEditor>>) {
 }
 
 describe('ContentRichTextEditor', () => {
-  it('keeps a newly wrapped whole document active so its disclosure title can be edited', async () => {
-    const wrapper = await mountEditor('<p>Selected text</p>')
-    selectAll(wrapper)
+  it('edits disclosure titles directly inline inside <summary> without a detached sub-bar or mid-input snap-back', async () => {
+    const wrapper = mount(ContentRichTextEditor, {
+      attachTo: document.body,
+      props: { modelValue: '<p>Intro</p><p>Selected text</p>', testId: 'body-editor' },
+      global
+    })
+    await nextTick()
+    const editor = exposedEditor(wrapper) as unknown as {
+      commands: { setTextSelection: (pos: number | { from: number; to: number }) => boolean }
+      getHTML: () => string
+    }
+    editor.commands.setTextSelection({ from: 8, to: 21 })
     await wrapper.get('[data-testid="body-editor-collapse"]').trigger('click')
-    const input = wrapper.get('[data-testid="body-editor-collapse-title"]')
-    await input.setValue('New title')
-    expect(exposedEditor(wrapper).getHTML()).toContain('<summary>New title</summary>')
+    await nextTick()
+
+    expect(wrapper.find('.rich-text-editor__subbar').exists()).toBe(false)
+    const input = wrapper.get<HTMLInputElement>('details > summary > input[data-testid="body-editor-collapse-title"]')
+    expect(document.activeElement).toBe(input.element)
+
+    await input.setValue('')
+    expect(input.element.value).toBe('')
+    expect(editor.getHTML()).toContain('<summary>点击展开</summary>')
+    await input.trigger('blur')
+    expect(input.element.value).toBe('点击展开')
+
+    await input.setValue('Chapter 1  Notes')
+    expect(editor.getHTML()).toContain('<summary>Chapter 1  Notes</summary>')
+    expect((wrapper.get('details').element as HTMLDetailsElement).open).toBe(true)
+
+    // ProseMirror must ignore key events inside the inline <summary> input so Backspace/Arrow keys edit the title natively.
+    await input.trigger('keydown', { key: 'Backspace' })
+    expect(editor.getHTML()).toContain('<details>')
+
+    // Pressing Enter inside the inline title moves focus into the editable body.
+    await input.trigger('keydown', { key: 'Enter' })
+    expect(document.activeElement).not.toBe(input.element)
+
+    // Clicking <summary> refocuses the inline title input inside the card header.
+    editor.commands.setTextSelection(2)
+    await nextTick()
+    await wrapper.get('summary').trigger('click')
+    expect(document.activeElement).toBe(input.element)
     wrapper.unmount()
   })
 
@@ -81,6 +116,31 @@ describe('ContentRichTextEditor', () => {
 
     expect(exposedEditor(wrapper).getHTML()).toContain('src="https://cdn.eqmemory.cn/uploads/a.png"')
     expect(wrapper.find('[data-testid="body-editor-image"]').exists()).toBe(false)
+  })
+
+  it('offers the host picker in preserve mode without enabling work uploads or the personal catalog', async () => {
+    const pickImages = vi.fn()
+    const wrapper = mount(ContentRichTextEditor, {
+      attachTo: document.body,
+      props: { modelValue: '<p>开头结尾</p>', testId: 'body-editor', pickImages },
+      global
+    })
+    await nextTick()
+    const editor = exposedEditor(wrapper)
+    editor.commands.setTextSelection?.(3)
+    expect(wrapper.find('[data-testid="body-editor-image-input"]').exists()).toBe(false)
+    const button = wrapper.get('[data-testid="body-editor-image"]')
+    expect(button.attributes('aria-haspopup')).toBe('dialog')
+    await button.trigger('click')
+    const insert = pickImages.mock.calls[0]![0]
+    insert([])
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+    insert([{ id: '9' }, { id: '3' }])
+    expect(editor.getHTML()).toMatch(/开头<img src="\/api\/v1\/media\/9\/content"[^>]*><img src="\/api\/v1\/media\/3\/content"[^>]*>结尾/)
+    await wrapper.setProps({ disabled: true })
+    insert([{ id: '4' }])
+    expect(editor.getHTML()).not.toContain('/media/4/content')
+    wrapper.unmount()
   })
 
   it('offers image upload only in upload mode', async () => {

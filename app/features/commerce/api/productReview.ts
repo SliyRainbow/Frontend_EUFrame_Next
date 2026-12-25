@@ -3,14 +3,7 @@ import { mapAdminProduct, type AdminProductWire } from './productWire'
 import type { AdminProduct, ProductStatus } from '../model/product'
 
 /**
- * 管理后台的商品处置接口。
- *
- * <p>这些端点<strong>与站点的上架审核开关无关</strong>：关掉审核之后商户提交的商品
- * 直接上架、不再经过 approve，但 suspend / 修改 / 删除照常可用。界面也不该因为
- * 开关关闭就把这些按钮藏起来。</p>
- *
- * <p>响应统一过 {@link mapAdminProduct}：线上 id 可能是 JSON number、
- * BigDecimal 金额可能是 number，归一规则集中在 product-wire.ts。</p>
+ * 管理端商品审核、强制下架、元数据修订与删除接口客户端（响应经 `productWire.ts` 统一归一化）。
  */
 export interface AdminProductPage {
   content: AdminProduct[]

@@ -29,15 +29,11 @@ vi.mock('../../app/features/content/api/taxonomy', () => ({ fetchContentTaxonomy
 
 function catalog(): ContentTaxonomyCatalog {
   return {
-    dimensions: [{
-      id: '5', articleType: 'GALLERY', key: 'format', nameZh: '形式', nameEn: 'Format',
-      description: null, selectionMode: 'MULTI', active: true, position: 0,
-      terms: [
-        { id: '50', dimensionId: '5', key: 'scenery', nameZh: '场景插画', nameEn: 'Scenery', description: null, parentId: null, active: true, position: 0 },
-        { id: '51', dimensionId: '5', key: 'comics', nameZh: '连环漫画', nameEn: 'Comics', description: null, parentId: null, active: true, position: 1 },
-        { id: '52', dimensionId: '5', key: 'concepts', nameZh: '角色设定', nameEn: 'Concepts', description: null, parentId: null, active: true, position: 2 }
-      ]
-    }]
+    terms: [
+      { id: '50', articleType: 'GALLERY', key: 'scenery', nameZh: '场景插画', nameEn: 'Scenery', description: null, parentId: null, active: true, position: 0 },
+      { id: '51', articleType: 'GALLERY', key: 'comics', nameZh: '连环漫画', nameEn: 'Comics', description: null, parentId: null, active: true, position: 1 },
+      { id: '52', articleType: 'GALLERY', key: 'concepts', nameZh: '角色设定', nameEn: 'Concepts', description: null, parentId: null, active: true, position: 2 }
+    ]
   }
 }
 

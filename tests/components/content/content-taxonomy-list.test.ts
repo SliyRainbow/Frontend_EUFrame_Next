@@ -5,8 +5,8 @@ import ContentTaxonomyList from '../../../app/components/content/detail/ContentT
 
 const global = { stubs: { NuxtLink: { props: ['to'], template: '<a :href="`${to.path}?category=${to.query.category}`"><slot /></a>' } } }
 const terms = [
-  { dimensionKey: 'genre', dimensionNameZh: '游戏类型', dimensionNameEn: 'Genre', termId: '1', termKey: 'rpg', termNameZh: '角色扮演', termNameEn: 'Role-playing' },
-  { dimensionKey: 'genre', dimensionNameZh: '游戏类型', dimensionNameEn: 'Genre', termId: '2', termKey: 'puzzle', termNameZh: '益智', termNameEn: '' }
+  { termId: '1', termKey: 'rpg', termNameZh: '角色扮演', termNameEn: 'Role-playing' },
+  { termId: '2', termKey: 'puzzle', termNameZh: '益智', termNameEn: '' }
 ]
 
 describe('content taxonomy list', () => {

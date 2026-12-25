@@ -4,8 +4,9 @@
  * 连接独立的 wsBase，并在握手前取得短期票据。此模块维护传输和订阅生命周期，消息展示由上层负责。
  */
 import type { ChatMessageDTO } from '../api/messages'
+import { mapNotificationItem, type NotificationItem } from '../api/notifications'
 import type { RawStompClientLike } from '../../../services/stompTypes'
-import { bearerHeader, createRawStompClient } from '../../../services/stompClient'
+import { bearerHeader, createRawStompClient, resolveSockJsUrl } from '../../../services/stompClient'
 import { isValidId, normalizeId, type ApiId } from '../../../utils/id'
 import { createUuid } from '../../../utils/uuid'
 import { decodeTransportText } from '../../../utils/htmlEscape'
@@ -19,14 +20,14 @@ export interface MessageSocketSendPayload {
 
 export interface MessageSocketOptions {
   /**
-   * WebSocket 后端绝对地址（如 http://localhost:8080）。WS 不能走 nitro proxy
-   * （nitro 的 routeRules.proxy 不处理 Upgrade 头），必须直连后端。
+   * WebSocket 后端绝对地址（来自 `runtimeConfig.public.wsBase`）。
+   * Nitro HTTP 代理不处理 WebSocket Upgrade，需直连后端或经前置反向代理升级。
    */
   wsBase?: string
   authToken?: string
   prepareAuthToken?: () => Promise<string | null>
   reconnectDelay?: number
-  /** 测试钩子：注入自定义 STOMP Client 工厂；生产环境无需传 */
+  /** 可选传输工厂，供测试环境替换默认 STOMP 客户端。 */
   clientFactory?: MessageSocketClientFactory
 }
 
@@ -35,6 +36,12 @@ export interface MessageSocketSubscriptionHandle {
 }
 
 export interface ConversationReadReceipt { readerId: string; readThroughId: string }
+
+export interface MessageSocketErrorReceipt {
+  clientId?: string
+  code?: number
+  message: string
+}
 
 export interface MessageSocketClient {
   connect(): Promise<void>
@@ -49,11 +56,14 @@ export interface MessageSocketClient {
   subscribeRead(handler: (messageId: string) => void): MessageSocketSubscriptionHandle
   /** 订阅 /user/exchange/amq.direct/read-bulk —— 收到对方会话已读水位时触发 */
   subscribeReadBulk(handler: (receipt: ConversationReadReceipt) => void): MessageSocketSubscriptionHandle
+  /** 订阅 /user/exchange/amq.direct/notifications —— 收到实时站内通知时触发 */
+  subscribeNotifications?(handler: (item: NotificationItem) => void): MessageSocketSubscriptionHandle
+  /** 订阅 /user/exchange/amq.direct/errors —— 收到私信业务拒绝回执时触发 */
+  subscribeErrors?(handler: (error: MessageSocketErrorReceipt) => void): MessageSocketSubscriptionHandle
   sendMessage(payload: MessageSocketSendPayload): void
   ack(messageId: ApiId): void
 }
 
-/** 抽象接口：让单元测试可以塞一个 Mock STOMP Client */
 export type { RawStompClientLike } from '../../../services/stompTypes'
 
 const EPHEMERAL_USER_QUEUE_HEADERS: Record<string, string> = {
@@ -65,23 +75,6 @@ const EPHEMERAL_USER_QUEUE_HEADERS: Record<string, string> = {
 
 export type MessageSocketClientFactory = (options: MessageSocketOptions) => Promise<RawStompClientLike>
 
-function trimTrailingSlash(url: string): string {
-  return url.endsWith('/') ? url.slice(0, -1) : url
-}
-
-/**
- * 解析独立的 WebSocket 后端地址，未配置时使用本地开发地址。
- * 生产调用方传入运行配置中的 wsBase。
- */
-function resolveWsBase(options: MessageSocketOptions): string {
-  if (options.wsBase && options.wsBase.trim()) return trimTrailingSlash(options.wsBase.trim())
-  return 'http://localhost:8080'
-}
-
-function resolveSockJsUrl(options: MessageSocketOptions): string {
-  return `${resolveWsBase(options)}/api/ws`
-}
-
 const defaultClientFactory: MessageSocketClientFactory = async (options) => {
   if (typeof window === 'undefined') {
     throw new Error('MessageSocket 仅在浏览器端可用')
@@ -90,7 +83,7 @@ const defaultClientFactory: MessageSocketClientFactory = async (options) => {
   if (options.authToken) connectHeaders.Authorization = bearerHeader(options.authToken)
 
   return createRawStompClient({
-    sockJsUrl: resolveSockJsUrl(options),
+    sockJsUrl: resolveSockJsUrl(options.wsBase),
     connectHeaders,
     getConnectHeaders: options.prepareAuthToken ? async () => {
       const ticket = await options.prepareAuthToken!()
@@ -229,9 +222,15 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
     if (!raw) {
       throw new Error('MessageSocket 尚未连接，无法订阅消息')
     }
+    let subscribed = true
     const receipt = 'inbox-' + createUuid()
-    if (onSubscribed && raw.watchForReceipt) raw.watchForReceipt(receipt, onSubscribed)
+    if (onSubscribed && raw.watchForReceipt) {
+      raw.watchForReceipt(receipt, () => {
+        if (subscribed) onSubscribed()
+      })
+    }
     const sub = raw.subscribe('/user/exchange/amq.direct/messages', (frame) => {
+      if (!subscribed) return
       const payload = parseJsonBody<ChatMessageDTO>(frame.body, 'message')
       if (!payload) return
       try {
@@ -246,8 +245,17 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
         return
       }
     }, onSubscribed ? { ...EPHEMERAL_USER_QUEUE_HEADERS, receipt } : EPHEMERAL_USER_QUEUE_HEADERS)
-    if (onSubscribed && !raw.watchForReceipt) queueMicrotask(onSubscribed)
-    return { unsubscribe: () => sub.unsubscribe() }
+    if (onSubscribed && !raw.watchForReceipt) {
+      queueMicrotask(() => {
+        if (subscribed) onSubscribed()
+      })
+    }
+    return {
+      unsubscribe: () => {
+        subscribed = false
+        sub.unsubscribe()
+      }
+    }
   }
 
   function subscribeRead(handler: (messageId: string) => void): MessageSocketSubscriptionHandle {
@@ -282,6 +290,38 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
         return
       }
 
+    }, EPHEMERAL_USER_QUEUE_HEADERS)
+    return { unsubscribe: () => sub.unsubscribe() }
+  }
+
+  function subscribeNotifications(handler: (item: NotificationItem) => void): MessageSocketSubscriptionHandle {
+    if (!raw) {
+      throw new Error('MessageSocket 尚未连接，无法订阅站内通知')
+    }
+    const sub = raw.subscribe('/user/exchange/amq.direct/notifications', (frame) => {
+      const payload = parseJsonBody<Parameters<typeof mapNotificationItem>[0]>(frame.body, 'notification')
+      if (!payload || payload.id == null) return
+      try {
+        handler(mapNotificationItem(payload))
+      } catch {
+        return
+      }
+    }, EPHEMERAL_USER_QUEUE_HEADERS)
+    return { unsubscribe: () => sub.unsubscribe() }
+  }
+
+  function subscribeErrors(handler: (error: MessageSocketErrorReceipt) => void): MessageSocketSubscriptionHandle {
+    if (!raw) {
+      throw new Error('MessageSocket 尚未连接，无法订阅错误回执')
+    }
+    const sub = raw.subscribe('/user/exchange/amq.direct/errors', (frame) => {
+      const payload = parseJsonBody<{ clientId?: unknown; code?: unknown; message?: unknown }>(frame.body, 'error')
+      if (!payload || typeof payload !== 'object') return
+      handler({
+        clientId: typeof payload.clientId === 'string' && payload.clientId ? payload.clientId : undefined,
+        code: typeof payload.code === 'number' ? payload.code : undefined,
+        message: typeof payload.message === 'string' && payload.message.trim() ? payload.message : '私信发送失败'
+      })
     }, EPHEMERAL_USER_QUEUE_HEADERS)
     return { unsubscribe: () => sub.unsubscribe() }
   }
@@ -326,6 +366,8 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
     subscribeMessages,
     subscribeRead,
     subscribeReadBulk,
+    subscribeNotifications,
+    subscribeErrors,
     sendMessage,
     ack
   }

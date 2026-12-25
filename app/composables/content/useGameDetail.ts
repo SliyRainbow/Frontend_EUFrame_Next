@@ -48,8 +48,7 @@ export function useGameDetail(id: string | Ref<string>, options: UseGameDetailOp
           fetcher: recommendationsFetcher,
           apply(detail, recommendations: ContentRecommendationItem[]) {
             return { ...detail, recommendations }
-          },
-          warnLabel: '推荐'
+          }
         }
       }
     })

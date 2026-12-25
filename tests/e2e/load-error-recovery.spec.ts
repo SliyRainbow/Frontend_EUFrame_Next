@@ -30,7 +30,7 @@ for (const section of sections) {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     const externalIcons: string[] = []
     page.on('request', request => { if (/iconify\.(design|net)/.test(request.url())) externalIcons.push(request.url()) })
-    await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
+    await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { terms: [] }))
     await page.route('**/api/v1/system/settings', route => fulfill(route, {}))
     await page.route('**/api/v1/forum/boards**', route => fulfill(route, []))
     await page.route('**/api/v1/content/feed**', route => fulfill(route, { items: [], hasMore: false, nextCursor: null, size: 20 }))

@@ -19,7 +19,7 @@ describe('literature exports and media mutations', () => {
     await expect(fetchLiteratureExport('7', 'EPUB', { fetcher })).rejects.toMatchObject({ status: 403, code: "content.rating_restricted", message: '内容受限' })
     const response = new Response('', { status: 503 })
     fetcher.mockResolvedValue(response)
-    await expect(fetchLiteratureExport('7', 'MOBI', { fetcher })).rejects.toBeInstanceOf(ApiError)
+    await expect(fetchLiteratureExport('7', 'TXT', { fetcher })).rejects.toBeInstanceOf(ApiError)
   })
 
   it('media mutations use the shared CSRF and credential policy', async () => {

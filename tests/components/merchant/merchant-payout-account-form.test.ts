@@ -15,6 +15,7 @@ import {
   PAYOUT_ACCOUNT_NO_MAX_LENGTH,
   PAYOUT_BANK_NAME_MAX_LENGTH,
   PAYOUT_HOLDER_NAME_MAX_LENGTH,
+  PAYOUT_PASSWORD_MAX_LENGTH,
   type PayoutAccount
 } from '../../../app/features/commerce/model/settlement'
 
@@ -35,7 +36,7 @@ function mountForm(account: PayoutAccount | null = null, open = true) {
   return mount(MerchantPayoutAccountForm, { props: { open, account }, global })
 }
 
-async function fill(wrapper: VueWrapper, field: 'holder' | 'no' | 'bank', value: string) {
+async function fill(wrapper: VueWrapper, field: 'holder' | 'no' | 'bank' | 'password', value: string) {
   const input = wrapper.get(`[data-testid="merchant-payout-account-${field}"]`)
   ;(input.element as HTMLElement & { value: string }).value = value
   await input.trigger('input')
@@ -65,13 +66,14 @@ describe('MerchantPayoutAccountForm', () => {
     for (const spy of Object.values(feedback)) spy.mockClear()
   })
 
-  it('starts a new account on Alipay and needs a name and an account', async () => {
+  it('starts a new account on Alipay and needs a name, an account, and the current password', async () => {
     api.savePayoutAccount.mockResolvedValue({ method: 'ALIPAY', holderName: '张*', accountMask: '**** 1234', bankName: null })
     const wrapper = mountForm()
 
     expect(wrapper.get('[data-testid="merchant-payout-account-dialog"]').attributes('aria-label')).toBe('设置收款账户')
     expect(wrapper.get('[data-testid="merchant-payout-account-method-alipay"] md-radio').attributes('checked')).toBeDefined()
     expect(wrapper.get('[data-testid="merchant-payout-account-holder"]').attributes('aria-label')).toBe('支付宝实名')
+    expect(wrapper.get('[data-testid="merchant-payout-account-password"]').attributes('aria-label')).toBe('当前登录密码')
     expect(wrapper.find('[data-testid="merchant-payout-account-bank"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="merchant-payout-account-reenter"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="merchant-payout-account-notice"]').text())
@@ -80,20 +82,28 @@ describe('MerchantPayoutAccountForm', () => {
 
     await fill(wrapper, 'holder', '   ')
     await fill(wrapper, 'no', '13800001234')
+    await fill(wrapper, 'password', 'FixturePassword1234')
     // 只有空白不算填了户名
     expect(saveButton(wrapper).attributes('disabled')).toBeDefined()
     await fill(wrapper, 'holder', ' 张三 ')
+    await fill(wrapper, 'password', '   ')
+    // 未填登录密码同样不可提交
+    expect(saveButton(wrapper).attributes('disabled')).toBeDefined()
+    await fill(wrapper, 'password', 'FixturePassword1234')
     expect(saveButton(wrapper).attributes('disabled')).toBeUndefined()
 
     await saveButton(wrapper).trigger('click')
     await flushPromises()
 
     expect(api.savePayoutAccount).toHaveBeenCalledWith(
-      { method: 'ALIPAY', holderName: '张三', accountNo: '13800001234', bankName: null }, expect.anything())
+      { method: 'ALIPAY', holderName: '张三', accountNo: '13800001234', bankName: null, currentPassword: 'FixturePassword1234' },
+      expect.anything()
+    )
     expect(feedback.success).toHaveBeenCalledWith('收款账户已保存')
     expect(wrapper.emitted('saved')).toEqual([[{ method: 'ALIPAY', holderName: '张*', accountMask: '**** 1234', bankName: null }]])
-    // 完整账号不留在表单里
+    // 完整账号与密码不留在表单里
     expect(fieldValue(wrapper, 'merchant-payout-account-no')).toBe('')
+    expect(fieldValue(wrapper, 'merchant-payout-account-password')).toBe('')
   })
 
   it('needs the bank for a bank card and sends it', async () => {
@@ -105,6 +115,7 @@ describe('MerchantPayoutAccountForm', () => {
     expect(wrapper.get('[data-testid="merchant-payout-account-no"]').attributes('aria-label')).toBe('银行卡号')
     await fill(wrapper, 'holder', '张三')
     await fill(wrapper, 'no', '6225 8888 1234')
+    await fill(wrapper, 'password', 'FixturePassword1234')
     expect(wrapper.get('[data-testid="merchant-payout-account-bank-required"]').text()).toBe('银行卡需要填写开户行。')
     expect(saveButton(wrapper).attributes('disabled')).toBeDefined()
 
@@ -116,7 +127,15 @@ describe('MerchantPayoutAccountForm', () => {
     await flushPromises()
 
     expect(api.savePayoutAccount).toHaveBeenCalledWith(
-      { method: 'BANK_CARD', holderName: '张三', accountNo: '6225 8888 1234', bankName: '招商银行杭州分行' }, expect.anything())
+      {
+        method: 'BANK_CARD',
+        holderName: '张三',
+        accountNo: '6225 8888 1234',
+        bankName: '招商银行杭州分行',
+        currentPassword: 'FixturePassword1234'
+      },
+      expect.anything()
+    )
   })
 
   it('leaves the bank out after switching back to Alipay', async () => {
@@ -128,11 +147,14 @@ describe('MerchantPayoutAccountForm', () => {
     await choose(wrapper, 'alipay')
     await fill(wrapper, 'holder', '张三')
     await fill(wrapper, 'no', 'zhang@example.com')
+    await fill(wrapper, 'password', 'FixturePassword1234')
     await saveButton(wrapper).trigger('click')
     await flushPromises()
 
     expect(api.savePayoutAccount).toHaveBeenCalledWith(
-      { method: 'ALIPAY', holderName: '张三', accountNo: 'zhang@example.com', bankName: null }, expect.anything())
+      { method: 'ALIPAY', holderName: '张三', accountNo: 'zhang@example.com', bankName: null, currentPassword: 'FixturePassword1234' },
+      expect.anything()
+    )
   })
 
   it('caps every field at the model limits', async () => {
@@ -142,11 +164,17 @@ describe('MerchantPayoutAccountForm', () => {
     expect(wrapper.get('[data-testid="merchant-payout-account-holder"]').attributes('maxlength')).toBe(String(PAYOUT_HOLDER_NAME_MAX_LENGTH))
     expect(wrapper.get('[data-testid="merchant-payout-account-no"]').attributes('maxlength')).toBe(String(PAYOUT_ACCOUNT_NO_MAX_LENGTH))
     expect(wrapper.get('[data-testid="merchant-payout-account-bank"]').attributes('maxlength')).toBe(String(PAYOUT_BANK_NAME_MAX_LENGTH))
+    expect(wrapper.get('[data-testid="merchant-payout-account-password"]').attributes('maxlength')).toBe(String(PAYOUT_PASSWORD_MAX_LENGTH))
 
     // 粘贴绕过 maxlength 时也不放行
     await fill(wrapper, 'holder', '张'.repeat(PAYOUT_HOLDER_NAME_MAX_LENGTH + 1))
     await fill(wrapper, 'no', '6225888812345678')
     await fill(wrapper, 'bank', '招商银行')
+    await fill(wrapper, 'password', 'FixturePassword1234')
+    expect(saveButton(wrapper).attributes('disabled')).toBeDefined()
+
+    await fill(wrapper, 'holder', '张三')
+    await fill(wrapper, 'password', 'p'.repeat(PAYOUT_PASSWORD_MAX_LENGTH + 1))
     expect(saveButton(wrapper).attributes('disabled')).toBeDefined()
   })
 
@@ -162,19 +190,21 @@ describe('MerchantPayoutAccountForm', () => {
     expect(wrapper.get('[data-testid="merchant-payout-account-reenter"]').text()).toContain('重新填写完整的户名和账号')
   })
 
-  it('keeps what was typed when the server refuses it', async () => {
+  it('keeps the account fields and clears the password when the server refuses it', async () => {
     api.savePayoutAccount.mockRejectedValue(new ApiError(400, '收款账号格式不正确', 'commerce.payout.account_invalid', apiProblem(400, 'commerce.payout.account_invalid', '收款账号格式不正确')))
     const wrapper = mountForm()
 
     await fill(wrapper, 'holder', '张三')
     await fill(wrapper, 'no', '123')
+    await fill(wrapper, 'password', 'FixturePassword1234')
     await saveButton(wrapper).trigger('click')
     await flushPromises()
 
     expect(wrapper.emitted('saved')).toBeUndefined()
     expect(feedback.success).not.toHaveBeenCalled()
     expect(fieldValue(wrapper, 'merchant-payout-account-no')).toBe('123')
-    expect(saveButton(wrapper).attributes('disabled')).toBeUndefined()
+    expect(fieldValue(wrapper, 'merchant-payout-account-password')).toBe('')
+    expect(saveButton(wrapper).attributes('disabled')).toBeDefined()
   })
 
   it('starts over from the current account every time it opens', async () => {
@@ -182,6 +212,7 @@ describe('MerchantPayoutAccountForm', () => {
     await choose(wrapper, 'alipay')
     await fill(wrapper, 'holder', '张三')
     await fill(wrapper, 'no', '13800001234')
+    await fill(wrapper, 'password', 'FixturePassword1234')
 
     await wrapper.setProps({ open: false })
     expect(wrapper.find('[data-testid="merchant-payout-account-dialog"]').exists()).toBe(false)
@@ -190,5 +221,6 @@ describe('MerchantPayoutAccountForm', () => {
     expect(wrapper.get('[data-testid="merchant-payout-account-method-bank_card"] md-radio').attributes('checked')).toBeDefined()
     expect(fieldValue(wrapper, 'merchant-payout-account-holder')).toBe('')
     expect(fieldValue(wrapper, 'merchant-payout-account-no')).toBe('')
+    expect(fieldValue(wrapper, 'merchant-payout-account-password')).toBe('')
   })
 })

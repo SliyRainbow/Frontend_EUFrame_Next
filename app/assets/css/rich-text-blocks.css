@@ -1,47 +1,383 @@
-/* Shared Material 3 rich-text block styling for both reader and TipTap editor. */
-:where(.article-rich-text, .rich-text-editor__content) {
+/* Shared Material 3 / MDUI rich-text block styling for reader, comments, and TipTap editor. */
+:where(.article-rich-text, .rich-text-editor__content, .comment-rich) {
   --rich-chevron-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   --rich-lock-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='18' height='11' x='3' y='11' rx='2' ry='2'/%3E%3Cpath d='M7 11V7a5 5 0 0 1 10 0v4'/%3E%3C/svg%3E");
+  --rich-quote-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='3.5 6.5 17 11' fill='black'%3E%3Cpath d='M7.17 17c.51 0 .98-.29 1.2-.74l1.42-2.84c.14-.28.21-.58.21-.89V8c0-.55-.45-1-1-1H5c-.55 0-1 .45-1 1v4c0 .55.45 1 1 1h2l-1.03 2.06c-.45.89.2 1.94 1.2 1.94zm10 0c.51 0 .98-.29 1.2-.74l1.42-2.84c.14-.28.21-.58.21-.89V8c0-.55-.45-1-1-1h-4c-.55 0-1 .45-1 1v4c0 .55.45 1 1 1h2l-1.03 2.06c-.45.89.2 1.94 1.2 1.94z'/%3E%3C/svg%3E");
+  --rich-link-arrow-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 17 17 7'/%3E%3Cpath d='M8 7h9v9'/%3E%3C/svg%3E");
+  --rich-code-bg: rgba(103, 80, 164, 0.08);
+  --rich-pre-bg: rgba(103, 80, 164, 0.055);
+  --rich-hr-bg: rgba(121, 116, 126, 0.22);
+  --rich-mention-bg: rgba(103, 80, 164, 0.11);
+  --rich-mention-fg: #381e72;
+  --rich-link-fg: var(--md-sys-color-primary);
+  --rich-link-bg: rgba(103, 80, 164, 0.068);
+  --rich-link-hover-bg: rgba(103, 80, 164, 0.13);
+  --rich-link-active-bg: rgba(103, 80, 164, 0.18);
 }
 
-:where(.article-rich-text, .rich-text-editor__content) blockquote {
+.dark :where(.article-rich-text, .rich-text-editor__content, .comment-rich) {
+  --rich-code-bg: rgba(208, 188, 255, 0.125);
+  --rich-pre-bg: rgba(208, 188, 255, 0.08);
+  --rich-hr-bg: rgba(147, 143, 153, 0.24);
+  --rich-mention-bg: rgba(208, 188, 255, 0.16);
+  --rich-mention-fg: #eaddff;
+  --rich-link-fg: var(--md-sys-color-primary);
+  --rich-link-bg: rgba(208, 188, 255, 0.115);
+  --rich-link-hover-bg: rgba(208, 188, 255, 0.185);
+  --rich-link-active-bg: rgba(208, 188, 255, 0.24);
+}
+
+/*
+ * Material 3 / MDUI 2 Editorial Blockquote (引言块).
+ * Pure borderless tonal container (zero 1px frame, zero left stick) with HCT-aligned foreground,
+ * emphasis, link, and code tokens so the callout melts into surrounding surfaces, while keeping
+ * base rules in native rgba()/hex tokens for Windows 7 Chrome 109 compatibility.
+ */
+:where(.article-rich-text, .rich-text-editor__content, .comment-rich) blockquote {
   --quote-accent: var(--md-sys-color-primary);
-}
-:where(.article-rich-text, .rich-text-editor__content) blockquote[data-tone='red'] { --quote-accent: #d34e56; }
-:where(.article-rich-text, .rich-text-editor__content) blockquote[data-tone='blue'] { --quote-accent: #4288d4; }
-:where(.article-rich-text, .rich-text-editor__content) blockquote[data-tone='green'] { --quote-accent: #409857; }
-:where(.article-rich-text, .rich-text-editor__content) blockquote[data-tone='purple'] { --quote-accent: #9663ca; }
-:where(.article-rich-text, .rich-text-editor__content) blockquote[data-tone='teal'] { --quote-accent: #299c91; }
-:where(.article-rich-text, .rich-text-editor__content) blockquote[data-tone='yellow'] { --quote-accent: #bb8d20; }
-:where(.article-rich-text, .rich-text-editor__content) blockquote[data-tone='pink'] { --quote-accent: #d75b99; }
-
-:where(.article-rich-text, .rich-text-editor__content) blockquote[data-tone] {
-  border-inline-start: 3px solid var(--quote-accent);
-  border-radius: 0 var(--md-sys-shape-medium) var(--md-sys-shape-medium) 0;
-  padding: 0.75em 1em;
-  background: color-mix(in srgb, var(--quote-accent) 9%, var(--md-sys-color-surface));
-  color: var(--md-sys-color-on-surface);
-}
-
-/* Permission-gated hidden blocks in editor/review ([data-hide]) and reader ([data-hide-locked]). */
-.rich-text-editor__content [data-hide],
-.article-rich-text [data-hide] {
-  margin-block: 1rem;
-  border: 1px dashed color-mix(in srgb, var(--md-sys-color-primary) 42%, var(--md-sys-color-outline));
-  border-radius: var(--md-sys-shape-large);
-  background: color-mix(in srgb, var(--md-sys-color-primary-container) 18%, var(--md-sys-color-surface-container-low));
-  padding: 0.875rem 1rem;
+  --quote-bg: rgba(103, 80, 164, 0.06);
+  --quote-fg: #241e30;
+  --quote-strong: #311b5e;
+  --quote-code-bg: rgba(103, 80, 164, 0.095);
+  --quote-link-line: rgba(79, 55, 139, 0.36);
+  position: relative;
+  overflow: hidden;
+  margin-block: 1.125rem;
+  border: 0;
+  border-radius: 1.125rem;
+  background-color: var(--quote-bg);
+  padding: 1.0625rem 1.25rem;
+  color: var(--quote-fg);
+  font-style: normal;
 }
 
-.rich-text-editor__content [data-hide]::before,
-.article-rich-text [data-hide]::before {
+.dark :where(.article-rich-text, .rich-text-editor__content, .comment-rich) blockquote {
+  --quote-bg: rgba(208, 188, 255, 0.085);
+  --quote-fg: #e7e1ee;
+  --quote-strong: #efe9f8;
+  --quote-code-bg: rgba(208, 188, 255, 0.13);
+  --quote-link-line: rgba(208, 188, 255, 0.4);
+}
+
+@supports (color: color-mix(in srgb, #000, #fff)) {
+  :where(.article-rich-text, .rich-text-editor__content, .comment-rich) blockquote:where(:not([data-tone]), [data-tone='default']) {
+    --quote-bg: color-mix(in srgb, transparent 93.5%, var(--md-sys-color-primary));
+    --quote-fg: color-mix(in srgb, var(--md-sys-color-on-surface) 88%, var(--md-sys-color-primary));
+    --quote-strong: color-mix(in srgb, var(--md-sys-color-on-surface) 70%, var(--md-sys-color-primary));
+    --quote-code-bg: color-mix(in srgb, transparent 90%, var(--md-sys-color-primary));
+  }
+  .dark :where(.article-rich-text, .rich-text-editor__content, .comment-rich) blockquote:where(:not([data-tone]), [data-tone='default']) {
+    --quote-bg: color-mix(in srgb, transparent 91%, var(--md-sys-color-primary));
+    --quote-fg: color-mix(in srgb, var(--md-sys-color-on-surface) 90%, var(--md-sys-color-primary));
+    --quote-strong: color-mix(in srgb, #ffffff 82%, var(--md-sys-color-primary));
+    --quote-code-bg: color-mix(in srgb, transparent 86.5%, var(--md-sys-color-primary));
+  }
+}
+
+:where(.article-rich-text, .rich-text-editor__content, .comment-rich) blockquote[data-tone='red'] {
+  --quote-accent: #b33640;
+  --quote-bg: rgba(196, 62, 72, 0.068);
+  --quote-fg: #2f1d20;
+  --quote-strong: #5e1920;
+  --quote-code-bg: rgba(179, 54, 64, 0.095);
+  --quote-link-line: rgba(179, 54, 64, 0.38);
+}
+:where(.article-rich-text, .rich-text-editor__content, .comment-rich) blockquote[data-tone='blue'] {
+  --quote-accent: #2563ad;
+  --quote-bg: rgba(52, 114, 190, 0.068);
+  --quote-fg: #1c2836;
+  --quote-strong: #153966;
+  --quote-code-bg: rgba(37, 99, 173, 0.095);
+  --quote-link-line: rgba(37, 99, 173, 0.38);
+}
+:where(.article-rich-text, .rich-text-editor__content, .comment-rich) blockquote[data-tone='green'] {
+  --quote-accent: #267342;
+  --quote-bg: rgba(45, 128, 76, 0.068);
+  --quote-fg: #1b2b21;
+  --quote-strong: #154227;
+  --quote-code-bg: rgba(38, 115, 66, 0.095);
+  --quote-link-line: rgba(38, 115, 66, 0.38);
+}
+:where(.article-rich-text, .rich-text-editor__content, .comment-rich) blockquote[data-tone='purple'] {
+  --quote-accent: #7342ab;
+  --quote-bg: rgba(128, 76, 186, 0.068);
+  --quote-fg: #261d33;
+  --quote-strong: #3e1e68;
+  --quote-code-bg: rgba(115, 66, 171, 0.095);
+  --quote-link-line: rgba(115, 66, 171, 0.38);
+}
+:where(.article-rich-text, .rich-text-editor__content, .comment-rich) blockquote[data-tone='teal'] {
+  --quote-accent: #18756d;
+  --quote-bg: rgba(28, 132, 123, 0.068);
+  --quote-fg: #192b2a;
+  --quote-strong: #10433f;
+  --quote-code-bg: rgba(24, 117, 109, 0.095);
+  --quote-link-line: rgba(24, 117, 109, 0.38);
+}
+:where(.article-rich-text, .rich-text-editor__content, .comment-rich) blockquote[data-tone='yellow'] {
+  --quote-accent: #8f6206;
+  --quote-bg: rgba(176, 124, 16, 0.078);
+  --quote-fg: #2d2312;
+  --quote-strong: #523604;
+  --quote-code-bg: rgba(154, 107, 8, 0.105);
+  --quote-link-line: rgba(143, 98, 6, 0.4);
+}
+:where(.article-rich-text, .rich-text-editor__content, .comment-rich) blockquote[data-tone='pink'] {
+  --quote-accent: #ad3b76;
+  --quote-bg: rgba(192, 70, 133, 0.068);
+  --quote-fg: #2e1d27;
+  --quote-strong: #5c1a3d;
+  --quote-code-bg: rgba(173, 59, 118, 0.095);
+  --quote-link-line: rgba(173, 59, 118, 0.38);
+}
+
+.dark :where(.article-rich-text, .rich-text-editor__content, .comment-rich) blockquote[data-tone='red'] {
+  --quote-accent: #f4978e;
+  --quote-bg: rgba(242, 139, 130, 0.095);
+  --quote-fg: #f2e1df;
+  --quote-strong: #fceeed;
+  --quote-code-bg: rgba(242, 139, 130, 0.145);
+  --quote-link-line: rgba(244, 151, 142, 0.42);
+}
+.dark :where(.article-rich-text, .rich-text-editor__content, .comment-rich) blockquote[data-tone='blue'] {
+  --quote-accent: #93baf9;
+  --quote-bg: rgba(138, 180, 248, 0.095);
+  --quote-fg: #dfe7f4;
+  --quote-strong: #eef4ff;
+  --quote-code-bg: rgba(138, 180, 248, 0.145);
+  --quote-link-line: rgba(147, 186, 249, 0.42);
+}
+.dark :where(.article-rich-text, .rich-text-editor__content, .comment-rich) blockquote[data-tone='green'] {
+  --quote-accent: #8ad09d;
+  --quote-bg: rgba(129, 201, 149, 0.095);
+  --quote-fg: #deece2;
+  --quote-strong: #edf8f0;
+  --quote-code-bg: rgba(129, 201, 149, 0.145);
+  --quote-link-line: rgba(138, 208, 157, 0.42);
+}
+.dark :where(.article-rich-text, .rich-text-editor__content, .comment-rich) blockquote[data-tone='purple'] {
+  --quote-accent: #cca0fa;
+  --quote-bg: rgba(197, 138, 249, 0.095);
+  --quote-fg: #eae1f5;
+  --quote-strong: #f5eeff;
+  --quote-code-bg: rgba(197, 138, 249, 0.145);
+  --quote-link-line: rgba(204, 160, 250, 0.42);
+}
+.dark :where(.article-rich-text, .rich-text-editor__content, .comment-rich) blockquote[data-tone='teal'] {
+  --quote-accent: #74dad0;
+  --quote-bg: rgba(103, 213, 202, 0.095);
+  --quote-fg: #dcefed;
+  --quote-strong: #ebfaf8;
+  --quote-code-bg: rgba(103, 213, 202, 0.145);
+  --quote-link-line: rgba(116, 218, 208, 0.42);
+}
+.dark :where(.article-rich-text, .rich-text-editor__content, .comment-rich) blockquote[data-tone='yellow'] {
+  --quote-accent: #f7cf65;
+  --quote-bg: rgba(253, 214, 99, 0.095);
+  --quote-fg: #efe8d8;
+  --quote-strong: #fbf3e2;
+  --quote-code-bg: rgba(253, 214, 99, 0.145);
+  --quote-link-line: rgba(247, 207, 101, 0.44);
+}
+.dark :where(.article-rich-text, .rich-text-editor__content, .comment-rich) blockquote[data-tone='pink'] {
+  --quote-accent: #ff99cf;
+  --quote-bg: rgba(255, 139, 203, 0.095);
+  --quote-fg: #f3e0eb;
+  --quote-strong: #fdedf6;
+  --quote-code-bg: rgba(255, 139, 203, 0.145);
+  --quote-link-line: rgba(255, 153, 207, 0.42);
+}
+
+/* Top-right first-line float clearance in rendered prose so multi-line text fills full width below the quote mark. */
+.article-rich-text blockquote::before {
+  content: '';
+  float: right;
+  width: 2.875rem;
+  height: 1.5rem;
+  margin-inline-start: 0.625rem;
+  pointer-events: none;
+}
+
+/* Keep TipTap's editable blockquote free of internal floats while preserving watermark clearance. */
+.rich-text-editor__content blockquote {
+  padding-inline-end: 3.75rem;
+}
+
+/* Soft Material Rounded double-quote watermark integrated into the tonal surface. */
+:where(.article-rich-text, .rich-text-editor__content) blockquote::after {
+  content: '';
+  position: absolute;
+  top: 0.8125rem;
+  inset-inline-end: 1.0625rem;
+  width: 2.5rem;
+  height: 1.625rem;
+  background-color: var(--quote-accent);
+  opacity: 0.12;
+  pointer-events: none;
+  -webkit-mask: var(--rich-quote-mask) center / contain no-repeat;
+  mask: var(--rich-quote-mask) center / contain no-repeat;
+}
+
+.dark :where(.article-rich-text, .rich-text-editor__content) blockquote::after {
+  opacity: 0.16;
+}
+
+@media (max-width: 639px) {
+  :where(.article-rich-text, .rich-text-editor__content) blockquote {
+    padding: 0.9375rem 1.0625rem;
+  }
+  .article-rich-text blockquote::before {
+    width: 2.25rem;
+    height: 1.25rem;
+    margin-inline-start: 0.5rem;
+  }
+  .rich-text-editor__content blockquote {
+    padding-inline-end: 3rem;
+  }
+  :where(.article-rich-text, .rich-text-editor__content) blockquote::after {
+    top: 0.75rem;
+    inset-inline-end: 0.875rem;
+    width: 1.9375rem;
+    height: 1.25rem;
+  }
+}
+
+:where(.article-rich-text, .rich-text-editor__content) blockquote blockquote {
+  margin-block: 0.625rem;
+  border-radius: var(--md-sys-shape-medium);
+  padding: 0.75rem 1rem;
+}
+
+.article-rich-text blockquote blockquote::before,
+:where(.article-rich-text, .rich-text-editor__content) blockquote blockquote::after {
+  content: none;
+}
+
+.comment-rich blockquote {
+  margin-block: 0.5rem;
+  border-radius: var(--md-sys-shape-medium);
+  padding: 0.6875rem 0.875rem;
+}
+
+.article-rich-text > blockquote:first-child,
+.rich-text-editor__content .tiptap > blockquote:first-child,
+.comment-rich > blockquote:first-child {
+  margin-top: 0;
+}
+
+.article-rich-text > blockquote:last-child,
+.rich-text-editor__content .tiptap > blockquote:last-child,
+.comment-rich > blockquote:last-child {
+  margin-bottom: 0;
+}
+
+.article-rich-text blockquote > :first-child,
+.rich-text-editor__content blockquote > :first-child,
+.comment-rich blockquote > :first-child {
+  margin-top: 0;
+}
+
+.article-rich-text blockquote > :last-child,
+.rich-text-editor__content blockquote > :last-child,
+.comment-rich blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+/*
+ * Material 3 / MDUI 2 Tonal Hyperlinks (正文、评论与编辑器统一无下划线同色阶行内超链接).
+ * 摒弃传统紧贴汉字且会在全角括号（如「社区讨论（论坛）」）右侧拖出半字空白尾巴的实底线，
+ * 改用轻柔圆角同色阶底衬与右上微箭头指示器将词组收束为浑然一体的可点击单元；
+ * 编辑器 contenteditable 内仅保留同色阶底衬，不注入 inline-block 伪元素以保证光标进出原生顺滑。
+ */
+:where(.article-rich-text, .rich-text-editor__content .tiptap, .comment-rich) a:not(.rich-text-mention) {
+  margin-inline: 0.03em;
+  border-radius: 0.38em;
+  background-color: var(--rich-link-bg);
+  padding: 0.08em 0.3em 0.08em 0.34em;
+  color: var(--rich-link-fg);
+  font-weight: 500;
+  text-decoration: none;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  transition:
+    background-color var(--ui-duration-fast, 160ms) var(--md-motion-emphasized),
+    color var(--ui-duration-fast, 160ms) var(--md-motion-emphasized);
+}
+
+:where(.article-rich-text, .comment-rich) a:not(.rich-text-mention):not(:has(> img))::after {
+  content: '';
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-inline-start: 0.12em;
+  vertical-align: -0.09em;
+  background-color: currentColor;
+  opacity: 0.72;
+  -webkit-mask: var(--rich-link-arrow-mask) center / contain no-repeat;
+  mask: var(--rich-link-arrow-mask) center / contain no-repeat;
+  transition:
+    transform var(--ui-duration-fast, 160ms) var(--md-motion-emphasized),
+    opacity var(--ui-duration-fast, 160ms) var(--md-motion-emphasized);
+}
+
+:where(.article-rich-text, .rich-text-editor__content .tiptap, .comment-rich) blockquote a:not(.rich-text-mention) {
+  --rich-link-fg: var(--quote-accent);
+  --rich-link-bg: var(--quote-code-bg);
+  --rich-link-hover-bg: var(--quote-link-line);
+  --rich-link-active-bg: var(--quote-link-line);
+}
+
+:where(.article-rich-text, .rich-text-editor__content .tiptap, .comment-rich) a:not(.rich-text-mention):hover {
+  background-color: var(--rich-link-hover-bg);
+  color: var(--rich-link-fg);
+  text-decoration: none;
+}
+
+:where(.article-rich-text, .comment-rich) a:not(.rich-text-mention):not(:has(> img)):hover::after {
+  opacity: 1;
+  transform: translate(1px, -1px);
+}
+
+:where(.article-rich-text, .rich-text-editor__content .tiptap, .comment-rich) a:not(.rich-text-mention):active {
+  background-color: var(--rich-link-active-bg);
+}
+
+:where(.article-rich-text, .rich-text-editor__content .tiptap, .comment-rich) a:not(.rich-text-mention):has(> img) {
+  margin-inline: 0;
+  padding: 0;
+  background: transparent;
+  text-decoration: none;
+}
+
+/*
+ * Permission-gated hidden blocks in editor/review ([data-hide]) and reader ([data-hide-locked]).
+ * Pure borderless Material 3 tonal surfaces (zero 1px solid/dashed wireframes) with Chrome 109 safe rgba() tokens.
+ */
+:where(.article-rich-text, .rich-text-editor__content) [data-hide] {
+  --hide-bg: rgba(103, 80, 164, 0.058);
+  --hide-badge-bg: rgba(103, 80, 164, 0.12);
+  --hide-badge-fg: #3a2370;
+  margin-block: 1.125rem;
+  border: 0;
+  border-radius: 1.125rem;
+  background-color: var(--hide-bg);
+  padding: 0.9375rem 1.25rem 1rem;
+}
+
+.dark :where(.article-rich-text, .rich-text-editor__content) [data-hide] {
+  --hide-bg: rgba(208, 188, 255, 0.085);
+  --hide-badge-bg: rgba(208, 188, 255, 0.16);
+  --hide-badge-fg: #e7dcff;
+}
+
+:where(.article-rich-text, .rich-text-editor__content) [data-hide]::before {
   display: inline-flex;
   align-items: center;
-  margin-bottom: 0.625rem;
+  margin-bottom: 0.5rem;
   border-radius: var(--md-sys-shape-full);
-  background: var(--md-sys-color-primary-container);
-  padding: 0.125rem 0.625rem;
-  color: var(--md-sys-color-on-primary-container);
+  background-color: var(--hide-badge-bg);
+  padding: 0.15rem 0.6875rem;
+  color: var(--hide-badge-fg);
   font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.25rem;
@@ -54,177 +390,349 @@
 .rich-text-editor__content [data-hide='vip']::before { content: var(--hidden-vip-label); }
 .rich-text-editor__content [data-hide='pay']::before { content: var(--hidden-pay-label); }
 
-.article-rich-text [data-hide-locked] {
+:where(.article-rich-text, .rich-text-editor__content) [data-hide] > :last-child {
+  margin-bottom: 0;
+}
+
+:where(.article-rich-text, .comment-rich) [data-hide-locked] {
+  --locked-bg: rgba(103, 80, 164, 0.062);
+  --locked-fg: var(--md-sys-color-on-surface-variant);
+  --locked-icon: var(--md-sys-color-primary);
   display: flex;
   align-items: center;
   gap: 0.75rem;
   margin-block: 1.125rem;
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-primary) 20%, var(--md-sys-color-outline-variant));
-  border-radius: var(--md-sys-shape-large);
-  background: color-mix(in srgb, var(--md-sys-color-secondary-container) 42%, var(--md-sys-color-surface-container-low));
-  padding: 0.875rem 1.125rem;
-  color: var(--md-sys-color-on-surface-variant);
+  border: 0;
+  border-radius: 1.125rem;
+  background-color: var(--locked-bg);
+  padding: 0.9375rem 1.25rem;
+  color: var(--locked-fg);
   font-size: 0.875rem;
   font-weight: 500;
-  line-height: 1.5;
+  line-height: 1.55;
 }
 
-.article-rich-text [data-hide-locked]::before {
+.dark :where(.article-rich-text, .comment-rich) [data-hide-locked] {
+  --locked-bg: rgba(208, 188, 255, 0.09);
+}
+
+/* Harmonize locked gate inside colored quotes with the quote's own tonal hue. */
+:where(.article-rich-text, .comment-rich) blockquote [data-hide-locked] {
+  --locked-bg: var(--quote-code-bg);
+  --locked-fg: var(--quote-fg);
+  --locked-icon: var(--quote-accent);
+  margin-block: 0.625rem;
+  border-radius: var(--md-sys-shape-medium);
+}
+
+:where(.article-rich-text, .comment-rich) [data-hide-locked]::before {
   content: '';
   width: 1.125rem;
   height: 1.125rem;
   flex-shrink: 0;
-  background-color: var(--md-sys-color-primary);
+  background-color: var(--locked-icon);
+  opacity: 0.88;
   -webkit-mask: var(--rich-lock-mask) center / contain no-repeat;
   mask: var(--rich-lock-mask) center / contain no-repeat;
 }
 
-/* Native collapsible disclosure (<details>/<summary>) aligned with MD3 tonal containers. */
-:where(.article-rich-text, .rich-text-editor__content) details {
+/*
+ * Native collapsible disclosure (<details>/<summary>) aligned with MDUI 2 / MD3 borderless tonal surfaces.
+ * Zero 1px outer frame, zero horizontal divider line, and zero left stick so open and closed states
+ * expand seamlessly as one unified tonal card.
+ */
+:where(.article-rich-text, .rich-text-editor__content, .comment-rich) details {
+  --details-bg: rgba(103, 80, 164, 0.055);
+  --details-closed-hover-bg: rgba(103, 80, 164, 0.082);
+  --details-title-fg: var(--md-sys-color-on-surface);
+  --details-open-title-fg: #311b5e;
   margin-block: 1.125rem;
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 45%, transparent);
-  border-radius: var(--md-sys-shape-large);
-  background: var(--md-sys-color-surface-container);
-  transition:
-    background-color var(--ui-duration-fast, 160ms) var(--md-motion-emphasized),
-    border-color var(--ui-duration-fast, 160ms) var(--md-motion-emphasized);
+  border: 0;
+  border-radius: 1.125rem;
+  background-color: var(--details-bg);
+  transition: background-color var(--ui-duration-fast, 160ms) var(--md-motion-emphasized);
 }
 
-:where(.article-rich-text, .rich-text-editor__content) details[open] {
-  border-color: color-mix(in srgb, var(--md-sys-color-primary) 24%, var(--md-sys-color-outline-variant));
-  background: var(--md-sys-color-surface-container-low);
+.dark :where(.article-rich-text, .rich-text-editor__content, .comment-rich) details {
+  --details-bg: rgba(208, 188, 255, 0.08);
+  --details-closed-hover-bg: rgba(208, 188, 255, 0.11);
+  --details-open-title-fg: #ebe3fa;
 }
 
-:where(.article-rich-text, .rich-text-editor__content) summary {
+:where(.article-rich-text, .rich-text-editor__content, .comment-rich) summary {
   display: flex;
   align-items: center;
-  gap: 0.625rem;
-  padding: 0.75rem 1rem;
+  gap: 0.75rem;
+  padding: 0.875rem 1.25rem;
   list-style: none;
   cursor: pointer;
   user-select: none;
   font-size: 0.9375rem;
   font-weight: 600;
   line-height: 1.5;
-  color: var(--md-sys-color-on-surface);
+  color: var(--details-title-fg);
   transition:
     background-color var(--ui-duration-fast, 160ms) var(--md-motion-emphasized),
     color var(--ui-duration-fast, 160ms) var(--md-motion-emphasized);
 }
 
-:where(.article-rich-text, .rich-text-editor__content) summary::-webkit-details-marker,
-:where(.article-rich-text, .rich-text-editor__content) summary::marker {
+:where(.article-rich-text, .rich-text-editor__content, .comment-rich) summary::-webkit-details-marker,
+:where(.article-rich-text, .rich-text-editor__content, .comment-rich) summary::marker {
   display: none;
   content: '';
 }
 
-:where(.article-rich-text, .rich-text-editor__content) summary::before {
-  content: '';
-  width: 0.25rem;
-  height: 1rem;
-  flex-shrink: 0;
-  border-radius: var(--md-sys-shape-full);
-  background: var(--md-sys-color-primary);
-  opacity: 0.85;
-}
-
-:where(.article-rich-text, .rich-text-editor__content) summary::after {
+:where(.article-rich-text, .rich-text-editor__content, .comment-rich) summary::after {
   content: '';
   width: 1.125rem;
   height: 1.125rem;
   margin-inline-start: auto;
   flex-shrink: 0;
   background-color: var(--md-sys-color-on-surface-variant);
+  opacity: 0.82;
   -webkit-mask: var(--rich-chevron-mask) center / contain no-repeat;
   mask: var(--rich-chevron-mask) center / contain no-repeat;
   transition:
     transform var(--ui-duration-standard, 240ms) var(--md-motion-emphasized),
-    background-color var(--ui-duration-fast, 160ms) var(--md-motion-emphasized);
+    background-color var(--ui-duration-fast, 160ms) var(--md-motion-emphasized),
+    opacity var(--ui-duration-fast, 160ms) var(--md-motion-emphasized);
 }
 
-.article-rich-text summary:hover {
-  background: color-mix(in srgb, var(--md-sys-color-primary) 7%, transparent);
+:where(.article-rich-text, .comment-rich) details:not([open]):hover {
+  background-color: var(--details-closed-hover-bg);
+}
+
+:where(.article-rich-text, .comment-rich) summary:hover {
   color: var(--md-sys-color-primary);
 }
 
-.article-rich-text summary:hover::after,
-:where(.article-rich-text, .rich-text-editor__content) details[open] > summary::after {
-  background-color: var(--md-sys-color-primary);
-}
-
-:where(.article-rich-text, .rich-text-editor__content) details[open] > summary {
-  background: color-mix(in srgb, var(--md-sys-color-primary-container) 34%, var(--md-sys-color-surface-container));
-  color: var(--md-sys-color-primary);
-}
-
-:where(.article-rich-text, .rich-text-editor__content) details[open] > summary::after {
-  transform: rotate(180deg);
-}
-
+/* Inline disclosure title input inside the editor's <summary>: looks like native summary prose at rest,
+   surfaces a gentle tonal pill on hover, and elevates cleanly when focused. */
 .rich-text-editor__content summary {
+  cursor: text;
+}
+
+.rich-text-editor__content .rich-text-details-title {
+  flex: 1 1 0%;
+  min-width: 0;
+  margin: -0.25rem 0 -0.25rem -0.5rem;
+  border: 0;
+  border-radius: 0.625rem;
+  background: transparent;
+  padding: 0.25rem 0.5rem;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  outline: none;
+  caret-color: var(--md-sys-color-primary);
+  transition:
+    background-color var(--ui-duration-fast, 160ms) var(--md-motion-emphasized),
+    color var(--ui-duration-fast, 160ms) var(--md-motion-emphasized);
+}
+
+.rich-text-editor__content .rich-text-details-title::placeholder {
+  color: var(--md-sys-color-on-surface-variant);
+  font-weight: 500;
+  opacity: 0.62;
+}
+
+.rich-text-editor__content summary:hover .rich-text-details-title:not(:focus):not(:disabled) {
+  background-color: rgba(103, 80, 164, 0.06);
+}
+
+.dark .rich-text-editor__content summary:hover .rich-text-details-title:not(:focus):not(:disabled) {
+  background-color: rgba(208, 188, 255, 0.085);
+}
+
+.rich-text-editor__content .rich-text-details-title:focus {
+  background-color: rgba(103, 80, 164, 0.11);
+  color: var(--details-open-title-fg);
+}
+
+.dark .rich-text-editor__content .rich-text-details-title:focus {
+  background-color: rgba(208, 188, 255, 0.145);
+}
+
+.rich-text-editor__content .rich-text-details-title:disabled {
   cursor: default;
 }
 
-.article-rich-text summary:focus-visible {
+:where(.article-rich-text, .comment-rich) summary:hover::after,
+:where(.article-rich-text, .rich-text-editor__content, .comment-rich) details[open] > summary::after {
+  background-color: var(--md-sys-color-primary);
+  opacity: 1;
+}
+
+:where(.article-rich-text, .rich-text-editor__content, .comment-rich) details[open] > summary {
+  padding-bottom: 0.5rem;
+  color: var(--details-open-title-fg);
+}
+
+:where(.article-rich-text, .rich-text-editor__content, .comment-rich) details[open] > summary::after {
+  transform: rotate(180deg);
+}
+
+:where(.article-rich-text, .comment-rich) summary:focus-visible {
   outline: 2px solid var(--md-sys-color-primary);
   outline-offset: -2px;
   border-radius: inherit;
 }
 
-:where(.article-rich-text, .rich-text-editor__content) [data-details-body] {
-  border-top: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 50%, transparent);
-  padding: 0.875rem 1.125rem 1rem;
+:where(.article-rich-text, .rich-text-editor__content, .comment-rich) [data-details-body] {
+  border-top: 0;
+  padding: 0.125rem 1.25rem 1.0625rem;
 }
 
-:where(.article-rich-text, .rich-text-editor__content) [data-details-body] > :first-child {
+:where(.article-rich-text, .rich-text-editor__content, .comment-rich) [data-details-body] > :first-child {
   margin-top: 0;
 }
 
-:where(.article-rich-text, .rich-text-editor__content) [data-details-body] > :last-child {
+:where(.article-rich-text, .rich-text-editor__content, .comment-rich) [data-details-body] > :last-child {
   margin-bottom: 0;
 }
 
-/* Inline spoiler text aid. */
-.article-rich-text [data-spoiler] {
+/*
+ * Inline spoiler veil ([data-spoiler]): soft opaque Material You tonal mask instead of pitch-black
+ * (light mode) or blinding near-white (dark mode) blocks, while fully concealing children until revealed.
+ */
+:where(.article-rich-text, .comment-rich) [data-spoiler] {
+  --spoiler-mask-bg: #dfd8ec;
+  --spoiler-mask-hover-bg: #d3c9e6;
+  --spoiler-revealed-bg: rgba(103, 80, 164, 0.09);
   color: transparent;
-  background: color-mix(in srgb, var(--md-sys-color-on-surface) 82%, var(--md-sys-color-primary));
+  background-color: var(--spoiler-mask-bg);
   border-radius: 0.375rem;
-  padding: 0.08em 0.32em;
+  padding: 0.08em 0.36em;
   cursor: pointer;
+  user-select: none;
+  -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
   transition:
     background-color var(--ui-duration-fast, 160ms) var(--md-motion-emphasized),
     color var(--ui-duration-fast, 160ms) var(--md-motion-emphasized);
 }
 
-.article-rich-text [data-spoiler]:hover:not([data-revealed]) {
-  background: color-mix(in srgb, var(--md-sys-color-on-surface) 72%, var(--md-sys-color-primary));
+.dark :where(.article-rich-text, .comment-rich) [data-spoiler] {
+  --spoiler-mask-bg: #363142;
+  --spoiler-mask-hover-bg: #433d52;
+  --spoiler-revealed-bg: rgba(208, 188, 255, 0.13);
 }
 
-.article-rich-text [data-spoiler]:not([data-revealed]) * {
+:where(.article-rich-text, .comment-rich) [data-spoiler]:hover:not([data-revealed]) {
+  background-color: var(--spoiler-mask-hover-bg);
+}
+
+:where(.article-rich-text, .comment-rich) [data-spoiler]:not([data-revealed]) * {
   color: transparent;
   visibility: hidden;
 }
 
-.article-rich-text [data-spoiler][data-revealed],
+:where(.article-rich-text, .comment-rich) [data-spoiler][data-revealed],
 .rich-text-editor__content [data-spoiler] {
-  color: var(--md-sys-color-on-secondary-container);
-  background: var(--md-sys-color-secondary-container);
+  color: inherit;
+  background-color: rgba(103, 80, 164, 0.095);
   border-radius: 0.375rem;
-  padding: 0.08em 0.32em;
+  padding: 0.08em 0.36em;
+  user-select: text;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 
-.article-rich-text [data-spoiler]:focus-visible {
+.dark :where(.article-rich-text, .comment-rich) [data-spoiler][data-revealed],
+.dark .rich-text-editor__content [data-spoiler] {
+  background-color: rgba(208, 188, 255, 0.135);
+}
+
+:where(.article-rich-text, .comment-rich) [data-spoiler]:focus-visible {
   outline: 2px solid var(--md-sys-color-primary);
   outline-offset: 2px;
 }
 
+/* Dynamic custom-theme accent adaptation for modern browsers while keeping Chrome 109 base tokens pure. */
+@supports (color: color-mix(in srgb, #000, #fff)) {
+  :where(.article-rich-text, .rich-text-editor__content, .comment-rich) {
+    --rich-code-bg: color-mix(in srgb, transparent 91.5%, var(--md-sys-color-primary));
+    --rich-pre-bg: color-mix(in srgb, transparent 94%, var(--md-sys-color-primary));
+    --rich-mention-bg: color-mix(in srgb, transparent 88.5%, var(--md-sys-color-primary));
+    --rich-mention-fg: color-mix(in srgb, var(--md-sys-color-on-surface) 58%, var(--md-sys-color-primary));
+  }
+  .dark :where(.article-rich-text, .rich-text-editor__content, .comment-rich) {
+    --rich-code-bg: color-mix(in srgb, transparent 87.5%, var(--md-sys-color-primary));
+    --rich-pre-bg: color-mix(in srgb, transparent 91.5%, var(--md-sys-color-primary));
+    --rich-mention-bg: color-mix(in srgb, transparent 84%, var(--md-sys-color-primary));
+    --rich-mention-fg: color-mix(in srgb, #ffffff 74%, var(--md-sys-color-primary));
+  }
+  :where(.article-rich-text, .rich-text-editor__content) [data-hide] {
+    --hide-bg: color-mix(in srgb, transparent 93.5%, var(--md-sys-color-primary));
+    --hide-badge-bg: color-mix(in srgb, transparent 87%, var(--md-sys-color-primary));
+    --hide-badge-fg: color-mix(in srgb, var(--md-sys-color-on-surface) 65%, var(--md-sys-color-primary));
+  }
+  .dark :where(.article-rich-text, .rich-text-editor__content) [data-hide] {
+    --hide-bg: color-mix(in srgb, transparent 91%, var(--md-sys-color-primary));
+    --hide-badge-bg: color-mix(in srgb, transparent 83%, var(--md-sys-color-primary));
+    --hide-badge-fg: color-mix(in srgb, #ffffff 78%, var(--md-sys-color-primary));
+  }
+  :where(.article-rich-text, .comment-rich) [data-hide-locked]:not(blockquote [data-hide-locked]) {
+    --locked-bg: color-mix(in srgb, transparent 93.2%, var(--md-sys-color-primary));
+  }
+  .dark :where(.article-rich-text, .comment-rich) [data-hide-locked]:not(blockquote [data-hide-locked]) {
+    --locked-bg: color-mix(in srgb, transparent 90.5%, var(--md-sys-color-primary));
+  }
+  :where(.article-rich-text, .rich-text-editor__content, .comment-rich) details {
+    --details-bg: color-mix(in srgb, transparent 94%, var(--md-sys-color-primary));
+    --details-closed-hover-bg: color-mix(in srgb, transparent 91.5%, var(--md-sys-color-primary));
+    --details-open-title-fg: color-mix(in srgb, var(--md-sys-color-on-surface) 70%, var(--md-sys-color-primary));
+  }
+  .dark :where(.article-rich-text, .rich-text-editor__content, .comment-rich) details {
+    --details-bg: color-mix(in srgb, transparent 91.5%, var(--md-sys-color-primary));
+    --details-closed-hover-bg: color-mix(in srgb, transparent 88.5%, var(--md-sys-color-primary));
+    --details-open-title-fg: color-mix(in srgb, #ffffff 82%, var(--md-sys-color-primary));
+  }
+  .rich-text-editor__content summary:hover .rich-text-details-title:not(:focus):not(:disabled) {
+    background-color: color-mix(in srgb, transparent 93.5%, var(--md-sys-color-primary));
+  }
+  .dark .rich-text-editor__content summary:hover .rich-text-details-title:not(:focus):not(:disabled) {
+    background-color: color-mix(in srgb, transparent 91%, var(--md-sys-color-primary));
+  }
+  .rich-text-editor__content .rich-text-details-title:focus {
+    background-color: color-mix(in srgb, transparent 88.5%, var(--md-sys-color-primary));
+  }
+  .dark .rich-text-editor__content .rich-text-details-title:focus {
+    background-color: color-mix(in srgb, transparent 85%, var(--md-sys-color-primary));
+  }
+  :where(.article-rich-text, .comment-rich) [data-spoiler] {
+    --spoiler-mask-bg: color-mix(in srgb, var(--md-sys-color-surface-container-highest) 72%, var(--md-sys-color-primary-container));
+    --spoiler-mask-hover-bg: color-mix(in srgb, var(--md-sys-color-surface-container-highest) 56%, var(--md-sys-color-primary-container));
+  }
+  :where(.article-rich-text, .comment-rich) [data-spoiler][data-revealed],
+  .rich-text-editor__content [data-spoiler] {
+    background-color: color-mix(in srgb, transparent 90%, var(--md-sys-color-primary));
+  }
+  .dark :where(.article-rich-text, .comment-rich) [data-spoiler][data-revealed],
+  .dark .rich-text-editor__content [data-spoiler] {
+    background-color: color-mix(in srgb, transparent 86.5%, var(--md-sys-color-primary));
+  }
+  :where(.article-rich-text, .rich-text-editor__content .tiptap, .comment-rich) a:not(.rich-text-mention) {
+    --rich-link-bg: color-mix(in srgb, var(--rich-link-fg) 7.5%, transparent);
+    --rich-link-hover-bg: color-mix(in srgb, var(--rich-link-fg) 13.5%, transparent);
+    --rich-link-active-bg: color-mix(in srgb, var(--rich-link-fg) 18%, transparent);
+  }
+  .dark :where(.article-rich-text, .rich-text-editor__content .tiptap, .comment-rich) a:not(.rich-text-mention) {
+    --rich-link-bg: color-mix(in srgb, var(--rich-link-fg) 12%, transparent);
+    --rich-link-hover-bg: color-mix(in srgb, var(--rich-link-fg) 19%, transparent);
+    --rich-link-active-bg: color-mix(in srgb, var(--rich-link-fg) 24%, transparent);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  :where(.article-rich-text, .rich-text-editor__content) details,
-  :where(.article-rich-text, .rich-text-editor__content) summary,
-  :where(.article-rich-text, .rich-text-editor__content) summary::after,
-  .article-rich-text [data-spoiler] {
+  :where(.article-rich-text, .rich-text-editor__content .tiptap, .comment-rich) a:not(.rich-text-mention),
+  :where(.article-rich-text, .comment-rich) a:not(.rich-text-mention)::after,
+  :where(.article-rich-text, .rich-text-editor__content, .comment-rich) details,
+  :where(.article-rich-text, .rich-text-editor__content, .comment-rich) summary,
+  :where(.article-rich-text, .rich-text-editor__content, .comment-rich) summary::after,
+  .rich-text-editor__content .rich-text-details-title,
+  :where(.article-rich-text, .comment-rich) [data-spoiler] {
     transition: none;
   }
 }

@@ -1,14 +1,14 @@
 <script setup lang="ts">
-/** 编辑高级通行证套餐；名称按时长确定，标价与上下架复用系统商城表单。 */
+/** 编辑内容与会员通行证套餐；支持全年龄会员（TEEN）与成人分级（ADULT），支持自定义时长与永久套餐。 */
 import { computed, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import ModalDialog from '../ui/ModalDialog.vue'
-import ListingFields from './system-shop/ListingFields.vue'
+import ListingFields from './wallet-pay/ListingFields.vue'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { createPassPlan, updatePassPlan, type PassPlan } from '../../features/content-pass/api/admin'
-import { durationLabel } from '../../features/system-shop/presentation/walletPrice'
+import type { PassRating } from '../../features/content-pass/model/contentPass'
 import {
   emptyPassPlanForm,
   passPlanDraftOf,
@@ -48,13 +48,20 @@ watch(() => [props.open, props.editing] as const, ([open, editing]) => {
 const problem = computed(() => passPlanFormProblem(form.value))
 const shownProblem = computed(() => (attempted.value ? problem.value : null))
 
-function chooseDuration(durationDays: string, event?: Event) {
-  if (form.value.durationDays === durationDays) {
+function chooseRating(rating: PassRating, event?: Event) {
+  if (form.value.rating === rating) {
     if (event?.currentTarget) (event.currentTarget as EventTarget & { selected?: boolean }).selected = true
     return
   }
-  form.value = { ...form.value, durationDays, permanent: false,
-    name: t(durationDays === '15' ? 'contentPass.temporaryName' : 'contentPass.premiumName') }
+  const defaultAdultName = t('contentPass.premiumName')
+  const defaultTeenName = t('contentPass.ratings.TEEN.label')
+  const shouldSyncDefaultName = !props.editing
+    && (form.value.name === defaultAdultName || form.value.name === defaultTeenName || !form.value.name.trim())
+  form.value = {
+    ...form.value,
+    rating,
+    name: shouldSyncDefaultName ? (rating === 'TEEN' ? defaultTeenName : defaultAdultName) : form.value.name
+  }
 }
 
 async function save() {
@@ -89,16 +96,23 @@ async function save() {
     data-testid="admin-content-pass-plan-dialog"
     @close="emit('close')"
   >
-    <ListingFields v-model:form="form" :problem="shownProblem" name-readonly test-id-prefix="admin-content-pass-plan">
-      <p class="text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('contentPass.description') }}</p>
-      <template #duration>
-        <div class="space-y-2">
-          <p class="text-sm font-medium">{{ t('admin.systemShop.form.durationDays') }}</p>
-          <div class="flex flex-wrap gap-2" role="group" :aria-label="t('admin.systemShop.form.durationDays')">
-            <md-filter-chip v-for="duration in ['30', '15']" :key="duration" :data-testid="`admin-content-pass-plan-duration-${duration}`" :label="`${t(duration === '15' ? 'contentPass.temporaryName' : 'contentPass.premiumName')} · ${durationLabel(Number(duration), t)}`" :selected="form.durationDays === duration || undefined" @click="chooseDuration(duration, $event)" />
-          </div>
+    <ListingFields v-model:form="form" :problem="shownProblem" test-id-prefix="admin-content-pass-plan">
+      <div class="space-y-2">
+        <span class="ui-dialog-field-label">{{ t('admin.contentPassPlans.form.rating') }}</span>
+        <div class="flex flex-wrap gap-2" role="group" :aria-label="t('admin.contentPassPlans.form.rating')">
+          <md-filter-chip
+            v-for="tier in (['TEEN', 'ADULT'] as const)"
+            :key="tier"
+            :data-testid="`admin-content-pass-plan-rating-${tier.toLowerCase()}`"
+            :label="t(`contentPass.ratings.${tier}.label`)"
+            :selected="form.rating === tier || undefined"
+            @click="chooseRating(tier, $event)"
+          />
         </div>
-      </template>
+        <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+          {{ form.rating === 'ADULT' ? t('admin.contentPassPlans.form.adultHint') : t('contentPass.ratings.TEEN.hint') }}
+        </p>
+      </div>
     </ListingFields>
 
     <template #actions>

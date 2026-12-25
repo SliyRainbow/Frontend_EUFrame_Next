@@ -77,19 +77,19 @@ describe('frontend module boundaries', () => {
       "export type { WalletRechargeStatus } from '../../user/api/wallet'\n")).toHaveLength(0)
   })
 
-  it('enforces unidirectional system-shop shared kernel and isolates decoration from content-pass', async () => {
-    expect(await boundaryErrors('app/features/system-shop/model/boundaryProbe.ts',
+  it('enforces unidirectional wallet-pay shared kernel and isolates decoration from content-pass', async () => {
+    expect(await boundaryErrors('app/features/wallet-pay/model/boundaryProbe.ts',
       "export type { DecorationItem } from '../../decoration/model/decoration'\n")).not.toHaveLength(0)
-    expect(await boundaryErrors('app/features/system-shop/model/boundaryProbe.ts',
+    expect(await boundaryErrors('app/features/wallet-pay/model/boundaryProbe.ts',
       "export type { MyPass } from '../../content-pass/model/contentPass'\n")).not.toHaveLength(0)
     expect(await boundaryErrors('app/features/decoration/model/boundaryProbe.ts',
       "export type { MyPass } from '../../content-pass/model/contentPass'\n")).not.toHaveLength(0)
     expect(await boundaryErrors('app/features/content-pass/model/boundaryProbe.ts',
       "export type { DecorationItem } from '../../decoration/model/decoration'\n")).not.toHaveLength(0)
     expect(await boundaryErrors('app/features/decoration/model/boundaryProbe.ts',
-      "export type { WalletPriced } from '../../system-shop/model/walletPrice'\n")).toHaveLength(0)
+      "export type { WalletPriced } from '../../wallet-pay/model/walletPrice'\n")).toHaveLength(0)
     expect(await boundaryErrors('app/features/content-pass/model/boundaryProbe.ts',
-      "export type { WalletPriced } from '../../system-shop/model/walletPrice'\n")).toHaveLength(0)
+      "export type { WalletPriced } from '../../wallet-pay/model/walletPrice'\n")).toHaveLength(0)
   })
 
   it('keeps ui primitives and shared components decoupled from vertical business domains', async () => {

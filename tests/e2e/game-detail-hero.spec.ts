@@ -32,7 +32,7 @@ function article(): ApiContentArticleDetail {
 async function mockGame(page: Page, detail = article(), options: { gate?: Promise<void>; failCover?: () => boolean; size?: [number, number] } = {}) {
   let promotionRequests = 0
   await page.route(/\/api\/v1\/(?:content\/feed|recommendations)(?:\?.*)?$/, route => fulfill(route, { items: [{ ...detail, preview: { kind: 'GAME', engine: 'Godot' } }], nextCursor: null, hasMore: false, size: 20 }))
-  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
+  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { terms: [] }))
   await page.route(`**/api/v1/content/articles/${articleId}`, async route => { await options.gate; await fulfill(route, detail) })
   await page.route(`**/api/v1/interaction/articles/${articleId}/comments?**`, route => fulfill(route, { items: [], nextCursor: null, hasMore: false, size: 20 }))
   await page.route(`**/api/v1/interaction/articles/${articleId}/status`, route => fulfill(route, { liked: false }))

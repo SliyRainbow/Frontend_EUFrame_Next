@@ -17,7 +17,7 @@ async function enterVideo(page: Page) {
       publishedAt: '2026-11-09T00:00:00Z', tags: [], preview: { kind: 'VIDEO', durationMs: 60_000 } })),
     nextCursor: null, hasMore: false, size: 20
   }))
-  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
+  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { terms: [] }))
   await page.route('**/hero-fixture.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: cover }))
   await page.goto('/docs')
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
@@ -56,8 +56,8 @@ test('footer opens documentation and the public sidebar has no duplicate entry',
   const docs = sidebarFooter.getByTestId('sidebar-docs')
   await expect(docs).toHaveAttribute('href', '/docs')
   await expect(sidebarFooter.getByRole('link', { name: '关于我们', exact: true })).toHaveAttribute('href', '/docs/about')
-  await expect(sidebarFooter.getByRole('link', { name: '隐私政策', exact: true })).toHaveAttribute('href', '/docs/privacy-policy')
-  await expect(sidebarFooter.getByRole('link', { name: '用户协议', exact: true })).toHaveAttribute('href', '/docs/user-agreement')
+  await expect(sidebarFooter.getByRole('link', { name: '隐私政策', exact: true })).toHaveAttribute('href', '/docs/privacy')
+  await expect(sidebarFooter.getByRole('link', { name: '用户协议', exact: true })).toHaveAttribute('href', '/docs/terms')
   expect(await sidebarFooter.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
   await sidebarFooter.screenshot({ path: info.outputPath('sidebar-documents.png'), scale: 'css' })
   await docs.click()
@@ -68,8 +68,8 @@ test('footer opens documentation and the public sidebar has no duplicate entry',
 test('footer shortcuts and authentication notices open readable handbook pages', async ({ page }, info) => {
   const documents = [
     { slug: 'about', title: '关于我们' },
-    { slug: 'privacy-policy', title: '隐私政策' },
-    { slug: 'user-agreement', title: '用户协议' }
+    { slug: 'privacy', title: '隐私政策' },
+    { slug: 'terms', title: '用户协议' }
   ].map((document, i) => ({ ...document, id: String(i + 10), categoryId: '4', categoryTitle: '关于我们', summary: '站点说明与使用约定。',
     status: 'PUBLISHED', position: i, version: 0, updatedAt: '2026-11-09T00:00:00Z', publishedAt: '2026-11-09T00:00:00Z',
     bodyHtml: Array.from({ length: 24 }, (_, section) => `<h2>使用说明 ${section + 1}</h2><p>如需帮助，请通过站内私信联系管理员。</p>`).join('') }))
@@ -79,7 +79,7 @@ test('footer shortcuts and authentication notices open readable handbook pages',
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
   await openLoginDialog(page)
   const terms = page.getByTestId('auth-panel-terms')
-  await expect(terms.getByRole('link', { name: '用户协议' })).toHaveAttribute('href', '/docs/user-agreement')
+  await expect(terms.getByRole('link', { name: '用户协议' })).toHaveAttribute('href', '/docs/terms')
   await terms.getByRole('link', { name: '隐私政策' }).click()
   await expect(page.getByTestId('documentation-reader').getByRole('heading', { level: 1 })).toHaveText('隐私政策')
 

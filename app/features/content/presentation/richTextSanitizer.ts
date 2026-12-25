@@ -129,7 +129,7 @@ function elementWrapper(element: RichTextElement, options: RichTextSanitizerOpti
   if (tag === 'div') {
     if ('data-details-body' in element.attribs) return { tag, attributes: { 'data-details-body': '' } }
     const hideRule = element.attribs['data-hide'] ?? ''
-    if (options.revealHiddenRules && isHiddenContentRule(hideRule)) {
+    if (options.revealHiddenRules && (isHiddenContentRule(hideRule) || Object.hasOwn(options.hiddenRuleLabels ?? {}, hideRule))) {
       const label = options.hiddenRuleLabels?.[hideRule] ?? hideRule
       return { tag, attributes: { 'data-hide': hideRule, 'data-hide-label': label } }
     }

@@ -457,4 +457,25 @@ describe('MarketPage', () => {
     const settled = mount(MarketPage, { global })
     expect(settled.get('[data-testid="market-result-count"]').text()).toBe('共 42 件')
   })
+
+  it('places the browse heading above the sticky filter bar and keeps categories on the same row as price sort', () => {
+    storefront.categories.value = [
+      { id: '1', parentId: null, slug: 'physical', displayName: '实物商品', description: null },
+      { id: '2', parentId: '1', slug: 'badge', displayName: '徽章', description: null }
+    ]
+    storefront.totalElements.value = 43
+    setMockRoute({ query: { category: '1' } })
+    const wrapper = mount(MarketPage, { global })
+
+    const shelfHeader = wrapper.get('[data-testid="market-shelf-header"]')
+    const filterBar = wrapper.get('[data-testid="market-filter-bar"]')
+    expect(shelfHeader.get('h2').text()).toBe('逛逛好物')
+    expect(shelfHeader.get('[data-testid="market-result-count"]').text()).toBe('共 43 件')
+    expect(shelfHeader.element.compareDocumentPosition(filterBar.element) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
+
+    const primaryRow = filterBar.get('.storefront-filter-bar__row')
+    expect(primaryRow.find('[data-testid="market-categories"]').exists()).toBe(true)
+    expect(primaryRow.find('[data-testid="market-sort-price"]').exists()).toBe(true)
+    expect(filterBar.find('[data-testid="market-subcategories"]').exists()).toBe(true)
+  })
 })

@@ -2,11 +2,17 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig, useState } from '#imports'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useRequestScope } from '../ui/useRequestScope'
-import { fetchUserPrivacy, updateUserPrivacy, type UserPrivacySettings, type ProfileVisibility } from '../../features/account/api/userPrivacy'
-import { fetchDefaultCollectionSettings, updateDefaultCollectionSettings, type DefaultCollectionSettings } from '../../features/collection/api/defaultCollection'
+import {
+  fetchUserPrivacy,
+  updateUserPrivacy,
+  type DirectMessagePolicy,
+  type ProfileVisibility,
+  type UserPrivacySettings
+} from '../../features/user/api/userPrivacy'
+import { fetchDefaultCollectionSettings, updateDefaultCollectionSettings, type DefaultCollectionSettings } from '../../features/content/api/defaultCollection'
 
 export type PrivacySwitchKey = 'collectionPublic' | 'followingListPublic' | 'followerListPublic' | 'birthdayPublic'
-type PrivacyKey = PrivacySwitchKey | 'profileVisibility'
+type PrivacyKey = PrivacySwitchKey | 'profileVisibility' | 'directMessagePolicy'
 
 /** Each domain retains its own persistence; the page coordinates loading and one-field saves. */
 export function useAccountPrivacy() {
@@ -52,10 +58,13 @@ export function useAccountPrivacy() {
       || (key === 'collectionPublic' ? !collection.value : !profile.value)
   }
 
-  async function save(key: PrivacyKey, value: boolean | ProfileVisibility) {
+  async function save(key: PrivacyKey, value: boolean | ProfileVisibility | DirectMessagePolicy) {
     if (disabled(key)) return
     if (key === 'profileVisibility') {
       if (typeof value !== 'string' || !['PUBLIC', 'FRIENDS', 'PRIVATE'].includes(value) || profile.value?.profileVisibility === value) return
+    } else if (key === 'directMessagePolicy') {
+      const currentDm = profile.value?.directMessagePolicy ?? 'ALL'
+      if (typeof value !== 'string' || !['ALL', 'FOLLOWING_ONLY', 'MUTUAL_FOLLOW', 'NONE'].includes(value) || currentDm === value) return
     } else if (typeof value !== 'boolean' || values.value[key] === value) return
     const beforeProfile = profile.value
     const beforeCollection = collection.value

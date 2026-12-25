@@ -7,11 +7,11 @@
  */
 import { computed } from 'vue'
 import { useI18n } from '#imports'
-import AdminStatusBadge, { type AdminStatusTone } from '../AdminStatusBadge.vue'
+import StatusBadge, { type StatusTone } from '../../ui/StatusBadge.vue'
 
 export type CommerceStatusKind = 'order' | 'afterSale' | 'refund' | 'payment' | 'merchant'
 
-type Tone = Extract<AdminStatusTone, 'success' | 'warning' | 'danger' | 'info' | 'neutral'>
+type Tone = Extract<StatusTone, 'success' | 'warning' | 'danger' | 'info' | 'neutral'>
 
 const props = defineProps<{
   kind: CommerceStatusKind
@@ -55,5 +55,5 @@ const label = computed(() => {
 </script>
 
 <template>
-  <AdminStatusBadge :tone="tone" :label="label" :data-status="status" />
+  <StatusBadge :tone="tone" :label="label" :data-status="status" />
 </template>

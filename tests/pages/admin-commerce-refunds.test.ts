@@ -87,9 +87,7 @@ async function choose(wrapper: ReturnType<typeof mount>, conclusion: 'refunded' 
 }
 
 async function switchTab(wrapper: ReturnType<typeof mount>, index: number) {
-  const tabs = wrapper.get('[data-testid="admin-refunds-toolbar"] md-tabs')
-  ;(tabs.element as HTMLElement & { activeTabIndex: number }).activeTabIndex = index
-  await tabs.trigger('change')
+  await wrapper.findAll('[data-testid="admin-refunds-toolbar"] [role="tab"]')[index]!.trigger('click')
   await flushPromises()
 }
 

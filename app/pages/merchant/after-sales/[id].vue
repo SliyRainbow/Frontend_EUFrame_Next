@@ -375,6 +375,7 @@ useSeo({ title: () => t('merchant.afterSales.detailTitle'), robots: 'noindex,nof
               :placeholder="t('merchant.afterSales.reject.placeholder')"
               :maxlength="AFTER_SALE_TEXT_MAX_LENGTH"
               class="ui-dialog-field__input"
+              :aria-label="t('merchant.afterSales.reject.note')"
             />
           </label>
           <p class="ui-dialog-field__hint m-0 text-right tabular-nums">

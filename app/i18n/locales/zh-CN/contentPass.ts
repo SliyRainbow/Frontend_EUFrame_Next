@@ -13,8 +13,8 @@ export default {
     history: { title: '购买记录', link: '在订单与售后中查看购买记录', empty: '暂无购买记录', failed: '购买记录加载失败', redemption: '兑换码兑换' },
     noPlans: '暂时没有在售的通行证套餐',
     ratings: {
-      TEEN: { label: '青少年', hint: '可浏览青少年及以下分级的作品' },
-      ADULT: { label: '高级通行证', hint: '有效期内可访问成人分级作品' }
+      TEEN: { label: '全年龄会员通行证', hint: '享有下载与预览加速及会员专属内容权限（不含成人分级作品）' },
+      ADULT: { label: '高级通行证', hint: '有效期内可访问成人分级作品并享有完整会员权益' }
     },
     methods: {
       LEGACY_VIP: '老站会员迁移',
@@ -52,6 +52,8 @@ export default {
       result: '兑换后：{name}，{expiry}',
       ageHint: '这一档包含成人分级的作品，只向已满 18 周岁的用户开放。',
       ageAttestation: '我确认已年满 18 周岁',
+      shorterHint: '当前通行证原定于 {current} 到期，购买后将改为 {next} 到期。',
+      shorterAttestation: '我已了解并同意缩短当前通行证的有效期',
       done: '已买下「{name}」',
       stale: '价格或你的通行证刚刚有变动，这次没有扣款。已为你刷新，请看过再买。',
       close: '完成'

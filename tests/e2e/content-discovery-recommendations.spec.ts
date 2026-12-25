@@ -27,9 +27,9 @@ async function mocks(page: Page, type: string, options: { paginated?: boolean; e
   const requests: Array<{ category: string | null; order: string; cursor: string | null }> = []
   const exposures: Exposure[] = []
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [{ id: '1', articleType: type, key: 'genre', active: true,
-    nameZh: '分类', nameEn: 'Category', selectionMode: 'MULTI', position: 0,
-    terms: [{ id: '2', key: 'adventure', dimensionId: '1', nameZh: '冒险', nameEn: 'Adventure', active: true, position: 0, parentId: null }] }] }))
+  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, {
+    terms: [{ id: '2', articleType: type, key: 'adventure', nameZh: '冒险', nameEn: 'Adventure', description: null, active: true, position: 0, parentId: null }]
+  }))
   await page.route('**/discovery-review.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450"><rect width="800" height="450" fill="#40545e"/><circle cx="600" cy="120" r="80" fill="#eddaa7"/></svg>' }))
   await page.route(/\/api\/v1\/(?:content\/feed|recommendations)(?:\?.*)?$/, route => {
     const query = new URL(route.request().url()).searchParams

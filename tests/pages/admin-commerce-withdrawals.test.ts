@@ -198,9 +198,7 @@ describe('AdminCommerceWithdrawalsPage', () => {
     const wrapper = await mountOn(null, [withdrawal()])
 
     withdrawalApi.fetchAdminWithdrawals.mockResolvedValue(pageOf([mine()], { totalPages: 3, totalElements: 41 }))
-    const tabs = wrapper.get('[data-testid="admin-withdrawals-toolbar"] md-tabs')
-    ;(tabs.element as HTMLElement & { activeTabIndex: number }).activeTabIndex = 1
-    await tabs.trigger('change')
+    await wrapper.findAll('[data-testid="admin-withdrawals-toolbar"] [role="tab"]')[1]!.trigger('click')
     await flushPromises()
 
     expect(withdrawalApi.fetchAdminWithdrawals).toHaveBeenLastCalledWith({ status: 'PROCESSING', page: 1, size: 20 }, expect.anything())

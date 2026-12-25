@@ -11,7 +11,8 @@
  */
 import { computed, ref } from 'vue'
 import { useI18n } from '#imports'
-import UMdMenu, { type UMdMenuItem } from '../UMdMenu.vue'
+import UMdMenu, { type UMdMenuItem } from '../ui/UMdMenu.vue'
+import UMdSelect, { type UMdSelectOption } from '../ui/UMdSelect.vue'
 import ConfirmDialog from '../ui/ConfirmDialog.vue'
 import { useForumBoards } from '../../composables/forum/useForumBoards'
 import { useForumModeration } from '../../composables/forum/useForumModeration'
@@ -39,8 +40,8 @@ const { boards } = useForumBoards()
 
 const visible = computed(() => canModerate(props.topic.boardSlug))
 const reviewable = computed(() => props.topic.status === 'PENDING')
-/** 已隐藏的帖子只有治理方能打开（后端 requireVisible 放行），这时给的是恢复入口 */
-const hidden = computed(() => props.topic.status === 'HIDDEN')
+/** 已驳回 / 已下架退回的帖子允许本版版主与管理员在详情页一键恢复发布 */
+const restorable = computed(() => props.topic.status === 'REJECTED')
 const pinned = computed(() => props.topic.pinnedScope !== 'NONE')
 /** 版主不能动全站置顶的帖子（后端也会拦），置顶项直接禁用 */
 const pinLockedByGlobal = computed(() => !siteWide.value && props.topic.pinnedScope === 'GLOBAL')
@@ -64,14 +65,14 @@ const items = computed<UMdMenuItem[]>(() => [
   },
   { key: 'edit', label: t('forum.moderation.edit'), icon: 'i-lucide-pencil' },
   { key: 'move', label: t('forum.moderation.move'), icon: 'i-lucide-folder-input' },
-  ...(hidden.value
-    ? []
-    : [{ key: 'hide', label: t('forum.moderation.hide'), icon: 'i-lucide-eye-off', danger: true }]),
+  ...(props.topic.status === 'PUBLISHED'
+    ? [{ key: 'takeDown', label: t('forum.moderation.takeDown'), icon: 'i-lucide-archive-restore', danger: true }]
+    : []),
   { key: 'delete', label: t('forum.moderation.delete'), icon: 'i-lucide-trash-2', danger: true }
 ])
 
 /** 需要填理由的动作：弹窗确认后才执行 */
-type ReasonKind = 'reject' | 'hide' | 'delete'
+type ReasonKind = 'reject' | 'takeDown' | 'delete'
 const reasonKind = ref<ReasonKind | null>(null)
 const reason = ref('')
 
@@ -84,6 +85,12 @@ function openReason(kind: ReasonKind) {
 const moveTarget = ref<string | null>(null)
 /** 只列别的版块——移到当前版块没有意义 */
 const moveOptions = computed(() => boards.value.filter(board => board.slug !== props.topic.boardSlug))
+const moveSelectOptions = computed<UMdSelectOption[]>(() =>
+  moveOptions.value.map(option => ({
+    value: option.slug,
+    label: option.categoryName ? `${option.categoryName} / ${option.name}` : option.name
+  }))
+)
 
 function onSelect(item: UMdMenuItem) {
   switch (item.key) {
@@ -95,7 +102,7 @@ function onSelect(item: UMdMenuItem) {
       moveTarget.value = moveOptions.value[0]?.slug ?? ''
       return
     }
-    case 'hide': return openReason('hide')
+    case 'takeDown': return openReason('takeDown')
     case 'delete': return openReason('delete')
   }
 }
@@ -121,12 +128,12 @@ async function run(action: ForumTopicModerationAction, removed = false) {
 async function confirmReason() {
   const kind = reasonKind.value
   if (!kind) return
-  const detail = reason.value.trim() || undefined
+  const detail = reason.value.trim()
+  if (kind === 'takeDown' && !detail) return
   reasonKind.value = null
-  if (kind === 'reject') await run({ kind: 'review', approve: false, reason: detail })
-  // 隐藏后留在页面上：治理方仍看得到这篇帖子，就地给出"恢复"入口
-  else if (kind === 'hide') await run({ kind: 'hide', reason: detail })
-  else await run({ kind: 'delete', reason: detail }, true)
+  if (kind === 'reject') await run({ kind: 'review', approve: false, reason: detail || undefined })
+  else if (kind === 'takeDown') await run({ kind: 'takeDown', reason: detail })
+  else await run({ kind: 'delete', reason: detail || undefined }, true)
 }
 </script>
 
@@ -155,7 +162,7 @@ async function confirmReason() {
     </template>
 
     <button
-      v-if="hidden"
+      v-if="restorable"
       type="button"
       data-testid="moderator-restore"
       :disabled="submitting"
@@ -182,6 +189,7 @@ async function confirmReason() {
       :open="reasonKind !== null"
       :message="reasonKind ? t(`forum.moderation.confirm.${reasonKind}`) : ''"
       :submitting="submitting"
+      :confirm-disabled="reasonKind === 'takeDown' && !reason.trim()"
       test-id="moderator-reason-dialog"
       confirm-test-id="forum-confirm-submit"
       @confirm="confirmReason"
@@ -208,16 +216,16 @@ async function confirmReason() {
       @confirm="confirmMove"
       @close="moveTarget = null"
     >
-      <select
+      <UMdSelect
         v-if="moveTarget !== null"
         v-model="moveTarget"
-        data-testid="moderator-move-board"
-        class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
-      >
-        <option v-for="option in moveOptions" :key="option.slug" :value="option.slug">
-          {{ option.categoryName ? `${option.categoryName} / ${option.name}` : option.name }}
-        </option>
-      </select>
+        :options="moveSelectOptions"
+        :aria-label="t('forum.moderation.move')"
+        variant="outlined"
+        size="sm"
+        menu-positioning="fixed"
+        test-id="moderator-move-board"
+      />
     </ConfirmDialog>
   </div>
 </template>

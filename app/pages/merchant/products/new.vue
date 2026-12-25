@@ -6,7 +6,7 @@
  */
 import { ref } from 'vue'
 import { definePageMeta, navigateTo, useI18n, useRuntimeConfig } from '#imports'
-import PageHeader from '../../../components/content/common/PageHeader.vue'
+import PageHeader from '../../../components/ui/PageHeader.vue'
 import MerchantProductEditorForm from '../../../components/merchant/MerchantProductEditorForm.vue'
 import MerchantSuspendedNotice from '../../../components/merchant/MerchantSuspendedNotice.vue'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'

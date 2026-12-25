@@ -6,9 +6,10 @@
  * item order; image aspect ratios reserve space before images load.
  */
 import { nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { gsap } from 'gsap'
 import type { ComponentPublicInstance } from 'vue'
 import { CONTENT_CARD_COLUMNS } from '../../../features/content/presentation/cardLayout'
+
+let gsapModule: typeof import('gsap').gsap | null = null
 
 interface CellLayout {
   top: number
@@ -105,6 +106,8 @@ async function revealInitialItems() {
     return
   }
 
+  gsapModule ??= (await import('gsap')).gsap
+  const gsap = gsapModule
   gsap.fromTo(cells, { autoAlpha: 0, y: 14 }, {
     autoAlpha: 1,
     y: 0,
@@ -360,9 +363,9 @@ onBeforeUnmount(() => {
   assignedCols.clear()
   lastRealKeys = []
   if (rafId !== null) cancelAnimationFrame(rafId)
-  if (revealTargets.length) {
-    gsap.killTweensOf(revealTargets)
-    gsap.set(revealTargets, { clearProps: 'opacity,transform,visibility' })
+  if (revealTargets.length && gsapModule) {
+    gsapModule.killTweensOf(revealTargets)
+    gsapModule.set(revealTargets, { clearProps: 'opacity,transform,visibility' })
   }
 })
 

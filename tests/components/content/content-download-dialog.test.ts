@@ -41,12 +41,12 @@ describe('ContentDownloadDialog', () => {
     expect(rows[1]!.attributes('aria-pressed')).toBe('false')
   })
 
-  it('preselects EPUB without also downloading the alternative TXT and MOBI editions', async () => {
+  it('preselects EPUB without also downloading the alternative TXT edition', async () => {
     const books: DownloadResourceGroup[] = [{ key: 'ebook', labelKey: 'download.groups.ebook', resources:
-      (['EPUB', 'TXT', 'MOBI'] as const).map(format => ({ key: format, kind: 'document', labelKey: 'download.groups.ebook', labelText: format,
+      (['EPUB', 'TXT'] as const).map(format => ({ key: format, kind: 'document', labelKey: 'download.groups.ebook', labelText: format,
         byteSize: 0, ebook: { articleId: '42', format } })) }]
     const wrapper = mount(ContentDownloadDialog, { props: { open: true, groups: books }, global })
-    expect(wrapper.findAll('[data-testid="download-resource-row"]').map(row => row.attributes('aria-pressed'))).toEqual(['true', 'false', 'false'])
+    expect(wrapper.findAll('[data-testid="download-resource-row"]').map(row => row.attributes('aria-pressed'))).toEqual(['true', 'false'])
     await wrapper.get('[data-testid="download-confirm"]').trigger('click')
     expect(wrapper.emitted('download')).toEqual([[[books[0]!.resources[0]]]])
   })

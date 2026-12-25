@@ -104,33 +104,72 @@ function stopLoop() {
   lastRenderAt = 0
 }
 
+let lastCharBox: [number, number, number, number] | null = null
+let lastSignBox: [number, number, number, number] | null = null
+
+function boxUnchanged(prev: [number, number, number, number] | null, next: [number, number, number, number]): boolean {
+  return Boolean(
+    prev
+    && Math.abs(prev[0] - next[0]) < 2
+    && Math.abs(prev[1] - next[1]) < 2
+    && Math.abs(prev[2] - next[2]) < 2
+    && Math.abs(prev[3] - next[3]) < 2
+  )
+}
+
 function syncHitAreas() {
   if (!renderer || phase.value !== 'ready') {
-    characterStyle.value = null
-    signStyle.value = null
+    if (characterStyle.value !== null) characterStyle.value = null
+    if (signStyle.value !== null) signStyle.value = null
+    lastCharBox = null
+    lastSignBox = null
     return
   }
   const charHit = renderer.characterBounds()
-  characterStyle.value = charHit && charHit.width > 4 && charHit.height > 4
-    ? {
-        left: `${charHit.x}px`,
-        top: `${charHit.y}px`,
-        width: `${charHit.width}px`,
-        height: `${charHit.height}px`,
-        clipPath: `polygon(${charHit.hull.map(([px, py]) => `${((px - charHit.x) / charHit.width) * 100}% ${((py - charHit.y) / charHit.height) * 100}%`).join(',')})`
+  if (charHit && charHit.width > 4 && charHit.height > 4) {
+    const nextCharBox: [number, number, number, number] = [
+      Math.round(charHit.x),
+      Math.round(charHit.y),
+      Math.round(charHit.width),
+      Math.round(charHit.height)
+    ]
+    if (!boxUnchanged(lastCharBox, nextCharBox)) {
+      lastCharBox = nextCharBox
+      characterStyle.value = {
+        left: `${nextCharBox[0]}px`,
+        top: `${nextCharBox[1]}px`,
+        width: `${nextCharBox[2]}px`,
+        height: `${nextCharBox[3]}px`,
+        clipPath: `polygon(${charHit.hull.map(([px, py]) => `${Math.round(((px - charHit.x) / charHit.width) * 100)}% ${Math.round(((py - charHit.y) / charHit.height) * 100)}%`).join(',')})`
       }
-    : null
+    }
+  } else if (characterStyle.value !== null) {
+    characterStyle.value = null
+    lastCharBox = null
+  }
 
   const signHit = companion.collapsed.value ? null : renderer.signBounds()
-  signStyle.value = signHit && signHit.width > 4 && signHit.height > 4
-    ? {
-        left: `${signHit.x}px`,
-        top: `${signHit.y}px`,
-        width: `${signHit.width}px`,
-        height: `${signHit.height}px`,
-        clipPath: `polygon(${signHit.quad.map(([px, py]) => `${((px - signHit.x) / signHit.width) * 100}% ${((py - signHit.y) / signHit.height) * 100}%`).join(',')})`
+  if (signHit && signHit.width > 4 && signHit.height > 4) {
+    const nextSignBox: [number, number, number, number] = [
+      Math.round(signHit.x),
+      Math.round(signHit.y),
+      Math.round(signHit.width),
+      Math.round(signHit.height)
+    ]
+    if (!boxUnchanged(lastSignBox, nextSignBox)) {
+      lastSignBox = nextSignBox
+      signStyle.value = {
+        left: `${nextSignBox[0]}px`,
+        top: `${nextSignBox[1]}px`,
+        width: `${nextSignBox[2]}px`,
+        height: `${nextSignBox[3]}px`,
+        clipPath: `polygon(${signHit.quad.map(([px, py]) => `${Math.round(((px - signHit.x) / signHit.width) * 100)}% ${Math.round(((py - signHit.y) / signHit.height) * 100)}%`).join(',')})`
       }
-    : null
+    }
+  } else if (signStyle.value !== null) {
+    signStyle.value = null
+    lastSignBox = null
+  }
 }
 
 function syncRendererSize() {
@@ -440,7 +479,7 @@ onBeforeUnmount(() => {
       'is-peeking': companion.collapsed.value,
       'is-expanded': !companion.collapsed.value
     }"
-    :aria-label="t('mascot.region')"
+    :aria-label="t('mascot.region', { name: companion.mascotName.value })"
   >
     <div class="mascot-dock__stage-wrap">
       <!-- 绝对定位在舞台正上方，完全脱离文档流：气泡弹出或消失绝不挤压角色位置 -->
@@ -458,7 +497,7 @@ onBeforeUnmount(() => {
 
       <!-- 扒边探头态悬停轻提示气泡 -->
       <span v-if="companion.collapsed.value" class="mascot-dock__peek-hint" aria-hidden="true">
-        {{ t('mascot.recall') }}
+        {{ t('mascot.recall', { name: companion.mascotName.value }) }}
       </span>
 
       <div class="mascot-dock__popover-slot">
@@ -466,6 +505,8 @@ onBeforeUnmount(() => {
           :open="!companion.collapsed.value && companion.assistantOpen.value"
           :busy="companion.assistantBusy.value"
           :exchange="companion.exchange.value"
+          :mascot-name="companion.mascotName.value"
+          :site-name="companion.siteName.value"
           @close="companion.assistantOpen.value = false"
           @clear="companion.clearAssistant"
           @submit="companion.submitQuestion"
@@ -478,7 +519,7 @@ onBeforeUnmount(() => {
         <div v-show="phase === 'fallback'" class="mascot-dock__fallback-frame">
           <img
             :src="FALLBACK_IMAGE_URL"
-            :alt="t('mascot.region')"
+            :alt="t('mascot.region', { name: companion.mascotName.value })"
             decoding="async"
             class="mascot-dock__fallback"
             @click="companion.collapsed.value ? handleExpandFromPeek() : companion.handleCharacterTap()"
@@ -500,8 +541,8 @@ onBeforeUnmount(() => {
           data-testid="mascot-recall-button"
           class="mascot-dock__peek-hit"
           :style="phase === 'ready' ? characterStyle : undefined"
-          :aria-label="t('mascot.recall')"
-          :title="t('mascot.recall')"
+          :aria-label="t('mascot.recall', { name: companion.mascotName.value })"
+          :title="t('mascot.recall', { name: companion.mascotName.value })"
           @pointerenter="setPeekHovered(true)"
           @pointerleave="setPeekHovered(false)"
           @focus="setPeekHovered(true)"
@@ -517,7 +558,7 @@ onBeforeUnmount(() => {
             data-testid="mascot-character-hit"
             class="mascot-dock__hit"
             :style="characterStyle"
-            :aria-label="t('mascot.characterLabel')"
+            :aria-label="t('mascot.characterLabel', { name: companion.mascotName.value })"
             :title="t('mascot.characterHint')"
             @click="companion.handleCharacterTap"
           />
@@ -549,11 +590,11 @@ onBeforeUnmount(() => {
             data-testid="mascot-ask-toggle"
             class="mascot-dock__pedestal-btn"
             :class="{ 'is-selected': companion.assistantOpen.value }"
-            :aria-label="t('mascot.askOpen')"
+            :aria-label="t('mascot.askOpen', { name: companion.mascotName.value })"
             @click="companion.assistantOpen.value = !companion.assistantOpen.value"
           >
             <UIcon name="i-lucide-sparkles" class="size-3.5 text-[var(--md-sys-color-primary)]" />
-            <span>{{ t('mascot.askOpen') }}</span>
+            <span>{{ t('mascot.askOpen', { name: companion.mascotName.value }) }}</span>
           </button>
           <span class="mascot-dock__pedestal-sep" aria-hidden="true" />
           <button

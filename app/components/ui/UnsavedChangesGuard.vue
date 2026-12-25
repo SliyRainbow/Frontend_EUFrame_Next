@@ -1,11 +1,11 @@
 <script setup lang="ts">
 /**
- * 表单有未保存的修改时拦住离开：站内跳转先弹确认，关闭或刷新标签页交给浏览器自带的提示（那条文案页面无法定制）。
- *
- * 只拦离开当前路由记录的跳转；同一页面只换参数（如 /creator/1 → /creator/2）不经过这里。
+ * 表单有未保存修改时的路由离开与参数切换守卫：
+ * - 站内离开当前路由（`onBeforeRouteLeave`）或切换动态段参数（`onBeforeRouteUpdate`，如 `/admin/system/site` -> `/admin/system/mail`）先弹确认；
+ * - 关闭或刷新浏览器标签页交由原生 `beforeunload` 提示。
  */
-import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { onBeforeRouteLeave, useI18n } from '#imports'
+import { onBeforeUnmount, ref, watch } from 'vue'
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useI18n } from '#imports'
 import ModalDialog from './ModalDialog.vue'
 
 const props = defineProps<{ dirty: boolean }>()
@@ -20,21 +20,38 @@ function answer(leave: boolean) {
   settle = null
 }
 
-onBeforeRouteLeave(() => {
+function confirmNavigation() {
   if (!props.dirty) return true
-  // 上一次询问还没答又来了一次跳转：旧的那次按「留下」收掉，只保留最新的
   settle?.(false)
   open.value = true
   return new Promise<boolean>((resolve) => { settle = resolve })
+}
+
+onBeforeRouteLeave(confirmNavigation)
+onBeforeRouteUpdate((to, from) => {
+  if (to.path === from.path && to.query.type === from.query.type) return true
+  return confirmNavigation()
 })
 
 function warnBeforeUnload(event: BeforeUnloadEvent) {
   if (props.dirty) event.preventDefault()
 }
 
-onMounted(() => window.addEventListener('beforeunload', warnBeforeUnload))
+let unloadBound = false
+function syncUnloadGuard(dirty: boolean) {
+  if (typeof window === 'undefined') return
+  if (dirty && !unloadBound) {
+    window.addEventListener('beforeunload', warnBeforeUnload)
+    unloadBound = true
+  } else if (!dirty && unloadBound) {
+    window.removeEventListener('beforeunload', warnBeforeUnload)
+    unloadBound = false
+  }
+}
+
+watch(() => props.dirty, syncUnloadGuard, { immediate: true })
 onBeforeUnmount(() => {
-  window.removeEventListener('beforeunload', warnBeforeUnload)
+  syncUnloadGuard(false)
   answer(false)
 })
 </script>

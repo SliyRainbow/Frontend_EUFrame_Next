@@ -75,7 +75,7 @@ test('creator game showcase editor manages trailers, screenshots, captions and c
     await fulfill(route, profile)
   })
   await page.route('**/api/v1/content/articles/880/edit', route => fulfill(route, { article, rejectionReason: null, revision: null }))
-  await page.route('**/api/v1/content/taxonomy?**', route => fulfill(route, { dimensions: [] }))
+  await page.route('**/api/v1/content/taxonomy?**', route => fulfill(route, { terms: [] }))
   await page.route('**/api/v1/media/lookup?**', route => {
     const ids = new URL(route.request().url()).searchParams.get('ids')!.split(',')
     return fulfill(route, assets.filter(asset => ids.includes(asset.id)))

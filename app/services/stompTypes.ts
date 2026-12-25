@@ -1,10 +1,8 @@
 /**
- * STOMP 客户端的抽象接口：让单元测试可以塞一个 Mock STOMP Client。
+ * 底层 STOMP 传输客户端最小契约接口。
  *
- * `@stomp/stompjs` 的 `Client` 类很重，单测里直接 import 会拖慢启动；
- * 用这个最小接口让 service 层只依赖契约，单测注入 fake 实现。
- *
- * 由 [video-socket](./content/video-socket.ts) 与 [message-socket](./message/message-socket.ts) 共享。
+ * 解耦业务实时通道与 `@stomp/stompjs` 运行时实例，便于按需异步加载并在单元测试中注入轻量替身；
+ * 由 `features/content/realtime/videoSocket.ts` 与 `features/message/realtime/socket.ts` 共享。
  */
 export interface RawStompClientLike {
   activate(): void

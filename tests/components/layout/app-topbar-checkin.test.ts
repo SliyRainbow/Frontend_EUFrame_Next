@@ -1,11 +1,12 @@
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { vi } from 'vitest'
-import { resetNuxtImportMocks, useRouter } from '#imports'
+import { resetNuxtImportMocks, setMockRoute, useRouter } from '#imports'
 import AppTopbar from '../../../app/components/layout/AppTopbar.vue'
 import CheckInPopover from '../../../app/components/layout/CheckInPopover.vue'
 import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
 import { useAuthDialog } from '../../../app/composables/auth/useAuthDialog'
+import { useMerchantWorkspace } from '../../../app/composables/commerce/useMerchantWorkspace'
 import type { SignInCalendarVO } from '../../../app/features/user/api/growth'
 
 const global = {
@@ -84,14 +85,57 @@ describe('AppTopbar', () => {
     expect(router.push).toHaveBeenCalledWith('/creator')
   })
 
-  it('admin mode hides check-in and upload, and uses the settings search placeholder', () => {
+  it('admin mode separates left breadcrumbs from right-side command trigger and hides public actions', () => {
+    setMockRoute({ path: '/admin/system/site-basics' })
+    useAuthSession().currentUser.value = { id: '1', username: 'admin', role: 'ADMIN' }
     const wrapper = mount(AppTopbar, { props: { mode: 'admin' }, global })
 
     expect(wrapper.find('[data-testid="checkin-trigger"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="upload-button"]').exists()).toBe(false)
-    // 通知保留
+    expect(wrapper.find('[data-testid="topbar-search"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="admin-topbar-breadcrumbs"]').text()).toContain('系统设置')
+    expect(wrapper.get('[data-testid="admin-topbar-breadcrumbs"]').text()).toContain('站点基础')
+    expect(wrapper.get('[data-testid="admin-command-trigger"]').text()).toContain('搜索页面或设置...')
+    expect(wrapper.get('[data-testid="topbar-search-shortcut"]').text()).toBe('Ctrl K')
     expect(wrapper.get('[data-testid="notification-button"]')).toBeTruthy()
-    expect(wrapper.get('[data-testid="topbar-search"]').attributes('placeholder')).toBe('搜索设置项...')
+    useAuthSession().currentUser.value = null
+  })
+
+  it('merchant mode renders left breadcrumbs, right-side command trigger, and shop badge without public clutter', async () => {
+    setMockRoute({ path: '/merchant/after-sales/42' })
+    useMerchantWorkspace().workspace.value = {
+      merchantId: '11',
+      displayName: '夜流的小铺',
+      summary: null,
+      logoUrl: null,
+      avatarUrl: null,
+      status: 'ACTIVE',
+      tierCode: 'STANDARD',
+      active: true,
+      canFulfilOrders: true
+    }
+    const wrapper = mount(AppTopbar, { props: { mode: 'merchant' }, global, attachTo: document.body })
+
+    expect(wrapper.find('[data-testid="checkin-trigger"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="upload-button"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="topbar-search"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="topbar-cart"]').exists()).toBe(false)
+
+    const breadcrumbs = wrapper.get('[data-testid="merchant-topbar-breadcrumbs"]')
+    expect(breadcrumbs.text()).toContain('日常经营')
+    expect(breadcrumbs.text()).toContain('售后')
+    expect(breadcrumbs.text()).toContain('售后详情')
+
+    expect(wrapper.get('[data-testid="merchant-command-trigger"]').text()).toContain('搜索经营功能或设置...')
+    expect(wrapper.get('[data-testid="topbar-search-shortcut"]').text()).toBe('Ctrl K')
+    expect(wrapper.get('[data-testid="merchant-shop-badge"]').text()).toContain('夜流的小铺')
+
+    await wrapper.get('[data-testid="topbar-mobile-search"]').trigger('click')
+    await flushPromises()
+    expect(document.querySelector('[data-testid="merchant-command-dialog"]')).not.toBeNull()
+
+    wrapper.unmount()
+    useMerchantWorkspace().reset()
   })
 
   it('creator mode hides public and duplicated workspace actions', () => {

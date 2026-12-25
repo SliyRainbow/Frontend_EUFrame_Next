@@ -190,6 +190,7 @@ describe('MerchantFinancePage', () => {
     await wrapper.get('[data-testid="merchant-finance-account-edit"]').trigger('click')
     await fill(wrapper, 'merchant-payout-account-holder', '旧账户')
     await fill(wrapper, 'merchant-payout-account-no', 'old@example.test')
+    await fill(wrapper, 'merchant-payout-account-password', 'FixturePassword1234')
     await wrapper.get('[data-testid="merchant-payout-account-save"]').trigger('click')
     useAuthSession().invalidateSession()
     resolve(ALIPAY)
@@ -254,10 +255,11 @@ describe('MerchantFinancePage', () => {
     expect(dialog.attributes('aria-label')).toBe('设置收款账户')
     expect(dialog.text()).toContain('保存后不再显示完整账号；修改不影响已经申请的提现')
 
-    // 银行卡必须有开户行
+    // 银行卡必须有开户行与当前登录密码
     await wrapper.get('[data-testid="merchant-payout-account-method-bank_card"] md-radio').trigger('change')
     await fill(wrapper, 'merchant-payout-account-holder', ' 张三 ')
     await fill(wrapper, 'merchant-payout-account-no', '6225 8888 1234')
+    await fill(wrapper, 'merchant-payout-account-password', 'FixturePassword1234')
     expect(wrapper.get('[data-testid="merchant-payout-account-bank-required"]').text()).toBe('银行卡需要填写开户行。')
     expect(wrapper.get('[data-testid="merchant-payout-account-save"]').attributes('disabled')).toBeDefined()
 
@@ -267,7 +269,9 @@ describe('MerchantFinancePage', () => {
     await flushPromises()
 
     expect(api.savePayoutAccount).toHaveBeenCalledWith(
-      { method: 'BANK_CARD', holderName: '张三', accountNo: '6225 8888 1234', bankName: '招商银行' }, expect.anything())
+      { method: 'BANK_CARD', holderName: '张三', accountNo: '6225 8888 1234', bankName: '招商银行', currentPassword: 'FixturePassword1234' },
+      expect.anything()
+    )
     expect(feedback.success).toHaveBeenCalledWith('收款账户已保存')
     expect(wrapper.find('[data-testid="merchant-payout-account-dialog"]').exists()).toBe(false)
     // 卡片换成打码后的新账户，置灰原因跟着消失

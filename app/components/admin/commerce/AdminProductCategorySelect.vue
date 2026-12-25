@@ -1,9 +1,6 @@
 <script setup lang="ts">
 /**
- * 后台编辑商品时的分类选择：「不分类」+ 对买家可见的分类（顶层 → 其子分类，子分类缩进）。
- *
- * <p>停用的分类、上级停用了的子分类都不给选（见 product-category-admin.ts）。选中子分类后框里显示
- * 「上级 / 子分类」，一眼看得出归属。只给管理后台用：商户侧有自己的选择组件，两边各改各的。</p>
+ * 管理端商品分类选择器：列出「不分类」与全部可分配的启用分类层级（停用分类及上级已停用的子分类由 `productCategoryAdmin.ts` 过滤）。
  */
 import { computed } from 'vue'
 import { useI18n } from '#imports'
@@ -46,6 +43,7 @@ function valueFromEvent(event: Event): string {
 <template>
   <md-outlined-select
     class="w-full"
+    menu-positioning="fixed"
     :data-testid="testId"
     :label="t('admin.products.fields.category')"
     :value="modelValue"

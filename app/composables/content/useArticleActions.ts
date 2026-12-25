@@ -2,6 +2,7 @@ import { computed, ref, toValue, watch, type MaybeRefOrGetter, type Ref } from '
 import { useI18n } from '#imports'
 import { useAuthDialog } from '../auth/useAuthDialog'
 import { useFeedback } from '../ui/useFeedback'
+import { useSharePoster, type SharePosterPayload } from '../ui/useSharePoster'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useRequestScope } from '../ui/useRequestScope'
 import {
@@ -29,6 +30,7 @@ export interface UseArticleActionsOptions {
   initialStatus?: MaybeRefOrGetter<ArticleActionStatus>
   onStatusChange?: (status: ArticleActionStatus) => void
   title?: MaybeRefOrGetter<string>
+  sharePayload?: MaybeRefOrGetter<SharePosterPayload | null>
   customHandlers?: Partial<Record<string, ActionHandler>>
   commentSelector?: string
   services?: Partial<InteractionServices>
@@ -38,6 +40,7 @@ export function useArticleActions(options: UseArticleActionsOptions) {
   const { t } = useI18n()
   const { openAuthDialog } = useAuthDialog()
   const feedback = useFeedback()
+  const { openSharePoster } = useSharePoster()
   const { sessionKey } = useAuthSession()
   const identity = computed(() => JSON.stringify([toValue(options.articleId), sessionKey.value]))
   const writes = useRequestScope(identity)
@@ -141,6 +144,11 @@ export function useArticleActions(options: UseArticleActionsOptions) {
 
   async function share() {
     if (typeof window === 'undefined') return
+    const poster = toValue(options.sharePayload)
+    if (poster) {
+      openSharePoster(poster)
+      return
+    }
     const url = window.location.href
     const title = toValue(options.title) || undefined
     const nav = window.navigator as Navigator & { share?: (data: { url: string; title?: string }) => Promise<void> }

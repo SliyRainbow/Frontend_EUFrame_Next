@@ -18,7 +18,7 @@ import {
   type FollowingAuthor,
   type FollowingEntry,
   type FollowingFilter
-} from '../../../features/feed/model/followingTimeline'
+} from '../../../features/discovery/model/followingTimeline'
 import { setFollowing } from '../../../features/user/api/follow'
 import { resolveErrorMessage } from '../../../utils/errorMessage'
 import InfiniteScrollSentinel from '../common/InfiniteScrollSentinel.vue'
@@ -252,7 +252,7 @@ function react(entry: FollowingEntry) {
         <LoadErrorState v-else-if="showError" data-testid="home-following-error" :message="resolveErrorMessage(timeline.error.value, t, 'home.loadFailed')" retry-test-id="home-following-retry" @retry="timeline.refresh()" />
 
         <template v-else-if="showEmpty">
-          <EmptyState data-testid="home-following-empty" icon="i-lucide-users" :message="emptyMessage" />
+          <EmptyState plain data-testid="home-following-empty" icon="i-lucide-users" :message="emptyMessage" />
           <SuggestedCreatorList
             v-if="suggestInline"
             :creators="timeline.suggestedCreators.value"

@@ -79,7 +79,7 @@ test('literature cards adapt to narrow home columns and wider category lists', a
     reasons: books.map(book => ({ articleId: book.id, channel: 'INTEREST', subject: '日常' })) }))
   await page.route('**/api/v1/recommendations/targets/*', route => fulfill(route, { articleId: books[0]!.id, author: null, tags: [] }))
   await page.route('**/api/v1/content/feed**', route => fulfill(route, feed))
-  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
+  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { terms: [] }))
   await page.route('**/literature-cover.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: cover }))
   await page.route('**/literature-avatar.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: cover }))
   await page.goto('/docs')

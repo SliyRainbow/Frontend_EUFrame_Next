@@ -101,6 +101,7 @@ function submit() {
               inputmode="decimal"
               :placeholder="t('merchant.products.fields.priceAmount')"
               class="ui-dialog-field__input"
+              :aria-label="t('merchant.products.fields.priceAmount')"
             >
           </label>
         </div>
@@ -114,6 +115,7 @@ function submit() {
               inputmode="numeric"
               :placeholder="t('merchant.products.fields.pricePoints')"
               class="ui-dialog-field__input"
+              :aria-label="t('merchant.products.fields.pricePoints')"
             >
           </label>
         </div>
@@ -130,6 +132,7 @@ function submit() {
               inputmode="decimal"
               :placeholder="t('merchant.products.fields.originalAmount')"
               class="ui-dialog-field__input"
+              :aria-label="t('merchant.products.fields.originalAmount')"
             >
           </label>
         </div>
@@ -144,6 +147,7 @@ function submit() {
               required
               :placeholder="t('merchant.products.fields.stockQuantity')"
               class="ui-dialog-field__input"
+              :aria-label="t('merchant.products.fields.stockQuantity')"
             >
           </label>
         </div>

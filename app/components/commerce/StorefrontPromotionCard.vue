@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from '#imports'
-import UIcon from '../UIcon.vue'
+import UIcon from '../ui/UIcon.vue'
 import ProductPrice from './ProductPrice.vue'
 import { hasPrice, type StorefrontProduct } from '../../features/commerce/model/storefront'
 import { productDiscountLabel } from '../../features/commerce/presentation/promotion'

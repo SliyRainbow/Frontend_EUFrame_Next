@@ -634,7 +634,7 @@ export default {
     links: { reveal: '获取链接', revealNamed: '获取「{name}」的链接', open: '打开链接', extractionCode: '提取码', copyCode: '复制提取码' },
     feedback: { started: '已开始下载所选资源' },
     groups: { video: '视频文件', audio: '音频文件', image: '图片', cover: '封面', poster: '海报', subtitle: '字幕', lyrics: '歌词', archive: '游戏资源包', ebook: '小说电子书' },
-    ebook: { EPUB: 'EPUB · 支持章节目录', TXT: 'TXT · UTF-8 纯文本', MOBI: 'MOBI · 兼容 Kindle 阅读器', notice: '导出当前已发布的全部章节。EPUB 和 MOBI 包含目录；正文插图以文字说明保留。请选择适合阅读器的格式，生成可能需要一些时间。', failed: '电子书下载失败，请稍后重试' },
+    ebook: { EPUB: 'EPUB · 支持章节目录', TXT: 'TXT · UTF-8 纯文本', notice: '导出当前已发布的全部章节。EPUB 包含完整章节目录；正文插图以文字说明保留。请选择适合阅读器的格式。', failed: '电子书下载失败，请稍后重试' },
     resource: { video: '视频文件', audio: '音频文件', image: '图片', cover: '封面', poster: '海报', subtitle: '字幕', lyrics: '歌词', archive: '压缩包', document: '文档附件' }
   },
   taxonomy: {
@@ -928,7 +928,7 @@ export default {
       },
       newTitle: '新建作品', editTitle: '编辑作品', commonSection: '基本信息', requiredHint: '标题与主要媒体文件为必填项。草稿也会执行基础格式校验。', title: '标题', titlePlaceholder: '输入作品标题', summary: '简介', summaryPlaceholder: '简要介绍作品内容', body: '正文', bodyPlaceholder: '开始撰写正文…', coverAsset: '作品封面', attachUpload: '上传媒体', visibility: '可见范围', rating: '内容分级', category: '分类', tags: '标签', tagsPlaceholder: '输入标签后按回车', addTag: '添加标签', removeTag: '移除标签 {tag}', moveUp: '上移', moveDown: '下移', unsaved: '有未保存更改', saved: '所有更改已保存', conflict: '此作品已在其他位置更新。为避免覆盖，请载入服务端最新版本。',
       richText: {
-        collapse: '折叠内容', collapseTitle: '折叠标题', collapseDefault: '点击展开', spoiler: '防剧透小黑条',
+        collapse: '折叠内容', collapseTitle: '折叠标题', collapseDefault: '点击展开', spoiler: '防剧透遮罩',
         quoteColor: '引用颜色', hiddenContent: '隐藏内容', removeHidden: '移除隐藏限制',
         quoteTones: { default: '默认', red: '红色', blue: '蓝色', green: '绿色', purple: '紫色', teal: '青色', yellow: '黄色', pink: '粉色' },
         hiddenRules: { signin: '登录后可见', reply: '评论后可见', pass: '有效通行证可见' },
@@ -947,7 +947,12 @@ export default {
         confirm: { select: '选择', insert: '插入', add: '添加' },
         confirmCount: { select: '选择（{count}）', insert: '插入（{count}）', add: '添加（{count}）' },
         picked: '已选 {count} 项', pickedOf: '已选 {count} / {max} 项', clear: '清空', full: '已选满，取消一项才能换选', used: '已添加',
-        loading: '正在加载', failed: '我的文件加载失败', empty: '暂无可用文件', retry: '重试', loadMore: '加载更多'
+        inCurrentWork: '本稿已引用',
+        allKinds: '全部类型',
+        searchPlaceholder: '搜索文件名（如 EP01、.ass、cover）…',
+        clearSearch: '清除搜索关键词',
+        emptySearch: '未找到匹配该文件名的素材',
+        loading: '正在加载', failed: '媒体库加载失败', empty: '暂无可用文件', retry: '重试', loadMore: '加载更多'
       },
       kind: { IMAGE: '图片', VIDEO: '视频', AUDIO: '音频', SUBTITLE: '字幕', LYRICS: '歌词', ARCHIVE: '压缩包', DOCUMENT: '文档', OTHER: '文件' }
     },

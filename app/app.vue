@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, onServerPrefetch, provide, ref, w
 import { navigateTo, useHead, useNuxtApp, useRoute, useRouter } from '#imports'
 import MusicImmersiveOverlay from './components/content/music/MusicImmersiveOverlay.vue'
 import ImageLightboxHost from './components/content/common/ImageLightboxHost.vue'
+import SharePosterHost from './components/shared/SharePosterHost.vue'
 import AuthDialog from './components/auth/AuthDialog.vue'
 import { onSiteSettingsChanged, useSiteSettings } from './composables/system/useSiteSettings'
 import { evaluateRoutePolicy } from './features/system/model/sitePolicy'
@@ -76,7 +77,7 @@ useHead({
   link: [{ rel: 'icon', href: favicon }]
 })
 
-const SETTINGS_REFRESH_THROTTLE_MS = 1000
+const SETTINGS_REFRESH_THROTTLE_MS = 30_000
 let lastSettingsRefreshAt = 0
 let settingsRefreshTimer: ReturnType<typeof setTimeout> | null = null
 let stopSettingsChanges: (() => void) | null = null
@@ -87,24 +88,37 @@ let pendingScrollObserver: MutationObserver | null = null
 let pendingScrollTimeout: ReturnType<typeof setTimeout> | null = null
 const crossingLayout = ref(false)
 
-function scheduleSettingsRefresh() {
+function scheduleSettingsRefresh(immediate = false) {
+  if (immediate) {
+    if (settingsRefreshTimer) {
+      clearTimeout(settingsRefreshTimer)
+      settingsRefreshTimer = null
+    }
+    lastSettingsRefreshAt = Date.now()
+    void siteSettings.refresh({ silent: true })
+    return
+  }
   const now = Date.now()
   const remaining = SETTINGS_REFRESH_THROTTLE_MS - (now - lastSettingsRefreshAt)
   if (remaining <= 0) {
     lastSettingsRefreshAt = now
-    void siteSettings.refresh()
+    void siteSettings.refresh({ silent: true })
     return
   }
   if (settingsRefreshTimer) return
   settingsRefreshTimer = setTimeout(() => {
     settingsRefreshTimer = null
     lastSettingsRefreshAt = Date.now()
-    void siteSettings.refresh()
+    void siteSettings.refresh({ silent: true })
   }, remaining)
 }
 
+function handleFocusRefresh() {
+  scheduleSettingsRefresh(false)
+}
+
 function handleVisibilityRecovery() {
-  if (document.visibilityState === 'visible') scheduleSettingsRefresh()
+  if (document.visibilityState === 'visible') scheduleSettingsRefresh(false)
 }
 
 function stopPendingScrollObserver() {
@@ -131,8 +145,8 @@ function restoreScrollWhenTargetLayoutMounts(hash: string) {
 onMounted(() => {
   // Expose a deterministic readiness signal for browser-level regression tests.
   document.documentElement.dataset.euframeHydrated = 'true'
-  stopSettingsChanges = onSiteSettingsChanged(scheduleSettingsRefresh)
-  window.addEventListener('focus', scheduleSettingsRefresh)
+  stopSettingsChanges = onSiteSettingsChanged(() => scheduleSettingsRefresh(true))
+  window.addEventListener('focus', handleFocusRefresh)
   document.addEventListener('visibilitychange', handleVisibilityRecovery)
 
   stopCrossLayoutTransition = setupCrossLayoutViewTransition(router, nuxtApp)
@@ -158,7 +172,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   stopSettingsChanges?.()
-  window.removeEventListener('focus', scheduleSettingsRefresh)
+  window.removeEventListener('focus', handleFocusRefresh)
   document.removeEventListener('visibilitychange', handleVisibilityRecovery)
   if (settingsRefreshTimer) clearTimeout(settingsRefreshTimer)
   stopBeforeNavigation?.()
@@ -190,6 +204,7 @@ const pageTransition = computed(() => crossingLayout.value ? false : sameLayoutP
        入口一律通过 useAuthDialog().openAuthDialog() 打开；仅客户端挂载以避免 SSR Teleport + Transition 水合失配。 -->
   <ClientOnly>
     <AuthDialog />
+    <SharePosterHost />
   </ClientOnly>
   <!-- 全屏沉浸播放层：同样挂 app 根——音频状态在 runtime 单例，
        不受 NuxtLayout 的 out-in 过渡（会整体卸载重建 AppShell）影响。 -->

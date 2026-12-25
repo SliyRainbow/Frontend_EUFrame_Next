@@ -10,7 +10,7 @@ test('local footer quotes stay readable in narrow layouts and retain their selec
   ]
   let enabled = true
   await page.route('**/api/v1/system/settings', route => fulfill(route, { quotes: { enabled, entries }, site: { copyright: '© 马国记忆' } }))
-  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
+  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { terms: [] }))
   await page.route('**/api/v1/content/documents/categories', route => fulfill(route, []))
   await page.route(/\/api\/v1\/content\/documents(?:\?.*)?$/, route => fulfill(route, { content: [], totalElements: 0, totalPages: 0, number: 0, size: 30 }))
   await page.goto('/docs')

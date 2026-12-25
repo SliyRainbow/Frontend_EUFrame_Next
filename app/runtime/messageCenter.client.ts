@@ -1,4 +1,5 @@
 import type { ChatMessageDTO, MessageFetcher } from '../features/message/api/messages'
+import type { NotificationItem } from '../features/message/api/notifications'
 import { useNuxtApp } from '#imports'
 import type {
   MessageSocketClient,
@@ -17,6 +18,9 @@ export interface MessageCenterClientRuntime {
   messagesSub: MessageSocketSubscriptionHandle | null
   readSub: MessageSocketSubscriptionHandle | null
   readBulkSub: MessageSocketSubscriptionHandle | null
+  notificationsSub: MessageSocketSubscriptionHandle | null
+  errorsSub: MessageSocketSubscriptionHandle | null
+  notificationListeners: Set<(item: NotificationItem) => void>
   unsubscribeConnection: (() => void) | null
   connectingPromise: Promise<void> | null
   readyPromise: Promise<void> | null
@@ -48,6 +52,9 @@ function createRuntime(): MessageCenterClientRuntime {
     messagesSub: null,
     readSub: null,
     readBulkSub: null,
+    notificationsSub: null,
+    errorsSub: null,
+    notificationListeners: new Set(),
     unsubscribeConnection: null,
     connectingPromise: null,
     readyPromise: null,

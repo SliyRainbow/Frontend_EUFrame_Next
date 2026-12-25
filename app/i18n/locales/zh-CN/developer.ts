@@ -10,7 +10,7 @@ export default {
       authorized: '已授权应用'
     },
     name: '应用名称',
-    namePlaceholder: '例如：马国第三方阅读器、桌面同步客户端',
+    namePlaceholder: '例如：第三方阅读器、桌面同步客户端',
     clientType: '客户端类型',
     confidentialClient: '机密客户端（有独立后端，校验 Client Secret + PKCE）',
     publicClient: '公开客户端（纯前端网页 / 原生 App，仅 PKCE 免密钥）',
@@ -70,7 +70,7 @@ export default {
     },
     oauth: {
       pageTitle: '应用授权确认',
-      signInPrompt: '请先登录你的马国记忆账号，随后继续完成对外部应用的授权确认。',
+      signInPrompt: '请先登录你的账号，随后继续完成对外部应用的授权确认。',
       validating: '正在核验应用身份与回调地址安全性…',
       invalidTitle: '授权请求无效或存在安全风险',
       invalidRequest: '目标应用不存在、缺少 PKCE (S256) 安全参数，或回调地址未在应用白名单中登记。为保护你的账号安全，已阻断跳转。',
@@ -89,6 +89,7 @@ export default {
       approve: '同意授权',
       approving: '正在跳转…',
       deny: '拒绝',
+      denying: '正在取消…',
       decisionFailed: '授权处理失败，请重试'
     }
   }

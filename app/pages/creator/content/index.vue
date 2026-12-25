@@ -6,7 +6,7 @@ import { definePageMeta, useI18n, useRouter, useRuntimeConfig } from '#imports'
 import PaginationBar from '../../../components/shared/PaginationBar.vue'
 import CreatorMobileTabs from '../../../components/creator/CreatorMobileTabs.vue'
 import CreatorWorkCover from '../../../components/creator/CreatorWorkCover.vue'
-import UMdSelect from '../../../components/UMdSelect.vue'
+import UMdSelect from '../../../components/ui/UMdSelect.vue'
 import ModalDialog from '../../../components/ui/ModalDialog.vue'
 import { useCreatorWorks } from '../../../composables/content/useCreatorWorks'
 import { deleteContentArticle } from '../../../features/content/api/authoring'
@@ -14,6 +14,7 @@ import { resolveArticleDetailRoute, resolveCreatorEditRoute } from '../../../fea
 import { CONTENT_TYPE_ICONS } from '../../../features/content/presentation/typeIcons'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useSeo } from '../../../composables/ui/useSeo'
+import { BUSINESS_TIME_ZONE } from '../../../utils/dateTime'
 import {
   CREATOR_CONTENT_TYPES,
   CREATOR_WORK_STATUSES,
@@ -56,7 +57,12 @@ const activeStatus = computed(() => works.status.value ?? '')
 function formatDate(value: string): string {
   const parsed = Date.parse(value)
   if (!Number.isFinite(parsed)) return value
-  return new Intl.DateTimeFormat(locale.value, { year: 'numeric', month: 'short', day: 'numeric' }).format(new Date(parsed))
+  return new Intl.DateTimeFormat(locale.value, {
+    timeZone: BUSINESS_TIME_ZONE,
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric'
+  }).format(new Date(parsed))
 }
 
 function statusClass(status: CreatorWorkStatus): string {
@@ -323,7 +329,7 @@ onMounted(() => { void reload() })
       </article>
     </section>
 
-    <EmptyState v-else-if="works.page.value" data-testid="creator-works-empty" icon="i-lucide-files" :title="t('creator.works.emptyTitle')" :message="t('creator.works.emptyDescription')" />
+    <EmptyState v-else-if="works.page.value" plain data-testid="creator-works-empty" icon="i-lucide-files" :title="t('creator.works.emptyTitle')" :message="t('creator.works.emptyDescription')" />
 
     <PaginationBar :current="works.currentPage.value" :total-pages="works.totalPages.value" :total-elements="works.totalElements.value" :disabled="works.pending.value" @change="goToPage" />
 

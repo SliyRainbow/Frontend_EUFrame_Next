@@ -1,4 +1,4 @@
-import { onScopeDispose, toValue, watch, type MaybeRefOrGetter } from 'vue'
+import { getCurrentScope, onScopeDispose, toValue, watch, type MaybeRefOrGetter } from 'vue'
 
 export interface ScopedRequest {
   signal: AbortSignal
@@ -35,6 +35,6 @@ export function useRequestScope(identity: MaybeRefOrGetter<string>) {
   }
 
   watch(() => toValue(identity), invalidate, { flush: 'sync' })
-  onScopeDispose(() => { disposed = true; invalidate() })
+  if (getCurrentScope()) onScopeDispose(() => { disposed = true; invalidate() })
   return { begin, invalidate }
 }

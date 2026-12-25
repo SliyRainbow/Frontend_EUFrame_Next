@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import UIcon from '../UIcon.vue'
+import UIcon from './UIcon.vue'
 
 withDefaults(defineProps<{ title?: string; message?: string; icon?: string; compact?: boolean }>(), {
   title: undefined, message: undefined, icon: '', compact: false

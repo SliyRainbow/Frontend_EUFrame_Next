@@ -1,4 +1,4 @@
-import { resolveArticleDetailRoute, resolveCreatorEditRoute } from '../../content/presentation/articleDetailRoute'
+import { resolveArticleDetailRoute, resolveCreatorEditRoute } from '../../../utils/articleRoutes'
 import type { NotificationItem } from '../api/notifications'
 
 /** 需要作者修改作品的审核结果，跳转至创作中心的对应编辑页。 */
@@ -16,6 +16,7 @@ const BUYER_AFTER_SALE_EVENTS = new Set(['AFTER_SALE_APPROVED', 'AFTER_SALE_REJE
 export function notificationDestination(item: NotificationItem): string | null {
   if (!item.targetId) return null
   if (item.targetType === 'TOPIC') return `/community/topic/${item.targetId}`
+  if (item.targetType === 'BOARD') return `/community?board=${encodeURIComponent(item.targetId)}`
   if (item.targetType === 'ORDER') return orderNotificationDestination(item)
   // 提现办结（已打款、被驳回）只发给店主：点开进商户后台的资金页
   if (item.targetType === 'WITHDRAWAL') return '/merchant/finance'

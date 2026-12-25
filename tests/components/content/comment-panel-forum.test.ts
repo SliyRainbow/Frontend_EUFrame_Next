@@ -158,4 +158,29 @@ describe('CommentPanel forum extensions', () => {
     const input = wrapper.get('[data-testid="comment-input"]').element as HTMLTextAreaElement
     expect(input.value).toBe('看这段\n```\n\n```\n')
   })
+
+  it('prevents date splitting and vertical CJK button wrapping on narrow screens', () => {
+    const wrapper = mount(CommentPanel, {
+      global,
+      props: {
+        comments: [comment({
+          postedAt: '2025-08-30 06:35',
+          children: [comment({ id: 'c1-1', userId: 'u2', floorNo: undefined, postedAt: '2025-08-30 07:10' })]
+        })],
+        allowCreation: true,
+        reportable: true
+      }
+    })
+
+    const metaBar = wrapper.get('[data-testid="comment-meta-bar"]')
+    expect(metaBar.classes()).toContain('flex-wrap')
+    expect(wrapper.get('[data-testid="comment-posted-at"]').classes()).toEqual(
+      expect.arrayContaining(['shrink-0', 'whitespace-nowrap'])
+    )
+    for (const testId of ['comment-like-button', 'comment-reply-button', 'comment-report-button']) {
+      expect(wrapper.get(`[data-testid="${testId}"]`).classes()).toEqual(
+        expect.arrayContaining(['shrink-0', 'whitespace-nowrap'])
+      )
+    }
+  })
 })

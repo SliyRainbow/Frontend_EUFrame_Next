@@ -6,7 +6,7 @@
  */
 import { onMounted } from 'vue'
 import { definePageMeta, useI18n } from '#imports'
-import PageHeader from '../../components/content/common/PageHeader.vue'
+import PageHeader from '../../components/ui/PageHeader.vue'
 import MerchantSpendDiscountForm from '../../components/merchant/MerchantSpendDiscountForm.vue'
 import MerchantSuspendedNotice from '../../components/merchant/MerchantSuspendedNotice.vue'
 import { useMerchantWorkspace } from '../../composables/commerce/useMerchantWorkspace'

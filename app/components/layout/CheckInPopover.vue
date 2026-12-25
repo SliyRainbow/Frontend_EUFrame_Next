@@ -175,10 +175,11 @@ async function onAction() {
       <span class="hidden min-[360px]:inline">{{ t('topbar.checkIn') }}</span>
     </md-filled-tonal-button>
 
-    <Transition name="checkin-fade">
+    <Transition name="ui-popover">
       <section
         v-if="open"
         data-testid="checkin-calendar"
+        data-origin="top-end"
         class="checkin-panel absolute inset-x-3 top-[calc(100%+0.5rem)] z-50 mx-auto max-h-[calc(100dvh-5.5rem)] w-auto max-w-80 overflow-y-auto rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] shadow-xl sm:inset-x-auto sm:right-0 sm:top-11 sm:mx-0 sm:w-72"
         :aria-label="t('checkIn.dailyTitle')"
         @mouseenter="openCalendar"
@@ -246,23 +247,6 @@ async function onAction() {
     --md-filled-tonal-button-trailing-space: 10px;
     --md-filled-tonal-button-with-leading-icon-leading-space: 10px;
     --md-filled-tonal-button-with-leading-icon-trailing-space: 10px;
-  }
-}
-
-.checkin-fade-enter-active,
-.checkin-fade-leave-active {
-  transition: opacity 180ms ease;
-}
-
-.checkin-fade-enter-from,
-.checkin-fade-leave-to {
-  opacity: 0;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .checkin-fade-enter-active,
-  .checkin-fade-leave-active {
-    transition: none;
   }
 }
 </style>

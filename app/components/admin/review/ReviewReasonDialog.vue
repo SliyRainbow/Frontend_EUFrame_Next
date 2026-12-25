@@ -42,6 +42,10 @@ watch(() => props.action, (action) => {
   reason.value = props.initialReason || ''
 }, { immediate: true })
 
+function selectReasonCode(event: Event) {
+  reasonCode.value = (event.target as EventTarget & { value?: string }).value ?? ''
+}
+
 function confirm() {
   const trimmed = reason.value.trim()
   if (!trimmed || !reasonCode.value || props.busy) return
@@ -49,6 +53,7 @@ function confirm() {
 }
 </script>
 
+<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <ModalDialog
     :open="action !== null" data-testid="review-reason-dialog" :icon="ICONS[shown]"
@@ -58,21 +63,19 @@ function confirm() {
       <p class="ui-dialog-lead">
         {{ t(`${DIALOG}.${hintKey}.hint`, { title: subjectTitle }) }}
       </p>
-      <div class="ui-dialog-field-group">
-        <span class="ui-dialog-field-label">{{ t(`${DIALOG}.category`) }}</span>
-        <label class="ui-dialog-field ui-dialog-field--select">
-          <select
-            v-model="reasonCode"
-            data-testid="review-reason-code"
-            :aria-label="t(`${DIALOG}.category`)"
-            class="ui-dialog-field__input"
-          >
-            <option v-for="code in codes" :key="code" :value="code">
-              {{ t(`${DIALOG}.codes.${code}`) }}
-            </option>
-          </select>
-        </label>
-      </div>
+      <md-outlined-select
+        class="w-full"
+        menu-positioning="fixed"
+        data-testid="review-reason-code"
+        :label="t(`${DIALOG}.category`)"
+        :value="reasonCode"
+        :disabled="busy || undefined"
+        @change="selectReasonCode"
+      >
+        <md-select-option v-for="code in codes" :key="code" :value="code">
+          <div slot="headline">{{ t(`${DIALOG}.codes.${code}`) }}</div>
+        </md-select-option>
+      </md-outlined-select>
       <div class="ui-dialog-field-group">
         <span class="ui-dialog-field-label">{{ t(`${DIALOG}.reason`) }}</span>
         <label class="ui-dialog-field ui-dialog-field--textarea">
@@ -84,6 +87,7 @@ function confirm() {
             :maxlength="MAX_REASON_LENGTH"
             :placeholder="t(`${DIALOG}.reasonPlaceholder`)"
             class="ui-dialog-field__input"
+            :aria-label="t(`${DIALOG}.reason`)"
           />
         </label>
       </div>

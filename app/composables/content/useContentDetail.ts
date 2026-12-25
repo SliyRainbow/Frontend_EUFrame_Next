@@ -1,4 +1,4 @@
-import { computed, isRef, onScopeDispose, ref, watch, type Ref } from 'vue'
+import { computed, getCurrentScope, isRef, onScopeDispose, ref, watch, type Ref } from 'vue'
 import { ApiError } from '../../services/http'
 
 /**
@@ -41,8 +41,6 @@ function withTimeout<R>(promise: Promise<R>, ms: number): Promise<R> {
 export interface ContentDetailDeferredSection<T, S, O extends object> {
   fetcher(id: string, options?: O): Promise<S>
   apply(detail: T, section: S): T
-  /** 失败告警文案里的分区名，缺省用注册键。 */
-  warnLabel?: string
 }
 
 export interface UseContentDetailOptions<T, O extends object> {
@@ -57,7 +55,7 @@ export interface UseContentDetailOptions<T, O extends object> {
   mapLoadedDetail?: (loaded: T) => T
   /** 同一作品的基础详情更新时保留独立区块，切换作品或会话时不使用。 */
   mergeBase?: (next: T, current: T) => T
-  /** 延迟加载分区注册表；loadDeferred 并行拉取，各自有独立 pending 与失败告警。 */
+  /** 延迟加载分区注册表；loadDeferred 并行拉取，各自维护独立 pending 与 deferredErrors。 */
   deferredSections?: Record<string, ContentDetailDeferredSection<T, unknown, O>>
   /** 单次请求的超时上限，0 或负数表示不限时。缺省 CONTENT_DETAIL_TIMEOUT_MS。 */
   timeoutMs?: number
@@ -207,7 +205,7 @@ export function useContentDetail<T, O extends object = Record<string, unknown>>(
     if (!matches && options.autoLoadOnIdChange !== false) void load()
   })
 
-  onScopeDispose(() => { disposed = true; requestGeneration++; resetDeferred() })
+  if (getCurrentScope()) onScopeDispose(() => { disposed = true; requestGeneration++; resetDeferred() })
   return { detail, pending, error, loaded, load, loadDeferred, deferredPending, deferredErrors, retrySection }
 }
 

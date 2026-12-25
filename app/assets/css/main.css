@@ -2,7 +2,6 @@
 @layer theme, base, components, utilities;
 @import "tailwindcss";
 @import "./rich-text-blocks.css";
-@import "./carousel-controls.css";
 @import "./content-card-layout.css";
 @import "./commerce-catalog.css";
 @import "./ui-primitives.css";
@@ -196,6 +195,10 @@ md-ripple {
   /* MD3 emphasized 的两段：进场先快后稳（decelerate），离场先慢后快（accelerate）。弹层开合用。 */
   --md-motion-emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
   --md-motion-emphasized-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
+  /* MD3 弹出菜单与下拉选择框专用漫射阴影令牌（独立于扁平卡片的透明 `--md-sys-color-shadow`，确保浮层与底层卡片层次分明） */
+  --ef-menu-shadow-color: rgba(29, 27, 32, 0.22);
+  --ef-menu-surface: var(--md-sys-color-surface-container-lowest);
+  --ef-menu-outline: rgba(121, 116, 126, 0.22);
   /* 全站统一滚动条令牌：沿用站点 MD3 主色（默认紫色，随浅色/深色与自定义主题色动态联动） */
   --ef-scrollbar-size: 6px;
   --ef-scrollbar-thumb: color-mix(in srgb, var(--md-sys-color-primary) 82%, transparent);
@@ -247,6 +250,9 @@ md-ripple {
   --md-custom-color-rating: #ebc249;
   --ef-search-focus-bg: var(--md-sys-color-surface-container-highest);
   --ef-search-open-bg: var(--md-sys-color-surface-container-high);
+  --ef-menu-shadow-color: rgba(0, 0, 0, 0.56);
+  --ef-menu-surface: var(--md-sys-color-surface-container-high);
+  --ef-menu-outline: rgba(147, 143, 153, 0.24);
 }
 
 html {
@@ -335,11 +341,13 @@ body {
   color: var(--md-sys-color-on-surface) !important;
 }
 [data-testid="app-frame"] { background: var(--md-sys-color-surface-container-low); }
-/* 阻断继承型 @property --sidebar-width 穿透进主内容区子树：侧栏开合动画期间避免对
-   主区数千个卡片 DOM 与 Material Web Shadow 节点逐帧重算样式（看板娘作为 main 的兄弟仍正常继承）。 */
+/* 阻断继承型自定义属性穿透进主内容区子树：
+   - --sidebar-width：桌面侧栏开合动画期间避免对主区数千个卡片 DOM 与 Material Web Shadow 节点逐帧重算样式；
+   - --footer-dock-visible-height：仅由主区兄弟节点（迷你播放条与看板娘）消费，阻断后避免移动端文章详情页底栏随滑动显隐时触发主区全树样式重算。 */
 [data-testid="app-content"] {
   background: var(--md-sys-color-surface);
   --sidebar-width: 0px;
+  --footer-dock-visible-height: 0px;
 }
 html[data-sidebar-transitioning="true"] [data-testid="desktop-sidebar-region"] {
   contain: layout style paint;
@@ -390,20 +398,157 @@ html[data-sidebar-transitioning="true"] [data-sidebar-culled="true"] {
 .dark [data-testid="home-content-surface"] {
   background: var(--md-sys-color-surface) !important;
 }
-/* 吸顶栏靠负偏移（-top-4/-top-5、-mx-4/-mx-5）抵消 main 内边距以贴合顶栏下沿；
-   分数缩放或亚像素合成时，滚动容器裁剪边与吸顶层之间可能漏出 1px 缝隙，
-   用同色 box-shadow 向上与左右封边，不改变布局尺寸或 scrollWidth。 */
+/* 吸顶筛选栏（首页频道栏、五分区筛选栏与商城筛选栏统一 M3 On-Scroll 规范）：
+   - 未吸顶时保持实色 surface 无痕融入画布；用同色向上/左右微封边消除分数缩放亚像素裁剪裂隙；
+   - 吸顶后（data-stuck="true"）取消生硬且会在右侧 10px 透明滚动条轨道处截断的 1px 底边横线，
+     切换为两端向宿主底色羽化收边的微提亮半透明毛玻璃表面，并通过 ::after 投射纯向下单向漫射底影。 */
 [data-testid="content-feed-header"],
-[data-testid="home-channel-panel"] {
+[data-testid="home-channel-panel"],
+[data-testid="market-filter-bar"] {
+  --ef-sticky-host-surface: var(--md-sys-color-surface);
+  --ef-sticky-shadow-near: rgb(15 23 42 / 0.075);
+  --ef-sticky-shadow-mid: rgb(15 23 42 / 0.025);
+  transform: translateZ(0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
   box-shadow:
-    0 -4px 0 2px var(--md-sys-color-surface),
-    -2px 0 0 0 var(--md-sys-color-surface),
-    2px 0 0 0 var(--md-sys-color-surface);
+    0 -4px 0 2px var(--ef-sticky-host-surface),
+    -2px 0 0 0 var(--ef-sticky-host-surface),
+    2px 0 0 0 var(--ef-sticky-host-surface);
+  transition:
+    background-color 180ms cubic-bezier(0.2, 0, 0, 1),
+    backdrop-filter 180ms cubic-bezier(0.2, 0, 0, 1);
 }
 
-/* 用户主题的整站背景（变量由 features/theme/model/theme-style.ts 生成，<html data-site-background> 标记开关）。
-   背景画在外壳的 ::before 上（可以单独虚化），页面、顶栏和桌面侧栏让背景透出。
-   管理后台与商户工作台强制保持实色标准表面，不被用户壁纸干扰阅读。 */
+.dark [data-testid="content-feed-header"],
+.dark [data-testid="home-channel-panel"],
+.dark [data-testid="market-filter-bar"] {
+  --ef-sticky-shadow-near: rgb(0 0 0 / 0.46);
+  --ef-sticky-shadow-mid: rgb(0 0 0 / 0.16);
+}
+
+[data-testid="market-filter-bar"][data-viewport-pinned="true"] {
+  padding-inline: 1rem;
+}
+
+@media (min-width: 640px) {
+  [data-testid="market-filter-bar"][data-viewport-pinned="true"] {
+    padding-inline: 1.25rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  [data-testid="market-filter-bar"][data-viewport-pinned="true"] {
+    padding-inline: 2rem;
+  }
+}
+
+/* 两端实色封边伪元素（z-index: -1 位于宿主 backdrop-filter 之上、按钮内容之下）：
+   常态流式布局保持 inset: 0 避免撑大父容器 scrollWidth；进入视口固定态（position: fixed）后向外微扩 1.5px，
+   压住分数 DPR 下 backdrop-filter 高斯模糊在右边缘（透明滚动条轨道交界处）溢出的 1px 亮竖线。 */
+[data-testid="content-feed-header"]::before,
+[data-testid="home-channel-panel"]::before,
+[data-testid="market-filter-bar"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(
+    90deg,
+    var(--ef-sticky-host-surface) 0px,
+    var(--ef-sticky-host-surface) 6px,
+    transparent 2.25rem,
+    transparent calc(100% - 2.25rem),
+    var(--ef-sticky-host-surface) calc(100% - 6px),
+    var(--ef-sticky-host-surface) 100%
+  );
+  transition: opacity 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+[data-testid="content-feed-header"][data-viewport-pinned="true"]::before,
+[data-testid="home-channel-panel"][data-viewport-pinned="true"]::before,
+[data-testid="market-filter-bar"][data-viewport-pinned="true"]::before {
+  inset: -1px -1.5px;
+}
+
+[data-testid="content-feed-header"]::after,
+[data-testid="home-channel-panel"]::after,
+[data-testid="market-filter-bar"]::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: 18px;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(
+    180deg,
+    var(--ef-sticky-shadow-near) 0%,
+    var(--ef-sticky-shadow-mid) 44%,
+    transparent 100%
+  );
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 2rem, #000 calc(100% - 2rem), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 2rem, #000 calc(100% - 2rem), transparent 100%);
+  transition: opacity 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+[data-testid="content-feed-header"][data-stuck="true"],
+[data-testid="home-channel-panel"][data-stuck="true"],
+[data-testid="market-filter-bar"][data-stuck="true"] {
+  background-color: var(--ef-sticky-host-surface);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
+}
+
+@supports (background: color-mix(in srgb, #000 50%, transparent)) {
+  [data-testid="content-feed-header"][data-stuck="true"],
+  [data-testid="home-channel-panel"][data-stuck="true"],
+  [data-testid="market-filter-bar"][data-stuck="true"] {
+    background-color: color-mix(in srgb, var(--ef-sticky-host-surface) 78%, transparent);
+    background-image: linear-gradient(
+      90deg,
+      var(--ef-sticky-host-surface) 0%,
+      var(--ef-sticky-host-surface) 4px,
+      color-mix(in srgb, var(--md-sys-color-surface-container) 40%, transparent) 2.25rem,
+      color-mix(in srgb, var(--md-sys-color-surface-container) 40%, transparent) calc(100% - 2.25rem),
+      var(--ef-sticky-host-surface) calc(100% - 4px),
+      var(--ef-sticky-host-surface) 100%
+    );
+  }
+}
+
+[data-testid="content-feed-header"][data-stuck="true"]::before,
+[data-testid="home-channel-panel"][data-stuck="true"]::before,
+[data-testid="market-filter-bar"][data-stuck="true"]::before,
+[data-testid="content-feed-header"][data-stuck="true"]::after,
+[data-testid="home-channel-panel"][data-stuck="true"]::after,
+[data-testid="market-filter-bar"][data-stuck="true"]::after {
+  opacity: 1;
+}
+
+@media (min-width: 1024px) {
+  :root:not([data-site-background]) [data-viewport-pinned="true"][data-viewport-pinned-bleed="true"] {
+    border-top-left-radius: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-testid="content-feed-header"],
+  [data-testid="home-channel-panel"],
+  [data-testid="market-filter-bar"],
+  [data-testid="content-feed-header"]::after,
+  [data-testid="home-channel-panel"]::after,
+  [data-testid="market-filter-bar"]::after {
+    transition: none;
+  }
+}
+
+/* 用户主题整站背景（变量由 features/theme/model/themeStyle.ts 生成，<html data-site-background> 标记开关）。
+   背景绘制于外壳 ::before 伪元素以支持独立高斯模糊，页面、顶栏与桌面侧栏透出背景；
+   管理后台与商户工作台强制保持实色标准表面，免受壁纸背景干扰。 */
 :root[data-site-background] [data-testid="app-shell"]:not([data-layout-scope="admin"]):not([data-layout-scope="merchant"]) { isolation: isolate; }
 :root[data-site-background] [data-testid="app-shell"]:not([data-layout-scope="admin"]):not([data-layout-scope="merchant"])::before {
   content: "";
@@ -417,6 +562,7 @@ html[data-sidebar-transitioning="true"] [data-sidebar-culled="true"] {
 :root[data-site-background] [data-testid="app-shell"]:not([data-layout-scope="admin"]):not([data-layout-scope="merchant"]) [data-testid="app-frame"] { background: transparent; }
 :root[data-site-background] [data-testid="app-shell"]:not([data-layout-scope="admin"]):not([data-layout-scope="merchant"]) [data-testid="app-content"] {
   background: var(--ef-site-veil);
+  --ef-sticky-host-surface: var(--ef-site-veil);
   border-top-left-radius: 0;
   border-bottom-left-radius: 0;
 }
@@ -503,17 +649,6 @@ html[data-sidebar-transitioning="true"] [data-sidebar-culled="true"] {
 [data-testid="upload-button"] {
   background: var(--md-sys-color-primary) !important;
   color: var(--md-sys-color-on-primary) !important;
-}
-/* The upload action is icon-only while the label is hidden on phone widths.
-   Material's text-button defaults leave a 24px trailing inset for a leading
-   icon, which shifts the icon left when there is no visible label. */
-@media (max-width: 767px) {
-  [data-testid="upload-button"] {
-    --md-filled-button-leading-space: 16px;
-    --md-filled-button-trailing-space: 16px;
-    --md-filled-button-with-leading-icon-leading-space: 16px;
-    --md-filled-button-with-leading-icon-trailing-space: 16px;
-  }
 }
 [data-testid="notification-badge"] {
   background: var(--md-sys-color-error) !important;
@@ -666,7 +801,7 @@ html[data-sidebar-transitioning="true"] [data-sidebar-culled="true"] {
   }
 
   /* Before Material Web custom elements finish registering on the client,
-     provide baseline layout constraints to prevent SSR hydration FOUC/wrapping. */
+     provide token-aware baseline layout constraints to prevent SSR Frame-0 FOUC/wrapping. */
   md-filled-button:not(:defined),
   md-filled-tonal-button:not(:defined),
   md-elevated-button:not(:defined),
@@ -675,13 +810,8 @@ html[data-sidebar-transitioning="true"] [data-sidebar-culled="true"] {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    height: 40px;
     min-width: 40px;
-    padding: 0 16px;
-    border-radius: var(--md-sys-shape-full, 9999px);
     box-sizing: border-box;
-    font-size: 0.875rem;
-    font-weight: 600;
     line-height: 1;
     white-space: nowrap;
     vertical-align: middle;
@@ -689,17 +819,67 @@ html[data-sidebar-transitioning="true"] [data-sidebar-culled="true"] {
   }
 
   md-filled-button:not(:defined) {
-    background-color: var(--md-sys-color-primary);
-    color: var(--md-sys-color-on-primary);
+    height: var(--md-filled-button-container-height, 40px);
+    padding-inline: var(--md-filled-button-leading-space, 24px) var(--md-filled-button-trailing-space, 24px);
+    border-radius: var(--md-filled-button-container-shape, var(--md-sys-shape-full, 9999px));
+    font-size: var(--md-filled-button-label-text-size, 0.875rem);
+    font-weight: var(--md-filled-button-label-text-weight, 600);
+    background-color: var(--md-filled-button-container-color, var(--md-sys-color-primary));
+    color: var(--md-filled-button-label-text-color, var(--md-sys-color-on-primary));
   }
 
-  md-icon-button:not(:defined) {
+  md-filled-tonal-button:not(:defined) {
+    height: var(--md-filled-tonal-button-container-height, 40px);
+    padding-inline: var(--md-filled-tonal-button-leading-space, 24px) var(--md-filled-tonal-button-trailing-space, 24px);
+    border-radius: var(--md-filled-tonal-button-container-shape, var(--md-sys-shape-full, 9999px));
+    font-size: var(--md-filled-tonal-button-label-text-size, 0.875rem);
+    font-weight: var(--md-filled-tonal-button-label-text-weight, 600);
+    background-color: var(--md-filled-tonal-button-container-color, var(--md-sys-color-secondary-container));
+    color: var(--md-filled-tonal-button-label-text-color, var(--md-sys-color-on-secondary-container));
+  }
+
+  md-elevated-button:not(:defined) {
+    height: var(--md-elevated-button-container-height, 40px);
+    padding-inline: var(--md-elevated-button-leading-space, 24px) var(--md-elevated-button-trailing-space, 24px);
+    border-radius: var(--md-elevated-button-container-shape, var(--md-sys-shape-full, 9999px));
+    font-size: var(--md-elevated-button-label-text-size, 0.875rem);
+    font-weight: var(--md-elevated-button-label-text-weight, 600);
+    background-color: var(--md-elevated-button-container-color, var(--md-sys-color-surface-container-low));
+    color: var(--md-elevated-button-label-text-color, var(--md-sys-color-primary));
+  }
+
+  md-outlined-button:not(:defined) {
+    height: var(--md-outlined-button-container-height, 40px);
+    padding-inline: var(--md-outlined-button-leading-space, 24px) var(--md-outlined-button-trailing-space, 24px);
+    border-radius: var(--md-outlined-button-container-shape, var(--md-sys-shape-full, 9999px));
+    border: var(--md-outlined-button-outline-width, 1px) solid var(--md-outlined-button-outline-color, var(--md-sys-color-outline-variant));
+    font-size: var(--md-outlined-button-label-text-size, 0.875rem);
+    font-weight: var(--md-outlined-button-label-text-weight, 600);
+    color: var(--md-outlined-button-label-text-color, var(--md-sys-color-primary));
+  }
+
+  md-text-button:not(:defined) {
+    height: var(--md-text-button-container-height, 40px);
+    padding-inline: var(--md-text-button-leading-space, 12px) var(--md-text-button-trailing-space, 12px);
+    border-radius: var(--md-text-button-container-shape, var(--md-sys-shape-full, 9999px));
+    font-size: var(--md-text-button-label-text-size, 0.875rem);
+    font-weight: var(--md-text-button-label-text-weight, 500);
+    color: var(--md-text-button-label-text-color, var(--md-sys-color-primary));
+  }
+
+  md-icon-button:not(:defined),
+  md-filled-icon-button:not(:defined) {
     display: inline-grid;
     place-items: center;
-    width: 40px;
-    height: 40px;
+    width: var(--md-icon-button-state-layer-width, var(--md-filled-icon-button-container-width, 40px));
+    height: var(--md-icon-button-state-layer-height, var(--md-filled-icon-button-container-height, 40px));
     border-radius: var(--md-sys-shape-full, 9999px);
     box-sizing: border-box;
+    color: var(--md-sys-color-on-surface-variant);
+  }
+
+  md-filled-icon-button:not(:defined) {
+    background-color: var(--md-sys-color-surface-container-high);
   }
 
   md-outlined-text-field:not([type="textarea"]):not(:defined),
@@ -710,6 +890,126 @@ html[data-sidebar-transitioning="true"] [data-sidebar-culled="true"] {
     min-height: 48px;
     box-sizing: border-box;
     align-self: start;
+  }
+
+  md-filled-text-field.md-search-field:not(:defined) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    padding-inline: 16px;
+    border-radius: var(--md-sys-shape-full, 9999px);
+    box-sizing: border-box;
+    background-color: var(--md-sys-color-surface-container-highest);
+  }
+
+  md-select-option:not(:defined),
+  md-menu:not([open]):not(:defined) {
+    display: none;
+  }
+
+  md-tabs:not(:defined) {
+    display: flex;
+    align-items: center;
+    min-height: var(--md-secondary-tab-container-height, 48px);
+    overflow: hidden;
+  }
+
+  md-secondary-tab:not(:defined),
+  md-primary-tab:not(:defined) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: var(--md-secondary-tab-container-height, 48px);
+    padding-inline: 16px;
+    box-sizing: border-box;
+    font-size: 0.875rem;
+    font-weight: 500;
+    white-space: nowrap;
+    color: var(--md-sys-color-on-surface-variant);
+  }
+
+  md-secondary-tab[active]:not(:defined),
+  md-primary-tab[active]:not(:defined) {
+    font-weight: 600;
+    color: var(--md-sys-color-on-surface);
+  }
+
+  md-chip-set:not(:defined) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  md-filter-chip:not(:defined),
+  md-assist-chip:not(:defined),
+  md-input-chip:not(:defined) {
+    display: inline-flex;
+    align-items: center;
+    height: 32px;
+    padding-inline: 12px;
+    border: 1px solid var(--md-sys-color-outline-variant);
+    border-radius: 8px;
+    box-sizing: border-box;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    white-space: nowrap;
+    color: var(--md-sys-color-on-surface-variant);
+  }
+
+  md-filter-chip[selected]:not(:defined) {
+    border-color: transparent;
+    background-color: var(--md-sys-color-secondary-container);
+    color: var(--md-sys-color-on-secondary-container);
+  }
+
+  md-checkbox:not(:defined),
+  md-radio:not(:defined) {
+    display: inline-block;
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    vertical-align: middle;
+  }
+
+  md-switch:not(:defined) {
+    display: inline-block;
+    width: 52px;
+    height: 32px;
+    flex-shrink: 0;
+    border-radius: 9999px;
+    background-color: var(--md-sys-color-surface-container-highest);
+    vertical-align: middle;
+  }
+
+  md-list:not(:defined) {
+    display: block;
+  }
+
+  md-list-item:not(:defined) {
+    display: flex;
+    align-items: center;
+    min-height: 48px;
+    padding: 8px 16px;
+    box-sizing: border-box;
+  }
+
+  md-divider:not(:defined) {
+    display: block;
+    height: 1px;
+    background-color: var(--md-sys-color-outline-variant);
+  }
+
+  md-circular-progress:not(:defined) {
+    display: inline-block;
+    width: 48px;
+    height: 48px;
+  }
+
+  md-linear-progress:not(:defined) {
+    display: block;
+    width: 100%;
+    height: 4px;
   }
 }
 
@@ -764,6 +1064,32 @@ md-filled-button {
 md-icon-button {
   --md-icon-button-icon-color: var(--md-sys-color-on-surface-variant);
   --md-icon-button-state-layer-shape: var(--md-sys-shape-full);
+}
+
+/* 统一全站 Material Web 浮动菜单（`md-menu` 与 `md-outlined-select` 下拉弹层）圆角、投影与胶囊菜单项规格 */
+md-menu,
+md-outlined-select,
+md-filled-select {
+  --md-menu-container-shape: var(--md-sys-shape-large);
+  --md-menu-container-color: var(--ef-menu-surface);
+  --md-menu-container-shadow-color: transparent;
+  --md-menu-container-elevation: 0;
+  --md-menu-top-space: 6px;
+  --md-menu-bottom-space: 6px;
+  --md-menu-item-one-line-container-height: 38px;
+  --md-menu-item-top-space: 7px;
+  --md-menu-item-bottom-space: 7px;
+  --md-menu-item-leading-space: 12px;
+  --md-menu-item-trailing-space: 14px;
+  --md-menu-item-label-text-size: 0.84375rem;
+  --md-menu-item-label-text-line-height: 1.25rem;
+  --md-menu-item-label-text-weight: 500;
+}
+
+md-menu-item,
+md-select-option {
+  border-radius: 10px;
+  gap: 10px;
 }
 }
 
@@ -872,6 +1198,16 @@ md-icon-button {
 
 #__nuxt {
   min-height: 100vh;
+  min-height: 100dvh;
+}
+
+/* 布局外壳持有独立视口高度（100dvh）与内部主滚动区（.app-content）：
+   锁定外层文档滚动，消除移动端浏览器地址栏展开时 100vh > 100dvh 差值引起的双层滚动串动与顶栏抖动。 */
+html:has([data-testid="app-shell"]),
+body:has([data-testid="app-shell"]) {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
 }
 
 .layout-leave-active {
@@ -991,26 +1327,6 @@ html[data-cross-layout-transition="true"] [data-testid="desktop-sidebar-region"]
   to { opacity: 0; transform: translateY(4px); }
 }
 
-.page-enter-active,
-.page-leave-active {
-  transition: opacity 340ms cubic-bezier(0.4, 0, 0.2, 1), transform 340ms cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.page-enter-from {
-  opacity: 0;
-  transform: translateY(5px);
-}
-
-.page-enter-to {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-.page-leave-to {
-  opacity: 0;
-  transform: translateY(-5px);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .layout-enter-active,
   .layout-leave-active {
@@ -1021,10 +1337,6 @@ html[data-cross-layout-transition="true"] [data-testid="desktop-sidebar-region"]
   .layout-leave-to {
     opacity: 1;
     transform: none;
-  }
-  .page-enter-active,
-  .page-leave-active {
-    transition: none;
   }
 }
 
@@ -1064,12 +1376,8 @@ html[data-cross-layout-transition="true"] [data-testid="desktop-sidebar-region"]
 }
 
 /*
- * 搜索框统一外观（后台顶栏搜索 + 列表工具条搜索共用）。
- *
- * MD3 文本框默认是 56px 高、带浮动标签、底部一条 active indicator 的**表单控件**外观，
- * 放在"搜一下"的位置又高又重，和公开站那个 40px 圆角容器的搜索框完全不是一路。
- * 这里只改 token（不动结构、不加选择器权重），把 md-filled-text-field 变成
- * 与公开站一致的药丸搜索条：容器色 + 无下划线 + 左图标。
+ * 搜索框统一令牌覆盖（后台顶栏搜索与列表工具栏搜索共用）：
+ * 通过覆盖 md-filled-text-field 的容器色、全圆角与零底部指示线令牌，使搜索输入与全站胶囊搜索栏视觉一致。
  */
 .md-search-field {
   --md-filled-text-field-container-color: var(--md-sys-color-surface-container-highest);
@@ -1089,11 +1397,4 @@ html[data-cross-layout-transition="true"] [data-testid="desktop-sidebar-region"]
   --md-filled-text-field-leading-icon-color: var(--md-sys-color-on-surface-variant);
   --md-filled-text-field-focus-leading-icon-color: var(--md-sys-color-on-surface-variant);
   --md-filled-text-field-input-text-placeholder-color: var(--md-sys-color-on-surface-variant);
-}
-
-.md-search-field--open {
-  --md-filled-text-field-container-shape-start-start: 20px;
-  --md-filled-text-field-container-shape-start-end: 20px;
-  --md-filled-text-field-container-shape-end-start: 0px;
-  --md-filled-text-field-container-shape-end-end: 0px;
 }

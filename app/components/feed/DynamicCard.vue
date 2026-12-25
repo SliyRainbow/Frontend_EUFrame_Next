@@ -11,12 +11,12 @@
  */
 import { computed } from 'vue'
 import { useI18n } from '#imports'
-import type { UMdMenuItem } from '../UMdMenu.vue'
+import type { UMdMenuItem } from '../ui/UMdMenu.vue'
 import DynamicTopicBody from './DynamicTopicBody.vue'
 import DynamicWorkAttachment from './DynamicWorkAttachment.vue'
 import { formatCount } from '../../features/content/presentation/feedMappers'
 import { resolveArticleDetailRoute } from '../../features/content/presentation/articleDetailRoute'
-import { followingEntryHref, type FollowingEntry } from '../../features/feed/model/followingTimeline'
+import { followingEntryHref, type FollowingEntry } from '../../features/discovery/model/followingTimeline'
 import { formatRelativeTime } from '../../utils/relativeTime'
 
 const props = defineProps<{

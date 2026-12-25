@@ -31,7 +31,7 @@ async function background(page: Page) {
   await mockAuthenticatedBackground(page)
   await page.route('**/api/v1/me/profile', route => route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
   await page.route('**/api/v1/system/settings', route => fulfill(route, {}))
-  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
+  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { terms: [] }))
   await page.route('**/api/v1/commerce/storefront/categories', route => fulfill(route, categories))
   await page.route('**/api/v1/commerce/storefront/discovery', route => fulfill(route, {
     arrivals: [products[4], products[5], products[6]],

@@ -22,7 +22,7 @@ import {
   type Ownership
 } from '../../features/decoration/model/decoration'
 import { kindLabel } from '../../features/decoration/presentation/decoration'
-import { durationLabel, priceSummary } from '../../features/system-shop/presentation/walletPrice'
+import { durationLabel, priceSummary } from '../../features/wallet-pay/presentation/walletPrice'
 
 definePageMeta({ middleware: 'auth' })
 

@@ -1,0 +1,67 @@
+.moderator-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 368px;
+  gap: 20px;
+  align-items: start;
+}
+
+.moderator-editor__main {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+}
+
+.moderator-editor__aside {
+  position: sticky;
+  /* 与桌面修订工具栏（54px）保持工作台统一的 12px 间距。 */
+  top: calc(54px + 12px);
+  display: grid;
+  min-width: 0;
+  gap: 14px;
+}
+
+.editor-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 16px;
+  padding: 20px 22px;
+  border-radius: var(--md-sys-shape-extra-large, 24px);
+  background: var(--md-sys-color-surface-container-low);
+}
+
+.editor-card__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.editor-card__badge {
+  display: inline-flex;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  color: var(--md-sys-color-on-secondary-container);
+  background: var(--md-sys-color-secondary-container);
+}
+
+@media (max-width: 1120px) {
+  .moderator-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .moderator-editor__aside {
+    position: static;
+  }
+}
+
+@media (max-width: 780px) {
+  .editor-card {
+    padding: 16px;
+  }
+}

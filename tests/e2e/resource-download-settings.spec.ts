@@ -17,7 +17,7 @@ async function setupAuthorSession(page: Page) {
     await context.addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     await fulfill(route, profile)
   })
-  await page.route('**/api/v1/content/taxonomy?**', route => fulfill(route, { dimensions: [] }))
+  await page.route('**/api/v1/content/taxonomy?**', route => fulfill(route, { terms: [] }))
   return fulfill
 }
 

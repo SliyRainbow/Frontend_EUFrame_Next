@@ -10,7 +10,7 @@ import { nextTick, type Ref } from 'vue'
 import { resetNuxtImportMocks } from '#imports'
 import { useAuthSession } from '../../app/composables/auth/useAuthSession'
 import { useFollowingTimeline } from '../../app/composables/feed/useFollowingTimeline'
-import type { FollowingAuthor, FollowingEntry, FollowingTimelinePage, SuggestedCreator } from '../../app/features/feed/model/followingTimeline'
+import type { FollowingAuthor, FollowingEntry, FollowingTimelinePage, SuggestedCreator } from '../../app/features/discovery/model/followingTimeline'
 
 // 工厂里再 import vue：vi.mock 会被提升到 import 之前，模块作用域的 ref 那时还取不到
 vi.mock('../../app/composables/auth/useAuthSession', async () => {

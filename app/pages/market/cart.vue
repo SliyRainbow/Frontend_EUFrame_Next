@@ -8,7 +8,7 @@ import LoadErrorState from '../../components/ui/LoadErrorState.vue'
  */
 import { onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n } from '#imports'
-import PageHeader from '../../components/content/common/PageHeader.vue'
+import PageHeader from '../../components/ui/PageHeader.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import CheckoutDialog from '../../components/commerce/checkout/CheckoutDialog.vue'
 import MerchantAvatar from '../../components/commerce/MerchantAvatar.vue'

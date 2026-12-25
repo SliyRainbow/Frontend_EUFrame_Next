@@ -9,8 +9,8 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env .output/server/index.mjs",
     "build": "node scripts/run-nuxt-task.mjs build",
-    "dev": "node scripts/run-nuxt-task.mjs dev --host 0.0.0.0",
-    "dev:mem": "node scripts/run-nuxt-task.mjs dev --host 0.0.0.0 --memlog",
+    "dev": "node scripts/run-nuxt-task.mjs dev --host 127.0.0.1",
+    "dev:mem": "node scripts/run-nuxt-task.mjs dev --host 127.0.0.1 --memlog",
     "generate": "node scripts/run-nuxt-task.mjs generate",
     "preview": "nuxt preview",
     "postinstall": "node scripts/patch-import-plugin.mjs && node scripts/patch-sockjs-lifecycle.mjs && nuxt prepare",
@@ -48,6 +48,7 @@
     "nuxt-security": "2.6.0",
     "pinia": "^3.0.4",
     "sockjs-client": "^1.6.1",
+    "uqr": "0.1.3",
     "vue": "3.5.44",
     "vue-advanced-cropper": "^2.8.9",
     "vue-echarts": "8.3.2",
@@ -67,7 +68,7 @@
     "happy-dom": "21.0.4",
     "tailwindcss": "^4.3.3",
     "typescript": "^6.0.3",
-    "vite": "7.3.7",
+    "vite": "7.3.8",
     "vitest": "4.1.12",
     "vue-tsc": "^3.3.7"
   },
@@ -80,6 +81,10 @@
     },
     "glob": "14.0.6",
     "minimatch": "11.0.12",
+    "semver": "7.8.6",
+    "nuxt": {
+      "vite": "8.3.7"
+    },
     "tar": "8.1.7",
     "websocket-driver": "0.8.3"
   }

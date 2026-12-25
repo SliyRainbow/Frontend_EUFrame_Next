@@ -56,6 +56,9 @@ const conflict = editor.conflict
 const validationIssues = editor.validationIssues
 const galleryEditor = ref<InstanceType<typeof GalleryImageEditor> | null>(null)
 const confirmingDiscard = ref(false)
+const commonImagesPending = ref(false)
+const chapterImagesPending = ref(false)
+const inlineUploadsPending = computed(() => commonImagesPending.value || chapterImagesPending.value)
 const errorMessage = computed(() => {
   if (validationIssues.value.length) return t('creator.validation.formInvalid')
   return error.value ? resolveErrorMessage(error.value, t, 'creator.validation.formInvalid') : ''
@@ -133,7 +136,7 @@ function setBatchAssetDownloadPolicies(assetIds: string[], policy: DownloadPolic
 
 function setEbookDownloadPolicy(ebookPolicy: DownloadPolicy) {
   draft.value.downloads = {
-    resources: draftDownloadResources(draft.value).map(({ attached: _, ...item }) => item),
+    resources: draftDownloadResources(draft.value),
     ebookPolicy
   }
 }
@@ -181,6 +184,7 @@ function setEbookDownloadPolicy(ebookPolicy: DownloadPolicy) {
           :type="draft.type"
           :issues="validationIssues"
           @body-image-files="galleryEditor?.addFiles($event, 'description')"
+          @images-pending="commonImagesPending = $event"
         />
 
         <div class="h-px bg-[var(--md-sys-color-surface-container-highest)]" />
@@ -233,6 +237,7 @@ function setEbookDownloadPolicy(ebookPolicy: DownloadPolicy) {
           :published="published"
           :ebook-policy="draft.downloads?.ebookPolicy ?? 'ALLOW'"
           @update:ebook-policy="setEbookDownloadPolicy"
+          @images-pending="chapterImagesPending = $event"
         />
 
         <div class="h-px bg-[var(--md-sys-color-surface-container-highest)]" />
@@ -253,7 +258,7 @@ function setEbookDownloadPolicy(ebookPolicy: DownloadPolicy) {
       :dirty="dirty"
       :saving="saving"
       :submitting="submitting"
-      :disabled="reloading || discarding || needsReload"
+      :disabled="reloading || discarding || needsReload || inlineUploadsPending"
       :needs-reload="needsReload"
       :conflict="Boolean(conflict)"
       @save="save"

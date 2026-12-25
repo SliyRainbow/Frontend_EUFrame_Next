@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n, useRoute, navigateTo } from '#imports'
-import UMdMenu, { type UMdMenuItem } from '../../components/UMdMenu.vue'
+import UMdMenu, { type UMdMenuItem } from '../../components/ui/UMdMenu.vue'
 import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import InfiniteScrollSentinel from '../../components/content/common/InfiniteScrollSentinel.vue'
@@ -22,6 +22,7 @@ import { useAuthDialog } from '../../composables/auth/useAuthDialog'
 import { useSeo } from '../../composables/ui/useSeo'
 import { usePageLoadState } from '../../composables/ui/usePageLoadState'
 import { useReducedMotion } from '../../composables/ui/useReducedMotion'
+import { useStickySidebar } from '../../composables/ui/useStickySidebar'
 import type { ForumTopicDetail, ForumTopicFilter, ForumTopicSort } from '../../features/forum/api/forum'
 
 const FILTERS: ForumTopicFilter[] = ['all', 'featured', 'question', 'solved', 'poll', 'following']
@@ -37,7 +38,7 @@ const SORTS: Array<{ key: ForumTopicSort; label: string; icon: string }> = [
   { key: 'latest-reply', label: 'forum.sort.latestReply', icon: 'i-lucide-messages-square' },
   { key: 'newest', label: 'forum.sort.newest', icon: 'i-lucide-clock' },
   { key: 'hot', label: 'forum.sort.hot', icon: 'i-lucide-flame' },
-  { key: 'score', label: 'forum.sort.score', icon: 'i-lucide-award' }
+  { key: 'score', label: 'forum.sort.score', icon: 'i-mdi-triangle-outline' }
 ]
 const { t } = useI18n()
 const route = useRoute()
@@ -178,6 +179,8 @@ interface PillIndicatorRect {
 }
 
 const reducedMotion = useReducedMotion()
+const forumSidebarRef = ref<HTMLElement | null>(null)
+const { stickySidebarStyle: forumSidebarStyle } = useStickySidebar(forumSidebarRef)
 const filtersRef = ref<HTMLElement | null>(null)
 const filterIndicator = ref<PillIndicatorRect | null>(null)
 const filterIndicatorAnimated = ref(false)
@@ -446,7 +449,13 @@ watch(feedMotionKey, () => { feedTransitioned.value = true })
         </template>
       </section>
 
-      <aside v-if="!showPageError" data-testid="forum-home-sidebar" class="forum-sidebar space-y-4">
+      <aside
+        v-if="!showPageError"
+        ref="forumSidebarRef"
+        data-testid="forum-home-sidebar"
+        class="forum-sidebar space-y-4"
+        :style="forumSidebarStyle"
+      >
         <ForumSubjectDiscovery :items="subjects.items.value" :loaded="subjects.loaded.value" :pending="subjects.pending.value" :error="subjects.error.value" :active-id="activeSubject" @retry="subjects.refresh()" />
         <ForumBoardNavigation
           v-if="directory.boards.value.length || (!directory.loaded.value && !directory.errorKey.value)"
@@ -524,7 +533,11 @@ watch(feedMotionKey, () => { feedTransitioned.value = true })
 @container forum (min-width: 64rem) {
   .forum-subjects-mobile { display: none; }
   .forum-layout:not(.forum-layout--error) { grid-template-columns: minmax(0, 1fr) 20rem; }
-  .forum-sidebar { display: block; }
+  .forum-sidebar {
+    display: block;
+    position: sticky;
+    top: var(--ef-sticky-sidebar-top, 0px);
+  }
 }
 @container forum-feed (min-width: 44rem) {
   .forum-toolbar { grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "board filters sort tools"; }

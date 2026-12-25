@@ -40,7 +40,7 @@ async function openComposer(page: Page) {
   })
   await page.route('**/api/v1/messages/**', route => fulfill(route, { total: 0, content: [] }))
   await page.route('**/api/v1/system/settings', route => fulfill(route, {}))
-  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
+  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { terms: [] }))
   await page.route('**/api/v1/forum/boards', route => fulfill(route, boards))
   await page.route('**/api/v1/forum/subjects**', route => fulfill(route, []))
   await page.route('**/api/v1/forum/moderation/scope', route => fulfill(route, { siteWide: false, boardSlugs: [] }))

@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
-import UMdMenu from '../../app/components/UMdMenu.vue'
+import UMdMenu from '../../app/components/ui/UMdMenu.vue'
 
 const items = [
   { key: 'video', label: 'Video', icon: 'i-lucide-video' },

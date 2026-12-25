@@ -131,9 +131,49 @@ function segmentsOf(item: AccountMenuItem): readonly string[] {
 }
 
 /** 路由路径 → 高亮的菜单项；未匹配则回落到默认项。 */
-export function resolveAccountMenuItem(path: string): AccountMenuItem {
+export function resolveAccountMenuItem(
+  path: string,
+  items: readonly AccountMenuItem[] = ACCOUNT_MENU_ITEMS
+): AccountMenuItem {
   const segment = accountRouteSegment(path)
-  return ACCOUNT_MENU_ITEMS.find(item => segmentsOf(item).includes(segment)) ?? DEFAULT_ACCOUNT_ITEM
+  return items.find(item => segmentsOf(item).includes(segment)) ?? items[0] ?? DEFAULT_ACCOUNT_ITEM
+}
+
+/** 按站点功能模块开关动态裁剪个人中心导航项与合并子页，确保关闭子系统时不残留失效入口。 */
+export function resolveVisibleAccountMenuItems(
+  modules?: Partial<Record<string, boolean>>
+): AccountMenuItem[] {
+  const enabled = (key: string) => modules?.[key] !== false
+  const marketOn = enabled('market')
+  const passOn = enabled('contentPass')
+  const decorationsOn = enabled('decorations')
+  const themeOn = enabled('userTheme')
+
+  const result: AccountMenuItem[] = []
+  for (const item of ACCOUNT_MENU_ITEMS) {
+    if (item.key === 'content-pass' && !passOn) continue
+    if (item.key === 'merchant' && !marketOn) continue
+    if (item.key === 'orders' && !marketOn && !passOn) continue
+
+    if (!item.pages) {
+      result.push(item)
+      continue
+    }
+
+    const pages = item.pages.filter((page) => {
+      if ((page.key === 'decorations' || page.key === 'decoration-shop') && !decorationsOn) return false
+      if (page.key === 'theme' && !themeOn) return false
+      if ((page.key === 'after-sales' || page.key === 'addresses') && !marketOn) return false
+      return true
+    })
+    if (pages.length === 0) continue
+    result.push({
+      ...item,
+      to: pages[0]!.to,
+      pages: pages.length > 1 ? pages : undefined
+    })
+  }
+  return result
 }
 
 /** 已经在这一项的某一页上（并成一项的，包括它的其它标签页）：点左栏不该把人从「账号安全」踢回「个人资料」。 */

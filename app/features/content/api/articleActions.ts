@@ -204,3 +204,16 @@ export async function setCommentLike(
     requestOptions(input, active ? 'PUT' : 'DELETE')
   ), active ? '评论点赞失败' : '取消评论点赞失败')
 }
+
+export async function deleteArticleComment(
+  articleId: string,
+  commentId: string,
+  input: ArticleInteractionOptions = {}
+): Promise<number> {
+  const fetcher = input.fetcher ?? getDefaultFetcher()
+  const result = await unwrap(() => fetcher<{ deleted?: number }>(
+    `/api/v1/interaction/articles/${encodeURIComponent(articleId)}/comments/${encodeURIComponent(commentId)}`,
+    requestOptions(input, 'DELETE')
+  ), '删除评论失败')
+  return Math.max(0, Number(result?.deleted ?? 0) || 0)
+}

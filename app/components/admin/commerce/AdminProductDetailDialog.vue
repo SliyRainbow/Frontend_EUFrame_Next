@@ -137,7 +137,7 @@ function stockLabel(sku: ProductSku): string {
               rel="noopener noreferrer"
               :data-testid="`admin-product-detail-image-${index + 1}`"
               :aria-label="t('admin.products.detail.openImage', { index: index + 2 })"
-              class="relative aspect-square overflow-hidden rounded-[var(--md-sys-shape-small)] border border-[var(--md-sys-color-outline-variant)] transition-colors hover:border-[var(--md-sys-color-primary)]"
+              class="relative aspect-square overflow-hidden rounded-[var(--md-sys-shape-small)] bg-[var(--md-sys-color-surface-container)] ring-2 ring-transparent transition-shadow hover:ring-[var(--md-sys-color-primary)]"
             >
               <img decoding="async" :src="image" alt="" class="absolute inset-0 size-full object-cover" loading="lazy" @error="markFailed(image)">
             </a>
@@ -159,9 +159,9 @@ function stockLabel(sku: ProductSku): string {
               {{ t('admin.products.detail.skus', { count: product.skus.length }) }}
             </h3>
             <p v-if="product.skus.length === 0" class="text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.products.noSku') }}</p>
-            <div v-else class="overflow-x-auto rounded-[var(--md-sys-shape-medium)] border border-[var(--md-sys-color-outline-variant)]">
+            <div v-else class="overflow-x-auto rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-surface-container-low)]">
               <table data-testid="admin-product-detail-skus" class="w-full text-xs">
-                <thead class="bg-[var(--md-sys-color-surface-container-low)] text-left text-[var(--md-sys-color-on-surface-variant)]">
+                <thead class="bg-[var(--md-sys-color-surface-container)] text-left text-[var(--md-sys-color-on-surface-variant)]">
                   <tr>
                     <th class="w-12 px-3 py-2 font-medium">{{ t('admin.products.detail.skuImage') }}</th>
                     <th class="px-3 py-2 font-medium">{{ t('admin.products.detail.skuName') }}</th>
@@ -171,7 +171,7 @@ function stockLabel(sku: ProductSku): string {
                     <th class="px-3 py-2 font-medium">{{ t('admin.products.detail.state') }}</th>
                   </tr>
                 </thead>
-                <tbody class="divide-y divide-[var(--md-sys-color-outline-variant)]">
+                <tbody class="divide-y divide-[var(--md-sys-color-surface-container-high)]">
                   <tr v-for="sku in product.skus" :key="sku.id" :data-testid="`admin-product-detail-sku-${sku.id}`" :class="sku.active ? '' : 'opacity-60'">
                     <td class="px-3 py-2">
                       <span class="relative block size-9 overflow-hidden rounded-[var(--md-sys-shape-small)] bg-[var(--md-sys-color-surface-container)]">
@@ -198,11 +198,11 @@ function stockLabel(sku: ProductSku): string {
 
           <section v-if="product.attributes.length" class="space-y-2">
             <h3 class="font-medium text-[var(--md-sys-color-on-surface)]">{{ t('pages.market.detail.attributes') }}</h3>
-            <dl data-testid="admin-product-detail-attributes" class="grid gap-x-6 sm:grid-cols-2">
+            <dl data-testid="admin-product-detail-attributes" class="grid gap-2 sm:grid-cols-2">
               <div
                 v-for="attribute in product.attributes"
                 :key="attribute.name"
-                class="flex gap-3 border-b border-[var(--md-sys-color-outline-variant)] py-1.5"
+                class="flex gap-3 rounded-lg bg-[var(--md-sys-color-surface-container-low)] px-3 py-2"
               >
                 <dt class="w-20 shrink-0 text-[var(--md-sys-color-on-surface-variant)]">{{ attribute.name }}</dt>
                 <dd class="min-w-0 flex-1 break-words text-[var(--md-sys-color-on-surface)]">{{ attribute.value }}</dd>

@@ -15,6 +15,7 @@ import { useFileUpload } from '../../../composables/ui/useFileUpload'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { ApiError } from '../../../services/http'
 import { safeImageUrl } from '../../../utils/safeUrl'
+import { vImageFailure } from '../../../utils/imageFailure'
 import CommentThreadItem from './CommentThreadItem.vue'
 import { usePublicAppearances } from '../../../composables/decoration/usePublicAppearances'
 import InfiniteScrollSentinel from '../common/InfiniteScrollSentinel.vue'
@@ -143,7 +144,11 @@ const buttonDisabled = computed(() => !creationAllowed.value || Boolean(props.su
   || (draft.value.trim().length === 0 && attachments.value.length === 0))
 const headerCount = computed(() => props.totalCount ?? props.comments.length)
 const likingSet = computed(() => new Set(props.likingIds ?? []))
-const currentUserAvatarUrl = computed(() => safeImageUrl(currentUser.value?.avatarUrl))
+const failedInputAvatar = ref('')
+const currentUserAvatarUrl = computed(() => {
+  const safe = safeImageUrl(currentUser.value?.avatarUrl)
+  return safe && failedInputAvatar.value !== safe ? safe : ''
+})
 const targetCommentId = computed(() => (props.targetCommentId ?? '').trim())
 const locatedTargetId = ref('')
 const lastTargetLoadRequestKey = ref('')
@@ -354,7 +359,7 @@ watch(
       :class="{ 'items-center': !isAuthenticated && creationAllowed }"
     >
       <div v-if="isAuthenticated && currentUserAvatarUrl" data-testid="comment-input-avatar" class="size-11 shrink-0 overflow-hidden rounded-full">
-        <img loading="lazy" decoding="async" :src="currentUserAvatarUrl" :alt="currentUser?.nickname" class="h-full w-full object-cover">
+        <img v-image-failure="src => { failedInputAvatar = src }" loading="lazy" decoding="async" :src="currentUserAvatarUrl" :alt="currentUser?.nickname" class="h-full w-full object-cover">
       </div>
       <div v-else data-testid="comment-input-avatar-fallback" class="grid size-11 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800">
         <UIcon name="i-lucide-user" class="size-5" />
@@ -583,8 +588,10 @@ watch(
 .comment-guest-bar {
   display: flex;
   min-height: 3.125rem;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
+  text-align: center;
   gap: 0.375rem;
   border-radius: 0.75rem;
   border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 48%, transparent);

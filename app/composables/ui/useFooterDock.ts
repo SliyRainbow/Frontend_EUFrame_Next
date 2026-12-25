@@ -42,6 +42,10 @@ export function provideFooterDock(
     frame = 0
     const element = content.value
     if (!mobile.value || !element) return
+    if (!hasActions.value) {
+      if (hidden.value) hidden.value = false
+      return
+    }
     const top = Math.max(0, element.scrollTop)
     const atEdge = top <= 24 || top + element.clientHeight >= element.scrollHeight - 2
     const focused = dock.value?.contains(document.activeElement) && document.activeElement?.matches(':focus-visible')

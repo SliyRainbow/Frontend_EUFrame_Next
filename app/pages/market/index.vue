@@ -24,5 +24,5 @@ useSeo({
 </template>
 
 <style scoped>
-.storefront-home { container: storefront / inline-size; }
+.storefront-home { min-width: 0; }
 </style>

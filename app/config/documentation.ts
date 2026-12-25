@@ -2,7 +2,8 @@
 export const documentationRoutes = {
   index: '/docs',
   about: '/docs/about',
-  privacy: '/docs/privacy-policy',
-  terms: '/docs/user-agreement',
-  openApi: '/docs/open-api-overview'
+  privacy: '/docs/privacy',
+  terms: '/docs/terms',
+  openApi: '/docs/openapi',
+  reference: '/docs/reference'
 } as const

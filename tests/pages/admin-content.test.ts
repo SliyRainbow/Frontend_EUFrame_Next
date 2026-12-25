@@ -26,6 +26,7 @@ vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feed
 const global = {
   stubs: {
     UIcon: { props: ['name'], template: '<span :data-icon="name" />' },
+    NuxtLink: { template: '<a><slot /></a>' },
     Teleport: true,
     ReviewModeratorEditor: { template: '<div />' }
   }
@@ -84,7 +85,7 @@ describe('admin content review page', () => {
     expect(wrapper.get('[data-testid="admin-review-queue"]').text()).toContain('第一篇')
     await wrapper.get('[data-testid="queue-open-1"]').trigger('click')
     await flushPromises()
-    expect(wrapper.get('[data-testid="review-article-title"]').text()).toBe('第一篇')
+    expect(wrapper.get('[data-testid="review-workbench-title"]').text()).toBe('第一篇')
 
     await wrapper.get('[data-testid="review-approve"]').trigger('click')
     await flushPromises()
@@ -92,7 +93,7 @@ describe('admin content review page', () => {
     expect(api.reviewContent).toHaveBeenCalledWith('1', 'approve', { note: undefined, version: 3 }, expect.any(Object))
     expect(feedback.success).toHaveBeenCalledWith('《第一篇》已通过，作品已公开')
     expect(api.fetchReviewDetail).toHaveBeenLastCalledWith('2', expect.any(Object))
-    expect(wrapper.get('[data-testid="review-article-title"]').text()).toBe('第二篇')
+    expect(wrapper.get('[data-testid="review-workbench-title"]').text()).toBe('第二篇')
   })
 
   it('rejects with a reason and goes back to the list when the work was opened by link', async () => {

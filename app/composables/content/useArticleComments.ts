@@ -1,5 +1,6 @@
 import { computed, onMounted, ref, toValue, watch, type MaybeRefOrGetter, type Ref, type WritableComputedRef } from 'vue'
 import {
+  deleteArticleComment,
   fetchArticleComments,
   fetchArticleCommentReplies,
   fetchArticleCommentThread,
@@ -71,6 +72,7 @@ interface ArticleCommentServices {
   fetchThread: typeof fetchArticleCommentThread
   post: typeof postArticleComment
   setLike: typeof setCommentLike
+  remove: typeof deleteArticleComment
 }
 
 const DEFAULT_SERVICES: ArticleCommentServices = {
@@ -78,7 +80,8 @@ const DEFAULT_SERVICES: ArticleCommentServices = {
   fetchReplies: fetchArticleCommentReplies,
   fetchThread: fetchArticleCommentThread,
   post: postArticleComment,
-  setLike: setCommentLike
+  setLike: setCommentLike,
+  remove: deleteArticleComment
 }
 
 /**
@@ -316,6 +319,31 @@ export function useArticleComments(options: UseArticleCommentsOptions) {
     } finally { request.finish() }
   }, { immediate: true, flush: 'post' })
 
+  async function removeComment({ commentId }: { commentId: string }) {
+    if (!toValue(options.isAuthenticated)) {
+      options.onLoginRequired()
+      return
+    }
+    const articleId = toValue(options.articleId)
+    if (!articleId || !findComment(options.comments.value, commentId)) return
+    const request = actions.begin()
+    try {
+      const deletedCount = await services.remove(articleId, commentId, {
+        apiBase: toValue(options.apiBase),
+        signal: request.signal
+      })
+      if (!request.current()) return
+      options.comments.value = pruneComment(options.comments.value, commentId)
+      if (deletedCount > 0) {
+        options.onCountChange?.(-deletedCount)
+      }
+    } catch (error) {
+      if (request.current()) options.onError?.(error)
+    } finally {
+      request.finish()
+    }
+  }
+
   return {
     submitting,
     loadingMore,
@@ -328,6 +356,7 @@ export function useArticleComments(options: UseArticleCommentsOptions) {
     loadMore,
     changeSort,
     toggleLike,
+    removeComment,
     resetPagination
   }
 }
@@ -379,4 +408,19 @@ function replaceComment(
     return { ...root, children }
   })
   return changed ? next : roots
+}
+
+function pruneComment(roots: ArticleCommentView[], commentId: string): ArticleCommentView[] {
+  if (roots.some(root => root.id === commentId)) {
+    return roots.filter(root => root.id !== commentId)
+  }
+  return roots.map((root) => {
+    if (!root.children?.some(child => child.id === commentId)) return root
+    const children = root.children.filter(child => child.id !== commentId)
+    return {
+      ...root,
+      children,
+      childCount: Math.max(children.length, (root.childCount ?? children.length + 1) - 1)
+    }
+  })
 }

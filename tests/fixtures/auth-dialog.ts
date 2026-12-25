@@ -26,5 +26,9 @@ export async function gotoWithLoginDialog(page: Page, target = '/'): Promise<voi
   const entry = target === '/' ? '/?auth=login' : `/?auth=login&redirect=${encodeURIComponent(target)}`
   await page.goto(entry)
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
-  await openLoginDialog(page)
+  const dialog = page.getByTestId('auth-dialog')
+  const openedByQuery = await dialog.waitFor({ state: 'visible', timeout: 3000 }).then(() => true).catch(() => false)
+  if (!openedByQuery) {
+    await openLoginDialog(page)
+  }
 }

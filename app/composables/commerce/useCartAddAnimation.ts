@@ -1,4 +1,4 @@
-import { onScopeDispose, toValue, watch, type MaybeRefOrGetter } from 'vue'
+import { getCurrentScope, onScopeDispose, toValue, watch, type MaybeRefOrGetter } from 'vue'
 import { safeImageUrl } from '../../utils/safeUrl'
 
 interface CartAnimationSource {
@@ -96,6 +96,6 @@ export function useCartAddAnimation(identity: MaybeRefOrGetter<string>, reducedM
 
   watch(() => toValue(identity), cancel, { flush: 'sync' })
   watch(() => toValue(reducedMotion), value => { if (value) cancel() }, { flush: 'sync' })
-  onScopeDispose(() => { if (typeof window !== 'undefined') cancel() })
+  if (getCurrentScope()) onScopeDispose(() => { if (typeof window !== 'undefined') cancel() })
   return { capture, play }
 }

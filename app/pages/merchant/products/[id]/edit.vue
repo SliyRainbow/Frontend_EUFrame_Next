@@ -6,7 +6,7 @@
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, navigateTo, useI18n, useRoute, useRuntimeConfig } from '#imports'
-import PageHeader from '../../../../components/content/common/PageHeader.vue'
+import PageHeader from '../../../../components/ui/PageHeader.vue'
 import MerchantProductEditorForm from '../../../../components/merchant/MerchantProductEditorForm.vue'
 import MerchantSuspendedNotice from '../../../../components/merchant/MerchantSuspendedNotice.vue'
 import EmptyState from '../../../../components/ui/EmptyState.vue'
@@ -145,12 +145,14 @@ useSeo({ title: () => t('merchant.products.editTitle'), robots: 'noindex,nofollo
 
     <EmptyState
       v-else-if="!product"
+      plain
       icon="i-lucide-package-x"
       :message="t('common.loadFailed')"
     />
 
     <EmptyState
       v-else-if="!merchant.suspended.value && !merchantMayEdit(product.status)"
+      plain
       data-testid="merchant-product-edit-locked"
       icon="i-lucide-lock"
       :message="t(`merchant.products.status.${product.status.toLowerCase()}`)"

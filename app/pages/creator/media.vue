@@ -6,10 +6,11 @@ import { definePageMeta, useI18n } from '#imports'
 import CreatorMobileTabs from '../../components/creator/CreatorMobileTabs.vue'
 import MediaAssetPreview from '../../components/content/editor/MediaAssetPreview.vue'
 import ModalDialog from '../../components/ui/ModalDialog.vue'
-import UMdSelect from '../../components/UMdSelect.vue'
+import UMdSelect from '../../components/ui/UMdSelect.vue'
 import { useMediaLibrary } from '../../composables/media/useMediaLibrary'
 import { useSeo } from '../../composables/ui/useSeo'
 import type { MediaAssetKind, MediaAssetStatus, MediaAssetSummary } from '../../features/media/model/asset'
+import { BUSINESS_TIME_ZONE } from '../../utils/dateTime'
 
 definePageMeta({ layout: 'default', layoutProps: { mode: 'creator' }, middleware: 'auth' })
 const { t, locale } = useI18n()
@@ -47,7 +48,9 @@ async function confirm() {
     actionError.value = failure instanceof Error ? failure.message : t(`creator.mediaLibrary.${action.value}Failed`)
   }
 }
-function date(value: string) { return new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium' }).format(new Date(value)) }
+function date(value: string) {
+  return new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeZone: BUSINESS_TIME_ZONE }).format(new Date(value))
+}
 </script>
 
 <template>
@@ -84,7 +87,7 @@ function date(value: string) { return new Intl.DateTimeFormat(locale.value, { da
       </article>
     </div>
     <p v-if="pending" role="status" class="py-8 text-center text-sm">{{ t('common.loading') }}</p>
-    <EmptyState v-else-if="!error && !items.length" data-testid="media-library-empty" icon="i-lucide-images" :message="t('creator.mediaLibrary.empty')" />
+    <EmptyState v-else-if="!error && !items.length" plain data-testid="media-library-empty" icon="i-lucide-images" :message="t('creator.mediaLibrary.empty')" />
     <div v-if="nextCursor" class="text-center">
       <md-outlined-button data-testid="media-load-more" :disabled="pending || mutating" @click="library.load(true)">{{ t('creator.mediaLibrary.loadMore') }}</md-outlined-button>
     </div>
@@ -102,6 +105,7 @@ function date(value: string) { return new Intl.DateTimeFormat(locale.value, { da
               :placeholder="t('creator.mediaLibrary.filename')"
               data-testid="media-filename"
               class="ui-dialog-field__input"
+              :aria-label="t('creator.mediaLibrary.filename')"
             >
           </label>
           <p class="ui-dialog-field__hint m-0">{{ t('creator.mediaLibrary.extensionHint') }}</p>

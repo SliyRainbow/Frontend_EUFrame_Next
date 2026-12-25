@@ -33,6 +33,7 @@ const loading = ref(false)
 const loadFailed = ref(false)
 const saving = ref(false)
 const loaded = ref(false)
+const baseline = ref('')
 const { sessionKey } = useAuthSession()
 const reads = useRequestScope(sessionKey)
 const writes = useRequestScope(sessionKey)
@@ -40,7 +41,18 @@ watch(sessionKey, () => {
   categories.value = []; selectedExtensions.value = []; extensionMode.value = 'ALLOWLIST'
   for (const key of Object.keys(sizes) as UploadCategoryKey[]) delete sizes[key]
   loading.value = false; loaded.value = false; saving.value = false; loadFailed.value = false
+  baseline.value = ''
 }, { flush: 'sync' })
+
+function snapshot(): string {
+  return JSON.stringify({
+    extensionMode: extensionMode.value,
+    extensions: selectedExtensions.value,
+    sizes: categories.value.map(category => [category.key, sizes[category.key] ?? category.defaultMaxSizeMb])
+  })
+}
+
+const isDirty = computed(() => loaded.value && baseline.value !== '' && snapshot() !== baseline.value)
 
 const supportedFormats = computed(() => [...new Set(categories.value.flatMap(category => category.formats))])
 const allowedFormats = computed(() => supportedFormats.value.filter(format =>
@@ -77,6 +89,7 @@ async function load() {
         : category.defaultMaxSizeMb
     }
     loaded.value = true
+    baseline.value = snapshot()
   } catch (error) {
     if (!request.current()) return
     loadFailed.value = true
@@ -151,6 +164,7 @@ async function save() {
     if (!request.current()) return
     if (siteSettings.loaded.value && !siteSettings.error.value) broadcastSiteSettingsChanged()
     feedback.success(t('admin.system.upload.saved'))
+    baseline.value = snapshot()
   } catch (error) {
     if (request.current()) report(error)
   } finally {
@@ -166,13 +180,13 @@ function report(error: unknown) {
 
 onMounted(() => { void load() })
 
-defineExpose({ reload: load, pending: loading })
+defineExpose({ reload: load, pending: loading, isDirty })
 </script>
 
 <!-- Material Web components expose native named slots. -->
 <!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
-  <section data-testid="upload-policy-editor" class="space-y-5 rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)] p-6">
+  <section data-testid="upload-policy-editor" class="admin-surface-card space-y-5 p-5 sm:p-6">
     <p class="text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.system.upload.intro') }}</p>
 
     <p v-if="loading" data-testid="upload-policy-loading" class="text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.system.upload.loading') }}</p>
@@ -255,7 +269,7 @@ defineExpose({ reload: load, pending: loading })
         </fieldset>
       </div>
 
-      <div class="flex items-center justify-end gap-2 border-t border-[var(--md-sys-color-outline-variant)] pt-4">
+      <div class="flex items-center justify-end gap-2 pt-2">
         <md-outlined-button type="button" data-testid="upload-reset-all" :disabled="saving" @click="resetAll">{{ t('admin.system.upload.resetAll') }}</md-outlined-button>
         <md-filled-button type="submit" data-testid="upload-policy-save" :disabled="saving || invalidSizes.length > 0">
           <UIcon v-if="saving" slot="icon" name="i-lucide-loader-2" class="animate-spin" />

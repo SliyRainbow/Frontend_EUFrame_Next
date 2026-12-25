@@ -40,7 +40,7 @@ for (const viewport of [{ name: 'narrow', desktop: 1024, mobile: 320 }, { name: 
       page.on('pageerror', error => errors.push(error.message))
       await page.route('**/api/v1/me/profile', route => route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
       await page.route('**/api/v1/system/settings', route => fulfill(route, {}))
-      await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
+      await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { terms: [] }))
       await page.route('**/user-card-avatar.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: avatar }))
       await page.route('**/user-card-broken.png', route => route.fulfill({ status: 404 }))
       await page.route('**/api/v1/search/result?**', route => fulfill(route, result([owner, ...people.slice(0, 3)])))

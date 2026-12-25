@@ -8,7 +8,7 @@ import {
   ratingHint,
   unavailableLabel
 } from '../../features/content-pass/presentation/contentPass'
-import { durationLabel, expiryLabel, priceSummary } from '../../features/system-shop/presentation/walletPrice'
+import { durationLabel, expiryLabel, priceSummary } from '../../features/wallet-pay/presentation/walletPrice'
 
 const props = defineProps<{ offer: PassPlanOffer }>()
 

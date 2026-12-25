@@ -8,7 +8,7 @@
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import SuggestedCreatorList from '../../../app/components/feed/SuggestedCreatorList.vue'
-import type { SuggestedCreator } from '../../../app/features/feed/model/followingTimeline'
+import type { SuggestedCreator } from '../../../app/features/discovery/model/followingTimeline'
 
 const setFollowing = vi.fn()
 vi.mock('../../../app/features/user/api/follow', () => ({

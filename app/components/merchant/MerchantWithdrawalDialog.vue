@@ -16,7 +16,7 @@ import { useFeedback } from '../../composables/ui/useFeedback'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { ApiError } from '../../services/http'
-import { isWithdrawalStale, requestWithdrawal } from '../../features/commerce/api/merchantFinance'
+import { isMerchantWithdrawalStale, requestWithdrawal } from '../../features/commerce/api/merchantFinance'
 import {
   withdrawalAmountProblem,
   type MerchantFunds,
@@ -97,7 +97,7 @@ async function submit() {
       return
     }
     // 已有一笔在处理、可提现不够、下限刚调高……页面是按旧数画的：让页面重拉，按钮跟着变
-    if (isWithdrawalStale(error)) emit('stale')
+    if (isMerchantWithdrawalStale(error)) emit('stale')
   } finally {
     if (request.current()) submitting.value = false
     request.finish()
@@ -151,6 +151,7 @@ async function submit() {
               :placeholder="t(`${DIALOG}.amount`)"
               :aria-invalid="problemMessage !== null || undefined"
               class="ui-dialog-field__input"
+              :aria-label="t(`${DIALOG}.amount`)"
             >
           </label>
           <button

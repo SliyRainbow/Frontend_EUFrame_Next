@@ -9,7 +9,7 @@
  */
 import { computed, ref } from 'vue'
 import { useI18n } from '#imports'
-import UMdSelect from '../../UMdSelect.vue'
+import UMdSelect from '../../ui/UMdSelect.vue'
 import MediaAssetField from './MediaAssetField.vue'
 import type { ContentDraft } from '../../../features/content/model/draft'
 import {
@@ -39,9 +39,10 @@ const kindOptions = computed(() => kinds.map(value => ({ value, label: t(`downlo
 function emitResources(nextAttachments: Array<{ assetId: string; policy: DownloadPolicy; filename?: string }>) {
   const structured = allResources.value
     .filter(item => !item.attached)
-    .map(({ attached: _, ...item }) => item)
+    .map(item => ({ ...item, attached: false }))
+  const attached = nextAttachments.map(item => ({ ...item, attached: true }))
   emit('update:settings', {
-    resources: [...structured, ...nextAttachments],
+    resources: [...structured, ...attached],
     ebookPolicy: props.draft.downloads?.ebookPolicy ?? 'ALLOW'
   })
 }

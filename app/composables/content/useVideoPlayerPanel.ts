@@ -1,5 +1,5 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useI18n } from '#imports'
+import { useI18n, useRuntimeConfig } from '#imports'
 import { DANMAKU_MAX_LENGTH, sanitizeDanmaku } from '../../features/content/model/danmakuText'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useRequestScope } from '../ui/useRequestScope'
@@ -22,6 +22,8 @@ export function useVideoPlayerPanel(
   emit: VideoPlayerPanelEmit
 ) {
   const { t } = useI18n()
+  const config = useRuntimeConfig()
+  const apiBase = (config.public.apiBase as string | undefined) || undefined
 
   const artplayerHost = ref<HTMLDivElement | null>(null)
   const playerState = ref<'loading' | 'ready' | 'error'>('loading')
@@ -191,7 +193,7 @@ export function useVideoPlayerPanel(
         import('artplayer'),
         // 预览不带弹幕，插件也不必下载
         props.preview ? null : import('artplayer-plugin-danmuku'),
-        resolveMediaReadRequest(sourceUrl, { signal: request.signal })
+        resolveMediaReadRequest(sourceUrl, { apiBase, signal: request.signal })
       ])
       if (!request.current() || disposed || !artplayerHost.value) return
 
@@ -351,7 +353,7 @@ export function useVideoPlayerPanel(
     const playbackRequest = { current: () => instance === art && request.current(), signal: request.signal }
     switching = switching.catch(() => undefined).then(async () => {
       try {
-        const access = await resolveMediaReadRequest(source, { signal: request.signal })
+        const access = await resolveMediaReadRequest(source, { apiBase, signal: request.signal })
         if (!playbackRequest.current() || props.player.sourceUrl !== source) return
         const preparedFmp4 = access.expiresAt && art.video
           ? await prepareFmp4Stream({ url: access.url, credentials: access.credentials, signal: request.signal })
@@ -454,7 +456,7 @@ export function useVideoPlayerPanel(
         if (art?.switchUrl) {
           resumeAfterSourceSwitch ||= art.playing
           try {
-            const access = await resolveMediaReadRequest(next, { signal: request.signal })
+            const access = await resolveMediaReadRequest(next, { apiBase, signal: request.signal })
             if (!request.current()) return
             const preparedFmp4 = access.expiresAt && art.video
               ? await prepareFmp4Stream({ url: access.url, credentials: access.credentials, signal: request.signal })

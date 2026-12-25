@@ -16,7 +16,7 @@ async function background(page: Page) {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await mockAuthenticatedBackground(page)
   await page.route('**/api/v1/system/settings', route => fulfill(route, {}))
-  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { dimensions: [] }))
+  await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { terms: [] }))
   await page.route('**/api/v1/commerce/storefront/categories', route => fulfill(route, []))
   await page.route(`**${imageUrl}`, route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1800"><rect width="800" height="1800" fill="#b5c3cc"/><circle cx="400" cy="450" r="220" fill="#e6cba2"/><path d="M80 1200L400 750L720 1200Z" fill="#796b9a"/><text x="230" y="1500" font-size="64" fill="#293647">DETAILS</text></svg>' }))
 }

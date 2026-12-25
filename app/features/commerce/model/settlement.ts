@@ -2,13 +2,12 @@ import { compareAmounts } from '../../../utils/amount'
 import type { PaymentMethod } from './order'
 
 /**
- * 店铺的结算与提现：店主看自己的钱、设收款账户、申请提现；平台认领提现、人工打款、登记或驳回。
+ * 商户结算与提现领域模型及前端状态派生规则。
  *
- * <p>取值与后端 `PayoutMethod` / `WithdrawalStatus` 一一对应。状态机只在后端执行，
- * 这里的判定函数只回答「按钮该不该亮」——各页面各判一遍必然与后端分叉，所以只许写在这一处；
- * 后端仍是最终裁判（不满足时回 409）。</p>
+ * <p>枚举取值与后端 {@code PayoutMethod}、{@code WithdrawalStatus} 保持一致。
+ * 前端状态派生函数仅用于控制界面交互可用性，最终状态流转与并发约束统一由后端领域层裁决。</p>
  *
- * <p>id 一律字符串（Long 可能超出 2^53），金额是十进制字符串，展示用 `formatMoneyAmount`。</p>
+ * <p>为避免 JavaScript 双精度浮点精度丢失，所有主键与金额字段统一使用字符串表示。</p>
  */
 
 /** 收款方式：支付宝（实名 + 账号），或银行卡（户名 + 卡号 + 开户行）。 */
@@ -62,21 +61,22 @@ export interface Settlement {
   settledAt: string
 }
 
-/** 店主看到的收款账户：户名只露第一个字，账号只露后四位。完整账号写进去就不再回给前端。 */
+/** 商户收款账户脱敏视图（仅返回首字与尾号，完整账号落库后不再回传前端）。 */
 export interface PayoutAccount {
   method: PayoutMethod
   holderName: string
   accountMask: string
-  /** 开户行；只有银行卡有。 */
+  /** 开户支行名称，仅银行卡方式下非空。 */
   bankName: string | null
 }
 
-/** 保存收款账户的表单：整份替换。银行卡必须有开户行，支付宝的开户行会被忽略。 */
+/** 保存收款账户请求负载：全量覆盖当前收款配置，并强制校验当前账号登录密码。 */
 export interface PayoutAccountInput {
   method: PayoutMethod
   holderName: string
   accountNo: string
   bankName: string | null
+  currentPassword: string
 }
 
 /** 提现规则（站点设置）。 */
@@ -121,10 +121,11 @@ export interface WithdrawalPayout {
   accountNo: string
 }
 
-/** 收款账户各字段的长度上限，与后端 `PayoutAccount` 一致。 */
+/** 收款账户与重认证字段长度上限，与后端收款契约保持一致。 */
 export const PAYOUT_HOLDER_NAME_MAX_LENGTH = 60
 export const PAYOUT_ACCOUNT_NO_MAX_LENGTH = 64
 export const PAYOUT_BANK_NAME_MAX_LENGTH = 80
+export const PAYOUT_PASSWORD_MAX_LENGTH = 64
 /** 打款流水号、驳回原因的长度上限，与后端 `MerchantWithdrawal` 一致。 */
 export const PAYMENT_REFERENCE_MAX_LENGTH = 100
 export const WITHDRAWAL_REJECT_REASON_MAX_LENGTH = 300

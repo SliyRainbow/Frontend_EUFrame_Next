@@ -1,7 +1,7 @@
 import { ApiError, buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
 import { normalizeAmount, type ApiAmount } from '../../../utils/amount'
 import { normalizeId, type ApiId } from '../../../utils/id'
-import type { WalletPaymentMethod } from '../../system-shop/model/walletPrice'
+import type { WalletPaymentMethod } from '../../wallet-pay/model/walletPrice'
 import type {
   MyPass,
   PassChange,
@@ -33,6 +33,7 @@ interface PlanOfferApiView {
   priceAmount: ApiAmount
   ageAttestationRequired: boolean
   change: PassChange | null
+  currentExpiresAt: string | null
   resultingExpiresAt: string | null
   shortensCurrent: boolean
   unavailableReason: UnavailableReason | null
@@ -80,6 +81,7 @@ function mapPlanOffer(view: PlanOfferApiView): PassPlanOffer {
     priceAmount: normalizeAmount(view.priceAmount),
     ageAttestationRequired: view.ageAttestationRequired,
     change: view.change ?? null,
+    currentExpiresAt: view.currentExpiresAt ?? null,
     resultingExpiresAt: view.resultingExpiresAt ?? null,
     shortensCurrent: view.shortensCurrent,
     unavailableReason: view.unavailableReason ?? null

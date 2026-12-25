@@ -2,7 +2,7 @@
 /**
  * OAuth 2.0 应用注册与管理面板：支持机密客户端与公开客户端（PKCE）、多回调地址白名单配置及密钥轮换。
  */
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import { useDeveloperApplications } from '../../../composables/account/useDeveloperApplications'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
@@ -10,7 +10,8 @@ import { useFeedback } from '../../../composables/ui/useFeedback'
 import ConfirmDialog from '../../ui/ConfirmDialog.vue'
 import EmptyState from '../../ui/EmptyState.vue'
 import LoadErrorState from '../../ui/LoadErrorState.vue'
-import type { DeveloperApplication } from '../../../features/developer/api/applications'
+import UMdSelect, { type UMdSelectOption } from '../../ui/UMdSelect.vue'
+import type { DeveloperApplication } from '../../../features/user/api/developerApplications'
 
 const { t, locale } = useI18n()
 const feedback = useFeedback()
@@ -18,6 +19,14 @@ const { applications, credential, loading, saving, loadError, saveError, load, s
 
 const name = ref('')
 const confidential = ref(true)
+const clientTypeValue = computed({
+  get: () => (confidential.value ? 'confidential' : 'public'),
+  set: (val: string) => { confidential.value = val === 'confidential' }
+})
+const clientTypeOptions = computed<UMdSelectOption[]>(() => [
+  { value: 'confidential', label: t('developer.confidentialClient') },
+  { value: 'public', label: t('developer.publicClient') }
+])
 const redirectUrisText = ref('')
 const editingId = ref<string | null>(null)
 const editName = ref('')
@@ -123,18 +132,18 @@ async function copyText(value: string) {
         </div>
 
         <div class="min-w-0 space-y-1.5">
-          <label for="developer-app-type" class="block text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
+          <span class="block text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
             {{ t('developer.clientType') }}
-          </label>
-          <select
-            id="developer-app-type"
-            v-model="confidential"
+          </span>
+          <UMdSelect
+            v-model="clientTypeValue"
+            :options="clientTypeOptions"
+            :aria-label="t('developer.clientType')"
             :disabled="saving"
-            class="developer-field block h-10 w-full rounded-xl px-3.5 text-sm text-[var(--md-sys-color-on-surface)] outline-none transition disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            <option :value="true">{{ t('developer.confidentialClient') }}</option>
-            <option :value="false">{{ t('developer.publicClient') }}</option>
-          </select>
+            variant="outlined"
+            size="sm"
+            test-id="developer-app-type"
+          />
         </div>
       </div>
 

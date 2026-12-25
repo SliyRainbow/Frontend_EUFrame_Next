@@ -57,6 +57,9 @@ export default {
     },
     close: 'Close',
     cancel: 'Cancel',
+    delete: 'Delete',
+    moveUp: 'Move up',
+    moveDown: 'Move down',
     save: 'Save',
     saving: 'Saving...',
     reset: 'Reset',
@@ -272,15 +275,74 @@ export default {
   },
   maintenance: {
     title: 'Under maintenance',
-    defaultNotice: 'SuGuang is helping tidy up the archive and upgrade services. Please check back soon.',
+    defaultNotice: '{name} is helping tidy up content and upgrade services. Please check back soon.',
     signTitle: 'Paused',
     signSubtitle: 'Back soon',
-    mascotLabel: 'Curator SuGuang',
+    mascotLabel: 'Site guide {name}',
     mascotTap: 'Still tuning things up — hang tight!',
     stillActive: 'Still under maintenance, please check back in a moment',
     retry: 'Try again',
     checking: 'Checking…',
     adminBanner: 'Maintenance mode is active. Only administrators can browse the site',
     manageLink: 'Manage'
+  },
+  setup: {
+    pageTitle: 'Site Setup Wizard',
+    title: 'Initialize Your Site',
+    subtitle: 'Create the first super-administrator account and configure basic site branding. Foundational policy documents will be seeded automatically.',
+    alreadyInitializedTitle: 'Site Already Initialized',
+    alreadyInitializedDesc: 'An active super-administrator already exists, so one-time setup is locked. Sign in to the admin console to manage settings.',
+    enterAdmin: 'Open Admin Console',
+    enterHome: 'Back to Home',
+    sections: {
+      site: 'Site Branding',
+      admin: 'Super Administrator'
+    },
+    fields: {
+      siteName: 'Site Name',
+      siteUrl: 'Site URL',
+      slogan: 'Tagline',
+      username: 'Admin Username',
+      nickname: 'Display Name',
+      email: 'Admin Email',
+      password: 'Password',
+      confirmPassword: 'Confirm Password'
+    },
+    placeholders: {
+      siteName: 'e.g. Starlight Creative Hub',
+      siteUrl: 'https://example.com',
+      slogan: 'A short tagline describing your community',
+      nickname: 'Optional display name',
+      password: 'At least {min} chars with letters and numbers'
+    },
+    errors: {
+      siteNameRequired: 'Please enter a site name',
+      passwordMismatch: 'Passwords do not match'
+    },
+    seedDocsHint: 'Editable About, Privacy Policy, and Terms of Service pages will be created automatically.',
+    submit: 'Initialize & Open Admin',
+    submitting: 'Initializing…',
+    successToast: 'Site initialized successfully. Welcome to the admin console'
+  },
+  sharePoster: {
+    trigger: 'Share',
+    dialogTitle: 'Share & Poster',
+    themeLabel: 'Poster style',
+    themeLight: 'Light',
+    themeDark: 'Dark',
+    generating: 'Rendering HD poster…',
+    generateFailed: 'Failed to generate poster. You can still share via link.',
+    retry: 'Retry',
+    download: 'Save poster',
+    copyImage: 'Copy image',
+    copyLink: 'Copy link',
+    nativeShare: 'Share…',
+    scanHint: 'Scan QR code to view details',
+    anonymousAuthor: 'Creator',
+    emptyExcerpt: 'Scan the QR code to view the full content.',
+    copiedImage: 'Poster copied to clipboard',
+    copyImageUnsupported: 'Clipboard image copy is unavailable; saving poster instead',
+    copiedLink: 'Share link copied to clipboard',
+    savedPoster: 'HD share poster saved'
   }
 }

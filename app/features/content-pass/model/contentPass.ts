@@ -1,5 +1,5 @@
 /** 高级通行证及套餐；新兑换只开通或续期，旧购买的分级与变更类型仍可读取。 */
-import type { WalletPaymentMethod, WalletPriced } from '../../system-shop/model/walletPrice'
+import type { WalletPaymentMethod, WalletPriced } from '../../wallet-pay/model/walletPrice'
 
 /** 通行证放开的最高分级；顺序即高低。 */
 export type PassRating = 'TEEN' | 'ADULT'
@@ -41,6 +41,8 @@ export interface PassPlanOffer extends WalletPriced {
   /** 成人档位：购买时要声明已满 18 周岁 */
   ageAttestationRequired: boolean
   change: PassChange | null
+  /** 当前通行证到期时刻，空为永久或没有当前通行证 */
+  currentExpiresAt?: string | null
   /** 买完之后的到期时刻，null 为永久（只在能买时有意义） */
   resultingExpiresAt: string | null
   /** 升级后反而比现在那张更早到期：购买时要明确同意 */

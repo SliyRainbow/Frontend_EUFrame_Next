@@ -4,6 +4,8 @@
  * 封装「单规格 / 多规格」模式切换、封面与商品主图首图合一、规格批量填充及提交载荷构建，
  * 保持页面与表单组件的纯视图职责并便于独立单元测试。
  */
+import { compareAmounts } from '../../../utils/amount'
+import { createUuid } from '../../../utils/uuid'
 import type { ProductWorkspaceInput, WorkspaceSkuInput } from '../api/merchantProduct'
 import {
   PRODUCT_DESCRIPTION_MAX_LENGTH,
@@ -44,11 +46,8 @@ export interface ProductWorkspaceDraft {
   description: string
 }
 
-let rowCounter = 0
-
 export function nextSkuLocalKey(): string {
-  rowCounter += 1
-  return `sku-row-${rowCounter}`
+  return `sku-row-${createUuid()}`
 }
 
 export function createEmptySkuRow(displayName = ''): SkuDraftRow {
@@ -225,7 +224,7 @@ export function validateProductWorkspaceDraft(
     const singleComplete = isSkuRowComplete(draft.singleSku, false)
     const invalidOriginalAmount = Boolean(draft.singleSku.originalAmount.trim()) && (
       !draft.singleSku.priceAmount.trim()
-      || Number(draft.singleSku.originalAmount.trim()) < Number(draft.singleSku.priceAmount.trim())
+      || (compareAmounts(draft.singleSku.originalAmount.trim(), draft.singleSku.priceAmount.trim()) ?? -1) < 0
     )
     return {
       canSaveDraft: baseValid && (!singleTouched || singleComplete),
@@ -249,7 +248,7 @@ export function validateProductWorkspaceDraft(
     }
     if (row.originalAmount.trim() && (
       !row.priceAmount.trim()
-      || Number(row.originalAmount.trim()) < Number(row.priceAmount.trim())
+      || (compareAmounts(row.originalAmount.trim(), row.priceAmount.trim()) ?? -1) < 0
     )) {
       invalidOriginalAmount = true
     }
