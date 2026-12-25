@@ -41,6 +41,8 @@ jobs:
 
       - name: Preserve dependency audit evidence
         if: always()
+        # The audit step controls the quality gate. Upload quota only affects report retention.
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: dependency-audit
