@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page, type Route } from '@playwright/test'
 import type { ApiContentArticleDetail } from '../../app/features/content/api/article'
+import { apiProblem } from '../fixtures/api-problem'
+import { mockAuthenticatedBackground } from '../fixtures/authenticated-background'
 
 const trailerFixture = readFileSync(new URL('../fixtures/media/playback-fixture.mp4', import.meta.url))
 
@@ -31,6 +33,13 @@ function article(): ApiContentArticleDetail {
 
 async function mockGame(page: Page, detail = article(), options: { gate?: Promise<void>; failCover?: () => boolean; size?: [number, number] } = {}) {
   let promotionRequests = 0
+  await mockAuthenticatedBackground(page)
+  await page.route('**/api/v1/me/profile', route => route.fulfill({
+    status: 401,
+    contentType: 'application/problem+json',
+    json: apiProblem(401, 'api.authentication_required')
+  }))
+  await page.route('**/api/v1/system/settings', route => fulfill(route, {}))
   await page.route(/\/api\/v1\/(?:content\/feed|recommendations)(?:\?.*)?$/, route => fulfill(route, { items: [{ ...detail, preview: { kind: 'GAME', engine: 'Godot' } }], nextCursor: null, hasMore: false, size: 20 }))
   await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { terms: [] }))
   await page.route(`**/api/v1/content/articles/${articleId}`, async route => { await options.gate; await fulfill(route, detail) })
