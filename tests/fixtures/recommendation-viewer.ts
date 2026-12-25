@@ -8,7 +8,8 @@ export async function signInRecommendationViewer(page: Page, redirect: string) {
   const user = { id: '43', username: 'discovery-viewer', nickname: '推荐测试用户', role: 'USER', level: 2,
     experience: 100, followerCount: 0, followingCount: 0, contentCount: 0, avatarUrl: null }
   let signedIn = false
-  await mockAuthenticatedBackground(page)
+  // The calling test owns recommendation responses and may have registered them already.
+  await mockAuthenticatedBackground(page, () => {}, { homeRecommendations: false })
   await page.route('**/api/v1/me/profile', route => signedIn
     ? route.fulfill({ json: { data: user } })
     : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, 'api.authentication_required') }))
