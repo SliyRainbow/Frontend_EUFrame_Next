@@ -45,9 +45,20 @@ export function useViewportPinnedBar(
   const marginTopPx = ref(0)
   const marginBottomPx = ref(0)
 
+  interface ViewportPinnedBarLayoutCache {
+    mainClientWidth: number
+    mainClientHeight: number
+    mainTop: number
+    barVisible: boolean
+    hasAncestorContainingBlock: boolean
+    pinThreshold: number
+  }
+
   let scroller: HTMLElement | null = null
   let resizeObserver: ResizeObserver | null = null
   let transitionRetryTimer: ReturnType<typeof setTimeout> | null = null
+  let scrollRafId: number | null = null
+  let layoutCache: ViewportPinnedBarLayoutCache | null = null
 
   const isPinned = computed(() => rawPinned.value && !suspended.value)
 
@@ -74,6 +85,13 @@ export function useViewportPinnedBar(
     }
   })
 
+  function cancelScrollRaf() {
+    if (scrollRafId !== null && typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
+      window.cancelAnimationFrame(scrollRafId)
+    }
+    scrollRafId = null
+  }
+
   function isContainingEffect(value: string | undefined): boolean {
     return Boolean(value && value !== 'none')
   }
@@ -83,14 +101,16 @@ export function useViewportPinnedBar(
     return /(?:^|\s)(?:layout|paint|strict|content)(?:\s|$)/.test(style.contain || '')
   }
 
-  function hasActiveAncestorTransform(element: HTMLElement, stopAt: HTMLElement): boolean {
-    if (typeof window === 'undefined') return false
-    if (
+  function hasActiveGlobalTransition(): boolean {
+    if (typeof document === 'undefined') return false
+    return (
       document.documentElement.dataset.sidebarTransitioning === 'true'
       || document.documentElement.dataset.crossLayoutTransition === 'true'
-    ) {
-      return true
-    }
+    )
+  }
+
+  function hasAncestorContainingBlock(element: HTMLElement, stopAt: HTMLElement): boolean {
+    if (typeof window === 'undefined') return false
     let current: HTMLElement | null = element.parentElement
     const boundary = stopAt.parentElement
     while (current && current !== boundary) {
@@ -125,8 +145,8 @@ export function useViewportPinnedBar(
     marginBottomPx.value = Number.parseFloat(computedStyle.marginBottom) || 0
   }
 
-  function updateViewportCoordinates(main: HTMLElement, bar: HTMLElement) {
-    const mainRect = main.getBoundingClientRect()
+  function updateViewportCoordinates(main: HTMLElement, bar: HTMLElement, premeasuredMainRect?: DOMRect) {
+    const mainRect = premeasuredMainRect ?? main.getBoundingClientRect()
     topPx.value = mainRect.top
     if (fullBleed) {
       const scrollbarGutter = Math.max(0, main.offsetWidth - main.clientWidth)
@@ -140,17 +160,46 @@ export function useViewportPinnedBar(
     }
   }
 
+  function refreshLayoutCache(
+    main: HTMLElement,
+    bar: HTMLElement
+  ): { cache: ViewportPinnedBarLayoutCache, mainRect: DOMRect } | null {
+    const mainClientWidth = main.clientWidth
+    const mainClientHeight = main.clientHeight
+    // JSDOM 单元测试或隐藏视口下不启用视口固定，保持原生 DOM 结构零副作用
+    if (mainClientWidth <= 0 || mainClientHeight <= 0) {
+      layoutCache = null
+      return null
+    }
+
+    const barVisible = isPinned.value ? true : window.getComputedStyle(bar).display !== 'none'
+    const ancestorContainingBlock = hasAncestorContainingBlock(bar, main)
+    const mainRect = main.getBoundingClientRect()
+    const probe = isPinned.value && spacerRef.value ? spacerRef.value : bar
+    const probeTop = probe.getBoundingClientRect().top
+    const pinThreshold = main.scrollTop + (probeTop - mainRect.top)
+
+    layoutCache = {
+      mainClientWidth,
+      mainClientHeight,
+      mainTop: mainRect.top,
+      barVisible,
+      hasAncestorContainingBlock: ancestorContainingBlock,
+      pinThreshold
+    }
+    return { cache: layoutCache, mainRect }
+  }
+
   function sync(forceGeometry = false) {
+    if (forceGeometry) {
+      cancelScrollRaf()
+    }
+
     const bar = barRef.value
     const main = scroller ?? bar?.closest<HTMLElement>('[data-testid="app-content"]') ?? null
     if (!bar || !main || typeof window === 'undefined') {
       rawPinned.value = false
-      return
-    }
-
-    // JSDOM 单元测试或隐藏视口下不启用视口固定，保持原生 DOM 结构零副作用
-    if (main.clientWidth <= 0 || main.clientHeight <= 0) {
-      rawPinned.value = false
+      layoutCache = null
       return
     }
 
@@ -159,44 +208,94 @@ export function useViewportPinnedBar(
       return
     }
 
-    if (!isPinned.value && window.getComputedStyle(bar).display === 'none') {
-      rawPinned.value = false
-      return
-    }
-
-    if (suspended.value || hasActiveAncestorTransform(bar, main)) {
+    if (suspended.value || hasActiveGlobalTransition()) {
       rawPinned.value = false
       scheduleTransitionRecheck()
       return
     }
 
-    const mainRect = main.getBoundingClientRect()
-    const scrollTop = main.scrollTop
-    const probe = isPinned.value && spacerRef.value ? spacerRef.value : bar
-    const probeTop = probe.getBoundingClientRect().top
+    let refreshedMainRect: DOMRect | undefined
+    if (forceGeometry || !layoutCache) {
+      const refreshed = refreshLayoutCache(main, bar)
+      if (!refreshed) {
+        rawPinned.value = false
+        return
+      }
+      refreshedMainRect = refreshed.mainRect
+    }
 
-    const shouldPin = (pinAtRest || scrollTop > 0) && probeTop <= mainRect.top + 0.5
+    const cache = layoutCache
+    if (!cache || cache.mainClientWidth <= 0 || cache.mainClientHeight <= 0) {
+      rawPinned.value = false
+      return
+    }
+
+    if (!isPinned.value && !cache.barVisible) {
+      rawPinned.value = false
+      return
+    }
+
+    if (cache.hasAncestorContainingBlock) {
+      rawPinned.value = false
+      scheduleTransitionRecheck()
+      return
+    }
+
+    const scrollTop = main.scrollTop
+    const shouldPin = (pinAtRest || scrollTop > 0) && scrollTop >= cache.pinThreshold - 0.5
 
     if (shouldPin && !rawPinned.value) {
+      if (!refreshedMainRect) {
+        const mainRect = main.getBoundingClientRect()
+        const probe = isPinned.value && spacerRef.value ? spacerRef.value : bar
+        const probeTop = probe.getBoundingClientRect().top
+        cache.mainTop = mainRect.top
+        cache.pinThreshold = scrollTop + (probeTop - mainRect.top)
+        const confirmedShouldPin = (pinAtRest || scrollTop > 0) && probeTop <= mainRect.top + 0.5
+        if (!confirmedShouldPin) {
+          return
+        }
+        refreshedMainRect = mainRect
+      }
       measureBarFlowMetrics(bar)
-      updateViewportCoordinates(main, bar)
+      updateViewportCoordinates(main, bar, refreshedMainRect)
       rawPinned.value = true
       return
     }
 
     if (!shouldPin && rawPinned.value) {
+      if (!refreshedMainRect) {
+        const mainRect = main.getBoundingClientRect()
+        const probe = isPinned.value && spacerRef.value ? spacerRef.value : bar
+        const probeTop = probe.getBoundingClientRect().top
+        cache.mainTop = mainRect.top
+        cache.pinThreshold = scrollTop + (probeTop - mainRect.top)
+        const confirmedShouldPin = (pinAtRest || scrollTop > 0) && probeTop <= mainRect.top + 0.5
+        if (confirmedShouldPin) {
+          return
+        }
+      }
       rawPinned.value = false
       return
     }
 
     if (shouldPin && forceGeometry) {
       heightPx.value = bar.offsetHeight
-      updateViewportCoordinates(main, bar)
+      updateViewportCoordinates(main, bar, refreshedMainRect)
     }
   }
 
   function handleScroll() {
-    sync(false)
+    if (typeof window === 'undefined') return
+    if (typeof window.requestAnimationFrame !== 'function') {
+      sync(false)
+      return
+    }
+    if (scrollRafId !== null) return
+    scrollRafId = window.requestAnimationFrame(() => {
+      scrollRafId = null
+      sync(false)
+    })
   }
 
   function handleResize() {
@@ -204,6 +303,7 @@ export function useViewportPinnedBar(
   }
 
   function handleTransitionStart() {
+    cancelScrollRaf()
     suspended.value = true
   }
 
@@ -219,6 +319,8 @@ export function useViewportPinnedBar(
   let mounted = false
 
   function detachBarBindings() {
+    cancelScrollRaf()
+    layoutCache = null
     scroller?.removeEventListener('scroll', handleScroll)
     scroller = null
     resizeObserver?.disconnect()

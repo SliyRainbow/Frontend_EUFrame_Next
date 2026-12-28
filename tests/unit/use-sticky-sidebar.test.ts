@@ -1,7 +1,26 @@
 import { mount } from '@vue/test-utils'
 import { defineComponent, ref } from 'vue'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { useStickySidebar } from '../../app/composables/ui/useStickySidebar'
+
+function createManualRaf() {
+  let nextId = 1
+  const pending = new Map<number, FrameRequestCallback>()
+  const rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb: FrameRequestCallback) => {
+    const id = nextId++
+    pending.set(id, cb)
+    return id
+  })
+  const cafSpy = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id: number) => {
+    pending.delete(id)
+  })
+  function flushFrame(ts = 16) {
+    const callbacks = [...pending.values()]
+    pending.clear()
+    for (const cb of callbacks) cb(ts)
+  }
+  return { rafSpy, cafSpy, pending, flushFrame }
+}
 
 describe('useStickySidebar', () => {
   function mountHarness(options: {
@@ -10,6 +29,7 @@ describe('useStickySidebar', () => {
     mainPadding?: number
     sticky?: boolean
   }) {
+    const raf = createManualRaf()
     let scrollTop = 0
     const padding = options.mainPadding ?? 20
     const Host = defineComponent({
@@ -51,12 +71,17 @@ describe('useStickySidebar', () => {
 
     Object.defineProperty(sidebar, 'offsetHeight', { configurable: true, get: () => options.sidebarHeight })
 
-    function scrollTo(next: number) {
+    function dispatchScroll(next: number) {
       scrollTop = next
       main.dispatchEvent(new Event('scroll'))
     }
 
-    return { wrapper, sidebar, scrollTo }
+    function scrollTo(next: number) {
+      dispatchScroll(next)
+      raf.flushFrame()
+    }
+
+    return { wrapper, main, layout, sidebar, dispatchScroll, scrollTo, ...raf }
   }
 
   it('locks top offset at 0 relative to padded scrollport when the sidebar fits inside the viewport', () => {
@@ -101,5 +126,88 @@ describe('useStickySidebar', () => {
     scrollTo(500)
     expect(wrapper.vm.stickyTopPx).toBe(0)
     wrapper.unmount()
+  })
+
+  it('coalesces 120 rapid scroll events into one rAF per frame with zero steady-state getComputedStyle or getBoundingClientRect calls', () => {
+    const { wrapper, main, layout, dispatchScroll, flushFrame, rafSpy } = mountHarness({
+      viewportHeight: 800,
+      sidebarHeight: 1000,
+      mainPadding: 20
+    })
+
+    const rectSpy = vi.spyOn(Element.prototype, 'getBoundingClientRect')
+    const mainRectOrig = main.getBoundingClientRect
+    const layoutRectOrig = layout.getBoundingClientRect
+    let customRectCalls = 0
+    main.getBoundingClientRect = () => { customRectCalls++; return mainRectOrig() }
+    layout.getBoundingClientRect = () => { customRectCalls++; return layoutRectOrig() }
+
+    // Populate layout cache via resize
+    window.dispatchEvent(new Event('resize'))
+
+    const gcsSpy = vi.spyOn(window, 'getComputedStyle')
+    rectSpy.mockClear()
+    customRectCalls = 0
+    rafSpy.mockClear()
+
+    // 10 frames x 12 rapid scroll events = 120 scroll events
+    for (let frame = 0; frame < 10; frame++) {
+      for (let i = 0; i < 12; i++) {
+        dispatchScroll((frame * 12 + i + 1) * 5)
+      }
+      flushFrame((frame + 1) * 16)
+    }
+
+    expect(rafSpy).toHaveBeenCalledTimes(10)
+    expect(gcsSpy).toHaveBeenCalledTimes(0)
+    expect(rectSpy).toHaveBeenCalledTimes(0)
+    expect(customRectCalls).toBe(0)
+    expect(wrapper.vm.stickyTopPx).toBe(-240)
+
+    gcsSpy.mockRestore()
+    rectSpy.mockRestore()
+    wrapper.unmount()
+  })
+
+  it('short-circuits with zero getComputedStyle calls when sidebar is hidden (offsetHeight === 0) on narrow screens', () => {
+    const { wrapper, dispatchScroll, flushFrame, rafSpy } = mountHarness({
+      viewportHeight: 800,
+      sidebarHeight: 0,
+      mainPadding: 20
+    })
+
+    window.dispatchEvent(new Event('resize'))
+
+    const gcsSpy = vi.spyOn(window, 'getComputedStyle')
+    rafSpy.mockClear()
+
+    for (let frame = 0; frame < 5; frame++) {
+      for (let i = 0; i < 12; i++) {
+        dispatchScroll((frame * 12 + i + 1) * 10)
+      }
+      flushFrame((frame + 1) * 16)
+    }
+
+    expect(rafSpy).toHaveBeenCalledTimes(5)
+    expect(gcsSpy).toHaveBeenCalledTimes(0)
+    expect(wrapper.vm.stickyTopPx).toBe(0)
+
+    gcsSpy.mockRestore()
+    wrapper.unmount()
+  })
+
+  it('cancels pending scroll rAF on unmount', () => {
+    const { wrapper, dispatchScroll, cafSpy, pending } = mountHarness({
+      viewportHeight: 800,
+      sidebarHeight: 1000,
+      mainPadding: 20
+    })
+
+    dispatchScroll(100)
+    expect(pending.size).toBe(1)
+
+    wrapper.unmount()
+    expect(cafSpy).toHaveBeenCalled()
+    expect(pending.size).toBe(0)
   })
 })
