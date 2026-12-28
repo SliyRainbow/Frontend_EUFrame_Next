@@ -16,6 +16,7 @@ import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { ApiError } from '../../../services/http'
+import { formatBusinessTimestamp } from '../../../utils/dateTime'
 import {
   fetchAdminForumModeratorApplications,
   handleAdminForumModeratorApplication,
@@ -102,14 +103,6 @@ async function confirmDecision() {
   }
 }
 
-function formatDate(iso: string | null | undefined): string {
-  if (!iso) return '—'
-  const date = new Date(iso)
-  return Number.isNaN(date.getTime())
-    ? iso
-    : new Intl.DateTimeFormat(locale.value, { dateStyle: 'short', timeStyle: 'short' }).format(date)
-}
-
 watch(status, () => { void load() })
 onMounted(() => { void load() })
 </script>
@@ -188,7 +181,7 @@ onMounted(() => { void load() })
 
         <template #cell-createdAt="{ row }">
           <span class="text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
-            {{ formatDate((row as AdminForumModeratorApplication).createdAt) }}
+            {{ formatBusinessTimestamp((row as AdminForumModeratorApplication).createdAt, { locale, preset: 'shortDateTime', invalidFallback: 'raw' }) }}
           </span>
         </template>
 

@@ -10,7 +10,7 @@ import { useCreatorDashboard } from '../../composables/content/useCreatorDashboa
 import { useSeo } from '../../composables/ui/useSeo'
 import { resolveCreatorWorkRoute } from '../../features/content/presentation/articleDetailRoute'
 import type { CreatorWorkItem, CreatorWorkStatus } from '../../features/content/api/creatorDashboard'
-import { BUSINESS_TIME_ZONE } from '../../utils/dateTime'
+import { formatBusinessTimestamp } from '../../utils/dateTime'
 
 
 definePageMeta({ layout: 'default', layoutProps: { mode: 'creator' }, middleware: 'auth' })
@@ -29,7 +29,12 @@ const published = computed(() => dashboard.value?.statusCounts.PUBLISHED ?? 0)
 const inReview = computed(() => dashboard.value?.statusCounts.IN_REVIEW ?? 0)
 const drafts = computed(() => (dashboard.value?.statusCounts.DRAFT ?? 0) + (dashboard.value?.statusCounts.REJECTED ?? 0))
 const totalWorks = computed(() => dashboard.value ? Object.values(dashboard.value.statusCounts).reduce((sum, value) => sum + value, 0) : 0)
-const updatedAt = computed(() => formatDate(dashboard.value?.generatedAt, true))
+const updatedAt = computed(() => formatBusinessTimestamp(dashboard.value?.generatedAt, {
+  locale: locale.value,
+  preset: 'shortMonthDateTime',
+  emptyFallback: t('creator.common.notAvailable'),
+  invalidFallback: 'raw'
+}))
 
 const summaryMetrics = computed(() => [
   { key: 'published', label: t('creator.dashboard.summary.published'), value: published.value },
@@ -38,18 +43,6 @@ const summaryMetrics = computed(() => [
   { key: 'views', label: t('creator.dashboard.summary.views'), value: dashboard.value?.totals.totalViews ?? 0 },
   { key: 'likes', label: t('creator.dashboard.summary.likes'), value: dashboard.value?.totals.totalLikes ?? 0 }
 ])
-
-
-
-function formatDate(value?: string | null, withTime = false): string {
-  if (!value) return t('creator.common.notAvailable')
-  const parsed = Date.parse(value)
-  if (!Number.isFinite(parsed)) return value
-  return new Intl.DateTimeFormat(locale.value, withTime
-    ? { timeZone: BUSINESS_TIME_ZONE, month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }
-    : { timeZone: BUSINESS_TIME_ZONE, year: 'numeric', month: 'short', day: 'numeric' }
-  ).format(new Date(parsed))
-}
 
 function statusClass(status: CreatorWorkStatus): string {
   if (status === 'PUBLISHED') return 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
@@ -117,7 +110,7 @@ onMounted(() => { void reload() })
                 <CreatorWorkCover :cover-url="item.coverUrl" :type="item.type" size="sm" show-type-badge :test-id="`creator-recent-cover-${item.id}`" />
                 <span class="min-w-0 flex-1">
                   <span class="block truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{{ item.title }}</span>
-                  <span class="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">{{ formatDate(item.updatedAt) }}</span>
+                  <span class="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">{{ formatBusinessTimestamp(item.updatedAt, { locale, preset: 'shortMonthDate', emptyFallback: t('creator.common.notAvailable'), invalidFallback: 'raw' }) }}</span>
                 </span>
                 <span :class="['shrink-0 rounded-full px-2 py-1 text-xs font-semibold', statusClass(item.status)]">{{ t(`creator.status.${item.status}`) }}</span>
               </button>

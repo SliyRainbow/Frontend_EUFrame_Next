@@ -6,29 +6,129 @@
  */
 export const BUSINESS_TIME_ZONE = 'Asia/Shanghai'
 
-export function formatBusinessDate(iso: string | null | undefined, locale: string, fallback = '—'): string {
-  if (!iso) return fallback
-  const time = new Date(iso)
-  if (!Number.isFinite(time.getTime())) return fallback
-  return new Intl.DateTimeFormat(locale || 'zh-CN', {
-    timeZone: BUSINESS_TIME_ZONE,
+export type BusinessDatePreset =
+  | 'date'
+  | 'dateTime'
+  | 'shortDateTime'
+  | 'mediumDateTime'
+  | 'shortMonthDate'
+  | 'shortMonthDateTime'
+  | 'compactMonthDayTime'
+  | 'isoDate'
+  | 'isoDateTime'
+
+export type BusinessDateInvalidFallback = 'fallback' | 'raw'
+
+export interface FormatBusinessTimestampOptions {
+  locale?: string
+  preset?: BusinessDatePreset
+  formatOptions?: Omit<Intl.DateTimeFormatOptions, 'timeZone'>
+  emptyFallback?: string
+  invalidFallback?: BusinessDateInvalidFallback
+}
+
+const BUSINESS_DATE_PRESETS: Record<Exclude<BusinessDatePreset, 'isoDate' | 'isoDateTime'>, Intl.DateTimeFormatOptions> = {
+  date: {
     year: 'numeric',
     month: '2-digit',
     day: '2-digit'
-  }).format(time)
-}
-
-export function formatBusinessDateTime(iso: string | null | undefined, locale: string, fallback = '—'): string {
-  if (!iso) return fallback
-  const time = new Date(iso)
-  if (!Number.isFinite(time.getTime())) return fallback
-  return new Intl.DateTimeFormat(locale || 'zh-CN', {
-    timeZone: BUSINESS_TIME_ZONE,
+  },
+  dateTime: {
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: 'h23'
+  },
+  shortDateTime: {
+    dateStyle: 'short',
+    timeStyle: 'short'
+  },
+  mediumDateTime: {
+    dateStyle: 'medium',
+    timeStyle: 'short'
+  },
+  shortMonthDate: {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric'
+  },
+  shortMonthDateTime: {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  },
+  compactMonthDayTime: {
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit'
+  }
+}
+
+function formatBusinessIsoParts(date: Date, withTime: boolean): string {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: BUSINESS_TIME_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    ...(withTime ? { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' } : {})
+  }).formatToParts(date)
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find(item => item.type === type)?.value ?? ''
+  const datePart = `${part('year')}-${part('month')}-${part('day')}`
+  return withTime ? `${datePart} ${part('hour')}:${part('minute')}` : datePart
+}
+
+export function formatBusinessTimestamp(
+  iso: string | null | undefined,
+  options: FormatBusinessTimestampOptions = {}
+): string {
+  const {
+    locale = 'zh-CN',
+    preset = 'dateTime',
+    formatOptions,
+    emptyFallback = '—',
+    invalidFallback = 'fallback'
+  } = options
+
+  if (!iso) return emptyFallback
+  const time = new Date(iso)
+  if (!Number.isFinite(time.getTime())) {
+    return invalidFallback === 'raw' ? iso : emptyFallback
+  }
+
+  if (formatOptions) {
+    return new Intl.DateTimeFormat(locale || 'zh-CN', {
+      ...formatOptions,
+      timeZone: BUSINESS_TIME_ZONE
+    }).format(time)
+  }
+
+  if (preset === 'isoDate') return formatBusinessIsoParts(time, false)
+  if (preset === 'isoDateTime') return formatBusinessIsoParts(time, true)
+
+  return new Intl.DateTimeFormat(locale || 'zh-CN', {
+    ...BUSINESS_DATE_PRESETS[preset],
+    timeZone: BUSINESS_TIME_ZONE
   }).format(time)
+}
+
+export function formatBusinessDate(iso: string | null | undefined, locale: string, fallback = '—'): string {
+  return formatBusinessTimestamp(iso, {
+    locale,
+    preset: 'date',
+    emptyFallback: fallback,
+    invalidFallback: 'fallback'
+  })
+}
+
+export function formatBusinessDateTime(iso: string | null | undefined, locale: string, fallback = '—'): string {
+  return formatBusinessTimestamp(iso, {
+    locale,
+    preset: 'dateTime',
+    emptyFallback: fallback,
+    invalidFallback: 'fallback'
+  })
 }

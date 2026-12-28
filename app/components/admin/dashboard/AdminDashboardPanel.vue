@@ -19,6 +19,7 @@ import { useFeedback } from '../../../composables/ui/useFeedback'
 import type { ReviewQueueItem } from '../../../features/content/model/review'
 import type { AdminUserView } from '../../../features/user/api/admin'
 import { ApiError } from '../../../services/http'
+import { formatBusinessTimestamp } from '../../../utils/dateTime'
 
 const { t, locale } = useI18n()
 const { isAdministrator } = useAuthSession()
@@ -216,15 +217,6 @@ function formatNumber(value: number | null | undefined): string {
   return new Intl.NumberFormat(locale.value === 'zh-CN' ? 'zh-CN' : 'en-US').format(value)
 }
 
-function formatDate(value: string | null | undefined): string {
-  if (!value) return '—'
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return '—'
-  return new Intl.DateTimeFormat(locale.value === 'zh-CN' ? 'zh-CN' : 'en-US', {
-    month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit'
-  }).format(date)
-}
-
 function contentTypeLabel(type: ReviewQueueItem['type']): string {
   return t(`admin.dashboard.contentTypes.${type.toLowerCase()}`)
 }
@@ -260,7 +252,7 @@ onMounted(() => {
   <section data-testid="admin-dashboard" class="space-y-5 pb-8">
     <PageHeader icon="i-lucide-layout-dashboard" :title="t('admin.dashboard.title')" :description="t('admin.dashboard.subtitle')">
       <template v-if="lastUpdated" #actions>
-        <span class="hidden text-xs text-[var(--md-sys-color-on-surface-variant)] lg:inline">{{ t('admin.dashboard.updatedAt', { time: formatDate(lastUpdated) }) }}</span>
+        <span class="hidden text-xs text-[var(--md-sys-color-on-surface-variant)] lg:inline">{{ t('admin.dashboard.updatedAt', { time: formatBusinessTimestamp(lastUpdated, { locale: locale === 'zh-CN' ? 'zh-CN' : 'en-US', preset: 'compactMonthDayTime' }) }) }}</span>
       </template>
     </PageHeader>
 
@@ -350,7 +342,7 @@ onMounted(() => {
         <div v-else-if="pendingContents.length" class="admin-panel-list">
           <NuxtLink v-for="item in pendingContents" :key="item.id" :to="{ path: '/admin/content', query: { review: item.id } }" class="group grid gap-3 px-5 py-3.5 no-underline transition hover:bg-[var(--md-sys-color-surface-container)] md:grid-cols-[auto_minmax(0,1fr)_auto]">
             <span class="h-11 w-[72px] overflow-hidden rounded-lg bg-[var(--md-sys-color-surface-container-high)]"><img v-if="item.coverUrl" loading="lazy" decoding="async" :src="item.coverUrl" alt="" class="size-full object-cover"><span v-else class="grid size-full place-items-center text-[var(--md-sys-color-on-surface-variant)]"><UIcon name="i-lucide-image-off" class="size-4" /></span></span>
-            <span class="min-w-0"><strong class="block truncate text-sm text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)]">{{ item.title }}</strong><span class="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-[var(--md-sys-color-on-surface-variant)]"><span>{{ contentTypeLabel(item.type) }}</span><span>{{ item.authorNickname || `@${item.authorUsername}` }}</span><span>{{ formatDate(item.submittedAt) }}</span></span></span>
+            <span class="min-w-0"><strong class="block truncate text-sm text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)]">{{ item.title }}</strong><span class="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-[var(--md-sys-color-on-surface-variant)]"><span>{{ contentTypeLabel(item.type) }}</span><span>{{ item.authorNickname || `@${item.authorUsername}` }}</span><span>{{ formatBusinessTimestamp(item.submittedAt, { locale: locale === 'zh-CN' ? 'zh-CN' : 'en-US', preset: 'compactMonthDayTime' }) }}</span></span></span>
             <StatusBadge class="self-center" tone="warning" :label="t(`admin.content.subject.${item.subject}`)" />
           </NuxtLink>
         </div>
@@ -380,7 +372,7 @@ onMounted(() => {
         <div v-if="recentUsers.length" class="admin-panel-list">
           <NuxtLink v-for="user in recentUsers" :key="user.id" :to="`/admin/users/${user.id}`" class="flex items-center gap-3 px-5 py-3 no-underline transition hover:bg-[var(--md-sys-color-surface-container)]">
             <span class="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--md-sys-color-primary-container)] text-sm font-bold text-[var(--md-sys-color-on-primary-container)]">{{ userInitial(user) }}</span>
-            <span class="min-w-0 flex-1"><strong class="block truncate text-sm text-[var(--md-sys-color-on-surface)]">{{ userDisplayName(user) }}</strong><span class="block truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">@{{ user.username || '—' }} · {{ formatDate(user.createdAt) }}</span></span>
+            <span class="min-w-0 flex-1"><strong class="block truncate text-sm text-[var(--md-sys-color-on-surface)]">{{ userDisplayName(user) }}</strong><span class="block truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">@{{ user.username || '—' }} · {{ formatBusinessTimestamp(user.createdAt, { locale: locale === 'zh-CN' ? 'zh-CN' : 'en-US', preset: 'compactMonthDayTime' }) }}</span></span>
             <StatusBadge size="sm" :tone="user.status === 1 ? 'success' : 'danger'" :label="user.status === 1 ? t('admin.users.status.active') : t('admin.users.status.banned')" />
           </NuxtLink>
         </div>

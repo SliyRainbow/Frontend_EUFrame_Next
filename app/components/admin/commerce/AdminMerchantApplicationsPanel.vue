@@ -16,6 +16,7 @@ import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { ApiError } from '../../../services/http'
+import { formatBusinessTimestamp } from '../../../utils/dateTime'
 import {
   approveMerchantApplication,
   fetchMerchantApplications,
@@ -102,14 +103,6 @@ function switchStatus(next: string) {
   status.value = resolved
   page.value = 1
   void load()
-}
-
-function formatDate(iso: string | null | undefined): string {
-  if (!iso) return '—'
-  const d = new Date(iso)
-  return Number.isNaN(d.getTime())
-    ? iso
-    : new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(d)
 }
 
 function changePage(next: number) {
@@ -303,7 +296,7 @@ onMounted(() => { void load() })
         </div>
         <dl v-if="viewing.reviewedAt" class="grid gap-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">
           <dt class="font-semibold">{{ t('admin.merchantApplications.columns.review') }}</dt>
-          <dd>{{ t('admin.merchantApplications.reviewedBy', { uid: viewing.reviewerUserId ?? '-' }) }} · {{ formatDate(viewing.reviewedAt) }}</dd>
+          <dd>{{ t('admin.merchantApplications.reviewedBy', { uid: viewing.reviewerUserId ?? '-' }) }} · {{ formatBusinessTimestamp(viewing.reviewedAt, { locale, preset: 'mediumDateTime', invalidFallback: 'raw' }) }}</dd>
           <dd v-if="viewing.reviewNote" class="whitespace-pre-line break-words text-[var(--md-sys-color-on-surface)]">{{ viewing.reviewNote }}</dd>
         </dl>
       </div>

@@ -1,6 +1,7 @@
 import type { GalleryCardData, GameCardData, LiteratureBookData, ContentRecommendationItem, VideoCardData } from '../../../types/content'
 import { isRecommendableContentType } from '../../../types/content'
 import type { MusicTrackData } from '../../../types/music'
+import { formatBusinessTimestamp } from '../../../utils/dateTime'
 import { safeImageUrl } from '../../../utils/safeUrl'
 import type { ContentFeedItem } from '../model/feed'
 import { normalizeGamePlatforms } from './gameInfo'
@@ -21,11 +22,6 @@ export function formatCount(value: number | null): string {
     return `${(count / 10000).toFixed(1)}万`
   }
   return String(count)
-}
-
-function formatDate(value: string | null): string {
-  if (!value) return '刚刚'
-  return value.slice(0, 10)
 }
 
 /**
@@ -90,7 +86,7 @@ export function mapContentToVideoCard(content: ContentFeedItem): VideoCardData {
     likes: formatCount(content.likeCount),
     danmaku: formatCount(content.commentCount),
     duration: previewText(content, 'duration', ''),
-    relativeTime: formatDate(content.createdAt),
+    relativeTime: formatBusinessTimestamp(content.createdAt, { preset: 'isoDate', emptyFallback: '刚刚' }),
     followed: false,
     thumbHue: stableHue(content.id),
     tags: [...content.tags]
@@ -117,7 +113,7 @@ export function mapContentToGalleryCard(content: ContentFeedItem): GalleryCardDa
     tags: [...content.tags],
     views: formatCount(content.viewCount),
     likes: formatCount(content.likeCount),
-    ago: formatDate(content.createdAt),
+    ago: formatBusinessTimestamp(content.createdAt, { preset: 'isoDate', emptyFallback: '刚刚' }),
     thumbHue: stableHue(content.id)
   }
 }
@@ -150,7 +146,7 @@ export function mapContentToGameCard(content: ContentFeedItem): GameCardData {
     tags: [...content.tags],
     views: formatCount(content.viewCount),
     likes: formatCount(content.likeCount),
-    ago: formatDate(content.createdAt)
+    ago: formatBusinessTimestamp(content.createdAt, { preset: 'isoDate', emptyFallback: '刚刚' })
   }
 }
 
@@ -187,7 +183,7 @@ export function mapContentToMusicTrack(content: ContentFeedItem, rank = 1): Musi
     coverHue: stableHue(content.id),
     coverUrl: content.coverUrl,
     tags: [...content.tags],
-    date: formatDate(content.createdAt),
+    date: formatBusinessTimestamp(content.createdAt, { preset: 'isoDate', emptyFallback: '刚刚' }),
     views: formatCount(content.viewCount),
     likes: formatCount(content.likeCount)
   }

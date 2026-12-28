@@ -18,6 +18,7 @@ import { useAdminUsers } from '../../../composables/admin/useAdminUsers'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { ApiError } from '../../../services/http'
+import { formatBusinessTimestamp } from '../../../utils/dateTime'
 import { ACCOUNT_STATUS, type AdminUserView } from '../../../features/user/api/admin'
 
 const { t, te } = useI18n()
@@ -87,19 +88,6 @@ async function onPageChange(p: number) {
     if (err instanceof ApiError) err.silent = true
     feedback.error(err instanceof Error ? err : t('admin.common.operationFailed'))
   }
-}
-
-function formatDate(iso: string | null | undefined): string {
-  if (!iso) return '—'
-  const ts = Date.parse(iso)
-  if (!Number.isFinite(ts)) return iso
-  const d = new Date(ts)
-  const yyyy = d.getFullYear()
-  const mm = String(d.getMonth() + 1).padStart(2, '0')
-  const dd = String(d.getDate()).padStart(2, '0')
-  const hh = String(d.getHours()).padStart(2, '0')
-  const mi = String(d.getMinutes()).padStart(2, '0')
-  return `${yyyy}-${mm}-${dd} ${hh}:${mi}`
 }
 
 function roleLabel(role: string | null | undefined): string {
@@ -210,7 +198,7 @@ function statusBadge(status: number): { labelKey: string; tone: StatusTone } {
           <span class="font-mono tabular-nums">{{ (row as AdminUserView).points ?? 0 }}</span>
         </template>
         <template #cell-createdAt="{ row }">
-          <span class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ formatDate((row as AdminUserView).createdAt) }}</span>
+          <span class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ formatBusinessTimestamp((row as AdminUserView).createdAt, { preset: 'isoDateTime', invalidFallback: 'raw' }) }}</span>
         </template>
         <template #cell-actions="{ row }">
           <md-text-button

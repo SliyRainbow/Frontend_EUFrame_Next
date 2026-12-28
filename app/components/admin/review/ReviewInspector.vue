@@ -21,6 +21,7 @@ import { GAME_PLATFORMS } from '../../../features/content/model/game'
 import { safeImageUrl } from '../../../utils/safeUrl'
 import { formatFileSize } from '../../../utils/fileSize'
 import { textOf } from '../../../utils/controlValue'
+import { formatBusinessTimestamp } from '../../../utils/dateTime'
 
 interface InspectorSpecItem {
   key: string
@@ -313,9 +314,9 @@ const checks = computed(() => props.detail.riskFlags.map((code) => {
 }))
 
 const timestamps = computed(() => [
-  { key: 'createdAt', icon: 'i-lucide-calendar-plus', value: formatDate(props.detail.createdAt), muted: !props.detail.createdAt },
-  { key: 'updatedAt', icon: 'i-lucide-history', value: formatDate(props.detail.updatedAt), muted: !props.detail.updatedAt },
-  { key: 'publishedAt', icon: 'i-lucide-rocket', value: formatDate(props.detail.publishedAt), muted: !props.detail.publishedAt }
+  { key: 'createdAt', icon: 'i-lucide-calendar-plus', value: formatBusinessTimestamp(props.detail.createdAt, { locale: locale.value, preset: 'shortDateTime', invalidFallback: 'raw' }), muted: !props.detail.createdAt },
+  { key: 'updatedAt', icon: 'i-lucide-history', value: formatBusinessTimestamp(props.detail.updatedAt, { locale: locale.value, preset: 'shortDateTime', invalidFallback: 'raw' }), muted: !props.detail.updatedAt },
+  { key: 'publishedAt', icon: 'i-lucide-rocket', value: formatBusinessTimestamp(props.detail.publishedAt, { locale: locale.value, preset: 'shortDateTime', invalidFallback: 'raw' }), muted: !props.detail.publishedAt }
 ])
 
 const sortedMedia = computed(() => [...baseMediaItems.value].sort((a, b) => {
@@ -386,14 +387,6 @@ function termName(term: ArticleTaxonomyTerm): string {
 
 function translated(key: string, fallback: string): string {
   return te(key) ? t(key) : fallback
-}
-
-function formatDate(value: string | null | undefined): string {
-  if (!value) return '—'
-  const date = new Date(value)
-  return Number.isNaN(date.getTime())
-    ? value
-    : new Intl.DateTimeFormat(locale.value, { dateStyle: 'short', timeStyle: 'short' }).format(date)
 }
 
 function mediaIcon(media: ReviewMediaItem): string {
@@ -630,8 +623,8 @@ function eventReasonCode(event: ReviewEvent): string {
         </p>
         <div v-if="detail.revision" class="inspector-note" data-testid="review-inspector-revision">
           <strong>{{ t(`${INSPECTOR}.revision.${detail.revision.status}`) }}</strong>
-          <span>{{ t(`${INSPECTOR}.revision.updatedAt`, { date: formatDate(detail.revision.updatedAt) }) }}</span>
-          <span v-if="detail.revision.submittedAt">{{ t(`${INSPECTOR}.revision.submittedAt`, { date: formatDate(detail.revision.submittedAt) }) }}</span>
+          <span>{{ t(`${INSPECTOR}.revision.updatedAt`, { date: formatBusinessTimestamp(detail.revision.updatedAt, { locale, preset: 'shortDateTime', invalidFallback: 'raw' }) }) }}</span>
+          <span v-if="detail.revision.submittedAt">{{ t(`${INSPECTOR}.revision.submittedAt`, { date: formatBusinessTimestamp(detail.revision.submittedAt, { locale, preset: 'shortDateTime', invalidFallback: 'raw' }) }) }}</span>
           <span v-if="detail.revision.rejectionReason">{{ t(`${INSPECTOR}.basics.rejectionReason`, { reason: detail.revision.rejectionReason }) }}</span>
         </div>
       </section>

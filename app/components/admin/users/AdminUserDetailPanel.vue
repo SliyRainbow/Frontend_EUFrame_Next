@@ -18,6 +18,7 @@ import UserSanctionPanel from './UserSanctionPanel.vue'
 import { useAdminUserDetailPage } from '../../../composables/admin/useAdminUserDetailPage'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { ACCOUNT_STATUS } from '../../../features/user/api/admin'
+import { formatBusinessTimestamp } from '../../../utils/dateTime'
 import { safeImageUrl } from '../../../utils/safeUrl'
 import { textOf } from '../../../utils/controlValue'
 
@@ -76,14 +77,6 @@ function roleLabel(role: string | null | undefined): string {
   if (!role) return '—'
   const key = `admin.system.opt.role.${role}`
   return te(key) ? t(key) : role
-}
-
-function formatDate(iso: string | null | undefined): string {
-  if (!iso) return '—'
-  const d = new Date(iso)
-  return Number.isNaN(d.getTime())
-    ? iso
-    : new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(d)
 }
 
 const needsProfileConfirm = computed(() => {
@@ -220,7 +213,7 @@ async function onConfirmWallet() {
               <span>UID {{ detail.user.value.id }}</span>
               <span v-if="detail.user.value.email">{{ detail.user.value.email }}</span>
               <span v-if="detail.user.value.phone">{{ detail.user.value.phone }}</span>
-              <span>{{ t('admin.users.columns.createdAt') }}: {{ formatDate(detail.user.value.createdAt) }}</span>
+              <span>{{ t('admin.users.columns.createdAt') }}: {{ formatBusinessTimestamp(detail.user.value.createdAt, { locale, preset: 'mediumDateTime', invalidFallback: 'raw' }) }}</span>
             </p>
           </div>
         </div>

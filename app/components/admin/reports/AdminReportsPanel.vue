@@ -24,6 +24,7 @@ import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { ApiError } from '../../../services/http'
+import { formatBusinessTimestamp } from '../../../utils/dateTime'
 import {
   fetchAdminReports,
   handleAdminReport,
@@ -247,14 +248,6 @@ async function confirmHandle() {
   }
 }
 
-function formatDate(value: string | null): string {
-  if (!value) return ''
-  const date = new Date(value)
-  return Number.isNaN(date.getTime())
-    ? value
-    : new Intl.DateTimeFormat(locale.value, { dateStyle: 'short', timeStyle: 'short' }).format(date)
-}
-
 function typeLabel(value: ReportTargetType | ''): string {
   return value ? t(`admin.reports.targetType.${value}`) : t('admin.reports.allTypes')
 }
@@ -353,7 +346,7 @@ onMounted(() => { void load(1) })
             <p class="truncate text-xs">
               {{ t('admin.reports.handledBy', {
                 name: (row as AdminReportItem).handledByName,
-                time: formatDate((row as AdminReportItem).handledAt)
+                time: formatBusinessTimestamp((row as AdminReportItem).handledAt, { locale, preset: 'shortDateTime', emptyFallback: '', invalidFallback: 'raw' })
               }) }}
             </p>
             <p v-if="(row as AdminReportItem).handledNote" class="truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">
@@ -362,7 +355,7 @@ onMounted(() => { void load(1) })
           </div>
         </template>
         <template #cell-createdAt="{ row }">
-          <span class="text-xs">{{ formatDate((row as AdminReportItem).createdAt) }}</span>
+          <span class="text-xs">{{ formatBusinessTimestamp((row as AdminReportItem).createdAt, { locale, preset: 'shortDateTime', emptyFallback: '', invalidFallback: 'raw' }) }}</span>
         </template>
         <template #cell-actions="{ row }">
           <div class="flex items-center justify-end gap-0.5">
