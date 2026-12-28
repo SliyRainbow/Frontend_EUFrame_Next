@@ -1,19 +1,20 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { navigateTo, useI18n, useRoute } from '#imports'
+import { useI18n } from '#imports'
 import ModalDialog from '../ui/ModalDialog.vue'
 import AuthPanel from './AuthPanel.vue'
 import { useAuthDialog } from '../../composables/auth/useAuthDialog'
+import { useAuthDialogSync } from '../../composables/auth/useAuthDialogSync'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
-import { safeImageUrl, safeInternalRoute } from '../../utils/safeUrl'
+import { safeImageUrl } from '../../utils/safeUrl'
 
 /** Application-level authentication dialog with configurable brand artwork or MD3 expressive canvas. */
 const { t } = useI18n()
-const route = useRoute()
 const siteSettings = useSiteSettings()
-const { authDialog, closeAuthDialog, dismissAuthDialog, switchAuthMode, syncRouteAuthQuery } = useAuthDialog()
-const { currentUser, isAuthenticated, bootRefreshPending } = useAuthSession()
+const { authDialog, dismissAuthDialog, switchAuthMode } = useAuthDialog()
+const { bootRefreshPending } = useAuthSession()
+const { finishAuth } = useAuthDialogSync()
 
 const artFailed = ref(false)
 const configuredBannerUrl = computed(() => {
@@ -31,23 +32,6 @@ const visible = computed(() => authDialog.value.open && !bootRefreshPending.valu
 const mode = computed(() => authDialog.value.mode)
 const modeKey = computed(() => mode.value === 'forgot-password' ? 'forgotPassword' : mode.value)
 const title = computed(() => t(`auth.modes.${modeKey.value}.title`))
-
-/** Close the dialog and resume the validated destination after authentication. */
-function finishAuth() {
-  if (!authDialog.value.open) return
-  const target = safeInternalRoute(authDialog.value.redirect) || '/'
-  closeAuthDialog()
-  if (target !== route.fullPath) void navigateTo(target, { replace: true })
-}
-
-// The login response has no role; wait for /users/me before running route guards.
-watch(() => currentUser.value?.role, (role) => {
-  if (role) finishAuth()
-})
-watch(() => route.fullPath, () => {
-  if (syncRouteAuthQuery(route, isAuthenticated.value)) return
-  closeAuthDialog()
-})
 </script>
 
 <template>

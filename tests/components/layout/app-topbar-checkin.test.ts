@@ -85,10 +85,12 @@ describe('AppTopbar', () => {
     expect(router.push).toHaveBeenCalledWith('/creator')
   })
 
-  it('admin mode separates left breadcrumbs from right-side command trigger and hides public actions', () => {
+  it('admin mode separates left breadcrumbs from right-side command trigger and hides public actions', async () => {
     setMockRoute({ path: '/admin/system/site-basics' })
     useAuthSession().currentUser.value = { id: '1', username: 'admin', role: 'ADMIN' }
     const wrapper = mount(AppTopbar, { props: { mode: 'admin' }, global })
+    await vi.dynamicImportSettled()
+    await flushPromises()
 
     expect(wrapper.find('[data-testid="checkin-trigger"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="upload-button"]').exists()).toBe(false)
@@ -115,6 +117,8 @@ describe('AppTopbar', () => {
       canFulfilOrders: true
     }
     const wrapper = mount(AppTopbar, { props: { mode: 'merchant' }, global, attachTo: document.body })
+    await vi.dynamicImportSettled()
+    await flushPromises()
 
     expect(wrapper.find('[data-testid="checkin-trigger"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="upload-button"]').exists()).toBe(false)
@@ -206,6 +210,8 @@ describe('CheckInPopover', () => {
     const dialog = useAuthDialog()
 
     await wrapper.get('[data-testid="checkin-root"]').trigger('mouseenter')
+    await vi.dynamicImportSettled()
+    await flushPromises()
 
     const action = wrapper.get('[data-testid="checkin-action"]')
     expect(action.text()).toBe('登录后签到')
@@ -239,6 +245,7 @@ describe('CheckInPopover', () => {
 
     const wrapper = mount(CheckInPopover, { global })
     await wrapper.get('[data-testid="checkin-root"]').trigger('mouseenter')
+    await vi.dynamicImportSettled()
     await flushPromises()
 
     expect(wrapper.get('[data-testid="checkin-month"]').text()).toBe('五月累计签到')
@@ -279,6 +286,7 @@ describe('CheckInPopover', () => {
 
     const wrapper = mount(CheckInPopover, { global })
     await wrapper.get('[data-testid="checkin-root"]').trigger('mouseenter')
+    await vi.dynamicImportSettled()
     await flushPromises()
 
     expect(wrapper.get('[data-testid="checkin-progress"]').text()).toBe('5 / 31')
@@ -304,6 +312,8 @@ describe('CheckInPopover', () => {
 
     await trigger.trigger('pointerdown', { pointerType: 'touch' })
     await trigger.trigger('click')
+    await vi.dynamicImportSettled()
+    await flushPromises()
     const panel = wrapper.get('[data-testid="checkin-calendar"]')
     expect(panel.classes()).toEqual(expect.arrayContaining(['inset-x-3', 'mx-auto', 'sm:right-0', 'sm:w-72']))
 

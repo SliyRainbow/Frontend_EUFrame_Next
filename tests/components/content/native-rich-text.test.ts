@@ -97,6 +97,7 @@ describe('native reading disclosures', () => {
     const imgs = forumWrapper.findAll('blockquote img')
     expect(imgs).toHaveLength(2)
     await imgs[1]!.trigger('click')
+    await vi.dynamicImportSettled()
     await nextTick()
 
     expect(hostWrapper.find('[data-testid="rich-text-image-lightbox"]').exists()).toBe(true)

@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { preloadRouteComponents, useI18n, useRoute, useRouter } from '#imports'
-import AdminCommandPalette from './AdminCommandPalette.vue'
 import CheckInPopover from './CheckInPopover.vue'
 import TopbarSearch from './TopbarSearch.vue'
 import { resolveAdminBreadcrumbs } from '../../config/adminNavigation'
@@ -13,6 +12,8 @@ import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { useUserTheme } from '../../composables/theme/useUserTheme'
 import { showsTopbarAction, type TopbarAction } from '../../features/theme/model/layout'
 import type { AppShellMode } from '../../types/layout'
+
+const AdminCommandPalette = defineAsyncComponent(() => import('./AdminCommandPalette.vue'))
 
 const { t } = useI18n()
 const route = useRoute()
@@ -56,11 +57,23 @@ const emit = defineEmits<{
 }>()
 
 const searchRef = ref<InstanceType<typeof TopbarSearch> | null>(null)
-const adminPaletteRef = ref<InstanceType<typeof AdminCommandPalette> | null>(null)
+const adminPaletteRef = ref<{ open: () => void | Promise<void> } | null>(null)
+const pendingPaletteOpen = ref(false)
+
+watch(adminPaletteRef, (palette) => {
+  if (palette && pendingPaletteOpen.value) {
+    pendingPaletteOpen.value = false
+    void palette.open()
+  }
+})
 
 function openMobileSearch() {
   if (isWorkspaceCommandMode.value) {
-    void adminPaletteRef.value?.open()
+    if (adminPaletteRef.value) {
+      void adminPaletteRef.value.open()
+    } else {
+      pendingPaletteOpen.value = true
+    }
     return
   }
   void searchRef.value?.open()

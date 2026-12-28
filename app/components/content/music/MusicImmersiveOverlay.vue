@@ -91,7 +91,7 @@ watch(open, value => {
   queueOpen.value = false
   mobilePane.value = 'cover'
   if (value) void nextTick(() => closeButton.value?.focus())
-})
+}, { immediate: true })
 watch(hasLyrics, value => {
   if (!value) mobilePane.value = 'cover'
 })
