@@ -21,6 +21,7 @@ import { approveModerationComment, deleteModerationComment, fetchModerationComme
 import type { CommentModerationStatus, ModerationComment } from '../../../features/content/model/commentModeration'
 import { resolveArticleDetailRoute } from '../../../features/content/presentation/articleDetailRoute'
 import { isValidId, routeParamId } from '../../../utils/id'
+import { formatBusinessTimestamp } from '../../../utils/dateTime'
 
 const props = withDefaults(defineProps<{
   defaultStatus?: CommentModerationStatus
@@ -241,14 +242,6 @@ function commentLink(row: ModerationComment) {
   return row.status === 'VISIBLE' ? `${path}?comment=${encodeURIComponent(row.id)}#comment-${row.id}` : path
 }
 
-function formatTime(value: string | null): string {
-  if (!value) return ''
-  const date = new Date(value)
-  return Number.isNaN(date.getTime())
-    ? value
-    : new Intl.DateTimeFormat(locale.value, { dateStyle: 'short', timeStyle: 'short' }).format(date)
-}
-
 onMounted(() => { void load(1) })
 </script>
 
@@ -446,14 +439,14 @@ onMounted(() => { void load(1) })
             :datetime="(row as ModerationComment).createdAt"
             class="text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]"
           >
-            {{ formatTime((row as ModerationComment).createdAt) }}
+            {{ formatBusinessTimestamp((row as ModerationComment).createdAt, { locale, preset: 'shortDateTime', emptyFallback: '', invalidFallback: 'raw' }) }}
           </time>
         </template>
 
         <template #cell-deletion="{ row }">
           <div class="min-w-0 space-y-1 py-1 text-xs">
             <p v-if="(row as ModerationComment).deletedBy || (row as ModerationComment).deletedAt" class="m-0 font-medium text-[var(--md-sys-color-on-surface)]">
-              {{ t(`${PAGE}.deletedBy`, { name: (row as ModerationComment).deletedByName ?? t(`${PAGE}.unknownModerator`), time: formatTime((row as ModerationComment).deletedAt) }) }}
+              {{ t(`${PAGE}.deletedBy`, { name: (row as ModerationComment).deletedByName ?? t(`${PAGE}.unknownModerator`), time: formatBusinessTimestamp((row as ModerationComment).deletedAt, { locale, preset: 'shortDateTime', emptyFallback: '', invalidFallback: 'raw' }) }) }}
             </p>
             <p v-else class="m-0 text-[var(--md-sys-color-on-surface-variant)]">
               {{ t(`${PAGE}.legacyDeleted`) }}

@@ -119,4 +119,31 @@ describe('UserSanctionPanel', () => {
     expect(wrapper.find('form').exists()).toBe(false)
     expect(wrapper.text()).toContain('暂无处置记录')
   })
+
+  it('formats sanction timestamps in Asia/Shanghai and preserves raw invalid values', async () => {
+    const startsAt = '2026-05-01T16:30:00Z' // 2026-05-02 00:30 in Asia/Shanghai
+    const expiresAt = '2026-05-04T16:30:00Z' // 2026-05-05 00:30 in Asia/Shanghai
+    const expectedStart = new Intl.DateTimeFormat('zh-CN', {
+      timeZone: 'Asia/Shanghai',
+      dateStyle: 'short',
+      timeStyle: 'short'
+    }).format(new Date(startsAt))
+    const expectedExpire = new Intl.DateTimeFormat('zh-CN', {
+      timeZone: 'Asia/Shanghai',
+      dateStyle: 'short',
+      timeStyle: 'short'
+    }).format(new Date(expiresAt))
+
+    api.fetchUserSanctions.mockResolvedValue([
+      record({ id: '1', active: true, startsAt, expiresAt }),
+      record({ id: '2', active: false, startsAt: 'legacy-invalid-ts', expiresAt: null })
+    ])
+    const wrapper = mount(UserSanctionPanel, { props: { userId: '9' }, global })
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="admin-user-mute-state"]').text()).toContain(expectedExpire)
+    expect(wrapper.get('[data-sanction-id="1"]').text()).toContain(expectedStart)
+    expect(wrapper.get('[data-sanction-id="2"]').text()).toContain('legacy-invalid-ts')
+    wrapper.unmount()
+  })
 })

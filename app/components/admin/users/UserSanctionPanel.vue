@@ -20,6 +20,7 @@ import {
   type AdminSanctionRecord
 } from '../../../features/moderation/api/sanctionAdmin'
 import { textOf } from '../../../utils/controlValue'
+import { formatBusinessTimestamp } from '../../../utils/dateTime'
 
 const REASON_MAX_LENGTH = 500
 const HISTORY_LIMIT = 20
@@ -131,14 +132,6 @@ function recordState(record: AdminSanctionRecord): 'active' | 'revoked' | 'expir
   return record.revokedAt ? 'revoked' : 'expired'
 }
 
-function formatTime(value: string | null): string {
-  if (!value) return ''
-  const date = new Date(value)
-  return Number.isNaN(date.getTime())
-    ? value
-    : new Intl.DateTimeFormat(locale.value, { dateStyle: 'short', timeStyle: 'short' }).format(date)
-}
-
 watch(() => props.userId, () => { void load() })
 onMounted(() => { void load() })
 </script>
@@ -161,7 +154,7 @@ onMounted(() => { void load() })
     >
       <div v-if="active" class="min-w-0">
         <p class="m-0 font-semibold">
-          {{ active.expiresAt ? t('admin.sanctions.activeUntil', { time: formatTime(active.expiresAt) }) : t('admin.sanctions.activeForever') }}
+          {{ active.expiresAt ? t('admin.sanctions.activeUntil', { time: formatBusinessTimestamp(active.expiresAt, { locale, preset: 'shortDateTime', emptyFallback: '', invalidFallback: 'raw' }) }) : t('admin.sanctions.activeForever') }}
         </p>
         <p v-if="active.reason" class="m-0 mt-0.5 break-words text-xs">{{ t('admin.sanctions.activeReason', { reason: active.reason }) }}</p>
       </div>
@@ -210,7 +203,7 @@ onMounted(() => { void load() })
             {{ record.reason || t('admin.sanctions.noReason') }}
           </p>
           <p class="m-0 text-xs text-[var(--md-sys-color-on-surface-variant)]">
-            {{ t('admin.sanctions.recordMeta', { time: formatTime(record.startsAt), operator: record.issuedByName }) }}
+            {{ t('admin.sanctions.recordMeta', { time: formatBusinessTimestamp(record.startsAt, { locale, preset: 'shortDateTime', emptyFallback: '', invalidFallback: 'raw' }), operator: record.issuedByName }) }}
           </p>
         </li>
       </ol>

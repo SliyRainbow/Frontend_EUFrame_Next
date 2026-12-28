@@ -27,6 +27,7 @@ import {
   type AdminForumReplyStatus
 } from '../../../features/forum/api/admin'
 import { isValidId, routeParamId } from '../../../utils/id'
+import { formatBusinessTimestamp } from '../../../utils/dateTime'
 
 const props = withDefaults(defineProps<{
   syncQuery?: boolean
@@ -229,14 +230,6 @@ function filterBy(key: 'topicId' | 'userId', value: string, label?: string) {
 
 function topicLink(row: AdminForumReplyItem): string {
   return `/community/topic/${encodeURIComponent(row.topicId)}`
-}
-
-function formatTime(value: string | null): string {
-  if (!value) return ''
-  const date = new Date(value)
-  return Number.isNaN(date.getTime())
-    ? value
-    : new Intl.DateTimeFormat(locale.value, { dateStyle: 'short', timeStyle: 'short' }).format(date)
 }
 
 async function toggleHighlight(row: AdminForumReplyItem) {
@@ -511,7 +504,7 @@ onMounted(() => { void load(1) })
             :datetime="(row as AdminForumReplyItem).createdAt"
             class="text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]"
           >
-            {{ formatTime((row as AdminForumReplyItem).createdAt) }}
+            {{ formatBusinessTimestamp((row as AdminForumReplyItem).createdAt, { locale, preset: 'shortDateTime', emptyFallback: '', invalidFallback: 'raw' }) }}
           </time>
         </template>
 
@@ -523,7 +516,7 @@ onMounted(() => { void load(1) })
             >
               {{ t(`${NS}.deletedBy`, {
                 name: (row as AdminForumReplyItem).deletedByName ?? t(`${NS}.unknownModerator`),
-                time: formatTime((row as AdminForumReplyItem).deletedAt)
+                time: formatBusinessTimestamp((row as AdminForumReplyItem).deletedAt, { locale, preset: 'shortDateTime', emptyFallback: '', invalidFallback: 'raw' })
               }) }}
             </p>
             <p v-else class="m-0 text-[var(--md-sys-color-on-surface-variant)]">

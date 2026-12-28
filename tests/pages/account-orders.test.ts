@@ -336,6 +336,27 @@ describe('AccountOrdersPage', () => {
     await flushPromises()
     expect(wrapper.find('[data-testid="order-detail-page"]').exists()).toBe(false)
   })
+
+  it('formats order createdAt in Asia/Shanghai and preserves empty/invalid fallbacks', async () => {
+    orderApi.fetchOrders.mockResolvedValue({
+      content: [
+        order({ id: '101', createdAt: '2026-05-01T16:05:00Z' }),
+        order({ id: '102', createdAt: '' }),
+        order({ id: '103', createdAt: 'not-a-timestamp' })
+      ],
+      number: 0,
+      size: 20,
+      totalElements: 3,
+      totalPages: 1
+    })
+    const wrapper = mount(OrdersPage, { global })
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="orders-card-101"]').text()).toContain('2026-05-02 00:05')
+    expect(wrapper.get('[data-testid="orders-card-102"]').text()).toContain('—')
+    expect(wrapper.get('[data-testid="orders-card-103"]').text()).toContain('not-a-timestamp')
+    wrapper.unmount()
+  })
 })
 
 function mountDetail(id = '42') {
