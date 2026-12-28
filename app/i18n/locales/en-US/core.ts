@@ -343,6 +343,7 @@ export default {
     copiedImage: 'Poster copied to clipboard',
     copyImageUnsupported: 'Clipboard image copy is unavailable; saving poster instead',
     copiedLink: 'Share link copied to clipboard',
+    copyLinkFailed: 'Could not copy link. Please copy the page URL from the address bar.',
     savedPoster: 'HD share poster saved'
   }
 }

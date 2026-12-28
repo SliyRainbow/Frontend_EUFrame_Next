@@ -36,7 +36,7 @@ import {
   refundRetryState
 } from '../../../features/commerce/model/afterSaleAdmin'
 import { formatOrderTime } from '../../../features/commerce/presentation/order'
-import { formatMoneyAmount } from '../../../utils/amount'
+import { useMoneyFormatter } from '../../../composables/commerce/useMoneyFormatter'
 
 const props = defineProps<{
   /** 要看的售后；null 即关闭。 */
@@ -132,9 +132,7 @@ function close() {
   emit('close')
 }
 
-function money(amount: string | null): string {
-  return t('admin.commerce.money', { amount: formatMoneyAmount(amount) })
-}
+const money = useMoneyFormatter()
 
 /** 整单要退回的：余额或现金付的单是钱，积分付的单是积分。 */
 function afterSaleValue(sale: AfterSale): string {

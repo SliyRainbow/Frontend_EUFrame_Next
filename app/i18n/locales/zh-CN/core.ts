@@ -349,6 +349,7 @@ export default {
     copiedImage: '海报图片已复制，可直接粘贴发送',
     copyImageUnsupported: '当前浏览器不支持直接复制图片，已为您触发保存海报',
     copiedLink: '分享链接已复制到剪贴板',
+    copyLinkFailed: '复制链接失败，请手动复制浏览器地址栏链接',
     savedPoster: '高清分享海报已保存'
   }
 }

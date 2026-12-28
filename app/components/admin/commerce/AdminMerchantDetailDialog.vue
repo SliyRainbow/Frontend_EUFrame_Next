@@ -25,7 +25,7 @@ import {
 import type { AdminMerchant, MerchantEvent, MerchantTier } from '../../../features/commerce/model/merchantAdmin'
 import type { MerchantFunds } from '../../../features/commerce/model/settlement'
 import { formatOrderTime } from '../../../features/commerce/presentation/order'
-import { formatMoneyAmount } from '../../../utils/amount'
+import { useMoneyFormatter } from '../../../composables/commerce/useMoneyFormatter'
 
 const props = withDefaults(defineProps<{
   /** 要看的店铺；null 即关闭。 */
@@ -137,9 +137,7 @@ async function loadEvents(id: string) {
   }
 }
 
-function money(amount: string | null): string {
-  return t('admin.commerce.money', { amount: formatMoneyAmount(amount) })
-}
+const money = useMoneyFormatter()
 
 function points(value: number): string {
   return t('admin.commerce.points', { points: value })

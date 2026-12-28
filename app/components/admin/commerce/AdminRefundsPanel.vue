@@ -26,7 +26,7 @@ import { REFUND_RESOLUTION_NOTE_MAX_LENGTH, type Refund } from '../../../feature
 import { refundConclusions, type RefundConclusion } from '../../../features/commerce/model/afterSaleAdmin'
 import type { CashPayment } from '../../../features/commerce/model/orderAdmin'
 import { formatOrderTime } from '../../../features/commerce/presentation/order'
-import { formatMoneyAmount } from '../../../utils/amount'
+import { useMoneyFormatter } from '../../../composables/commerce/useMoneyFormatter'
 import { routeParamId } from '../../../utils/id'
 
 const PAGE = 'admin.refunds'
@@ -161,9 +161,7 @@ function switchTab(next: string) {
   void load(1)
 }
 
-function money(amount: string | null): string {
-  return t('admin.commerce.money', { amount: formatMoneyAmount(amount) })
-}
+const money = useMoneyFormatter()
 
 function refundValue(refund: Refund): string {
   return refund.points !== null ? t('admin.commerce.points', { points: refund.points }) : money(refund.amount)

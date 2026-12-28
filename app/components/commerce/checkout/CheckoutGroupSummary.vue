@@ -7,7 +7,8 @@
  */
 import { computed } from 'vue'
 import { useI18n } from '#imports'
-import { isZeroAmount, formatMoneyAmount } from '../../../utils/amount'
+import { isZeroAmount } from '../../../utils/amount'
+import { useMoneyFormatter } from '../../../composables/commerce/useMoneyFormatter'
 import { freeShippingGap, type OrderQuote, type SettlementCurrency } from '../../../features/commerce/model/checkout'
 
 const props = defineProps<{
@@ -19,9 +20,7 @@ const props = defineProps<{
 
 const { t } = useI18n()
 
-function money(amount: string): string {
-  return t('pages.market.card.money', { amount: formatMoneyAmount(amount) })
-}
+const money = useMoneyFormatter('pages.market.card.money')
 
 function points(value: number): string {
   return t('pages.market.card.points', { points: value })

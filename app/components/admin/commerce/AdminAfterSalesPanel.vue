@@ -19,7 +19,7 @@ import { ApiError } from '../../../services/http'
 import { fetchAdminAfterSales } from '../../../features/commerce/api/afterSaleAdmin'
 import type { AfterSale, AfterSaleStatus } from '../../../features/commerce/model/afterSale'
 import { formatOrderTime } from '../../../features/commerce/presentation/order'
-import { formatMoneyAmount } from '../../../utils/amount'
+import { useMoneyFormatter } from '../../../composables/commerce/useMoneyFormatter'
 import { isValidId, routeParamId } from '../../../utils/id'
 
 const PAGE = 'admin.afterSales'
@@ -159,9 +159,7 @@ function onAfterSaleChanged() {
   void load()
 }
 
-function money(amount: string | null): string {
-  return t('admin.commerce.money', { amount: formatMoneyAmount(amount) })
-}
+const money = useMoneyFormatter()
 
 function valueOf(row: AfterSale): string {
   return row.refundAmount !== null ? money(row.refundAmount) : t('admin.commerce.points', { points: row.refundPoints })

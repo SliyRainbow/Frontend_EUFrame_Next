@@ -30,7 +30,7 @@ import {
 } from '../../../features/commerce/model/order'
 import type { AfterSale, Refund } from '../../../features/commerce/model/afterSale'
 import { formatOrderTime } from '../../../features/commerce/presentation/order'
-import { formatMoneyAmount } from '../../../utils/amount'
+import { useMoneyFormatter } from '../../../composables/commerce/useMoneyFormatter'
 import { isValidId } from '../../../utils/id'
 
 const props = defineProps<{
@@ -99,9 +99,7 @@ watch(identity, () => {
   void load()
 }, { immediate: true })
 
-function money(amount: string | null): string {
-  return t('admin.commerce.money', { amount: formatMoneyAmount(amount) })
-}
+const money = useMoneyFormatter()
 
 function points(value: number | null): string {
   return t('admin.commerce.points', { points: value ?? 0 })
