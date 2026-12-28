@@ -1,12 +1,34 @@
 import type { IconifyIcon, IconifyJSON } from '@iconify/types'
 import { addCollection, getIcon } from '@iconify/vue'
-import { lucideIcons } from './lucideIcons'
+import { ref } from 'vue'
+import { extendedLucideIconNames, lucideIcons } from './lucideIcons'
 import { mdiIcons } from './mdiIcons'
 
-// Both collections are bundled with the application. UIcon resolves icon data from
-// this registry directly, so rendering never falls through to the Iconify API.
+// Core Lucide and MDI collections are bundled synchronously so SSR and public shell icons
+// render without network requests. Backoffice/picker Lucide icons load on demand from a
+// local async chunk and register via addCollection, still with zero Iconify API calls.
 addCollection(lucideIcons)
 addCollection(mdiIcons)
+
+const EMPTY_ICON: IconifyIcon = { body: '', width: 24, height: 24 }
+const extendedIconsVersion = ref(0)
+let extendedIconsLoaded = false
+let extendedIconsPromise: Promise<void> | null = null
+
+export function ensureExtendedLucideIcons(): Promise<void> {
+  if (extendedIconsLoaded) return Promise.resolve()
+  extendedIconsPromise ??= import('./lucideIconsExtended')
+    .then(({ lucideIconsExtended }) => {
+      addCollection(lucideIconsExtended)
+      extendedIconsLoaded = true
+      extendedIconsVersion.value += 1
+    })
+    .catch((error) => {
+      extendedIconsPromise = null
+      throw error
+    })
+  return extendedIconsPromise
+}
 
 const legacyMdiAliases: Record<string, string> = {
   'book-open-filled': 'book-open-page-variant',
@@ -54,7 +76,9 @@ function parseIconName(name: string): { prefix?: 'lucide' | 'mdi'; icon: string 
 export function resolveLocalIconName(name: string): string {
   const { prefix, icon } = parseIconName(name)
 
-  if (prefix !== 'mdi' && includesIcon(lucideIcons, icon)) return `lucide:${icon}`
+  if (prefix !== 'mdi' && (includesIcon(lucideIcons, icon) || extendedLucideIconNames.has(icon))) {
+    return `lucide:${icon}`
+  }
   if (prefix === 'mdi' && includesIcon(mdiIcons, icon)) return `mdi:${icon}`
 
   const legacyName = legacyMdiAliases[icon]
@@ -65,5 +89,19 @@ export function resolveLocalIconName(name: string): string {
 }
 
 export function resolveLocalIcon(name: string): IconifyIcon {
-  return getIcon(resolveLocalIconName(name)) ?? getIcon('lucide:circle-help') as IconifyIcon
+  // Touch reactive counter so UIcon's computed re-evaluates once extended icons finish loading.
+  void extendedIconsVersion.value
+
+  const resolved = resolveLocalIconName(name)
+  const local = getIcon(resolved)
+  if (local) return local
+
+  if (resolved.startsWith('lucide:') && extendedLucideIconNames.has(resolved.slice(7))) {
+    if (typeof window !== 'undefined') {
+      void ensureExtendedLucideIcons().catch(() => {})
+    }
+    return EMPTY_ICON
+  }
+
+  return getIcon('lucide:circle-help') as IconifyIcon
 }

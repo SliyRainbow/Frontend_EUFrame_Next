@@ -86,7 +86,7 @@ describe('route transition coordination', () => {
     }
   })
 
-  it('keeps the existing GSAP leave and enter animation for same-layout pages', () => {
+  it('keeps the existing GSAP leave and enter animation for same-layout pages', async () => {
     const applyScroll = vi.fn()
     const transition = createSameLayoutPageTransition(applyScroll)
     const element = document.createElement('section')
@@ -95,8 +95,10 @@ describe('route transition coordination', () => {
 
     transition.onBeforeLeave(element)
     transition.onLeave(element, leaveDone)
+    await vi.dynamicImportSettled()
     transition.onBeforeEnter(element)
     transition.onEnter(element, enterDone)
+    await vi.dynamicImportSettled()
 
     expect(transition.mode).toBe('out-in')
     expect(gsapMocks.to).toHaveBeenNthCalledWith(1, element, expect.objectContaining({

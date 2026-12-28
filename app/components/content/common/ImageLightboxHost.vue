@@ -3,10 +3,11 @@
  * 应用根级图片灯箱宿主：承接 `useImageLightbox()` 发起的正文与评论插图预览，
  * 在路由发生切换时自动收起，避免跨页面残留模态层。
  */
-import { watch } from 'vue'
+import { defineAsyncComponent, watch } from 'vue'
 import { useRoute } from '#imports'
 import { useImageLightbox } from '../../../composables/ui/useImageLightbox'
-import ImageLightbox from './ImageLightbox.vue'
+
+const ImageLightbox = defineAsyncComponent(() => import('./ImageLightbox.vue'))
 
 const route = useRoute()
 const { lightbox, selectLightboxImage, closeImageLightbox } = useImageLightbox()

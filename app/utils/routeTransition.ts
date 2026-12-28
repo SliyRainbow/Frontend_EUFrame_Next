@@ -1,7 +1,25 @@
 import { nextTick } from 'vue'
-import { gsap } from 'gsap'
 import { createTransitionInteraction } from './uiMotion'
 import { prefersReducedMotion } from '../composables/ui/useReducedMotion'
+
+type GsapInstance = typeof import('gsap')['gsap']
+
+let gsapModule: GsapInstance | null = null
+let gsapPromise: Promise<GsapInstance> | null = null
+
+function loadGsap(): Promise<GsapInstance> {
+  if (gsapModule) return Promise.resolve(gsapModule)
+  gsapPromise ??= import('gsap')
+    .then((mod) => {
+      gsapModule = mod.gsap
+      return mod.gsap
+    })
+    .catch((error) => {
+      gsapPromise = null
+      throw error
+    })
+  return gsapPromise
+}
 
 interface RouteWithLayout {
   fullPath?: string
@@ -150,30 +168,55 @@ export function animateCrossLayoutContentFallback(root: ParentNode = document): 
   if (prefersReducedMotion()) return
   const content = root.querySelector<HTMLElement>('[data-testid="app-content"]')
   if (!content) return
-  gsap.killTweensOf(content)
-  notifyPageTransition('start')
-  gsap.fromTo(
-    content,
-    { autoAlpha: 0, y: 8 },
-    {
-      autoAlpha: 1,
-      y: 0,
-      duration: 0.3,
-      ease: 'power2.out',
-      onComplete: () => {
-        clearTransitionStyles(content)
-        notifyPageTransition('end')
+  const run = (gsap: GsapInstance) => {
+    gsap.killTweensOf(content)
+    notifyPageTransition('start')
+    gsap.fromTo(
+      content,
+      { autoAlpha: 0, y: 8 },
+      {
+        autoAlpha: 1,
+        y: 0,
+        duration: 0.3,
+        ease: 'power2.out',
+        onComplete: () => {
+          clearTransitionStyles(content)
+          notifyPageTransition('end')
+        }
       }
-    }
-  )
+    )
+  }
+  if (gsapModule) {
+    run(gsapModule)
+    return
+  }
+  void loadGsap().then(run).catch(() => {
+    clearTransitionStyles(content)
+    notifyPageTransition('end')
+  })
 }
 
 function clearTransitionStyles(element: Element) {
-  gsap.set(element, { clearProps: 'opacity,transform,visibility' })
+  if (gsapModule) {
+    gsapModule.set(element, { clearProps: 'opacity,transform,visibility' })
+    return
+  }
+  if (element instanceof HTMLElement) {
+    element.style.opacity = ''
+    element.style.transform = ''
+    element.style.visibility = ''
+  }
 }
 
 export function createSameLayoutPageTransition(applyPendingScroll: (element: Element) => void) {
   const interaction = createTransitionInteraction()
+  const activeTokens = new WeakMap<Element, number>()
+
+  function nextToken(element: Element): number {
+    const token = (activeTokens.get(element) ?? 0) + 1
+    activeTokens.set(element, token)
+    return token
+  }
 
   function finishTransition(element: Element) {
     clearTransitionStyles(element)
@@ -182,7 +225,8 @@ export function createSameLayoutPageTransition(applyPendingScroll: (element: Ele
   }
 
   function cancelTransition(element: Element) {
-    gsap.killTweensOf(element)
+    nextToken(element)
+    gsapModule?.killTweensOf(element)
     finishTransition(element)
   }
 
@@ -191,14 +235,15 @@ export function createSameLayoutPageTransition(applyPendingScroll: (element: Ele
     mode: 'out-in' as const,
     css: false,
     onBeforeLeave(element: Element) {
-      gsap.killTweensOf(element)
+      nextToken(element)
+      gsapModule?.killTweensOf(element)
       interaction.suspend(element)
       if (prefersReducedMotion()) {
         finishTransition(element)
         return
       }
       notifyPageTransition('start')
-      gsap.set(element, { autoAlpha: 1, y: 0 })
+      gsapModule?.set(element, { autoAlpha: 1, y: 0 })
     },
     onLeave(element: Element, done: () => void) {
       if (prefersReducedMotion()) {
@@ -207,26 +252,48 @@ export function createSameLayoutPageTransition(applyPendingScroll: (element: Ele
         return
       }
 
-      gsap.to(element, {
-        autoAlpha: 0,
-        y: -5,
-        duration: 0.34,
-        ease: 'power2.inOut',
-        onComplete: () => {
+      const token = nextToken(element)
+      const animate = (gsap: GsapInstance) => {
+        if (activeTokens.get(element) !== token) return
+        gsap.to(element, {
+          autoAlpha: 0,
+          y: -5,
+          duration: 0.34,
+          ease: 'power2.inOut',
+          onComplete: () => {
+            finishTransition(element)
+            done()
+          }
+        })
+      }
+
+      if (gsapModule) {
+        animate(gsapModule)
+        return
+      }
+
+      void loadGsap()
+        .then(animate)
+        .catch(() => {
+          if (activeTokens.get(element) !== token) return
           finishTransition(element)
           done()
-        }
-      })
+        })
     },
     onBeforeEnter(element: Element) {
-      gsap.killTweensOf(element)
+      nextToken(element)
+      gsapModule?.killTweensOf(element)
       interaction.suspend(element)
       if (prefersReducedMotion()) {
         finishTransition(element)
         return
       }
       notifyPageTransition('start')
-      gsap.set(element, { autoAlpha: 0, y: 5 })
+      if (gsapModule) {
+        gsapModule.set(element, { autoAlpha: 0, y: 5 })
+      } else if (element instanceof HTMLElement) {
+        element.style.opacity = '0'
+      }
     },
     onEnter(element: Element, done: () => void) {
       // 滚动必须在这里应用，不能放 onBeforeEnter：Vue 的 beforeEnter 在 hostInsert 之前触发，
@@ -239,16 +306,36 @@ export function createSameLayoutPageTransition(applyPendingScroll: (element: Ele
         return
       }
 
-      gsap.to(element, {
-        autoAlpha: 1,
-        y: 0,
-        duration: 0.34,
-        ease: 'power2.inOut',
-        onComplete: () => {
+      const token = nextToken(element)
+      const animate = (gsap: GsapInstance, needsInitialState: boolean) => {
+        if (activeTokens.get(element) !== token) return
+        if (needsInitialState) {
+          gsap.set(element, { autoAlpha: 0, y: 5 })
+        }
+        gsap.to(element, {
+          autoAlpha: 1,
+          y: 0,
+          duration: 0.34,
+          ease: 'power2.inOut',
+          onComplete: () => {
+            finishTransition(element)
+            done()
+          }
+        })
+      }
+
+      if (gsapModule) {
+        animate(gsapModule, false)
+        return
+      }
+
+      void loadGsap()
+        .then(gsap => animate(gsap, true))
+        .catch(() => {
+          if (activeTokens.get(element) !== token) return
           finishTransition(element)
           done()
-        }
-      })
+        })
     },
     onEnterCancelled: cancelTransition,
     onLeaveCancelled: cancelTransition

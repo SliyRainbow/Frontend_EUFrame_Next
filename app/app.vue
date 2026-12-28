@@ -1,10 +1,8 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, onServerPrefetch, provide, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, onServerPrefetch, provide, ref, watch } from 'vue'
 import { navigateTo, useHead, useNuxtApp, useRoute, useRouter } from '#imports'
-import MusicImmersiveOverlay from './components/content/music/MusicImmersiveOverlay.vue'
 import ImageLightboxHost from './components/content/common/ImageLightboxHost.vue'
 import SharePosterHost from './components/shared/SharePosterHost.vue'
-import AuthDialog from './components/auth/AuthDialog.vue'
 import { onSiteSettingsChanged, useSiteSettings } from './composables/system/useSiteSettings'
 import { evaluateRoutePolicy } from './features/system/model/sitePolicy'
 import { applyPendingLayoutScroll } from './utils/layoutScroll'
@@ -16,9 +14,14 @@ import {
   setupCrossLayoutViewTransition
 } from './utils/routeTransition'
 import { buildAuthLandingRoute, useAuthDialog } from './composables/auth/useAuthDialog'
+import { useAuthDialogSync } from './composables/auth/useAuthDialogSync'
 import { useAuthSession } from './composables/auth/useAuthSession'
+import { useMusicPlayer } from './composables/music/useMusicPlayer'
 import { useRecommendationCardFeedback } from './composables/recommendation/useRecommendationCardFeedback'
 import { CONTENT_CARD_FEEDBACK } from './composables/recommendation/cardFeedbackContext'
+
+const MusicImmersiveOverlay = defineAsyncComponent(() => import('./components/content/music/MusicImmersiveOverlay.vue'))
+const AuthDialog = defineAsyncComponent(() => import('./components/auth/AuthDialog.vue'))
 
 /**
  * 同 layout 路由替换沿用 GSAP 淡出/进入；跨 layout 时禁用内层页面过渡，
@@ -32,11 +35,29 @@ const nuxtApp = useNuxtApp()
 const route = useRoute()
 const router = useRouter()
 const siteSettings = useSiteSettings()
-const { isAuthenticated, isAdministrator } = useAuthSession()
+const { isAuthenticated, isAdministrator, bootRefreshPending } = useAuthSession()
 const { authDialog, dismissedPath, openAuthDialog } = useAuthDialog()
+const musicPlayer = useMusicPlayer()
+const authDialogMounted = ref(false)
+const musicImmersiveMounted = ref(false)
 provide(CONTENT_CARD_FEEDBACK, { feedback: useRecommendationCardFeedback(), enabled: isAuthenticated })
 
 if (import.meta.client) {
+  useAuthDialogSync()
+  watch(
+    () => authDialog.value.open && !bootRefreshPending.value,
+    (open) => {
+      if (open) authDialogMounted.value = true
+    },
+    { immediate: true }
+  )
+  watch(
+    () => musicPlayer.immersiveOpen.value && Boolean(musicPlayer.meta.value),
+    (open) => {
+      if (open) musicImmersiveMounted.value = true
+    },
+    { immediate: true }
+  )
   watch(
     () => [siteSettings.settings.value, isAuthenticated.value, isAdministrator.value, route.fullPath] as const,
     ([settings, authed, admin]) => {
@@ -203,12 +224,12 @@ const pageTransition = computed(() => crossingLayout.value ? false : sameLayoutP
   <!-- 全站唯一的登录弹窗：挂在 app 根，跨 layout / 跨路由都不会被卸载，
        入口一律通过 useAuthDialog().openAuthDialog() 打开；仅客户端挂载以避免 SSR Teleport + Transition 水合失配。 -->
   <ClientOnly>
-    <AuthDialog />
+    <AuthDialog v-if="authDialogMounted" />
     <SharePosterHost />
   </ClientOnly>
   <!-- 全屏沉浸播放层：同样挂 app 根——音频状态在 runtime 单例，
        不受 NuxtLayout 的 out-in 过渡（会整体卸载重建 AppShell）影响。 -->
-  <MusicImmersiveOverlay />
+  <MusicImmersiveOverlay v-if="musicImmersiveMounted" />
   <!-- 富文本与评论插图共用的全局灯箱宿主，复用全站唯一的 ImageLightbox 组件。 -->
   <ImageLightboxHost />
 </template>
