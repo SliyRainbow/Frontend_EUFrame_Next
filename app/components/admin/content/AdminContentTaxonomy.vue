@@ -426,7 +426,6 @@ onMounted(() => {
 })
 </script>
 
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <section data-testid="admin-taxonomy" class="space-y-4 pb-8">
     <PageHeader

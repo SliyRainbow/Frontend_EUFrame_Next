@@ -103,7 +103,6 @@ function clearIcon() {
 }
 </script>
 
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <div class="admin-icon-picker" :data-testid="testId">
     <span class="ui-dialog-field-label">{{ label }}</span>

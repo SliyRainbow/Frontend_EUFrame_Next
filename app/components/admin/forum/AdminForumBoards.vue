@@ -457,7 +457,6 @@ async function confirmRemoveCategory() {
 onMounted(() => { void load() })
 </script>
 
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <section data-testid="admin-forum-boards-page" class="space-y-4 pb-8">
     <PageHeader

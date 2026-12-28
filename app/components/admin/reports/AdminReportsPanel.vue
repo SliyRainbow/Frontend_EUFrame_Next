@@ -255,7 +255,6 @@ function typeLabel(value: ReportTargetType | ''): string {
 onMounted(() => { void load(1) })
 </script>
 
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <div data-testid="admin-reports-page" class="space-y-4 pb-8">
     <PageHeader

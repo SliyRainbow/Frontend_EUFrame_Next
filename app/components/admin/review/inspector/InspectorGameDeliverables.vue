@@ -225,7 +225,6 @@ async function copyValue(key: string, raw: string | null | undefined) {
 </script>
 
 <!-- Material Web components expose native named slots. -->
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <section class="deliverables" data-testid="inspector-game-deliverables">
     <h4 v-if="showHeading" class="deliverables__heading">

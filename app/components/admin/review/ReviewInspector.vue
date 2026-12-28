@@ -20,6 +20,7 @@ import type { ContentReviewDetail, ReviewEvent, ReviewMediaItem } from '../../..
 import { GAME_PLATFORMS } from '../../../features/content/model/game'
 import { safeImageUrl } from '../../../utils/safeUrl'
 import { formatFileSize } from '../../../utils/fileSize'
+import { textOf } from '../../../utils/controlValue'
 import { formatBusinessTimestamp } from '../../../utils/dateTime'
 
 interface InspectorSpecItem {
@@ -408,14 +409,9 @@ function eventReasonCode(event: ReviewEvent): string {
   if (!event.reasonCode || event.action === 'REVISE') return ''
   return translated(`admin.content.review.reasonDialog.codes.${event.reasonCode}`, event.reasonCode)
 }
-
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
-}
 </script>
 
 <!-- Material Web components use native named slots; Vue's deprecated slot-attribute rule only targets Vue components. -->
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <ReviewInspectorPanel
     v-model:open="open"
@@ -644,7 +640,7 @@ function valueFromEvent(event: Event): string {
           :value="note"
           :maxlength="1000"
           :placeholder="t(`${INSPECTOR}.note.hint`)"
-          @input="emit('update:note', valueFromEvent($event))"
+          @input="emit('update:note', textOf($event))"
         />
       </section>
     </div>

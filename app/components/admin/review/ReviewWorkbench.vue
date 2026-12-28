@@ -94,7 +94,6 @@ function onReject() {
 </script>
 
 <!-- Material Web components use native named slots; Vue's deprecated slot-attribute rule only targets Vue components. -->
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <div class="review-workbench" data-testid="review-workbench" :aria-label="t(`${WORKBENCH}.rootLabel`)">
     <ReviewToolbar
@@ -253,6 +252,7 @@ function onReject() {
                 data-testid="review-version-proposed"
                 @click="setShowingVersion('proposed')"
               >
+                <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Dynamic Material Web button uses native icon slot. -->
                 <UIcon slot="icon" name="i-lucide-sparkles" class="size-3.5" />
                 {{ t(`${WORKBENCH}.versions.proposed`) }}
               </component>
@@ -264,6 +264,7 @@ function onReject() {
                 data-testid="review-version-current"
                 @click="setShowingVersion('current')"
               >
+                <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Dynamic Material Web button uses native icon slot. -->
                 <UIcon slot="icon" name="i-lucide-globe" class="size-3.5" />
                 {{ t(`${WORKBENCH}.versions.current`) }}
               </component>

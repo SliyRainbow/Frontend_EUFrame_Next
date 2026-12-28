@@ -62,7 +62,6 @@ onBeforeUnmount(() => {
 })
 </script>
 
-<!-- eslint-disable vue/no-deprecated-slot-attribute -- Material Web uses a native icon slot. -->
 <template>
   <main
     data-testid="site-maintenance-state"

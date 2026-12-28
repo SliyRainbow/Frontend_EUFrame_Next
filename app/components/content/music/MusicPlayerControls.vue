@@ -55,7 +55,6 @@ function changeMute(event: Event) {
 </script>
 
 <template>
-  <!-- eslint-disable vue/no-deprecated-slot-attribute -->
   <div class="music-controls" :class="`music-controls--${size}`">
     <MusicSeekBar
       :position="position"

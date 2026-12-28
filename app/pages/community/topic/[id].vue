@@ -527,7 +527,6 @@ const typeBadge = computed(() => {
               class="topic-meta-action"
               @click="handleEditTopic"
             >
-              <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- the Material Web custom element reads the native slot. -->
               <UIcon slot="icon" name="i-lucide-pencil" class="size-4" />{{ t('forum.topic.edit') }}
             </md-text-button>
             <md-text-button
@@ -536,7 +535,6 @@ const typeBadge = computed(() => {
               class="topic-meta-action topic-meta-action--danger"
               @click="confirmTarget = 'topic'"
             >
-              <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- the Material Web custom element reads the native slot. -->
               <UIcon slot="icon" name="i-lucide-trash-2" class="size-4" />{{ t('forum.topic.delete') }}
             </md-text-button>
           </template>

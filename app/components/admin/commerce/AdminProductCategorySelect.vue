@@ -6,6 +6,7 @@ import { computed } from 'vue'
 import { useI18n } from '#imports'
 import type { AdminProductCategory } from '../../../features/commerce/model/category'
 import { assignableCategories } from '../../../features/commerce/model/productCategoryAdmin'
+import { textOf } from '../../../utils/controlValue'
 
 const props = defineProps<{
   /** 选中的分类 id；空串表示「不分类」。 */
@@ -32,14 +33,9 @@ const options = computed(() => {
       : row.displayName
   }))
 })
-
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
-}
 </script>
 
 <!-- Material Web selects use native named headline slots. -->
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <md-outlined-select
     class="w-full"
@@ -48,7 +44,7 @@ function valueFromEvent(event: Event): string {
     :label="t('admin.products.fields.category')"
     :value="modelValue"
     :disabled="disabled || undefined"
-    @change="emit('update:modelValue', valueFromEvent($event))"
+    @change="emit('update:modelValue', textOf($event))"
   >
     <md-select-option value="" :data-testid="testId ? `${testId}-none` : undefined">
       <div slot="headline">{{ t('admin.products.category.none') }}</div>

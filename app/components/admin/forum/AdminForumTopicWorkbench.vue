@@ -93,7 +93,6 @@ function onSaveRevision(payload: AdminForumTopicRevisionPayload) {
 </script>
 
 <!-- Material Web components use native named slots. -->
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <div class="forum-workbench" data-testid="forum-topic-workbench" :aria-label="t(`${WB}.rootLabel`)">
     <ReviewToolbar

@@ -570,7 +570,6 @@ function onDocumentPointerDown(event: PointerEvent) {
 </script>
 
 <!-- Material Web components use native named slots; Vue's deprecated slot-attribute rule only targets Vue components. -->
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <section ref="rootRef" data-testid="review-literature-preview" class="review-novel" :style="reviewTypographyVars">
     <!-- 区块 1（按需）：独立作品导读卡片，采用 MD3 Grid 手风琴平滑收展，不再套在章节外层大卡片内 -->
@@ -665,6 +664,7 @@ function onDocumentPointerDown(event: PointerEvent) {
                   data-testid="review-chapter-diff-toggle"
                   @click="toggleDiff({ chapter: active, index: activeIndex, mark: activeMark })"
                 >
+                  <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Dynamic Material Web button uses native icon slot. -->
                   <UIcon slot="icon" name="i-lucide-git-compare" class="size-3.5" />
                   {{ t(`${PREVIEW}.diff.toggle`) }}
                 </component>
@@ -674,6 +674,7 @@ function onDocumentPointerDown(event: PointerEvent) {
                   :data-testid="`review-chapter-flag-${activeIndex}`"
                   @click="toggleFlag(activeIndex)"
                 >
+                  <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Dynamic Material Web button uses native icon slot. -->
                   <UIcon slot="icon" :name="isFlagged(activeIndex) ? 'i-lucide-flag' : 'i-lucide-flag-triangle-right'" class="size-3.5" />
                   {{ isFlagged(activeIndex) ? t(`${PREVIEW}.flagged`) : t(`${PREVIEW}.flagIssue`) }}
                 </component>
@@ -908,6 +909,7 @@ function onDocumentPointerDown(event: PointerEvent) {
               data-testid="review-literature-filter-changed"
               @click="toggleOnlyChanged"
             >
+              <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Dynamic Material Web button uses native icon slot. -->
               <UIcon slot="icon" :name="onlyChanged ? 'i-lucide-layers' : 'i-lucide-filter'" class="size-3.5" />
               {{ onlyChanged
                 ? t(`${PREVIEW}.showAllChapters`, { count: chapters.length })
@@ -1044,6 +1046,7 @@ function onDocumentPointerDown(event: PointerEvent) {
                   class="review-novel__compact-btn"
                   @click="toggleDiff(item)"
                 >
+                  <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Dynamic Material Web button uses native icon slot. -->
                   <UIcon slot="icon" name="i-lucide-git-compare" class="size-3.5" />
                   {{ t(`${PREVIEW}.diff.toggle`) }}
                 </component>
@@ -1053,6 +1056,7 @@ function onDocumentPointerDown(event: PointerEvent) {
                   :data-testid="`review-chapter-flag-${item.index}`"
                   @click="toggleFlag(item.index)"
                 >
+                  <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Dynamic Material Web button uses native icon slot. -->
                   <UIcon slot="icon" :name="isFlagged(item.index) ? 'i-lucide-flag' : 'i-lucide-flag-triangle-right'" class="size-3.5" />
                   {{ isFlagged(item.index) ? t(`${PREVIEW}.flagged`) : t(`${PREVIEW}.flagIssue`) }}
                 </component>

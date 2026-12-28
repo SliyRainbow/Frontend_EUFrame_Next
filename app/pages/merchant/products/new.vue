@@ -69,7 +69,6 @@ useSeo({ title: () => t('merchant.products.createTitle'), robots: 'noindex,nofol
     >
       <template #actions>
         <md-outlined-button type="button" data-testid="merchant-product-back" @click="goBack">
-          <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Material Web reads native slots -->
           <UIcon slot="icon" name="i-lucide-arrow-left" class="size-4" />
           {{ t('merchant.products.editor.backToList') }}
         </md-outlined-button>

@@ -21,6 +21,7 @@ import {
   type GameReleaseDraft,
   type GameShowcaseMediaDraft
 } from '../../../../features/content/model/gameDraft'
+import { textOf } from '../../../../utils/controlValue'
 
 const props = withDefaults(defineProps<{
   releases: GameReleaseDraft[]
@@ -71,7 +72,7 @@ function policyOf(assetId: string): DownloadPolicy {
 }
 
 function setPolicy(assetId: string, event: Event) {
-  const next = valueFromEvent(event)
+  const next = textOf(event)
   if (assetId && isDownloadPolicy(next)) {
     emit('update:policy', assetId, next)
   }
@@ -85,10 +86,6 @@ function assetLabel(assetId: string): string {
 function thumbUrl(assetId: string): string {
   if (!assetId || brokenThumbs.value[assetId]) return ''
   return props.previewUrls[assetId] || `/api/v1/media/${encodeURIComponent(assetId)}/content`
-}
-
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
 }
 
 function addShowcaseItem() {
@@ -266,7 +263,6 @@ function removeLink(releaseIndex: number, linkIndex: number) {
 </script>
 
 <!-- Material Web components use native named slots. -->
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <div class="game-editor-stack" data-testid="review-editor-game-resources">
     <input ref="fileInput" class="sr-only" type="file" :accept="acceptAttribute" @change="onFileSelected">
@@ -321,7 +317,7 @@ function removeLink(releaseIndex: number, linkIndex: number) {
             :maxlength="100"
             :value="item.label"
             :disabled="disabled || undefined"
-            @input="updateShowcaseLabel(idx, valueFromEvent($event))"
+            @input="updateShowcaseLabel(idx, textOf($event))"
           />
           <div class="flex items-center gap-0.5">
             <md-icon-button type="button" :disabled="disabled || idx === 0 || undefined" :aria-label="t('common.moveUp')" @click="moveShowcase(idx, -1)">
@@ -372,14 +368,14 @@ function removeLink(releaseIndex: number, linkIndex: number) {
               :maxlength="64"
               :value="rel.versionName"
               :disabled="disabled || undefined"
-              @input="updateRelease(relIdx, { versionName: valueFromEvent($event) })"
+              @input="updateRelease(relIdx, { versionName: textOf($event) })"
             />
             <md-outlined-text-field
               :label="t(`${SECTION}.releaseDate`)"
               placeholder="YYYY-MM-DD"
               :value="rel.releaseDate"
               :disabled="disabled || undefined"
-              @input="updateRelease(relIdx, { releaseDate: valueFromEvent($event) })"
+              @input="updateRelease(relIdx, { releaseDate: textOf($event) })"
             />
             <md-icon-button
               v-if="releases.length > 1"
@@ -399,7 +395,7 @@ function removeLink(releaseIndex: number, linkIndex: number) {
             :maxlength="2000"
             :value="rel.notes"
             :disabled="disabled || undefined"
-            @input="updateRelease(relIdx, { notes: valueFromEvent($event) })"
+            @input="updateRelease(relIdx, { notes: textOf($event) })"
           />
 
           <!-- 站内直传安装包 -->
@@ -461,14 +457,14 @@ function removeLink(releaseIndex: number, linkIndex: number) {
                     :maxlength="100"
                     :value="pkg.label"
                     :disabled="disabled || undefined"
-                    @input="patchPackage(relIdx, pkgIdx, { label: valueFromEvent($event) })"
+                    @input="patchPackage(relIdx, pkgIdx, { label: textOf($event) })"
                   />
                   <md-outlined-select
                     menu-positioning="fixed"
                     :label="t(`${SECTION}.platform`)"
                     :value="pkg.platform"
                     :disabled="disabled || undefined"
-                    @change="patchPackage(relIdx, pkgIdx, { platform: valueFromEvent($event) as GamePlatform })"
+                    @change="patchPackage(relIdx, pkgIdx, { platform: textOf($event) as GamePlatform })"
                   >
                     <md-select-option v-for="plat in platformOptions" :key="plat.value" :value="plat.value" :display-text="plat.label">
                       <div slot="headline">{{ plat.label }}</div>
@@ -479,7 +475,7 @@ function removeLink(releaseIndex: number, linkIndex: number) {
                     :label="t(`${SECTION}.architecture`)"
                     :value="pkg.architecture"
                     :disabled="disabled || undefined"
-                    @change="patchPackage(relIdx, pkgIdx, { architecture: valueFromEvent($event) as GameArchitecture })"
+                    @change="patchPackage(relIdx, pkgIdx, { architecture: textOf($event) as GameArchitecture })"
                   >
                     <md-select-option v-for="arch in architectureOptions" :key="arch.value" :value="arch.value" :display-text="arch.label">
                       <div slot="headline">{{ arch.label }}</div>
@@ -525,7 +521,7 @@ function removeLink(releaseIndex: number, linkIndex: number) {
                     :maxlength="100"
                     :value="link.label"
                     :disabled="disabled || undefined"
-                    @input="patchLink(relIdx, linkIdx, { label: valueFromEvent($event) })"
+                    @input="patchLink(relIdx, linkIdx, { label: textOf($event) })"
                   />
                   <md-outlined-text-field
                     :label="t(`${SECTION}.linkUrl`)"
@@ -533,7 +529,7 @@ function removeLink(releaseIndex: number, linkIndex: number) {
                     :maxlength="2048"
                     :value="link.url"
                     :disabled="disabled || undefined"
-                    @input="patchLink(relIdx, linkIdx, { url: valueFromEvent($event) })"
+                    @input="patchLink(relIdx, linkIdx, { url: textOf($event) })"
                   />
                   <md-icon-button
                     type="button"
@@ -550,14 +546,14 @@ function removeLink(releaseIndex: number, linkIndex: number) {
                     :maxlength="32"
                     :value="link.extractionCode"
                     :disabled="disabled || undefined"
-                    @input="patchLink(relIdx, linkIdx, { extractionCode: valueFromEvent($event) })"
+                    @input="patchLink(relIdx, linkIdx, { extractionCode: textOf($event) })"
                   />
                   <md-outlined-select
                     menu-positioning="fixed"
                     :label="t(`${SECTION}.platform`)"
                     :value="link.platform"
                     :disabled="disabled || undefined"
-                    @change="patchLink(relIdx, linkIdx, { platform: valueFromEvent($event) as GamePlatform })"
+                    @change="patchLink(relIdx, linkIdx, { platform: textOf($event) as GamePlatform })"
                   >
                     <md-select-option v-for="plat in platformOptions" :key="plat.value" :value="plat.value" :display-text="plat.label">
                       <div slot="headline">{{ plat.label }}</div>
@@ -569,7 +565,7 @@ function removeLink(releaseIndex: number, linkIndex: number) {
                     :label="t('download.settings.permission')"
                     :value="link.downloadPolicy || 'ALLOW'"
                     :disabled="disabled || undefined"
-                    @change="patchLink(relIdx, linkIdx, { downloadPolicy: valueFromEvent($event) as DownloadPolicy })"
+                    @change="patchLink(relIdx, linkIdx, { downloadPolicy: textOf($event) as DownloadPolicy })"
                   >
                     <md-select-option v-for="opt in policyOptions" :key="opt.value" :value="opt.value" :display-text="opt.label">
                       <div slot="headline">{{ opt.label }}</div>

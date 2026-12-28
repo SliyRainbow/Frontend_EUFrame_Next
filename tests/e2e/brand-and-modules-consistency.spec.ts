@@ -83,7 +83,9 @@ test('all workspaces uniformly render text brand when logoUrl is empty and unifo
 
   // 3. 进入创作中心工作台（/creator）：同样无图片，统一显示 EUFrameNext 文字品牌
   if (mobile) {
-    await page.getByTestId('mobile-sidebar-backdrop').click()
+    const backdrop = page.getByTestId('mobile-sidebar-backdrop')
+    const box = await backdrop.boundingBox()
+    await backdrop.click({ position: { x: (box?.width ?? 412) - 24, y: 120 } })
   }
   await page.getByTestId('upload-button').click()
   await expect(page).toHaveURL(/\/creator$/)

@@ -89,7 +89,6 @@ function formatUsage(row: AdminForumTagItem): string {
 }
 </script>
 
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <section data-testid="admin-forum-tags-page" class="space-y-4 pb-8">
     <PageHeader

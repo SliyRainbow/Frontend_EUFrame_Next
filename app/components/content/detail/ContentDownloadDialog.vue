@@ -216,7 +216,6 @@ function confirm() {
             :aria-label="t('download.links.revealNamed', { name: link.label })"
             @click="emit('reveal-link', link.id)"
           >
-            <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- the Material Web custom element reads the native slot. -->
             <UIcon slot="icon" :name="pendingLinkId === link.id ? 'i-lucide-loader-circle' : 'i-lucide-link'" class="size-4" :class="{ 'animate-spin': pendingLinkId === link.id }" />
             {{ link.downloadPolicy && link.downloadPolicy !== 'ALLOW' ? t(`download.settings.policies.${link.downloadPolicy}`) : t('download.links.reveal') }}
           </md-filled-tonal-button>

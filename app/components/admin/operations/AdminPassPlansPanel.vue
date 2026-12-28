@@ -102,7 +102,6 @@ async function confirmDelete() {
 onMounted(() => { void load() })
 </script>
 
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <div data-testid="admin-content-pass-plans-page" class="space-y-4 pb-8">
     <PageHeader icon="i-lucide-badge-check" :title="t('admin.contentPassPlans.title')" :description="t('admin.contentPassPlans.description')">

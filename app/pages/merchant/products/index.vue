@@ -205,7 +205,6 @@ useSeo({ title: () => t('merchant.products.title'), description: () => t('mercha
           data-testid="merchant-products-create"
           @click="navigateTo('/merchant/products/new')"
         >
-          <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Material Web reads native slots -->
           <UIcon slot="icon" name="i-lucide-plus" class="size-4" />
           {{ t('merchant.products.create') }}
         </md-filled-button>

@@ -108,7 +108,6 @@ watch(isQueueOpen, value => {
 </script>
 
 <template>
-  <!-- eslint-disable vue/no-deprecated-slot-attribute -->
   <Transition name="music-full">
     <section
       v-if="open && meta"

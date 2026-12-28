@@ -170,7 +170,6 @@ async function onAction() {
       @pointerdown="onTriggerPointerDown"
       @click="onTriggerClick"
     >
-      <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- the Material Web custom element reads the native slot. -->
       <UIcon slot="icon" name="i-lucide-calendar-check" class="size-5" />
       <span class="hidden min-[360px]:inline">{{ t('topbar.checkIn') }}</span>
     </md-filled-tonal-button>

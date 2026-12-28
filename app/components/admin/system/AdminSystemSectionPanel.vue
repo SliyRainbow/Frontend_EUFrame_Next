@@ -29,6 +29,7 @@ import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { ApiError } from '../../../services/http'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
+import { selectedOf, textOf } from '../../../utils/controlValue'
 
 const props = defineProps<{
   entry?: AdminSettingsEntry
@@ -57,18 +58,10 @@ const savingEntryId = ref<string | null>(null)
 const storageRef = ref<{ isDirty?: boolean } | null>(null)
 const uploadPolicyRef = ref<{ isDirty?: boolean } | null>(null)
 
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
-}
-
-function selectedFromEvent(event: Event): boolean {
-  return Boolean((event.target as EventTarget & { selected?: boolean }).selected)
-}
-
 function updateField(entryId: string, field: SettingsField, event: Event) {
   const draft = drafts[entryId]
   if (!draft) return
-  const value = valueFromEvent(event)
+  const value = textOf(event)
   if (field.type === 'number') {
     const parsed = Number(value)
     draft[field.key] = Number.isFinite(parsed) ? parsed : 0
@@ -79,7 +72,7 @@ function updateField(entryId: string, field: SettingsField, event: Event) {
 
 function updateBoolean(entryId: string, fieldKey: string, event: Event) {
   const draft = drafts[entryId]
-  if (draft) draft[fieldKey] = selectedFromEvent(event)
+  if (draft) draft[fieldKey] = selectedOf(event)
 }
 
 function fieldDefault(field: SettingsField): FieldValue {
@@ -288,7 +281,6 @@ onMounted(() => {
 </script>
 
 <!-- Material Web components expose native named slots. -->
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <section data-testid="admin-system-page" class="space-y-5 pb-8">
     <PageHeader

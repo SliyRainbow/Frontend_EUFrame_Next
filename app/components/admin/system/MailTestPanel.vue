@@ -10,6 +10,7 @@ import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { ApiError } from '../../../services/http'
 import { sendAdminTestMail, type MailTestResult } from '../../../features/system/api/admin'
+import { textOf } from '../../../utils/controlValue'
 
 const PANEL = 'admin.system.mailTest'
 const ADDRESS = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -37,10 +38,6 @@ watch(() => props.defaultRecipient, (next, previous) => {
 
 const valid = computed(() => ADDRESS.test(recipient.value.trim()))
 
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
-}
-
 async function send() {
   const to = recipient.value.trim()
   if (!valid.value || busy.value || props.dirty) return
@@ -62,7 +59,6 @@ async function send() {
 </script>
 
 <!-- Material Web components use native named slots; Vue's deprecated slot-attribute rule only targets Vue components. -->
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <section data-testid="mail-test-panel" class="admin-surface-card space-y-3 p-5 sm:p-6">
     <div>
@@ -75,7 +71,7 @@ async function send() {
     <form class="flex flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-start" @submit.prevent="send">
       <md-outlined-text-field
         class="w-full sm:min-w-[16rem] sm:flex-1" data-testid="mail-test-recipient" type="email" :label="t(`${PANEL}.recipient`)"
-        :value="recipient" @input="recipient = valueFromEvent($event)"
+        :value="recipient" @input="recipient = textOf($event)"
       />
       <md-filled-tonal-button type="submit" data-testid="mail-test-send" :disabled="busy || dirty || !valid || undefined">
         <UIcon slot="icon" :name="busy ? 'i-lucide-loader-2' : 'i-lucide-send'" :class="busy ? 'animate-spin' : ''" />

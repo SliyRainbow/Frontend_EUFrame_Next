@@ -414,7 +414,6 @@ useSeo({
               <md-filled-tonal-button data-testid="market-detail-add-cart" :disabled="!canPurchase || addingToCart || undefined" @click="addToCart">{{ t('pages.market.detail.addToCart') }}</md-filled-tonal-button>
               <md-filled-button data-testid="market-detail-buy" :disabled="!canPurchase || undefined" @click="buyNow">{{ t('pages.market.detail.buyNow') }}</md-filled-button>
               <md-text-button data-testid="market-detail-favorite" :disabled="togglingFavorite || undefined" @click="toggleFavorite">
-                <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Material Web uses a native icon slot. -->
                 <UIcon slot="icon" :name="favorited ? 'i-lucide-heart-off' : 'i-lucide-heart'" class="size-4" />
                 {{ favorited ? t('pages.market.detail.unfavorite') : t('pages.market.detail.favorite') }}
               </md-text-button>

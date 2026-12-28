@@ -227,7 +227,6 @@ onMounted(() => {
 </script>
 
 <!-- Material Web components expose native named slots. -->
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <section data-testid="admin-orders-page" class="space-y-4 pb-8">
     <PageHeader icon="i-lucide-receipt-text" :title="t(`${PAGE}.title`)" :description="t(`${PAGE}.description`)">

@@ -19,6 +19,7 @@ import {
   SKU_CODE_MAX_LENGTH,
   SKU_NAME_MAX_LENGTH
 } from '../../features/commerce/model/product'
+import { textOf } from '../../utils/controlValue'
 
 const props = withDefaults(defineProps<{
   variantMode: ProductVariantMode
@@ -49,10 +50,6 @@ const batchStock = ref<string | number>('')
 const activeSkuUploads = ref(0)
 
 const canAddSku = computed(() => !props.disabled && props.multiSkus.length < PRODUCT_MAX_SKUS)
-
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
-}
 
 function patchSingle(patch: Partial<SkuDraftRow>) {
   emit('update:singleSku', { ...props.singleSku, ...patch })
@@ -187,7 +184,7 @@ function onRowUploadChange(uploading: boolean) {
           type="number"
           step="0.01"
           min="0.01"
-          @input="patchSingle({ priceAmount: valueFromEvent($event) })"
+          @input="patchSingle({ priceAmount: textOf($event) })"
         />
         <md-outlined-text-field
           data-testid="product-single-price-points"
@@ -197,7 +194,7 @@ function onRowUploadChange(uploading: boolean) {
           type="number"
           step="1"
           min="1"
-          @input="patchSingle({ pricePoints: valueFromEvent($event) })"
+          @input="patchSingle({ pricePoints: textOf($event) })"
         />
         <md-outlined-text-field
           data-testid="product-single-original-amount"
@@ -207,7 +204,7 @@ function onRowUploadChange(uploading: boolean) {
           type="number"
           step="0.01"
           min="0.01"
-          @input="patchSingle({ originalAmount: valueFromEvent($event) })"
+          @input="patchSingle({ originalAmount: textOf($event) })"
         />
         <md-outlined-text-field
           data-testid="product-single-stock"
@@ -218,7 +215,7 @@ function onRowUploadChange(uploading: boolean) {
           step="1"
           min="0"
           required
-          @input="patchSingle({ stockQuantity: valueFromEvent($event) })"
+          @input="patchSingle({ stockQuantity: textOf($event) })"
         />
       </div>
 
@@ -230,7 +227,7 @@ function onRowUploadChange(uploading: boolean) {
           :value="singleSku.displayName"
           :disabled="disabled || undefined"
           :maxlength="SKU_NAME_MAX_LENGTH"
-          @input="patchSingle({ displayName: valueFromEvent($event) })"
+          @input="patchSingle({ displayName: textOf($event) })"
         />
         <md-outlined-text-field
           data-testid="product-single-sku-code"
@@ -239,7 +236,7 @@ function onRowUploadChange(uploading: boolean) {
           :value="singleSku.skuCode"
           :disabled="disabled || undefined"
           :maxlength="SKU_CODE_MAX_LENGTH"
-          @input="patchSingle({ skuCode: valueFromEvent($event) })"
+          @input="patchSingle({ skuCode: textOf($event) })"
         />
       </div>
     </div>
@@ -318,7 +315,7 @@ function onRowUploadChange(uploading: boolean) {
                 :disabled="disabled || undefined"
                 :maxlength="SKU_NAME_MAX_LENGTH"
                 required
-                @input="patchMultiRow(index, { displayName: valueFromEvent($event) })"
+                @input="patchMultiRow(index, { displayName: textOf($event) })"
               />
               <md-outlined-text-field
                 :data-testid="`product-sku-amount-${index}`"
@@ -328,7 +325,7 @@ function onRowUploadChange(uploading: boolean) {
                 type="number"
                 step="0.01"
                 min="0.01"
-                @input="patchMultiRow(index, { priceAmount: valueFromEvent($event) })"
+                @input="patchMultiRow(index, { priceAmount: textOf($event) })"
               />
               <md-outlined-text-field
                 :data-testid="`product-sku-points-${index}`"
@@ -338,7 +335,7 @@ function onRowUploadChange(uploading: boolean) {
                 type="number"
                 step="1"
                 min="1"
-                @input="patchMultiRow(index, { pricePoints: valueFromEvent($event) })"
+                @input="patchMultiRow(index, { pricePoints: textOf($event) })"
               />
               <md-outlined-text-field
                 :data-testid="`product-sku-original-${index}`"
@@ -348,7 +345,7 @@ function onRowUploadChange(uploading: boolean) {
                 type="number"
                 step="0.01"
                 min="0.01"
-                @input="patchMultiRow(index, { originalAmount: valueFromEvent($event) })"
+                @input="patchMultiRow(index, { originalAmount: textOf($event) })"
               />
               <md-outlined-text-field
                 :data-testid="`product-sku-stock-${index}`"
@@ -359,7 +356,7 @@ function onRowUploadChange(uploading: boolean) {
                 step="1"
                 min="0"
                 required
-                @input="patchMultiRow(index, { stockQuantity: valueFromEvent($event) })"
+                @input="patchMultiRow(index, { stockQuantity: textOf($event) })"
               />
             </div>
           </div>
@@ -424,7 +421,6 @@ function onRowUploadChange(uploading: boolean) {
         :disabled="!canAddSku || undefined"
         @click="addMultiRow"
       >
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Material Web reads native slots -->
         <UIcon slot="icon" name="i-lucide-plus" class="size-4" />
         {{ t('merchant.products.editor.variants.addVariant') }}
       </md-outlined-button>

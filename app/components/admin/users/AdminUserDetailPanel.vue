@@ -20,6 +20,7 @@ import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { ACCOUNT_STATUS } from '../../../features/user/api/admin'
 import { formatBusinessTimestamp } from '../../../utils/dateTime'
 import { safeImageUrl } from '../../../utils/safeUrl'
+import { textOf } from '../../../utils/controlValue'
 
 const props = defineProps<{
   userId: string
@@ -68,10 +69,6 @@ onMounted(() => {
   void reload()
 })
 watch(targetUserId, () => { void reload() })
-
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
-}
 
 const confirmProfileOpen = ref(false)
 const confirmWalletOpen = ref(false)
@@ -141,7 +138,6 @@ async function onConfirmWallet() {
 </script>
 
 <!-- Material Web selects use native named headline slots. -->
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <section data-testid="admin-user-detail" class="space-y-5 pb-8">
     <PageHeader
@@ -244,7 +240,7 @@ async function onConfirmWallet() {
             :label="t('admin.users.form.username')"
             :value="profileForm.username"
             :disabled="!isAdministrator || undefined"
-            @input="profileForm.username = valueFromEvent($event)"
+            @input="profileForm.username = textOf($event)"
           />
 
           <md-outlined-text-field
@@ -254,7 +250,7 @@ async function onConfirmWallet() {
             autocomplete="new-password"
             :label="t('admin.users.form.password')"
             :value="profileForm.password"
-            @input="profileForm.password = valueFromEvent($event)"
+            @input="profileForm.password = textOf($event)"
           />
 
           <div class="grid gap-3 sm:grid-cols-2">
@@ -264,7 +260,7 @@ async function onConfirmWallet() {
               menu-positioning="fixed"
               :label="t('admin.users.form.role')"
               :value="profileForm.role"
-              @change="profileForm.role = valueFromEvent($event) as typeof profileForm.role"
+              @change="profileForm.role = textOf($event) as typeof profileForm.role"
             >
               <md-select-option v-for="role in roleOptions" :key="role" :value="role"><div slot="headline">{{ roleLabel(role) }}</div></md-select-option>
             </md-outlined-select>
@@ -274,7 +270,7 @@ async function onConfirmWallet() {
               :label="t('admin.users.form.status')"
               :value="profileForm.status"
               :disabled="!canChangeAccountStatus || undefined"
-              @change="profileForm.status = valueFromEvent($event) as typeof profileForm.status"
+              @change="profileForm.status = textOf($event) as typeof profileForm.status"
             >
               <md-select-option value="ACTIVE"><div slot="headline">{{ t('admin.users.status.active') }}</div></md-select-option>
               <md-select-option value="BANNED"><div slot="headline">{{ t('admin.users.status.banned') }}</div></md-select-option>
@@ -316,7 +312,7 @@ async function onConfirmWallet() {
             placeholder="0.00"
             :label="t('admin.users.form.balanceLabel')"
             :value="walletForm.balance"
-            @input="walletForm.balance = valueFromEvent($event)"
+            @input="walletForm.balance = textOf($event)"
           />
 
           <md-outlined-text-field
@@ -325,10 +321,10 @@ async function onConfirmWallet() {
             min="0"
             :label="t('admin.users.form.pointsLabel')"
             :value="walletForm.points"
-            @input="walletForm.points = valueFromEvent($event)"
+            @input="walletForm.points = textOf($event)"
           />
 
-          <md-outlined-text-field class="w-full" type="text" :label="t('admin.users.form.reason')" :placeholder="t('admin.users.form.reasonPlaceholder')" :value="walletForm.reason" @input="walletForm.reason = valueFromEvent($event)" />
+          <md-outlined-text-field class="w-full" type="text" :label="t('admin.users.form.reason')" :placeholder="t('admin.users.form.reasonPlaceholder')" :value="walletForm.reason" @input="walletForm.reason = textOf($event)" />
 
           <div class="flex justify-end pt-1">
             <md-filled-button type="submit" :disabled="walletSaving">
@@ -355,15 +351,15 @@ async function onConfirmWallet() {
           </p>
 
           <div class="grid gap-3 sm:grid-cols-2">
-            <md-outlined-select class="w-full" menu-positioning="fixed" :label="t('admin.users.form.adjustType')" :value="growthForm.type" @change="growthForm.type = valueFromEvent($event) as typeof growthForm.type">
+            <md-outlined-select class="w-full" menu-positioning="fixed" :label="t('admin.users.form.adjustType')" :value="growthForm.type" @change="growthForm.type = textOf($event) as typeof growthForm.type">
               <md-select-option value="POINTS"><div slot="headline">{{ t('admin.users.form.adjustTypePoints') }}</div></md-select-option>
               <md-select-option value="EXPERIENCE"><div slot="headline">{{ t('admin.users.form.adjustTypeExperience') }}</div></md-select-option>
             </md-outlined-select>
 
-            <md-outlined-text-field class="w-full" type="number" :label="t('admin.users.form.adjustAmount')" :value="growthForm.amount" @input="growthForm.amount = valueFromEvent($event)" />
+            <md-outlined-text-field class="w-full" type="number" :label="t('admin.users.form.adjustAmount')" :value="growthForm.amount" @input="growthForm.amount = textOf($event)" />
           </div>
 
-          <md-outlined-text-field class="w-full" type="text" :label="t('admin.users.form.reason')" :placeholder="t('admin.users.form.reasonPlaceholder')" :value="growthForm.reason" @input="growthForm.reason = valueFromEvent($event)" />
+          <md-outlined-text-field class="w-full" type="text" :label="t('admin.users.form.reason')" :placeholder="t('admin.users.form.reasonPlaceholder')" :value="growthForm.reason" @input="growthForm.reason = textOf($event)" />
 
           <div class="flex justify-end pt-1">
             <md-filled-button type="submit" :disabled="growthSaving">

@@ -29,6 +29,7 @@ import {
 } from '../../features/commerce/model/promotion'
 import { spendDiscountTiersLabel } from '../../features/commerce/presentation/promotion'
 import { fromLocalDateTimeInput, toLocalDateTimeInput } from '../../utils/localDateTime'
+import { textOf } from '../../utils/controlValue'
 
 const props = withDefaults(defineProps<{ readonly?: boolean }>(), { readonly: false })
 
@@ -66,10 +67,6 @@ const statusTone = computed<StatusTone>(() => {
   if (status.value === 'upcoming') return 'info'
   return 'neutral'
 })
-
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
-}
 
 function fill(discount: SpendDiscount | null) {
   current.value = discount
@@ -193,7 +190,7 @@ onMounted(() => { mounted = true; void load() })
             inputmode="decimal"
             prefix-text="¥"
             :disabled="readonly || undefined"
-            @input="tier.threshold = valueFromEvent($event)"
+            @input="tier.threshold = textOf($event)"
           />
           <md-outlined-text-field
             class="min-w-0 flex-1"
@@ -203,7 +200,7 @@ onMounted(() => { mounted = true; void load() })
             inputmode="decimal"
             prefix-text="¥"
             :disabled="readonly || undefined"
-            @input="tier.discount = valueFromEvent($event)"
+            @input="tier.discount = textOf($event)"
           />
           <md-icon-button
             v-if="!readonly && tiers.length > 1"

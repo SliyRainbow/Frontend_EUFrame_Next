@@ -28,6 +28,7 @@ import {
 import { DECORATION_KINDS, type DecorationKind } from '../../features/decoration/model/decoration'
 import { kindLabel } from '../../features/decoration/presentation/decoration'
 import { resolveErrorMessage } from '../../utils/errorMessage'
+import { textOf } from '../../utils/controlValue'
 
 const props = defineProps<{
   open: boolean
@@ -75,10 +76,6 @@ const preview = computed(() => ({
 
 function look(key: 'imageUrl' | 'titleText' | 'color', value: string) {
   form.value = { ...form.value, [key]: value }
-}
-
-function textOf(event: Event): string {
-  return (event.target as HTMLInputElement).value
 }
 
 function pickImage() {
