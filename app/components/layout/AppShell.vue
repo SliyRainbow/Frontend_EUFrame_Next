@@ -10,6 +10,7 @@ import type { AppShellMode, NavigationGroup } from '../../types/layout'
 import { navigationGroups as defaultGroups } from '../../config/navigation'
 import { useSidebarState } from '../../composables/ui/useSidebarState'
 import { provideFooterDock } from '../../composables/ui/useFooterDock'
+import { prefersReducedMotion } from '../../composables/ui/useReducedMotion'
 import { useThemeEditor } from '../../composables/theme/useThemeEditor'
 import { useUserTheme } from '../../composables/theme/useUserTheme'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
@@ -145,7 +146,7 @@ function handleShellTransitionEnd(event: TransitionEvent) {
 
 function toggleDesktopSidebar() {
   if (typeof document !== 'undefined' && !isMobileViewport.value) {
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    const reduced = prefersReducedMotion()
     if (!reduced) {
       cullOffscreenCardsForSidebarTransition()
       document.documentElement.dataset.sidebarTransitioning = 'true'

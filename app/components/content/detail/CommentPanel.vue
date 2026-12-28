@@ -13,6 +13,7 @@ import { useMentionDraft, type DraftMention } from '../../../composables/content
 import { useAutoGrowTextarea } from '../../../composables/ui/useAutoGrowTextarea'
 import { useFileUpload } from '../../../composables/ui/useFileUpload'
 import { useFeedback } from '../../../composables/ui/useFeedback'
+import { prefersReducedMotion } from '../../../composables/ui/useReducedMotion'
 import { ApiError } from '../../../services/http'
 import { safeImageUrl } from '../../../utils/safeUrl'
 import { vImageFailure } from '../../../utils/imageFailure'
@@ -293,8 +294,7 @@ async function locateTargetComment() {
   const element = document.getElementById(`comment-${id}`)
   if (!element) return
   locatedTargetId.value = id
-  const reduceMotion = typeof window !== 'undefined'
-    && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  const reduceMotion = prefersReducedMotion()
   element.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' })
 }
 

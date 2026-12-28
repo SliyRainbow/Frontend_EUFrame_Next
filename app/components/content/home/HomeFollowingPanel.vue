@@ -13,6 +13,7 @@ import { useAuthDialog } from '../../../composables/auth/useAuthDialog'
 import { useFollowingTimeline } from '../../../composables/feed/useFollowingTimeline'
 import { useElementWidth } from '../../../composables/ui/useElementWidth'
 import { useFeedback } from '../../../composables/ui/useFeedback'
+import { prefersReducedMotion } from '../../../composables/ui/useReducedMotion'
 import {
   followingEntryKey,
   type FollowingAuthor,
@@ -110,7 +111,7 @@ function selectAuthor(author: FollowingAuthor | null) {
   void timeline.setAuthor(author)
   const top = stream.value?.getBoundingClientRect().top ?? 0
   if (top < 0) {
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    const reduced = prefersReducedMotion()
     stream.value?.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' })
   }
 }

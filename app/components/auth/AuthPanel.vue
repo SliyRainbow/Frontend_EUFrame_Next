@@ -8,6 +8,7 @@ import SocialBrandIcon from './SocialBrandIcon.vue'
 import { safeInternalRoute } from '../../utils/safeUrl'
 import type { AuthMode } from '../../composables/auth/useAuthDialog'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
+import { prefersReducedMotion } from '../../composables/ui/useReducedMotion'
 import { documentationRoutes } from '../../config/documentation'
 
 /** Shared authentication forms hosted inside the application-level AuthDialog. */
@@ -36,7 +37,7 @@ const resizing = ref(false)
 let heightTimer: ReturnType<typeof setTimeout> | null = null
 
 function canAnimateHeight() {
-  return typeof window !== 'undefined' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  return typeof window !== 'undefined' && !prefersReducedMotion()
 }
 
 watch(() => props.mode, async (next, _previous, onCleanup) => {

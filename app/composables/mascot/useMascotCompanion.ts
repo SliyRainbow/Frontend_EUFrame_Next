@@ -22,6 +22,7 @@ import { useMusicPlayer } from '../music/useMusicPlayer'
 import { useSiteSettings } from '../system/useSiteSettings'
 import { useThemeEditor } from '../theme/useThemeEditor'
 import { useImageLightbox } from '../ui/useImageLightbox'
+import { prefersReducedMotion } from '../ui/useReducedMotion'
 
 const MASCOT_PREFS_KEY = 'euframe-mascot-prefs-v3'
 const RESOURCE_LINK_PATTERN = /^\/(video|music|literature|gallery|games)\/[1-9]\d*\/?$/
@@ -182,7 +183,7 @@ export function useMascotCompanion(hooks: {
   function scrollMainTo(targetSelector?: string) {
     const main = document.querySelector<HTMLElement>('[data-testid="app-content"]')
     if (!main) return false
-    const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
+    const reduced = prefersReducedMotion()
     if (!targetSelector) {
       main.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' })
       return true

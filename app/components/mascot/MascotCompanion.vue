@@ -15,6 +15,7 @@ import { CubismCoreModel, loadCubismCore, loadCubismPlayback } from '../../featu
 import type { LoadedMascotAssets, MascotGesture, MascotPhase } from '../../features/mascot/engine/types'
 import { MascotWebGLRenderer } from '../../features/mascot/engine/webglRenderer'
 import { useMascotCompanion } from '../../composables/mascot/useMascotCompanion'
+import { prefersReducedMotion } from '../../composables/ui/useReducedMotion'
 import MascotAssistantPopover from './MascotAssistantPopover.vue'
 
 const MANIFEST_URL = '/mascot/model/manifest.json'
@@ -62,10 +63,6 @@ const companion = useMascotCompanion({
 })
 
 const signLabel = computed(() => `${companion.signState.value.title} · ${companion.signState.value.subtitle}`)
-
-function prefersReducedMotion(): boolean {
-  return typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
-}
 
 function shouldAnimate(): boolean {
   return (

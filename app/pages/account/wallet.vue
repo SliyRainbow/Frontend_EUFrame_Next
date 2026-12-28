@@ -20,6 +20,7 @@ import type { WalletTransactionType } from '../../features/user/api/wallet'
 import { useWalletHistory } from '../../composables/user/useWalletHistory'
 import { useWalletNavigation } from '../../composables/user/useWalletNavigation'
 import { useRequestScope } from '../../composables/ui/useRequestScope'
+import { prefersReducedMotion } from '../../composables/ui/useReducedMotion'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { ApiError } from '../../services/http'
 import { formatBusinessDateTime } from '../../utils/dateTime'
@@ -218,7 +219,7 @@ async function refreshReceiptBalance() {
 
 function viewRechargeHistory() {
   void openWallet('BALANCE')
-  historySection.value?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+  historySection.value?.scrollIntoView({ block: 'start', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
 }
 
 const balanceDisplay = computed(() => formatMoneyAmount(profile.value?.balance ?? '0').replace(/\.00$/, ''))

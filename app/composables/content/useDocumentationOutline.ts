@@ -1,4 +1,5 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
+import { prefersReducedMotion } from '../ui/useReducedMotion'
 
 export interface DocumentOutlineHeading {
   id: string
@@ -27,11 +28,6 @@ export function useDocumentationOutline(
   const activeHeading = computed(() =>
     headings.value.find(item => item.id === activeHeadingId.value) ?? null
   )
-
-  function prefersReducedMotion(): boolean {
-    return typeof window !== 'undefined'
-      && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
-  }
 
   function resolveScrollContainer(): HTMLElement | null {
     return bodyRef.value?.closest<HTMLElement>('.app-content') ?? null

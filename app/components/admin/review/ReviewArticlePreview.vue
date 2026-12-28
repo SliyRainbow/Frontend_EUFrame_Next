@@ -19,6 +19,7 @@ import ReviewGamePreview from './preview/ReviewGamePreview.vue'
 import ReviewLiteraturePreview from './preview/ReviewLiteraturePreview.vue'
 import ReviewVideoEpisodes from './preview/ReviewVideoEpisodes.vue'
 import { createNativeAudioAdapter, useAudioPlayer } from '../../../composables/music/useAudioPlayer'
+import { prefersReducedMotion } from '../../../composables/ui/useReducedMotion'
 import type { ContentArticleDetail } from '../../../features/content/model/article'
 import { mapGalleryImages } from '../../../features/content/presentation/galleryDetail'
 import { mapContentArticleToMusicDetail } from '../../../features/content/presentation/musicDetail'
@@ -62,7 +63,7 @@ const baselineChapters = computed(() => props.baseline?.content.kind === 'LITERA
 const stage = ref<HTMLElement | null>(null)
 
 watch(episode, () => {
-  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  const reduced = prefersReducedMotion()
   stage.value?.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' })
 })
 </script>
