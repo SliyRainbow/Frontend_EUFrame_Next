@@ -30,7 +30,7 @@ import {
   type WithdrawalStatus
 } from '../../../features/commerce/model/settlement'
 import { formatOrderTime } from '../../../features/commerce/presentation/order'
-import { formatMoneyAmount } from '../../../utils/amount'
+import { useMoneyFormatter } from '../../../composables/commerce/useMoneyFormatter'
 import { routeParamId } from '../../../utils/id'
 
 const PAGE = 'admin.withdrawals'
@@ -229,9 +229,7 @@ async function confirmReject() {
   }
 }
 
-function money(amount: string | null): string {
-  return t('admin.commerce.money', { amount: formatMoneyAmount(amount) })
-}
+const money = useMoneyFormatter()
 
 function time(iso: string | null): string {
   return formatOrderTime(iso, locale.value)

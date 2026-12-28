@@ -246,22 +246,15 @@ async function copyShareLink() {
   const url = shareUrl.value
   if (!url) return
   const shareText = props.payload?.title ? `${props.payload.title} ${url}` : url
+  if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
+    feedback.error(t('sharePoster.copyLinkFailed'))
+    return
+  }
   try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(shareText)
-    } else {
-      const textarea = document.createElement('textarea')
-      textarea.value = shareText
-      textarea.style.position = 'fixed'
-      textarea.style.opacity = '0'
-      document.body.appendChild(textarea)
-      textarea.select()
-      document.execCommand('copy')
-      textarea.remove()
-    }
+    await navigator.clipboard.writeText(shareText)
     feedback.success(t('sharePoster.copiedLink'))
   } catch {
-    // Silent when clipboard access is denied by browser environment
+    feedback.error(t('sharePoster.copyLinkFailed'))
   }
 }
 

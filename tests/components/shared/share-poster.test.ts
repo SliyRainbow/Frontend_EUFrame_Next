@@ -1,6 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { resetNuxtImportMocks, useColorMode } from '#imports'
+import { resetNuxtImportMocks, useColorMode, useI18n } from '#imports'
 import SharePosterDialog from '../../../app/components/shared/SharePosterDialog.vue'
 import { useSharePoster } from '../../../app/composables/ui/useSharePoster'
 import { normalizePosterExcerpt, wrapCanvasLines } from '../../../app/utils/sharePosterRenderer'
@@ -112,6 +112,72 @@ describe('Share poster utilities and dialog', () => {
 
     await wrapper.get('[data-testid="share-poster-dialog"]').trigger('click')
     expect(wrapper.emitted('close')).toHaveLength(1)
+
+    wrapper.unmount()
+  })
+
+  it('shows error feedback without calling document.execCommand when clipboard API is unavailable', async () => {
+    const { t } = useI18n()
+    const execCommand = vi.fn()
+    Object.defineProperty(document, 'execCommand', {
+      configurable: true,
+      value: execCommand
+    })
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: undefined
+    })
+
+    const wrapper = mount(SharePosterDialog, {
+      global,
+      props: {
+        open: true,
+        payload: {
+          kind: 'MUSIC',
+          title: '社区指南',
+          url: 'https://nextdev.eqmemory.cn/articles/7'
+        }
+      }
+    })
+    await flushPromises()
+
+    await wrapper.get('[data-testid="share-poster-copy-link"]').trigger('click')
+    await flushPromises()
+
+    expect(execCommand).not.toHaveBeenCalled()
+    expect(feedback.success).not.toHaveBeenCalled()
+    expect(feedback.error).toHaveBeenCalledWith(t('sharePoster.copyLinkFailed'))
+
+    wrapper.unmount()
+  })
+
+  it('shows error feedback when clipboard writeText rejects', async () => {
+    const { t } = useI18n()
+    const writeText = vi.fn().mockRejectedValue(new Error('Permission denied'))
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText }
+    })
+
+    const wrapper = mount(SharePosterDialog, {
+      global,
+      props: {
+        open: true,
+        payload: {
+          kind: 'MUSIC',
+          title: '社区指南',
+          url: 'https://nextdev.eqmemory.cn/articles/7'
+        }
+      }
+    })
+    await flushPromises()
+
+    await wrapper.get('[data-testid="share-poster-copy-link"]').trigger('click')
+    await flushPromises()
+
+    expect(writeText).toHaveBeenCalledWith('社区指南 https://nextdev.eqmemory.cn/articles/7')
+    expect(feedback.success).not.toHaveBeenCalled()
+    expect(feedback.error).toHaveBeenCalledWith(t('sharePoster.copyLinkFailed'))
 
     wrapper.unmount()
   })

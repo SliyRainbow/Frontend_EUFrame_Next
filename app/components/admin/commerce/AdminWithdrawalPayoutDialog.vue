@@ -27,7 +27,7 @@ import {
   type MerchantFunds,
   type WithdrawalPayout
 } from '../../../features/commerce/model/settlement'
-import { formatMoneyAmount } from '../../../utils/amount'
+import { useMoneyFormatter } from '../../../composables/commerce/useMoneyFormatter'
 
 const props = defineProps<{
   /** 要打款的提现；null 即关闭。 */
@@ -220,9 +220,7 @@ function submitReject() {
   return finish((id, signal) => rejectWithdrawal(id, text, { apiBase, signal }), `${PAGE}.reject.done`)
 }
 
-function money(amount: string | null): string {
-  return t('admin.commerce.money', { amount: formatMoneyAmount(amount) })
-}
+const money = useMoneyFormatter()
 
 function merchantLabel(withdrawal: AdminWithdrawal): string {
   return withdrawal.merchantName ?? t('admin.commerce.unknownMerchant', { id: withdrawal.merchantId })

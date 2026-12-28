@@ -21,7 +21,7 @@ import { ApiError } from '../../../services/http'
 import { fetchAdminOrders, fetchRefundsDue } from '../../../features/commerce/api/orderAdmin'
 import { isCashPayable, isPointsPayable, type Order, type OrderStatus } from '../../../features/commerce/model/order'
 import { formatOrderTime } from '../../../features/commerce/presentation/order'
-import { formatMoneyAmount } from '../../../utils/amount'
+import { useMoneyFormatter } from '../../../composables/commerce/useMoneyFormatter'
 import { isValidId, routeParamId } from '../../../utils/id'
 
 const PAGE = 'admin.orders'
@@ -194,9 +194,7 @@ function clearMerchant() {
   applyFilters()
 }
 
-function money(amount: string | null): string {
-  return t('admin.commerce.money', { amount: formatMoneyAmount(amount) })
-}
+const money = useMoneyFormatter()
 
 function totalLabel(order: Order): string {
   if (order.paymentMethod === 'POINTS') return t('admin.commerce.points', { points: order.totalPoints })
