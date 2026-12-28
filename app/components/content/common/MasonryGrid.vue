@@ -60,6 +60,7 @@ let hasRevealed = false
 let lastObservedWidth = 0
 let lastWidth = 0
 let lastCols = 0
+let lastGap = props.gap
 let layoutRun = 0
 let pendingSidebarRelayout = false
 let lastRealKeys: string[] = []
@@ -170,6 +171,7 @@ function relayout() {
   activeCols.value = cols
   const colWidth = (width - props.gap * (cols - 1)) / cols
   const isColsChanged = cols !== lastCols
+  const isGapChanged = props.gap !== lastGap
   const isResize = width !== lastWidth || isColsChanged
   if (isColsChanged) {
     assignedCols.clear()
@@ -177,7 +179,12 @@ function relayout() {
   if (isResize) {
     lastWidth = width
     lastCols = cols
+    measuredHeights.clear()
     suppressTransition.value = true
+  }
+  if (isGapChanged) {
+    lastGap = props.gap
+    measuredHeights.clear()
   }
 
   // Phase 1：把当前 props.items 的 entry 全部 ensure 到 layout 字典里。
@@ -220,16 +227,14 @@ function relayout() {
     assignedCols.clear()
   }
 
-  // Phase 2：等 Vue 把 width 刷到 DOM，再按真实 offsetHeight 全量重算所有 cell。
-  // 老卡如果高度没变（aspect-ratio 占位生效），重算结果跟上次一致 → DOM 不抖。
+  // Phase 2：等 Vue 把 width 刷到 DOM，复用 ResizeObserver 维护的 measuredHeights，
+  // 仅对新增/未缓存 cell 或全量重测场景读取真实 offsetHeight。
   nextTick(() => {
     if (run !== layoutRun) return
     const containerEl = containerRef.value
     if (!containerEl) return
 
-    const vh = typeof window !== 'undefined' ? window.innerHeight : 1080
-    const forceFullMeasure = !initialLayoutReady.value || isColsChanged || newKeys.size > 0
-    const containerTop = !forceFullMeasure ? containerEl.getBoundingClientRect().top : 0
+    const forceFullMeasure = !initialLayoutReady.value || isResize || isGapChanged || resizeObserver === null
     const heights = new Array(cols).fill(0)
     const placed = new Set<string>()
     let allCellsMeasured = seenKeys.size > 0
@@ -247,7 +252,7 @@ function relayout() {
       }
       const cached = measuredHeights.get(k)
       let cellHeight: number
-      if (!forceFullMeasure && cached && cached > 0 && (containerTop + entry.top + cached < -900 || containerTop + entry.top > vh + 900)) {
+      if (!forceFullMeasure && !newKeys.has(k) && cached !== undefined && cached > 0) {
         cellHeight = cached
       } else {
         cellHeight = el.offsetHeight || el.getBoundingClientRect().height

@@ -276,4 +276,161 @@ describe('MasonryGrid', () => {
     expect(wrapper.get('[data-masonry-cell="2"]').attributes('style')).toContain('left: 0px')
     expect(wrapper.get('[data-masonry-cell="1"]').attributes('style')).toContain('left: 254px')
   })
+
+  it('measures only newly appended cards across 10 sequential 20-item pages (200 reads instead of 1,100)', async () => {
+    width = 1000
+    const offsetHeightSpy = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+    const items = Array.from({ length: 20 }, (_, i) => ({ id: i + 1 }))
+    for (let i = 1; i <= 200; i++) {
+      heights.set(String(i), 120 + (i % 5) * 20)
+    }
+
+    const wrapper = mountGrid(items)
+    await settleVue()
+    await runAllFrames()
+
+    expect(offsetHeightSpy).toHaveBeenCalledTimes(20)
+    let cumulativeReads = offsetHeightSpy.mock.calls.length
+
+    for (let page = 2; page <= 10; page++) {
+      const nextItems = Array.from({ length: page * 20 }, (_, i) => ({ id: i + 1 }))
+      const readsBeforeAppend = offsetHeightSpy.mock.calls.length
+
+      await wrapper.setProps({ items: nextItems })
+      await settleVue()
+      await runAllFrames()
+
+      const readsForPage = offsetHeightSpy.mock.calls.length - readsBeforeAppend
+      expect(readsForPage).toBe(20)
+      cumulativeReads = offsetHeightSpy.mock.calls.length
+    }
+
+    expect(cumulativeReads).toBe(200)
+    expect(wrapper.findAll('[data-masonry-cell]')).toHaveLength(200)
+    expect(wrapper.findAll('.is-primed')).toHaveLength(200)
+  })
+
+  it('measures only newly mounted cells when appending 6 _skel_ loadMore items and replacing them with 20 real items', async () => {
+    width = 1000
+    const offsetHeightSpy = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+    const initialItems = Array.from({ length: 20 }, (_, i) => ({ id: i + 1 }))
+    const wrapper = mountGrid(initialItems)
+    await settleVue()
+    await runAllFrames()
+
+    expect(offsetHeightSpy).toHaveBeenCalledTimes(20)
+    offsetHeightSpy.mockClear()
+
+    // Append 6 loadMore skeleton items
+    const skelItems = Array.from({ length: 6 }, (_, i) => ({ id: `__recommended_skel_${i}` }))
+    await wrapper.setProps({ items: [...initialItems, ...skelItems] })
+    await settleVue()
+    await runAllFrames()
+
+    expect(offsetHeightSpy).toHaveBeenCalledTimes(6)
+    offsetHeightSpy.mockClear()
+
+    // Replace the 6 skeleton items with 20 real items
+    const nextRealItems = Array.from({ length: 20 }, (_, i) => ({ id: i + 21 }))
+    await wrapper.setProps({ items: [...initialItems, ...nextRealItems] })
+    await settleVue()
+    await runAllFrames()
+
+    expect(offsetHeightSpy).toHaveBeenCalledTimes(20)
+    expect(wrapper.findAll('[data-masonry-cell]')).toHaveLength(40)
+    expect(wrapper.findAll('.is-primed')).toHaveLength(40)
+  })
+
+  it('reflows via ResizeObserver cached height without re-reading unchanged sibling cards', async () => {
+    width = 400
+    const offsetHeightSpy = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+    const wrapper = mountGrid([{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }])
+    await settleVue()
+    await runAllFrames()
+
+    expect(offsetHeightSpy).toHaveBeenCalledTimes(4)
+    offsetHeightSpy.mockClear()
+
+    const first = wrapper.get('[data-masonry-cell="1"]').element
+    heights.set('1', 260)
+    notifyResize([{
+      target: first,
+      borderBoxSize: [{ blockSize: 260, inlineSize: 196 }]
+    } as unknown as ResizeObserverEntry])
+    await runAllFrames()
+
+    // borderBoxSize updated measuredHeights directly; relayout reuses cached heights for all 4 cards
+    expect(offsetHeightSpy).toHaveBeenCalledTimes(0)
+    expect(wrapper.get('[data-masonry-cell="3"]').attributes('style')).toContain('top: 268px')
+    expect(wrapper.get('[data-masonry-cell="4"]').attributes('style')).toContain('top: 108px')
+    expect(wrapper.get('[data-testid="masonry-grid"]').attributes('style')).toContain('height: 368px')
+  })
+
+  it('triggers full re-measurement on container width resize within the same breakpoint, across breakpoints, and on gap change', async () => {
+    width = 400
+    const offsetHeightSpy = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+    const wrapper = mountGrid([{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }])
+    await settleVue()
+    await runAllFrames()
+    expect(offsetHeightSpy).toHaveBeenCalledTimes(4)
+    offsetHeightSpy.mockClear()
+
+    // Same 2-column breakpoint, wider container -> colWidth changes, must re-measure all 4 cells
+    width = 600
+    heights.set('1', 150)
+    heights.set('2', 160)
+    heights.set('3', 170)
+    heights.set('4', 180)
+    notifyResize()
+    await runAllFrames()
+
+    expect(offsetHeightSpy).toHaveBeenCalledTimes(4)
+    expect(wrapper.get('[data-masonry-cell="1"]').attributes('style')).toContain('width: 296px')
+    expect(wrapper.get('[data-masonry-cell="3"]').attributes('style')).toContain('top: 158px')
+    offsetHeightSpy.mockClear()
+
+    // Across breakpoint (2 cols -> 4 cols) -> must re-measure all 4 cells
+    width = 900
+    heights.set('1', 90)
+    heights.set('2', 95)
+    heights.set('3', 100)
+    heights.set('4', 105)
+    notifyResize()
+    await runAllFrames()
+
+    expect(offsetHeightSpy).toHaveBeenCalledTimes(4)
+    expect(wrapper.get('[data-masonry-cell="1"]').attributes('style')).toContain('width: 219px')
+    expect(wrapper.get('[data-testid="masonry-grid"]').attributes('style')).toContain('height: 105px')
+    offsetHeightSpy.mockClear()
+
+    // Gap change at unchanged container width -> colWidth changes, must re-measure all 4 cells
+    await wrapper.setProps({ gap: 16 })
+    await settleVue()
+    await runAllFrames()
+
+    expect(offsetHeightSpy).toHaveBeenCalledTimes(4)
+    expect(wrapper.get('[data-masonry-cell="1"]').attributes('style')).toContain('width: 213px')
+  })
+
+  it('falls back to full synchronous DOM measurement when ResizeObserver is unavailable', async () => {
+    vi.stubGlobal('ResizeObserver', undefined)
+    width = 400
+    const offsetHeightSpy = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+    const wrapper = mountGrid([{ id: 1 }, { id: 2 }])
+    await settleVue()
+    await runAllFrames()
+
+    expect(offsetHeightSpy).toHaveBeenCalledTimes(2)
+    offsetHeightSpy.mockClear()
+
+    heights.set('1', 180)
+    await wrapper.setProps({ items: [{ id: 1 }, { id: 2 }, { id: 3 }] })
+    await settleVue()
+    await runAllFrames()
+
+    // Without ResizeObserver, all 3 items are re-measured synchronously
+    expect(offsetHeightSpy).toHaveBeenCalledTimes(3)
+    expect(wrapper.get('[data-masonry-cell="3"]').attributes('style')).toContain('top: 108px')
+    expect(wrapper.get('[data-testid="masonry-grid"]').attributes('style')).toContain('height: 208px')
+  })
 })
