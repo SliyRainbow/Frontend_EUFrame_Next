@@ -5,8 +5,6 @@
  * 未知路径回落到我的资产；已经在这一项的某个标签页上时点左栏不跳走；两种语言的文案都齐。
  */
 import {
-  ACCOUNT_GRID_ITEMS,
-  ACCOUNT_LIST_ITEMS,
   ACCOUNT_MENU_ITEMS,
   ACCOUNT_WALLET_ITEM,
   accountRouteSegment,
@@ -33,8 +31,8 @@ describe('account navigation', () => {
       'wallet', 'growth', 'content-pass', 'appearance', 'orders', 'browsing', 'settings', 'merchant'
     ])
     expect(ACCOUNT_WALLET_ITEM.key).toBe('wallet')
-    expect(ACCOUNT_GRID_ITEMS.map(entry => entry.key)).toEqual(['growth', 'content-pass', 'appearance', 'orders'])
-    expect(ACCOUNT_LIST_ITEMS.map(entry => entry.key)).toEqual(['browsing', 'settings', 'merchant'])
+    expect(ACCOUNT_MENU_ITEMS.filter(entry => entry.group === 'grid').map(entry => entry.key)).toEqual(['growth', 'content-pass', 'appearance', 'orders'])
+    expect(ACCOUNT_MENU_ITEMS.filter(entry => entry.group === 'list').map(entry => entry.key)).toEqual(['browsing', 'settings', 'merchant'])
     expect(item('content-pass').pages).toBeUndefined()
     // 自己的外观：装扮在这里穿戴、也在这里买（装扮商城不进站点侧栏），主题自己做
     expect(item('appearance').pages?.map(page => page.key)).toEqual(['decorations', 'theme', 'decoration-shop'])

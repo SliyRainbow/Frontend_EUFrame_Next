@@ -111,12 +111,6 @@ export const ACCOUNT_MENU_ITEMS: readonly AccountMenuItem[] = [
 /** 钱包卡承载的资产主入口（同时也是访问 `/account` 或未知子路径时的回落项）。 */
 export const ACCOUNT_WALLET_ITEM = ACCOUNT_MENU_ITEMS[0]!
 
-/** 左栏中段 1×4 图标宫格导航项（高频个人权益与交易）。 */
-export const ACCOUNT_GRID_ITEMS: readonly AccountMenuItem[] = ACCOUNT_MENU_ITEMS.filter(item => item.group === 'grid')
-
-/** 左栏下段列表导航项（偏好与账号管理）。 */
-export const ACCOUNT_LIST_ITEMS: readonly AccountMenuItem[] = ACCOUNT_MENU_ITEMS.filter(item => item.group === 'list')
-
 /** 直接访问 `/account` 或未知子路径时高亮的一项：我的资产。 */
 const DEFAULT_ACCOUNT_ITEM = ACCOUNT_WALLET_ITEM
 

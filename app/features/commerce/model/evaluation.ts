@@ -32,8 +32,6 @@ export const EVALUATION_HIDE_REASON_PRESETS = [
   'offTopic'
 ] as const
 
-export type EvaluationHideReasonPreset = typeof EVALUATION_HIDE_REASON_PRESETS[number]
-
 /** 输入上限，与后端 ProductEvaluation / EvaluationImages 的常量及列宽一致。前端限制只是即时反馈。 */
 export const EVALUATION_CONTENT_MAX_LENGTH = 500
 export const EVALUATION_REPLY_MAX_LENGTH = 500

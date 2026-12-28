@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { findCurrentLyricIndex, parseMusicLyrics, safeLyricsUrl } from '../../app/features/content/model/musicLyrics'
+import { findCurrentLyricIndex, parseMusicLyrics } from '../../app/features/content/model/musicLyrics'
 import { fetchMusicLyrics } from '../../app/features/media/api/files'
+import { safeMediaTextUrl } from '../../app/utils/mediaFile'
 
 describe('music lyrics utilities', () => {
   it('preserves plain text lines as text', () => {
@@ -58,10 +59,10 @@ describe('music lyrics utilities', () => {
   })
 
   it('accepts same-origin or HTTPS URLs and rejects unsafe schemes', () => {
-    expect(safeLyricsUrl('/lyrics/a.lrc', 'https://app.example/music/1')).toBe('https://app.example/lyrics/a.lrc')
-    expect(safeLyricsUrl('https://cdn.example/a.lrc', 'https://app.example/')).toBe('https://cdn.example/a.lrc')
-    expect(safeLyricsUrl('javascript:alert(1)', 'https://app.example/')).toBe('')
-    expect(safeLyricsUrl('http://cdn.example/a.lrc', 'https://app.example/')).toBe('')
+    expect(safeMediaTextUrl('/lyrics/a.lrc', 'https://app.example/music/1')).toBe('https://app.example/lyrics/a.lrc')
+    expect(safeMediaTextUrl('https://cdn.example/a.lrc', 'https://app.example/')).toBe('https://cdn.example/a.lrc')
+    expect(safeMediaTextUrl('javascript:alert(1)', 'https://app.example/')).toBe('')
+    expect(safeMediaTextUrl('http://cdn.example/a.lrc', 'https://app.example/')).toBe('')
   })
 
   it('loads UTF-8 lyric text and revalidates each request, including no-store responses', async () => {

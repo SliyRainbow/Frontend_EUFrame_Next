@@ -462,5 +462,3 @@ export function useCheckout(options: UseCheckoutOptions = {}) {
     open, close, submit, selectSku, setQuantity, choosePayMethod
   }
 }
-
-export type CheckoutState = ReturnType<typeof useCheckout>

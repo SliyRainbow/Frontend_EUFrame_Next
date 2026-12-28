@@ -70,20 +70,6 @@ export function resolveSafeMaintenanceReturnPath(rawRedirect: unknown): string {
   return safe
 }
 
-/** 是否应将当前访问拦截至全站维护状态页。 */
-export function shouldRenderMaintenanceView(input: {
-  path: string
-  settings: PublicSiteSettings
-  isAdministrator: boolean
-}): boolean {
-  if (!input.settings.announcement.maintenanceMode) return false
-  if (input.isAdministrator) return false
-  if (isMaintenanceExemptPath(input.path)) return false
-  // 未登录访问 /admin/** 交给认证守卫引导至维护页唤起登录弹窗，供管理员完成登录进入后台
-  if (matchesPrefix(input.path, '/admin')) return false
-  return true
-}
-
 export type RoutePolicyDecision =
   | { action: 'allow' }
   | { action: 'redirect', to: string | { path: string, query: { redirect: string } } }
