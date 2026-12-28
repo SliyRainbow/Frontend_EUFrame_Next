@@ -16,6 +16,7 @@ import {
   type MusicLyricsDraft,
   type MusicTrackDraft
 } from '../../../../features/content/model/musicDraft'
+import { textOf } from '../../../../utils/controlValue'
 
 const props = withDefaults(defineProps<{
   tracks: MusicTrackDraft[]
@@ -52,7 +53,7 @@ function policyOf(assetId: string): DownloadPolicy {
 }
 
 function setPolicy(assetId: string, event: Event) {
-  const next = valueFromEvent(event)
+  const next = textOf(event)
   if (assetId && isDownloadPolicy(next)) {
     emit('update:policy', assetId, next)
   }
@@ -61,10 +62,6 @@ function setPolicy(assetId: string, event: Event) {
 function assetLabel(assetId: string): string {
   if (!assetId) return '—'
   return props.assetNames[assetId] || `#${assetId}`
-}
-
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
 }
 
 function primaryLyrics(track: MusicTrackDraft): MusicLyricsDraft | null {
@@ -303,14 +300,14 @@ function updateLyricsOffset(trackIndex: number, raw: string) {
               required
               :value="track.title"
               :disabled="disabled || undefined"
-              @input="updateTrack(trIdx, { title: valueFromEvent($event).slice(0, 200) })"
+              @input="updateTrack(trIdx, { title: textOf($event).slice(0, 200) })"
             />
             <md-outlined-text-field
               :data-testid="`review-music-track-artist-${trIdx}`"
               :label="t(`${SECTION}.trackArtist`)"
               :value="track.artist"
               :disabled="disabled || undefined"
-              @input="updateTrack(trIdx, { artist: valueFromEvent($event).slice(0, 200) })"
+              @input="updateTrack(trIdx, { artist: textOf($event).slice(0, 200) })"
             />
           </div>
           <div v-if="tracks.length > 1" class="track-unit__actions">
@@ -510,7 +507,7 @@ function updateLyricsOffset(trackIndex: number, raw: string) {
                   :label="t(`${SECTION}.lyricsFormat`)"
                   :value="primaryLyrics(track)?.format || 'LRC'"
                   :disabled="disabled || undefined"
-                  @change="upsertLyrics(trIdx, { format: valueFromEvent($event) as LyricsFormat })"
+                  @change="upsertLyrics(trIdx, { format: textOf($event) as LyricsFormat })"
                 >
                   <md-select-option v-for="fmt in lyricsFormatOptions" :key="fmt.value" :value="fmt.value" :display-text="fmt.label">
                     <div slot="headline">{{ fmt.label }}</div>
@@ -524,7 +521,7 @@ function updateLyricsOffset(trackIndex: number, raw: string) {
                   :label="t(`${SECTION}.offsetMs`)"
                   :value="String(primaryLyrics(track)?.offsetMs ?? 0)"
                   :disabled="disabled || undefined"
-                  @input="updateLyricsOffset(trIdx, valueFromEvent($event))"
+                  @input="updateLyricsOffset(trIdx, textOf($event))"
                 />
 
                 <md-outlined-select

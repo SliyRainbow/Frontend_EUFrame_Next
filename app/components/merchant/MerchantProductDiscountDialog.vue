@@ -23,6 +23,7 @@ import {
   type ProductDiscount
 } from '../../features/commerce/model/promotion'
 import { fromLocalDateTimeInput, toLocalDateTimeInput } from '../../utils/localDateTime'
+import { selectedOf } from '../../utils/controlValue'
 
 const props = defineProps<{
   /** 要设折扣的商品；null 即关闭。 */
@@ -62,10 +63,6 @@ const problem = computed(() => !ongoing.value && !fromLocalDateTimeInput(endsAt.
 const status = computed(() => (current.value
   ? promotionStatus(current.value.startsAt, current.value.endsAt, new Date())
   : null))
-
-function selectedFromEvent(event: Event): boolean {
-  return (event.target as EventTarget & { selected?: boolean }).selected === true
-}
 
 function fill(sale: ProductDiscount | null) {
   current.value = sale
@@ -208,7 +205,7 @@ async function end() {
           <p v-if="problem === 'rate'" class="ui-dialog-error">{{ t('merchant.promotions.productDiscount.errors.rate') }}</p>
         </div>
         <label class="flex cursor-pointer items-center gap-3 px-0.5 text-sm text-[var(--md-sys-color-on-surface)]">
-          <md-switch data-testid="merchant-product-discount-ongoing" :selected="ongoing" @change="ongoing = selectedFromEvent($event)" />
+          <md-switch data-testid="merchant-product-discount-ongoing" :selected="ongoing" @change="ongoing = selectedOf($event)" />
           {{ t('merchant.promotions.productDiscount.ongoing') }}
         </label>
         <div class="grid gap-3.5 sm:grid-cols-2">

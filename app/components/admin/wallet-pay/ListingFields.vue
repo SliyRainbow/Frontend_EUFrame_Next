@@ -14,6 +14,7 @@ import {
   NAME_MAX_LENGTH,
   type ListingForm
 } from '../../../features/wallet-pay/model/listingForm'
+import { selectedOf, textOf } from '../../../utils/controlValue'
 
 const props = defineProps<{
   form: T
@@ -33,17 +34,8 @@ function field<K extends keyof ListingForm>(key: K, value: ListingForm[K]) {
   emit('update:form', { ...props.form, [key]: value } as T)
 }
 
-function textOf(event: Event): string {
-  return (event.target as HTMLInputElement).value
-}
-
 function checkedOf(event: Event): boolean {
   return (event.target as HTMLInputElement).checked
-}
-
-/** md-switch 的开关状态在 selected 上，不在 checked 上。 */
-function selectedOf(event: Event): boolean {
-  return (event.target as EventTarget & { selected?: boolean }).selected ?? false
 }
 
 function errorText(key: string, params: Record<string, unknown> = {}): string | undefined {

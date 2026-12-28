@@ -21,6 +21,7 @@ import {
   EVALUATION_REPLY_MAX_LENGTH,
   type EvaluationReplyFilter
 } from '../../features/commerce/model/evaluation'
+import { textOf } from '../../utils/controlValue'
 
 definePageMeta({ layout: 'merchant', middleware: ['merchant'] })
 
@@ -41,10 +42,6 @@ watch([sessionKey, evaluations.replied, evaluations.page], () => {
   replyingId.value = null
   replyDraft.value = ''
 }, { flush: 'sync' })
-
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
-}
 
 function selectFilter(filter: EvaluationReplyFilter, event: Event) {
   if (evaluations.replied.value === filter) {
@@ -142,7 +139,7 @@ useSeo({ title: () => t('merchant.evaluations.title'), robots: 'noindex,nofollow
                 :label="t('merchant.evaluations.replyLabel')"
                 :value="replyDraft"
                 :maxlength="EVALUATION_REPLY_MAX_LENGTH"
-                @input="replyDraft = valueFromEvent($event)"
+                @input="replyDraft = textOf($event)"
               />
               <div class="flex flex-wrap items-center justify-end gap-2">
                 <span class="mr-auto text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('merchant.evaluations.finalHint') }}</span>

@@ -27,6 +27,7 @@ import {
 import type { Order } from '../../features/commerce/model/order'
 import { orderRefundValue, refundExplanation } from '../../features/commerce/presentation/afterSale'
 import { orderTotalPrice } from '../../features/commerce/presentation/order'
+import { textOf } from '../../utils/controlValue'
 
 const props = withDefaults(defineProps<{
   open: boolean
@@ -83,10 +84,6 @@ const canSubmit = computed(() => props.open && type.value !== null
 const refundText = computed(() => props.order.paymentMethod
   ? refundExplanation(props.order.paymentMethod, orderRefundValue(props.order), t)
   : null)
-
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
-}
 
 function typeKey(value: AfterSaleType): string {
   return value.toLowerCase()
@@ -205,7 +202,7 @@ async function submit() {
             :value="reason"
             :maxlength="AFTER_SALE_TEXT_MAX_LENGTH"
             class="ui-dialog-field__input"
-            @input="reason = valueFromEvent($event)"
+            @input="reason = textOf($event)"
           />
         </div>
       </div>
@@ -308,7 +305,7 @@ async function submit() {
             :value="reason"
             :maxlength="AFTER_SALE_TEXT_MAX_LENGTH"
             class="ui-dialog-field__input"
-            @input="reason = valueFromEvent($event)"
+            @input="reason = textOf($event)"
           />
         </div>
       </div>

@@ -30,6 +30,7 @@ import {
   type Product,
   type ProductStatus
 } from '../../features/commerce/model/product'
+import { textOf } from '../../utils/controlValue'
 
 const ContentRichTextEditor = defineAsyncComponent(() => import('../content/editor/ContentRichTextEditor.vue'))
 
@@ -88,10 +89,6 @@ function statusTone(status: ProductStatus): StatusTone {
   if (status === 'IN_REVIEW') return 'warning'
   if (isPlatformDecision(status)) return 'danger'
   return 'neutral'
-}
-
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
 }
 
 function handleVariantModeChange(nextMode: ProductVariantMode) {
@@ -159,7 +156,7 @@ function submitAndList() {
           :disabled="submitting || undefined"
           required
           :maxlength="PRODUCT_TITLE_MAX_LENGTH"
-          @input="draft.title = valueFromEvent($event)"
+          @input="draft.title = textOf($event)"
         />
         <md-outlined-text-field
           data-testid="merchant-products-subtitle"
@@ -167,7 +164,7 @@ function submitAndList() {
           :value="draft.subtitle"
           :disabled="submitting || undefined"
           :maxlength="PRODUCT_SUBTITLE_MAX_LENGTH"
-          @input="draft.subtitle = valueFromEvent($event)"
+          @input="draft.subtitle = textOf($event)"
         />
         <ProductCategoryPicker
           v-model="draft.categoryId"

@@ -14,6 +14,7 @@ import { useModeratorAssetUpload } from '../../../../composables/admin/useModera
 import { MODERATOR_MEDIA_PICKER_KEY } from '../../../../composables/admin/useModeratorMediaLibrary'
 import type { ContentTaxonomyTerm } from '../../../../features/content/api/taxonomy'
 import type { ContentArticleDetail, ContentArticleType } from '../../../../features/content/model/article'
+import { textOf } from '../../../../utils/controlValue'
 
 type GalleryLayoutStyle = 'MASONRY' | 'GRID' | 'SLIDESHOW'
 
@@ -140,10 +141,6 @@ const taxonomySections = computed<TaxonomySection[]>(() => {
   }
   return sections
 })
-
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
-}
 
 function uploadNewCover() {
   void pickAndUpload(['image'], (uploaded) => {
@@ -280,7 +277,7 @@ defineExpose({ focusNote })
           :label="t(`${EDITOR}.info.visibility`)"
           :value="visibility"
           :disabled="busy || undefined"
-          @change="emit('update:visibility', valueFromEvent($event) as ContentArticleDetail['visibility'])"
+          @change="emit('update:visibility', textOf($event) as ContentArticleDetail['visibility'])"
         >
           <md-select-option
             v-for="option in visibilityOptions"
@@ -299,7 +296,7 @@ defineExpose({ focusNote })
           :label="t(`${EDITOR}.info.rating`)"
           :value="rating"
           :disabled="busy || undefined"
-          @change="emit('update:rating', valueFromEvent($event) as ContentArticleDetail['rating'])"
+          @change="emit('update:rating', textOf($event) as ContentArticleDetail['rating'])"
         >
           <md-select-option
             v-for="option in ratingOptions"
@@ -319,7 +316,7 @@ defineExpose({ focusNote })
             :label="t(`${EDITOR}.gallery.layoutStyle`)"
             :value="galleryLayout"
             :disabled="busy || undefined"
-            @change="emit('update:galleryLayout', valueFromEvent($event) as GalleryLayoutStyle)"
+            @change="emit('update:galleryLayout', textOf($event) as GalleryLayoutStyle)"
           >
             <md-select-option
               v-for="option in galleryLayoutOptions"
@@ -389,7 +386,7 @@ defineExpose({ focusNote })
             :value="tagInput"
             :maxlength="60"
             :disabled="busy || tags.length >= MAX_TAGS || undefined"
-            @input="tagInput = valueFromEvent($event)"
+            @input="tagInput = textOf($event)"
             @keydown.enter.prevent="addTags"
             @blur="addTags"
           />

@@ -27,6 +27,7 @@ import {
   normalizeReturnAddress,
   type ReturnAddress
 } from '../../features/commerce/model/returnAddress'
+import { textOf } from '../../utils/controlValue'
 
 const props = withDefaults(defineProps<{ readonly?: boolean }>(), { readonly: false })
 
@@ -68,10 +69,6 @@ const FIELDS: ReadonlyArray<{ key: keyof AddressForm; max: number; required: boo
   { key: 'postalCode', max: POSTAL_CODE_MAX_LENGTH, required: false },
   { key: 'detail', max: ADDRESS_DETAIL_MAX_LENGTH, required: true, wide: true }
 ]
-
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
-}
 
 async function load() {
   const request = reads.begin(true)
@@ -167,7 +164,7 @@ onMounted(() => { mounted = true; void load() })
           :maxlength="field.max"
           :required="field.required || undefined"
           :disabled="readonly || undefined"
-          @input="form[field.key] = valueFromEvent($event)"
+          @input="form[field.key] = textOf($event)"
         />
       </div>
 

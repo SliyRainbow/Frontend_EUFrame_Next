@@ -12,6 +12,7 @@ import { MODERATOR_MEDIA_PICKER_KEY } from '../../../../composables/admin/useMod
 import type { ContentArticleType } from '../../../../features/content/model/article'
 import { DOWNLOAD_POLICIES, isDownloadPolicy, type DownloadPolicy } from '../../../../features/content/model/downloadSettings'
 import type { UploadCategoryKey } from '../../../../types/system'
+import { textOf } from '../../../../utils/controlValue'
 
 export interface ModeratorExtraDownloadItem {
   assetId: string
@@ -52,17 +53,13 @@ const policyOptions = computed(() => DOWNLOAD_POLICIES.map(value => ({
   label: t(`download.settings.policies.${value}`)
 })))
 
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
-}
-
 function onEbookChange(event: Event) {
-  const next = valueFromEvent(event)
+  const next = textOf(event)
   if (isDownloadPolicy(next)) emit('update:ebookPolicy', next)
 }
 
 function onExtraPolicyChange(assetId: string, event: Event) {
-  const next = valueFromEvent(event)
+  const next = textOf(event)
   if (!isDownloadPolicy(next)) return
   emit('update:extraFiles', props.extraFiles.map(item => (
     item.assetId === assetId ? { ...item, policy: next } : item

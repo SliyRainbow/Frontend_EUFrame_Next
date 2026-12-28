@@ -18,6 +18,7 @@ import {
   type VideoEpisodeDraft,
   type VideoSubtitleDraft
 } from '../../../../features/content/model/videoDraft'
+import { textOf } from '../../../../utils/controlValue'
 
 const props = withDefaults(defineProps<{
   episodes: VideoEpisodeDraft[]
@@ -50,7 +51,7 @@ function policyOf(assetId: string): DownloadPolicy {
 }
 
 function setPolicy(assetId: string, event: Event) {
-  const next = valueFromEvent(event)
+  const next = textOf(event)
   if (assetId && isDownloadPolicy(next)) {
     emit('update:policy', assetId, next)
   }
@@ -77,10 +78,6 @@ function languageOptionsFor(currentTag: string): Array<{ value: string; label: s
     options.unshift({ value: trimmed, label: trimmed })
   }
   return options
-}
-
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
 }
 
 function updateEpisode(index: number, patch: Partial<VideoEpisodeDraft>) {
@@ -381,7 +378,7 @@ function removeSubtitle(episodeIndex: number, subtitleIndex: number) {
               required
               :value="episode.title"
               :disabled="disabled || undefined"
-              @input="updateEpisode(epIdx, { title: valueFromEvent($event).slice(0, 200) })"
+              @input="updateEpisode(epIdx, { title: textOf($event).slice(0, 200) })"
             />
           </div>
           <div v-if="episodes.length > 1" class="episode-unit__actions">
@@ -608,7 +605,7 @@ function removeSubtitle(episodeIndex: number, subtitleIndex: number) {
                     :label="t(`${SECTION}.subtitleLanguage`)"
                     :value="sub.languageTag"
                     :disabled="disabled || undefined"
-                    @change="updateSubtitleLanguage(epIdx, subIdx, valueFromEvent($event))"
+                    @change="updateSubtitleLanguage(epIdx, subIdx, textOf($event))"
                   >
                     <md-select-option
                       v-for="lang in languageOptionsFor(sub.languageTag)"
@@ -624,7 +621,7 @@ function removeSubtitle(episodeIndex: number, subtitleIndex: number) {
                     :label="t(`${SECTION}.subtitleLabel`)"
                     :value="sub.label"
                     :disabled="disabled || undefined"
-                    @input="patchSubtitle(epIdx, subIdx, { label: valueFromEvent($event).slice(0, 100) })"
+                    @input="patchSubtitle(epIdx, subIdx, { label: textOf($event).slice(0, 100) })"
                   />
 
                   <md-outlined-select
@@ -632,7 +629,7 @@ function removeSubtitle(episodeIndex: number, subtitleIndex: number) {
                     :label="t(`${SECTION}.subtitleFormat`)"
                     :value="sub.format"
                     :disabled="disabled || undefined"
-                    @change="patchSubtitle(epIdx, subIdx, { format: valueFromEvent($event) as SubtitleFormat })"
+                    @change="patchSubtitle(epIdx, subIdx, { format: textOf($event) as SubtitleFormat })"
                   >
                     <md-select-option v-for="fmt in SUBTITLE_FORMATS" :key="fmt" :value="fmt" :display-text="fmt">
                       <div slot="headline">{{ fmt }}</div>

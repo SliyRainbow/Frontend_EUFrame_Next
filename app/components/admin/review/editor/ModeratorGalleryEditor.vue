@@ -9,6 +9,7 @@ import { useModeratorAssetUpload } from '../../../../composables/admin/useModera
 import { MODERATOR_MEDIA_PICKER_KEY } from '../../../../composables/admin/useModeratorMediaLibrary'
 import { DOWNLOAD_POLICIES, isDownloadPolicy, type DownloadPolicy } from '../../../../features/content/model/downloadSettings'
 import { createGalleryImage, type GalleryImageDraft } from '../../../../features/content/model/galleryDraft'
+import { textOf } from '../../../../utils/controlValue'
 
 const props = withDefaults(defineProps<{
   images: GalleryImageDraft[]
@@ -46,7 +47,7 @@ function policyOf(assetId: string): DownloadPolicy {
 }
 
 function setPolicy(assetId: string, event: Event) {
-  const next = valueFromEvent(event)
+  const next = textOf(event)
   if (assetId && isDownloadPolicy(next)) {
     emit('update:policy', assetId, next)
   }
@@ -65,10 +66,6 @@ function assetLabel(assetId: string): string {
 function thumbUrl(assetId: string): string {
   if (!assetId || brokenThumbs.value[assetId]) return ''
   return props.previewUrls[assetId] || `/api/v1/media/${encodeURIComponent(assetId)}/content`
-}
-
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
 }
 
 function updateImage(index: number, patch: Partial<GalleryImageDraft>) {
@@ -171,7 +168,7 @@ function replaceImageFromLibrary(index: number) {
             :label="t(`${DOWNLOAD_EDITOR}.batchLabel`)"
             :value="batchPolicy"
             :disabled="disabled || undefined"
-            @change="batchPolicy = valueFromEvent($event) as DownloadPolicy"
+            @change="batchPolicy = textOf($event) as DownloadPolicy"
           >
             <md-select-option v-for="opt in policyOptions" :key="opt.value" :value="opt.value" :display-text="opt.label">
               <div slot="headline">{{ opt.label }}</div>
@@ -266,14 +263,14 @@ function replaceImageFromLibrary(index: number) {
             :maxlength="200"
             :value="image.title"
             :disabled="disabled || undefined"
-            @input="updateImage(idx, { title: valueFromEvent($event) })"
+            @input="updateImage(idx, { title: textOf($event) })"
           />
           <md-outlined-text-field
             :label="t(`${SECTION}.imageCaption`)"
             :maxlength="1000"
             :value="image.caption"
             :disabled="disabled || undefined"
-            @input="updateImage(idx, { caption: valueFromEvent($event) })"
+            @input="updateImage(idx, { caption: textOf($event) })"
           />
           <div class="gallery-item__bottom">
             <md-outlined-select

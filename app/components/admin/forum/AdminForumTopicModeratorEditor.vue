@@ -17,6 +17,7 @@ import { FORUM_SUBJECT_MAX_LENGTH } from '../../../features/forum/model/subject'
 import { forumHiddenRuleLabels } from '../../../features/forum/presentation/hiddenContent'
 import { safeImageUrl } from '../../../utils/safeUrl'
 import { extractMediaAssetId, mediaAssetContentUrl } from '../../../utils/mediaAssetUrl'
+import { textOf } from '../../../utils/controlValue'
 
 const ContentRichTextEditor = defineAsyncComponent(() => import('../../content/editor/ContentRichTextEditor.vue'))
 const MediaAssetLibraryDialog = defineAsyncComponent(() => import('../../content/editor/MediaAssetLibraryDialog.vue'))
@@ -101,10 +102,6 @@ const status = computed(() => {
     blockReason
   }
 })
-
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
-}
 
 function addTag() {
   const clean = tagInput.value.trim().replace(/^#+/, '').trim()
@@ -207,7 +204,7 @@ defineExpose({ triggerSave: submit, focusNote, status })
             :maxlength="FORUM_TITLE_MAX_LENGTH"
             :disabled="busy || undefined"
             :value="draft.title"
-            @input="draft.title = valueFromEvent($event)"
+            @input="draft.title = textOf($event)"
           />
 
           <md-outlined-select
@@ -217,7 +214,7 @@ defineExpose({ triggerSave: submit, focusNote, status })
             :label="t(`${ED}.viewAccess`)"
             :value="draft.viewAccess"
             :disabled="busy || undefined"
-            @change="draft.viewAccess = valueFromEvent($event) as ForumViewAccess"
+            @change="draft.viewAccess = textOf($event) as ForumViewAccess"
           >
             <md-select-option
               v-for="access in VIEW_ACCESS_OPTIONS"
@@ -241,7 +238,7 @@ defineExpose({ triggerSave: submit, focusNote, status })
                 :maxlength="FORUM_SUBJECT_MAX_LENGTH"
                 :value="draft.topic"
                 :disabled="busy || undefined"
-                @input="draft.topic = valueFromEvent($event)"
+                @input="draft.topic = textOf($event)"
               >
                 <md-icon-button
                   slot="trailing-icon"
@@ -267,7 +264,7 @@ defineExpose({ triggerSave: submit, focusNote, status })
               :maxlength="24"
               :disabled="busy || draft.tags.length >= MAX_TAGS || undefined"
               :value="tagInput"
-              @input="tagInput = valueFromEvent($event)"
+              @input="tagInput = textOf($event)"
               @keydown.enter.prevent="!$event.isComposing && addTag()"
             >
               <md-icon-button

@@ -23,6 +23,7 @@ import {
   SHOP_DISPLAY_NAME_MAX_LENGTH,
   SHOP_SUMMARY_MAX_LENGTH
 } from '../../features/commerce/model/merchantWorkspace'
+import { textOf } from '../../utils/controlValue'
 
 definePageMeta({ layout: 'merchant', middleware: ['merchant'] })
 
@@ -39,11 +40,6 @@ const form = ref({ displayName: '', summary: '', logoUrl: '' })
  */
 const ownerAvatar = computed(() => profile.value?.avatar || null)
 const avatarUnsaved = computed(() => form.value.logoUrl !== (merchant.workspace.value?.logoUrl ?? ''))
-
-/** Material Web 的输入事件取值；与站内其它表单页一致。 */
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
-}
 
 // 与后端 Merchant 的不变量同口径：裁掉空白再判空，粘贴带来的首尾空格不算已填写
 const formReady = computed(() => Boolean(form.value.displayName.trim()))
@@ -142,7 +138,7 @@ useSeo({ title: () => t('merchant.settings.title'), robots: 'noindex,nofollow' }
           :value="form.displayName"
           required
           :maxlength="SHOP_DISPLAY_NAME_MAX_LENGTH"
-          @input="form.displayName = valueFromEvent($event)"
+          @input="form.displayName = textOf($event)"
         />
         <md-outlined-text-field
           class="w-full"
@@ -152,7 +148,7 @@ useSeo({ title: () => t('merchant.settings.title'), robots: 'noindex,nofollow' }
           :label="t('merchant.settings.summary')"
           :value="form.summary"
           :maxlength="SHOP_SUMMARY_MAX_LENGTH"
-          @input="form.summary = valueFromEvent($event)"
+          @input="form.summary = textOf($event)"
         />
         <md-filled-button
           data-testid="merchant-settings-submit"

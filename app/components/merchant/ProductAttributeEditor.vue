@@ -12,6 +12,7 @@ import {
   PRODUCT_MAX_ATTRIBUTES,
   type ProductAttribute
 } from '../../features/commerce/model/product'
+import { textOf } from '../../utils/controlValue'
 
 const props = withDefaults(defineProps<{
   modelValue: ProductAttribute[]
@@ -27,10 +28,6 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 const canAddAttribute = computed(() => !props.disabled && props.modelValue.length < PRODUCT_MAX_ATTRIBUTES)
-
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
-}
 
 function addAttribute() {
   if (!canAddAttribute.value) return
@@ -99,7 +96,7 @@ function removeAttribute(index: number) {
           :value="attribute.name"
           :disabled="disabled || undefined"
           :maxlength="PRODUCT_ATTRIBUTE_NAME_MAX_LENGTH"
-          @input="updateAttribute(index, { name: valueFromEvent($event) })"
+          @input="updateAttribute(index, { name: textOf($event) })"
         />
         <md-outlined-text-field
           class="min-w-0 flex-1"
@@ -108,7 +105,7 @@ function removeAttribute(index: number) {
           :value="attribute.value"
           :disabled="disabled || undefined"
           :maxlength="PRODUCT_ATTRIBUTE_VALUE_MAX_LENGTH"
-          @input="updateAttribute(index, { value: valueFromEvent($event) })"
+          @input="updateAttribute(index, { value: textOf($event) })"
         />
         <div class="flex shrink-0 items-center">
           <md-icon-button

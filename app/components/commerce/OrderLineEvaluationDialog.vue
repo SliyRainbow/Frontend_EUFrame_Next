@@ -22,6 +22,7 @@ import {
   type MyEvaluation
 } from '../../features/commerce/model/evaluation'
 import type { OrderLine } from '../../features/commerce/model/order'
+import { textOf } from '../../utils/controlValue'
 
 const props = withDefaults(defineProps<{
   orderId: string
@@ -74,10 +75,6 @@ watch(() => props.line?.id, (id) => {
 
 const remainingSlots = computed(() => EVALUATION_MAX_IMAGES - imageUrls.value.length)
 const canSubmit = computed(() => props.line !== null && score.value >= 1 && !submitting.value && !uploading.value)
-
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
-}
 
 async function pickImages(event: Event) {
   const input = event.target as HTMLInputElement
@@ -168,7 +165,7 @@ async function submit() {
             :value="content"
             :maxlength="EVALUATION_CONTENT_MAX_LENGTH"
             class="ui-dialog-field__input"
-            @input="content = valueFromEvent($event)"
+            @input="content = textOf($event)"
           />
         </div>
       </div>
@@ -285,7 +282,7 @@ async function submit() {
             :value="content"
             :maxlength="EVALUATION_CONTENT_MAX_LENGTH"
             class="ui-dialog-field__input"
-            @input="content = valueFromEvent($event)"
+            @input="content = textOf($event)"
           />
         </div>
       </div>
