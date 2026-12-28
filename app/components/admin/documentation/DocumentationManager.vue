@@ -44,7 +44,6 @@ function statusTone(status: DocumentStatus): StatusTone {
 </script>
 
 <!-- Material Web uses native named slots. -->
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <div class="space-y-4 pb-8" data-testid="documentation-manager" :aria-busy="loading">
     <PageHeader

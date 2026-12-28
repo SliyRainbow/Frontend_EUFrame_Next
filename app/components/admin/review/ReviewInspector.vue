@@ -419,7 +419,6 @@ function eventReasonCode(event: ReviewEvent): string {
 </script>
 
 <!-- Material Web components use native named slots; Vue's deprecated slot-attribute rule only targets Vue components. -->
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <ReviewInspectorPanel
     v-model:open="open"

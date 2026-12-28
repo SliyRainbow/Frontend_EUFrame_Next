@@ -74,7 +74,6 @@ async function search(value: string) {
 </script>
 
 <!-- Material Web components expose native named slots. -->
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <ModalDialog
     :open="source !== null"

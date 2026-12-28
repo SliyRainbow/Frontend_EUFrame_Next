@@ -46,7 +46,6 @@ function retry() {
         {{ retryLabel ?? t('common.retry') }}
       </md-text-button>
       <md-filled-button v-else-if="retryable" :data-testid="retryTestId" :disabled="pending || undefined" @click="retry">
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Material Web uses a native icon slot. -->
         <UIcon slot="icon" name="i-mdi-refresh" aria-hidden="true" />
         {{ retryLabel ?? t('common.retry') }}
       </md-filled-button>

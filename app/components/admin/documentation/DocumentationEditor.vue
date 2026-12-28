@@ -16,7 +16,6 @@ const { form, categories, savedId, loading, saving, ready, failed, load, save } 
 const valueOf = (event: Event) => (event.target as HTMLInputElement).value
 </script>
 
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <div class="space-y-4 pb-8" data-testid="documentation-editor" :aria-busy="loading">
     <PageHeader

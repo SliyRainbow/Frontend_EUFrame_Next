@@ -56,7 +56,6 @@ const { t, locale } = useI18n()
   </div>
   <div v-else-if="evaluable" class="mt-3 flex justify-end">
     <md-outlined-button :data-testid="`order-line-evaluate-${lineId}`" @click="emit('evaluate')">
-      <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- the Material Web custom element reads the native slot. -->
       <UIcon slot="icon" name="i-lucide-message-square-heart" class="size-4" />
       {{ t('pages.orders.evaluation.evaluate') }}
     </md-outlined-button>

@@ -421,7 +421,6 @@ function onRowUploadChange(uploading: boolean) {
         :disabled="!canAddSku || undefined"
         @click="addMultiRow"
       >
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Material Web reads native slots -->
         <UIcon slot="icon" name="i-lucide-plus" class="size-4" />
         {{ t('merchant.products.editor.variants.addVariant') }}
       </md-outlined-button>

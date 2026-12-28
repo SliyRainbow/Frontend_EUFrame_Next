@@ -17,7 +17,6 @@ const emit = defineEmits<{ (e: 'select', trackId: string): void }>()
 </script>
 
 <template>
-  <!-- eslint-disable vue/no-deprecated-slot-attribute -->
   <md-list data-testid="music-track-queue" class="music-queue" :class="`music-queue--${size}`" :aria-label="label">
     <md-list-item
       v-for="(track, index) in tracks"

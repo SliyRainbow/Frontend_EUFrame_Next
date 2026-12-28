@@ -190,7 +190,6 @@ defineExpose({ focusNote })
 </script>
 
 <!-- Material Web components use native named slots. -->
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <aside data-testid="review-editor-aside">
     <input ref="fileInput" class="sr-only" type="file" :accept="acceptAttribute" @change="onFileSelected">

@@ -929,7 +929,6 @@ defineExpose({ triggerSave: save, focusNote, status })
 </script>
 
 <!-- Material Web components use native named slots. -->
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <div data-testid="review-moderator-editor" class="moderator-editor">
     <!-- 左主栏：聚焦作品题头简介、五类结构化主媒体（内联下载配权 + 媒体库双轨选取）、正文与独立附加下载 -->

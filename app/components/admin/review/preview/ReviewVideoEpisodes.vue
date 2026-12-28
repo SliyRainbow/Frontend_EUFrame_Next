@@ -60,7 +60,6 @@ watch([safeIndex, expanded], () => {
 </script>
 
 <!-- Material Web components use native named slots. -->
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <div
     v-if="episodes.length > 1"

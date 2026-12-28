@@ -137,7 +137,8 @@ export default withNuxt({
     '@typescript-eslint/unified-signatures': 'off',
     'vue/no-multiple-template-root': 'off',
     'vue/no-v-html': 'error',
-    'vue/no-mutating-props': ['error', { shallowOnly: true }]
+    'vue/no-mutating-props': ['error', { shallowOnly: true }],
+    'vue/no-deprecated-slot-attribute': ['error', { ignoreParents: ['/^md-/'] }]
   }
 }, {
   // 只约束生产代码：测试为构造替身使用双重断言是正常且无风险的。

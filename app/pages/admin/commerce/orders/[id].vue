@@ -25,7 +25,6 @@ function onFilterMerchant(merchantId: string) {
 </script>
 
 <!-- Material Web components expose native named slots. -->
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <section data-testid="admin-order-detail-page" class="space-y-5">
     <PageHeader icon="i-lucide-receipt-text" :title="t(`${PAGE}.title`)">

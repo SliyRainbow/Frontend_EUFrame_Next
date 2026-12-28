@@ -253,7 +253,6 @@ onMounted(() => { void load(1) })
 </script>
 
 <!-- Material Web components use native named slots; Vue's deprecated slot-attribute rule only targets Vue components. -->
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <div class="space-y-4">
     <div class="admin-table-card">

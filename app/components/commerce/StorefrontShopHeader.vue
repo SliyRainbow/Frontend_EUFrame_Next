@@ -46,14 +46,12 @@ function contact(event: MouseEvent, navigate: (event: MouseEvent) => unknown) {
     <div class="ml-auto flex shrink-0 items-center gap-2">
       <NuxtLink v-slot="{ href, navigate }" :to="contactPath" custom>
         <md-outlined-button :href="href" data-testid="shop-contact" @click="contact($event, navigate)">
-          <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Material Web uses a native icon slot. -->
           <UIcon slot="icon" name="i-lucide-headset" class="size-4" />
           {{ t('pages.market.shop.contact') }}
         </md-outlined-button>
       </NuxtLink>
       <NuxtLink v-if="showVisit" v-slot="{ href, navigate }" :to="shopPath" custom>
         <md-outlined-button :href="href" data-testid="shop-visit" @click="navigate">
-          <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Material Web uses a native icon slot. -->
           <UIcon slot="icon" name="i-lucide-store" class="size-4" />
           {{ t('pages.market.shop.visit') }}
         </md-outlined-button>

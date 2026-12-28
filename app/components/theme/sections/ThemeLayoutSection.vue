@@ -153,7 +153,6 @@ function toggleTopbar(event: Event, action: TopbarAction) {
           @change="updateShortcut(index, { icon: textOf($event) })"
         >
           <md-select-option v-for="option in iconOptions" :key="option.value" :value="option.value">
-            <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Material Web 的选项文字放在原生具名插槽 headline 里 -->
             <div slot="headline">{{ option.label }}</div>
           </md-select-option>
         </md-outlined-select>

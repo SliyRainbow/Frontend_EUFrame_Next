@@ -137,7 +137,6 @@ function statusBadge(status: number): { labelKey: string; tone: StatusTone } {
 </script>
 
 <!-- Material Web components use native named slots; this is not Vue's deprecated slot API. -->
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <section data-testid="admin-users-page" class="space-y-4 pb-8">
     <PageHeader

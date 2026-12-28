@@ -276,7 +276,6 @@ onMounted(() => {
 })
 </script>
 
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <section data-testid="admin-growth-page" class="space-y-4 pb-8">
     <PageHeader
@@ -539,9 +538,7 @@ onMounted(() => {
             :disabled="busy || undefined"
             @change="selectTaskType"
           >
-            <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -->
             <md-select-option value="DAILY"><div slot="headline">{{ t('admin.growth.tasks.typeDaily') }}</div></md-select-option>
-            <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -->
             <md-select-option value="ONCE"><div slot="headline">{{ t('admin.growth.tasks.typeOnce') }}</div></md-select-option>
           </md-outlined-select>
         </div>

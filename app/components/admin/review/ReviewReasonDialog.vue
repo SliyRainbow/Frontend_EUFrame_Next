@@ -53,7 +53,6 @@ function confirm() {
 }
 </script>
 
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <ModalDialog
     :open="action !== null" data-testid="review-reason-dialog" :icon="ICONS[shown]"

@@ -105,7 +105,6 @@ function statLabel(stat: ArticleAuthorView['stats'][number]): string {
             disabled
             aria-disabled="true"
           >
-            <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- the Material Web custom element reads the native slot. -->
             <UIcon slot="icon" name="i-lucide-pen-square" class="size-4" />
             {{ t(`${prefix}.author.composeArticle`) || '发布文章' }}
           </md-filled-tonal-button>
@@ -121,7 +120,6 @@ function statLabel(stat: ArticleAuthorView['stats'][number]): string {
             :aria-pressed="author.followed ? 'true' : 'false'"
             @click="emit('follow-toggle')"
           >
-            <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- the Material Web custom element reads the native slot. -->
             <UIcon slot="icon" :name="author.followed ? 'i-lucide-check' : 'i-lucide-plus'" class="size-4" />
             {{ followLabel }}
           </md-filled-button>
@@ -133,7 +131,6 @@ function statLabel(stat: ArticleAuthorView['stats'][number]): string {
             class="author-cta"
             @click="emit('view-user-center')"
           >
-            <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- the Material Web custom element reads the native slot. -->
             <UIcon slot="icon" name="i-lucide-settings" class="size-4" />
             {{ t(`${prefix}.author.userCenter`) || '用户中心' }}
           </md-filled-tonal-button>
@@ -145,7 +142,6 @@ function statLabel(stat: ArticleAuthorView['stats'][number]): string {
             class="author-cta"
             @click="emit('direct-message')"
           >
-            <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- the Material Web custom element reads the native slot. -->
             <UIcon slot="icon" name="i-lucide-mail" class="size-4" />
             {{ t(`${prefix}.author.directMessage`) || '私信' }}
           </md-filled-tonal-button>
