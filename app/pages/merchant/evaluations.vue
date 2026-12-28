@@ -158,7 +158,6 @@ useSeo({ title: () => t('merchant.evaluations.title'), robots: 'noindex,nofollow
             </form>
             <div v-else class="flex justify-end">
               <md-text-button :data-testid="`merchant-evaluation-reply-${evaluation.id}`" @click="startReply(evaluation.id)">
-                <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- the Material Web custom element reads the native slot. -->
                 <UIcon slot="icon" name="i-lucide-reply" class="size-4" />
                 {{ t('merchant.evaluations.reply') }}
               </md-text-button>

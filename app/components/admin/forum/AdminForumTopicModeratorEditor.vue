@@ -173,7 +173,6 @@ defineExpose({ triggerSave: submit, focusNote, status })
 </script>
 
 <!-- Material Web components use native named slots. -->
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <div class="moderator-editor" data-testid="forum-moderator-editor">
     <input

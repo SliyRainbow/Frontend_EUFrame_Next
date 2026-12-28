@@ -30,7 +30,6 @@ watch(() => props.previewUrl, () => { failed.value = false })
 </script>
 
 <!-- Material Web components use native named slots. -->
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <header class="cover-head">
     <div class="flex min-w-0 items-center gap-2">

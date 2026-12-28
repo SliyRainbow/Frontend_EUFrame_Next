@@ -45,7 +45,6 @@ onBeforeUnmount(() => viewport?.removeEventListener('change', syncActions))
 </script>
 
 <!-- Material Web components use native named slots. -->
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <div
     v-show="isPinned"

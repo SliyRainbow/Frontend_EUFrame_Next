@@ -115,7 +115,6 @@ function switchTab(next: string) {
 }
 </script>
 
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <div data-testid="admin-content-tags-page" class="space-y-4 pb-8">
     <PageHeader

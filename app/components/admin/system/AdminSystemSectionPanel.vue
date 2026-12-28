@@ -288,7 +288,6 @@ onMounted(() => {
 </script>
 
 <!-- Material Web components expose native named slots. -->
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <section data-testid="admin-system-page" class="space-y-5 pb-8">
     <PageHeader

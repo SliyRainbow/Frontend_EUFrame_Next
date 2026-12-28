@@ -79,7 +79,6 @@ function pickMuteDays(next: number | null, event: Event) {
 }
 </script>
 
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <ModalDialog
     :open="handling !== null"

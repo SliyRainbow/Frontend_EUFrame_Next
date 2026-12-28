@@ -247,7 +247,6 @@ onBeforeUnmount(() => {
         @focus="prefetchRoute('/creator')"
         @click="goCreator"
       >
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- the Material Web custom element reads the native slot. -->
         <UIcon slot="icon" name="i-lucide-upload" class="size-5" />
         <span data-testid="upload-button-label" class="hidden md:inline">{{ t('topbar.upload') }}</span>
       </md-filled-button>

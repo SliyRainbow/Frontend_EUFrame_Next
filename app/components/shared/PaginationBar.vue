@@ -47,7 +47,6 @@ function go(page: number) {
 </script>
 
 <!-- Material Web uses native named slots. -->
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <nav
     v-if="totalPages > 0"

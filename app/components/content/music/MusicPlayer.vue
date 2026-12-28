@@ -79,7 +79,6 @@ watch(() => props.tracks.length, length => {
 </script>
 
 <template>
-  <!-- eslint-disable vue/no-deprecated-slot-attribute -->
   <section
     data-testid="music-player"
     class="music-player dark:[--music-ambient-opacity:0.28] dark:[--music-tray-bg:color-mix(in_srgb,var(--md-sys-color-surface-container-high)_62%,transparent)]"

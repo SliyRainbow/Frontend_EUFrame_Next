@@ -330,7 +330,6 @@ function removeSubtitle(episodeIndex: number, subtitleIndex: number) {
 </script>
 
 <!-- Material Web components use native named slots. -->
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <section class="editor-card" data-testid="review-editor-video-episodes">
     <input ref="fileInput" class="sr-only" type="file" :accept="acceptAttribute" @change="onFileSelected">

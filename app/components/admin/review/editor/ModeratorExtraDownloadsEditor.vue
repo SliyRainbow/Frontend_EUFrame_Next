@@ -108,7 +108,6 @@ function pickExtraFromLibrary() {
 </script>
 
 <!-- Material Web components use native named slots. -->
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <section class="editor-card" data-testid="review-download-editor">
     <input ref="fileInput" class="sr-only" type="file" :accept="acceptAttribute" @change="onFileSelected">

@@ -138,7 +138,6 @@ function changePage(next: number) {
 onMounted(() => { void load() })
 </script>
 
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <div data-testid="admin-decorations-page" class="space-y-4 pb-8">
     <PageHeader icon="i-lucide-sparkles" :title="t('admin.decorations.title')" :description="t('admin.decorations.description')">

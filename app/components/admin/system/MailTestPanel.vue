@@ -62,7 +62,6 @@ async function send() {
 </script>
 
 <!-- Material Web components use native named slots; Vue's deprecated slot-attribute rule only targets Vue components. -->
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <section data-testid="mail-test-panel" class="admin-surface-card space-y-3 p-5 sm:p-6">
     <div>

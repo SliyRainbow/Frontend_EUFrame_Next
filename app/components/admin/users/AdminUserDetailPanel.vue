@@ -148,7 +148,6 @@ async function onConfirmWallet() {
 </script>
 
 <!-- Material Web selects use native named headline slots. -->
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <section data-testid="admin-user-detail" class="space-y-5 pb-8">
     <PageHeader

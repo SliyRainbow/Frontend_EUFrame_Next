@@ -35,7 +35,6 @@ function formatBadge(value: number | undefined): string {
 </script>
 
 <!-- Material Web components expose native named slots. -->
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <div
     role="tablist"

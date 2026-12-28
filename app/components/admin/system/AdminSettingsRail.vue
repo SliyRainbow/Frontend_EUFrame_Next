@@ -58,7 +58,6 @@ const filteredCategories = computed(() => {
 </script>
 
 <!-- Material Web components expose native named slots. -->
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <div>
     <!-- 窄屏与移动端紧凑分组切换栏 -->

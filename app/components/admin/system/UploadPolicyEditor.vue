@@ -184,7 +184,6 @@ defineExpose({ reload: load, pending: loading, isDirty })
 </script>
 
 <!-- Material Web components expose native named slots. -->
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <section data-testid="upload-policy-editor" class="admin-surface-card space-y-5 p-5 sm:p-6">
     <p class="text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.system.upload.intro') }}</p>

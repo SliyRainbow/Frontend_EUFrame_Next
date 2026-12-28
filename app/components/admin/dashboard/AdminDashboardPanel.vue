@@ -256,7 +256,6 @@ onMounted(() => {
 </script>
 
 <!-- Material Web components expose native named icon slots. -->
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <section data-testid="admin-dashboard" class="space-y-5 pb-8">
     <PageHeader icon="i-lucide-layout-dashboard" :title="t('admin.dashboard.title')" :description="t('admin.dashboard.subtitle')">

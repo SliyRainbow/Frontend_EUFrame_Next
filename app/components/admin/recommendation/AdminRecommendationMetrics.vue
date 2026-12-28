@@ -156,7 +156,6 @@ watch(scope, () => { metrics.value = null; void load() })
           @change="pickScope"
         >
           <md-select-option v-for="option in scopeOptions" :key="option.value" :value="option.value">
-            <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Material Web uses native slots. -->
             <div slot="headline">{{ option.label }}</div>
           </md-select-option>
         </md-outlined-select>

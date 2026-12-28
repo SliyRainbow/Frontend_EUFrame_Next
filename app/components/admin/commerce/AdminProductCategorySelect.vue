@@ -39,7 +39,6 @@ function valueFromEvent(event: Event): string {
 </script>
 
 <!-- Material Web selects use native named headline slots. -->
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <md-outlined-select
     class="w-full"

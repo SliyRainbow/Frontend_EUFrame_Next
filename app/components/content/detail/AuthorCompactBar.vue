@@ -110,7 +110,6 @@ function markImageFailed(source: string) {
         :aria-pressed="author.followed ? 'true' : 'false'"
         @click="emit('follow-toggle')"
       >
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- the Material Web custom element reads the native slot. -->
         <UIcon slot="icon" :name="author.followed ? 'i-lucide-check' : 'i-lucide-plus'" class="size-4" />
         {{ followLabel }}
       </md-filled-button>

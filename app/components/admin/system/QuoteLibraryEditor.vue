@@ -13,7 +13,6 @@ function update(index: number, field: keyof SiteQuote, event: Event) {
 </script>
 
 <!-- Material Web uses native icon slots. -->
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <div data-testid="quote-library-editor" class="space-y-3">
     <div class="flex flex-wrap items-center justify-between gap-2">

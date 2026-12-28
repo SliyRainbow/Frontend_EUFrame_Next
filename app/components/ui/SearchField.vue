@@ -26,7 +26,6 @@ function clear() {
 </script>
 
 <!-- Material Web uses native named slots. -->
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <md-filled-text-field class="md-search-field ui-search-field" :data-testid="testId" :placeholder="placeholder" :aria-label="ariaLabel || placeholder || t('common.search')" :value="modelValue" :disabled="disabled" @input="input" @keydown.enter="search">
     <UIcon slot="leading-icon" name="i-lucide-search" />

@@ -266,7 +266,6 @@ function removeLink(releaseIndex: number, linkIndex: number) {
 </script>
 
 <!-- Material Web components use native named slots. -->
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <div class="game-editor-stack" data-testid="review-editor-game-resources">
     <input ref="fileInput" class="sr-only" type="file" :accept="acceptAttribute" @change="onFileSelected">

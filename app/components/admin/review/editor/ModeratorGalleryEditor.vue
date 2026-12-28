@@ -148,7 +148,6 @@ function replaceImageFromLibrary(index: number) {
 </script>
 
 <!-- Material Web components use native named slots. -->
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <section class="editor-card" data-testid="review-editor-gallery-images">
     <input ref="fileInput" class="sr-only" type="file" :accept="acceptAttribute" @change="onFileSelected">

@@ -271,7 +271,6 @@ defineExpose({ reload: load, pending: loading, isDirty })
 </script>
 
 <!-- Material Web components expose native named slots. -->
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <div class="storage-manager">
   <div class="storage-layout">

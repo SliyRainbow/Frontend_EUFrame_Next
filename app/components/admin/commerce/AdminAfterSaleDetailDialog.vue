@@ -213,7 +213,6 @@ const confirmLabel = computed(() => (step.value === 'view' ? '' : t(`${PAGE}.${s
 </script>
 
 <!-- Material Web components expose native named slots. -->
-<!-- eslint-disable vue/no-deprecated-slot-attribute -->
 <template>
   <ModalDialog
     :open="afterSaleId !== null"
