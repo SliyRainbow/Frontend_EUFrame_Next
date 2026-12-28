@@ -13,6 +13,7 @@ import {
   type StorageLocation
 } from '../../../features/system/api/storageAdmin'
 import StorageFieldGroup from './StorageFieldGroup.vue'
+import { selectedOf, textOf } from '../../../utils/controlValue'
 
 /** 只有经媒体网关交付时才用得上交付地址 */
 const GATEWAY_DELIVERY = 'worker-gateway'
@@ -249,14 +250,6 @@ async function testConnection() {
   }
 }
 
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
-}
-
-function selectedFromEvent(event: Event): boolean {
-  return Boolean((event.target as EventTarget & { selected?: boolean }).selected)
-}
-
 function setSetting(key: string, value: string) {
   draft.settings[key] = value
 }
@@ -349,7 +342,7 @@ defineExpose({ reload: load, pending: loading, isDirty })
           required
           pattern="[a-z][a-z0-9-]{1,62}"
           :supporting-text="t('storageAdmin.codeHelp')"
-          @input="draft.locationCode = valueFromEvent($event).trim()"
+          @input="draft.locationCode = textOf($event).trim()"
         />
         <md-outlined-text-field
           class="w-full"
@@ -357,7 +350,7 @@ defineExpose({ reload: load, pending: loading, isDirty })
           :value="draft.displayName"
           required
           maxlength="128"
-          @input="draft.displayName = valueFromEvent($event).trim()"
+          @input="draft.displayName = textOf($event).trim()"
         />
         <md-outlined-select
           class="w-full"
@@ -367,7 +360,7 @@ defineExpose({ reload: load, pending: loading, isDirty })
           :value="draft.providerKind"
           :disabled="existing"
           required
-          @change="applyAdapterDefaults(valueFromEvent($event))"
+          @change="applyAdapterDefaults(textOf($event))"
         >
           <md-select-option
             v-for="item in adapters"
@@ -385,7 +378,7 @@ defineExpose({ reload: load, pending: loading, isDirty })
           :label="t('storageAdmin.delivery')"
           :value="draft.deliveryMode"
           required
-          @change="selectDeliveryMode(valueFromEvent($event))"
+          @change="selectDeliveryMode(textOf($event))"
         >
           <md-select-option
             v-for="mode in adapter?.deliveryModes"
@@ -446,7 +439,7 @@ defineExpose({ reload: load, pending: loading, isDirty })
           :value="draft.deliveryBaseUrl"
           required
           :supporting-text="t('storageAdmin.deliveryHelp')"
-          @input="draft.deliveryBaseUrl = valueFromEvent($event).trim()"
+          @input="draft.deliveryBaseUrl = textOf($event).trim()"
         />
         <StorageFieldGroup
           :fields="deliveryFields"
@@ -463,7 +456,7 @@ defineExpose({ reload: load, pending: loading, isDirty })
       <div class="mt-4 flex flex-wrap items-center justify-between gap-4">
         <div class="flex flex-wrap gap-5 text-sm">
           <label class="flex cursor-pointer items-center gap-3">
-            <md-switch :selected="draft.enabled" @change="draft.enabled = selectedFromEvent($event)" />
+            <md-switch :selected="draft.enabled" @change="draft.enabled = selectedOf($event)" />
             {{ t('storageAdmin.enabled') }}
           </label>
           <label class="flex cursor-pointer items-center gap-3" :title="adapter?.readOnly ? t('storageAdmin.readOnlyNotice') : undefined">
@@ -471,7 +464,7 @@ defineExpose({ reload: load, pending: loading, isDirty })
               data-testid="storage-default-upload"
               :selected="draft.defaultUpload"
               :disabled="adapter?.readOnly || adapter?.serverUploadTransit"
-              @change="draft.defaultUpload = selectedFromEvent($event)"
+              @change="draft.defaultUpload = selectedOf($event)"
             />
             {{ t('storageAdmin.defaultUpload') }}
           </label>

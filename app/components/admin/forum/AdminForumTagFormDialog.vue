@@ -9,6 +9,7 @@ import { useI18n } from '#imports'
 import ModalDialog from '../../ui/ModalDialog.vue'
 import { FORUM_SUBJECT_MAX_LENGTH } from '../../../features/forum/model/subject'
 import type { AdminForumTagItem } from '../../../features/forum/api/admin'
+import { selectedOf } from '../../../utils/controlValue'
 
 const props = defineProps<{
   mode: 'create' | 'rename' | null
@@ -58,10 +59,6 @@ watch(() => [props.mode, props.target?.id] as const, ([mode]) => {
     pinnedInput.value = true
   }
 }, { flush: 'sync' })
-
-function selectedOf(event: Event): boolean {
-  return (event.target as EventTarget & { selected?: boolean }).selected ?? false
-}
 
 function submit() {
   if (!canSubmit.value) return

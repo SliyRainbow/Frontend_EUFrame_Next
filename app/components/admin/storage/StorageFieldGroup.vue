@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from '#imports'
 import type { StorageAdapterField } from '../../../features/system/api/storageAdmin'
+import { textOf } from '../../../utils/controlValue'
 
 /**
  * 一组存储设置的输入框：适配器的字段与交付方式的字段都用它。明文设置在上，加密凭据另起一组；
@@ -37,10 +38,6 @@ function configured(key: string) {
 function locked(field: StorageAdapterField) {
   return props.lockedFieldKeys.includes(field.key)
 }
-
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
-}
 </script>
 
 <template>
@@ -56,7 +53,7 @@ function valueFromEvent(event: Event): string {
         :required="field.required"
         :disabled="locked(field)"
         :supporting-text="locked(field) ? t('storageAdmin.lockedFieldHelp') : field.help ?? ''"
-        @input="emit('update:setting', field.key, valueFromEvent($event))"
+        @input="emit('update:setting', field.key, textOf($event))"
       />
     </div>
     <template v-if="secretFields.length">
@@ -74,7 +71,7 @@ function valueFromEvent(event: Event): string {
           autocomplete="new-password"
           :placeholder="t('storageAdmin.keepSecret')"
           :supporting-text="field.help ?? ''"
-          @input="emit('update:secret', field.key, valueFromEvent($event))"
+          @input="emit('update:secret', field.key, textOf($event))"
         />
       </div>
     </template>

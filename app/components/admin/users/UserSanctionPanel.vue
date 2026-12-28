@@ -19,6 +19,7 @@ import {
   unmuteUser,
   type AdminSanctionRecord
 } from '../../../features/moderation/api/sanctionAdmin'
+import { textOf } from '../../../utils/controlValue'
 
 const REASON_MAX_LENGTH = 500
 const HISTORY_LIMIT = 20
@@ -138,10 +139,6 @@ function formatTime(value: string | null): string {
     : new Intl.DateTimeFormat(locale.value, { dateStyle: 'short', timeStyle: 'short' }).format(date)
 }
 
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
-}
-
 watch(() => props.userId, () => { void load() })
 onMounted(() => { void load() })
 </script>
@@ -187,7 +184,7 @@ onMounted(() => { void load() })
       <md-outlined-text-field
         class="w-full" data-testid="admin-user-mute-reason" :label="t('admin.sanctions.reason')" required
         :maxlength="REASON_MAX_LENGTH" :value="reason" :supporting-text="active ? t('admin.sanctions.remuteHint') : t('admin.sanctions.reasonHint')"
-        @input="reason = valueFromEvent($event)"
+        @input="reason = textOf($event)"
       />
       <div class="flex justify-end">
         <md-filled-button type="submit" data-testid="admin-user-mute" :disabled="busy || !reason.trim() || undefined">

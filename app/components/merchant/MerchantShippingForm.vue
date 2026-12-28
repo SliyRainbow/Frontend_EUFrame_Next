@@ -21,6 +21,7 @@ import {
   type ShippingPolicyForm
 } from '../../features/commerce/model/promotion'
 import { shippingOfferLabel } from '../../features/commerce/presentation/promotion'
+import { textOf } from '../../utils/controlValue'
 
 const props = withDefaults(defineProps<{ readonly?: boolean }>(), { readonly: false })
 
@@ -50,10 +51,6 @@ const FIELDS: ReadonlyArray<{ key: keyof ShippingPolicyForm; inputmode: 'decimal
   { key: 'freeOverAmount', inputmode: 'decimal' },
   { key: 'freeOverPoints', inputmode: 'numeric' }
 ]
-
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
-}
 
 async function load() {
   const request = reads.begin(true)
@@ -136,7 +133,7 @@ onMounted(() => { mounted = true; void load() })
           :disabled="readonly || undefined"
           :error="problem === field.key || undefined"
           :error-text="problem === field.key ? t(`merchant.settings.shipping.errors.${field.key}`) : undefined"
-          @input="form[field.key] = valueFromEvent($event)"
+          @input="form[field.key] = textOf($event)"
         />
       </div>
 

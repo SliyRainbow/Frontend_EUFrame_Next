@@ -48,6 +48,7 @@ import {
 import type { VideoEpisodeDraft } from '../../../features/content/model/videoDraft'
 import { ApiError } from '../../../services/http'
 import { resolveErrorMessage } from '../../../utils/errorMessage'
+import { textOf } from '../../../utils/controlValue'
 
 const ContentRichTextEditor = defineAsyncComponent(() => import('../../content/editor/ContentRichTextEditor.vue'))
 
@@ -812,7 +813,7 @@ function toggleRemoveActiveChapter() {
 }
 
 function onSelectChapter(event: Event) {
-  const nextId = valueFromEvent(event)
+  const nextId = textOf(event)
   if (!nextId || nextId === selectedChapterId.value) return
   selectedChapterId.value = nextId
   void ensureChapterLoaded(nextId)
@@ -847,10 +848,6 @@ function chapterOptionLabel(item: EditableChapterItem): string {
   if (removedChapterKeys.value.has(item.key)) badges.push(t(`${EDITOR}.chapters.removedBadge`))
   else if (isChapterDirty(item.key)) badges.push(t(`${EDITOR}.chapters.modifiedBadge`))
   return badges.length ? `${base} (${badges.join(' · ')})` : base
-}
-
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
 }
 
 function save() {
@@ -957,7 +954,7 @@ defineExpose({ triggerSave: save, focusNote, status })
             :value="draft.title"
             :maxlength="200"
             :disabled="busy || undefined"
-            @input="draft.title = valueFromEvent($event)"
+            @input="draft.title = textOf($event)"
           />
 
           <md-outlined-text-field
@@ -968,7 +965,7 @@ defineExpose({ triggerSave: save, focusNote, status })
             :value="draft.summary"
             :maxlength="500"
             :disabled="busy || undefined"
-            @input="draft.summary = valueFromEvent($event)"
+            @input="draft.summary = textOf($event)"
           />
 
           <div v-if="detail.type === 'GAME'" class="triple-metadata-grid" data-testid="review-editor-game-metadata">
@@ -979,7 +976,7 @@ defineExpose({ triggerSave: save, focusNote, status })
               :value="draft.gameDeveloper"
               :maxlength="200"
               :disabled="busy || undefined"
-              @input="draft.gameDeveloper = valueFromEvent($event)"
+              @input="draft.gameDeveloper = textOf($event)"
             />
             <md-outlined-text-field
               class="material-field"
@@ -988,7 +985,7 @@ defineExpose({ triggerSave: save, focusNote, status })
               :value="draft.gameEngine"
               :maxlength="100"
               :disabled="busy || undefined"
-              @input="draft.gameEngine = valueFromEvent($event)"
+              @input="draft.gameEngine = textOf($event)"
             />
             <md-outlined-text-field
               class="material-field"
@@ -999,7 +996,7 @@ defineExpose({ triggerSave: save, focusNote, status })
               :disabled="busy || undefined"
               :error="gameDateInvalid || undefined"
               :error-text="gameDateInvalid ? t(`${EDITOR}.game.releaseDateInvalid`) : undefined"
-              @input="draft.gameReleaseDate = valueFromEvent($event)"
+              @input="draft.gameReleaseDate = textOf($event)"
             />
           </div>
 
@@ -1011,7 +1008,7 @@ defineExpose({ triggerSave: save, focusNote, status })
               :value="draft.musicAlbumTitle"
               :maxlength="200"
               :disabled="busy || undefined"
-              @input="draft.musicAlbumTitle = valueFromEvent($event)"
+              @input="draft.musicAlbumTitle = textOf($event)"
             />
             <md-outlined-text-field
               class="material-field"
@@ -1020,7 +1017,7 @@ defineExpose({ triggerSave: save, focusNote, status })
               :value="draft.musicAlbumArtist"
               :maxlength="200"
               :disabled="busy || undefined"
-              @input="draft.musicAlbumArtist = valueFromEvent($event)"
+              @input="draft.musicAlbumArtist = textOf($event)"
             />
             <md-outlined-text-field
               class="material-field"
@@ -1031,7 +1028,7 @@ defineExpose({ triggerSave: save, focusNote, status })
               :disabled="busy || undefined"
               :error="musicDateInvalid || undefined"
               :error-text="musicDateInvalid ? t(`${EDITOR}.game.releaseDateInvalid`) : undefined"
-              @input="draft.musicReleaseDate = valueFromEvent($event)"
+              @input="draft.musicReleaseDate = textOf($event)"
             />
           </div>
         </div>
@@ -1172,7 +1169,7 @@ defineExpose({ triggerSave: save, focusNote, status })
               required
               :maxlength="200"
               :value="activeChapterState.title"
-              @input="updateActiveChapterTitle(valueFromEvent($event))"
+              @input="updateActiveChapterTitle(textOf($event))"
             />
             <ContentRichTextEditor
               :key="`mod-chapter-${selectedChapterId}`"

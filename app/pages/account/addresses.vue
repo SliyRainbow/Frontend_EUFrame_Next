@@ -30,6 +30,7 @@ import {
   type ShippingAddress,
   type ShippingAddressInput
 } from '../../features/commerce/model/shippingAddress'
+import { textOf } from '../../utils/controlValue'
 
 definePageMeta({ middleware: 'auth' })
 
@@ -63,11 +64,6 @@ function emptyForm(): ShippingAddressInput {
 
 const form = ref<ShippingAddressInput>(emptyForm())
 const formReady = computed(() => isAddressInputComplete(form.value))
-
-/** Material Web 的输入事件取值；与站内其它表单页一致。 */
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
-}
 
 async function load() {
   addresses.value = await fetchMyAddresses({ apiBase })
@@ -259,7 +255,7 @@ useSeo({
                 :placeholder="t('account.addresses.receiverName')"
                 :value="form.receiverName"
                 class="ui-dialog-field__input"
-                @input="form.receiverName = valueFromEvent($event)"
+                @input="form.receiverName = textOf($event)"
               >
             </div>
           </div>
@@ -280,7 +276,7 @@ useSeo({
                 :placeholder="t('account.addresses.receiverPhone')"
                 :value="form.receiverPhone"
                 class="ui-dialog-field__input tabular-nums"
-                @input="form.receiverPhone = valueFromEvent($event)"
+                @input="form.receiverPhone = textOf($event)"
               >
             </div>
           </div>
@@ -300,7 +296,7 @@ useSeo({
                 :placeholder="t('account.addresses.province')"
                 :value="form.province"
                 class="ui-dialog-field__input"
-                @input="form.province = valueFromEvent($event)"
+                @input="form.province = textOf($event)"
               >
             </div>
           </div>
@@ -317,7 +313,7 @@ useSeo({
                 :placeholder="t('account.addresses.city')"
                 :value="form.city"
                 class="ui-dialog-field__input"
-                @input="form.city = valueFromEvent($event)"
+                @input="form.city = textOf($event)"
               >
             </div>
           </div>
@@ -333,7 +329,7 @@ useSeo({
                 :placeholder="t('account.addresses.district')"
                 :value="form.district ?? ''"
                 class="ui-dialog-field__input"
-                @input="form.district = valueFromEvent($event)"
+                @input="form.district = textOf($event)"
               >
             </div>
           </div>
@@ -351,7 +347,7 @@ useSeo({
               :placeholder="t('account.addresses.detail')"
               :value="form.detail"
               class="ui-dialog-field__input"
-              @input="form.detail = valueFromEvent($event)"
+              @input="form.detail = textOf($event)"
             />
           </div>
         </div>
@@ -370,7 +366,7 @@ useSeo({
               :placeholder="t('account.addresses.postalCode')"
               :value="form.postalCode ?? ''"
               class="ui-dialog-field__input tabular-nums"
-              @input="form.postalCode = valueFromEvent($event)"
+              @input="form.postalCode = textOf($event)"
             >
           </div>
         </div>

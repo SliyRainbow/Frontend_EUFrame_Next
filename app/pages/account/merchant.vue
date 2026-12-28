@@ -14,6 +14,7 @@ import { useSeo } from '../../composables/ui/useSeo'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { SHOP_NAME_MAX_LENGTH, INTENDED_PRODUCTS_MAX_LENGTH } from '../../features/commerce/model/merchantApplication'
 import { formatBusinessDate } from '../../utils/dateTime'
+import { textOf } from '../../utils/controlValue'
 
 definePageMeta({
   middleware: 'auth'
@@ -27,10 +28,6 @@ const { currentUser, sessionKey } = useAuthSession()
 const shopName = ref('')
 const intendedProducts = ref('')
 watch(sessionKey, () => { shopName.value = ''; intendedProducts.value = '' }, { flush: 'sync' })
-
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
-}
 
 const trimmedShopName = computed(() => shopName.value.trim())
 const trimmedProducts = computed(() => intendedProducts.value.trim())
@@ -246,7 +243,7 @@ useSeo({
           :value="shopName"
           required
           :maxlength="SHOP_NAME_MAX_LENGTH"
-          @input="shopName = valueFromEvent($event)"
+          @input="shopName = textOf($event)"
         />
         <md-outlined-text-field
           class="w-full"
@@ -257,7 +254,7 @@ useSeo({
           :value="intendedProducts"
           required
           :maxlength="INTENDED_PRODUCTS_MAX_LENGTH"
-          @input="intendedProducts = valueFromEvent($event)"
+          @input="intendedProducts = textOf($event)"
         />
         <p class="text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
           {{ t('account.merchant.formHint') }}

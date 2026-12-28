@@ -8,6 +8,7 @@
 import { useI18n } from '#imports'
 import type { RecommendationPrivacyKey } from '../../composables/recommendation/useRecommendationPrivacy'
 import type { RecommendationPrivacySetting } from '../../features/recommendation/model/recommendation'
+import { selectedOf } from '../../utils/controlValue'
 
 defineProps<{
   privacyKey: RecommendationPrivacyKey
@@ -27,10 +28,6 @@ const COPY: Record<RecommendationPrivacyKey, { labelKey: string, hintKey: string
   personalizedEnabled: { labelKey: 'recommendation.privacy.personalized', hintKey: 'recommendation.privacy.personalizedHint' },
   historyEnabled: { labelKey: 'recommendation.privacy.history', hintKey: 'recommendation.privacy.historyHint' }
 }
-
-function selectedFromEvent(event: Event): boolean {
-  return (event.target as EventTarget & { selected?: boolean }).selected ?? false
-}
 </script>
 
 <template>
@@ -44,7 +41,7 @@ function selectedFromEvent(event: Event): boolean {
       class="shrink-0"
       :selected="setting?.[privacyKey] ?? false"
       :disabled="!setting || saving !== null || undefined"
-      @change="emit('change', privacyKey, selectedFromEvent($event))"
+      @change="emit('change', privacyKey, selectedOf($event))"
     />
   </label>
 </template>

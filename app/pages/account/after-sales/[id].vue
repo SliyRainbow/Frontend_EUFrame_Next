@@ -46,6 +46,7 @@ import {
   resolutionAuthor
 } from '../../../features/commerce/presentation/afterSale'
 import { routeParamId } from '../../../utils/id'
+import { textOf } from '../../../utils/controlValue'
 
 definePageMeta({ middleware: 'auth' })
 
@@ -132,11 +133,6 @@ function submitShipReturn() {
   const input = { carrier: shipForm.value.carrier.trim(), trackingNo: shipForm.value.trackingNo.trim() }
   void act(signal => shipAfterSaleReturn(afterSaleId.value, input, { apiBase, signal }), 'pages.afterSales.shipReturn.done',
     () => { shipForm.value = { carrier: '', trackingNo: '' } })
-}
-
-/** Material Web 的输入事件取值；与站内其它表单页一致。 */
-function valueFromEvent(event: Event): string {
-  return (event.target as EventTarget & { value?: string }).value ?? ''
 }
 
 /** 寄件时要抄的三样：收件人、电话、地址，一次复制。 */
@@ -324,7 +320,7 @@ onMounted(() => { void load() })
                 :value="shipForm.carrier"
                 :maxlength="RETURN_CARRIER_MAX_LENGTH"
                 required
-                @input="shipForm.carrier = valueFromEvent($event)"
+                @input="shipForm.carrier = textOf($event)"
               />
               <md-outlined-text-field
                 class="w-full"
@@ -333,7 +329,7 @@ onMounted(() => { void load() })
                 :value="shipForm.trackingNo"
                 :maxlength="RETURN_TRACKING_NO_MAX_LENGTH"
                 required
-                @input="shipForm.trackingNo = valueFromEvent($event)"
+                @input="shipForm.trackingNo = textOf($event)"
               />
             </div>
             <md-filled-button
