@@ -18,12 +18,8 @@ export type ProductStatus = 'DRAFT' | 'IN_REVIEW' | 'LISTED' | 'REJECTED' | 'DEL
 export const PRODUCT_TITLE_MAX_LENGTH = 120
 export const PRODUCT_SUBTITLE_MAX_LENGTH = 200
 export const PRODUCT_DESCRIPTION_MAX_LENGTH = 300_000
-export const PRODUCT_COVER_URL_MAX_LENGTH = 500
-export const PRODUCT_VIDEO_URL_MAX_LENGTH = 500
 export const SKU_CODE_MAX_LENGTH = 64
 export const SKU_NAME_MAX_LENGTH = 80
-/** 规格图 URL 上限，与封面同列宽；规格图可空（没图的规格回退到商品封面展示）。 */
-export const SKU_IMAGE_URL_MAX_LENGTH = 500
 /** 图册与参数的上限，与后端 `ProductMedia` 的常量一致。 */
 export const PRODUCT_MAX_IMAGES = 20
 export const PRODUCT_MAX_ATTRIBUTES = 30

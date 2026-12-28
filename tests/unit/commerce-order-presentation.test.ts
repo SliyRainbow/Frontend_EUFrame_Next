@@ -5,14 +5,7 @@
  * 没付又能用积分付的单要写明「现金支付时」；包邮不写 0；运单号只当查询参数编码，拼不出别的地址。
  */
 import type { Order, OrderLine, PaymentMethod } from '../../app/features/commerce/model/order'
-import { orderChargeLabels, trackingQueryUrl } from '../../app/features/commerce/presentation/order'
-
-const t = (key: string, values: Record<string, unknown> = {}) => {
-  if (key === 'pages.market.card.money') return `¥${String(values.amount)}`
-  if (key === 'pages.market.card.points') return `${String(values.points)} 积分`
-  if (key === 'pages.market.card.priceSeparator') return ' 或 '
-  return key
-}
+import { orderChargePrices, trackingQueryUrl } from '../../app/features/commerce/presentation/order'
 
 function line(overrides: Partial<OrderLine> = {}): OrderLine {
   return {
@@ -31,28 +24,42 @@ function order(paymentMethod: PaymentMethod | null, overrides: Partial<Order> = 
   }
 }
 
-describe('order charge labels', () => {
+describe('order charge prices', () => {
   it('writes a paid order in the currency it was paid with', () => {
-    expect(orderChargeLabels(order('BALANCE'), t)).toEqual({
-      goods: '¥104.00', discount: '¥10.00', discountCashOnly: false, shipping: '¥8.00'
+    expect(orderChargePrices(order('BALANCE'))).toEqual({
+      goods: { amount: '104.00', points: null },
+      discount: { amount: '10.00', points: null },
+      discountCashOnly: false,
+      shipping: { amount: '8.00', points: null }
     })
     // 积分付的单没有满减，运费按积分
-    expect(orderChargeLabels(order('POINTS'), t)).toEqual({
-      goods: '1040 积分', discount: null, discountCashOnly: false, shipping: '80 积分'
+    expect(orderChargePrices(order('POINTS'))).toEqual({
+      goods: { amount: null, points: 1040 },
+      discount: null,
+      discountCashOnly: false,
+      shipping: { amount: null, points: 80 }
     })
   })
 
   it('lists both ways to pay for an unpaid dual-priced order and says the discount needs cash', () => {
-    expect(orderChargeLabels(order(null), t)).toEqual({
-      goods: '¥104.00 或 1040 积分', discount: '¥10.00', discountCashOnly: true, shipping: '¥8.00 或 80 积分'
+    expect(orderChargePrices(order(null))).toEqual({
+      goods: { amount: '104.00', points: 1040 },
+      discount: { amount: '10.00', points: null },
+      discountCashOnly: true,
+      shipping: { amount: '8.00', points: 80 }
     })
   })
 
   it('reads no shipping as free shipping and an older order without charges as goods only', () => {
     const legacy = order('CASH', { shippingAmount: '0', shippingPoints: 0, discountAmount: '0' })
-    expect(orderChargeLabels(legacy, t)).toEqual({ goods: '¥104.00', discount: null, discountCashOnly: false, shipping: null })
+    expect(orderChargePrices(legacy)).toEqual({
+      goods: { amount: '104.00', points: null },
+      discount: null,
+      discountCashOnly: false,
+      shipping: null
+    })
     // 积分运费照收、现金包邮：用现金付的单就是包邮
-    expect(orderChargeLabels(order('CASH', { shippingAmount: '0' }), t).shipping).toBeNull()
+    expect(orderChargePrices(order('CASH', { shippingAmount: '0' })).shipping).toBeNull()
   })
 })
 

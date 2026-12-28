@@ -6,7 +6,7 @@
 import type { ContentSummary } from '../../content/model/summary'
 import { safeImageUrl } from '../../../utils/safeUrl'
 import { normalizeId, type ApiId } from '../../../utils/id'
-import { buildOptions, getDefaultFetcher, unwrap, type Fetcher, type FetchOptions } from '../../../services/http'
+import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
 
 export type SearchResultType = 'ALL' | 'VIDEO' | 'MUSIC' | 'LITERATURE' | 'GALLERY' | 'GAME' | 'USER' | 'TOPIC'
 
@@ -100,7 +100,6 @@ export interface SearchPage<T> {
   last: boolean
 }
 
-export type SearchFetchOptions = FetchOptions
 export type SearchFetcher = Fetcher
 
 export interface SearchServiceOptions {

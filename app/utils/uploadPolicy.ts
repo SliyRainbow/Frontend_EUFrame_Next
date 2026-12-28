@@ -75,17 +75,3 @@ export function uploadSizeLabel(bytes: number): string {
   const megabytes = Math.max(1, Math.floor(bytes / MB))
   return megabytes % 1024 === 0 ? `${megabytes / 1024} GB` : `${megabytes} MB`
 }
-
-/** 媒体类型（后端 MediaKind）对应的上传类别；「其他」没有上传入口 */
-export function uploadCategoryOfMediaKind(kind: string): UploadCategoryKey | null {
-  switch (kind) {
-    case 'IMAGE': return 'image'
-    case 'VIDEO': return 'video'
-    case 'AUDIO': return 'audio'
-    case 'SUBTITLE': return 'subtitle'
-    case 'LYRICS': return 'lyrics'
-    case 'ARCHIVE': return 'archive'
-    case 'DOCUMENT': return 'document'
-    default: return null
-  }
-}

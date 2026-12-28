@@ -1,5 +1,4 @@
 import type { MusicLyricsSource } from '../../../types/music'
-import { safeMediaTextUrl } from '../../../utils/mediaFile'
 
 export interface MusicLyricLine {
   id: string
@@ -135,5 +134,3 @@ export function findCurrentLyricIndex(lines: MusicLyricLine[], currentTimeMs: nu
   }
   return result
 }
-
-export const safeLyricsUrl = safeMediaTextUrl

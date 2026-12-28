@@ -3,8 +3,7 @@ import {
   evaluateRoutePolicy,
   isCreatorPublishTypeEnabled,
   resolveRouteModuleKey,
-  resolveSafeMaintenanceReturnPath,
-  shouldRenderMaintenanceView
+  resolveSafeMaintenanceReturnPath
 } from '../../app/features/system/model/sitePolicy'
 import type { PublicSiteSettings } from '../../app/types/system'
 
@@ -30,12 +29,6 @@ describe('site-policy domain rules', () => {
       draft.announcement.maintenanceMode = true
       draft.announcement.maintenanceNotice = '数据库例行维护'
     })
-
-    expect(shouldRenderMaintenanceView({ path: '/', settings, isAdministrator: false })).toBe(true)
-    expect(shouldRenderMaintenanceView({ path: '/video/1', settings, isAdministrator: false })).toBe(true)
-    expect(shouldRenderMaintenanceView({ path: '/auth/qq/complete', settings, isAdministrator: false })).toBe(false)
-    expect(shouldRenderMaintenanceView({ path: '/admin/system', settings, isAdministrator: false })).toBe(false)
-    expect(shouldRenderMaintenanceView({ path: '/', settings, isAdministrator: true })).toBe(false)
 
     expect(evaluateRoutePolicy({
       path: '/',

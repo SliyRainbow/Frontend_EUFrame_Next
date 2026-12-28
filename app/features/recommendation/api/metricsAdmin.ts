@@ -14,9 +14,6 @@ import {
  */
 const PATH = '/api/v1/admin/recommendation/metrics'
 
-/** 与服务端 HomeFeedMetricsQuery.MAX_DAYS 一致。 */
-export const MAX_METRICS_DAYS = 90
-
 interface ApiReasonMetrics {
   reason: string
   impressions: number

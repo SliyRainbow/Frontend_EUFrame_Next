@@ -8,7 +8,6 @@ import {
   defaultUploadRules,
   fileExtension,
   normalizeUploadRules,
-  uploadCategoryOfMediaKind,
   uploadSizeLabel
 } from '../../app/utils/uploadPolicy'
 
@@ -59,12 +58,6 @@ describe('upload policy helpers', () => {
     expect(uploadSizeLabel(25 * MB)).toBe('25 MB')
     expect(uploadSizeLabel(2048 * MB)).toBe('2 GB')
     expect(uploadSizeLabel(1536 * MB)).toBe('1536 MB')
-  })
-
-  it('maps media kinds to upload categories', () => {
-    expect(uploadCategoryOfMediaKind('ARCHIVE')).toBe('archive')
-    expect(uploadCategoryOfMediaKind('DOCUMENT')).toBe('document')
-    expect(uploadCategoryOfMediaKind('OTHER')).toBeNull()
   })
 
   it('keeps the upload rules when normalizing public settings', () => {
