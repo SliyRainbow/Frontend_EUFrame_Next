@@ -9,6 +9,7 @@ import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import ConfirmDialog from '../../ui/ConfirmDialog.vue'
 import EmptyState from '../../ui/EmptyState.vue'
 import LoadErrorState from '../../ui/LoadErrorState.vue'
+import { formatBusinessDate } from '../../../utils/dateTime'
 import type { AuthorizedOAuthApplication } from '../../../features/user/api/oauthAuthorizations'
 
 const { t, locale } = useI18n()
@@ -27,13 +28,6 @@ async function confirmRevoke() {
   if (target && await revoke(target.clientId)) {
     revokingApp.value = null
   }
-}
-
-function formatDate(iso: string | null): string {
-  if (!iso) return ''
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return ''
-  return new Intl.DateTimeFormat(locale.value, { year: 'numeric', month: '2-digit', day: '2-digit' }).format(date)
 }
 </script>
 
@@ -81,8 +75,8 @@ function formatDate(iso: string | null): string {
               </span>
             </div>
             <div class="flex flex-wrap gap-x-3 gap-y-0.5 text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
-              <span v-if="formatDate(app.authorizedAt)">{{ t('developer.authorized.authorizedAt', { date: formatDate(app.authorizedAt) }) }}</span>
-              <span>{{ app.lastUsedAt ? t('developer.authorized.lastUsedAt', { date: formatDate(app.lastUsedAt) }) : t('developer.authorized.neverUsed') }}</span>
+              <span v-if="formatBusinessDate(app.authorizedAt, locale, '')">{{ t('developer.authorized.authorizedAt', { date: formatBusinessDate(app.authorizedAt, locale, '') }) }}</span>
+              <span>{{ app.lastUsedAt ? t('developer.authorized.lastUsedAt', { date: formatBusinessDate(app.lastUsedAt, locale, '') }) : t('developer.authorized.neverUsed') }}</span>
             </div>
           </div>
         </div>

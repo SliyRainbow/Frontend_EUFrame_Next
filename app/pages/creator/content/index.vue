@@ -14,7 +14,7 @@ import { resolveArticleDetailRoute, resolveCreatorEditRoute } from '../../../fea
 import { CONTENT_TYPE_ICONS } from '../../../features/content/presentation/typeIcons'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useSeo } from '../../../composables/ui/useSeo'
-import { BUSINESS_TIME_ZONE } from '../../../utils/dateTime'
+import { formatBusinessTimestamp } from '../../../utils/dateTime'
 import {
   CREATOR_CONTENT_TYPES,
   CREATOR_WORK_STATUSES,
@@ -53,17 +53,6 @@ const sortOptions = computed(() => [
 
 const activeType = computed(() => works.type.value ?? '')
 const activeStatus = computed(() => works.status.value ?? '')
-
-function formatDate(value: string): string {
-  const parsed = Date.parse(value)
-  if (!Number.isFinite(parsed)) return value
-  return new Intl.DateTimeFormat(locale.value, {
-    timeZone: BUSINESS_TIME_ZONE,
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric'
-  }).format(new Date(parsed))
-}
 
 function statusClass(status: CreatorWorkStatus): string {
   if (status === 'PUBLISHED') return 'bg-emerald-500/12 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300'
@@ -279,7 +268,7 @@ onMounted(() => { void reload() })
             </span>
             <span class="inline-flex items-center gap-1 text-[var(--md-sys-color-on-surface-variant)]/85" :title="t('creator.works.columns.updated')">
               <UIcon name="i-lucide-clock" class="size-3.5 opacity-70" />
-              {{ formatDate(item.updatedAt) }}
+              {{ formatBusinessTimestamp(item.updatedAt, { locale, preset: 'shortMonthDate', emptyFallback: '', invalidFallback: 'raw' }) }}
             </span>
           </div>
 

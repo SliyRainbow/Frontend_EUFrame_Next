@@ -2,6 +2,7 @@
 import { computed, reactive, watch } from 'vue'
 import { useI18n } from '#imports'
 import { vImageFailure } from '../../../utils/imageFailure'
+import { formatBusinessTimestamp } from '../../../utils/dateTime'
 import IconButton from '../../ui/IconButton.vue'
 import DataTable, { type AdminTableColumn } from '../DataTable.vue'
 import StatusBadge, { type StatusTone } from '../../ui/StatusBadge.vue'
@@ -51,15 +52,8 @@ const columns = computed<AdminTableColumn[]>(() => [
   { key: 'date', label: props.dateLabel, width: '10.5rem' },
   { key: 'actions', label: t('admin.content.columns.actions'), align: 'right', width: '7rem' }
 ])
-const dateFormat = computed(() => new Intl.DateTimeFormat(locale.value, { dateStyle: 'short', timeStyle: 'short' }))
 const failedCovers = reactive(new Set<string>())
 watch(() => props.rows, () => failedCovers.clear())
-
-function formatDate(value: string): string {
-  if (!value) return '—'
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? value : dateFormat.value.format(date)
-}
 </script>
 
 <template>
@@ -127,7 +121,7 @@ function formatDate(value: string): string {
       <span v-else class="block truncate">{{ row.authorName }}</span>
     </template>
     <template #cell-date="{ row }">
-      <time :datetime="row.date" :title="dateLabel" class="block text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ formatDate(row.date) }}</time>
+      <time :datetime="row.date" :title="dateLabel" class="block text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ formatBusinessTimestamp(row.date, { locale, preset: 'shortDateTime', invalidFallback: 'raw' }) }}</time>
     </template>
     <template #cell-actions="{ row }">
       <IconButton

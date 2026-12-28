@@ -11,6 +11,7 @@ import ConfirmDialog from '../../ui/ConfirmDialog.vue'
 import EmptyState from '../../ui/EmptyState.vue'
 import LoadErrorState from '../../ui/LoadErrorState.vue'
 import UMdSelect, { type UMdSelectOption } from '../../ui/UMdSelect.vue'
+import { formatBusinessDate } from '../../../utils/dateTime'
 import type { DeveloperApplication } from '../../../features/user/api/developerApplications'
 
 const { t, locale } = useI18n()
@@ -87,13 +88,6 @@ async function confirm() {
   if (action && await save({ kind: action.kind, id: action.application.clientId })) {
     confirmation.value = null
   }
-}
-
-function formatDate(iso: string): string {
-  if (!iso) return ''
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return ''
-  return new Intl.DateTimeFormat(locale.value, { year: 'numeric', month: '2-digit', day: '2-digit' }).format(date)
 }
 
 async function copyText(value: string) {
@@ -267,8 +261,8 @@ async function copyText(value: string) {
                 <span class="rounded-full bg-[var(--md-sys-color-secondary-container)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--md-sys-color-on-secondary-container)]">
                   {{ app.confidential ? t('developer.confidentialBadge') : t('developer.publicBadge') }}
                 </span>
-                <span v-if="formatDate(app.createdAt)" class="text-xs leading-5 tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
-                  {{ t('developer.createdAt', { date: formatDate(app.createdAt) }) }}
+                <span v-if="formatBusinessDate(app.createdAt, locale, '')" class="text-xs leading-5 tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
+                  {{ t('developer.createdAt', { date: formatBusinessDate(app.createdAt, locale, '') }) }}
                 </span>
               </div>
 

@@ -16,6 +16,7 @@ import PaginationBar from '../../shared/PaginationBar.vue'
 import AdminForumTagFormDialog from './AdminForumTagFormDialog.vue'
 import AdminForumTagMergeDialog from './AdminForumTagMergeDialog.vue'
 import { useAdminForumTags } from '../../../composables/admin/useAdminForumTags'
+import { formatBusinessDate } from '../../../utils/dateTime'
 import type { AdminForumTagFilter, AdminForumTagItem } from '../../../features/forum/api/admin'
 
 const { t, locale } = useI18n()
@@ -75,17 +76,6 @@ const deleteDialogMessage = computed(() => {
 function switchTab(next: string) {
   if (next !== 'TOPIC' && next !== 'TAG' && next !== 'UNUSED') return
   changeFilter(next as AdminForumTagFilter)
-}
-
-function formatDate(iso: string): string {
-  if (!iso) return '—'
-  const date = new Date(iso)
-  if (!Number.isFinite(date.getTime())) return '—'
-  return new Intl.DateTimeFormat(locale.value || 'zh-CN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit'
-  }).format(date)
 }
 
 function formatUsage(row: AdminForumTagItem): string {
@@ -191,7 +181,7 @@ function formatUsage(row: AdminForumTagItem): string {
 
         <template #cell-createdAt="{ row }">
           <span class="font-mono text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
-            {{ formatDate(row.createdAt) }}
+            {{ formatBusinessDate(row.createdAt, locale) }}
           </span>
         </template>
 

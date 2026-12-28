@@ -11,6 +11,7 @@ import ConfirmDialog from '../../ui/ConfirmDialog.vue'
 import EmptyState from '../../ui/EmptyState.vue'
 import LoadErrorState from '../../ui/LoadErrorState.vue'
 import UMdSelect, { type UMdSelectOption } from '../../ui/UMdSelect.vue'
+import { formatBusinessDate } from '../../../utils/dateTime'
 import type { PersonalAccessToken } from '../../../features/user/api/personalTokens'
 
 const EXPIRY_OPTIONS = [7, 30, 90, 365] as const
@@ -55,13 +56,6 @@ async function confirmRevoke() {
   if (target && await revoke(target.id)) {
     revokingToken.value = null
   }
-}
-
-function formatDate(iso: string | null): string {
-  if (!iso) return ''
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return ''
-  return new Intl.DateTimeFormat(locale.value, { year: 'numeric', month: '2-digit', day: '2-digit' }).format(date)
 }
 
 async function copyText(value: string) {
@@ -190,9 +184,9 @@ async function copyText(value: string) {
               <code class="rounded-md bg-[var(--md-sys-color-surface-container-lowest)] px-2 py-0.5 font-mono text-xs text-[var(--md-sys-color-on-surface-variant)] ring-1 ring-[var(--md-sys-color-outline-variant)]/45 dark:bg-[var(--md-sys-color-surface-container-high)]">{{ item.tokenPrefix }}…</code>
             </div>
             <div class="flex flex-wrap gap-x-3 gap-y-0.5 text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
-              <span v-if="formatDate(item.createdAt)">{{ t('developer.tokens.createdAt', { date: formatDate(item.createdAt) }) }}</span>
-              <span v-if="formatDate(item.expiresAt)">{{ t('developer.tokens.expiresAt', { date: formatDate(item.expiresAt) }) }}</span>
-              <span>{{ item.lastUsedAt ? t('developer.tokens.lastUsedAt', { date: formatDate(item.lastUsedAt) }) : t('developer.tokens.neverUsed') }}</span>
+              <span v-if="formatBusinessDate(item.createdAt, locale, '')">{{ t('developer.tokens.createdAt', { date: formatBusinessDate(item.createdAt, locale, '') }) }}</span>
+              <span v-if="formatBusinessDate(item.expiresAt, locale, '')">{{ t('developer.tokens.expiresAt', { date: formatBusinessDate(item.expiresAt, locale, '') }) }}</span>
+              <span>{{ item.lastUsedAt ? t('developer.tokens.lastUsedAt', { date: formatBusinessDate(item.lastUsedAt, locale, '') }) : t('developer.tokens.neverUsed') }}</span>
             </div>
           </div>
         </div>

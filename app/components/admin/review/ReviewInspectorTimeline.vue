@@ -1,16 +1,10 @@
 <script setup lang="ts" generic="T extends { id: string; createdAt: string }">
-import { computed } from 'vue'
 import { useI18n } from '#imports'
 import ReviewEmptyState from './ReviewEmptyState.vue'
+import { formatBusinessTimestamp } from '../../../utils/dateTime'
 
 defineProps<{ events: T[]; testPrefix: string; emptyMessage: string }>()
 const { locale } = useI18n()
-const dateFormat = computed(() => new Intl.DateTimeFormat(locale.value, { dateStyle: 'short', timeStyle: 'short' }))
-
-function formatDate(value: string) {
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? value : dateFormat.value.format(date)
-}
 </script>
 
 <template>
@@ -26,7 +20,7 @@ function formatDate(value: string) {
       <div class="timeline__content">
         <div>
           <strong><slot name="action" :event="event" /></strong>
-          <time :datetime="event.createdAt">{{ formatDate(event.createdAt) }}</time>
+          <time :datetime="event.createdAt">{{ formatBusinessTimestamp(event.createdAt, { locale, preset: 'shortDateTime', emptyFallback: '', invalidFallback: 'raw' }) }}</time>
         </div>
         <slot :event="event" />
       </div>
