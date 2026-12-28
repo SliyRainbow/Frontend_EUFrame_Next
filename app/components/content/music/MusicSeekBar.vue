@@ -7,6 +7,7 @@
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useElementWidth } from '../../../composables/ui/useElementWidth'
+import { prefersReducedMotion } from '../../../composables/ui/useReducedMotion'
 import { numberOf } from '../../../utils/controlValue'
 import { emphasizedDecelerate, standardDecelerate } from '../../../utils/cubicBezier'
 import { wavePath } from '../../../utils/wavePath'
@@ -60,10 +61,6 @@ let tween: HeightTween | null = null
 let frame = 0
 let lastFrameAt = 0
 
-function reducedMotion(): boolean {
-  return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
-}
-
 function tick(now: number) {
   frame = 0
   const seconds = lastFrameAt ? (now - lastFrameAt) / 1000 : 0
@@ -82,7 +79,7 @@ function tick(now: number) {
 
 function animateHeight(waving: boolean) {
   const target = waving ? 1 : 0
-  if (reducedMotion()) {
+  if (prefersReducedMotion()) {
     tween = null
     heightFraction.value = target
     return

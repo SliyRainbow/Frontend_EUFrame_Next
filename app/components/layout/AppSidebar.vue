@@ -6,6 +6,7 @@ import { navigationGroups as defaultGroups } from '../../config/navigation'
 import type { AppShellMode, LocaleCode, NavigationChild, NavigationGroup, NavigationItem, ThemeMode } from '../../types/layout'
 import UserMenu from './UserMenu.vue'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
+import { prefersReducedMotion } from '../../composables/ui/useReducedMotion'
 import { safeImageUrl } from '../../utils/safeUrl'
 
 /**
@@ -20,7 +21,7 @@ let reloadLogoPromise: Promise<string | null> | null = null
 
 function resolveReloadedSvgTimelineUrl(): Promise<string | null> {
   if (typeof window === 'undefined') return Promise.resolve(null)
-  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return Promise.resolve(null)
+  if (prefersReducedMotion()) return Promise.resolve(null)
   const navEntry = performance.getEntriesByType?.('navigation')?.[0] as PerformanceNavigationTiming | undefined
   if (navEntry?.type !== 'reload') return Promise.resolve(null)
 

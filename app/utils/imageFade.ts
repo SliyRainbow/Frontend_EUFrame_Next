@@ -1,3 +1,5 @@
+import { prefersReducedMotion } from '../composables/ui/useReducedMotion'
+
 /**
  * 在图片加载和解码完成后执行淡入过渡。
  *
@@ -17,12 +19,6 @@ const PREWARM_MARGIN = '1200px 0px'
 const APP_CONTENT_SELECTOR = '[data-testid="app-content"]'
 /** 富文本正文与评论插图保持净化器声明的原生懒加载语义，避免长图文详情一次性预取全部大图。 */
 const RICH_TEXT_BOUNDARY_SELECTOR = '[data-testid="article-rich-text"], .comment-rich'
-
-function prefersReducedMotion() {
-  return typeof window !== 'undefined'
-    && typeof window.matchMedia === 'function'
-    && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-}
 
 /** 清除加载标记，并按动态效果偏好恢复图片的组件样式。 */
 function reveal(img: HTMLImageElement) {

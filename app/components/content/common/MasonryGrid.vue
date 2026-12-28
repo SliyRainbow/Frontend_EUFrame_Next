@@ -8,6 +8,7 @@
 import { nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
 import { CONTENT_CARD_COLUMNS } from '../../../features/content/presentation/cardLayout'
+import { prefersReducedMotion } from '../../../composables/ui/useReducedMotion'
 
 let gsapModule: typeof import('gsap').gsap | null = null
 
@@ -81,10 +82,6 @@ function pickColumns(width: number): number {
     if (width >= bp.minWidth) return bp.columns
   }
   return 1
-}
-
-function prefersReducedMotion() {
-  return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 }
 
 async function revealInitialItems() {

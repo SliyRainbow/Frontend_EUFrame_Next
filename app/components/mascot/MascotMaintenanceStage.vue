@@ -11,6 +11,7 @@ import { MascotBehaviorController } from '../../features/mascot/engine/behavior'
 import { CubismCoreModel, loadCubismCore, loadCubismPlayback } from '../../features/mascot/engine/cubismCore'
 import type { LoadedMascotAssets, MascotGesture, MascotPhase, MascotSignValue } from '../../features/mascot/engine/types'
 import { MascotWebGLRenderer } from '../../features/mascot/engine/webglRenderer'
+import { prefersReducedMotion } from '../../composables/ui/useReducedMotion'
 
 const props = defineProps<{
   signTitle: string
@@ -50,10 +51,6 @@ let physicsAccumulator = 0
 let lastRenderAt = 0
 let lastInteractedAt = 0
 let disposed = false
-
-function prefersReducedMotion(): boolean {
-  return typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
-}
 
 function shouldAnimate(): boolean {
   return !disposed && phase.value === 'ready' && typeof document !== 'undefined' && !document.hidden

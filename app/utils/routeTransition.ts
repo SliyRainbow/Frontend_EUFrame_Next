@@ -1,6 +1,7 @@
 import { nextTick } from 'vue'
 import { gsap } from 'gsap'
 import { createTransitionInteraction } from './uiMotion'
+import { prefersReducedMotion } from '../composables/ui/useReducedMotion'
 
 interface RouteWithLayout {
   fullPath?: string
@@ -169,11 +170,6 @@ export function animateCrossLayoutContentFallback(root: ParentNode = document): 
 
 function clearTransitionStyles(element: Element) {
   gsap.set(element, { clearProps: 'opacity,transform,visibility' })
-}
-
-function prefersReducedMotion() {
-  return typeof window !== 'undefined'
-    && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 }
 
 export function createSameLayoutPageTransition(applyPendingScroll: (element: Element) => void) {

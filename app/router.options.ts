@@ -1,5 +1,6 @@
 import type { RouterConfig } from '@nuxt/schema'
 import { useNavigationHistory } from './composables/ui/useNavigationHistory'
+import { prefersReducedMotion } from './composables/ui/useReducedMotion'
 import { setPendingScroll } from './utils/pageScrollBuffer'
 import { resolveRouteLayout } from './utils/routeTransition'
 import { applyPendingLayoutScroll } from './utils/layoutScroll'
@@ -11,7 +12,7 @@ export default <RouterConfig>{
     if (to.hash) {
       setPendingScroll({ top: null, calibrate: false, layout })
       if (to.path === from.path && layout === resolveRouteLayout(from) && typeof document !== 'undefined') {
-        const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+        const reducedMotion = prefersReducedMotion()
         applyPendingLayoutScroll(document, to.hash, reducedMotion ? 'instant' : 'smooth')
       }
       return false

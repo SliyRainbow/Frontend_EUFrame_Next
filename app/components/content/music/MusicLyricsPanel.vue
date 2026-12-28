@@ -12,6 +12,7 @@ import { useI18n } from '#imports'
 import type { MusicLyricsSource } from '../../../types/music'
 import { findCurrentLyricIndex, parseMusicLyrics, type MusicLyricLine } from '../../../features/content/model/musicLyrics'
 import { useMusicLyrics } from '../../../composables/music/useMusicLyrics'
+import { prefersReducedMotion } from '../../../composables/ui/useReducedMotion'
 
 const props = withDefaults(defineProps<{
   trackId: string
@@ -41,7 +42,7 @@ function scrollToCurrent(force = false, instant = false) {
   const container = scroller.value
   const line = lineElements[activeIndex.value]
   if (!container || !line || container.clientHeight <= 0) return
-  const reduced = instant || (typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const reduced = instant || prefersReducedMotion()
   container.scrollTo({ top: Math.max(0, line.offsetTop - container.clientHeight / 2 + line.clientHeight / 2), behavior: reduced ? 'auto' : 'smooth' })
 }
 

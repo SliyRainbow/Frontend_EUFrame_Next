@@ -19,6 +19,7 @@ import {
   type MixedSkeletonSlot
 } from '../../../features/content/presentation/mixedSkeletonLayout'
 import { useRecommendationImpressions } from '../../../composables/recommendation/useRecommendationImpressions'
+import { prefersReducedMotion } from '../../../composables/ui/useReducedMotion'
 
 // loadMore 骨架作为合成 item 追加到真实卡片尾部，和内容共用 MasonryGrid 的
 // 最矮列算法。每个 panel 使用独立前缀，避免两个常驻频道之间出现调试歧义。
@@ -74,10 +75,6 @@ let activeTweenTargets: HTMLElement[] = []
 
 function isSkeletonItem(item: FeedItem): item is FeedSkeletonItem {
   return (item as FeedSkeletonItem).__skeleton === true
-}
-
-function isReducedMotion(): boolean {
-  return typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
 }
 
 const items = computed(() => props.feed.items.value)
@@ -224,7 +221,7 @@ function waitNextFrame(): Promise<void> {
 
 function animateCardsEntrance() {
   const cards = Array.from(root.value?.querySelectorAll<HTMLElement>('[data-masonry-cell] > *') ?? [])
-  if (!cards.length || isReducedMotion()) {
+  if (!cards.length || prefersReducedMotion()) {
     feedEntering.value = false
     return
   }
@@ -251,7 +248,7 @@ async function handleMasonryLayoutReady() {
   if (reloadSkeletonActive.value) {
     const token = ++shuffleToken
     const now = typeof performance !== 'undefined' ? performance.now() : Date.now()
-    const remainingDwell = isReducedMotion() ? 0 : Math.max(0, MIN_SHUFFLE_SKELETON_MS - (now - reloadStartedAt))
+    const remainingDwell = prefersReducedMotion() ? 0 : Math.max(0, MIN_SHUFFLE_SKELETON_MS - (now - reloadStartedAt))
     await waitDuration(remainingDwell)
     if (token !== shuffleToken || !showContent.value) return
     reloadSkeletonActive.value = false
@@ -312,7 +309,7 @@ watch(() => Boolean(props.shuffling), async (isShuffling, wasShuffling) => {
   }
 
   const now = typeof performance !== 'undefined' ? performance.now() : Date.now()
-  const remainingDwell = isReducedMotion() ? 0 : Math.max(0, MIN_SHUFFLE_SKELETON_MS - (now - shuffleStartedAt))
+  const remainingDwell = prefersReducedMotion() ? 0 : Math.max(0, MIN_SHUFFLE_SKELETON_MS - (now - shuffleStartedAt))
   await waitDuration(remainingDwell)
   if (token !== shuffleToken) return
 
@@ -321,7 +318,7 @@ watch(() => Boolean(props.shuffling), async (isShuffling, wasShuffling) => {
   await waitNextFrame()
   if (token !== shuffleToken) return
 
-  feedEntering.value = !isReducedMotion()
+  feedEntering.value = !prefersReducedMotion()
   shuffleSkeletonActive.value = false
   await nextTick()
   if (token !== shuffleToken) return
