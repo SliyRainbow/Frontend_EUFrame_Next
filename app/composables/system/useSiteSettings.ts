@@ -15,6 +15,7 @@ import { isRechargeAmount } from '../../features/commerce/model/rechargeSettings
 import type { PublicSiteSettings } from '../../types/system'
 import { fetchPublicSiteSettings } from '../../features/system/api/siteSettings'
 import { toErrorMessage } from '../../utils/errorMessage'
+import { isSsrCacheRuntime, normalizeApiBaseKey, ssrPublicCache } from '../../utils/ssrPublicCache'
 import { defaultUploadRules, normalizeUploadRules } from '../../utils/uploadPolicy'
 import { normalizeSiteQuotes } from '../../features/system/model/siteQuotes'
 
@@ -253,6 +254,10 @@ export function onSiteSettingsChanged(listener: () => void): () => void {
   }
 }
 
+function siteSettingsCacheKey(apiBase?: string): string {
+  return `site-settings:${normalizeApiBaseKey(apiBase)}`
+}
+
 export function useSiteSettings() {
   const stateKey = useNuxtApp()
   const config = useRuntimeConfig()
@@ -274,11 +279,19 @@ export function useSiteSettings() {
     const existing = activeRequests.get(stateKey)
     if (existing) return existing
     const showPending = !options?.silent || !loaded.value
+    const bypassServerCache = invalidated.value
     const request = (async () => {
       if (showPending) pending.value = true
       error.value = null
       try {
-        settings.value = normalizePublicSettings(await fetchPublicSiteSettings({ apiBase }))
+        const rawSettings = isSsrCacheRuntime()
+          ? await ssrPublicCache.getOrLoad(
+              siteSettingsCacheKey(apiBase),
+              () => fetchPublicSiteSettings({ apiBase }),
+              { bypassCache: bypassServerCache }
+            )
+          : await fetchPublicSiteSettings({ apiBase })
+        settings.value = normalizePublicSettings(rawSettings)
         loaded.value = true
         invalidated.value = false
       } catch (err) {
@@ -302,6 +315,9 @@ export function useSiteSettings() {
   function invalidate() {
     invalidated.value = true
     loaded.value = false
+    if (isSsrCacheRuntime()) {
+      ssrPublicCache.delete(siteSettingsCacheKey(apiBase))
+    }
   }
 
   /** 尚未成功加载或已失效时拉取；失败不会永久冻结。 */

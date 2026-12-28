@@ -352,6 +352,13 @@ export function defineNuxtRouteMiddleware<T>(middleware: T): T {
 }
 
 /**
+ * Nuxt defineNuxtPlugin 测试桩：原样返回插件定义对象或函数，便于单测检查 parallel 配置并调用 setup。
+ */
+export function defineNuxtPlugin<T>(plugin: T): T {
+  return plugin
+}
+
+/**
  * @nuxt/ui useToast 桩：测试不渲染真实 toaster，记录每次 add 调用即可。
  * 用例可通过 `toastSpy` 校验"成功操作弹了什么 toast"。
  */
