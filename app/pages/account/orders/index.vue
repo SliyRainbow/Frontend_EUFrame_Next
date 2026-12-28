@@ -31,6 +31,7 @@ import { useCurrentUserProfile } from '../../../composables/user/useCurrentUserP
 import { ApiError } from '../../../services/http'
 import { cancelOrder, isOrderAlreadyPaidError, payOrder } from '../../../features/commerce/api/order'
 import { compareAmounts, normalizeAmount } from '../../../utils/amount'
+import { formatBusinessTimestamp } from '../../../utils/dateTime'
 import { canCancel, canPay, isCashPayable, isPointsPayable, type Order, type OrderStatus } from '../../../features/commerce/model/order'
 import { orderAmountLabelKey, orderTotalPrice } from '../../../features/commerce/presentation/order'
 
@@ -227,15 +228,6 @@ function statusLabel(value: OrderStatus): string {
   return t(`pages.orders.status.${value.toLowerCase()}`)
 }
 
-function formatDateTime(iso: string | null): string {
-  if (!iso) return '—'
-  const ts = Date.parse(iso)
-  if (!Number.isFinite(ts)) return iso
-  const d = new Date(ts)
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
-}
-
 /** 订单总件数：汇总各明细行数量，供底栏金额区一眼核对。 */
 function orderItemCount(order: Order): number {
   return order.lines.reduce((total, line) => total + line.quantity, 0)
@@ -372,7 +364,7 @@ onMounted(() => {
 
           <footer class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-[var(--ef-content-card-surface)]/45 px-5 py-3 text-sm dark:border-slate-800">
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">
-              <span class="tabular-nums">{{ formatDateTime(item.order.createdAt) }}</span>
+              <span class="tabular-nums">{{ formatBusinessTimestamp(item.order.createdAt, { preset: 'isoDateTime', invalidFallback: 'raw' }) }}</span>
               <template v-if="orderItemCount(item.order) > 1">
                 <span>·</span>
                 <span>{{ t('pages.orders.itemCount', { count: orderItemCount(item.order) }) }}</span>

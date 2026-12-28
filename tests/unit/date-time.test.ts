@@ -100,4 +100,21 @@ describe('business dateTime formatting', () => {
     expect(formatBusinessTimestamp('not-a-date', { emptyFallback: '—', invalidFallback: 'raw' })).toBe('not-a-date')
     expect(formatBusinessTimestamp('not-a-date', { emptyFallback: 'N/A', invalidFallback: 'raw' })).toBe('not-a-date')
   })
+
+  it('preserves admin shortDateTime and order isoDateTime call-site contracts', () => {
+    const utcCrossMidnight = '2026-05-01T16:05:00Z'
+    const expectedShort = new Intl.DateTimeFormat('zh-CN', {
+      timeZone: BUSINESS_TIME_ZONE,
+      dateStyle: 'short',
+      timeStyle: 'short'
+    }).format(new Date(utcCrossMidnight))
+
+    expect(formatBusinessTimestamp(utcCrossMidnight, { locale: 'zh-CN', preset: 'shortDateTime', emptyFallback: '', invalidFallback: 'raw' })).toBe(expectedShort)
+    expect(formatBusinessTimestamp(null, { locale: 'zh-CN', preset: 'shortDateTime', emptyFallback: '', invalidFallback: 'raw' })).toBe('')
+    expect(formatBusinessTimestamp('bad-ts', { locale: 'zh-CN', preset: 'shortDateTime', emptyFallback: '', invalidFallback: 'raw' })).toBe('bad-ts')
+
+    expect(formatBusinessTimestamp(utcCrossMidnight, { preset: 'isoDateTime', invalidFallback: 'raw' })).toBe('2026-05-02 00:05')
+    expect(formatBusinessTimestamp(null, { preset: 'isoDateTime', invalidFallback: 'raw' })).toBe('—')
+    expect(formatBusinessTimestamp('bad-ts', { preset: 'isoDateTime', invalidFallback: 'raw' })).toBe('bad-ts')
+  })
 })
