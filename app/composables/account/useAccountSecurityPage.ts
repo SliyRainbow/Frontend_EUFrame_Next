@@ -14,7 +14,7 @@ interface PasswordForm {
   confirmPassword: string
 }
 
-export type SecurityCheckKey = 'password' | 'email' | 'phone' | 'qq'
+export type SecurityCheckKey = 'password' | 'email'
 
 interface SecurityScore {
   score: number
@@ -29,7 +29,7 @@ export interface SecurityCheckItem {
 }
 
 export function useAccountSecurityPage() {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const { profile } = useCurrentUserProfile()
   const apiBase = useRuntimeConfig().public.apiBase as string
   const siteSettings = useSiteSettings()
@@ -70,14 +70,10 @@ export function useAccountSecurityPage() {
 
   const security = computed<SecurityScore>(() => {
     const currentProfile = profile.value
-    let score = 30
+    let score = 50
     const missing: SecurityScore['missing'] = []
-    if (currentProfile?.email) score += 25
+    if (currentProfile?.email) score += 50
     else missing.push('email')
-    if (currentProfile?.phone) score += 25
-    else missing.push('phone')
-    if (currentProfile?.qqBound) score += 20
-    else missing.push('qq')
 
     let level: SecurityScore['level'] = 'high'
     if (score >= 80) level = 'low'
@@ -89,9 +85,7 @@ export function useAccountSecurityPage() {
     const currentProfile = profile.value
     return [
       { key: 'password', labelKey: 'account.security.settings.password.label', done: true },
-      { key: 'email', labelKey: 'account.security.settings.email.label', done: Boolean(currentProfile?.email) },
-      { key: 'phone', labelKey: 'account.security.settings.phone.label', done: Boolean(currentProfile?.phone) },
-      { key: 'qq', labelKey: 'account.security.social.qq.label', done: Boolean(currentProfile?.qqBound) }
+      { key: 'email', labelKey: 'account.security.settings.email.label', done: Boolean(currentProfile?.email) }
     ]
   })
 
@@ -124,9 +118,7 @@ export function useAccountSecurityPage() {
     const missing = firstMissingKind.value
     if (!missing) return null
     return ({
-      phone: 'account.security.hero.bindPhone',
       email: 'account.security.hero.bindEmail',
-      qq: 'account.security.hero.bindQq',
       password: 'account.security.hero.setPassword'
     } as const)[missing]
   })
@@ -185,6 +177,7 @@ export function useAccountSecurityPage() {
 
   return {
     t,
+    locale,
     profile,
     showPwdForm,
     form,
