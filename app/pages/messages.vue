@@ -324,8 +324,11 @@ async function openNotification(item: NotificationItem) {
                   <p v-if="item.payload.excerpt" class="mt-0.5 truncate text-[11px] text-slate-400">
                     {{ item.payload.excerpt }}
                   </p>
-                  <p v-if="item.payload.reason" class="mt-0.5 text-[11px] text-orange-500">
+                  <p v-if="item.payload.reason && !item.type.startsWith('MODERATION_REPORT_')" class="mt-0.5 text-[11px] text-orange-500">
                     {{ reasonText(item) }}
+                  </p>
+                  <p v-if="item.payload.handleNote || item.payload.reviewNote" class="mt-0.5 break-words text-[11px] text-slate-500 dark:text-slate-400">
+                    {{ t('messages.notifications.note', { note: item.payload.handleNote || item.payload.reviewNote }) }}
                   </p>
                   <!-- 订单与售后：订单号、物流、金额或积分、拒绝原因这些事实，一条一行 -->
                   <p

@@ -37,6 +37,7 @@ export default {
       profile: '个人资料',
       privacy: '隐私设置',
       security: '账号安全',
+      moderation: '举报与处罚',
       addresses: '收货地址'
     },
     privacy: {
@@ -62,6 +63,85 @@ export default {
       unblock: '解除屏蔽',
       saved: '隐私设置已保存', loadFailed: '部分隐私设置未能加载，请重试。',
       saveFailed: '保存未成功，已恢复原设置。请再试一次。'
+    },
+    moderation: {
+      title: '举报与处罚',
+      description: '查看你提交的举报处理进度、账号处罚记录，并对处罚提交申诉。',
+      tabs: {
+        reports: '我的举报',
+        sanctions: '处罚与申诉'
+      },
+      reports: {
+        filterLabel: '按状态筛选',
+        filters: {
+          ALL: '全部',
+          OPEN: '待处理',
+          RESOLVED: '已受理',
+          DISMISSED: '已驳回'
+        },
+        status: {
+          OPEN: '待处理',
+          RESOLVED: '已受理',
+          DISMISSED: '已驳回'
+        },
+        targetMissing: '被举报内容已删除或不可访问',
+        targetFallback: '{type} #{id}',
+        viewTarget: '查看原内容',
+        reasonPrefix: '举报原因：{reason}',
+        detailPrefix: '补充说明：{detail}',
+        handleNoteLabel: '处理结果说明',
+        submittedAt: '提交于 {time}',
+        handledAt: '处理于 {time}',
+        empty: '暂无举报记录',
+        emptyFiltered: '当前状态下暂无举报记录',
+        loadFailed: '举报记录加载失败，请重试',
+        retry: '重试',
+        pagination: '举报记录分页',
+        pageInfo: '第 {page} / {total} 页 · 共 {count} 条',
+        prev: '上一页',
+        next: '下一页'
+      },
+      sanctions: {
+        types: {
+          MUTE: '禁言处罚',
+          OTHER: '账号处罚'
+        },
+        state: {
+          active: '生效中',
+          revoked: '已解除',
+          expired: '已结束'
+        },
+        reasonLabel: '处罚原因',
+        startsAt: '生效时间：{time}',
+        expiresAt: '到期时间：{time}',
+        permanent: '有效期：永久',
+        revokedAt: '解除时间：{time}',
+        empty: '暂无处罚记录',
+        loadFailed: '处罚记录加载失败，请重试',
+        retry: '重试'
+      },
+      appeal: {
+        action: '发起申诉',
+        pendingAction: '申诉审核中',
+        status: {
+          PENDING: '申诉审核中',
+          APPROVED: '申诉已通过',
+          REJECTED: '申诉未通过'
+        },
+        latestTitle: '最近一次申诉',
+        reasonLabel: '申诉理由',
+        submittedAt: '申诉于 {time}',
+        reviewedAt: '审核于 {time}',
+        reviewNoteLabel: '审核回复',
+        dialogTitle: '提交处罚申诉',
+        dialogLead: '请说明你认为该处罚存在误判或应予调整的具体理由，审核结果将通过站内通知告知。',
+        placeholder: '请填写申诉理由（最多 500 字）',
+        charCount: '{count} / 500',
+        cancel: '取消',
+        submit: '提交申诉',
+        submitting: '提交中…',
+        submitted: '申诉已提交，请等待审核'
+      }
     },
     merchant: {
       title: '商户入驻',

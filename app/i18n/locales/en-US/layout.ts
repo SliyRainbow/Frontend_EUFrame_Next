@@ -148,6 +148,13 @@ export default {
         ORDER_REFUNDED: 'Your refund went back the way you paid',
         MERCHANT_WITHDRAWAL_PAID: 'Your withdrawal has been paid out; watch for it to arrive',
         MERCHANT_WITHDRAWAL_REJECTED: 'Your withdrawal was rejected; the money is available again',
+        // Moderation notifications: open /account/moderation
+        MODERATION_REPORT_RESOLVED: 'Your report has been reviewed and resolved',
+        MODERATION_REPORT_DISMISSED: 'Your report was reviewed and dismissed',
+        MODERATION_SANCTION_MUTED: 'A mute sanction has been applied to your account',
+        MODERATION_SANCTION_UNMUTED: 'Your mute sanction has been lifted',
+        MODERATION_APPEAL_APPROVED: 'Your sanction appeal was approved',
+        MODERATION_APPEAL_REJECTED: 'Your sanction appeal was not approved',
         fallback: 'sent you a notification'
       },
       system: 'System',

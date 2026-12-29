@@ -81,3 +81,79 @@ describe('notificationDestination · orders and after-sales', () => {
     expect(notificationDestination(orderNotice('ORDER_SOMETHING_NEW'))).toBe('/account/orders/9')
   })
 })
+
+describe('notificationDestination · moderation notifications', () => {
+  const moderationTypes = [
+    'MODERATION_REPORT_RESOLVED',
+    'MODERATION_REPORT_DISMISSED',
+    'MODERATION_SANCTION_MUTED',
+    'MODERATION_SANCTION_UNMUTED',
+    'MODERATION_APPEAL_APPROVED',
+    'MODERATION_APPEAL_REJECTED'
+  ] as const
+
+  it('honors payload.link = /account/moderation for moderation system notifications', () => {
+    for (const type of moderationTypes) {
+      expect(notificationDestination(notification({
+        type,
+        actorId: null,
+        actorName: null,
+        targetType: 'REPORT',
+        targetId: '101',
+        payload: { link: '/account/moderation', summary: '已处理' }
+      })), type).toBe('/account/moderation')
+    }
+  })
+
+  it('falls back to /account/moderation for moderation types and targets even without payload.link or targetId', () => {
+    expect(notificationDestination(notification({
+      type: 'MODERATION_REPORT_RESOLVED',
+      actorId: null,
+      targetType: 'REPORT',
+      targetId: '',
+      payload: {}
+    }))).toBe('/account/moderation')
+
+    expect(notificationDestination(notification({
+      type: 'MODERATION_SANCTION_MUTED',
+      actorId: null,
+      targetType: 'SANCTION',
+      targetId: '55',
+      payload: {}
+    }))).toBe('/account/moderation')
+
+    expect(notificationDestination(notification({
+      type: 'UNKNOWN_TYPE',
+      actorId: null,
+      targetType: 'SANCTION_APPEAL',
+      targetId: '88',
+      payload: {}
+    }))).toBe('/account/moderation')
+  })
+
+  it('rejects unsafe external or protocol-relative payload.link values', () => {
+    expect(notificationDestination(notification({
+      type: 'MODERATION_REPORT_RESOLVED',
+      actorId: null,
+      targetType: 'REPORT',
+      targetId: '101',
+      payload: { link: 'https://evil.example/phish' }
+    }))).toBe('/account/moderation')
+
+    expect(notificationDestination(notification({
+      type: 'CONTENT_DELETED',
+      actorId: null,
+      targetType: 'ARTICLE',
+      targetId: '77',
+      payload: { link: 'javascript:alert(1)' }
+    }))).toBeNull()
+
+    expect(notificationDestination(notification({
+      type: 'CONTENT_DELETED',
+      actorId: null,
+      targetType: 'ARTICLE',
+      targetId: '77',
+      payload: { link: '//evil.example/path' }
+    }))).toBeNull()
+  })
+})

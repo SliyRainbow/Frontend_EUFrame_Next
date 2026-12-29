@@ -1,4 +1,5 @@
 import { resolveArticleDetailRoute, resolveCreatorEditRoute } from '../../../utils/articleRoutes'
+import { safeInternalRoute } from '../../../utils/safeUrl'
 import type { NotificationItem } from '../api/notifications'
 
 /** 需要作者修改作品的审核结果，跳转至创作中心的对应编辑页。 */
@@ -8,12 +9,20 @@ const CONTENT_OUTCOMES_FOR_EDITOR = new Set(['CONTENT_REJECTED', 'CONTENT_REVISI
 const MERCHANT_AFTER_SALE_EVENTS = new Set(['MERCHANT_AFTER_SALE_REQUESTED', 'MERCHANT_AFTER_SALE_RETURN_SHIPPED'])
 /** 给买家的售后通知（同意退货、被拒、关闭、退款到账）：点开落到买家的那张售后单。 */
 const BUYER_AFTER_SALE_EVENTS = new Set(['AFTER_SALE_APPROVED', 'AFTER_SALE_REJECTED', 'AFTER_SALE_CLOSED', 'ORDER_REFUNDED'])
+/** 治理域通知（举报处置、禁言/解除禁言、处罚申诉结果）：统一直达用户治理中心。 */
+const MODERATION_TARGETS = new Set(['REPORT', 'SANCTION', 'SANCTION_APPEAL'])
+const ACCOUNT_MODERATION_ROUTE = '/account/moderation'
 
 /**
  * 点开一条通知去哪；null 表示哪也不去（删掉的作品已经不在了）。
  * 作品详情页按类型分路由，路由表属于前端，后端只回 payload.articleType。
  */
 export function notificationDestination(item: NotificationItem): string | null {
+  const explicitLink = safeInternalRoute(item.payload?.link)
+  if (explicitLink) return explicitLink
+  if (item.type.startsWith('MODERATION_') || MODERATION_TARGETS.has(item.targetType)) {
+    return ACCOUNT_MODERATION_ROUTE
+  }
   if (!item.targetId) return null
   if (item.targetType === 'TOPIC') return `/community/topic/${item.targetId}`
   if (item.targetType === 'BOARD') return `/community?board=${encodeURIComponent(item.targetId)}`

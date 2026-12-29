@@ -39,7 +39,7 @@ describe('account navigation', () => {
     // 售后总是从某张订单发起的：与订单并成一项，进去以后在主区顶上切换
     expect(item('orders').pages?.map(page => page.key)).toEqual(['orders', 'after-sales'])
     expect(item('browsing').pages?.map(page => page.key)).toEqual(['history', 'recommendation'])
-    expect(item('settings').pages?.map(page => page.key)).toEqual(['profile', 'privacy', 'security', 'applications', 'addresses'])
+    expect(item('settings').pages?.map(page => page.key)).toEqual(['profile', 'privacy', 'security', 'applications', 'moderation', 'addresses'])
 
     const segments = ACCOUNT_MENU_ITEMS.flatMap(entry => entry.pages?.map(page => page.key) ?? [entry.key])
     expect(new Set(segments).size).toBe(segments.length)
@@ -51,6 +51,7 @@ describe('account navigation', () => {
 
   it('highlights the item a page belongs to, including inner pages and order details', () => {
     expect(resolveAccountMenuItem('/account/security').key).toBe('settings')
+    expect(resolveAccountMenuItem('/account/moderation').key).toBe('settings')
     expect(resolveAccountMenuItem('/account/content-pass').key).toBe('content-pass')
     expect(resolveAccountMenuItem('/account/decoration-shop').key).toBe('appearance')
     expect(resolveAccountMenuItem('/account/theme').key).toBe('appearance')
@@ -71,6 +72,7 @@ describe('account navigation', () => {
 
   it('stays put when the item is already open on one of its tabs, but leaves inner and detail pages', () => {
     expect(isOnAccountMenuItem(item('settings'), '/account/security')).toBe(true)
+    expect(isOnAccountMenuItem(item('settings'), '/account/moderation')).toBe(true)
     expect(isOnAccountMenuItem(item('settings'), '/account/wallet')).toBe(false)
     expect(isOnAccountMenuItem(item('appearance'), '/account/decoration-shop')).toBe(true)
     expect(isOnAccountMenuItem(item('browsing'), '/account/recommendation/interests')).toBe(false)
@@ -105,7 +107,7 @@ describe('account navigation', () => {
     })
     expect(minimal.map(entry => entry.key)).toEqual(['wallet', 'growth', 'browsing', 'settings'])
     expect(minimal.find(entry => entry.key === 'settings')!.pages?.map(page => page.key)).toEqual([
-      'profile', 'privacy', 'security', 'applications'
+      'profile', 'privacy', 'security', 'applications', 'moderation'
     ])
   })
 })

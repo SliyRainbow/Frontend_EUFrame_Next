@@ -338,7 +338,10 @@ export default {
       markNotificationRead: "标记已读失败"
     },
     moderation: {
-      submitReport: "举报提交失败"
+      fetchMyReports: "举报记录加载失败",
+      fetchMySanctions: "处罚记录加载失败",
+      submitReport: "举报提交失败",
+      submitSanctionAppeal: "申诉提交失败"
     },
     recommendation: {
       clearViewHistory: "清空浏览历史失败",

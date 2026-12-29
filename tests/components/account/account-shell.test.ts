@@ -51,6 +51,7 @@ describe('AccountShell navigation', () => {
       ['隐私设置', '/account/privacy'],
       ['账号安全', '/account/security'],
       ['开发者应用', '/account/applications'],
+      ['举报与处罚', '/account/moderation'],
       ['收货地址', '/account/addresses']
     ])
     expect(wrapper.get('[data-testid="account-section-tab-security"]').attributes('aria-current')).toBe('page')

@@ -338,7 +338,10 @@ export default {
       markNotificationRead: "Marking as read failed"
     },
     moderation: {
-      submitReport: "Submitting the report failed"
+      fetchMyReports: "Could not load your reports",
+      fetchMySanctions: "Could not load your sanctions",
+      submitReport: "Submitting the report failed",
+      submitSanctionAppeal: "Submitting your appeal failed"
     },
     recommendation: {
       clearViewHistory: "Clearing your viewing history failed",
