@@ -1,11 +1,12 @@
 import { httpFailure } from '../fixtures/api-problem'
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent } from 'vue'
-import { resetNuxtImportMocks, setMockRoute } from '#imports'
+import { resetNuxtImportMocks, setMockRoute, useState } from '#imports'
 import ChapterPage from '../../app/pages/literature/[id]/chapters/[chapterId].vue'
 import {
   READER_PREFERENCES_STORAGE_KEY,
-  READING_PROGRESS_STORAGE_KEY
+  READING_PROGRESS_STORAGE_KEY,
+  READING_PROGRESS_SYNC_THROTTLE_MS
 } from '../../app/composables/content/useLiteratureReaderPreferences'
 
 vi.mock('../../app/composables/recommendation/useViewHistoryRecording', () => ({ useViewHistoryRecording: vi.fn() }))
@@ -185,5 +186,132 @@ describe('literature chapter reader page', () => {
     const wrapper = await mountPage()
     expect(wrapper.get('[data-testid="literature-chapter-error"]').text()).toContain('章节不存在或已下架')
     expect(fetch.mock.calls.map(call => call[0])).not.toContain('/api/v1/content/articles/9/chapters/latest')
+  })
+
+  it('restores saved vertical scroll ratio when reopening the saved chapter and resets to top for a different chapter', async () => {
+    const ScrolledHost = defineComponent({
+      components: { ChapterPage },
+      template: '<div data-testid="app-content"><Suspense><ChapterPage /></Suspense></div>'
+    })
+
+    // 1) Reopen saved chapter 12 with scrollRatio 0.5 -> restores scrollTop to 500
+    window.localStorage.setItem(READING_PROGRESS_STORAGE_KEY, JSON.stringify({
+      9: { chapterId: '12', scrollRatio: 0.5, updatedAt: 5000 }
+    }))
+    stubFetch({ '/api/v1/content/articles/9': article, '/api/v1/content/articles/9/chapters/12': () => chapter() })
+    const wrapper = mount(ScrolledHost, { global })
+    const scroller = wrapper.get('[data-testid="app-content"]').element as HTMLElement
+    Object.defineProperty(scroller, 'scrollHeight', { configurable: true, value: 1800 })
+    Object.defineProperty(scroller, 'clientHeight', { configurable: true, value: 800 })
+    await flushPromises()
+
+    expect(scroller.scrollTop).toBe(500)
+    const afterRestore = JSON.parse(window.localStorage.getItem(READING_PROGRESS_STORAGE_KEY) ?? '{}')
+    expect(afterRestore['9']?.scrollRatio).toBe(0.5)
+
+    // Scrolling updates local scrollRatio without making any API calls as a guest
+    scroller.scrollTop = 750
+    scroller.dispatchEvent(new Event('scroll'))
+    const afterScroll = JSON.parse(window.localStorage.getItem(READING_PROGRESS_STORAGE_KEY) ?? '{}')
+    expect(afterScroll['9']?.scrollRatio).toBe(0.75)
+    wrapper.unmount()
+
+    // 2) Open a different chapter (11) manually -> starts at top (0) and saves chapter 11
+    setMockRoute({ params: { id: '9', chapterId: '11' }, path: '/literature/9/chapters/11' })
+    stubFetch({
+      '/api/v1/content/articles/9': article,
+      '/api/v1/content/articles/9/chapters/11': () => ({
+        ...chapter(12), id: 11, position: 0, title: '第一章：起风', previousChapterId: null
+      })
+    })
+    const wrapperOther = mount(ScrolledHost, { global })
+    const scrollerOther = wrapperOther.get('[data-testid="app-content"]').element as HTMLElement
+    Object.defineProperty(scrollerOther, 'scrollHeight', { configurable: true, value: 1800 })
+    Object.defineProperty(scrollerOther, 'clientHeight', { configurable: true, value: 800 })
+    scrollerOther.scrollTop = 400
+    await flushPromises()
+
+    expect(scrollerOther.scrollTop).toBe(0)
+    const afterSwitch = JSON.parse(window.localStorage.getItem(READING_PROGRESS_STORAGE_KEY) ?? '{}')
+    expect(afterSwitch['9']?.chapterId).toBe('11')
+    expect(afterSwitch['9']?.scrollRatio).toBe(0)
+    wrapperOther.unmount()
+  })
+
+  it('syncs throttled scroll progress and flushes on pagehide for signed-in readers', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-29T10:00:00.000Z'))
+    try {
+      useState<{ id: string } | null>('auth-session-user', () => null).value = { id: '7' }
+      const putCalls: Array<{ body: unknown }> = []
+      const fetch = vi.fn(async (url: string, options?: { method?: string; body?: unknown }) => {
+        if (url === '/api/v1/content/articles/9') return { data: article() }
+        if (url === '/api/v1/content/articles/9/chapters/12') return { data: chapter() }
+        if (url === '/api/v1/content/articles/9/reading/progress') {
+          if (options?.method === 'PUT') {
+            putCalls.push({ body: options.body })
+            const body = options.body as { chapterId: string; scrollRatio: number; updatedAt?: string }
+            return {
+              data: {
+                articleId: '9',
+                chapterId: body.chapterId,
+                scrollRatio: body.scrollRatio,
+                updatedAt: body.updatedAt ?? '2026-12-29T10:00:00.000Z'
+              }
+            }
+          }
+          return {
+            data: {
+              articleId: '9',
+              chapterId: '12',
+              scrollRatio: 0.25,
+              updatedAt: '2026-12-29T09:55:00.000Z'
+            }
+          }
+        }
+        throw new Error(`unexpected request ${url}`)
+      })
+      ;(globalThis as Record<string, unknown>).$fetch = fetch
+
+      const ScrolledHost = defineComponent({
+        components: { ChapterPage },
+        template: '<div data-testid="app-content"><Suspense><ChapterPage /></Suspense></div>'
+      })
+      const wrapper = mount(ScrolledHost, { global })
+      const scroller = wrapper.get('[data-testid="app-content"]').element as HTMLElement
+      Object.defineProperty(scroller, 'scrollHeight', { configurable: true, value: 1800 })
+      Object.defineProperty(scroller, 'clientHeight', { configurable: true, value: 800 })
+      await flushPromises()
+
+      // Restored from server scrollRatio 0.25 -> scrollTop 250
+      expect(scroller.scrollTop).toBe(250)
+      expect(putCalls).toHaveLength(0)
+
+      // Rapid scroll events are throttled
+      scroller.scrollTop = 400
+      scroller.dispatchEvent(new Event('scroll'))
+      expect(putCalls).toHaveLength(1)
+      expect(putCalls[0]!.body).toMatchObject({ chapterId: '12', scrollRatio: 0.4 })
+
+      vi.advanceTimersByTime(500)
+      scroller.scrollTop = 600
+      scroller.dispatchEvent(new Event('scroll'))
+      expect(putCalls).toHaveLength(1)
+
+      // pagehide flushes immediately without waiting for throttle window
+      window.dispatchEvent(new Event('pagehide'))
+      await flushPromises()
+      expect(putCalls).toHaveLength(2)
+      expect(putCalls[1]!.body).toMatchObject({ chapterId: '12', scrollRatio: 0.6 })
+
+      // Advancing past throttle window after flush does not emit duplicate PUT
+      vi.advanceTimersByTime(READING_PROGRESS_SYNC_THROTTLE_MS)
+      await flushPromises()
+      expect(putCalls).toHaveLength(2)
+      wrapper.unmount()
+    } finally {
+      useState<{ id: string } | null>('auth-session-user', () => null).value = null
+      vi.useRealTimers()
+    }
   })
 })

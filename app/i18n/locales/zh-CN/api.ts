@@ -253,6 +253,8 @@ export default {
       discardContentRevision: "放弃修订稿失败",
       deleteContentArticle: "删除作品失败",
       fetchReadableLiteratureChapter: "章节加载失败",
+      fetchLiteratureReadingProgress: "阅读进度加载失败",
+      saveLiteratureReadingProgress: "阅读进度保存失败",
       uploadProxyMediaPart: "上传分片失败"
     },
     contentPass: {

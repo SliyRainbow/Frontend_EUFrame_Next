@@ -90,6 +90,8 @@ describe('LiteratureDetailPage', () => {
     window.localStorage.clear()
     vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(false)
     resetNuxtImportMocks()
+    auth.currentUser.value = null
+    auth.isAuthenticated.value = false
     ;(globalThis as { $fetch?: unknown }).$fetch = pageFetch
     setMockRoute({ params: { id: '9' } })
     state.detail.value = work()
@@ -193,6 +195,57 @@ describe('LiteratureDetailPage', () => {
     expect(start.attributes('href')).toBe('/literature/9/chapters/4')
     expect(start.text()).toContain('继续阅读 · 第 2 章')
     expect(wrapper.get('[data-testid="literature-toc-4"]').attributes('aria-current')).toBe('page')
+  })
+
+  it('offers resume inside chapter 1 when mid-chapter scroll progress exists', async () => {
+    window.localStorage.setItem('euframe_literature_reading_progress_v1', JSON.stringify({
+      9: { chapterId: '3', scrollRatio: 0.42, updatedAt: 2000 }
+    }))
+    state.detail.value = work({ chapters: [chapter('3'), chapter('4')], latestChapterAt: '2026/9/2' })
+    const wrapper = await mountPage()
+
+    const start = wrapper.get('[data-testid="literature-start-reading"]')
+    expect(start.attributes('href')).toBe('/literature/9/chapters/3')
+    expect(start.text()).toContain('继续阅读 · 第 1 章')
+    expect(wrapper.get('[data-testid="literature-toc-3"]').attributes('aria-current')).toBe('page')
+  })
+
+  it('falls back cleanly to the first published chapter when the saved chapter was deleted', async () => {
+    window.localStorage.setItem('euframe_literature_reading_progress_v1', JSON.stringify({
+      9: { chapterId: '999', scrollRatio: 0.55, updatedAt: 2000 }
+    }))
+    state.detail.value = work({ chapters: [chapter('3'), chapter('4')], latestChapterAt: '2026/9/2' })
+    const wrapper = await mountPage()
+
+    const start = wrapper.get('[data-testid="literature-start-reading"]')
+    expect(start.attributes('href')).toBe('/literature/9/chapters/3')
+    expect(start.text()).toContain('开始阅读')
+  })
+
+  it('syncs server reading progress for signed-in readers and updates the resume link', async () => {
+    auth.currentUser.value = { id: '7' }
+    auth.isAuthenticated.value = true
+    const signedFetch = vi.fn(async (url: string) => {
+      if (url === '/api/v1/content/articles/9/reading/progress') {
+        return {
+          data: {
+            articleId: '9',
+            chapterId: '4',
+            scrollRatio: 0.65,
+            updatedAt: '2026-12-29T10:00:00.000Z'
+          }
+        }
+      }
+      return pageFetch()
+    })
+    ;(globalThis as { $fetch?: unknown }).$fetch = signedFetch
+    state.detail.value = work({ chapters: [chapter('3'), chapter('4')], latestChapterAt: '2026/9/2' })
+
+    const wrapper = await mountPage()
+    const start = wrapper.get('[data-testid="literature-start-reading"]')
+    expect(start.attributes('href')).toBe('/literature/9/chapters/4')
+    expect(start.text()).toContain('继续阅读 · 第 2 章')
+    expect(signedFetch).toHaveBeenCalledWith('/api/v1/content/articles/9/reading/progress', expect.anything())
   })
 
   it('keeps an introduction visible without inventing a reading destination when no chapter is published', async () => {

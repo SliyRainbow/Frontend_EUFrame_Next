@@ -32,6 +32,10 @@ import {
 } from '../../../../features/content/api/articleDetail'
 import { fetchContentArticle } from '../../../../features/content/api/article'
 import { fetchReadableLiteratureChapter } from '../../../../features/content/api/literatureChapters'
+import {
+  computeScrollRatio,
+  computeScrollTopFromRatio
+} from '../../../../features/content/model/literatureReaderPreferences'
 import { mapContentArticleToLiteratureDetail } from '../../../../features/content/presentation/literatureDetail'
 import { formatContentDate } from '../../../../features/content/presentation/detailPresentation'
 import { richTextToPlainText } from '../../../../features/content/presentation/richTextSanitizer'
@@ -39,7 +43,7 @@ import { isValidId, routeParamId } from '../../../../utils/id'
 import { UI_TRANSITION_MS } from '../../../../utils/uiMotion'
 
 const { t, locale } = useI18n()
-const { sessionKey } = useAuthSession()
+const { currentUser, sessionKey } = useAuthSession()
 const route = useRoute()
 const apiBase = useRuntimeConfig().public.apiBase as string | undefined
 const requestFetch = import.meta.server ? useRequestFetch() as ArticleDetailFetcher : undefined
@@ -54,7 +58,7 @@ const {
   updatePreferences,
   resetPreferences
 } = useLiteratureReaderPreferences()
-const { saveProgress } = useLiteratureReadingProgress()
+const { loadProgress, saveProgress, flushProgress } = useLiteratureReadingProgress()
 
 const tocOpen = ref(false)
 const tocReversed = ref(false)
@@ -153,19 +157,109 @@ watch(tocBody, (body, _previous, onCleanup) => {
   onCleanup(() => observer.disconnect())
 })
 
+function resolveScrollContainer(): HTMLElement | null {
+  return readerRoot.value?.closest<HTMLElement>('[data-testid="app-content"]') ?? null
+}
+
+function readScrollMetrics(): { scrollTop: number; scrollHeight: number; clientHeight: number } {
+  const scroller = resolveScrollContainer()
+  if (scroller) {
+    return {
+      scrollTop: scroller.scrollTop,
+      scrollHeight: scroller.scrollHeight,
+      clientHeight: scroller.clientHeight
+    }
+  }
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return { scrollTop: 0, scrollHeight: 0, clientHeight: 0 }
+  }
+  const doc = document.documentElement
+  return {
+    scrollTop: window.scrollY ?? doc.scrollTop ?? 0,
+    scrollHeight: doc.scrollHeight ?? 0,
+    clientHeight: window.innerHeight || doc.clientHeight || 0
+  }
+}
+
+function readCurrentScrollRatio(): number {
+  const { scrollTop, scrollHeight, clientHeight } = readScrollMetrics()
+  return computeScrollRatio(scrollTop, scrollHeight, clientHeight)
+}
+
+function applyScrollTop(top: number) {
+  const scroller = resolveScrollContainer()
+  if (scroller) {
+    scroller.scrollTop = top
+  } else if (typeof window !== 'undefined') {
+    window.scrollTo({ top, behavior: 'auto' })
+  }
+  isScrolled.value = top > 6
+}
+
+function applyScrollRatio(ratio: number) {
+  const { scrollHeight, clientHeight } = readScrollMetrics()
+  applyScrollTop(computeScrollTopFromRatio(ratio, scrollHeight, clientHeight))
+}
+
+let restoringScroll = false
+let restoreGeneration = 0
+let restoreFrameId: number | null = null
+let unmounted = false
+
+function cancelPendingRestoreFrame() {
+  if (restoreFrameId !== null && typeof cancelAnimationFrame !== 'undefined') {
+    cancelAnimationFrame(restoreFrameId)
+    restoreFrameId = null
+  }
+}
+
+function flushCurrentReadingProgress() {
+  if (import.meta.server || !ready.value || restoringScroll) {
+    flushProgress()
+    return
+  }
+  saveProgress(articleId.value, ready.value.chapter.id, {
+    scrollRatio: readCurrentScrollRatio(),
+    immediate: true
+  })
+}
+
 let cleanupScrollListener: (() => void) | null = null
 onMounted(() => {
   if (typeof window === 'undefined') return
-  const scroller = readerRoot.value?.closest<HTMLElement>('[data-testid="app-content"]') ?? null
-  const updateScrolled = () => {
-    isScrolled.value = (scroller ? scroller.scrollTop : window.scrollY) > 6
+  const scroller = resolveScrollContainer()
+  const onScroll = () => {
+    const { scrollTop } = readScrollMetrics()
+    isScrolled.value = scrollTop > 6
+    if (!ready.value || restoringScroll) return
+    cancelPendingRestoreFrame()
+    saveProgress(articleId.value, ready.value.chapter.id, {
+      scrollRatio: readCurrentScrollRatio()
+    })
+  }
+  const onPageHide = () => {
+    flushCurrentReadingProgress()
+  }
+  const onVisibilityChange = () => {
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+      flushCurrentReadingProgress()
+    }
   }
   const target = scroller ?? window
-  target.addEventListener('scroll', updateScrolled, { passive: true })
-  cleanupScrollListener = () => target.removeEventListener('scroll', updateScrolled)
-  updateScrolled()
+  target.addEventListener('scroll', onScroll, { passive: true })
+  window.addEventListener('pagehide', onPageHide)
+  document.addEventListener('visibilitychange', onVisibilityChange)
+  cleanupScrollListener = () => {
+    target.removeEventListener('scroll', onScroll)
+    window.removeEventListener('pagehide', onPageHide)
+    document.removeEventListener('visibilitychange', onVisibilityChange)
+  }
+  isScrolled.value = readScrollMetrics().scrollTop > 6
 })
 onBeforeUnmount(() => {
+  unmounted = true
+  cancelPendingRestoreFrame()
+  flushCurrentReadingProgress()
   cleanupScrollListener?.()
 })
 
@@ -238,10 +332,56 @@ const nextChapterTitle = computed(() => {
 useViewHistoryRecording(() => ready.value ? articleId.value : null)
 
 watch(
-  () => ready.value ? [articleId.value, ready.value.chapter.id] as const : null,
-  (current) => {
+  () => ready.value ? [articleId.value, ready.value.chapter.id, currentUser.value?.id ?? null] as const : null,
+  async (current, previous) => {
     if (!current || import.meta.server) return
-    saveProgress(current[0], current[1])
+    const [nextArticleId, nextChapterId] = current
+    const isChapterSwitch = Boolean(previous && (previous[0] !== nextArticleId || previous[1] !== nextChapterId))
+    if (isChapterSwitch) {
+      flushProgress()
+    }
+
+    const generation = ++restoreGeneration
+    cancelPendingRestoreFrame()
+    restoringScroll = true
+
+    try {
+      const existing = await loadProgress(nextArticleId)
+      if (unmounted || generation !== restoreGeneration) return
+
+      if (existing && existing.chapterId === nextChapterId) {
+        await nextTick()
+        if (unmounted || generation !== restoreGeneration) return
+
+        if (existing.scrollRatio > 0) {
+          applyScrollRatio(existing.scrollRatio)
+          if (typeof requestAnimationFrame !== 'undefined') {
+            restoreFrameId = requestAnimationFrame(() => {
+              restoreFrameId = null
+              if (unmounted || generation !== restoreGeneration) return
+              restoringScroll = true
+              try {
+                applyScrollRatio(existing.scrollRatio)
+              } finally {
+                restoringScroll = false
+              }
+            })
+          }
+        } else {
+          applyScrollTop(0)
+          saveProgress(nextArticleId, nextChapterId, { scrollRatio: 0, immediate: true })
+        }
+      } else {
+        await nextTick()
+        if (unmounted || generation !== restoreGeneration) return
+        applyScrollTop(0)
+        saveProgress(nextArticleId, nextChapterId, { scrollRatio: 0, immediate: true })
+      }
+    } finally {
+      if (generation === restoreGeneration) {
+        restoringScroll = false
+      }
+    }
   },
   { immediate: true }
 )
