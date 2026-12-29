@@ -1,0 +1,468 @@
+import { defineComponent, nextTick } from 'vue'
+import { mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useMascotCompanion } from '../../app/composables/mascot/useMascotCompanion'
+import { resetNuxtAppMock, setMockRoute, useRouter } from '../mocks/nuxt-imports'
+
+const MASCOT_PREFS_KEY = 'euframe-mascot-prefs-v3'
+
+interface ScrollMetrics {
+  scrollHeight: number
+  clientHeight: number
+  scrollTop: number
+  reads: {
+    scrollHeight: number
+    clientHeight: number
+    scrollTop: number
+  }
+}
+
+function createAppContent(linkPaths: string[] = [], metrics?: Partial<Pick<ScrollMetrics, 'scrollHeight' | 'clientHeight' | 'scrollTop'>>) {
+  const main = document.createElement('main')
+  main.dataset.testid = 'app-content'
+
+  const state: ScrollMetrics = {
+    scrollHeight: metrics?.scrollHeight ?? 2000,
+    clientHeight: metrics?.clientHeight ?? 800,
+    scrollTop: metrics?.scrollTop ?? 0,
+    reads: {
+      scrollHeight: 0,
+      clientHeight: 0,
+      scrollTop: 0
+    }
+  }
+
+  Object.defineProperty(main, 'scrollHeight', {
+    configurable: true,
+    get() {
+      state.reads.scrollHeight += 1
+      return state.scrollHeight
+    }
+  })
+  Object.defineProperty(main, 'clientHeight', {
+    configurable: true,
+    get() {
+      state.reads.clientHeight += 1
+      return state.clientHeight
+    }
+  })
+  Object.defineProperty(main, 'scrollTop', {
+    configurable: true,
+    get() {
+      state.reads.scrollTop += 1
+      return state.scrollTop
+    },
+    set(value: number) {
+      state.scrollTop = value
+    }
+  })
+
+  for (const path of linkPaths) {
+    const anchor = document.createElement('a')
+    anchor.setAttribute('href', path)
+    anchor.textContent = path
+    main.appendChild(anchor)
+  }
+
+  document.body.appendChild(main)
+  return { main, state }
+}
+
+function mountCompanion() {
+  let api!: ReturnType<typeof useMascotCompanion>
+  const Harness = defineComponent({
+    setup() {
+      api = useMascotCompanion()
+      return () => null
+    }
+  })
+  const wrapper = mount(Harness)
+  return { wrapper, api }
+}
+
+async function flushObserverAndFrames() {
+  await Promise.resolve()
+  await Promise.resolve()
+  await nextTick()
+}
+
+describe('useMascotCompanion DOM observer scoping and lazy resource scans', () => {
+  beforeEach(() => {
+    resetNuxtAppMock()
+    document.body.innerHTML = ''
+    localStorage.clear()
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      callback(0)
+      return 1
+    })
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {})
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    localStorage.clear()
+    vi.restoreAllMocks()
+  })
+
+  it('performs zero layout reads and zero anchor scans while collapsed on mount and during class-toggle bursts', async () => {
+    setMockRoute({ path: '/' })
+    const { main, state } = createAppContent(['/video/1', '/music/2', '/gallery/3'])
+    const queryAllSpy = vi.spyOn(main, 'querySelectorAll')
+    const addListenerSpy = vi.spyOn(main, 'addEventListener')
+
+    const { api } = mountCompanion()
+    expect(api.collapsed.value).toBe(true)
+    expect(state.reads).toEqual({ scrollHeight: 0, clientHeight: 0, scrollTop: 0 })
+    expect(queryAllSpy).not.toHaveBeenCalled()
+    expect(addListenerSpy).not.toHaveBeenCalledWith('scroll', expect.any(Function), expect.anything())
+
+    const chip = document.createElement('div')
+    main.appendChild(chip)
+    for (let i = 0; i < 20; i += 1) {
+      chip.classList.toggle('is-active')
+    }
+    await flushObserverAndFrames()
+
+    expect(state.reads).toEqual({ scrollHeight: 0, clientHeight: 0, scrollTop: 0 })
+    expect(queryAllSpy).not.toHaveBeenCalled()
+  })
+
+  it('restores collapsed: false from localStorage on mount, binds passive scroll listener, and syncs scroll and resources once', async () => {
+    setMockRoute({ path: '/' })
+    localStorage.setItem(MASCOT_PREFS_KEY, JSON.stringify({ collapsed: false }))
+    const { main, state } = createAppContent(['/video/101'], {
+      scrollHeight: 2000,
+      clientHeight: 800,
+      scrollTop: 600
+    })
+    const addListenerSpy = vi.spyOn(main, 'addEventListener')
+
+    const { api } = mountCompanion()
+    expect(api.collapsed.value).toBe(false)
+    expect(addListenerSpy).toHaveBeenCalledWith('scroll', expect.any(Function), { passive: true })
+    expect(state.reads.scrollHeight).toBe(1)
+    expect(api.signState.value.action).toBe('top')
+    expect(api.signState.value.title).toBe('已览 50%')
+
+    state.scrollTop = 0
+    main.dispatchEvent(new Event('scroll'))
+    expect(api.signState.value.action).toBe('random')
+  })
+
+  it('binds passive scroll listener on expand and detaches scroll and content observers on collapse', async () => {
+    setMockRoute({ path: '/' })
+    const { main, state } = createAppContent([], {
+      scrollHeight: 2000,
+      clientHeight: 800,
+      scrollTop: 0
+    })
+    const addListenerSpy = vi.spyOn(main, 'addEventListener')
+    const removeListenerSpy = vi.spyOn(main, 'removeEventListener')
+    const queryAllSpy = vi.spyOn(main, 'querySelectorAll')
+
+    const { api } = mountCompanion()
+    expect(addListenerSpy).not.toHaveBeenCalled()
+
+    api.setCollapsed(false)
+    expect(addListenerSpy).toHaveBeenCalledWith('scroll', expect.any(Function), { passive: true })
+    expect(api.signState.value.action).toBe('ask')
+
+    const dynamicAnchor = document.createElement('a')
+    dynamicAnchor.setAttribute('href', '/literature/88')
+    main.appendChild(dynamicAnchor)
+    await flushObserverAndFrames()
+    expect(api.signState.value.action).toBe('random')
+
+    state.scrollTop = 720
+    main.dispatchEvent(new Event('scroll'))
+    expect(api.signState.value.action).toBe('top')
+    expect(api.signState.value.title).toBe('已览 60%')
+
+    api.setCollapsed(true)
+    expect(removeListenerSpy).toHaveBeenCalledWith('scroll', expect.any(Function))
+
+    const readsBefore = { ...state.reads }
+    const scansBefore = queryAllSpy.mock.calls.length
+    state.scrollTop = 100
+    main.dispatchEvent(new Event('scroll'))
+    const anotherAnchor = document.createElement('a')
+    anotherAnchor.setAttribute('href', '/games/99')
+    main.appendChild(anotherAnchor)
+    await flushObserverAndFrames()
+
+    expect(state.reads).toEqual(readsBefore)
+    expect(queryAllSpy.mock.calls.length).toBe(scansBefore)
+  })
+
+  it('hides mascot for modals and backdrops while ignoring unrelated attribute and DOM mutations', async () => {
+    setMockRoute({ path: '/' })
+    createAppContent()
+    const rafSpy = vi.mocked(window.requestAnimationFrame)
+
+    const { api } = mountCompanion()
+    expect(api.workspaceHidden.value).toBe(false)
+    rafSpy.mockClear()
+
+    // Unrelated <details open> and plain element insertion should not schedule modal checks
+    const details = document.createElement('details')
+    document.body.appendChild(details)
+    details.setAttribute('open', '')
+    const plain = document.createElement('div')
+    plain.className = 'card'
+    document.body.appendChild(plain)
+    plain.classList.add('hover')
+    await flushObserverAndFrames()
+    expect(rafSpy).not.toHaveBeenCalled()
+    expect(api.workspaceHidden.value).toBe(false)
+
+    // <dialog open>
+    const dialog = document.createElement('dialog')
+    document.body.appendChild(dialog)
+    dialog.setAttribute('open', '')
+    await flushObserverAndFrames()
+    expect(api.workspaceHidden.value).toBe(true)
+
+    dialog.removeAttribute('open')
+    await flushObserverAndFrames()
+    expect(api.workspaceHidden.value).toBe(false)
+
+    // <md-dialog open>
+    const mdDialog = document.createElement('md-dialog')
+    document.body.appendChild(mdDialog)
+    mdDialog.setAttribute('open', '')
+    await flushObserverAndFrames()
+    expect(api.workspaceHidden.value).toBe(true)
+
+    mdDialog.removeAttribute('open')
+    await flushObserverAndFrames()
+    expect(api.workspaceHidden.value).toBe(false)
+
+    // [role="dialog"][aria-modal="true"]
+    const ariaDialog = document.createElement('div')
+    ariaDialog.setAttribute('role', 'dialog')
+    document.body.appendChild(ariaDialog)
+    ariaDialog.setAttribute('aria-modal', 'true')
+    await flushObserverAndFrames()
+    expect(api.workspaceHidden.value).toBe(true)
+
+    ariaDialog.setAttribute('aria-modal', 'false')
+    await flushObserverAndFrames()
+    expect(api.workspaceHidden.value).toBe(false)
+
+    // [data-testid="mobile-sidebar-backdrop"]
+    const backdrop = document.createElement('div')
+    backdrop.dataset.testid = 'mobile-sidebar-backdrop'
+    document.body.appendChild(backdrop)
+    await flushObserverAndFrames()
+    expect(api.workspaceHidden.value).toBe(true)
+
+    backdrop.remove()
+    await flushObserverAndFrames()
+    expect(api.workspaceHidden.value).toBe(false)
+  })
+
+  it('tracks .art-video-player .art-fullscreen-web both in place and when moved into document.body', async () => {
+    setMockRoute({ path: '/video/42' })
+    const { main } = createAppContent()
+    const rafSpy = vi.mocked(window.requestAnimationFrame)
+
+    const player = document.createElement('div')
+    player.className = 'art-video-player'
+    const childControl = document.createElement('div')
+    childControl.className = 'art-control'
+    player.appendChild(childControl)
+    main.appendChild(player)
+
+    const { api } = mountCompanion()
+    expect(api.workspaceHidden.value).toBe(false)
+    rafSpy.mockClear()
+
+    // Class toggles on descendants of .art-video-player should NOT trigger modal checks
+    childControl.classList.add('art-hover')
+    childControl.classList.remove('art-hover')
+    await flushObserverAndFrames()
+    expect(rafSpy).not.toHaveBeenCalled()
+
+    // In-place .art-fullscreen-web toggle on .art-video-player hides mascot
+    player.classList.add('art-fullscreen-web')
+    await flushObserverAndFrames()
+    expect(api.workspaceHidden.value).toBe(true)
+
+    player.classList.remove('art-fullscreen-web')
+    await flushObserverAndFrames()
+    expect(api.workspaceHidden.value).toBe(false)
+
+    // ArtPlayer moving .art-video-player into document.body while toggling web fullscreen
+    player.classList.add('art-fullscreen-web')
+    document.body.appendChild(player)
+    await flushObserverAndFrames()
+    expect(api.workspaceHidden.value).toBe(true)
+
+    player.classList.remove('art-fullscreen-web')
+    main.appendChild(player)
+    await flushObserverAndFrames()
+    expect(api.workspaceHidden.value).toBe(false)
+  })
+
+  it('short-circuits hasVisibleResources on the first matching anchor and collects up to 40 links on demand in pickRandomResource', async () => {
+    setMockRoute({ path: '/' })
+    const links = Array.from({ length: 50 }, (_, index) => `/video/${index + 1}`)
+    const { main } = createAppContent(links)
+
+    // Add a comment panel anchor before valid links to verify it is skipped
+    const commentPanel = document.createElement('div')
+    commentPanel.dataset.testid = 'comment-panel'
+    const commentAnchor = document.createElement('a')
+    commentAnchor.setAttribute('href', '/video/999')
+    commentPanel.appendChild(commentAnchor)
+    main.prepend(commentPanel)
+
+    const getAttrSpy = vi.spyOn(HTMLAnchorElement.prototype, 'getAttribute')
+    const { api } = mountCompanion()
+
+    api.setCollapsed(false)
+    expect(api.signState.value.action).toBe('random')
+    // Only inspected commentAnchor + first valid link (/video/1), NOT all 50 links
+    expect(getAttrSpy.mock.calls.filter(([name]) => name === 'href').length).toBe(2)
+
+    // pickRandomResource collects up to 40 unique links on demand
+    getAttrSpy.mockClear()
+    const randomSpy = vi.spyOn(Math, 'random').mockReturnValue(0.999)
+    const router = useRouter()
+    await api.handleSignClick()
+
+    expect(router.push).toHaveBeenCalledWith('/video/40')
+    expect(getAttrSpy.mock.calls.filter(([name]) => name === 'href').length).toBe(41)
+    randomSpy.mockRestore()
+  })
+
+  it('skips resource scans and content observer on non-resource routes and disconnects scoped observers on route change and unmount', async () => {
+    setMockRoute({ path: '/' })
+    const { main } = createAppContent(['/video/1'])
+    const player = document.createElement('div')
+    player.className = 'art-video-player'
+    main.appendChild(player)
+
+    const disconnectSpy = vi.spyOn(MutationObserver.prototype, 'disconnect')
+    const queryAllSpy = vi.spyOn(main, 'querySelectorAll')
+
+    const { wrapper, api } = mountCompanion()
+    api.setCollapsed(false)
+    expect(api.signState.value.action).toBe('random')
+
+    // Navigate to a non-resource route (/community)
+    queryAllSpy.mockClear()
+    disconnectSpy.mockClear()
+    player.remove()
+    setMockRoute({ path: '/community' })
+    await flushObserverAndFrames()
+
+    expect(disconnectSpy).toHaveBeenCalled()
+    expect(queryAllSpy).not.toHaveBeenCalled()
+    expect(api.signState.value.action).toBe('ask')
+
+    // Mutating app-content on /community should not scan anchors
+    const link = document.createElement('a')
+    link.setAttribute('href', '/music/55')
+    main.appendChild(link)
+    await flushObserverAndFrames()
+    expect(queryAllSpy).not.toHaveBeenCalled()
+
+    // Unmount disconnects all remaining observers
+    disconnectSpy.mockClear()
+    wrapper.unmount()
+    expect(disconnectSpy).toHaveBeenCalled()
+  })
+
+  it('attaches .art-video-player observer when mounted asynchronously and supports archive/search resource signs and fallback navigation', async () => {
+    setMockRoute({ path: '/search' })
+    const { main } = createAppContent()
+    const { api } = mountCompanion()
+
+    // Async ArtPlayer mount after composable is already mounted
+    const wrapperDiv = document.createElement('div')
+    const player = document.createElement('div')
+    player.className = 'art-video-player'
+    wrapperDiv.appendChild(player)
+    main.appendChild(wrapperDiv)
+    await flushObserverAndFrames()
+
+    player.classList.add('art-fullscreen-web')
+    await flushObserverAndFrames()
+    expect(api.workspaceHidden.value).toBe(true)
+
+    player.classList.remove('art-fullscreen-web')
+    await flushObserverAndFrames()
+    expect(api.workspaceHidden.value).toBe(false)
+
+    // Search and archive routes support resource sign when expanded
+    api.setCollapsed(false)
+    expect(api.signState.value.action).toBe('ask')
+
+    const router = useRouter()
+    await api.handleQuickChip('random')
+    expect(router.push).toHaveBeenCalledTimes(1)
+
+    const resultLink = document.createElement('a')
+    resultLink.setAttribute('href', '/gallery/12')
+    main.appendChild(resultLink)
+    await flushObserverAndFrames()
+    expect(api.signState.value.action).toBe('random')
+
+    setMockRoute({ path: '/video' })
+    await flushObserverAndFrames()
+    expect(api.signState.value.action).toBe('random')
+  })
+
+  it('benchmark: eliminates observer callbacks and anchor scans across 100 synthetic class toggles while collapsed', async () => {
+    setMockRoute({ path: '/' })
+    const links = Array.from({ length: 30 }, (_, index) => `/music/${index + 1}`)
+    const { main, state } = createAppContent(links)
+    const toggleTarget = document.createElement('div')
+    main.appendChild(toggleTarget)
+
+    // 1. Baseline: legacy global document.body observer with attributeFilter: ['open', 'aria-modal', 'class']
+    let baselineCallbacks = 0
+    let baselineAnchorScans = 0
+    const baselineObserver = new MutationObserver(() => {
+      baselineCallbacks += 1
+      baselineAnchorScans += main.querySelectorAll('a[href]').length
+    })
+    baselineObserver.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['open', 'aria-modal', 'class']
+    })
+
+    for (let i = 0; i < 100; i += 1) {
+      toggleTarget.classList.toggle(`burst-${i % 2}`)
+      await Promise.resolve()
+    }
+    baselineObserver.disconnect()
+
+    expect(baselineCallbacks).toBeGreaterThanOrEqual(100)
+    expect(baselineAnchorScans).toBeGreaterThanOrEqual(3000)
+
+    // 2. Scoped implementation: useMascotCompanion while collapsed
+    const queryAllSpy = vi.spyOn(main, 'querySelectorAll')
+    const rafSpy = vi.mocked(window.requestAnimationFrame)
+    rafSpy.mockClear()
+    state.reads.scrollHeight = 0
+    state.reads.clientHeight = 0
+    state.reads.scrollTop = 0
+
+    const { api } = mountCompanion()
+    expect(api.collapsed.value).toBe(true)
+
+    for (let i = 0; i < 100; i += 1) {
+      toggleTarget.classList.toggle(`after-${i % 2}`)
+      await Promise.resolve()
+    }
+    await flushObserverAndFrames()
+
+    expect(rafSpy).not.toHaveBeenCalled()
+    expect(queryAllSpy).not.toHaveBeenCalled()
+    expect(state.reads).toEqual({ scrollHeight: 0, clientHeight: 0, scrollTop: 0 })
+  })
+})

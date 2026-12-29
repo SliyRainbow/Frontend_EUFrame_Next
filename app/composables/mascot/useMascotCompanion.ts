@@ -26,6 +26,56 @@ import { prefersReducedMotion } from '../ui/useReducedMotion'
 
 const MASCOT_PREFS_KEY = 'euframe-mascot-prefs-v3'
 const RESOURCE_LINK_PATTERN = /^\/(video|music|literature|gallery|games)\/[1-9]\d*\/?$/
+const MODAL_OBSTRUCTION_SELECTOR = 'dialog[open], md-dialog[open], [role="dialog"][aria-modal="true"], [data-testid="mobile-sidebar-backdrop"], .art-fullscreen-web'
+const MODAL_MUTATION_NODE_SELECTOR = 'dialog, md-dialog, [role="dialog"], [data-testid="mobile-sidebar-backdrop"], .art-fullscreen-web'
+const VIDEO_PLAYER_SELECTOR = '.art-video-player'
+
+function nodeMatchesSelector(node: Node, selector: string): boolean {
+  if (!(node instanceof Element)) return false
+  return node.matches(selector) || Boolean(node.querySelector(selector))
+}
+
+function inspectModalMutations(records: MutationRecord[]): { checkModal: boolean, syncVideoPlayer: boolean } {
+  let checkModal = false
+  let syncVideoPlayer = false
+
+  for (const record of records) {
+    if (record.type === 'attributes') {
+      if (record.target instanceof Element) {
+        if (record.attributeName === 'open' && record.target.matches('dialog, md-dialog')) {
+          checkModal = true
+        } else if (record.attributeName === 'aria-modal' && record.target.matches('[role="dialog"]')) {
+          checkModal = true
+        }
+      }
+    } else if (record.type === 'childList') {
+      for (const node of record.addedNodes) {
+        if (!syncVideoPlayer && nodeMatchesSelector(node, VIDEO_PLAYER_SELECTOR)) {
+          syncVideoPlayer = true
+          checkModal = true
+        } else if (!checkModal && nodeMatchesSelector(node, MODAL_MUTATION_NODE_SELECTOR)) {
+          checkModal = true
+        }
+      }
+      for (const node of record.removedNodes) {
+        if (!syncVideoPlayer && nodeMatchesSelector(node, VIDEO_PLAYER_SELECTOR)) {
+          syncVideoPlayer = true
+          checkModal = true
+        } else if (!checkModal && nodeMatchesSelector(node, MODAL_MUTATION_NODE_SELECTOR)) {
+          checkModal = true
+        }
+      }
+    }
+    if (checkModal && syncVideoPlayer) break
+  }
+
+  return { checkModal, syncVideoPlayer }
+}
+
+function routeSupportsResourceSign(pathname: string): boolean {
+  const { pageType } = resolveMascotRouteContext(pathname)
+  return pageType === 'home' || pageType === 'archive' || pageType === 'search'
+}
 
 interface StoredMascotPrefs {
   collapsed?: boolean
@@ -61,15 +111,21 @@ export function useMascotCompanion(hooks: {
   const exchange = ref<MascotExchange | null>(null)
   const bubbleText = ref('')
   const scrollProgress = ref(0)
-  const visibleResourceLinks = ref<string[]>([])
+  const hasVisibleResources = ref(false)
   const modalObstructed = ref(false)
 
   let tapCounter = 0
   let bubbleTimer: ReturnType<typeof setTimeout> | null = null
   let searchAbort: AbortController | null = null
-  let domObserver: MutationObserver | null = null
-  let domFrame = 0
+  let modalObserver: MutationObserver | null = null
+  let videoPlayerObserver: MutationObserver | null = null
+  let contentObserver: MutationObserver | null = null
+  const observedVideoPlayers = new Set<Element>()
+  let observedContentEl: HTMLElement | null = null
+  let modalFrame = 0
+  let resourceFrame = 0
   let scrollEl: HTMLElement | null = null
+  let isMounted = false
 
   const miniPlayerVisible = computed(() => Boolean(musicPlayer.meta.value) && musicPlayer.queue.value.length > 0)
 
@@ -84,7 +140,7 @@ export function useMascotCompanion(hooks: {
   const routeContext = computed(() => resolveMascotRouteContext(
     route.path,
     scrollProgress.value,
-    visibleResourceLinks.value.length > 0
+    hasVisibleResources.value
   ))
 
   const signState = computed(() => resolveMascotSign(routeContext.value, mascotName.value))
@@ -115,46 +171,118 @@ export function useMascotCompanion(hooks: {
     if (nextValue) {
       assistantOpen.value = false
       bubbleText.value = ''
+      detachExpandedObservers()
+    } else if (isMounted) {
+      syncExpandedState()
     }
     persistCollapsed(nextValue)
   }
 
-  function syncScrollAndResources() {
-    if (typeof document === 'undefined') return
+  function resolveResourcePathname(anchor: HTMLAnchorElement): string | null {
+    const rawHref = anchor.getAttribute('href') || ''
+    if (!rawHref || anchor.closest('[data-testid="comment-panel"]')) return null
+    try {
+      const parsed = new URL(rawHref, window.location.origin)
+      if (parsed.origin === window.location.origin && RESOURCE_LINK_PATTERN.test(parsed.pathname) && parsed.pathname !== route.path) {
+        return parsed.pathname
+      }
+    } catch {
+      // 忽略非法相对地址
+    }
+    return null
+  }
+
+  function hasMatchingResourceLink(main: HTMLElement | null): boolean {
+    if (!main) return false
+    for (const anchor of main.querySelectorAll<HTMLAnchorElement>('a[href]')) {
+      if (resolveResourcePathname(anchor)) return true
+    }
+    return false
+  }
+
+  function collectVisibleResourceLinks(): string[] {
+    if (typeof document === 'undefined') return []
     const main = document.querySelector<HTMLElement>('[data-testid="app-content"]')
+    if (!main) return []
+    const collected = new Set<string>()
+    for (const anchor of main.querySelectorAll<HTMLAnchorElement>('a[href]')) {
+      const pathname = resolveResourcePathname(anchor)
+      if (pathname) collected.add(pathname)
+      if (collected.size >= 40) break
+    }
+    return [...collected]
+  }
+
+  function detachScrollListener() {
+    scrollEl?.removeEventListener('scroll', updateScrollProgress)
+    scrollEl = null
+  }
+
+  function disconnectContentObserver() {
+    contentObserver?.disconnect()
+    observedContentEl = null
+    if (resourceFrame) {
+      cancelAnimationFrame(resourceFrame)
+      resourceFrame = 0
+    }
+  }
+
+  function detachExpandedObservers() {
+    detachScrollListener()
+    disconnectContentObserver()
+  }
+
+  function bindScrollListener(main: HTMLElement | null) {
+    if (collapsed.value) {
+      detachScrollListener()
+      return
+    }
     if (main !== scrollEl) {
       scrollEl?.removeEventListener('scroll', updateScrollProgress)
       scrollEl = main
       scrollEl?.addEventListener('scroll', updateScrollProgress, { passive: true })
     }
     updateScrollProgress()
+  }
 
-    if (!main) {
-      visibleResourceLinks.value = []
+  function syncVisibleResources(main: HTMLElement | null) {
+    if (collapsed.value || !routeSupportsResourceSign(route.path)) {
+      hasVisibleResources.value = false
       return
     }
-    const collected = new Set<string>()
-    for (const anchor of main.querySelectorAll<HTMLAnchorElement>('a[href]')) {
-      const rawHref = anchor.getAttribute('href') || ''
-      if (!rawHref || anchor.closest('[data-testid="comment-panel"]')) continue
-      try {
-        const parsed = new URL(rawHref, window.location.origin)
-        if (parsed.origin === window.location.origin && RESOURCE_LINK_PATTERN.test(parsed.pathname) && parsed.pathname !== route.path) {
-          collected.add(parsed.pathname)
-        }
-      } catch {
-        // 忽略非法相对地址
-      }
-      if (collected.size >= 40) break
+    hasVisibleResources.value = hasMatchingResourceLink(main)
+  }
+
+  function syncContentObserver(main: HTMLElement | null) {
+    if (collapsed.value || !main || !routeSupportsResourceSign(route.path)) {
+      disconnectContentObserver()
+      return
     }
-    const links = [...collected]
-    if (links.length !== visibleResourceLinks.value.length || links.some((link, i) => link !== visibleResourceLinks.value[i])) {
-      visibleResourceLinks.value = links
+    if (observedContentEl === main) return
+    contentObserver?.disconnect()
+    if (!contentObserver) {
+      contentObserver = new MutationObserver(scheduleResourceSync)
     }
+    contentObserver.observe(main, {
+      childList: true,
+      subtree: true
+    })
+    observedContentEl = main
+  }
+
+  function syncExpandedState() {
+    if (typeof document === 'undefined' || collapsed.value) {
+      detachExpandedObservers()
+      return
+    }
+    const main = document.querySelector<HTMLElement>('[data-testid="app-content"]')
+    bindScrollListener(main)
+    syncVisibleResources(main)
+    syncContentObserver(main)
   }
 
   function updateScrollProgress() {
-    if (!scrollEl) {
+    if (collapsed.value || !scrollEl) {
       scrollProgress.value = 0
       return
     }
@@ -166,18 +294,71 @@ export function useMascotCompanion(hooks: {
     if (typeof document === 'undefined') return
     modalObstructed.value = Boolean(
       document.fullscreenElement
-      || document.querySelector('dialog[open], md-dialog[open], [role="dialog"][aria-modal="true"], [data-testid="mobile-sidebar-backdrop"], .art-fullscreen-web')
+      || document.querySelector(MODAL_OBSTRUCTION_SELECTOR)
     )
     if (modalObstructed.value) assistantOpen.value = false
   }
 
-  function scheduleDomSync() {
-    if (domFrame) return
-    domFrame = requestAnimationFrame(() => {
-      domFrame = 0
+  function scheduleModalCheck() {
+    if (modalFrame) return
+    let ranSynchronously = false
+    const frameId = requestAnimationFrame(() => {
+      ranSynchronously = true
+      modalFrame = 0
       checkModalObstruction()
-      syncScrollAndResources()
     })
+    if (!ranSynchronously) {
+      modalFrame = frameId
+    }
+  }
+
+  function scheduleResourceSync() {
+    if (collapsed.value || resourceFrame) return
+    let ranSynchronously = false
+    const frameId = requestAnimationFrame(() => {
+      ranSynchronously = true
+      resourceFrame = 0
+      if (collapsed.value || typeof document === 'undefined') return
+      const main = document.querySelector<HTMLElement>('[data-testid="app-content"]')
+      bindScrollListener(main)
+      syncVisibleResources(main)
+    })
+    if (!ranSynchronously) {
+      resourceFrame = frameId
+    }
+  }
+
+  function disconnectVideoPlayerObserver() {
+    videoPlayerObserver?.disconnect()
+    observedVideoPlayers.clear()
+  }
+
+  function syncVideoPlayerObserver() {
+    if (typeof document === 'undefined' || !isMounted) return
+    const players = Array.from(document.querySelectorAll<HTMLElement>(VIDEO_PLAYER_SELECTOR))
+    if (players.length === 0) {
+      disconnectVideoPlayerObserver()
+      return
+    }
+    const unchanged = players.length === observedVideoPlayers.size
+      && players.every(player => observedVideoPlayers.has(player))
+    if (unchanged) return
+
+    disconnectVideoPlayerObserver()
+    if (!videoPlayerObserver) {
+      videoPlayerObserver = new MutationObserver((records) => {
+        if (records.some(record => record.type === 'attributes' && record.attributeName === 'class')) {
+          scheduleModalCheck()
+        }
+      })
+    }
+    for (const player of players) {
+      videoPlayerObserver.observe(player, {
+        attributes: true,
+        attributeFilter: ['class']
+      })
+      observedVideoPlayers.add(player)
+    }
   }
 
   function scrollMainTo(targetSelector?: string) {
@@ -202,8 +383,8 @@ export function useMascotCompanion(hooks: {
   }
 
   async function pickRandomResource(): Promise<boolean> {
-    syncScrollAndResources()
-    const pool = visibleResourceLinks.value
+    const pool = collectVisibleResourceLinks()
+    hasVisibleResources.value = !collapsed.value && routeSupportsResourceSign(route.path) && pool.length > 0
     if (pool.length > 0) {
       const picked = pool[Math.floor(Math.random() * pool.length)]!
       assistantOpen.value = false
@@ -320,10 +501,20 @@ export function useMascotCompanion(hooks: {
 
   watch(() => route.fullPath, () => {
     assistantOpen.value = false
-    if (import.meta.client) scheduleDomSync()
+    if (typeof document === 'undefined' || !isMounted) return
+    disconnectVideoPlayerObserver()
+    disconnectContentObserver()
+    syncVideoPlayerObserver()
+    scheduleModalCheck()
+    if (!collapsed.value) {
+      syncExpandedState()
+    } else {
+      hasVisibleResources.value = false
+    }
   }, { flush: 'post' })
 
   onMounted(() => {
+    isMounted = true
     try {
       const raw = localStorage.getItem(MASCOT_PREFS_KEY)
       const parsed = raw ? JSON.parse(raw) as StoredMascotPrefs : null
@@ -334,25 +525,40 @@ export function useMascotCompanion(hooks: {
       // 存储读取失败时保持默认收起态
     }
 
-    syncScrollAndResources()
     checkModalObstruction()
+    syncVideoPlayerObserver()
+    if (!collapsed.value) {
+      syncExpandedState()
+    }
 
-    domObserver = new MutationObserver(scheduleDomSync)
-    domObserver.observe(document.body, {
+    modalObserver = new MutationObserver((records) => {
+      const { checkModal, syncVideoPlayer } = inspectModalMutations(records)
+      if (syncVideoPlayer) syncVideoPlayerObserver()
+      if (checkModal) scheduleModalCheck()
+    })
+    modalObserver.observe(document.body, {
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ['open', 'aria-modal', 'class']
+      attributeFilter: ['open', 'aria-modal']
     })
     document.addEventListener('fullscreenchange', checkModalObstruction)
   })
 
   onBeforeUnmount(() => {
+    isMounted = false
     if (bubbleTimer) clearTimeout(bubbleTimer)
     searchAbort?.abort()
-    domObserver?.disconnect()
-    if (domFrame) cancelAnimationFrame(domFrame)
-    scrollEl?.removeEventListener('scroll', updateScrollProgress)
+    modalObserver?.disconnect()
+    modalObserver = null
+    disconnectVideoPlayerObserver()
+    videoPlayerObserver = null
+    detachExpandedObservers()
+    contentObserver = null
+    if (modalFrame) {
+      cancelAnimationFrame(modalFrame)
+      modalFrame = 0
+    }
     if (typeof document !== 'undefined') {
       document.removeEventListener('fullscreenchange', checkModalObstruction)
     }
