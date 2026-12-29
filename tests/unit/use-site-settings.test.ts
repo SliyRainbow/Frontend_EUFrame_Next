@@ -1,3 +1,4 @@
+import { nextTick, toRaw, watch } from 'vue'
 import { resetNuxtImportMocks, useState } from '#imports'
 import { defaultPublicSettings, normalizePublicSettings, onSiteSettingsChanged, useSiteSettings } from '../../app/composables/system/useSiteSettings'
 
@@ -220,5 +221,157 @@ describe('public site settings normalization', () => {
   it('returns an SSR-safe no-op subscription without a window', () => {
     vi.stubGlobal('window', undefined)
     expect(() => onSiteSettingsChanged(vi.fn())()).not.toThrow()
+  })
+
+  it('skips redundant normalization writes and watcher reruns on repeated useSiteSettings calls', async () => {
+    const initial = useSiteSettings()
+    const initialRaw = toRaw(initial.settings.value)
+
+    const syncSettingsWatcher = vi.fn()
+    const settingsWatcher = vi.fn()
+    const siteWatcher = vi.fn()
+    const modulesWatcher = vi.fn()
+    const communityWatcher = vi.fn()
+    const announcementWatcher = vi.fn()
+
+    const stops = [
+      watch(() => initial.settings.value, syncSettingsWatcher, { flush: 'sync' }),
+      watch(() => initial.settings.value, settingsWatcher),
+      watch(() => initial.site.value, siteWatcher, { flush: 'sync' }),
+      watch(() => initial.modules.value, modulesWatcher, { flush: 'sync' }),
+      watch(() => initial.community.value, communityWatcher, { flush: 'sync' }),
+      watch(() => initial.announcement.value, announcementWatcher, { flush: 'sync' })
+    ]
+
+    try {
+      for (let i = 0; i < 41; i++) {
+        const consumer = useSiteSettings()
+        expect(toRaw(consumer.settings.value)).toBe(initialRaw)
+      }
+      await nextTick()
+
+      expect(toRaw(initial.settings.value)).toBe(initialRaw)
+      expect(syncSettingsWatcher).toHaveBeenCalledTimes(0)
+      expect(settingsWatcher).toHaveBeenCalledTimes(0)
+      expect(siteWatcher).toHaveBeenCalledTimes(0)
+      expect(modulesWatcher).toHaveBeenCalledTimes(0)
+      expect(communityWatcher).toHaveBeenCalledTimes(0)
+      expect(announcementWatcher).toHaveBeenCalledTimes(0)
+    } finally {
+      stops.forEach(stop => stop())
+    }
+  })
+
+  it('normalizes partial or non-object useState payloads once and keeps subsequent calls read-only', async () => {
+    useState<unknown>('site-settings').value = {
+      site: { siteName: 'SSR Partial' },
+      modules: { music: false },
+      oauth: { qqEnabled: 'true' }
+    }
+
+    const first = useSiteSettings()
+    const normalizedRaw = toRaw(first.settings.value)
+
+    expect(first.settings.value.site.siteName).toBe('SSR Partial')
+    expect(first.settings.value.modules.music).toBe(false)
+    expect(first.settings.value.modules.video).toBe(true)
+    expect(first.settings.value.oauth.qqEnabled).toBe(false)
+    expect(first.settings.value.content.allowComments).toBe(false)
+
+    const settingsWatcher = vi.fn()
+    const siteWatcher = vi.fn()
+    const stopSettings = watch(() => first.settings.value, settingsWatcher, { flush: 'sync' })
+    const stopSite = watch(() => first.site.value, siteWatcher, { flush: 'sync' })
+
+    try {
+      for (let i = 0; i < 10; i++) {
+        const consumer = useSiteSettings()
+        expect(toRaw(consumer.settings.value)).toBe(normalizedRaw)
+      }
+      await nextTick()
+
+      expect(settingsWatcher).toHaveBeenCalledTimes(0)
+      expect(siteWatcher).toHaveBeenCalledTimes(0)
+    } finally {
+      stopSettings()
+      stopSite()
+    }
+
+    // Malformed/null state must still normalize synchronously on the next call.
+    useState<unknown>('site-settings').value = null
+    const recovered = useSiteSettings()
+    expect(recovered.settings.value.site.siteName).toBe('EUFrame')
+    expect(recovered.settings.value.oauth.qqEnabled).toBe(false)
+    expect(toRaw(recovered.settings.value)).not.toBe(normalizedRaw)
+  })
+
+  it('notifies downstream watchers exactly once per load or refresh and stays silent on subsequent setup calls', async () => {
+    fetchPublicSiteSettingsMock
+      .mockResolvedValueOnce({
+        site: { siteName: 'Loaded Site' },
+        modules: { video: false },
+        community: { dailyPostLimit: 5 },
+        announcement: { announcementEnabled: true, announcementText: 'Notice 1' }
+      })
+      .mockResolvedValueOnce({
+        site: { siteName: 'Refreshed Site' },
+        modules: { video: true },
+        community: { dailyPostLimit: 10 },
+        announcement: { announcementEnabled: true, announcementText: 'Notice 2' }
+      })
+
+    const consumer = useSiteSettings()
+    const settingsWatcher = vi.fn()
+    const siteWatcher = vi.fn()
+    const modulesWatcher = vi.fn()
+    const communityWatcher = vi.fn()
+    const announcementWatcher = vi.fn()
+
+    const stops = [
+      watch(() => consumer.settings.value, settingsWatcher, { flush: 'sync' }),
+      watch(() => consumer.site.value, siteWatcher, { flush: 'sync' }),
+      watch(() => consumer.modules.value, modulesWatcher, { flush: 'sync' }),
+      watch(() => consumer.community.value, communityWatcher, { flush: 'sync' }),
+      watch(() => consumer.announcement.value, announcementWatcher, { flush: 'sync' })
+    ]
+
+    try {
+      await consumer.load()
+      const loadedRaw = toRaw(consumer.settings.value)
+      expect(consumer.site.value.siteName).toBe('Loaded Site')
+      expect(settingsWatcher).toHaveBeenCalledTimes(1)
+      expect(siteWatcher).toHaveBeenCalledTimes(1)
+      expect(modulesWatcher).toHaveBeenCalledTimes(1)
+      expect(communityWatcher).toHaveBeenCalledTimes(1)
+      expect(announcementWatcher).toHaveBeenCalledTimes(1)
+
+      for (let i = 0; i < 10; i++) {
+        expect(toRaw(useSiteSettings().settings.value)).toBe(loadedRaw)
+      }
+      await nextTick()
+      expect(settingsWatcher).toHaveBeenCalledTimes(1)
+      expect(siteWatcher).toHaveBeenCalledTimes(1)
+      expect(modulesWatcher).toHaveBeenCalledTimes(1)
+      expect(communityWatcher).toHaveBeenCalledTimes(1)
+      expect(announcementWatcher).toHaveBeenCalledTimes(1)
+
+      await consumer.refresh()
+      const refreshedRaw = toRaw(consumer.settings.value)
+      expect(refreshedRaw).not.toBe(loadedRaw)
+      expect(consumer.site.value.siteName).toBe('Refreshed Site')
+      expect(settingsWatcher).toHaveBeenCalledTimes(2)
+      expect(siteWatcher).toHaveBeenCalledTimes(2)
+      expect(modulesWatcher).toHaveBeenCalledTimes(2)
+      expect(communityWatcher).toHaveBeenCalledTimes(2)
+      expect(announcementWatcher).toHaveBeenCalledTimes(2)
+
+      for (let i = 0; i < 10; i++) {
+        expect(toRaw(useSiteSettings().settings.value)).toBe(refreshedRaw)
+      }
+      await nextTick()
+      expect(settingsWatcher).toHaveBeenCalledTimes(2)
+    } finally {
+      stops.forEach(stop => stop())
+    }
   })
 })
