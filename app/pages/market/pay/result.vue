@@ -12,7 +12,7 @@ import PageHeader from '../../../components/ui/PageHeader.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useSeo } from '../../../composables/ui/useSeo'
 import { ApiError } from '../../../services/http'
-import { syncPayment } from '../../../features/commerce/api/order'
+import { syncPayment, syncPaymentGroup, type PaymentGroupSyncResult } from '../../../features/commerce/api/order'
 import type { Order } from '../../../features/commerce/model/order'
 
 definePageMeta({ middleware: 'auth' })
@@ -24,10 +24,17 @@ const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
 useSeo({ title: () => t('pages.payResult.title'), robots: 'noindex,nofollow' })
 
-const rawOrderId = Array.isArray(route.query.orderId) ? route.query.orderId[0] : route.query.orderId
-const orderId = typeof rawOrderId === 'string' ? rawOrderId.trim() : ''
+function readQueryParam(value: unknown): string {
+  const raw = Array.isArray(value) ? value[0] : value
+  return typeof raw === 'string' ? raw.trim() : ''
+}
+
+const groupId = readQueryParam(route.query.groupId ?? route.query.paymentGroupId)
+const orderId = readQueryParam(route.query.orderId)
+const isGroup = groupId.length > 0
 
 const order = ref<Order | null>(null)
+const paymentGroup = ref<PaymentGroupSyncResult | null>(null)
 const syncing = ref(false)
 /** 首次 sync 是否已完成：完成前按「确认中」展示，不能闪一下「异常」。 */
 const synced = ref(false)
@@ -37,13 +44,37 @@ let pollTimer: ReturnType<typeof setTimeout> | null = null
 let unmounted = false
 
 const resultState = computed<'success' | 'pending' | 'failed'>(() => {
-  if (!orderId) return 'failed'
+  if (!groupId && !orderId) return 'failed'
+  if (isGroup) {
+    const current = paymentGroup.value
+    if (!current) return 'pending'
+    if (current.status === 'PAID') return 'success'
+    if (current.status === 'CREATED') return 'pending'
+    return 'failed'
+  }
   const current = order.value
   if (!current) return 'pending'
   if (current.status === 'PAID' || current.status === 'SHIPPED' || current.status === 'FULFILLED') return 'success'
   if (current.status === 'PENDING_PAYMENT') return 'pending'
   return 'failed'
 })
+
+const groupOrderCount = computed(() =>
+  paymentGroup.value?.orders.length || paymentGroup.value?.orderIds.length || 0)
+
+const successTarget = computed(() => {
+  if (isGroup) {
+    const onlyOrder = paymentGroup.value?.orders.length === 1 ? paymentGroup.value.orders[0] : null
+    return onlyOrder ? `/account/orders/${onlyOrder.id}` : '/account/orders'
+  }
+  return `/account/orders/${order.value?.id ?? orderId}`
+})
+
+const successLinkLabel = computed(() => (
+  isGroup && paymentGroup.value?.orders.length !== 1
+    ? t('pages.payResult.viewOrders')
+    : t('pages.payResult.viewOrder')
+))
 
 function clearPollTimer() {
   if (!pollTimer) return
@@ -52,12 +83,16 @@ function clearPollTimer() {
 }
 
 async function sync(silent = false): Promise<boolean> {
-  if (!orderId || syncing.value) return false
+  if ((!groupId && !orderId) || syncing.value) return false
   clearPollTimer()
   syncing.value = true
   queryFailed.value = false
   try {
-    order.value = await syncPayment(orderId, { apiBase })
+    if (isGroup) {
+      paymentGroup.value = await syncPaymentGroup(groupId, { apiBase })
+    } else {
+      order.value = await syncPayment(orderId, { apiBase })
+    }
     synced.value = true
     return true
   } catch (error) {
@@ -116,13 +151,13 @@ onBeforeUnmount(() => {
           {{ t('pages.payResult.success') }}
         </p>
         <p class="text-sm text-[var(--md-sys-color-on-surface-variant)]">
-          {{ t('pages.payResult.successHint') }}
+          {{ isGroup ? t('pages.payResult.groupSuccessHint', { count: groupOrderCount }) : t('pages.payResult.successHint') }}
         </p>
         <md-filled-button
           data-testid="pay-result-order-link"
-          @click="navigateTo(`/account/orders/${order?.id ?? orderId}`)"
+          @click="navigateTo(successTarget)"
         >
-          {{ t('pages.payResult.viewOrder') }}
+          {{ successLinkLabel }}
         </md-filled-button>
       </template>
 

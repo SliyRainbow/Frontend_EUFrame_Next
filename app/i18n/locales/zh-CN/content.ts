@@ -326,8 +326,10 @@ export default {
         noMethod: '余额与积分都不够支付这笔订单'
       },
       submit: '立即支付',
+      submitCombined: '合并支付',
       submitting: '提交中…',
       submitted: '支付成功',
+      combinedPaymentHint: '将合并发起 {count} 笔订单的在线支付，付款后各店铺分别发货。',
       previousCheckout: '这次结算已有订单，确认金额发生了变化，请先核对原订单。',
       submittedSplit: '下单成功：已按商户拆成多张订单，请在订单中心逐单完成支付',
       submittedUnpaid: '订单已提交，部分订单未能完成支付，可在订单中心继续支付'
@@ -335,6 +337,7 @@ export default {
     orders: {
       passExpiry: '该笔订单兑换后的有效期：{expiry}',
       passExpiryUnknown: '该笔订单未记录当时的到期时间，当前权益请查看内容权限。',
+      paymentGroupSynced: '合并支付已确认，{count} 笔订单状态已更新',
       title: '我的订单',
       detailTitle: '订单详情',
       orderInfo: '订单信息',
@@ -619,6 +622,7 @@ export default {
       description: '易支付回跳确认',
       success: '支付成功',
       successHint: '订单已支付，商家会尽快处理。',
+      groupSuccessHint: '已合并支付 {count} 笔订单，各商家会尽快处理。',
       pending: '支付确认中',
       pendingHint: '支付结果回调可能有延迟；若已完成付款，可稍等片刻后刷新状态。',
       refresh: '刷新状态',
@@ -626,6 +630,7 @@ export default {
       failed: '支付未完成',
       failedHint: '订单未支付或已取消。如有疑问请联系客服。',
       viewOrder: '查看订单',
+      viewOrders: '查看订单列表',
       backToOrders: '返回订单中心',
       syncFailed: '暂时无法确认支付状态',
       syncFailedHint: '支付状态查询失败，请刷新状态重试。若已付款，请勿重复付款。'

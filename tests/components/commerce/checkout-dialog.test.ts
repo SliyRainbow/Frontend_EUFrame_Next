@@ -1,4 +1,5 @@
 import { apiProblem } from '../../fixtures/api-problem'
+import { paymentForm } from '../../fixtures/payment-form'
 /**
  * 确认订单弹窗。
  *
@@ -33,11 +34,18 @@ vi.mock('../../../app/composables/ui/useFeedback', () => ({ useFeedback: () => f
 const orderApi = vi.hoisted(() => ({
   submitConfirmedCheckout: vi.fn(),
   payOrder: vi.fn(),
+  payOrdersBatch: vi.fn(),
   quoteOrders: vi.fn(),
   isOrderAlreadyPaidError: () => false,
   isPriceChangedError: () => false
 }))
 vi.mock('../../../app/features/commerce/api/order', () => orderApi)
+
+const paymentChannelsApi = vi.hoisted(() => ({ fetchPaymentChannels: vi.fn() }))
+vi.mock('../../../app/features/commerce/api/paymentChannels', () => paymentChannelsApi)
+
+const paymentSubmitApi = vi.hoisted(() => ({ submitPaymentForm: vi.fn() }))
+vi.mock('../../../app/features/commerce/api/paymentSubmit', () => paymentSubmitApi)
 
 const addressApi = vi.hoisted(() => ({ fetchMyAddresses: vi.fn() }))
 vi.mock('../../../app/features/commerce/api/shippingAddress', () => addressApi)
@@ -114,7 +122,14 @@ describe('CheckoutDialog', () => {
     profileState.refresh.mockReset().mockResolvedValue(null)
     orderApi.submitConfirmedCheckout.mockReset().mockResolvedValue([order('9001')])
     orderApi.payOrder.mockReset().mockResolvedValue({ order: order('9001'), payment: null })
+    orderApi.payOrdersBatch.mockReset().mockResolvedValue({
+      groupId: '7001', outTradeNo: 'PG7001', totalAmount: '79.80',
+      orderIds: ['9001', '9002'], orders: [order('9001'), order('9002')],
+      payment: paymentForm(), launchUrl: null
+    })
     orderApi.quoteOrders.mockReset().mockImplementation(async (input: QuoteInput) => quotesFor(input))
+    paymentChannelsApi.fetchPaymentChannels.mockReset().mockResolvedValue(['ALIPAY', 'WECHAT'])
+    paymentSubmitApi.submitPaymentForm.mockReset()
     charges = {}
     // 只假 setTimeout：报价的防抖靠它；flushPromises 用的 setImmediate 照常走
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
@@ -265,5 +280,36 @@ describe('CheckoutDialog', () => {
     await flushPromises()
     expect(wrapper.find('[data-testid="checkout-blockers"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="checkout-payable"]').text()).toBe('¥30.00')
+  })
+
+  it('lets the buyer pick an online channel and pay multiple seller orders together via pay-batch', async () => {
+    profileState.profile = ref({ balance: '0.00', points: 0 })
+    orderApi.submitConfirmedCheckout.mockResolvedValue([order('9001'), order('9002')])
+    const wrapper = await open({
+      kind: 'cart',
+      items: [
+        {
+          itemId: '11', skuId: '21', productId: '31', productTitle: '亚克力立牌', coverUrl: null, skuName: '标准款',
+          priceAmount: '39.90', pricePoints: null, quantity: 1, merchantId: '41', merchantName: '夜流的小铺', merchantAvatarUrl: null,
+          available: true, unavailableReason: null
+        },
+        {
+          itemId: '12', skuId: '22', productId: '32', productTitle: '徽章套装', coverUrl: null, skuName: '限定款',
+          priceAmount: '39.90', pricePoints: null, quantity: 1, merchantId: '42', merchantName: '星尘杂货铺', merchantAvatarUrl: null,
+          available: true, unavailableReason: null
+        }
+      ]
+    })
+
+    expect(wrapper.find('[data-testid="payment-channel-alipay"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="checkout-combined-hint"]').text()).toContain('2')
+    expect(wrapper.get('[data-testid="checkout-submit"]').text()).toBe('合并支付')
+
+    await wrapper.get('[data-testid="payment-channel-wechat"]').trigger('change')
+    await wrapper.get('[data-testid="checkout-submit"]').trigger('click')
+    await flushPromises()
+
+    expect(orderApi.payOrdersBatch).toHaveBeenCalledWith(['9001', '9002'], expect.objectContaining({ channel: 'WECHAT' }))
+    expect(paymentSubmitApi.submitPaymentForm).toHaveBeenCalledWith(paymentForm())
   })
 })

@@ -94,6 +94,15 @@ function setup(overrides: Partial<Parameters<typeof useCheckout>[0]> = {}) {
     checkout: vi.fn(async () => [order('9001')]),
     quote: vi.fn(async (): Promise<OrderQuote[]> => quotesForGroups(state!.groups.value)),
     pay: vi.fn(async (orderId: string) => ({ order: order(orderId), payment: null as import('../../app/features/commerce/model/paymentForm').PaymentForm | null })),
+    payBatch: vi.fn(async (orderIds: string[]) => ({
+      groupId: '7001',
+      outTradeNo: 'PG7001',
+      totalAmount: '60.00',
+      orderIds,
+      orders: orderIds.map(id => order(id)),
+      payment: paymentForm() as import('../../app/features/commerce/model/paymentForm').PaymentForm | null,
+      launchUrl: null
+    })),
     loadAddresses: vi.fn(async () => [address('a1'), address('a2', true)]),
     navigate: vi.fn(),
     submitPayment: vi.fn(),
@@ -284,12 +293,12 @@ describe('useCheckout', () => {
     expect(deps.navigate).not.toHaveBeenCalled()
   })
 
-  it('sends a multi-shop cash checkout to the order centre and pays points-only orders with points', async () => {
+  it('submits a single combined payment form via pay-batch for multi-shop cash checkout and pays points-only orders with points', async () => {
     const pointsOrder = order('9002', [orderLine({ unitPriceAmount: null, unitPricePoints: 100, lineTotalAmount: '0.00', lineTotalPoints: 100 })])
     profileState.profile = ref({ balance: '0.00', points: 500 })
     const { checkout, deps } = setup({
       checkout: vi.fn(async () => [order('9001'), order('9003'), pointsOrder]),
-      pay: vi.fn(async (orderId: string) => ({ order: order(orderId), payment: paymentForm() }))
+      pay: vi.fn(async (orderId: string) => ({ order: order(orderId), payment: null }))
     })
     checkout.open({ kind: 'cart', items: [
       cartItem(),
@@ -298,36 +307,97 @@ describe('useCheckout', () => {
     ] })
     await flushPromises()
     expect(checkout.payMethod.value).toBe('CASH')
+    expect(checkout.combinedCashCheckout.value).toBe(true)
+    expect(checkout.cashOrderCount.value).toBe(2)
     expect(checkout.canSubmit.value).toBe(false)
-    checkout.channelsAvailable.value = true
+    checkout.onlineChannel.value = 'ALIPAY'
     expect(checkout.canSubmit.value).toBe(true)
 
     await checkout.submit()
 
     expect(deps.pay).toHaveBeenCalledTimes(1)
     expect(deps.pay).toHaveBeenCalledWith('9002', 'POINTS', expect.any(AbortSignal))
+    expect(deps.payBatch).toHaveBeenCalledTimes(1)
+    expect(deps.payBatch).toHaveBeenCalledWith(['9001', '9003'], 'ALIPAY', expect.any(AbortSignal))
     expect(deps.checkout).toHaveBeenCalledWith(expect.objectContaining({ cartItemIds: ['11', '12', '13'], addressId: 'a2' }), expect.any(AbortSignal))
-    // 一个浏览器跳不了两个网关：去订单中心逐单付
+    expect(deps.submitPayment).toHaveBeenCalledTimes(1)
+    expect(deps.submitPayment).toHaveBeenCalledWith(paymentForm())
+    expect(deps.navigate).not.toHaveBeenCalled()
+  })
+
+  it('warns and opens the order center when pay-batch fails for a multi-shop cash checkout', async () => {
+    profileState.profile = ref({ balance: '0.00', points: 0 })
+    const { checkout, deps } = setup({
+      checkout: vi.fn(async () => [order('9001'), order('9003')]),
+      payBatch: vi.fn(async () => { throw new Error('Gateway unavailable') })
+    })
+    checkout.open({ kind: 'cart', items: [
+      cartItem(),
+      cartItem({ itemId: '12', merchantId: '42', merchantName: '另一家' })
+    ] })
+    await flushPromises()
+    checkout.onlineChannel.value = 'WECHAT'
+
+    await checkout.submit()
+
+    expect(deps.payBatch).toHaveBeenCalledWith(['9001', '9003'], 'WECHAT', expect.any(AbortSignal))
     expect(deps.submitPayment).not.toHaveBeenCalled()
-    expect(feedback.success).toHaveBeenCalledWith('下单成功：已按商户拆成多张订单，请在订单中心逐单完成支付')
+    expect(feedback.warning).toHaveBeenCalledWith('订单已提交，部分订单未能完成支付，可在订单中心继续支付')
     expect(deps.navigate).toHaveBeenCalledWith('/account/orders')
+  })
+
+  it('keeps multi-shop BALANCE and POINTS checkouts on per-order payment without calling pay-batch', async () => {
+    profileState.profile = ref({ balance: '200.00', points: 1000 })
+    const { checkout, deps } = setup({
+      checkout: vi.fn(async () => [order('9001'), order('9002')])
+    })
+    checkout.open({ kind: 'cart', items: [
+      cartItem({ priceAmount: '30.00', pricePoints: 300 }),
+      cartItem({ itemId: '12', merchantId: '42', merchantName: '另一家', priceAmount: '40.00', pricePoints: 400 })
+    ] })
+    await flushPromises()
+    expect(checkout.payMethod.value).toBe('BALANCE')
+    expect(checkout.combinedCashCheckout.value).toBe(false)
+
+    await checkout.submit()
+
+    expect(deps.payBatch).not.toHaveBeenCalled()
+    expect(deps.pay).toHaveBeenCalledTimes(2)
+    expect(deps.pay).toHaveBeenNthCalledWith(1, '9001', 'BALANCE', expect.any(AbortSignal))
+    expect(deps.pay).toHaveBeenNthCalledWith(2, '9002', 'BALANCE', expect.any(AbortSignal))
+    expect(deps.submitPayment).not.toHaveBeenCalled()
+    expect(deps.navigate).toHaveBeenCalledWith('/account/orders')
+
+    vi.mocked(deps.pay).mockClear()
+    vi.mocked(deps.navigate).mockClear()
+    checkout.choosePayMethod('POINTS')
+    await checkout.submit()
+
+    expect(deps.payBatch).not.toHaveBeenCalled()
+    expect(deps.pay).toHaveBeenCalledTimes(2)
+    expect(deps.pay).toHaveBeenNthCalledWith(1, '9001', 'POINTS', expect.any(AbortSignal))
+    expect(deps.pay).toHaveBeenNthCalledWith(2, '9002', 'POINTS', expect.any(AbortSignal))
+    expect(deps.submitPayment).not.toHaveBeenCalled()
   })
 
   it('leaves cash payment unstarted when a points-only order cannot be paid', async () => {
     const pointsOrder = order('9002', [orderLine({ unitPriceAmount: null, unitPricePoints: 100, lineTotalAmount: '0.00', lineTotalPoints: 100 })])
     profileState.profile = ref({ balance: '0.00', points: 500 })
     const { checkout, deps } = setup({
-      checkout: vi.fn(async () => [order('9001'), pointsOrder]),
+      checkout: vi.fn(async () => [order('9001'), order('9003'), pointsOrder]),
       pay: vi.fn(async () => { throw new Error('Payment unavailable') })
     })
     checkout.open({ kind: 'cart', items: [
-      cartItem(), cartItem({ itemId: '12', merchantId: '42', priceAmount: null, pricePoints: 100 })
+      cartItem(),
+      cartItem({ itemId: '12', merchantId: '42' }),
+      cartItem({ itemId: '13', merchantId: '43', priceAmount: null, pricePoints: 100 })
     ] })
     await flushPromises()
     checkout.onlineChannel.value = 'WECHAT'
     await checkout.submit()
     expect(deps.pay).toHaveBeenCalledTimes(1)
     expect(deps.pay).toHaveBeenCalledWith('9002', 'POINTS', expect.any(AbortSignal))
+    expect(deps.payBatch).not.toHaveBeenCalled()
     expect(deps.submitPayment).not.toHaveBeenCalled()
     expect(deps.navigate).toHaveBeenCalledWith('/account/orders')
   })

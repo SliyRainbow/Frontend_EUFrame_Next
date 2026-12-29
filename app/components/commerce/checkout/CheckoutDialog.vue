@@ -220,9 +220,15 @@ function blockerMessage(blocker: CheckoutBlocker): string {
           v-if="checkout.payMethod.value === 'CASH'"
           v-model="checkout.onlineChannel.value"
           :disabled="checkout.submitting.value"
-          :deferred="checkout.payPerOrder.value"
           @availability="checkout.channelsAvailable.value = $event"
         />
+        <p
+          v-if="checkout.combinedCashCheckout.value"
+          data-testid="checkout-combined-hint"
+          class="text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]"
+        >
+          {{ t('pages.checkout.combinedPaymentHint', { count: checkout.cashOrderCount.value }) }}
+        </p>
         <p class="text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.checkout.previewHint') }}</p>
       </aside>
     </div>
@@ -243,7 +249,7 @@ function blockerMessage(blocker: CheckoutBlocker): string {
         :disabled="!checkout.canSubmit.value"
         @click="checkout.submit"
       >
-        {{ checkout.submitting.value ? t('pages.checkout.submitting') : t('pages.checkout.submit') }}
+        {{ checkout.submitting.value ? t('pages.checkout.submitting') : t(checkout.combinedCashCheckout.value ? 'pages.checkout.submitCombined' : 'pages.checkout.submit') }}
       </button>
     </template>
   </ModalDialog>

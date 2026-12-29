@@ -317,8 +317,10 @@ export default {
         noMethod: 'Neither your balance nor your points cover this order'
       },
       submit: 'Pay now',
+      submitCombined: 'Pay all now',
       submitting: 'Submitting…',
       submitted: 'Payment successful',
+      combinedPaymentHint: 'Paying {count} seller orders together in one online payment. Each seller ships separately.',
       previousCheckout: 'This checkout already created orders with a different confirmation. Review them before paying.',
       submittedSplit: 'Order placed: split into multiple orders by seller — pay each one in the order center',
       submittedUnpaid: 'Order placed, but some orders are unpaid — finish paying in the order center'
@@ -326,6 +328,7 @@ export default {
     orders: {
       passExpiry: 'Access after this purchase: {expiry}',
       passExpiryUnknown: 'This order did not record its resulting expiry. See Content access for your current entitlement.',
+      paymentGroupSynced: 'Combined payment confirmed; {count} orders updated',
       title: 'My orders',
       detailTitle: 'Order detail',
       orderInfo: 'Order information',
@@ -610,6 +613,7 @@ export default {
       description: 'Return confirmation from the payment gateway',
       success: 'Payment successful',
       successHint: 'The order is paid. The seller will process it shortly.',
+      groupSuccessHint: 'Combined payment confirmed for {count} orders. Sellers will process them shortly.',
       pending: 'Confirming payment',
       pendingHint: 'The gateway callback can lag behind. If you have paid, wait a moment and refresh the status.',
       refresh: 'Refresh status',
@@ -617,6 +621,7 @@ export default {
       failed: 'Payment not completed',
       failedHint: 'The order is unpaid or cancelled. Contact support if in doubt.',
       viewOrder: 'View order',
+      viewOrders: 'View orders',
       backToOrders: 'Back to orders',
       syncFailed: 'Unable to confirm payment status',
       syncFailedHint: 'The payment status query failed. Refresh to try again. Do not pay again if you have already paid.'
