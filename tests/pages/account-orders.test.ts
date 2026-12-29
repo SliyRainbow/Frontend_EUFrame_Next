@@ -29,6 +29,7 @@ const orderApi = vi.hoisted(() => ({
   fetchOrderDetail: vi.fn(),
   payOrder: vi.fn(),
   syncPayment: vi.fn(),
+  syncPaymentGroup: vi.fn(),
   cancelOrder: vi.fn()
 }))
 // 只替换发请求的函数；isOrderAlreadyPaidError 这类判定用真的，页面认错误的口径才算被测到
@@ -320,6 +321,26 @@ describe('AccountOrdersPage', () => {
 
     expect(orderApi.cancelOrder).toHaveBeenCalledWith('42', expect.anything())
     expect(wrapper.find('[data-testid="orders-cancel-dialog"]').exists()).toBe(false)
+  })
+
+  it('syncs a returned paymentGroupId before loading the refreshed orders list', async () => {
+    setMockRoute({ path: '/account/orders', query: { paymentGroupId: '77' } })
+    orderApi.syncPaymentGroup.mockResolvedValue({
+      groupId: '77',
+      outTradeNo: 'PG77',
+      status: 'PAID',
+      totalAmount: '79.80',
+      paidAt: '2026-12-29T12:00:00Z',
+      orderIds: ['42', '43'],
+      orders: [order({ id: '42', status: 'PAID' }), order({ id: '43', status: 'PAID' })]
+    })
+    const wrapper = mount(OrdersPage, { global })
+    await flushPromises()
+
+    expect(orderApi.syncPaymentGroup).toHaveBeenCalledWith('77', expect.anything())
+    expect(feedback.success).toHaveBeenCalledWith('合并支付已确认，2 笔订单状态已更新')
+    expect(orderApi.fetchOrders).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
   })
 
   it('opens the centered order detail modal inline without leaving the list page', async () => {

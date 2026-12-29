@@ -9,7 +9,7 @@ import { navigateTo, resetNuxtImportMocks, setMockRoute } from '#imports'
 import PayResultPage from '../../app/pages/market/pay/result.vue'
 import type { Order } from '../../app/features/commerce/model/order'
 
-const orderApi = vi.hoisted(() => ({ syncPayment: vi.fn() }))
+const orderApi = vi.hoisted(() => ({ syncPayment: vi.fn(), syncPaymentGroup: vi.fn() }))
 vi.mock('../../app/features/commerce/api/order', () => orderApi)
 
 const feedback = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }))
@@ -45,6 +45,7 @@ describe('MarketPayResultPage', () => {
   beforeEach(() => {
     resetNuxtImportMocks()
     orderApi.syncPayment.mockReset()
+    orderApi.syncPaymentGroup.mockReset()
     for (const spy of Object.values(feedback)) spy.mockClear()
     setMockRoute({ path: '/market/pay/result', query: { orderId: '42' } })
   })
@@ -107,5 +108,60 @@ describe('MarketPayResultPage', () => {
     await flushPromises()
     expect(wrapper.find('[data-testid="pay-result-success"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="pay-result-query-error"]').exists()).toBe(false)
+  })
+
+  it('syncs a combined payment group when groupId is present and links to the order center', async () => {
+    setMockRoute({ path: '/market/pay/result', query: { groupId: '77' } })
+    orderApi.syncPaymentGroup.mockResolvedValue({
+      groupId: '77',
+      outTradeNo: 'PG202612290001',
+      status: 'PAID',
+      totalAmount: '79.80',
+      paidAt: '2026-12-29T12:00:00Z',
+      orderIds: ['42', '43'],
+      orders: [order({ id: '42' }), order({ id: '43' })]
+    })
+    const wrapper = mount(PayResultPage, { global })
+    await flushPromises()
+
+    expect(orderApi.syncPaymentGroup).toHaveBeenCalledWith('77', expect.anything())
+    expect(orderApi.syncPayment).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-testid="pay-result-success"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain('2')
+
+    await wrapper.get('[data-testid="pay-result-order-link"]').trigger('click')
+    expect(navigateTo).toHaveBeenCalledWith('/account/orders')
+  })
+
+  it('supports paymentGroupId query alias and retries pending payment groups on refresh', async () => {
+    setMockRoute({ path: '/market/pay/result', query: { paymentGroupId: '88' } })
+    orderApi.syncPaymentGroup.mockResolvedValueOnce({
+      groupId: '88',
+      outTradeNo: 'PG202612290002',
+      status: 'CREATED',
+      totalAmount: '79.80',
+      paidAt: null,
+      orderIds: ['42', '43'],
+      orders: [order({ id: '42', status: 'PENDING_PAYMENT' }), order({ id: '43', status: 'PENDING_PAYMENT' })]
+    })
+    const wrapper = mount(PayResultPage, { global })
+    await flushPromises()
+
+    expect(orderApi.syncPaymentGroup).toHaveBeenCalledWith('88', expect.anything())
+    expect(wrapper.find('[data-testid="pay-result-pending"]').exists()).toBe(true)
+
+    orderApi.syncPaymentGroup.mockResolvedValueOnce({
+      groupId: '88',
+      outTradeNo: 'PG202612290002',
+      status: 'CANCELLED',
+      totalAmount: '79.80',
+      paidAt: null,
+      orderIds: ['42', '43'],
+      orders: [order({ id: '42', status: 'CANCELLED' }), order({ id: '43', status: 'CANCELLED' })]
+    })
+    await wrapper.get('[data-testid="pay-result-refresh"]').trigger('click')
+    await flushPromises()
+    expect(orderApi.syncPaymentGroup).toHaveBeenCalledTimes(2)
+    expect(wrapper.find('[data-testid="pay-result-failed"]').exists()).toBe(true)
   })
 })

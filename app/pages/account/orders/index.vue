@@ -29,7 +29,7 @@ import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { useSeo } from '../../../composables/ui/useSeo'
 import { useCurrentUserProfile } from '../../../composables/user/useCurrentUserProfile'
 import { ApiError } from '../../../services/http'
-import { cancelOrder, isOrderAlreadyPaidError, payOrder } from '../../../features/commerce/api/order'
+import { cancelOrder, isOrderAlreadyPaidError, payOrder, syncPaymentGroup } from '../../../features/commerce/api/order'
 import { compareAmounts, normalizeAmount } from '../../../utils/amount'
 import { formatBusinessTimestamp } from '../../../utils/dateTime'
 import { canCancel, canPay, isCashPayable, isPointsPayable, type Order, type OrderStatus } from '../../../features/commerce/model/order'
@@ -67,6 +67,21 @@ function readQueryOrderId(): string | null {
   const raw = Array.isArray(route.query?.orderId) ? route.query.orderId[0] : route.query?.orderId
   const trimmed = typeof raw === 'string' ? raw.trim() : ''
   return trimmed || null
+}
+
+function readQueryPaymentGroupId(): string | null {
+  const rawValue = route.query?.paymentGroupId ?? route.query?.groupId
+  const raw = Array.isArray(rawValue) ? rawValue[0] : rawValue
+  const trimmed = typeof raw === 'string' ? raw.trim() : ''
+  return trimmed || null
+}
+
+function clearPaymentGroupQuery() {
+  if (route.query?.paymentGroupId === undefined && route.query?.groupId === undefined) return
+  const nextQuery = { ...route.query }
+  delete nextQuery.paymentGroupId
+  delete nextQuery.groupId
+  void router?.replace({ query: nextQuery })
 }
 
 function openOrderDetail(orderId: string | number) {
@@ -239,8 +254,27 @@ function linesSummary(order: Order): string {
   return t('pages.orders.linesSummary', { names, count: orderItemCount(order) })
 }
 
+async function syncReturnedPaymentGroup(groupId: string) {
+  const request = writes.begin()
+  try {
+    const result = await syncPaymentGroup(groupId, { apiBase, signal: request.signal })
+    if (!request.current()) return
+    if (result.status === 'PAID') {
+      feedback.success(t('pages.orders.paymentGroupSynced', { count: result.orders.length || result.orderIds.length }))
+      clearPaymentGroupQuery()
+    }
+  } catch (error) {
+    if (request.current()) handleError(error)
+  } finally {
+    request.finish()
+  }
+  await load()
+}
+
 onMounted(() => {
-  void load()
+  const groupId = readQueryPaymentGroupId()
+  if (groupId) void syncReturnedPaymentGroup(groupId)
+  else void load()
   // 余额提示用最新值：进页时后台 revalidate 一次（缓存先渲染，不阻塞）
   void revalidateProfile()
 })

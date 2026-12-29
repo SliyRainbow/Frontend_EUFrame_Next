@@ -15,8 +15,10 @@ import {
   isOrderAlreadyPaidError,
   isPriceChangedError,
   payOrder,
+  payOrdersBatch,
   quoteOrders,
-  syncPayment
+  syncPayment,
+  syncPaymentGroup
 } from '../../app/features/commerce/api/order'
 import { ApiError, type Fetcher } from '../../app/services/http'
 
@@ -207,6 +209,68 @@ describe('commerce order api', () => {
       url: '/api/v1/commerce/orders/42/payment/sync',
       options: { retry: false, method: 'POST', headers: { 'X-EUFrame-CSRF': '1' }, credentials: 'include' }
     })
+  })
+
+  it('payOrdersBatch POSTs to pay-batch with CASH method and normalizes the payment group response', async () => {
+    const { calls, fetcher } = recordingFetcher({
+      groupId: 77,
+      outTradeNo: 'PG202612290001',
+      totalAmount: 129.8,
+      orderIds: [42, 43],
+      orders: [orderWire({ id: 42 }), orderWire({ id: 43 })],
+      payment: paymentForm(),
+      launchUrl: 'https://pay.example.test/launch/abc'
+    })
+
+    const result = await payOrdersBatch(['42', '43'], { fetcher, channel: 'ALIPAY' })
+
+    expect(calls[0]).toEqual({
+      url: '/api/v1/commerce/orders/pay-batch',
+      options: {
+        retry: false,
+        method: 'POST',
+        body: { orderIds: ['42', '43'], method: 'CASH', channel: 'ALIPAY' },
+        headers: { 'X-EUFrame-CSRF': '1' },
+        credentials: 'include'
+      }
+    })
+    expect(result).toMatchObject({
+      groupId: '77',
+      outTradeNo: 'PG202612290001',
+      totalAmount: '129.8',
+      orderIds: ['42', '43'],
+      payment: paymentForm(),
+      launchUrl: 'https://pay.example.test/launch/abc'
+    })
+    expect(result.orders.map(o => o.id)).toEqual(['42', '43'])
+  })
+
+  it('syncPaymentGroup POSTs to payment-groups sync and normalizes orders and ids', async () => {
+    const { calls, fetcher } = recordingFetcher({
+      groupId: 77,
+      outTradeNo: 'PG202612290001',
+      status: 'PAID',
+      totalAmount: '129.80',
+      paidAt: '2026-12-29T12:00:00Z',
+      orderIds: [42, 43],
+      orders: [orderWire({ id: 42, status: 'PAID' }), orderWire({ id: 43, status: 'PAID' })]
+    })
+
+    const result = await syncPaymentGroup('77', { fetcher })
+
+    expect(calls[0]).toEqual({
+      url: '/api/v1/commerce/payment-groups/77/sync',
+      options: { retry: false, method: 'POST', headers: { 'X-EUFrame-CSRF': '1' }, credentials: 'include' }
+    })
+    expect(result).toMatchObject({
+      groupId: '77',
+      outTradeNo: 'PG202612290001',
+      status: 'PAID',
+      totalAmount: '129.80',
+      paidAt: '2026-12-29T12:00:00Z',
+      orderIds: ['42', '43']
+    })
+    expect(result.orders.map(o => o.status)).toEqual(['PAID', 'PAID'])
   })
 
   it('cancelOrder POSTs to the cancel subpath without a body', async () => {

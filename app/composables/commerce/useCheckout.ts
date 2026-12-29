@@ -12,9 +12,11 @@ import {
   isOrderAlreadyPaidError,
   isPriceChangedError,
   payOrder,
+  payOrdersBatch,
   quoteOrders,
   type CheckoutInput,
   type CheckoutReceipt,
+  type PayBatchResult,
   type PayResult,
   type QuoteInput
 } from '../../features/commerce/api/order'
@@ -62,6 +64,7 @@ export interface UseCheckoutOptions {
   checkout?: (input: CheckoutInput, signal?: AbortSignal) => Promise<Pick<CheckoutReceipt, 'id' | 'status' | 'cashPayable' | 'pointsPayable'>[]>
   quote?: (input: QuoteInput, signal: AbortSignal) => Promise<OrderQuote[]>
   pay?: (orderId: string, method: CheckoutPayMethod, signal?: AbortSignal) => Promise<PayResult>
+  payBatch?: (orderIds: string[], channel: OnlinePaymentChannel, signal?: AbortSignal) => Promise<PayBatchResult>
   loadAddresses?: (signal?: AbortSignal) => Promise<ShippingAddress[]>
   navigate?: (to: string) => unknown
   /** Submit the signed payment form using a browser POST navigation. */
@@ -88,6 +91,8 @@ export function useCheckout(options: UseCheckoutOptions = {}) {
     ?? ((input: QuoteInput, signal: AbortSignal) => quoteOrders(input, { apiBase, signal }))
   const pay: NonNullable<UseCheckoutOptions['pay']> = options.pay
     ?? ((orderId, method, signal) => payOrder(orderId, method, { apiBase, signal, ...(method === 'CASH' && onlineChannel.value ? { channel: onlineChannel.value } : {}) }))
+  const payBatch: NonNullable<UseCheckoutOptions['payBatch']> = options.payBatch
+    ?? ((orderIds, channel, signal) => payOrdersBatch(orderIds, { apiBase, signal, channel }))
   const loadAddresses: NonNullable<UseCheckoutOptions['loadAddresses']> = options.loadAddresses
     ?? (signal => fetchMyAddresses({ apiBase, signal }))
   const navigate = options.navigate ?? ((to: string) => navigateTo(to))
@@ -244,7 +249,8 @@ export function useCheckout(options: UseCheckoutOptions = {}) {
   const payMethod = ref<CheckoutPayMethod | null>(null)
   const onlineChannel = ref<OnlinePaymentChannel | null>(null)
   const channelsAvailable = ref(false)
-  const payPerOrder = computed(() => (orderQuotes.value?.filter(order => order.cashPayable).length ?? 0) > 1)
+  const cashOrderCount = computed(() => orderQuotes.value?.filter(order => order.cashPayable).length ?? 0)
+  const combinedCashCheckout = computed(() => payMethod.value === 'CASH' && cashOrderCount.value > 1)
   /** 所选付法下的应付；报价对不上眼下的数量时为 null（界面显示计算中）。 */
   const quote = computed(() => (quoteFresh.value
     ? payOptions.value.find((option) => option.method === payMethod.value)?.quote ?? null
@@ -303,7 +309,7 @@ export function useCheckout(options: UseCheckoutOptions = {}) {
   const canSubmit = computed(() =>
     source.value !== null && ready.value && quoteFresh.value && blockers.value.length === 0
     && payMethod.value !== null && !submitting.value
-    && (payMethod.value !== 'CASH' || (payPerOrder.value ? channelsAvailable.value : onlineChannel.value !== null)))
+    && (payMethod.value !== 'CASH' || onlineChannel.value !== null))
 
   // ---------------------------------------------------------------------------
   // 打开 / 提交
@@ -375,15 +381,15 @@ export function useCheckout(options: UseCheckoutOptions = {}) {
   }
 
   /**
-   * 下单并按所选方式逐单支付。
+   * 下单并按所选方式支付。
    *
-   * 站内付款失败的订单留在订单中心。站内扣款完成后，单张在线支付订单可直接打开网关；
-   * 多张在线支付订单由买家在订单中心分别付款。
+   * 站内付款失败的订单留在订单中心。站内扣款完成后，单张在线支付订单直接调用单单支付，
+   * 多张在线现金订单通过 pay-batch 合并发起单次易支付跳转。
    */
   async function submit(): Promise<void> {
     const method = payMethod.value
+    const channel = onlineChannel.value
     if (!canSubmit.value || !method) return
-    const deferOnline = payPerOrder.value
     const request = writes.begin()
     if (!request.current()) return
     submitting.value = true
@@ -392,40 +398,58 @@ export function useCheckout(options: UseCheckoutOptions = {}) {
       if (!request.current()) return
       const pending = orders.filter(order => order.status === 'PENDING_PAYMENT')
       const onlineOrders = method === 'CASH' ? pending.filter(order => order.cashPayable) : []
-      const payInOrderCenter = onlineOrders.length > 0 && (deferOnline || onlineOrders.length > 1)
-      // 先完成站内扣款，仅为即将提交给网关的订单创建支付尝试。
-      const payNow = method === 'CASH' ? pending.filter(order => !order.cashPayable) : pending
-      if (!payInOrderCenter && onlineOrders[0]) payNow.push(onlineOrders[0])
+      // 先完成站内扣款（余额、积分，以及现金结算里附带的纯积分订单）。
+      const inAppOrders = method === 'CASH' ? pending.filter(order => !order.cashPayable) : pending
       let unpaid = 0
-      for (const order of payNow) {
+      for (const order of inAppOrders) {
         if (!request.current()) return
         try {
-          if (method === 'CASH' && order.cashPayable) {
-            if (unpaid > 0) continue
-            const result = await pay(order.id, method, request.signal)
+          await pay(order.id, order.cashPayable ? method : 'POINTS', request.signal)
+        } catch (error) {
+          if (!request.current()) {
+            if (error instanceof ApiError) error.silent = true
+            return
+          }
+          // 具体原因（余额不足、积分不足……）全局错误钩子已提示；这张单留在订单中心继续付。
+          // 已付清（买家在早先打开的支付页付过，后端刚核实到）不算没付：随后打开的订单页会显示已付款
+          if (!isOrderAlreadyPaidError(error)) unpaid++
+        }
+      }
+
+      if (method === 'CASH' && onlineOrders.length > 0 && unpaid === 0) {
+        if (!request.current()) return
+        try {
+          if (onlineOrders.length === 1) {
+            const result = await pay(onlineOrders[0]!.id, 'CASH', request.signal)
             if (!request.current()) return
             if (result.payment) {
               submitPayment(result.payment)
               return
             }
             if (result.order.status === 'PENDING_PAYMENT') unpaid++
+          } else if (channel) {
+            const result = await payBatch(onlineOrders.map(order => order.id), channel, request.signal)
+            if (!request.current()) return
+            if (result.payment) {
+              submitPayment(result.payment)
+              return
+            }
+            if (result.orders.some(order => order.status === 'PENDING_PAYMENT')) unpaid++
           } else {
-            await pay(order.id, order.cashPayable ? method : 'POINTS', request.signal)
+            unpaid += onlineOrders.length
           }
         } catch (error) {
           if (!request.current()) {
             if (error instanceof ApiError) error.silent = true
             return
           }
-          // 具体原因（余额不足、网关未配置……）全局错误钩子已提示；这张单留在订单中心继续付。
-          // 已付清（买家在早先打开的支付页付过，后端刚核实到）不算没付：随后打开的订单页会显示已付款
           if (!isOrderAlreadyPaidError(error)) unpaid++
         }
       }
 
       if (!request.current()) return
       if (unpaid > 0) feedback.warning(t('pages.checkout.submittedUnpaid'))
-      else feedback.success(t(payInOrderCenter ? 'pages.checkout.submittedSplit' : 'pages.checkout.submitted'))
+      else feedback.success(t('pages.checkout.submitted'))
       await navigate(orders.length === 1 ? `/account/orders/${orders[0]!.id}` : '/account/orders')
     } catch (error) {
       if (!request.current()) {
@@ -457,7 +481,7 @@ export function useCheckout(options: UseCheckoutOptions = {}) {
     groups, lines, totalItems,
     orderQuotes, quoteFresh, quoteError, retryQuote,
     addresses, addressesLoaded, selectedAddressId, selectedAddress,
-    wallet, walletSettled, payOptions, payOptionsReady, payMethod, onlineChannel, channelsAvailable, payPerOrder, quote,
+    wallet, walletSettled, payOptions, payOptionsReady, payMethod, onlineChannel, channelsAvailable, cashOrderCount, combinedCashCheckout, quote,
     blockers, ready, canSubmit, submitting,
     open, close, submit, selectSku, setQuantity, choosePayMethod
   }

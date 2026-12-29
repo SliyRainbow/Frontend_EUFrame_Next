@@ -183,6 +183,53 @@ export interface PayResult {
   payment: PaymentForm | null
 }
 
+/** Combined cash payment group lifecycle status. */
+export type PaymentGroupStatus = 'CREATED' | 'PAID' | 'CANCELLED' | 'UNAPPLIED'
+
+/** Combined online cash payment initiation response for multiple Mall orders. */
+export interface PayBatchResult {
+  groupId: string
+  outTradeNo: string
+  totalAmount: string
+  orderIds: string[]
+  orders: Order[]
+  payment: PaymentForm | null
+  launchUrl: string | null
+}
+
+/** Combined online cash payment group sync response. */
+export interface PaymentGroupSyncResult {
+  groupId: string
+  outTradeNo: string
+  status: PaymentGroupStatus
+  totalAmount: string
+  paidAt: string | null
+  orderIds: string[]
+  orders: Order[]
+}
+
+interface PayBatchApiResponse {
+  groupId: ApiId
+  outTradeNo: string
+  totalAmount: ApiAmount
+  orderIds: ApiId[]
+  orders: OrderApiView[]
+  payment: PaymentForm | null
+  launchUrl?: string | null
+}
+
+interface PaymentGroupSyncApiResponse {
+  groupId: ApiId
+  outTradeNo: string
+  status: PaymentGroupStatus
+  totalAmount: ApiAmount
+  paidAt?: string | null
+  orderIds: ApiId[]
+  orders: OrderApiView[]
+}
+
+const PAYMENT_GROUP_BASE_PATH = '/api/v1/commerce/payment-groups'
+
 /** Initiates the selected payment method. The provider form must be submitted without changing signed fields. */
 export async function payOrder(
   orderId: string,
@@ -196,6 +243,63 @@ export async function payOrder(
     'api.commerce.payOrder'
   )
   return { order: mapOrder(result.order), payment: result.payment }
+}
+
+/**
+ * Initiates a single combined online CASH payment for multiple pending Mall orders.
+ * Only applicable to CASH-payable Mall orders.
+ */
+export async function payOrdersBatch(
+  orderIds: readonly string[],
+  options: OrderRequestOptions & { channel: OnlinePaymentChannel; returnTarget?: string }
+): Promise<PayBatchResult> {
+  const fetcher = options.fetcher ?? getDefaultFetcher()
+  const result = await unwrap(
+    () => fetcher<PayBatchApiResponse>(`${BASE_PATH}/pay-batch`,
+      buildOptions({
+        apiBase: options.apiBase,
+        method: 'POST',
+        body: {
+          orderIds: [...orderIds],
+          method: 'CASH',
+          channel: options.channel,
+          ...(options.returnTarget ? { returnTarget: options.returnTarget } : {})
+        },
+        signal: options.signal
+      })),
+    'api.commerce.payOrderBatch'
+  )
+  return {
+    groupId: normalizeId(result.groupId, 'payment group id'),
+    outTradeNo: result.outTradeNo,
+    totalAmount: normalizeAmount(result.totalAmount) ?? '0',
+    orderIds: result.orderIds.map((id) => normalizeId(id, 'payment group order id')),
+    orders: result.orders.map(mapOrder),
+    payment: result.payment,
+    launchUrl: result.launchUrl ?? null
+  }
+}
+
+/** Actively queries the gateway for a combined payment group and refreshes all grouped orders. */
+export async function syncPaymentGroup(
+  groupId: string,
+  options: OrderRequestOptions = {}
+): Promise<PaymentGroupSyncResult> {
+  const fetcher = options.fetcher ?? getDefaultFetcher()
+  const result = await unwrap(
+    () => fetcher<PaymentGroupSyncApiResponse>(`${PAYMENT_GROUP_BASE_PATH}/${encodeURIComponent(groupId)}/sync`,
+      buildOptions({ apiBase: options.apiBase, method: 'POST', signal: options.signal })),
+    'api.commerce.syncPaymentGroup'
+  )
+  return {
+    groupId: normalizeId(result.groupId, 'payment group id'),
+    outTradeNo: result.outTradeNo,
+    status: result.status,
+    totalAmount: normalizeAmount(result.totalAmount) ?? '0',
+    paidAt: result.paidAt ?? null,
+    orderIds: result.orderIds.map((id) => normalizeId(id, 'payment group order id')),
+    orders: result.orders.map(mapOrder)
+  }
 }
 
 /**
