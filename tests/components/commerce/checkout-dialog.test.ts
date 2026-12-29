@@ -282,7 +282,7 @@ describe('CheckoutDialog', () => {
     expect(wrapper.get('[data-testid="checkout-payable"]').text()).toBe('¥30.00')
   })
 
-  it('lets the buyer pick an online channel and pay multiple seller orders together via pay-batch', async () => {
+  it('lets the buyer pick an online channel and pay multiple seller orders together via pay/batch', async () => {
     profileState.profile = ref({ balance: '0.00', points: 0 })
     orderApi.submitConfirmedCheckout.mockResolvedValue([order('9001'), order('9002')])
     const wrapper = await open({

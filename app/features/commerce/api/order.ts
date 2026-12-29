@@ -228,7 +228,7 @@ interface PaymentGroupSyncApiResponse {
   orders: OrderApiView[]
 }
 
-const PAYMENT_GROUP_BASE_PATH = '/api/v1/commerce/payment-groups'
+const PAYMENT_GROUP_BASE_PATH = '/api/v1/commerce/payments/groups'
 
 /** Initiates the selected payment method. The provider form must be submitted without changing signed fields. */
 export async function payOrder(
@@ -255,7 +255,7 @@ export async function payOrdersBatch(
 ): Promise<PayBatchResult> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const result = await unwrap(
-    () => fetcher<PayBatchApiResponse>(`${BASE_PATH}/pay-batch`,
+    () => fetcher<PayBatchApiResponse>(`${BASE_PATH}/pay/batch`,
       buildOptions({
         apiBase: options.apiBase,
         method: 'POST',

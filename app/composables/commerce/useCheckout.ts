@@ -384,7 +384,7 @@ export function useCheckout(options: UseCheckoutOptions = {}) {
    * 下单并按所选方式支付。
    *
    * 站内付款失败的订单留在订单中心。站内扣款完成后，单张在线支付订单直接调用单单支付，
-   * 多张在线现金订单通过 pay-batch 合并发起单次易支付跳转。
+   * 多张在线现金订单通过 pay/batch 合并发起单次易支付跳转。
    */
   async function submit(): Promise<void> {
     const method = payMethod.value
