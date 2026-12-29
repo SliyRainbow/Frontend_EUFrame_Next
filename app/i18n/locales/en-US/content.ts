@@ -779,7 +779,48 @@ export default {
         title: 'Episodes',
         seeAll: 'All',
         toGrid: 'Switch to grid view',
-        toList: 'Switch to list view'
+        toList: 'Switch to list view',
+        autoplayNext: 'Autoplay'
+      },
+      autoplay: {
+        countdownNotice: 'Playing next: “{title}” in {seconds}s',
+        playNow: 'Play now',
+        cancel: 'Cancel'
+      },
+      danmakuList: {
+        title: 'Danmaku list',
+        loading: 'Loading danmaku…',
+        empty: 'No danmaku in this episode yet',
+        loadFailed: 'Could not load danmaku list. Please try again.',
+        loadMoreFailed: 'Could not load more danmaku.',
+        loadMore: 'Load more',
+        timeColumn: 'Time',
+        contentColumn: 'Danmaku',
+        seekAria: 'Jump to {time}: {text}'
+      },
+      danmakuSettings: {
+        title: 'Danmaku settings',
+        reset: 'Reset',
+        shieldModes: 'Allowed modes',
+        keywordsLabel: 'Blocked keywords',
+        keywordsPlaceholder: 'Add keyword to block',
+        regexLabel: 'Blocked regex rules',
+        regexPlaceholder: 'Add regex pattern',
+        add: 'Add',
+        removeRule: 'Remove rule {rule}',
+        displayLabel: 'Display',
+        opacity: 'Opacity',
+        speed: 'Scroll duration',
+        fontSize: 'Font size',
+        displayArea: 'Display area',
+        errors: {
+          empty: 'Please enter a value.',
+          duplicate: 'This rule already exists.',
+          limit: 'Maximum number of rules reached.',
+          too_long: 'Regex pattern is too long (max 80 characters).',
+          unsafe: 'Regex pattern is too complex and could slow down playback.',
+          invalid: 'Invalid regular expression syntax.'
+        }
       },
       author: {
         followed: 'Following',

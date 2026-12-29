@@ -858,3 +858,123 @@ describe('comment deep links', () => {
     expect(wrapper.emitted('load-more')?.length).toBe(requestCount)
   })
 })
+
+describe('autoplay toggle, player ended/seek, and danmaku shield/display settings', () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+  })
+
+  it('persists the autoplay next toggle in VideoEpisodeList', async () => {
+    const wrapper = mount(VideoEpisodeList, { global, props: { episodes } })
+    const toggle = wrapper.get('[data-testid="video-episode-autoplay-toggle"]')
+    expect(toggle.attributes('aria-checked')).toBe('false')
+
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-checked')).toBe('true')
+    expect(wrapper.emitted('update:autoplay-next')).toEqual([[true]])
+    expect(window.localStorage.getItem('euframe_video_autoplay_next_v1')).toBe('true')
+
+    const remounted = mount(VideoEpisodeList, { global, props: { episodes } })
+    expect(remounted.get('[data-testid="video-episode-autoplay-toggle"]').attributes('aria-checked')).toBe('true')
+  })
+
+  it('emits ended on video:ended in normal mode and skips it in preview mode', async () => {
+    const normal = mount(VideoPlayerPanel, { global, props: { player } })
+    await flushPromises()
+    const normalArt = (globalThis as Record<string, unknown>).__lastMockArtplayer as { emit?: (event: string) => void }
+    normalArt.emit!('video:ended')
+    expect(normal.emitted('ended')).toHaveLength(1)
+
+    const preview = mount(VideoPlayerPanel, { global, props: { player, preview: true } })
+    await flushPromises()
+    const previewArt = (globalThis as Record<string, unknown>).__lastMockArtplayer as { emit?: (event: string) => void }
+    previewArt.emit!('video:ended')
+    expect(preview.emitted('ended')).toBeUndefined()
+  })
+
+  it('exposes seek(seconds) to jump playback position and emit time-change', async () => {
+    const wrapper = mount(VideoPlayerPanel, { global, props: { player } })
+    await flushPromises()
+    const art = (globalThis as Record<string, unknown>).__lastMockArtplayer as { currentTime?: number }
+    const exposed = wrapper.vm as unknown as { seek?: (seconds: number) => void }
+
+    exposed.seek!(42.7)
+    expect(art.currentTime).toBe(42.7)
+    expect(wrapper.emitted('time-change')).toContainEqual([42])
+  })
+
+  it('applies shield filters and display settings to historical and live danmaku and persists them', async () => {
+    const historical = [
+      { text: '正常弹幕', time: 5, color: '#FFFFFF', mode: 0 as const },
+      { text: '剧透预警', time: 10, color: '#FFFFFF', mode: 0 as const },
+      { text: '顶部弹幕', time: 15, color: '#FFFFFF', mode: 1 as const },
+      { text: '233333', time: 20, color: '#FFFFFF', mode: 0 as const }
+    ]
+    const wrapper = mount(VideoPlayerPanel, { global, props: { player, danmaku: historical } })
+    await flushPromises()
+
+    const plugin = (globalThis as Record<string, unknown>).__lastDanmukuPlugin as {
+      emit: ReturnType<typeof vi.fn>
+      load: ReturnType<typeof vi.fn>
+      config: ReturnType<typeof vi.fn>
+    }
+    const exposed = wrapper.vm as unknown as {
+      injectRemoteDanmaku: (payload: { text: string; color?: string; mode?: 0 | 1 | 2; time?: number }) => void
+    }
+
+    await wrapper.get('[data-testid="danmaku-settings-toggle"]').trigger('click')
+    expect(wrapper.find('[data-testid="danmaku-settings-panel"]').exists()).toBe(true)
+
+    // Disable top mode (mode 1)
+    await wrapper.get('[data-testid="danmaku-shield-mode-1"]').trigger('click')
+    await flushPromises()
+
+    // Add blocked keyword
+    await wrapper.get<HTMLInputElement>('[data-testid="danmaku-keyword-input"]').setValue('剧透')
+    await wrapper.get('[data-testid="danmaku-keyword-add"]').trigger('click')
+    await flushPromises()
+
+    // Reject unsafe ReDoS regex and invalid syntax with inline error
+    await wrapper.get<HTMLInputElement>('[data-testid="danmaku-regex-input"]').setValue('(a+)+')
+    await wrapper.get('[data-testid="danmaku-regex-add"]').trigger('click')
+    expect(wrapper.find('[data-testid="danmaku-regex-error"]').exists()).toBe(true)
+
+    await wrapper.get<HTMLInputElement>('[data-testid="danmaku-regex-input"]').setValue('^\\d{4,}$')
+    await wrapper.get('[data-testid="danmaku-regex-add"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="danmaku-regex-error"]').exists()).toBe(false)
+
+    // Tune display settings
+    await wrapper.get<HTMLInputElement>('[data-testid="danmaku-opacity-slider"]').setValue('0.7')
+    await wrapper.get('[data-testid="danmaku-area-50"]').trigger('click')
+    await flushPromises()
+
+    expect(plugin.config).toHaveBeenCalledWith(expect.objectContaining({
+      opacity: 0.7,
+      margin: [10, '50%'],
+      modes: [0, 2]
+    }))
+    // Historical reload only keeps the allowed item
+    expect(plugin.load).toHaveBeenLastCalledWith([
+      { text: '正常弹幕', time: 5, color: '#FFFFFF', mode: 0 }
+    ])
+
+    // Live WebSocket danmaku matching keyword, disabled mode, or regex are blocked before emit
+    exposed.injectRemoteDanmaku({ text: '前方剧透', mode: 0 })
+    exposed.injectRemoteDanmaku({ text: '顶部实时', mode: 1 })
+    exposed.injectRemoteDanmaku({ text: '666666', mode: 0 })
+    expect(plugin.emit).not.toHaveBeenCalled()
+
+    exposed.injectRemoteDanmaku({ text: '允许的实时弹幕', mode: 0 })
+    expect(plugin.emit).toHaveBeenCalledTimes(1)
+
+    // Preferences persisted in localStorage
+    const saved = JSON.parse(window.localStorage.getItem('euframe_danmaku_preferences_v1') || '{}')
+    expect(saved.shield?.allowTop).toBe(false)
+    expect(saved.shield?.keywords).toContain('剧透')
+    expect(saved.shield?.regexes).toContain('^\\d{4,}$')
+    expect(saved.display?.opacity).toBe(0.7)
+    expect(saved.display?.displayArea).toBe(50)
+  })
+})
+

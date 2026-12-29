@@ -795,7 +795,48 @@ export default {
         title: '视频选集',
         seeAll: '全部',
         toGrid: '切换到网格模式',
-        toList: '切换到列表模式'
+        toList: '切换到列表模式',
+        autoplayNext: '自动连播'
+      },
+      autoplay: {
+        countdownNotice: '{seconds} 秒后自动播放下一集「{title}」',
+        playNow: '立即播放',
+        cancel: '取消'
+      },
+      danmakuList: {
+        title: '弹幕列表',
+        loading: '正在加载弹幕…',
+        empty: '当前分集还没有弹幕',
+        loadFailed: '弹幕列表加载失败，请重试',
+        loadMoreFailed: '加载更多弹幕失败',
+        loadMore: '加载更多',
+        timeColumn: '时间',
+        contentColumn: '弹幕内容',
+        seekAria: '跳转到 {time}：{text}'
+      },
+      danmakuSettings: {
+        title: '弹幕设置',
+        reset: '恢复默认',
+        shieldModes: '显示模式',
+        keywordsLabel: '屏蔽关键词',
+        keywordsPlaceholder: '输入要屏蔽的关键词',
+        regexLabel: '正则屏蔽规则',
+        regexPlaceholder: '输入正则表达式',
+        add: '添加',
+        removeRule: '移除规则 {rule}',
+        displayLabel: '显示效果',
+        opacity: '不透明度',
+        speed: '滚动时长',
+        fontSize: '字体大小',
+        displayArea: '显示区域',
+        errors: {
+          empty: '请输入内容',
+          duplicate: '该规则已存在',
+          limit: '规则数量已达上限',
+          too_long: '正则表达式过长（最多 80 个字符）',
+          unsafe: '正则表达式过于复杂，可能导致画面卡顿',
+          invalid: '正则表达式语法无效'
+        }
       },
       // 作者卡片
       author: {

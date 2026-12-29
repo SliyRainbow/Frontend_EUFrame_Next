@@ -2,6 +2,7 @@ import { computed, onBeforeUnmount, onMounted, onServerPrefetch, ref, watch } fr
 import { createError, useAsyncData, useI18n, useRequestFetch, useRoute, useRuntimeConfig } from '#imports'
 import { useVideoDetail } from './useVideoDetail'
 import { useDanmakuWindow } from './useDanmakuWindow'
+import { useVideoAutoplayPreference } from './useVideoAutoplayPreference'
 import { useArticleActions } from './useArticleActions'
 import { useArticleComments } from './useArticleComments'
 import { useVideoSocket } from './useVideoSocket'
@@ -115,7 +116,82 @@ export function useVideoDetailPage() {
   const playerPanelRef = ref<{
     injectRemoteDanmaku?: (payload: { text: string; color?: string; mode?: 0 | 1 | 2; time?: number }) => void
     getCurrentTime?: () => number
+    seek?: (seconds: number) => void
+    requestAutoplayNext?: () => void
   } | null>(null)
+
+  const { autoplayNext, setAutoplayNext } = useVideoAutoplayPreference()
+  const AUTOPLAY_COUNTDOWN_SECONDS = 5
+  const autoplayCountdown = ref<{ episode: VideoEpisodeDTO; remainingSeconds: number } | null>(null)
+  let autoplayTimer: ReturnType<typeof setInterval> | null = null
+
+  function clearAutoplayTimer() {
+    if (autoplayTimer !== null) {
+      clearInterval(autoplayTimer)
+      autoplayTimer = null
+    }
+  }
+
+  function cancelAutoplayCountdown() {
+    clearAutoplayTimer()
+    autoplayCountdown.value = null
+  }
+
+  function findNextPlayableEpisode(): VideoEpisodeDTO | null {
+    const episodes = detail.value.episodes
+    if (episodes.length <= 1) return null
+    const activeIndex = episodes.findIndex(episode => episode.active)
+    const startIndex = activeIndex >= 0 ? activeIndex + 1 : 1
+    for (let i = startIndex; i < episodes.length; i++) {
+      const candidate = episodes[i]
+      if (candidate?.sourceUrl) return candidate
+    }
+    return null
+  }
+
+  function advanceToEpisode(episode: VideoEpisodeDTO) {
+    cancelAutoplayCountdown()
+    playerPanelRef.value?.requestAutoplayNext?.()
+    handleEpisodeSwitch(episode)
+  }
+
+  function handlePlayerEnded() {
+    if (!autoplayNext.value) return
+    const nextEpisode = findNextPlayableEpisode()
+    if (!nextEpisode) return
+    cancelAutoplayCountdown()
+    autoplayCountdown.value = {
+      episode: nextEpisode,
+      remainingSeconds: AUTOPLAY_COUNTDOWN_SECONDS
+    }
+    autoplayTimer = setInterval(() => {
+      const current = autoplayCountdown.value
+      if (!current) {
+        clearAutoplayTimer()
+        return
+      }
+      if (current.remainingSeconds <= 1) {
+        advanceToEpisode(current.episode)
+        return
+      }
+      autoplayCountdown.value = {
+        ...current,
+        remainingSeconds: current.remainingSeconds - 1
+      }
+    }, 1000)
+  }
+
+  function playNextNow() {
+    const queued = autoplayCountdown.value?.episode
+    if (!queued) return
+    advanceToEpisode(queued)
+  }
+
+  function handleDanmakuSeek(seconds: number) {
+    if (!Number.isFinite(seconds) || seconds < 0) return
+    playerPanelRef.value?.seek?.(seconds)
+    void danmakuWindow.seek(seconds)
+  }
 
   const socketRoomId = computed(() => {
     return detail.value.episodes.find(episode => episode.active)?.id ?? detail.value.episodes[0]?.id ?? ''
@@ -192,6 +268,7 @@ export function useVideoDetailPage() {
   }
 
   function handleEpisodeSwitch(episode: VideoEpisodeDTO) {
+    cancelAutoplayCountdown()
     if (!episode.sourceUrl || episode.active) return
     detail.value = {
       ...detail.value,
@@ -305,7 +382,18 @@ export function useVideoDetailPage() {
     if (pageMounted.value) void loadDeferred()
   })
 
-  onBeforeUnmount(() => { pageMounted.value = false })
+  watch(autoplayNext, (enabled) => {
+    if (!enabled) cancelAutoplayCountdown()
+  })
+
+  watch(articleId, () => {
+    cancelAutoplayCountdown()
+  })
+
+  onBeforeUnmount(() => {
+    pageMounted.value = false
+    cancelAutoplayCountdown()
+  })
   watch(session.sessionKey, async () => {
     if (!pageMounted.value) return
     const expected = session.sessionKey.value
@@ -326,6 +414,15 @@ export function useVideoDetailPage() {
     hasTitle,
     titleLikeCount,
     playerPanelRef,
+    activeEpisodeId: socketRoomId,
+    apiBase,
+    autoplayNext,
+    setAutoplayNext,
+    autoplayCountdown,
+    handlePlayerEnded,
+    cancelAutoplayCountdown,
+    playNextNow,
+    handleDanmakuSeek,
     windowDanmaku: danmakuWindow.items,
     handlePlaybackTime: danmakuWindow.seek,
     watching,
