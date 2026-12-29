@@ -8,11 +8,14 @@
  *
  * 作品、收藏、评论与关注数据均由正式 API 加载。
  */
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRoute, useRouter } from '#imports'
 import ProfileHero from '../../components/user/ProfileHero.vue'
 import LoadErrorState from '../../components/ui/LoadErrorState.vue'
+import ConfirmDialog from '../../components/ui/ConfirmDialog.vue'
 import ReportDialog from '../../components/moderation/ReportDialog.vue'
+import CollectionFolderBar from '../../components/user/CollectionFolderBar.vue'
+import CollectionFolderFormDialog from '../../components/user/CollectionFolderFormDialog.vue'
 import MixedContentCard from '../../components/content/cards/MixedContentCard.vue'
 import MasonryGrid from '../../components/content/common/MasonryGrid.vue'
 import ProductCard from '../../components/commerce/ProductCard.vue'
@@ -34,10 +37,12 @@ import { useFollow } from '../../composables/user/useFollow'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { useReportDialog } from '../../composables/moderation/useReportDialog'
 import { usePublicProfile } from '../../composables/user/usePublicProfile'
+import { useUserCollectionFolders } from '../../composables/user/useUserCollectionFolders'
 import { useUserContent, type FavoriteKind, type UserContentTabKey } from '../../composables/user/useUserContent'
 import { useSeo } from '../../composables/ui/useSeo'
 import { totalFavoriteCount } from '../../features/user/api/profile'
 import { CONTENT_CARD_COLUMNS, useContentCardGap } from '../../features/content/presentation/cardLayout'
+import type { CollectionFolder, CollectionVisibility } from '../../features/content/api/collectionFolders'
 import type { UserCommentVO, UserContentItem } from '../../features/content/api/userContent'
 import type { ForumTopicSummary } from '../../features/forum/api/forum'
 import type { StorefrontProduct } from '../../features/commerce/model/storefront'
@@ -125,10 +130,15 @@ function selectTab(key: UserContentTabKey) {
   // 默认 tab 不写进 URL，保持 /user/7 这样的干净地址
   if (key === 'works') delete query.tab
   else query.tab = key
+  if (key !== 'favorites') {
+    delete query.kind
+    delete query.folder
+  }
   void router.replace({ query })
 }
 
 const content = useUserContent()
+const userFolders = useUserCollectionFolders()
 
 /**
  * 收藏 tab 的分组。
@@ -156,8 +166,97 @@ function selectFavoriteKind(kind: FavoriteKind) {
   if (kind === favoriteKind.value) return
   const query = { ...route.query }
   if (kind === 'articles') delete query.kind
-  else query.kind = kind
+  else {
+    query.kind = kind
+    delete query.folder
+  }
   void router.replace({ query })
+}
+
+const selectedFolderId = computed<string | null>(() => {
+  if (activeTab.value !== 'favorites' || favoriteKind.value !== 'articles') return null
+  return queryValue(route.query.folder) ?? null
+})
+
+function selectFolder(folderId: string | null) {
+  if (folderId === selectedFolderId.value) return
+  const query = { ...route.query }
+  if (!folderId) delete query.folder
+  else query.folder = folderId
+  void router.replace({ query })
+}
+
+const folderFormOpen = ref(false)
+const folderFormMode = ref<'create' | 'edit'>('create')
+const editingFolder = ref<CollectionFolder | null>(null)
+const folderFormError = ref<string | null>(null)
+const deletingFolder = ref<CollectionFolder | null>(null)
+
+function openCreateFolder() {
+  folderFormMode.value = 'create'
+  editingFolder.value = null
+  folderFormError.value = null
+  folderFormOpen.value = true
+}
+
+function openEditFolder(folder: CollectionFolder) {
+  folderFormMode.value = 'edit'
+  editingFolder.value = folder
+  folderFormError.value = null
+  folderFormOpen.value = true
+}
+
+function closeFolderForm() {
+  folderFormOpen.value = false
+  folderFormError.value = null
+}
+
+async function handleFolderFormSubmit(payload: { name: string; description: string; visibility: CollectionVisibility }) {
+  folderFormError.value = null
+  try {
+    if (folderFormMode.value === 'create') {
+      await userFolders.create({
+        name: payload.name,
+        description: payload.description || undefined,
+        visibility: payload.visibility
+      })
+    } else if (editingFolder.value) {
+      await userFolders.update(editingFolder.value.id, {
+        name: payload.name,
+        description: payload.description,
+        visibility: payload.visibility
+      })
+      feedback.success(t('collections.manage.updatedFeedback'))
+    }
+    closeFolderForm()
+  } catch (err) {
+    folderFormError.value = err instanceof Error && err.message
+      ? err.message
+      : t(folderFormMode.value === 'create' ? 'api.content.createCollectionFolder' : 'api.content.updateCollectionFolder')
+  }
+}
+
+async function handleToggleFolderVisibility(folder: CollectionFolder) {
+  await userFolders.toggleVisibility(folder)
+}
+
+function requestDeleteFolder(folder: CollectionFolder) {
+  if (folder.isDefault) return
+  deletingFolder.value = folder
+}
+
+async function confirmDeleteFolder() {
+  const target = deletingFolder.value
+  if (!target) return
+  const ok = await userFolders.remove(target)
+  if (!ok) return
+  deletingFolder.value = null
+  if (selectedFolderId.value === target.id) {
+    const query = { ...route.query }
+    delete query.folder
+    void router.replace({ query })
+    if (userId.value) void content.reloadFavorites(userId.value, null)
+  }
 }
 
 /**
@@ -188,6 +287,7 @@ const socialListPrivate = computed(() => !isSelf.value && (
 /** 切换 user/[id] 路径时清掉所有 tab 缓存，避免上一个用户的数据串到下一个 */
 watch([userId, () => sessionKey.value], ([id]) => {
   content.reset()
+  userFolders.reset()
   if (id) void loadTab(activeTab.value, id)
 }, { immediate: true, flush: 'sync' })
 
@@ -199,7 +299,7 @@ const profileResolved = computed(() => Boolean(profile.value))
  * 也监听 profileResolved：profile 是异步到的，它落地的那一刻 isSelf 才算数，
  * 收藏分组要到那时才能确定该取哪一份。
  */
-watch([activeTab, favoriteKind, profileResolved, socialListPrivate], () => {
+watch([activeTab, favoriteKind, selectedFolderId, profileResolved, socialListPrivate], () => {
   const id = userId.value
   if (id) void loadTab(activeTab.value, id)
 })
@@ -226,7 +326,9 @@ async function loadFavoriteKind(id: number | string) {
   switch (favoriteKind.value) {
     case 'topics':   return content.loadFavoriteTopics()
     case 'products': return content.loadFavoriteProducts()
-    default:         return content.loadFavorites(id)
+    default:
+      void userFolders.load(id)
+      return content.loadFavorites(id, selectedFolderId.value)
   }
 }
 
@@ -491,8 +593,22 @@ function onMessage() {
           </button>
         </div>
 
+        <CollectionFolderBar
+          v-if="activeTab === 'favorites' && favoriteKind === 'articles'"
+          :folders="userFolders.folders.value"
+          :selected-folder-id="selectedFolderId"
+          :is-self="isSelf"
+          :pending="userFolders.pending.value"
+          :busy-folder-id="userFolders.busyFolderId.value"
+          @select="selectFolder"
+          @create="openCreateFolder"
+          @edit="openEditFolder"
+          @toggle-visibility="handleToggleFolderVisibility"
+          @delete="requestDeleteFolder"
+        />
+
         <!-- @container：作品/收藏的骨架按面板宽度分列，与 MasonryGrid 的分档同一把尺子 -->
-        <div :key="`${activeTab}:${favoriteKind}`" class="user-tab-panel @container p-4 sm:px-6 sm:pb-6 sm:pt-4">
+        <div :key="`${activeTab}:${favoriteKind}:${selectedFolderId ?? 'all'}`" class="user-tab-panel @container p-4 sm:px-6 sm:pb-6 sm:pt-4">
           <EmptyState v-if="socialListPrivate" plain :message="t(`userHome.privateList.${activeTab}`)" />
           <template v-else-if="showTabSkeleton">
             <div v-if="panelKind === 'comments'" class="grid gap-3.5 lg:grid-cols-2">
@@ -513,7 +629,13 @@ function onMessage() {
             </div>
           </template>
 
-          <EmptyState v-else-if="showTabEmpty" plain :message="t(activeTab === 'favorites' && !isSelf ? 'userHome.empty.publicFavorites' : `userHome.empty.${activeTab}`)" />
+          <EmptyState
+            v-else-if="showTabEmpty"
+            plain
+            :message="activeTab === 'favorites' && favoriteKind === 'articles' && selectedFolderId
+              ? t('collections.manage.emptyFolder')
+              : t(activeTab === 'favorites' && !isSelf ? 'userHome.empty.publicFavorites' : `userHome.empty.${activeTab}`)"
+          />
 
           <template v-else>
             <!--
@@ -581,6 +703,28 @@ function onMessage() {
         </div>
       </section>
     </template>
+
+    <CollectionFolderFormDialog
+      :open="folderFormOpen"
+      :mode="folderFormMode"
+      :folder="editingFolder"
+      :submitting="userFolders.submitting.value"
+      :error-message="folderFormError"
+      @submit="handleFolderFormSubmit"
+      @close="closeFolderForm"
+    />
+
+    <ConfirmDialog
+      :open="Boolean(deletingFolder)"
+      :title="t('collections.manage.deleteConfirmTitle')"
+      :message="deletingFolder ? t('collections.manage.deleteConfirmMessage', { name: deletingFolder.name }) : ''"
+      :confirm-label="t('collections.manage.deleteConfirmAction')"
+      :submitting="userFolders.submitting.value"
+      test-id="collection-folder-delete-confirm"
+      confirm-test-id="collection-folder-delete-confirm-submit"
+      @confirm="confirmDeleteFolder"
+      @close="deletingFolder = null"
+    />
 
     <ReportDialog
       :open="report.isOpen.value"

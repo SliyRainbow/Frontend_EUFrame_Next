@@ -1061,5 +1061,65 @@ export default {
       }
     },
     validation: { formInvalid: 'Check required fields, media files, and ordering numbers, then try again.', required: 'Complete the required field.', invalid: 'The input format is invalid.', too_long: 'The content exceeds the allowed length.', too_many: 'There are too many items.', too_many_videos: 'There are too many videos.', duplicate: 'A duplicate item exists.', image_not_allowed: 'The description cannot contain images. Put images in the gallery instead.', host_not_allowed: 'Links to this site are not supported yet.' }
+  },
+  collections: {
+    allFavorites: 'All Favorites',
+    defaultBadge: 'Default',
+    itemCount: '{count} works',
+    visibility: {
+      PUBLIC: 'Public',
+      PRIVATE: 'Private'
+    },
+    picker: {
+      title: 'Save to collection',
+      subtitle: 'Choose one or more folders for “{title}”',
+      subtitleFallback: 'Choose one or more folders for this work',
+      loadFailed: 'Could not load your folders. Please retry.',
+      empty: 'No folders yet. Create one to start organizing.',
+      done: 'Done',
+      createToggle: 'New folder',
+      createCancel: 'Cancel',
+      createSubmit: 'Create & save',
+      creating: 'Creating…',
+      addedFeedback: 'Added to “{name}”',
+      removedFeedback: 'Removed from “{name}”',
+      createdAndAddedFeedback: 'Created “{name}” and saved this work'
+    },
+    form: {
+      createTitle: 'New collection folder',
+      editTitle: 'Edit collection folder',
+      nameLabel: 'Folder name',
+      namePlaceholder: 'e.g. Fan Music Picks, Reference Art…',
+      descriptionLabel: 'Description (optional)',
+      descriptionPlaceholder: 'Briefly describe what you save in this folder',
+      visibilityLabel: 'Visibility',
+      visibilityPublicHint: 'Visitors can view this folder and its works on your profile',
+      visibilityPrivateHint: 'Visible only to you and hidden from public profile views',
+      nameRequired: 'Please enter a folder name',
+      nameTooLong: 'Folder name cannot exceed 100 characters',
+      descriptionTooLong: 'Description cannot exceed 500 characters',
+      submitCreate: 'Create',
+      submitSave: 'Save',
+      saving: 'Saving…'
+    },
+    manage: {
+      newFolder: 'New folder',
+      editFolder: 'Edit',
+      deleteFolder: 'Delete',
+      makePublic: 'Make public',
+      makePrivate: 'Make private',
+      deleteConfirmTitle: 'Delete folder',
+      deleteConfirmMessage: 'Delete folder “{name}”? This removes the folder and its saved links and cannot be undone.',
+      deleteConfirmAction: 'Delete',
+      defaultDeleteDisabled: 'The default folder cannot be deleted',
+      createdFeedback: 'Created folder “{name}”',
+      updatedFeedback: 'Saved folder changes',
+      deletedFeedback: 'Deleted folder “{name}”',
+      visibilityUpdatedPublic: 'Set “{name}” to Public',
+      visibilityUpdatedPrivate: 'Set “{name}” to Private',
+      emptyFolder: 'No works in this folder yet',
+      noDescription: 'No description',
+      loadFailed: 'Could not load collection folders'
+    }
   }
 }

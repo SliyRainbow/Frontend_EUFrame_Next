@@ -99,4 +99,38 @@ describe('useArticleActions', () => {
     expect(custom).toHaveBeenCalled()
     query.mockRestore()
   })
+
+  it('opens the collection picker on favorite and syncs deduplicated favorite count', async () => {
+    const actions = ref<ArticleActionView[]>([{ key: 'favorite', label: '收藏', icon: 'bookmark', count: '4', toggle: true }])
+    const { useCollectionPicker } = await import('../../app/composables/content/useCollectionPicker')
+    const picker = useCollectionPicker()
+    picker.closeCollectionPicker()
+
+    const state = useArticleActions({
+      articleId: '77',
+      actions,
+      isAuthenticated: true,
+      title: 'Starlight Song',
+      initialStatus: { liked: false, collected: false }
+    })
+
+    await state.handleAction({ key: 'favorite' })
+    expect(picker.pickerState.value).toMatchObject({ open: true, articleId: '77', title: 'Starlight Song' })
+
+    // Adding to first folder transitions false -> true and increments count by 1
+    picker.notifyMembershipChange({ collected: true, collectionIds: ['10'] })
+    expect(state.activeKeys.value).toContain('favorite')
+    expect(actions.value[0]?.count).toBe('5')
+
+    // Adding to a second folder keeps collected = true and does NOT double-increment count
+    picker.notifyMembershipChange({ collected: true, collectionIds: ['10', '20'] })
+    expect(actions.value[0]?.count).toBe('5')
+
+    // Removing from all folders transitions true -> false and decrements count by 1
+    picker.notifyMembershipChange({ collected: false, collectionIds: [] })
+    expect(state.activeKeys.value).not.toContain('favorite')
+    expect(actions.value[0]?.count).toBe('4')
+
+    picker.closeCollectionPicker()
+  })
 })

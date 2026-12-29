@@ -50,6 +50,8 @@ export interface UserContentRequest {
   size?: number
   /** 作品类型；省略时查询全部五类作品。 */
   type?: ContentSummary['type']
+  /** 可选收藏夹 ID；仅用于 fetchUserFavorites，省略时返回去重后的全部收藏。 */
+  collectionId?: ApiId | null
 }
 
 export interface UserContentServiceOptions {
@@ -83,19 +85,26 @@ export async function fetchUserArticles(
   return mapPage(result)
 }
 
-/** 用户收藏的文章列表 */
+/** 用户收藏的文章列表（可选按收藏夹 ID 筛选） */
 export async function fetchUserFavorites(
   userId: ApiId,
   request: UserContentRequest = {},
   options: UserContentServiceOptions = {}
 ): Promise<SpringPage<UserContentItem>> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
+  const collectionId = request.collectionId != null && String(request.collectionId).trim()
+    ? normalizeId(request.collectionId, 'collection id')
+    : undefined
   const result = await unwrap(
     () => fetcher<SpringPage<ContentSummary>>(
       `/api/v1/collections/users/${encodeURIComponent(normalizeId(userId, 'user id'))}/articles`,
       buildOptions({
         apiBase: options.apiBase,
-        query: { page: request.page, size: request.size }
+        query: {
+          page: request.page,
+          size: request.size,
+          ...(collectionId ? { collectionId } : {})
+        }
       })
     ),
     'api.content.fetchUserFavorites'

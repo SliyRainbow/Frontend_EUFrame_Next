@@ -1082,5 +1082,65 @@ export default {
       }
     },
     validation: { formInvalid: '请检查必填项、媒体文件和排序编号后重试。', required: '请填写必填项。', invalid: '输入格式不正确。', too_long: '内容超过允许长度。', too_many: '条目数量超过上限。', too_many_videos: '视频数量超过上限。', duplicate: '存在重复条目。', image_not_allowed: '作品说明里不能插入图片，请把图片放到图集区。', host_not_allowed: '暂不支持这个网站的链接。' }
+  },
+  collections: {
+    allFavorites: '全部收藏',
+    defaultBadge: '默认',
+    itemCount: '{count} 个作品',
+    visibility: {
+      PUBLIC: '公开',
+      PRIVATE: '私密'
+    },
+    picker: {
+      title: '收藏到收藏夹',
+      subtitle: '选择一个或多个收藏夹保存「{title}」',
+      subtitleFallback: '选择一个或多个收藏夹保存此作品',
+      loadFailed: '收藏夹加载失败，请重试',
+      empty: '暂无可用收藏夹，创建一个开始整理吧',
+      done: '完成',
+      createToggle: '新建收藏夹',
+      createCancel: '取消新建',
+      createSubmit: '创建并收藏',
+      creating: '创建中…',
+      addedFeedback: '已加入「{name}」',
+      removedFeedback: '已移出「{name}」',
+      createdAndAddedFeedback: '已创建「{name}」并收藏此作品'
+    },
+    form: {
+      createTitle: '新建收藏夹',
+      editTitle: '编辑收藏夹',
+      nameLabel: '收藏夹名称',
+      namePlaceholder: '如：同人音乐精选、设定参考…',
+      descriptionLabel: '简介（可选）',
+      descriptionPlaceholder: '简要说明这个收藏夹收录的内容',
+      visibilityLabel: '可见范围',
+      visibilityPublicHint: '访客可在你的个人主页看到此收藏夹与其中的作品',
+      visibilityPrivateHint: '仅自己可见，不会出现在公开主页',
+      nameRequired: '请输入收藏夹名称',
+      nameTooLong: '收藏夹名称不能超过 100 个字符',
+      descriptionTooLong: '简介不能超过 500 个字符',
+      submitCreate: '创建',
+      submitSave: '保存',
+      saving: '保存中…'
+    },
+    manage: {
+      newFolder: '新建收藏夹',
+      editFolder: '编辑',
+      deleteFolder: '删除',
+      makePublic: '设为公开',
+      makePrivate: '设为私密',
+      deleteConfirmTitle: '删除收藏夹',
+      deleteConfirmMessage: '确定删除收藏夹「{name}」？此操作会移除该收藏夹及其收录关系，且无法恢复。',
+      deleteConfirmAction: '删除',
+      defaultDeleteDisabled: '默认收藏夹不可删除',
+      createdFeedback: '已创建收藏夹「{name}」',
+      updatedFeedback: '已保存收藏夹设置',
+      deletedFeedback: '已删除收藏夹「{name}」',
+      visibilityUpdatedPublic: '已将「{name}」设为公开',
+      visibilityUpdatedPrivate: '已将「{name}」设为私密',
+      emptyFolder: '这个收藏夹里还没有作品',
+      noDescription: '暂无简介',
+      loadFailed: '收藏夹加载失败'
+    }
   }
 }

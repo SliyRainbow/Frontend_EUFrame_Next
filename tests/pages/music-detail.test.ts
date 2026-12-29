@@ -256,21 +256,32 @@ describe('MusicDetailPage', () => {
     expect(wrapper.get('[data-testid="comment-panel"]').attributes('data-allow-creation')).toBe('false')
   })
 
-  it('rolls back a failed favorite update', async () => {
+  it('opens the collection folder picker on favorite and syncs active state and deduplicated count', async () => {
     const value = detail()
     value.actions = [{ key: 'favorite', label: '收藏', icon: 'star', count: '2', countable: true }]
     state.detail.value = value
     auth.isAuthenticated.value = true
     auth.authToken.value = 'jwt'
-    interactions.toggleCollect.mockRejectedValueOnce(new Error('收藏失败'))
+    const { useCollectionPicker } = await import('../../app/composables/content/useCollectionPicker')
+    const picker = useCollectionPicker()
+    picker.closeCollectionPicker()
+
     const { default: MusicDetailPage } = await import('../../app/pages/music/[id].vue')
     const wrapper = mount(MusicDetailPage, { global }); await flushPromises()
     await wrapper.get('[data-testid="favorite-action"]').trigger('click')
     await flushPromises()
-    expect(interactions.toggleCollect).toHaveBeenCalledWith('1', expect.any(Object), true)
+    expect(picker.pickerState.value).toMatchObject({ open: true, articleId: '1' })
+
+    picker.notifyMembershipChange({ collected: true, collectionIds: ['10'] })
+    await flushPromises()
+    expect(wrapper.get('[data-testid="article-action-rail"]').attributes('data-active-keys') ?? '').toContain('favorite')
+    expect(state.detail.value?.actions[0]?.count).toBe('3')
+
+    picker.notifyMembershipChange({ collected: false, collectionIds: [] })
+    await flushPromises()
     expect(wrapper.get('[data-testid="article-action-rail"]').attributes('data-active-keys') ?? '').not.toContain('favorite')
     expect(state.detail.value?.actions[0]?.count).toBe('2')
-    expect(feedback.error).toHaveBeenCalledWith(expect.any(Error))
+    picker.closeCollectionPicker()
   })
   it('shows no lyrics for a track that has none instead of the first track lyrics', async () => {
     const lyrics = { format: 'plain' as const, content: '第一首的歌词' }

@@ -2,6 +2,7 @@
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, onServerPrefetch, provide, ref, watch } from 'vue'
 import { navigateTo, useHead, useNuxtApp, useRoute, useRouter } from '#imports'
 import ImageLightboxHost from './components/content/common/ImageLightboxHost.vue'
+import CollectionPickerHost from './components/content/common/CollectionPickerHost.vue'
 import SharePosterHost from './components/shared/SharePosterHost.vue'
 import { onSiteSettingsChanged, useSiteSettings } from './composables/system/useSiteSettings'
 import { evaluateRoutePolicy } from './features/system/model/sitePolicy'
@@ -226,6 +227,7 @@ const pageTransition = computed(() => crossingLayout.value ? false : sameLayoutP
   <ClientOnly>
     <AuthDialog v-if="authDialogMounted" />
     <SharePosterHost />
+    <CollectionPickerHost />
   </ClientOnly>
   <!-- 全屏沉浸播放层：同样挂 app 根——音频状态在 runtime 单例，
        不受 NuxtLayout 的 out-in 过渡（会整体卸载重建 AppShell）影响。 -->
