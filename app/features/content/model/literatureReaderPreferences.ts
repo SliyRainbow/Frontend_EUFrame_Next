@@ -25,7 +25,19 @@ export interface LiteratureReaderPreferences {
 
 export interface LiteratureReadingProgressEntry {
   chapterId: string
+  scrollRatio: number
   updatedAt: number
+}
+
+export interface LiteratureReadingProgressMergeResult {
+  entry: LiteratureReadingProgressEntry | null
+  shouldPushLocal: boolean
+}
+
+export interface ResolvedResumedChapter {
+  chapterId: string
+  index: number
+  scrollRatio: number
 }
 
 export type LiteratureReadingProgressMap = Record<string, LiteratureReadingProgressEntry>
@@ -39,6 +51,36 @@ export const DEFAULT_READER_PREFERENCES: Readonly<LiteratureReaderPreferences> =
 
 const MAX_PROGRESS_WORKS = 80
 const ID_PATTERN = /^[1-9]\d*$/
+
+export function clampScrollRatio(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 0
+  if (value <= 0) return 0
+  if (value >= 1) return 1
+  return value
+}
+
+export function parseProgressTimestamp(value: unknown): number {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return value > 0 ? value : 0
+  }
+  if (typeof value === 'string' && value.trim()) {
+    const parsed = Date.parse(value)
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0
+  }
+  return 0
+}
+
+export function normalizeReadingProgressEntry(raw: unknown): LiteratureReadingProgressEntry | null {
+  if (!raw || typeof raw !== 'object') return null
+  const item = raw as Record<string, unknown>
+  const chapterId = typeof item.chapterId === 'string' ? item.chapterId.trim() : ''
+  if (!ID_PATTERN.test(chapterId)) return null
+  return {
+    chapterId,
+    scrollRatio: clampScrollRatio(item.scrollRatio),
+    updatedAt: parseProgressTimestamp(item.updatedAt)
+  }
+}
 
 function pickAllowed<const T extends readonly string[]>(value: unknown, allowed: T, fallback: T[number]): T[number] {
   return typeof value === 'string' && (allowed as readonly string[]).includes(value)
@@ -98,12 +140,10 @@ export function normalizeReadingProgressMap(raw: unknown): LiteratureReadingProg
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {}
   const entries: Array<[string, LiteratureReadingProgressEntry]> = []
   for (const [articleId, value] of Object.entries(raw as Record<string, unknown>)) {
-    if (!ID_PATTERN.test(articleId) || !value || typeof value !== 'object') continue
-    const item = value as Record<string, unknown>
-    const chapterId = typeof item.chapterId === 'string' ? item.chapterId.trim() : ''
-    const updatedAt = typeof item.updatedAt === 'number' && Number.isFinite(item.updatedAt) ? item.updatedAt : 0
-    if (!ID_PATTERN.test(chapterId)) continue
-    entries.push([articleId, { chapterId, updatedAt }])
+    if (!ID_PATTERN.test(articleId)) continue
+    const entry = normalizeReadingProgressEntry(value)
+    if (!entry) continue
+    entries.push([articleId, entry])
   }
   entries.sort((a, b) => b[1].updatedAt - a[1].updatedAt)
   return Object.fromEntries(entries.slice(0, MAX_PROGRESS_WORKS))
@@ -113,11 +153,67 @@ export function recordWorkChapterProgress(
   current: LiteratureReadingProgressMap,
   articleId: string,
   chapterId: string,
-  now = Date.now()
+  now = Date.now(),
+  scrollRatio = 0
 ): LiteratureReadingProgressMap {
   if (!ID_PATTERN.test(articleId) || !ID_PATTERN.test(chapterId)) return current
   return normalizeReadingProgressMap({
     ...current,
-    [articleId]: { chapterId, updatedAt: now }
+    [articleId]: {
+      chapterId,
+      scrollRatio: clampScrollRatio(scrollRatio),
+      updatedAt: parseProgressTimestamp(now)
+    }
   })
+}
+
+export function mergeReadingProgress(
+  local: LiteratureReadingProgressEntry | null,
+  remote: LiteratureReadingProgressEntry | null
+): LiteratureReadingProgressMergeResult {
+  if (!local && !remote) return { entry: null, shouldPushLocal: false }
+  if (local && !remote) return { entry: local, shouldPushLocal: true }
+  if (!local && remote) return { entry: remote, shouldPushLocal: false }
+  const localEntry = local!
+  const remoteEntry = remote!
+  if (localEntry.updatedAt > remoteEntry.updatedAt) {
+    const identical = localEntry.chapterId === remoteEntry.chapterId
+      && localEntry.scrollRatio === remoteEntry.scrollRatio
+    return { entry: localEntry, shouldPushLocal: !identical }
+  }
+  return { entry: remoteEntry, shouldPushLocal: false }
+}
+
+/**
+ * 解析作品导读页的「继续阅读」落点：
+ * - 若已保存的章节已被删除（不在已发布章节列表中），忽略过期章节并返回 null（回退至第一章）；
+ * - 第 1 章仅在存在正文滚动进度（scrollRatio > 0）时切换为「继续阅读」；
+ * - 第 2 章及之后一律展示「继续阅读」。
+ */
+export function resolveResumedChapter(
+  chapters: ReadonlyArray<{ id: string }>,
+  progress: LiteratureReadingProgressEntry | null
+): ResolvedResumedChapter | null {
+  if (!progress) return null
+  const index = chapters.findIndex(item => item.id === progress.chapterId)
+  if (index < 0) return null
+  const scrollRatio = clampScrollRatio(progress.scrollRatio)
+  if (index === 0 && scrollRatio <= 0) return null
+  return {
+    chapterId: progress.chapterId,
+    index,
+    scrollRatio
+  }
+}
+
+export function computeScrollRatio(scrollTop: number, scrollHeight: number, clientHeight: number): number {
+  const maxScroll = Math.max(0, scrollHeight - clientHeight)
+  if (maxScroll <= 0 || !Number.isFinite(scrollTop)) return 0
+  return clampScrollRatio(scrollTop / maxScroll)
+}
+
+export function computeScrollTopFromRatio(ratio: number, scrollHeight: number, clientHeight: number): number {
+  const maxScroll = Math.max(0, scrollHeight - clientHeight)
+  if (maxScroll <= 0) return 0
+  return Math.round(clampScrollRatio(ratio) * maxScroll)
 }

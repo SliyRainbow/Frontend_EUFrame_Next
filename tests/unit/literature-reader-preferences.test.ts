@@ -1,10 +1,15 @@
 import {
+  clampScrollRatio,
+  computeScrollRatio,
+  computeScrollTopFromRatio,
   DEFAULT_READER_PREFERENCES,
   isDefaultReaderPreferences,
+  mergeReadingProgress,
   normalizeReaderPreferences,
   normalizeReadingProgressMap,
   recordWorkChapterProgress,
-  resolveReaderTypographyVars
+  resolveReaderTypographyVars,
+  resolveResumedChapter
 } from '../../app/features/content/model/literatureReaderPreferences'
 
 describe('literature reader preferences model', () => {
@@ -51,6 +56,73 @@ describe('literature reader preferences model', () => {
     }
     expect(Object.keys(map)).toHaveLength(80)
     expect(map['85']?.chapterId).toBe('850')
+    expect(map['85']?.scrollRatio).toBe(0)
     expect(map['1']).toBeUndefined()
+  })
+
+  it('clamps scrollRatio to [0, 1] and defaults legacy or invalid values to 0', () => {
+    expect(clampScrollRatio(-0.5)).toBe(0)
+    expect(clampScrollRatio(-0)).toBe(0)
+    expect(Object.is(clampScrollRatio(-0), 0)).toBe(true)
+    expect(clampScrollRatio(0.42)).toBe(0.42)
+    expect(clampScrollRatio(1.8)).toBe(1)
+    expect(clampScrollRatio(Number.NaN)).toBe(0)
+    expect(clampScrollRatio(Number.POSITIVE_INFINITY)).toBe(0)
+    expect(clampScrollRatio('0.5')).toBe(0)
+
+    const map = normalizeReadingProgressMap({
+      9: { chapterId: '11', scrollRatio: 1.5, updatedAt: 500 },
+      10: { chapterId: '22', updatedAt: 400 }
+    })
+    expect(map['9']).toEqual({ chapterId: '11', scrollRatio: 1, updatedAt: 500 })
+    expect(map['10']).toEqual({ chapterId: '22', scrollRatio: 0, updatedAt: 400 })
+  })
+
+  it('merges local and remote progress using updatedAt last-write-wins', () => {
+    expect(mergeReadingProgress(null, null)).toEqual({ entry: null, shouldPushLocal: false })
+
+    const local = { chapterId: '12', scrollRatio: 0.4, updatedAt: 2000 }
+    const remote = { chapterId: '11', scrollRatio: 0.9, updatedAt: 1000 }
+    expect(mergeReadingProgress(local, null)).toEqual({ entry: local, shouldPushLocal: true })
+    expect(mergeReadingProgress(null, remote)).toEqual({ entry: remote, shouldPushLocal: false })
+    expect(mergeReadingProgress(local, remote)).toEqual({ entry: local, shouldPushLocal: true })
+
+    // Remote wins when newer or tied
+    const newerRemote = { chapterId: '13', scrollRatio: 0.25, updatedAt: 3000 }
+    expect(mergeReadingProgress(local, newerRemote)).toEqual({ entry: newerRemote, shouldPushLocal: false })
+    const tiedRemote = { chapterId: '13', scrollRatio: 0.25, updatedAt: 2000 }
+    expect(mergeReadingProgress(local, tiedRemote)).toEqual({ entry: tiedRemote, shouldPushLocal: false })
+
+    // Identical chapterId & scrollRatio skips redundant push even if local timestamp is slightly newer
+    const sameRemote = { chapterId: '12', scrollRatio: 0.4, updatedAt: 1500 }
+    expect(mergeReadingProgress(local, sameRemote)).toEqual({ entry: local, shouldPushLocal: false })
+  })
+
+  it('resolves resume target including chapter 1 mid-chapter progress and falls back on deleted chapters', () => {
+    const chapters = [{ id: '11' }, { id: '12' }, { id: '13' }]
+    expect(resolveResumedChapter(chapters, null)).toBeNull()
+    expect(resolveResumedChapter(chapters, { chapterId: '11', scrollRatio: 0, updatedAt: 100 })).toBeNull()
+    expect(resolveResumedChapter(chapters, { chapterId: '11', scrollRatio: 0.35, updatedAt: 100 })).toEqual({
+      chapterId: '11',
+      index: 0,
+      scrollRatio: 0.35
+    })
+    expect(resolveResumedChapter(chapters, { chapterId: '12', scrollRatio: 0, updatedAt: 100 })).toEqual({
+      chapterId: '12',
+      index: 1,
+      scrollRatio: 0
+    })
+    expect(resolveResumedChapter(chapters, { chapterId: '999', scrollRatio: 0.7, updatedAt: 100 })).toBeNull()
+  })
+
+  it('converts between vertical scrollTop and normalized scrollRatio safely', () => {
+    expect(computeScrollRatio(500, 1800, 800)).toBe(0.5)
+    expect(computeScrollRatio(-20, 1800, 800)).toBe(0)
+    expect(computeScrollRatio(2000, 1800, 800)).toBe(1)
+    expect(computeScrollRatio(100, 600, 800)).toBe(0)
+
+    expect(computeScrollTopFromRatio(0.5, 1800, 800)).toBe(500)
+    expect(computeScrollTopFromRatio(1.5, 1800, 800)).toBe(1000)
+    expect(computeScrollTopFromRatio(0.5, 600, 800)).toBe(0)
   })
 })

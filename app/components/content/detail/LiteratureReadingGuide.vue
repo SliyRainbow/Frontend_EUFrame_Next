@@ -2,6 +2,8 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n, useRoute } from '#imports'
 import type { LiteratureDetailDTO } from '../../../features/content/model/literatureDetail'
+import { resolveResumedChapter } from '../../../features/content/model/literatureReaderPreferences'
+import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useLiteratureReadingProgress } from '../../../composables/content/useLiteratureReaderPreferences'
 import ContentCoverBanner from './ContentCoverBanner.vue'
 import ContentMetricGrid from '../common/ContentMetricGrid.vue'
@@ -13,7 +15,8 @@ const props = withDefaults(defineProps<{ work: ReadingWork; showCover?: boolean;
 const emit = defineEmits<{ 'cover-error': [] }>()
 const { t, locale } = useI18n()
 const route = useRoute()
-const { savedChapterId } = useLiteratureReadingProgress()
+const { currentUser } = useAuthSession()
+const { savedProgress, loadProgress } = useLiteratureReadingProgress()
 const contentsOpen = ref(false)
 const tocReversed = ref(false)
 const contentsToggle = ref<HTMLButtonElement | null>(null)
@@ -27,12 +30,23 @@ function closeContents() {
 function openContentsFromHash() {
   if (route.hash === '#literature-toc') contentsOpen.value = true
 }
-onMounted(openContentsFromHash)
+function syncWorkProgress() {
+  if (typeof window === 'undefined' || props.loading || !props.work.id) return
+  void loadProgress(props.work.id)
+}
+onMounted(() => {
+  openContentsFromHash()
+  syncWorkProgress()
+})
 watch(() => route.hash, openContentsFromHash)
 watch(() => props.work.id, () => {
   contentsOpen.value = false
   openContentsFromHash()
 })
+watch(
+  [() => props.work.id, () => props.loading, () => currentUser.value?.id ?? null],
+  syncWorkProgress
+)
 
 const firstChapterPath = computed(() => {
   const first = props.work.chapters[0]
@@ -40,15 +54,12 @@ const firstChapterPath = computed(() => {
 })
 
 const resumedChapter = computed(() => {
-  const targetId = savedChapterId(props.work.id)
-  if (!targetId) return null
-  const index = props.work.chapters.findIndex(item => item.id === targetId)
-  // 第 1 章本身就是「开始阅读」的默认落点，仅在读到后续章节时切换为「继续阅读」
-  if (index <= 0) return null
+  const resolved = resolveResumedChapter(props.work.chapters, savedProgress(props.work.id))
+  if (!resolved) return null
   return {
-    chapter: props.work.chapters[index]!,
-    number: index + 1,
-    path: `/literature/${props.work.id}/chapters/${targetId}`
+    chapter: props.work.chapters[resolved.index]!,
+    number: resolved.index + 1,
+    path: `/literature/${props.work.id}/chapters/${resolved.chapterId}`
   }
 })
 

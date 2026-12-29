@@ -253,6 +253,8 @@ export default {
       discardContentRevision: "The revision could not be discarded",
       deleteContentArticle: "The work could not be deleted",
       fetchReadableLiteratureChapter: "The chapter could not be loaded",
+      fetchLiteratureReadingProgress: "Reading progress could not be loaded",
+      saveLiteratureReadingProgress: "Reading progress could not be saved",
       uploadProxyMediaPart: "Uploading the part failed"
     },
     contentPass: {
