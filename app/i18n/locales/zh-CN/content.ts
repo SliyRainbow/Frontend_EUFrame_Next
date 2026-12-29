@@ -915,6 +915,17 @@ export default {
     rating: { GENERAL: '全年龄', TEEN: '青少年', ADULT: '仅限成人' },
     editor: {
       savedNeedsReload: '作品已保存，但编辑数据尚未同步。请先复制需要保留的本地更改，再重新载入后继续编辑。',
+      autosave: {
+        saving: '正在保存…',
+        lastSavedAt: '已保存于 {time}',
+        failed: '自动保存失败 · 有未保存更改'
+      },
+      recovery: {
+        message: '检测到 {time} 的本地草稿备份，你可以恢复它或将其丢弃。',
+        messageFallback: '检测到未保存的本地草稿备份，你可以恢复它或将其丢弃。',
+        restore: '恢复草稿',
+        discard: '丢弃'
+      },
       notice: {
         inReview: '作品正在审核中。保存草稿会撤回审核；改好后再次提交，会以新内容重新排队。',
         rejected: '作品被退回：{reason}\n修改后重新提交即可。',

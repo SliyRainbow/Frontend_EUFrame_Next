@@ -213,4 +213,127 @@ describe('ContentEditorShell', () => {
       literature: { chapters: [{ title: '第 1 章 初见', bodyHtml: '<p>正文</p>' }] }
     }), 'novel-key', expect.any(Object))
   })
+
+  it('keeps the form editable while saving a draft and displays the last-saved timestamp', async () => {
+    window.localStorage.clear()
+    let finishSave!: () => void
+    const createArticle = vi.fn(() => new Promise<{ articleId: string; version: number; replayed: boolean }>((resolve) => {
+      finishSave = () => resolve({ articleId: '91', version: 0, replayed: false })
+    }))
+    const saved = createContentDraft('GALLERY')
+    saved.id = '91'
+    saved.title = 'Non-blocking title'
+    const wrapper = mount(ContentEditorShell, {
+      props: {
+        initialDraft: createContentDraft('GALLERY'),
+        serviceOverrides: { createArticle, fetchArticle: vi.fn(async () => saved), autosave: false, storageScope: 'tester' }
+      },
+      global
+    })
+
+    await wrapper.get('[data-testid="content-title-input"]').setValue('Non-blocking title')
+    await wrapper.get('[data-testid="editor-save"]').trigger('click')
+    await flushPromises()
+
+    // Fieldset must remain unlocked while saving a draft
+    expect(wrapper.get('fieldset').attributes('disabled')).toBeUndefined()
+    expect(wrapper.get('fieldset').attributes('inert')).toBeUndefined()
+    expect(wrapper.get('[data-testid="editor-dirty-state"]').text()).toContain('正在保存')
+
+    finishSave()
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="editor-dirty-state"]').text()).toContain('所有更改已保存')
+    expect(wrapper.get('[data-testid="editor-last-saved"]').text()).toMatch(/已保存于 \d{2}:\d{2}/)
+    window.localStorage.clear()
+  })
+
+  it('triggers draft save on Ctrl+S and Cmd+S and prevents default browser save', async () => {
+    window.localStorage.clear()
+    const createArticle = vi.fn(async () => ({ articleId: '92', version: 0, replayed: false }))
+    const updateArticle = vi.fn(async () => ({ articleId: '92', version: 1, replayed: false }))
+    let currentVersion = 0
+    const fetchArticle = vi.fn(async () => {
+      const next = createContentDraft('GALLERY')
+      next.id = '92'
+      next.version = currentVersion
+      next.title = 'Shortcut work'
+      return next
+    })
+    const wrapper = mount(ContentEditorShell, {
+      props: {
+        initialDraft: createContentDraft('GALLERY'),
+        serviceOverrides: { createArticle, updateArticle, fetchArticle, autosave: false, storageScope: 'tester' }
+      },
+      global
+    })
+
+    await wrapper.get('[data-testid="content-title-input"]').setValue('Shortcut work')
+    const ctrlEvent = new KeyboardEvent('keydown', { key: 's', ctrlKey: true, cancelable: true })
+    window.dispatchEvent(ctrlEvent)
+    await flushPromises()
+
+    expect(ctrlEvent.defaultPrevented).toBe(true)
+    expect(createArticle).toHaveBeenCalledTimes(1)
+
+    currentVersion = 1
+    const cmdEvent = new KeyboardEvent('keydown', { key: 'S', metaKey: true, cancelable: true })
+    window.dispatchEvent(cmdEvent)
+    await flushPromises()
+
+    expect(cmdEvent.defaultPrevented).toBe(true)
+    expect(updateArticle).toHaveBeenCalledTimes(1)
+    window.localStorage.clear()
+  })
+
+  it('flushes local backup on pagehide and renders recovery banner with restore and discard actions', async () => {
+    window.localStorage.clear()
+    const firstWrapper = mount(ContentEditorShell, {
+      props: {
+        initialDraft: createContentDraft('GALLERY'),
+        serviceOverrides: { autosave: false, localBackupDelayMs: 60_000, storageScope: 'tester' }
+      },
+      global
+    })
+
+    await firstWrapper.get('[data-testid="content-title-input"]').setValue('Recovered draft title')
+    window.dispatchEvent(new Event('pagehide'))
+    firstWrapper.unmount()
+
+    const stored = window.localStorage.getItem('euframe:creator-draft:v1:tester:new:GALLERY')
+    expect(stored).toContain('Recovered draft title')
+
+    // Remounting shows the recovery banner; Restore applies the local draft
+    const secondWrapper = mount(ContentEditorShell, {
+      props: {
+        initialDraft: createContentDraft('GALLERY'),
+        serviceOverrides: { autosave: false, storageScope: 'tester' }
+      },
+      global
+    })
+    expect(secondWrapper.get('[data-testid="editor-recovery-banner"]').text()).toContain('本地草稿备份')
+    await secondWrapper.get('[data-testid="editor-recovery-restore"]').trigger('click')
+    await flushPromises()
+
+    expect(secondWrapper.find('[data-testid="editor-recovery-banner"]').exists()).toBe(false)
+    expect((secondWrapper.get('[data-testid="content-title-input"]').element as HTMLInputElement).value).toBe('Recovered draft title')
+    secondWrapper.unmount()
+
+    // Remounting again with a backup and clicking Discard removes it without changing the form
+    const thirdWrapper = mount(ContentEditorShell, {
+      props: {
+        initialDraft: createContentDraft('GALLERY'),
+        serviceOverrides: { autosave: false, storageScope: 'tester' }
+      },
+      global
+    })
+    expect(thirdWrapper.find('[data-testid="editor-recovery-banner"]').exists()).toBe(true)
+    await thirdWrapper.get('[data-testid="editor-recovery-discard"]').trigger('click')
+    await flushPromises()
+
+    expect(thirdWrapper.find('[data-testid="editor-recovery-banner"]').exists()).toBe(false)
+    expect((thirdWrapper.get('[data-testid="content-title-input"]').element as HTMLInputElement).value).toBe('')
+    expect(window.localStorage.getItem('euframe:creator-draft:v1:tester:new:GALLERY')).toBeNull()
+    window.localStorage.clear()
+  })
 })

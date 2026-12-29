@@ -894,6 +894,17 @@ export default {
     rating: { GENERAL: 'General', TEEN: 'Teen', ADULT: 'Adults only' },
     editor: {
       savedNeedsReload: 'The work was saved, but the editor has not synchronized. Copy any local changes you wish to keep, then reload before editing again.',
+      autosave: {
+        saving: 'Saving…',
+        lastSavedAt: 'Saved at {time}',
+        failed: 'Autosave failed · Unsaved changes'
+      },
+      recovery: {
+        message: 'A local draft backup from {time} was found. Restore it or discard it.',
+        messageFallback: 'An unsaved local draft backup was found. Restore it or discard it.',
+        restore: 'Restore draft',
+        discard: 'Discard'
+      },
       notice: {
         inReview: 'This work is in review. Saving a draft withdraws it; submitting again puts the new version back in the queue.',
         rejected: 'This work was returned: {reason}\nEdit it and submit again.',
