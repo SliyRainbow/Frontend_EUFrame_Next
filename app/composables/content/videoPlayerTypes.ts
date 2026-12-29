@@ -2,6 +2,10 @@ import type { VideoDanmakuDTO, VideoPlayerDTO } from '../../features/content/mod
 
 export interface VideoPlayerPanelProps {
   player: VideoPlayerDTO
+  /** 资源（文章）ID，用于按视频与分集维度持久化播放进度 */
+  resourceId?: string
+  /** 当前分集/分P ID，用于按分集维度持久化播放进度 */
+  episodeId?: string
   danmaku?: VideoDanmakuDTO[]
   watching?: number | null
   canSendDanmaku?: boolean
@@ -10,6 +14,11 @@ export interface VideoPlayerPanelProps {
   preview?: boolean
   /** 播放区的最大高度（CSS 长度）：撑满很宽的栏时不超出屏幕，多出来的宽度由播放器加黑边 */
   maxHeight?: string
+}
+
+export interface VideoResumeNotice {
+  seconds: number
+  formattedTime: string
 }
 
 export interface VideoPlayerPanelEmit {
@@ -48,6 +57,7 @@ export interface ArtplayerInstance extends ArtplayerPlayback {
   destroy?: (removeHTML?: boolean) => void
   on?: (event: string, handler: (...args: unknown[]) => void) => void
   currentTime?: number
+  readonly duration?: number
   plugins?: Record<string, unknown>
   fullscreen?: boolean
   fullscreenWeb?: boolean

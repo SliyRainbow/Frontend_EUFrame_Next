@@ -8,6 +8,8 @@ import {
 } from '../../../composables/content/useVideoPlayerPanel'
 
 const props = withDefaults(defineProps<VideoPlayerPanelProps>(), {
+  resourceId: '',
+  episodeId: '',
   danmaku: () => [] as VideoDanmakuDTO[],
   watching: null,
   canSendDanmaku: true,
@@ -22,6 +24,9 @@ const {
   artplayerHost,
   playerState,
   retryPlayer,
+  resumeNotice,
+  restartFromBeginning,
+  dismissResumeNotice,
   draft,
   danmakuVisible,
   danmakuMode,
@@ -90,6 +95,36 @@ defineExpose({
         class="absolute inset-0 animate-pulse bg-slate-200 dark:bg-slate-800"
         aria-hidden="true"
       />
+      <Transition name="resume-pill">
+        <div
+          v-if="!preview && playerState === 'ready' && resumeNotice"
+          data-testid="video-resume-banner"
+          role="status"
+          aria-live="polite"
+          class="resume-pill absolute bottom-14 left-3 z-20 inline-flex max-w-[calc(100%-1.5rem)] items-center gap-2 rounded-full border border-white/15 bg-slate-950/85 px-3 py-1.5 text-xs text-white shadow-lg backdrop-blur-md"
+        >
+          <span data-testid="video-resume-notice-text" class="truncate tabular-nums">
+            {{ t('video.detail.resume.notice', { time: resumeNotice.formattedTime }) }}
+          </span>
+          <button
+            data-testid="video-resume-restart"
+            type="button"
+            class="resume-pill-action shrink-0 rounded-full px-2 py-0.5 font-semibold text-sky-300 transition hover:bg-white/10 hover:text-sky-200"
+            @click="restartFromBeginning"
+          >
+            {{ t('video.detail.resume.restart') }}
+          </button>
+          <button
+            data-testid="video-resume-dismiss"
+            type="button"
+            :aria-label="t('video.detail.resume.dismiss')"
+            class="resume-pill-dismiss inline-flex size-5 shrink-0 items-center justify-center rounded-full text-white/70 transition hover:bg-white/10 hover:text-white"
+            @click="dismissResumeNotice"
+          >
+            &times;
+          </button>
+        </div>
+      </Transition>
     </div>
     <div v-if="!preview" data-testid="danmaku-input-bar" class="danmaku-bar text-sm">
       <div class="danmaku-status">
@@ -579,9 +614,21 @@ defineExpose({
 }
 .danmaku-mode { background: var(--md-sys-color-surface-container-high); color: var(--md-sys-color-on-surface-variant); }
 .danmaku-mode[aria-pressed="true"] { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
-.danmaku-send:focus-visible, .danmaku-auth-link:focus-visible, .danmaku-style-toggle:focus-visible, .danmaku-settings-toggle:focus-visible {
+.danmaku-send:focus-visible, .danmaku-auth-link:focus-visible, .danmaku-style-toggle:focus-visible, .danmaku-settings-toggle:focus-visible, .resume-pill-action:focus-visible, .resume-pill-dismiss:focus-visible {
   outline: 2px solid var(--md-sys-color-primary);
   outline-offset: 2px;
+}
+.resume-pill-enter-active, .resume-pill-leave-active {
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+.resume-pill-enter-from, .resume-pill-leave-to {
+  opacity: 0;
+  transform: translateY(6px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .resume-pill-enter-active, .resume-pill-leave-active {
+    transition: none;
+  }
 }
 @container video-player (min-width: 40rem) {
   .danmaku-bar { grid-template-columns: auto minmax(0, 1fr); }

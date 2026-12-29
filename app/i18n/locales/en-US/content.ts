@@ -809,6 +809,11 @@ export default {
         playNow: 'Play now',
         cancel: 'Cancel'
       },
+      resume: {
+        notice: 'Resumed at {time}',
+        restart: 'Restart',
+        dismiss: 'Dismiss'
+      },
       danmakuList: {
         title: 'Danmaku list',
         loading: 'Loading danmaku…',
