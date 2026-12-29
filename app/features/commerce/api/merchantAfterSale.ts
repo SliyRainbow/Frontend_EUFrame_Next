@@ -94,16 +94,33 @@ export async function approveAfterSale(
   return mapAfterSale(afterSale)
 }
 
-/** 拒绝：原因必填、买家看得到；买家可在 7 天内申请平台介入。 */
+/** 拒绝：原因必填、买家看得到，可选附带商户私有反证图片；买家可在 7 天内申请平台介入。 */
 export async function rejectAfterSale(
   afterSaleId: string,
   note: string,
-  options: MerchantAfterSaleRequestOptions = {}
+  options?: MerchantAfterSaleRequestOptions
+): Promise<AfterSale>
+export async function rejectAfterSale(
+  afterSaleId: string,
+  note: string,
+  evidenceAssetIds: string[],
+  options?: MerchantAfterSaleRequestOptions
+): Promise<AfterSale>
+export async function rejectAfterSale(
+  afterSaleId: string,
+  note: string,
+  evidenceOrOptions?: string[] | MerchantAfterSaleRequestOptions,
+  maybeOptions?: MerchantAfterSaleRequestOptions
 ): Promise<AfterSale> {
+  const hasEvidence = Array.isArray(evidenceOrOptions)
+  const evidenceAssetIds = hasEvidence ? evidenceOrOptions.filter(Boolean) : undefined
+  const options = (hasEvidence ? maybeOptions : evidenceOrOptions) ?? {}
+  const body: Record<string, unknown> = { note }
+  if (evidenceAssetIds?.length) body.evidenceAssetIds = evidenceAssetIds
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const afterSale = await unwrap(
     () => fetcher<AfterSaleApiView>(afterSalePath(afterSaleId, 'reject'),
-      buildOptions({ apiBase: options.apiBase, method: 'POST', body: { note }, signal: options.signal })),
+      buildOptions({ apiBase: options.apiBase, method: 'POST', body, signal: options.signal })),
     'api.commerce.rejectAfterSale'
   )
   return mapAfterSale(afterSale)

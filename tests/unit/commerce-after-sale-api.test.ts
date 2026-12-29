@@ -102,14 +102,24 @@ describe('buyer after-sale api', () => {
     expect(first.refundAmount).toBe('79.8')
   })
 
-  it('fetchMyAfterSale returns the request with its timeline and refunds', async () => {
-    const { calls, fetcher } = recordingFetcher(detailWire())
+  it('fetchMyAfterSale returns the request with its timeline, evidences, and refunds', async () => {
+    const wire = detailWire()
+    wire.timeline[0] = {
+      ...wire.timeline[0]!,
+      evidences: [
+        { assetId: 901, url: '/api/v1/media/901/content', mimeType: 'image/jpeg', byteSize: 4096, width: 800, height: 600 }
+      ]
+    } as typeof wire.timeline[0] & { evidences: unknown[] }
+    const { calls, fetcher } = recordingFetcher(wire)
 
     const detail = await fetchMyAfterSale('5', { fetcher })
 
     expect(calls[0]?.url).toBe('/api/v1/commerce/claims/5')
     expect(detail.afterSale.status).toBe('REFUNDED')
     expect(detail.timeline[0]?.actorId).toBe('21')
+    expect(detail.timeline[0]?.evidences).toEqual([
+      { assetId: '901', url: '/api/v1/media/901/content', mimeType: 'image/jpeg', byteSize: 4096, width: 800, height: 600 }
+    ])
     expect(detail.refunds[0]).toMatchObject({ id: '3', afterSaleId: '5', amount: '79.8' })
   })
 
@@ -133,6 +143,38 @@ describe('buyer after-sale api', () => {
       options: { method: 'POST', body: { orderId: '9007199254740993', type: 'RETURN_AND_REFUND', reason: '尺寸不对' } }
     })
     expect(created.id).toBe('5')
+  })
+
+  it('requestAfterSale includes evidenceAssetIds when provided', async () => {
+    const { calls, fetcher } = recordingFetcher(afterSaleWire())
+
+    await requestAfterSale({
+      orderId: '9',
+      type: 'RETURN_AND_REFUND',
+      reason: '外盒破损',
+      evidenceAssetIds: ['101', '102']
+    }, { fetcher })
+
+    expect(calls[0]).toMatchObject({
+      url: '/api/v1/commerce/claims',
+      options: {
+        method: 'POST',
+        body: { orderId: '9', type: 'RETURN_AND_REFUND', reason: '外盒破损', evidenceAssetIds: ['101', '102'] }
+      }
+    })
+  })
+
+  it('escalateAfterSale sends optional rebuttalNote and evidenceAssetIds and keeps empty body backward compatible', async () => {
+    const withRebuttal = recordingFetcher(afterSaleWire({ status: 'ESCALATED' }))
+    await escalateAfterSale('5', { rebuttalNote: '  开箱即破损  ', evidenceAssetIds: ['201', '202'] }, { fetcher: withRebuttal.fetcher })
+    expect(withRebuttal.calls[0]).toMatchObject({
+      url: '/api/v1/commerce/claims/5/escalate',
+      options: { method: 'POST', body: { rebuttalNote: '开箱即破损', evidenceAssetIds: ['201', '202'] } }
+    })
+
+    const emptyInput = recordingFetcher(afterSaleWire({ status: 'ESCALATED' }))
+    await escalateAfterSale('5', { rebuttalNote: '   ', evidenceAssetIds: [] }, { fetcher: emptyInput.fetcher })
+    expect(emptyInput.calls[0]?.options.body).toBeUndefined()
   })
 
   it('withdraws, escalates and records the return shipment on their own paths', async () => {
@@ -198,6 +240,13 @@ describe('merchant after-sale api', () => {
       options: { method: 'POST', body: { note: '已拆封' } }
     })
     expect(rejected.resolutionNote).toBe('已拆封')
+
+    const rejectWithEvidence = recordingFetcher(afterSaleWire({ status: 'REJECTED', resolutionNote: '发货前完好' }))
+    await rejectAfterSale('5', '发货前完好', ['301', '302'], { fetcher: rejectWithEvidence.fetcher })
+    expect(rejectWithEvidence.calls[0]).toMatchObject({
+      url: '/api/v1/commerce/merchant/claims/5/reject',
+      options: { method: 'POST', body: { note: '发货前完好', evidenceAssetIds: ['301', '302'] } }
+    })
 
     const receive = recordingFetcher(afterSaleWire({ status: 'REFUNDING' }))
     await receiveAfterSaleReturn('5', { fetcher: receive.fetcher })

@@ -7,6 +7,8 @@
  * 留痕的话直接展开：平台来这里就是要看「发生过什么」，退款失败的原因就在这些话里。</p>
  */
 import { useI18n } from '#imports'
+import AfterSaleEvidenceGrid from '../../commerce/AfterSaleEvidenceGrid.vue'
+import type { AfterSaleEvidenceView } from '../../../features/commerce/model/afterSale'
 import { formatOrderTime } from '../../../features/commerce/presentation/order'
 
 export interface CommerceTimelineEvent {
@@ -17,6 +19,8 @@ export interface CommerceTimelineEvent {
   /** 售后退款中途的进展（重新发起、没退成、结果不明）；订单事件与换了状态的记录没有。 */
   refundProgress?: string | null
   createdAt: string
+  /** 售后步骤附带的私有凭证图片（订单事件没有）。 */
+  evidences?: readonly AfterSaleEvidenceView[]
 }
 
 const props = defineProps<{
@@ -65,6 +69,12 @@ function title(event: CommerceTimelineEvent): string {
       >
         {{ event.note }}
       </p>
+      <AfterSaleEvidenceGrid
+        v-if="event.evidences?.length"
+        :evidences="event.evidences"
+        :title="title(event)"
+        test-id-prefix="admin-commerce-timeline-evidence"
+      />
     </li>
   </ol>
   <p v-else class="text-sm text-[var(--md-sys-color-on-surface-variant)]" :data-testid="testId">

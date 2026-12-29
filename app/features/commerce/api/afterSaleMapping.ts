@@ -1,6 +1,6 @@
 import { normalizeId, type ApiId } from '../../../utils/id'
 import { normalizeAmount, type ApiAmount } from '../../../utils/amount'
-import type { AfterSale, AfterSaleDetail, AfterSaleEvent, Refund } from '../model/afterSale'
+import type { AfterSale, AfterSaleDetail, AfterSaleEvent, AfterSaleEvidenceView, Refund } from '../model/afterSale'
 
 /**
  * 售后与退款传输 DTO 到领域模型的统一归一化映射（与 `orderMapping.ts` 保持一致的 64 位 ID 与十进制金额字符串化规则）。
@@ -21,10 +21,18 @@ export type RefundApiView = Omit<Refund, 'id' | 'orderId' | 'afterSaleId' | 'amo
   amount: ApiAmount
 }
 
-/** refundProgress 在换了状态的记录上为 null（后端也可能省略这个键）。 */
-export type AfterSaleEventApiView = Omit<AfterSaleEvent, 'actorId' | 'refundProgress'> & {
+export type AfterSaleEvidenceApiView = Omit<AfterSaleEvidenceView, 'assetId' | 'mimeType' | 'width' | 'height'> & {
+  assetId: ApiId
+  mimeType?: string | null
+  width?: number | null
+  height?: number | null
+}
+
+/** refundProgress 在换了状态的记录上为 null（后端也可能省略这个键）；evidences 兼容旧响应省略。 */
+export type AfterSaleEventApiView = Omit<AfterSaleEvent, 'actorId' | 'refundProgress' | 'evidences'> & {
   actorId: ApiId | null
   refundProgress?: AfterSaleEvent['refundProgress']
+  evidences?: AfterSaleEvidenceApiView[] | null
 }
 
 export interface AfterSaleDetailApiView {
@@ -54,11 +62,23 @@ export function mapRefund(view: RefundApiView): Refund {
   }
 }
 
+export function mapAfterSaleEvidence(view: AfterSaleEvidenceApiView): AfterSaleEvidenceView {
+  return {
+    assetId: normalizeId(view.assetId, 'after-sale evidence asset id'),
+    url: view.url,
+    mimeType: view.mimeType ?? null,
+    byteSize: view.byteSize,
+    width: view.width ?? null,
+    height: view.height ?? null
+  }
+}
+
 export function mapAfterSaleEvent(view: AfterSaleEventApiView): AfterSaleEvent {
   return {
     ...view,
     actorId: view.actorId == null ? null : normalizeId(view.actorId, 'after-sale event actor id'),
-    refundProgress: view.refundProgress ?? null
+    refundProgress: view.refundProgress ?? null,
+    evidences: (view.evidences ?? []).map(mapAfterSaleEvidence)
   }
 }
 

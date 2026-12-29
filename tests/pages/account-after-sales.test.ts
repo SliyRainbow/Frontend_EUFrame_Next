@@ -320,4 +320,29 @@ describe('AccountAfterSaleDetailPage', () => {
     await flushPromises()
     expect(wrapper.get('[data-testid="after-sale-detail-status"]').text()).toBe('等待店主处理')
   })
+
+  it('submits escalation with optional rebuttal note and private evidence photos', async () => {
+    afterSaleApi.escalateAfterSale.mockResolvedValue(afterSale({ status: 'ESCALATED' }))
+    const rejected = afterSale({ status: 'REJECTED', resolutionNote: '商品已拆封' })
+    const wrapper = await mountWith(detail(rejected, [
+      event(),
+      event({ from: 'REQUESTED', to: 'REJECTED', actor: 'MERCHANT', actorId: '11', note: '商品已拆封' })
+    ]))
+
+    await wrapper.get('[data-testid="after-sale-detail-escalate"]').trigger('click')
+    await fill(wrapper, 'after-sale-escalate-note', '  外盒到手时就已破裂  ')
+    const uploader = wrapper.findComponent({ name: 'AfterSaleEvidenceUploader' })
+    uploader.vm.$emit('update:modelValue', ['801', '802'])
+    await flushPromises()
+
+    await wrapper.get('[data-testid="after-sale-escalate-confirm"]').trigger('click')
+    await flushPromises()
+
+    expect(afterSaleApi.escalateAfterSale).toHaveBeenCalledWith(
+      '5',
+      { rebuttalNote: '外盒到手时就已破裂', evidenceAssetIds: ['801', '802'] },
+      expect.anything()
+    )
+    expect(afterSaleApi.fetchMyAfterSale).toHaveBeenCalledTimes(2)
+  })
 })

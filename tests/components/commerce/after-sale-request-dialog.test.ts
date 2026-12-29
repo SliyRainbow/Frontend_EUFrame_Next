@@ -174,4 +174,23 @@ describe('AfterSaleRequestDialog', () => {
     }
     if (change !== 'unmount') wrapper.unmount()
   })
+
+  it('submits attached private evidence asset IDs alongside the claim request', async () => {
+    afterSaleApi.requestAfterSale.mockResolvedValue({ id: '78' })
+    const wrapper = mountDialog({ types: ['REFUND_ONLY'] })
+
+    await typeReason(wrapper, '包装破损')
+    const uploader = wrapper.findComponent({ name: 'AfterSaleEvidenceUploader' })
+    uploader.vm.$emit('update:modelValue', ['501', '502'])
+    await flushPromises()
+
+    await submitButton(wrapper).trigger('click')
+    await flushPromises()
+
+    expect(afterSaleApi.requestAfterSale).toHaveBeenCalledWith(
+      { orderId: '42', type: 'REFUND_ONLY', reason: '包装破损', evidenceAssetIds: ['501', '502'] },
+      expect.anything()
+    )
+    expect(wrapper.emitted('submitted')).toEqual([[{ id: '78' }]])
+  })
 })

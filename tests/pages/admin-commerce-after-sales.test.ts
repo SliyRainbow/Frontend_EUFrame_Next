@@ -358,4 +358,26 @@ describe('AdminCommerceAfterSalesPage', () => {
     expect(wrapper.find('[data-testid="admin-after-sale-uphold"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="admin-after-sale-retry"]').exists()).toBe(false)
   })
+
+  it('renders timeline evidence thumbnails for buyer and merchant steps and opens the lightbox', async () => {
+    const withEvidences = detailOf(afterSale())
+    withEvidences.timeline[0] = {
+      ...withEvidences.timeline[0]!,
+      evidences: [
+        { assetId: '1001', url: '/api/v1/media/1001/content', mimeType: 'image/jpeg', byteSize: 3000, width: 800, height: 600 }
+      ]
+    }
+    const wrapper = await openFromAddressBar(withEvidences)
+
+    const thumb = wrapper.get('[data-testid="admin-commerce-timeline-evidence-thumb-0"]')
+    expect(thumb.get('img').attributes('src')).toBe('/api/v1/media/1001/content')
+
+    await thumb.trigger('click')
+    const { useImageLightbox } = await import('../../app/composables/ui/useImageLightbox')
+    expect(useImageLightbox().lightbox.value).toMatchObject({
+      open: true,
+      index: 0,
+      images: [{ id: '1001', src: '/api/v1/media/1001/content' }]
+    })
+  })
 })

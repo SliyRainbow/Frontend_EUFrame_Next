@@ -12,6 +12,7 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import ModalDialog from '../ui/ModalDialog.vue'
+import AfterSaleEvidenceUploader from './AfterSaleEvidenceUploader.vue'
 import OrderLineThumbnail from './OrderLineThumbnail.vue'
 import OrderPrice from './OrderPrice.vue'
 import { useFeedback } from '../../composables/ui/useFeedback'
@@ -56,6 +57,8 @@ const apiBase = config.public.apiBase as string | undefined
 
 const type = ref<AfterSaleType | null>(null)
 const reason = ref('')
+const evidenceAssetIds = ref<string[]>([])
+const uploadingEvidence = ref(false)
 const submitting = ref(false)
 const { sessionKey } = useAuthSession()
 const owner = computed(() => JSON.stringify([sessionKey.value, props.order.id]))
@@ -64,6 +67,7 @@ const requests = useRequestScope(identity)
 watch(identity, () => { submitting.value = false }, { flush: 'sync' })
 watch(owner, () => {
   reason.value = ''
+  evidenceAssetIds.value = []
   type.value = props.types.length === 1 ? props.types[0]! : null
 }, { flush: 'sync' })
 
@@ -79,6 +83,7 @@ const canSubmit = computed(() => props.open && type.value !== null
   && props.types.includes(type.value)
   && reasonLength.value > 0
   && reasonLength.value <= AFTER_SALE_TEXT_MAX_LENGTH
+  && !uploadingEvidence.value
   && !submitting.value)
 
 const refundText = computed(() => props.order.paymentMethod
@@ -95,13 +100,16 @@ async function submit() {
   const request = requests.begin()
   submitting.value = true
   try {
-    const afterSale = await requestAfterSale({
+    const payload = {
       orderId: props.order.id,
       type: chosen,
-      reason: reason.value.trim()
-    }, { apiBase, signal: request.signal })
+      reason: reason.value.trim(),
+      ...(evidenceAssetIds.value.length ? { evidenceAssetIds: evidenceAssetIds.value } : {})
+    }
+    const afterSale = await requestAfterSale(payload, { apiBase, signal: request.signal })
     if (!request.current()) return
     reason.value = ''
+    evidenceAssetIds.value = []
     feedback.success(t('pages.afterSales.request.submitted'))
     emit('submitted', afterSale)
   } catch (error) {
@@ -207,6 +215,13 @@ async function submit() {
         </div>
       </div>
 
+      <AfterSaleEvidenceUploader
+        v-model="evidenceAssetIds"
+        :disabled="submitting"
+        test-id-prefix="after-sale-request-evidence"
+        @uploading-change="uploadingEvidence = $event"
+      />
+
       <section
         v-if="refundText"
         data-testid="after-sale-request-refund"
@@ -309,6 +324,13 @@ async function submit() {
           />
         </div>
       </div>
+
+      <AfterSaleEvidenceUploader
+        v-model="evidenceAssetIds"
+        :disabled="submitting"
+        test-id-prefix="after-sale-request-evidence"
+        @uploading-change="uploadingEvidence = $event"
+      />
 
       <section
         v-if="refundText"

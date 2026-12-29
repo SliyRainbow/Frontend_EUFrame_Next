@@ -13,6 +13,7 @@ import LoadErrorState from '../../../components/ui/LoadErrorState.vue'
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRoute, useRuntimeConfig } from '#imports'
+import AfterSaleEvidenceUploader from '../../../components/commerce/AfterSaleEvidenceUploader.vue'
 import AfterSaleRefundList from '../../../components/commerce/AfterSaleRefundList.vue'
 import AfterSaleTimeline from '../../../components/commerce/AfterSaleTimeline.vue'
 import TrackingLink from '../../../components/commerce/TrackingLink.vue'
@@ -34,6 +35,7 @@ import {
   rejectAfterSale
 } from '../../../features/commerce/api/merchantAfterSale'
 import {
+  AFTER_SALE_MAX_EVIDENCE_IMAGES,
   AFTER_SALE_TEXT_MAX_LENGTH,
   merchantCanAnswer,
   merchantCanReceiveReturn,
@@ -73,6 +75,8 @@ const failed = ref(false)
 const busy = ref(false)
 const dialog = ref<'approve' | 'reject' | 'receive' | null>(null)
 const rejectNote = ref('')
+const rejectEvidenceIds = ref<string[]>([])
+const rejectUploading = ref(false)
 /** 同意退货退款时店铺还没设退货地址：就地说明并给去设置的链接，直到店主离开这一页。 */
 const addressMissing = ref(false)
 
@@ -135,14 +139,23 @@ function confirmApprove() {
 
 const rejectReady = computed(() => {
   const length = rejectNote.value.trim().length
-  return length > 0 && length <= AFTER_SALE_TEXT_MAX_LENGTH
+  return length > 0 && length <= AFTER_SALE_TEXT_MAX_LENGTH && !rejectUploading.value
 })
 
 function confirmReject() {
   if (!rejectReady.value) return
   const note = rejectNote.value.trim()
-  void act(signal => rejectAfterSale(afterSaleId.value, note, { apiBase, signal }), 'merchant.afterSales.reject.done',
-    () => { rejectNote.value = '' })
+  const evidenceIds = rejectEvidenceIds.value
+  void act(
+    signal => evidenceIds.length > 0
+      ? rejectAfterSale(afterSaleId.value, note, evidenceIds, { apiBase, signal })
+      : rejectAfterSale(afterSaleId.value, note, { apiBase, signal }),
+    'merchant.afterSales.reject.done',
+    () => {
+      rejectNote.value = ''
+      rejectEvidenceIds.value = []
+    }
+  )
 }
 
 function confirmReceive() {
@@ -183,6 +196,8 @@ watch(identity, () => {
   loaded.value = failed.value = busy.value = addressMissing.value = false
   dialog.value = null
   rejectNote.value = ''
+  rejectEvidenceIds.value = []
+  rejectUploading.value = false
 }, { flush: 'sync' })
 watch(identity, () => { if (isAuthenticated.value) void load() })
 onMounted(() => { void load() })
@@ -358,7 +373,7 @@ useSeo({ title: () => t('merchant.afterSales.detailTitle'), robots: 'noindex,nof
       :open="dialog === 'reject'"
       icon="i-lucide-circle-x"
       :title="t('merchant.afterSales.reject.title')"
-      max-width="32rem"
+      max-width="34rem"
       data-testid="merchant-after-sale-reject-dialog"
       @close="dialog = null"
     >
@@ -382,6 +397,16 @@ useSeo({ title: () => t('merchant.afterSales.detailTitle'), robots: 'noindex,nof
             {{ t('pages.afterSales.request.reasonCount', { count: rejectNote.trim().length, max: AFTER_SALE_TEXT_MAX_LENGTH }) }}
           </p>
         </div>
+
+        <AfterSaleEvidenceUploader
+          v-model="rejectEvidenceIds"
+          :disabled="busy"
+          :max="AFTER_SALE_MAX_EVIDENCE_IMAGES"
+          :label="t('merchant.afterSales.reject.evidenceLabel')"
+          :hint="t('merchant.afterSales.reject.evidenceHint', { max: AFTER_SALE_MAX_EVIDENCE_IMAGES, maxMb: 15 })"
+          test-id-prefix="merchant-after-sale-reject-evidence"
+          @uploading-change="rejectUploading = $event"
+        />
       </div>
       <template #actions>
         <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="dialog = null">{{ t('common.cancel') }}</button>

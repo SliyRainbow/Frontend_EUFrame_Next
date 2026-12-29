@@ -9,6 +9,7 @@ import LoadErrorState from '../../../components/ui/LoadErrorState.vue'
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, navigateTo, useI18n, useRoute, useRuntimeConfig } from '#imports'
+import AfterSaleEvidenceUploader from '../../../components/commerce/AfterSaleEvidenceUploader.vue'
 import AfterSaleRefundList from '../../../components/commerce/AfterSaleRefundList.vue'
 import AfterSaleTimeline from '../../../components/commerce/AfterSaleTimeline.vue'
 import TrackingLink from '../../../components/commerce/TrackingLink.vue'
@@ -26,6 +27,7 @@ import {
   withdrawAfterSale
 } from '../../../features/commerce/api/afterSale'
 import {
+  AFTER_SALE_TEXT_MAX_LENGTH,
   buyerCanEscalate,
   buyerCanShipReturn,
   buyerCanWithdraw,
@@ -69,6 +71,9 @@ const loadFailed = ref(false)
 const busy = ref(false)
 /** 要二次确认的动作。 */
 const confirming = ref<'withdraw' | 'escalate' | null>(null)
+const rebuttalNote = ref('')
+const escalateEvidenceIds = ref<string[]>([])
+const escalateUploading = ref(false)
 const shipForm = ref({ carrier: '', trackingNo: '' })
 async function load() {
   const request = reads.begin(true)
@@ -121,8 +126,32 @@ function confirmWithdraw() {
   void act(signal => withdrawAfterSale(afterSaleId.value, { apiBase, signal }), 'pages.afterSales.withdraw.done')
 }
 
+const rebuttalLength = computed(() => rebuttalNote.value.trim().length)
+const escalateReady = computed(() =>
+  rebuttalLength.value <= AFTER_SALE_TEXT_MAX_LENGTH && !escalateUploading.value)
+
 function confirmEscalate() {
-  void act(signal => escalateAfterSale(afterSaleId.value, { apiBase, signal }), 'pages.afterSales.escalate.done')
+  if (!escalateReady.value) return
+  const trimmedNote = rebuttalNote.value.trim()
+  const evidenceIds = escalateEvidenceIds.value
+  const hasPayload = Boolean(trimmedNote) || evidenceIds.length > 0
+  void act(
+    signal => hasPayload
+      ? escalateAfterSale(
+        afterSaleId.value,
+        {
+          ...(trimmedNote ? { rebuttalNote: trimmedNote } : {}),
+          ...(evidenceIds.length ? { evidenceAssetIds: evidenceIds } : {})
+        },
+        { apiBase, signal }
+      )
+      : escalateAfterSale(afterSaleId.value, { apiBase, signal }),
+    'pages.afterSales.escalate.done',
+    () => {
+      rebuttalNote.value = ''
+      escalateEvidenceIds.value = []
+    }
+  )
 }
 
 const shipFormReady = computed(() =>
@@ -198,6 +227,9 @@ watch(identity, () => {
   detail.value = null
   pending.value = loadFailed.value = busy.value = false
   confirming.value = null
+  rebuttalNote.value = ''
+  escalateEvidenceIds.value = []
+  escalateUploading.value = false
   shipForm.value = { carrier: '', trackingNo: '' }
 }, { flush: 'sync' })
 watch(identity, () => { if (isAuthenticated.value) void load() })
@@ -468,14 +500,50 @@ onMounted(() => { void load() })
       :open="confirming === 'escalate'"
       icon="i-lucide-scale"
       :title="t('pages.afterSales.escalate.title')"
-      max-width="24rem"
+      max-width="34rem"
       data-testid="after-sale-escalate-dialog"
       @close="confirming = null"
     >
-      <p class="m-0 text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.escalate.hint') }}</p>
+      <div class="ui-dialog-form">
+        <p class="m-0 text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.escalate.hint') }}</p>
+
+        <div class="ui-dialog-field-group">
+          <div class="flex items-center justify-between gap-2">
+            <label class="ui-dialog-field-label" for="after-sale-escalate-note">{{ t('pages.afterSales.escalate.noteLabel') }}</label>
+            <span
+              data-testid="after-sale-escalate-note-count"
+              class="text-xs tabular-nums"
+              :class="rebuttalLength > AFTER_SALE_TEXT_MAX_LENGTH ? 'text-[var(--md-sys-color-error)]' : 'text-[var(--md-sys-color-on-surface-variant)]'"
+            >
+              {{ t('pages.afterSales.request.reasonCount', { count: rebuttalLength, max: AFTER_SALE_TEXT_MAX_LENGTH }) }}
+            </span>
+          </div>
+          <div class="ui-dialog-field ui-dialog-field--textarea">
+            <textarea
+              id="after-sale-escalate-note"
+              rows="3"
+              data-testid="after-sale-escalate-note"
+              :placeholder="t('pages.afterSales.escalate.notePlaceholder')"
+              :value="rebuttalNote"
+              :maxlength="AFTER_SALE_TEXT_MAX_LENGTH"
+              class="ui-dialog-field__input"
+              @input="rebuttalNote = textOf($event)"
+            />
+          </div>
+        </div>
+
+        <AfterSaleEvidenceUploader
+          v-model="escalateEvidenceIds"
+          :disabled="busy"
+          :label="t('pages.afterSales.escalate.evidenceLabel')"
+          :hint="t('pages.afterSales.escalate.evidenceHint', { max: 6, maxMb: 15 })"
+          test-id-prefix="after-sale-escalate-evidence"
+          @uploading-change="escalateUploading = $event"
+        />
+      </div>
       <template #actions>
         <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="confirming = null">{{ t('common.cancel') }}</button>
-        <button type="button" data-testid="after-sale-escalate-confirm" :disabled="busy" class="ui-dialog-btn ui-dialog-btn--primary" @click="confirmEscalate">
+        <button type="button" data-testid="after-sale-escalate-confirm" :disabled="busy || !escalateReady" class="ui-dialog-btn ui-dialog-btn--primary" @click="confirmEscalate">
           {{ t('pages.afterSales.escalate.confirm') }}
         </button>
       </template>

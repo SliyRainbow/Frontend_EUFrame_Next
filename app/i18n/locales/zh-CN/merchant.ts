@@ -327,6 +327,8 @@ export default {
         note: '拒绝原因',
         placeholder: '写清楚为什么不能退，买家会看到',
         hint: '拒绝原因会展示给买家。买家不认可的，可以在 7 天内申请平台介入，由平台裁定。',
+        evidenceLabel: '反证图片（选填）',
+        evidenceHint: '可上传发货打包、商品状态等私有图片（最多 {max} 张，JPEG / PNG / WebP，单张不超过 {maxMb} MB），仅买卖双方与平台可见。',
         confirm: '确认拒绝',
         done: '已拒绝这次售后'
       },

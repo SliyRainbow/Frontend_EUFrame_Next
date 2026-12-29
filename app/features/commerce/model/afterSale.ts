@@ -78,6 +78,16 @@ export interface AfterSale {
   closedAt: string | null
 }
 
+/** 售后时间线某一步附带的私有凭证图片元数据（与后端 `AfterSaleEvidenceView` 一致）。 */
+export interface AfterSaleEvidenceView {
+  assetId: string
+  url: string
+  mimeType: string | null
+  byteSize: number
+  width: number | null
+  height: number | null
+}
+
 /**
  * 售后的一步。from 为 null 是申请本身；退款中途的进展不换状态（from 与 to 都是退款中），
  * 由 refundProgress 说明是哪种进展，换了状态的记录它为 null。
@@ -90,6 +100,8 @@ export interface AfterSaleEvent {
   note: string | null
   refundProgress: RefundProgress | null
   createdAt: string
+  /** 该步骤附带的私有凭证图片，按上传顺序排列；无凭证时为空列表。 */
+  evidences?: AfterSaleEvidenceView[]
 }
 
 export interface Refund {
@@ -124,6 +136,12 @@ export interface AfterSaleDetail {
 
 /** 原因、拒绝理由、驳回理由的长度上限，与后端 `AfterSale.TEXT_MAX_LENGTH` 一致。 */
 export const AFTER_SALE_TEXT_MAX_LENGTH = 500
+/** 单次售后操作（申请、申诉、拒绝）最多附带的私有凭证图片数量，与后端 `AfterSaleEvidenceMediaPort.MAX_EVIDENCE_PER_EVENT` 一致。 */
+export const AFTER_SALE_MAX_EVIDENCE_IMAGES = 6
+/** 单张售后凭证图片的大小上限（15 MB），与后端 `AfterSaleEvidenceMediaPort.MAX_IMAGE_BYTES` 一致。 */
+export const AFTER_SALE_EVIDENCE_MAX_BYTES = 15 * 1024 * 1024
+/** 允许作为售后凭证上传的图片 MIME 类型，与后端 `AfterSaleEvidenceMediaPort.ALLOWED_MIME_TYPES` 一致。 */
+export const AFTER_SALE_EVIDENCE_ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const
 /** 寄回退货的承运商与运单号长度上限，与后端一致。 */
 export const RETURN_CARRIER_MAX_LENGTH = 40
 export const RETURN_TRACKING_NO_MAX_LENGTH = 60

@@ -34,6 +34,15 @@ export interface RequestAfterSaleInput {
   type: AfterSaleType
   /** 必填，至多 AFTER_SALE_TEXT_MAX_LENGTH 字。 */
   reason: string
+  /** 可选，最多 6 张私有凭证图片的媒体资产 ID。 */
+  evidenceAssetIds?: string[]
+}
+
+export interface EscalateAfterSaleInput {
+  /** 可选，申诉说明，至多 AFTER_SALE_TEXT_MAX_LENGTH 字。 */
+  rebuttalNote?: string | null
+  /** 可选，最多 6 张私有凭证图片的媒体资产 ID。 */
+  evidenceAssetIds?: string[]
 }
 
 export interface ReturnShipmentInput {
@@ -107,12 +116,19 @@ export async function requestAfterSale(
   options: AfterSaleRequestOptions = {}
 ): Promise<AfterSale> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
+  const evidenceAssetIds = input.evidenceAssetIds?.filter(Boolean)
+  const body: Record<string, unknown> = {
+    // orderId 照字符串送：Long 可能超出 2^53，后端会把十进制字符串转成数字
+    orderId: input.orderId,
+    type: input.type,
+    reason: input.reason
+  }
+  if (evidenceAssetIds?.length) body.evidenceAssetIds = evidenceAssetIds
   const afterSale = await unwrap(
     () => fetcher<AfterSaleApiView>(BASE_PATH, buildOptions({
       apiBase: options.apiBase,
       method: 'POST',
-      // orderId 照字符串送：Long 可能超出 2^53，后端会把十进制字符串转成数字
-      body: { orderId: input.orderId, type: input.type, reason: input.reason },
+      body,
       signal: options.signal
     })),
     'api.commerce.requestAfterSale'
@@ -134,15 +150,42 @@ export async function withdrawAfterSale(
   return mapAfterSale(afterSale)
 }
 
-/** 不同意店主的拒绝，申请平台介入（拒绝后 7 天内）。 */
+function isEscalateInput(value: EscalateAfterSaleInput | AfterSaleRequestOptions | undefined): value is EscalateAfterSaleInput {
+  return Boolean(value && ('rebuttalNote' in value || 'evidenceAssetIds' in value))
+}
+
+/** 不同意店主的拒绝，申请平台介入（拒绝后 7 天内）；可附带申诉说明与私有凭证图片。 */
 export async function escalateAfterSale(
   afterSaleId: string,
-  options: AfterSaleRequestOptions = {}
+  options?: AfterSaleRequestOptions
+): Promise<AfterSale>
+export async function escalateAfterSale(
+  afterSaleId: string,
+  input: EscalateAfterSaleInput,
+  options?: AfterSaleRequestOptions
+): Promise<AfterSale>
+export async function escalateAfterSale(
+  afterSaleId: string,
+  inputOrOptions?: EscalateAfterSaleInput | AfterSaleRequestOptions,
+  maybeOptions?: AfterSaleRequestOptions
 ): Promise<AfterSale> {
+  const hasInput = maybeOptions !== undefined || isEscalateInput(inputOrOptions)
+  const input = hasInput ? (inputOrOptions as EscalateAfterSaleInput | undefined) : undefined
+  const options = (hasInput ? maybeOptions : inputOrOptions as AfterSaleRequestOptions | undefined) ?? {}
+  const trimmedNote = input?.rebuttalNote?.trim()
+  const evidenceAssetIds = input?.evidenceAssetIds?.filter(Boolean)
+  const body: Record<string, unknown> = {}
+  if (trimmedNote) body.rebuttalNote = trimmedNote
+  if (evidenceAssetIds?.length) body.evidenceAssetIds = evidenceAssetIds
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const afterSale = await unwrap(
     () => fetcher<AfterSaleApiView>(afterSalePath(afterSaleId, 'escalate'),
-      buildOptions({ apiBase: options.apiBase, method: 'POST', signal: options.signal })),
+      buildOptions({
+        apiBase: options.apiBase,
+        method: 'POST',
+        body: Object.keys(body).length ? body : undefined,
+        signal: options.signal
+      })),
     'api.commerce.escalateAfterSale'
   )
   return mapAfterSale(afterSale)

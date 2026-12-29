@@ -571,8 +571,25 @@ export default {
         action: 'Ask the platform to step in',
         title: 'Ask the platform to step in',
         hint: 'The platform reviews the order and what both sides said, then decides: if it sides with you, the refund goes ahead as requested; if not, the request closes.',
+        noteLabel: 'Rebuttal note (optional)',
+        notePlaceholder: 'Explain why you disagree with the seller’s decision so the platform can review it',
+        evidenceLabel: 'Additional evidence photos (optional)',
+        evidenceHint: 'Upload up to {max} private photos (JPEG, PNG, or WebP, max {maxMb} MB each). Only visible to the buyer, seller, and platform.',
         confirm: 'Ask the platform',
         done: 'The platform will review your request'
+      },
+      evidence: {
+        label: 'Evidence photos (optional)',
+        hint: 'Upload up to {max} private photos (JPEG, PNG, or WebP, max {maxMb} MB each). Only visible to the buyer, seller, and platform.',
+        add: 'Add photo',
+        remove: 'Remove photo',
+        previewImage: 'View full photo ({index})',
+        imageAlt: 'After-sales evidence photo {index}',
+        lightboxTitle: 'Evidence photos',
+        invalidType: 'Only JPEG, PNG, and WebP images are supported.',
+        fileTooLarge: 'Each image must be {maxMb} MB or smaller.',
+        tooMany: 'You can attach at most {max} photos.',
+        uploadFailed: 'Failed to upload evidence photo. Please try again.'
       },
       request: {
         title: 'Request a refund',
