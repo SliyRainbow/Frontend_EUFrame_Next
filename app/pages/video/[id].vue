@@ -130,6 +130,8 @@ const reportArticleId = computed(() => {
           v-if="showSkeleton || detail.player.sourceUrl"
           ref="playerPanelRef"
           :player="{ ...detail.player, danmakuCount: windowDanmaku.length }"
+          :resource-id="detail.id"
+          :episode-id="activeEpisodeId"
           :danmaku="windowDanmaku"
           :watching="watching"
           :can-send-danmaku="isAuthenticated && siteSettings.settings.value.content.allowDanmaku"

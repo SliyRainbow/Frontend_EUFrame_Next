@@ -1,5 +1,5 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useI18n, useRuntimeConfig } from '#imports'
+import { useI18n, useRoute, useRuntimeConfig } from '#imports'
 import { DANMAKU_MAX_LENGTH, sanitizeDanmaku } from '../../features/content/model/danmakuText'
 import {
   DANMAKU_DISPLAY_AREA_OPTIONS,
@@ -15,6 +15,15 @@ import { useAuthSession } from '../auth/useAuthSession'
 import { useRequestScope } from '../ui/useRequestScope'
 import { useVideoSubtitles } from './useVideoSubtitles'
 import { useDanmakuPreferences, type AddDanmakuKeywordError, type AddDanmakuRegexError } from './useDanmakuPreferences'
+import {
+  buildVideoResumeKey,
+  formatResumeTimestamp,
+  isNearVideoEnd,
+  isResumablePosition,
+  parseUrlTimestampQuery,
+  useVideoResumeStore,
+  VIDEO_RESUME_SAVE_INTERVAL_MS
+} from './useVideoResumeStore'
 import { resolveMediaReadRequest } from '../../features/media/api/read'
 import { prepareFmp4Stream } from '../../features/media/player/fmp4Session'
 import { createVideoSourceSwitcher, resumeVideoPlayback, videoPlaybackPlugin } from '../../runtime/videoPlayback.client'
@@ -23,7 +32,8 @@ import type {
   ArtplayerInstance,
   DanmukuPluginInstance,
   VideoPlayerPanelEmit,
-  VideoPlayerPanelProps
+  VideoPlayerPanelProps,
+  VideoResumeNotice
 } from './videoPlayerTypes'
 
 export type { VideoPlayerPanelEmit, VideoPlayerPanelProps } from './videoPlayerTypes'
@@ -33,12 +43,22 @@ export function useVideoPlayerPanel(
   emit: VideoPlayerPanelEmit
 ) {
   const { t } = useI18n()
+  const route = useRoute()
   const config = useRuntimeConfig()
   const apiBase = (config.public.apiBase as string | undefined) || undefined
 
   const artplayerHost = ref<HTMLDivElement | null>(null)
   const playerState = ref<'loading' | 'ready' | 'error'>('loading')
   const draft = ref('')
+
+  const RESUME_NOTICE_DURATION_MS = 6_000
+  const resumeStore = useVideoResumeStore()
+  const resumeNotice = ref<VideoResumeNotice | null>(null)
+  let resumeNoticeTimer: ReturnType<typeof setTimeout> | null = null
+  let activeResumeTarget: { resourceId: string; episodeId: string } | null = null
+  let restoredForTargetKey: string | null = null
+  let lastResumeSaveAt = 0
+  let isRenewingSource = false
 
   const danmakuVisible = ref(true)
 
@@ -174,6 +194,119 @@ export function useVideoPlayerPanel(
   const playerRequests = useRequestScope(playerIdentity)
   const { apply: applySubtitles, clear: releaseSubtitleSources } = useVideoSubtitles(playerIdentity, () => instance)
 
+  function clearResumeNoticeTimer() {
+    if (resumeNoticeTimer !== null) {
+      clearTimeout(resumeNoticeTimer)
+      resumeNoticeTimer = null
+    }
+  }
+
+  function dismissResumeNotice() {
+    clearResumeNoticeTimer()
+    resumeNotice.value = null
+  }
+
+  function showResumeNotice(seconds: number) {
+    clearResumeNoticeTimer()
+    resumeNotice.value = {
+      seconds,
+      formattedTime: formatResumeTimestamp(seconds)
+    }
+    resumeNoticeTimer = setTimeout(() => {
+      resumeNoticeTimer = null
+      resumeNotice.value = null
+    }, RESUME_NOTICE_DURATION_MS)
+  }
+
+  function resolveMediaDuration(art: ArtplayerInstance | null): number {
+    if (!art) return 0
+    if (typeof art.duration === 'number' && Number.isFinite(art.duration) && art.duration > 0) {
+      return art.duration
+    }
+    const videoDuration = art.video?.duration
+    if (typeof videoDuration === 'number' && Number.isFinite(videoDuration) && videoDuration > 0) {
+      return videoDuration
+    }
+    return 0
+  }
+
+  function currentResumeTarget(): { resourceId: string; episodeId: string } {
+    return activeResumeTarget ?? { resourceId: props.resourceId, episodeId: props.episodeId }
+  }
+
+  function savePlaybackPosition(force = false) {
+    if (props.preview || !instance) return
+    const target = currentResumeTarget()
+    if (!buildVideoResumeKey(target.resourceId, target.episodeId)) return
+    const currentTime = typeof instance.currentTime === 'number' && Number.isFinite(instance.currentTime)
+      ? instance.currentTime
+      : 0
+    const duration = resolveMediaDuration(instance)
+    if (isNearVideoEnd(currentTime, duration)) {
+      resumeStore.clear(target.resourceId, target.episodeId)
+      lastResumeSaveAt = Date.now()
+      return
+    }
+    if (!isResumablePosition(currentTime, duration)) return
+    const now = Date.now()
+    if (!force && lastResumeSaveAt > 0 && now - lastResumeSaveAt < VIDEO_RESUME_SAVE_INTERVAL_MS) return
+    if (resumeStore.save(target.resourceId, target.episodeId, currentTime, duration, now)) {
+      lastResumeSaveAt = now
+    }
+  }
+
+  function clearSavedPlaybackPosition() {
+    if (props.preview) return
+    const target = currentResumeTarget()
+    resumeStore.clear(target.resourceId, target.episodeId)
+    lastResumeSaveAt = 0
+  }
+
+  function maybeRestorePlaybackPosition() {
+    if (props.preview || !instance || isRenewingSource) return
+    const target = currentResumeTarget()
+    const targetKey = buildVideoResumeKey(target.resourceId, target.episodeId)
+    const duration = resolveMediaDuration(instance)
+
+    const explicitTimestamp = parseUrlTimestampQuery(route.query as Record<string, unknown>)
+    if (explicitTimestamp !== null) {
+      const explicitKey = targetKey ?? '__url_timestamp__'
+      if (restoredForTargetKey === explicitKey) return
+      restoredForTargetKey = explicitKey
+      if (explicitTimestamp > 0) {
+        const clamped = duration > 0 ? Math.min(explicitTimestamp, Math.max(0, duration - 0.5)) : explicitTimestamp
+        instance.currentTime = clamped
+        emit('time-change', Math.floor(clamped))
+      }
+      dismissResumeNotice()
+      return
+    }
+
+    if (!targetKey || restoredForTargetKey === targetKey) return
+    restoredForTargetKey = targetKey
+
+    const saved = resumeStore.get(target.resourceId, target.episodeId)
+    if (!saved) return
+    const effectiveDuration = duration > 0 ? duration : saved.duration
+    if (!isResumablePosition(saved.seconds, effectiveDuration)) return
+
+    instance.currentTime = saved.seconds
+    emit('time-change', Math.floor(saved.seconds))
+    showResumeNotice(saved.seconds)
+  }
+
+  function restartFromBeginning() {
+    clearSavedPlaybackPosition()
+    dismissResumeNotice()
+    if (!instance) return
+    instance.currentTime = 0
+    emit('time-change', 0)
+  }
+
+  function handlePageHideOrUnload() {
+    savePlaybackPosition(true)
+  }
+
   function exitArtplayerFullscreen() {
     if (!instance) return
     try {
@@ -307,7 +440,8 @@ export function useVideoPlayerPanel(
         mutex: true,                  // 互斥：同页面只有一个播放器播放
         backdrop: true,               // 控制栏背景遮罩
         playsInline: true,            // iOS 内联播放
-        autoPlayback: !props.preview, // 记忆上次播放位置；审核每次从头看
+        // Per-episode playback resume is managed by useVideoResumeStore instead of Artplayer's URL-keyed autoPlayback.
+        autoPlayback: false,
         airplay: true,                // AirPlay 投屏
         hotkey: true,                 // 键盘快捷键（空格暂停、方向键快进快退、音量调节等）
         subtitleOffset: true,         // 字幕时间偏移微调（设置面板中出现）
@@ -381,19 +515,32 @@ export function useVideoPlayerPanel(
       }
       activeSourceUrl = sourceUrl
       activeGrantExpiry = access.expiresAt ? Date.parse(access.expiresAt) : Number.POSITIVE_INFINITY
+      activeResumeTarget = props.preview ? null : { resourceId: props.resourceId, episodeId: props.episodeId }
+      restoredForTargetKey = null
+      lastResumeSaveAt = 0
+      dismissResumeNotice()
       instance.on?.('video:error', () => { void renewExpiredSource() })
       void applySubtitles(props.player.subtitles, sourceUrl)
 
       applyEmitterGuestState()
       let lastSecond = -1
       instance.on?.('video:timeupdate', () => {
+        savePlaybackPosition(false)
         const second = Math.floor(instance?.currentTime ?? 0)
         if (second === lastSecond) return
         lastSecond = second
         emit('time-change', second)
       })
       if (!props.preview) {
+        instance.on?.('video:pause', () => {
+          savePlaybackPosition(true)
+        })
+        instance.on?.('video:loadedmetadata', () => {
+          maybeRestorePlaybackPosition()
+        })
         instance.on?.('video:ended', () => {
+          clearSavedPlaybackPosition()
+          dismissResumeNotice()
           emit('ended')
         })
       }
@@ -453,18 +600,23 @@ export function useVideoPlayerPanel(
           return
         }
         releaseFmp4Session()
-        if (preparedFmp4 && art.video) {
-          art.video.removeAttribute('crossorigin')
-          activeFmp4Session = preparedFmp4.attach(art.video, () => { void renewExpiredSource() })
-          await sourceSwitcher.switchSource(art, preparedFmp4.objectUrl, false, playbackRequest)
-        } else {
-          if (art.video) art.video.crossOrigin = access.credentials === 'include' ? 'use-credentials' : 'anonymous'
-          await sourceSwitcher.switchSource(art, access.url, false, playbackRequest)
+        isRenewingSource = true
+        try {
+          if (preparedFmp4 && art.video) {
+            art.video.removeAttribute('crossorigin')
+            activeFmp4Session = preparedFmp4.attach(art.video, () => { void renewExpiredSource() })
+            await sourceSwitcher.switchSource(art, preparedFmp4.objectUrl, false, playbackRequest)
+          } else {
+            if (art.video) art.video.crossOrigin = access.credentials === 'include' ? 'use-credentials' : 'anonymous'
+            await sourceSwitcher.switchSource(art, access.url, false, playbackRequest)
+          }
+          if (!playbackRequest.current()) return
+          activeGrantExpiry = access.expiresAt ? Date.parse(access.expiresAt) : Number.POSITIVE_INFINITY
+          art.currentTime = position
+          if (resume) await resumeVideoPlayback(art, playbackRequest)
+        } finally {
+          isRenewingSource = false
         }
-        if (!playbackRequest.current()) return
-        activeGrantExpiry = access.expiresAt ? Date.parse(access.expiresAt) : Number.POSITIVE_INFINITY
-        art.currentTime = position
-        if (resume) await resumeVideoPlayback(art, playbackRequest)
       } catch {
         // Keep the player's visible load error; repeated failures must not create an authorization loop.
       } finally {
@@ -502,6 +654,10 @@ export function useVideoPlayerPanel(
   onMounted(() => {
     mounted = true
     void bootstrapArtplayer()
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pagehide', handlePageHideOrUnload)
+      window.addEventListener('beforeunload', handlePageHideOrUnload)
+    }
     if (typeof document !== 'undefined') {
       document.addEventListener('click', handleDocumentClickForPopovers)
       // 捕获阶段：要赶在插件自己的监听器之前（见 handleGuestLoginGate）
@@ -511,10 +667,16 @@ export function useVideoPlayerPanel(
   })
 
   onBeforeUnmount(() => {
+    savePlaybackPosition(true)
+    dismissResumeNotice()
     disposed = true
     disposeArtplayer()
     releaseSubtitleSources()
     unbindGuestLoginGate()
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('pagehide', handlePageHideOrUnload)
+      window.removeEventListener('beforeunload', handlePageHideOrUnload)
+    }
     if (typeof document !== 'undefined') {
       document.removeEventListener('click', handleDocumentClickForPopovers)
     }
@@ -530,7 +692,12 @@ export function useVideoPlayerPanel(
       try {
         if (!request.current()) return
         const next = props.player.sourceUrl
-        if (!next) { disposeArtplayer(); return }
+        if (!next) {
+          savePlaybackPosition(true)
+          dismissResumeNotice()
+          disposeArtplayer()
+          return
+        }
         const art = instance
         const playbackRequest = { current: () => instance === art && request.current(), signal: request.signal }
         if (art && activeSourceUrl === next) {
@@ -543,6 +710,8 @@ export function useVideoPlayerPanel(
           await applySubtitles(props.player.subtitles, next)
           return
         }
+        savePlaybackPosition(true)
+        dismissResumeNotice()
         if (art?.switchUrl) {
           resumeAfterSourceSwitch ||= art.playing
           try {
@@ -556,6 +725,9 @@ export function useVideoPlayerPanel(
               return
             }
             releaseFmp4Session()
+            activeResumeTarget = props.preview ? null : { resourceId: props.resourceId, episodeId: props.episodeId }
+            restoredForTargetKey = null
+            lastResumeSaveAt = 0
             if (preparedFmp4 && art.video) {
               art.video.removeAttribute('crossorigin')
               activeFmp4Session = preparedFmp4.attach(art.video, () => { void renewExpiredSource() })
@@ -748,6 +920,9 @@ export function useVideoPlayerPanel(
     artplayerHost,
     playerState,
     retryPlayer,
+    resumeNotice,
+    restartFromBeginning,
+    dismissResumeNotice,
     draft,
     danmakuVisible,
     danmakuMode,

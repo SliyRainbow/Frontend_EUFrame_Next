@@ -825,6 +825,11 @@ export default {
         playNow: '立即播放',
         cancel: '取消'
       },
+      resume: {
+        notice: '已为您定位至 {time}',
+        restart: '从头播放',
+        dismiss: '关闭提示'
+      },
       danmakuList: {
         title: '弹幕列表',
         loading: '正在加载弹幕…',
