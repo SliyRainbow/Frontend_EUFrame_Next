@@ -21,7 +21,7 @@ withDefaults(defineProps<{
 /** 已经关注了这位创作者，上层据此把卡片移出推荐并重新取动态。 */
 const emit = defineEmits<{ followed: [id: string] }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const apiBase = useRuntimeConfig().public.apiBase as string | undefined
 /** 逐张卡记在途状态：一次点击只该让被点的那张按钮转圈 */
 const following = ref<string[]>([])
@@ -86,7 +86,7 @@ async function follow(creator: SuggestedCreator) {
             class="block truncate text-sm font-semibold text-slate-900 hover:text-blue-600 dark:text-slate-100 dark:hover:text-blue-400"
           >{{ creator.displayName }}</NuxtLink>
           <p class="truncate text-xs text-slate-500 dark:text-slate-400">
-            {{ t('feed.following.suggest.creatorStats', { works: formatCount(creator.works), likes: formatCount(creator.likes) }) }}
+            {{ t('feed.following.suggest.creatorStats', { works: formatCount(creator.works, locale), likes: formatCount(creator.likes, locale) }) }}
           </p>
         </div>
         <!-- 侧栏窄：紧凑排法省掉加号，把宽度让给作品数与获赞数；在途时转圈顶替文字，min-w 保持按钮不变宽 -->

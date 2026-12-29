@@ -40,7 +40,7 @@ function mapTrack(track: MusicTrack): MusicMediaSource {
   }
 }
 
-export function mapContentArticleToMusicDetail(article: ContentArticleDetail): MusicDetailDTO {
+export function mapContentArticleToMusicDetail(article: ContentArticleDetail, locale = 'zh-CN'): MusicDetailDTO {
   if (article.type !== 'MUSIC' || article.content.kind !== 'MUSIC') {
     throw new Error('内容不是音乐文章')
   }
@@ -63,8 +63,8 @@ export function mapContentArticleToMusicDetail(article: ContentArticleDetail): M
     album,
     releaseDate,
     publishedAt: formatContentDate(article.publishedAt),
-    views: formatContentCount(article.stats.views),
-    likes: formatContentCount(article.stats.likes),
+    views: formatContentCount(article.stats.views, locale),
+    likes: formatContentCount(article.stats.likes, locale),
     liked: false,
     collected: false,
     summary: article.summary,
@@ -73,8 +73,8 @@ export function mapContentArticleToMusicDetail(article: ContentArticleDetail): M
     taxonomy: [...article.taxonomy],
     coverUrl: article.cover?.url ?? firstTrack?.cover?.url ?? '',
     audioSources: tracks.map(mapTrack),
-    author: mapContentAuthor(article),
-    actions: buildContentActions(article, downloadGroups.length > 0),
+    author: mapContentAuthor(article, locale),
+    actions: buildContentActions(article, downloadGroups.length > 0, locale),
     comments: [],
     recommendations: [],
     lyrics: firstLyrics,

@@ -60,7 +60,12 @@ export const useMessageCenterStore = defineStore('message-center', {
       this.$reset()
     },
 
-    upsertConversationFromMessage(msg: ChatMessageDTO, currentUserId: ApiId, reading = true) {
+    upsertConversationFromMessage(
+      msg: ChatMessageDTO,
+      currentUserId: ApiId,
+      reading = true,
+      fallbackUserName?: (userId: string) => string
+    ) {
       const normalized = normalizeMessage(msg)
       const currentId = normalizeId(currentUserId, 'current user id')
       const otherId = normalized.senderId === currentId ? normalized.receiverId : normalized.senderId
@@ -83,7 +88,7 @@ export const useMessageCenterStore = defineStore('message-center', {
       } else {
         list.unshift({
           otherUserId: otherId,
-          otherUserName: `用户 ${otherId}`,
+          otherUserName: fallbackUserName ? fallbackUserName(otherId) : `用户 ${otherId}`,
           otherUserAvatar: '',
           lastMessageId: isValidId(normalized.id) ? normalized.id : undefined,
           lastMessage: normalized.content,
@@ -95,7 +100,11 @@ export const useMessageCenterStore = defineStore('message-center', {
       if (shouldBumpUnread) this.unreadTotal += 1
     },
 
-    replacePendingMessage(msg: ChatMessageDTO, currentUserId: ApiId): boolean {
+    replacePendingMessage(
+      msg: ChatMessageDTO,
+      currentUserId: ApiId,
+      fallbackUserName?: (userId: string) => string
+    ): boolean {
       const normalized = normalizeMessage(msg)
       const currentId = normalizeId(currentUserId, 'current user id')
       if (!normalized.clientId || normalized.senderId !== currentId || this.activeMessages.length === 0) return false
@@ -104,7 +113,7 @@ export const useMessageCenterStore = defineStore('message-center', {
       const updated = this.activeMessages.slice()
       updated[idx] = { ...normalized, pending: false }
       this.activeMessages = updated
-      this.upsertConversationFromMessage(normalized, currentId)
+      this.upsertConversationFromMessage(normalized, currentId, true, fallbackUserName)
       return true
     },
 

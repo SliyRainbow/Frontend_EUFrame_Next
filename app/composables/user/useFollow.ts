@@ -8,11 +8,12 @@
  * 因为是一次性弹窗数据，不需要长期持有；不值得为此再造一个状态层。
  */
 import { ref } from 'vue'
-import { useRuntimeConfig } from '#imports'
+import { useI18n, useRuntimeConfig } from '#imports'
 import { setFollowing as setFollowingApi, type FollowResult } from '../../features/user/api/follow'
 import { useAuthSession } from '../auth/useAuthSession'
 
 export function useFollow() {
+  const { t } = useI18n()
   const { isAuthenticated } = useAuthSession()
   const config = useRuntimeConfig()
   const apiBase = config.public.apiBase as string | undefined
@@ -21,10 +22,10 @@ export function useFollow() {
   const error = ref<unknown>(null)
 
   async function setFollowing(id: number | string, follow: boolean): Promise<FollowResult> {
-    if (pending.value) throw new Error('请求处理中')
+    if (pending.value) throw new Error(t('common.errors.requestInProgress'))
     // cookie 鉴权下 service 走浏览器 cookie，不传 token；
     // 这里仍提前判 isAuthenticated 是为了给 UI 友好提示（省一次 401 round-trip）
-    if (!isAuthenticated.value) throw new Error('未登录')
+    if (!isAuthenticated.value) throw new Error(t('common.errors.notLoggedIn'))
     pending.value = true
     error.value = null
     try {

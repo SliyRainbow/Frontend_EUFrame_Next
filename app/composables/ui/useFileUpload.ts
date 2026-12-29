@@ -7,7 +7,7 @@
  * 默认公开展示（存好即是公开素材）；只给自己看的图（主题背景）传 `visibility: 'private'`。
  */
 import { computed, ref, watch } from 'vue'
-import { useRuntimeConfig } from '#imports'
+import { useI18n, useRuntimeConfig } from '#imports'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useUploadPolicy } from '../system/useUploadPolicy'
 import { useRequestScope } from './useRequestScope'
@@ -22,6 +22,7 @@ export interface UploadOptions {
 }
 
 export function useFileUpload() {
+  const { t } = useI18n()
   const auth = useAuthSession()
   const isAuthenticated = auth.isAuthenticated ?? computed(() => true)
   const sessionKey = auth.sessionKey ?? ref('guest')
@@ -44,7 +45,7 @@ export function useFileUpload() {
   }, { flush: 'sync' })
 
   async function upload(file: File, opts: UploadOptions = {}): Promise<string> {
-    if (!isAuthenticated.value) throw new Error('未登录')
+    if (!isAuthenticated.value) throw new Error(t('common.errors.notLoggedIn'))
     if (!opts.skipValidation) {
       // 头像、Banner 等共用全局格式与图片大小规则；后端另行核对文件头和像素尺寸。
       const problem = policy.problem(file, 'siteImage')
@@ -75,7 +76,7 @@ export function useFileUpload() {
       await task.start()
       if (!operation.current()) throw new DOMException('Upload canceled', 'AbortError')
       const assetId = task.completion?.assetId
-      if (task.status !== 'completed' || !assetId) throw task.error ?? new Error('图片上传失败')
+      if (task.status !== 'completed' || !assetId) throw task.error ?? new Error(t('common.errors.imageUploadFailed'))
       const url = mediaAssetContentUrl(assetId)
       lastUrl.value = url
       return url

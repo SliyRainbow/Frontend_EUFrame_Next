@@ -276,6 +276,13 @@ export default {
       upload: 'How to submit',
       market: 'Merch market',
       feedback: 'Feedback'
+    },
+    bubbles: {
+      pickedFromList: 'Picked a work from this list for you.',
+      browsingArchive: 'Let us explore an archive section and see what catches your eye.',
+      backToTop: 'Back at the top of the page.',
+      playerHere: 'Here is the player.',
+      detailsHere: 'Here are the work details.'
     }
   }
 }

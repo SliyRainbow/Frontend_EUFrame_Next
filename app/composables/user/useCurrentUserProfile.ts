@@ -3,7 +3,7 @@
  *
  * 身份变化时使缓存和旧请求失效；sessionStorage 只保存经过白名单筛选的展示字段。
  */
-import { useRuntimeConfig, useState } from '#imports'
+import { useI18n, useRuntimeConfig, useState } from '#imports'
 import { toErrorMessage } from '../../utils/errorMessage'
 import { onMounted, watch } from 'vue'
 import { fetchCurrentUserProfile, updateUserProfile, type UserProfileVO, type UserUpdatePayload } from '../../features/user/api/profile'
@@ -84,6 +84,7 @@ function writeCache(value: UserProfileVO | null) {
 }
 
 export function useCurrentUserProfile(options: { autoLoad?: boolean } = {}) {
+  const { t } = useI18n()
   const { currentUser, sessionKey, isAuthenticated } = useAuthSession()
   const apiBase = useRuntimeConfig().public.apiBase as string | undefined
   const profile = useState<UserProfileVO | null>('current-user-profile', () => null)
@@ -129,7 +130,7 @@ export function useCurrentUserProfile(options: { autoLoad?: boolean } = {}) {
       return fresh
     } catch (reason) {
       if (expected !== sessionKey.value || requestVersion !== version.value) return null
-      error.value = toErrorMessage(reason, '用户资料加载失败')
+      error.value = toErrorMessage(reason, t('common.errors.profileLoadFailed'))
       throw reason
     } finally {
       if (requestVersion === version.value) pending.value = false
@@ -142,7 +143,7 @@ export function useCurrentUserProfile(options: { autoLoad?: boolean } = {}) {
   }
 
   async function update(payload: UserUpdatePayload) {
-    if (!isAuthenticated.value) throw new Error('未登录')
+    if (!isAuthenticated.value) throw new Error(t('common.errors.notLoggedIn'))
     const expected = sessionKey.value
     const requestVersion = ++version.value
     pending.value = true
@@ -156,7 +157,7 @@ export function useCurrentUserProfile(options: { autoLoad?: boolean } = {}) {
       return updated
     } catch (reason) {
       if (expected === sessionKey.value && requestVersion === version.value) {
-        error.value = toErrorMessage(reason, '用户资料更新失败')
+        error.value = toErrorMessage(reason, t('common.errors.profileUpdateFailed'))
       }
       throw reason
     } finally {

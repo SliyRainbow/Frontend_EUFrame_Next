@@ -11,10 +11,10 @@ import { useContentHeroFeed } from '../../composables/content/useContentHeroFeed
 import { useSeo } from '../../composables/ui/useSeo'
 import { mapContentToGameCard } from '../../features/content/presentation/feedMappers'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const { category: activeCategory, name: categoryName, description: categoryDescription, section } = useContentDiscovery('GAME')
 const popular = useContentHeroFeed('GAME', 6)
-const popularGames = computed(() => popular.items.value.slice(0, 6).map(mapContentToGameCard))
+const popularGames = computed(() => popular.items.value.slice(0, 6).map(item => mapContentToGameCard(item, locale.value)))
 const showPopularSkeleton = computed(() => !popular.loaded.value && !popularGames.value.length && !popular.error.value)
 const showPopularEmpty = computed(() => popular.loaded.value && !popularGames.value.length)
 useSeo({

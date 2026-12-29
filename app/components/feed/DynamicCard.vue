@@ -31,7 +31,7 @@ const emit = defineEmits<{
   unfollow: [author: { id: string; name: string }]
 }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 const author = computed(() => props.entry.kind === 'CONTENT'
   ? {
@@ -136,7 +136,7 @@ function onMenu(item: UMdMenuItem) {
         :aria-label="`${t('feed.following.footer.comment')} ${commentCount}`"
       >
         <UIcon name="i-lucide-message-square" class="size-4" />
-        <span class="tabular-nums">{{ commentCount ? formatCount(commentCount) : t('feed.following.footer.comment') }}</span>
+        <span class="tabular-nums">{{ commentCount ? formatCount(commentCount, locale) : t('feed.following.footer.comment') }}</span>
       </NuxtLink>
       <button
         type="button"
@@ -149,7 +149,7 @@ function onMenu(item: UMdMenuItem) {
         @click="emit('react', entry)"
       >
         <UIcon :name="reaction.icon" class="size-4" />
-        <span class="tabular-nums">{{ reaction.count ? formatCount(reaction.count) : reaction.label }}</span>
+        <span class="tabular-nums">{{ reaction.count ? formatCount(reaction.count, locale) : reaction.label }}</span>
       </button>
     </footer>
   </article>

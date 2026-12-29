@@ -1,6 +1,6 @@
 import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
-import { useRuntimeConfig } from '#imports'
+import { useI18n, useRuntimeConfig } from '#imports'
 import {
   fetchSignInCalendar,
   performSignIn
@@ -21,6 +21,7 @@ function currentAccountId(): string | null {
 }
 
 export function useCheckIn(options: UseCheckInOptions = {}) {
+  const { t } = useI18n()
   const store = useCheckInStore()
   const state = storeToRefs(store)
   const auth = useAuthSession()
@@ -87,9 +88,9 @@ export function useCheckIn(options: UseCheckInOptions = {}) {
   }
 
   async function signIn() {
-    if (typeof window === 'undefined' || !auth.isAuthenticated.value) throw new Error('未登录')
+    if (typeof window === 'undefined' || !auth.isAuthenticated.value) throw new Error(t('common.errors.notLoggedIn'))
     const accountId = currentAccountId()
-    if (!accountId) throw new Error('未登录')
+    if (!accountId) throw new Error(t('common.errors.notLoggedIn'))
     const epoch = runtime.accountEpoch
     store.pending = true
     store.error = null

@@ -11,10 +11,10 @@ import { useContentHeroFeed } from '../../composables/content/useContentHeroFeed
 import { useSeo } from '../../composables/ui/useSeo'
 import { mapContentToLiteratureBook } from '../../features/content/presentation/feedMappers'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const { category: activeCategory, name: categoryName, description: categoryDescription, section } = useContentDiscovery('LITERATURE')
 const popular = useContentHeroFeed('LITERATURE', 6)
-const popularBooks = computed(() => popular.items.value.map(mapContentToLiteratureBook))
+const popularBooks = computed(() => popular.items.value.map(item => mapContentToLiteratureBook(item, locale.value)))
 const showPopularSkeleton = computed(() => !popular.loaded.value && !popularBooks.value.length && !popular.error.value)
 const showPopularEmpty = computed(() => popular.loaded.value && !popularBooks.value.length)
 useSeo({

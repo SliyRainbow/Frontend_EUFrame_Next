@@ -27,7 +27,11 @@ interface FallbackDomain {
   description: string
 }
 
-const FALLBACK_DOMAINS: readonly FallbackDomain[] = [
+function isEnglishLocale(locale?: string): boolean {
+  return Boolean(locale && locale.toLowerCase().startsWith('en'))
+}
+
+const FALLBACK_DOMAINS_ZH: readonly FallbackDomain[] = [
   { key: 'oauth', title: '认证与授权协议', description: 'OAuth 2.0 授权码（PKCE）令牌签发、轮换续期、主动吊销及实时连接握手票据。' },
   { key: 'content', title: '内容作品与创作', description: '五大分区内容流、分类词条、作品与章节详情及创作者投稿管理。' },
   { key: 'interaction', title: '互动评论与收藏', description: '作品点赞、评论与楼中楼回复列表、个人默认收藏夹及公开收藏内容查询。' },
@@ -41,22 +45,40 @@ const FALLBACK_DOMAINS: readonly FallbackDomain[] = [
   { key: 'system', title: '站点配置、文档与治理', description: '站点公开基础设置、媒体跨域源配置、用户帮助文档目录及违规内容举报。' }
 ]
 
-function inferDomainFromPath(path: string): FallbackDomain {
-  if (path.startsWith('/api/oauth/') || path.startsWith('/api/v1/auth/')) return FALLBACK_DOMAINS[0]!
+const FALLBACK_DOMAINS_EN: readonly FallbackDomain[] = [
+  { key: 'oauth', title: 'Authentication & OAuth', description: 'OAuth 2.0 Authorization Code (PKCE) token issuance, rotation, revocation, and realtime handshake tickets.' },
+  { key: 'content', title: 'Content Works & Creation', description: 'Content feeds across all five sections, taxonomy terms, work/chapter details, and creator submission management.' },
+  { key: 'interaction', title: 'Interactions, Comments & Collections', description: 'Work likes, threaded comments and replies, personal default collections, and public collection queries.' },
+  { key: 'discovery', title: 'Recommendations, Feed & Search', description: 'Personalized recommendations, negative feedback controls, interest preferences, following timeline, and site-wide search.' },
+  { key: 'forum', title: 'Community Forum & Moderation', description: 'Forum boards, topics, polls and ratings, replies, topic bookmarks, and moderator workflows.' },
+  { key: 'media', title: 'Media Assets & Chunked Uploads', description: 'Protected media preview/download access, resumable chunked upload sessions, and personal asset management.' },
+  { key: 'account', title: 'Profiles, Wallet & Decorations', description: 'Public profiles, follow graph, account privacy, view history, wallet ledger, content passes, check-in growth, and decorations.' },
+  { key: 'messages', title: 'Private Messages & Notifications', description: 'Direct message conversations, chat history, read receipts, and system notification sync.' },
+  { key: 'commerce', title: 'Merch Market & Buyer Orders', description: 'Public storefront, product reviews, shopping cart, addresses, idempotent checkout, order payment, and after-sales.' },
+  { key: 'merchant', title: 'Merchant Onboarding & Fulfillment', description: 'Merchant applications, shop settings, products and SKU inventory, promotions, shipping, after-sales, and payouts.' },
+  { key: 'system', title: 'Site Settings, Docs & Governance', description: 'Public site configuration, media origin rules, user documentation catalog, and abuse reporting.' }
+]
+
+function fallbackDomainsFor(locale = 'zh-CN'): readonly FallbackDomain[] {
+  return isEnglishLocale(locale) ? FALLBACK_DOMAINS_EN : FALLBACK_DOMAINS_ZH
+}
+
+function inferDomainFromPath(path: string, domains: readonly FallbackDomain[]): FallbackDomain {
+  if (path.startsWith('/api/oauth/') || path.startsWith('/api/v1/auth/')) return domains[0]!
   if (path.startsWith('/api/v1/content/documents') || path.startsWith('/api/v1/system/') || path.startsWith('/api/v1/moderation/')) {
-    return FALLBACK_DOMAINS[10]!
+    return domains[10]!
   }
-  if (path.startsWith('/api/v1/content/')) return FALLBACK_DOMAINS[1]!
-  if (path.startsWith('/api/v1/interaction/') || path.startsWith('/api/v1/collections/')) return FALLBACK_DOMAINS[2]!
+  if (path.startsWith('/api/v1/content/')) return domains[1]!
+  if (path.startsWith('/api/v1/interaction/') || path.startsWith('/api/v1/collections/')) return domains[2]!
   if (path.startsWith('/api/v1/recommendations') || path.startsWith('/api/v1/feed/') || path.startsWith('/api/v1/search/')) {
-    return FALLBACK_DOMAINS[3]!
+    return domains[3]!
   }
-  if (path.startsWith('/api/v1/forum/') || path.startsWith('/api/v1/me/favorites/topics')) return FALLBACK_DOMAINS[4]!
-  if (path.startsWith('/api/v1/media')) return FALLBACK_DOMAINS[5]!
-  if (path.startsWith('/api/v1/messages/')) return FALLBACK_DOMAINS[7]!
-  if (path.startsWith('/api/v1/commerce/merchant/') || path.startsWith('/api/v1/commerce/merchants/')) return FALLBACK_DOMAINS[9]!
-  if (path === '/api/v1/checkouts' || path.startsWith('/api/v1/commerce/')) return FALLBACK_DOMAINS[8]!
-  return FALLBACK_DOMAINS[6]!
+  if (path.startsWith('/api/v1/forum/') || path.startsWith('/api/v1/me/favorites/topics')) return domains[4]!
+  if (path.startsWith('/api/v1/media')) return domains[5]!
+  if (path.startsWith('/api/v1/messages/')) return domains[7]!
+  if (path.startsWith('/api/v1/commerce/merchant/') || path.startsWith('/api/v1/commerce/merchants/')) return domains[9]!
+  if (path === '/api/v1/checkouts' || path.startsWith('/api/v1/commerce/')) return domains[8]!
+  return domains[6]!
 }
 
 function classifyAccess(path: string, operation: RawOpenApiOperation): OpenApiAccessKind {
@@ -102,21 +124,26 @@ function formatSchemaType(schema: RawOpenApiSchema | undefined, schemas: Record<
   return resolved.format ? `${base} (${resolved.format})` : base
 }
 
-function formatConstraints(schema: RawOpenApiSchema | undefined, schemas: Record<string, RawOpenApiSchema>): string {
+function formatConstraints(
+  schema: RawOpenApiSchema | undefined,
+  schemas: Record<string, RawOpenApiSchema>,
+  locale = 'zh-CN'
+): string {
   const { resolved } = derefSchema(schema, schemas)
   if (!resolved) return ''
+  const isEn = isEnglishLocale(locale)
   const notes: string[] = []
   if (resolved.description) notes.push(resolved.description)
-  if (resolved.enum?.length) notes.push(`可选值: ${resolved.enum.join(' | ')}`)
+  if (resolved.enum?.length) notes.push(`${isEn ? 'Allowed' : '可选值'}: ${resolved.enum.join(' | ')}`)
   if (resolved.minimum !== undefined) notes.push(`>= ${resolved.minimum}`)
   if (resolved.maximum !== undefined) notes.push(`<= ${resolved.maximum}`)
   if (resolved.minLength !== undefined || resolved.maxLength !== undefined) {
     const min = resolved.minLength ?? 0
     const max = resolved.maxLength !== undefined ? String(resolved.maxLength) : '∞'
-    notes.push(`长度 ${min}..${max}`)
+    notes.push(`${isEn ? 'Length' : '长度'} ${min}..${max}`)
   }
-  if (resolved.default !== undefined) notes.push(`默认: ${String(resolved.default)}`)
-  if (resolved.nullable) notes.push('可为 null')
+  if (resolved.default !== undefined) notes.push(`${isEn ? 'Default' : '默认'}: ${String(resolved.default)}`)
+  if (resolved.nullable) notes.push(isEn ? 'Nullable' : '可为 null')
   return notes.join(' · ')
 }
 
@@ -125,7 +152,8 @@ function collectSchemaFields(
   schemas: Record<string, RawOpenApiSchema>,
   prefix = '',
   depth = 0,
-  visited = new Set<string>()
+  visited = new Set<string>(),
+  locale = 'zh-CN'
 ): OpenApiFieldRow[] {
   if (!schema || depth > MAX_FIELD_DEPTH) return []
   const { resolved, refName } = derefSchema(schema, schemas)
@@ -136,20 +164,20 @@ function collectSchemaFields(
   if (resolved.type === 'array' && resolved.items) {
     const itemRef = derefSchema(resolved.items, schemas)
     if (itemRef.resolved?.properties) {
-      return collectSchemaFields(resolved.items, schemas, prefix ? `${prefix}[]` : '[]', depth, nextVisited)
+      return collectSchemaFields(resolved.items, schemas, prefix ? `${prefix}[]` : '[]', depth, nextVisited, locale)
     }
     return [{
       path: prefix || '[]',
       typeLabel: formatSchemaType(resolved, schemas),
       required: true,
-      constraints: formatConstraints(resolved.items, schemas),
+      constraints: formatConstraints(resolved.items, schemas, locale),
       depth
     }]
   }
 
   const composed = resolved.allOf ?? resolved.oneOf ?? resolved.anyOf
   if (!resolved.properties && composed?.length) {
-    return composed.flatMap(branch => collectSchemaFields(branch, schemas, prefix, depth, nextVisited))
+    return composed.flatMap(branch => collectSchemaFields(branch, schemas, prefix, depth, nextVisited, locale))
   }
 
   if (!resolved.properties) {
@@ -158,7 +186,7 @@ function collectSchemaFields(
       path: prefix,
       typeLabel: formatSchemaType(resolved, schemas),
       required: false,
-      constraints: formatConstraints(resolved, schemas),
+      constraints: formatConstraints(resolved, schemas, locale),
       depth
     }]
   }
@@ -172,16 +200,16 @@ function collectSchemaFields(
       path: fullPath,
       typeLabel: formatSchemaType(propSchema, schemas),
       required: requiredSet.has(propName),
-      constraints: formatConstraints(propSchema, schemas),
+      constraints: formatConstraints(propSchema, schemas, locale),
       depth
     })
     if (depth < MAX_FIELD_DEPTH - 1) {
       if (propResolved?.properties) {
-        rows.push(...collectSchemaFields(propSchema, schemas, fullPath, depth + 1, nextVisited))
+        rows.push(...collectSchemaFields(propSchema, schemas, fullPath, depth + 1, nextVisited, locale))
       } else if (propResolved?.type === 'array' && propResolved.items) {
         const arrayItem = derefSchema(propResolved.items, schemas)
         if (arrayItem.resolved?.properties) {
-          rows.push(...collectSchemaFields(propResolved.items, schemas, `${fullPath}[]`, depth + 1, nextVisited))
+          rows.push(...collectSchemaFields(propResolved.items, schemas, `${fullPath}[]`, depth + 1, nextVisited, locale))
         }
       }
     }
@@ -294,8 +322,9 @@ function collectOperationSearchTerms(path: string, summary: string, operation: R
  * 将原始 OpenAPI 3 JSON 归一化为按业务域组织的轻量目录模型。
  * 字段级 Schema 展开延迟至单个接口卡片展开时按需计算，确保数百个接口首屏渲染零卡顿。
  */
-export function buildOpenApiReferenceCatalog(raw: RawOpenApiDocument): OpenApiReferenceCatalog {
+export function buildOpenApiReferenceCatalog(raw: RawOpenApiDocument, locale = 'zh-CN'): OpenApiReferenceCatalog {
   const schemas = raw.components?.schemas ?? {}
+  const fallbackDomains = fallbackDomainsFor(locale)
   const declaredTags = raw.tags ?? []
   const isLegacyControllerTags = declaredTags.length === 0
     || declaredTags.every(tag => tag.name.endsWith('-controller'))
@@ -315,7 +344,7 @@ export function buildOpenApiReferenceCatalog(raw: RawOpenApiDocument): OpenApiRe
       tagNameToDomainKey.set(tag.name, key)
     }
   } else {
-    for (const domain of FALLBACK_DOMAINS) {
+    for (const domain of fallbackDomains) {
       domainMap.set(domain.key, {
         key: domain.key,
         title: domain.title,
@@ -335,7 +364,7 @@ export function buildOpenApiReferenceCatalog(raw: RawOpenApiDocument): OpenApiRe
       const operation = pathItem[lowerMethod]
       if (!operation) continue
       const method = lowerMethod.toUpperCase() as OpenApiHttpMethod
-      const fallbackDomain = inferDomainFromPath(path)
+      const fallbackDomain = inferDomainFromPath(path, fallbackDomains)
       const firstTag = operation.tags?.[0] ?? ''
       const domainKey = (!isLegacyControllerTags && (operation['x-domain'] || tagNameToDomainKey.get(firstTag)))
         || fallbackDomain.key
@@ -390,7 +419,8 @@ export function buildOpenApiReferenceCatalog(raw: RawOpenApiDocument): OpenApiRe
  */
 export function resolveOpenApiEndpointDetail(
   endpoint: OpenApiEndpointItem,
-  schemas: Record<string, RawOpenApiSchema>
+  schemas: Record<string, RawOpenApiSchema>,
+  locale = 'zh-CN'
 ): OpenApiEndpointDetail {
   const parameters: OpenApiParameterView[] = [...(endpoint.raw.parameters ?? [])]
     .sort((a, b) => (PARAM_ORDER[a.in] ?? 9) - (PARAM_ORDER[b.in] ?? 9))
@@ -399,7 +429,7 @@ export function resolveOpenApiEndpointDetail(
       location: param.in,
       required: Boolean(param.required || param.in === 'path'),
       typeLabel: formatSchemaType(param.schema, schemas),
-      constraints: [param.description, formatConstraints(param.schema, schemas)].filter(Boolean).join(' · ')
+      constraints: [param.description, formatConstraints(param.schema, schemas, locale)].filter(Boolean).join(' · ')
     }))
 
   let requestBody: OpenApiBodyView | null = null
@@ -408,7 +438,7 @@ export function resolveOpenApiEndpointDetail(
     const [contentType, media] = Object.entries(rawBody.content)[0] ?? []
     if (contentType && media) {
       const { refName } = derefSchema(media.schema, schemas)
-      const fields = collectSchemaFields(media.schema, schemas)
+      const fields = collectSchemaFields(media.schema, schemas, '', 0, new Set<string>(), locale)
       const sample = buildSampleValue(media.schema, schemas)
       requestBody = {
         contentType,
@@ -461,7 +491,7 @@ export function resolveOpenApiEndpointDetail(
     }
 
     const { unwrapped, schemaName, isEnvelope } = unwrapApiDataEnvelope(media.schema, schemas)
-    const fields = collectSchemaFields(unwrapped, schemas)
+    const fields = collectSchemaFields(unwrapped, schemas, '', 0, new Set<string>(), locale)
     const innerSample = buildSampleValue(unwrapped, schemas)
     const fullSample = isEnvelope ? { data: innerSample } : innerSample
 

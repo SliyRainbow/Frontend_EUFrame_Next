@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from '#imports'
 import ContentFeedbackCard from '../../recommendation/ContentFeedbackCard.vue'
 import type { RecommendationCardFeedback } from '../../../composables/recommendation/useRecommendationCardFeedback'
 import VideoCard from './VideoCard.vue'
@@ -32,12 +33,13 @@ const variant = computed<Variant>(() => {
   return 'gallery'
 })
 
-const videoData = computed(() => mapContentToVideoCard(props.item))
-const galleryData = computed(() => mapContentToGalleryCard(props.item))
-const gameData = computed(() => mapContentToGameCard(props.item))
-const literatureData = computed(() => mapContentToLiteratureBook(props.item))
+const { locale } = useI18n()
+const videoData = computed(() => mapContentToVideoCard(props.item, locale.value))
+const galleryData = computed(() => mapContentToGalleryCard(props.item, locale.value))
+const gameData = computed(() => mapContentToGameCard(props.item, locale.value))
+const literatureData = computed(() => mapContentToLiteratureBook(props.item, locale.value))
 // 异构列表不分榜，rank 传 0 占位（卡内不显示 rank）
-const musicData = computed(() => mapContentToMusicTrack(props.item, 0))
+const musicData = computed(() => mapContentToMusicTrack(props.item, 0, locale.value))
 </script>
 
 <template>

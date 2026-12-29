@@ -13,7 +13,7 @@ import { formatCount, formatDurationMs } from '../../features/content/presentati
 import type { ContentFeedItem } from '../../features/content/model/feed'
 
 const props = defineProps<{ work: ContentFeedItem; href: string }>()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 const coverFailed = ref(false)
 watch(() => props.work.coverUrl, () => { coverFailed.value = false })
@@ -84,7 +84,7 @@ const detail = computed(() => {
         <span v-if="detail" class="min-w-0 truncate">{{ detail }}</span>
         <span class="inline-flex shrink-0 items-center gap-1">
           <UIcon name="i-lucide-eye" class="size-3" />
-          <span class="tabular-nums">{{ formatCount(work.viewCount) }}</span>
+          <span class="tabular-nums">{{ formatCount(work.viewCount, locale) }}</span>
         </span>
       </p>
     </div>

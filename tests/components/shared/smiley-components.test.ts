@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { useI18n } from '#imports'
 import SmileyText from '../../../app/components/shared/SmileyText.vue'
 import SmileyPicker from '../../../app/components/shared/SmileyPicker.vue'
 
@@ -46,4 +47,30 @@ describe('SmileyPicker', () => {
     const emitted = wrapper.emitted('select')
     expect(emitted?.[0]?.[0]).toMatch(/^\[g=[^/]+\/[^\]]+\]$/)
   })
+
+  it('displays localized category labels in en-US while still emitting raw legacy shortcodes', async () => {
+    const i18n = useI18n()
+    i18n.locale.value = 'en-US'
+    try {
+      const wrapper = mount(SmileyPicker, { global })
+      await wrapper.get('[data-testid="smiley-picker-toggle"]').trigger('click')
+
+      const classicTab = wrapper.get('[data-testid="smiley-category-经典"]')
+      const ponyTab = wrapper.get('[data-testid="smiley-category-小马"]')
+      expect(classicTab.text()).toBe('Classic')
+      expect(ponyTab.text()).toBe('Pony')
+
+      await ponyTab.trigger('click')
+      const firstImg = wrapper.get('[data-testid="smiley-picker-panel"] img')
+      expect(firstImg.attributes('src')).toContain('/smilies/%E5%B0%8F%E9%A9%AC/')
+      await firstImg.element.closest('button')!.dispatchEvent(new MouseEvent('click'))
+      expect(wrapper.emitted('select')?.[0]?.[0]).toMatch(/^\[g=小马\/[^\]]+\]$/)
+    } finally {
+      i18n.locale.value = 'zh-CN'
+    }
+  })
+})
+
+afterEach(() => {
+  useI18n().locale.value = 'zh-CN'
 })

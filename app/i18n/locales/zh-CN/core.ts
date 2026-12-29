@@ -22,7 +22,11 @@ export default {
     commentRepliesMore: '加载更多回复（剩余 {count} 条）',
     smilies: {
       picker: '表情',
-      preview: '[表情]'
+      preview: '[表情]',
+      categories: {
+        classic: '经典',
+        pony: '小马'
+      }
     },
     // 评论/回复编辑框的通用工具按钮与未登录引导：论坛与各类作品评论区共用一套，不按内容类型分文案
     commentEditor: {
@@ -107,6 +111,16 @@ export default {
       fullscreen: '切换全屏',
       loadFailed: '视频暂时无法加载',
       retry: '重新加载'
+    },
+    errors: {
+      notLoggedIn: '未登录',
+      requestInProgress: '请求处理中',
+      profileLoadFailed: '用户资料加载失败',
+      profileUpdateFailed: '用户资料更新失败',
+      imageUploadFailed: '图片上传失败',
+      noConversationSelected: '未选中会话',
+      notLoggedInCannotSendMessage: '未登录，无法发送私信',
+      messageConnectionDisconnected: '消息连接已断开'
     }
   },
   auth: {

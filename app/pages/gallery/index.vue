@@ -10,10 +10,10 @@ import { useContentHeroFeed } from '../../composables/content/useContentHeroFeed
 import { useSeo } from '../../composables/ui/useSeo'
 import { mapContentToGalleryCard } from '../../features/content/presentation/feedMappers'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const { category, name, description, section } = useContentDiscovery('GALLERY')
 const hero = useContentHeroFeed('GALLERY', 6)
-const items = computed(() => hero.items.value.map(item => mapContentToGalleryCard(item)))
+const items = computed(() => hero.items.value.map(item => mapContentToGalleryCard(item, locale.value)))
 useSeo({
   title: () => name.value ? t('taxonomy.seoTitle', { name: name.value, section: t(section.labelKey) }) : t('seo.gallery.title'),
   description: () => t('seo.gallery.description')
