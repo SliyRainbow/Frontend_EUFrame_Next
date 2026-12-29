@@ -8,6 +8,7 @@
  * 每笔退款的细节看退款记录。</p>
  */
 import { useI18n } from '#imports'
+import AfterSaleEvidenceGrid from './AfterSaleEvidenceGrid.vue'
 import type { AfterSaleEvent } from '../../features/commerce/model/afterSale'
 import {
   afterSaleStatusLabel,
@@ -77,6 +78,12 @@ function visibleNote(event: AfterSaleEvent): string | null {
         >
           {{ visibleNote(event) }}
         </p>
+        <AfterSaleEvidenceGrid
+          v-if="event.evidences?.length"
+          :evidences="event.evidences"
+          :title="title(event)"
+          test-id-prefix="after-sale-event-evidence"
+        />
       </li>
     </ol>
     <p v-else class="mt-3.5 text-xs text-[var(--md-sys-color-on-surface-variant)] sm:text-sm">{{ t('pages.afterSales.timeline.empty') }}</p>

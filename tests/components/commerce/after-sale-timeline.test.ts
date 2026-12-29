@@ -65,6 +65,38 @@ describe('AfterSaleTimeline', () => {
   it('says so when there is nothing yet', () => {
     expect(mount(AfterSaleTimeline, { props: { events: [], perspective: 'buyer' } }).text()).toContain('暂无记录')
   })
+
+  it('renders attached evidence thumbnails on timeline events and opens the lightbox when clicked', async () => {
+    const withEvidence: AfterSaleEvent[] = [
+      event({
+        evidences: [
+          { assetId: '701', url: '/api/v1/media/701/content', mimeType: 'image/jpeg', byteSize: 2048, width: 800, height: 600 },
+          { assetId: '702', url: '/api/v1/media/702/content', mimeType: 'image/png', byteSize: 4096, width: 1024, height: 768 }
+        ]
+      })
+    ]
+    const wrapper = mount(AfterSaleTimeline, {
+      props: { events: withEvidence, perspective: 'buyer' },
+      global: { stubs: { UIcon: { props: ['name'], template: '<i :data-icon="name" />' } } }
+    })
+
+    const grid = wrapper.get('[data-testid="after-sale-event-evidence-grid"]')
+    const thumbs = grid.findAll('img')
+    expect(thumbs).toHaveLength(2)
+    expect(thumbs[0]!.attributes('src')).toBe('/api/v1/media/701/content')
+    expect(thumbs[1]!.attributes('src')).toBe('/api/v1/media/702/content')
+
+    await wrapper.get('[data-testid="after-sale-event-evidence-thumb-1"]').trigger('click')
+    const { useImageLightbox } = await import('../../../app/composables/ui/useImageLightbox')
+    expect(useImageLightbox().lightbox.value).toMatchObject({
+      open: true,
+      index: 1,
+      images: [
+        { id: '701', src: '/api/v1/media/701/content' },
+        { id: '702', src: '/api/v1/media/702/content' }
+      ]
+    })
+  })
 })
 
 describe('AfterSaleRefundList', () => {

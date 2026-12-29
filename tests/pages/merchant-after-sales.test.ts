@@ -342,4 +342,24 @@ describe('MerchantAfterSaleDetailPage', () => {
     expect(wrapper.find('[data-testid="merchant-after-sale-reason"]').exists()).toBe(false)
     wrapper.unmount()
   })
+
+  it('submits merchant counter-evidence photos alongside the rejection note', async () => {
+    api.rejectAfterSale.mockResolvedValue(afterSale({ status: 'REJECTED' }))
+    const wrapper = await mountWith(detail(afterSale()))
+
+    await wrapper.get('[data-testid="merchant-after-sale-reject"]').trigger('click')
+    const note = wrapper.get('[data-testid="merchant-after-sale-reject-note"]')
+    ;(note.element as HTMLInputElement).value = '发货打包视频截图完好'
+    await note.trigger('input')
+
+    const uploader = wrapper.findComponent({ name: 'AfterSaleEvidenceUploader' })
+    uploader.vm.$emit('update:modelValue', ['901', '902'])
+    await flushPromises()
+
+    await wrapper.get('[data-testid="merchant-after-sale-reject-confirm"]').trigger('click')
+    await flushPromises()
+
+    expect(api.rejectAfterSale).toHaveBeenCalledWith('5', '发货打包视频截图完好', ['901', '902'], expect.anything())
+    expect(feedback.success).toHaveBeenCalledWith('已拒绝这次售后')
+  })
 })

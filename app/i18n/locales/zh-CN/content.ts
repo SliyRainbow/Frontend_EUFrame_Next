@@ -580,8 +580,25 @@ export default {
         action: '申请平台介入',
         title: '申请平台介入',
         hint: '平台会查看订单记录和双方的说明后作出裁定：支持你，就按原申请退款；不支持，这次售后关闭。',
+        noteLabel: '补充申诉说明（选填）',
+        notePlaceholder: '补充说明你的理由或对店主答复的异议，方便平台核实',
+        evidenceLabel: '补充凭证图片（选填）',
+        evidenceHint: '最多上传 {max} 张私有图片（JPEG / PNG / WebP，单张不超过 {maxMb} MB），仅买卖双方与平台可见。',
         confirm: '确认申请',
         done: '已申请平台介入，请等待平台处理'
+      },
+      evidence: {
+        label: '凭证图片（选填）',
+        hint: '最多上传 {max} 张私有图片（JPEG / PNG / WebP，单张不超过 {maxMb} MB），仅买卖双方与平台可见。',
+        add: '添加图片',
+        remove: '移除图片',
+        previewImage: '查看大图（第 {index} 张）',
+        imageAlt: '售后凭证图片 {index}',
+        lightboxTitle: '售后凭证图片',
+        invalidType: '仅支持上传 JPEG、PNG 或 WebP 格式的图片',
+        fileTooLarge: '单张图片大小不能超过 {maxMb} MB',
+        tooMany: '单次最多上传 {max} 张凭证图片',
+        uploadFailed: '凭证图片上传失败，请重试'
       },
       request: {
         title: '申请售后',

@@ -328,6 +328,8 @@ export default {
         note: 'Reason',
         placeholder: 'Explain why you cannot refund — the buyer will see this',
         hint: 'The buyer sees your reason. If they disagree, they can ask the platform to step in within 7 days and the platform decides.',
+        evidenceLabel: 'Counter-evidence photos (optional)',
+        evidenceHint: 'Attach private photos such as packing or item condition (up to {max} JPEG, PNG, or WebP images, max {maxMb} MB each). Only visible to the buyer, seller, and platform.',
         confirm: 'Decline',
         done: 'Request declined'
       },

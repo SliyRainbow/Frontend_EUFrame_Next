@@ -3,6 +3,7 @@ import { useRuntimeConfig } from '#imports'
 import { registerLogoutHook } from '../auth/useAuthSession'
 import type { Fetcher } from '../../services/http'
 import type {
+  MediaUploadPurpose,
   MediaUploadRecoveryRecord,
   MediaUploadTaskStatus
 } from '../../features/media/model/upload'
@@ -43,7 +44,7 @@ export interface UseMediaUploadHandle {
   tasks: Readonly<Ref<MediaUploadTaskView[]>>
   pending: Readonly<Ref<MediaUploadRecoveryRecord[]>>
   activeCount: Readonly<Ref<number>>
-  createTask: (file: File, mediaKind: string) => UploadTask
+  createTask: (file: File, mediaKind: string, purpose?: MediaUploadPurpose) => UploadTask
   recover: (file: File, record: MediaUploadRecoveryRecord, mediaKind: string) => UploadTask
   findPending: () => MediaUploadRecoveryRecord[]
   removeTask: (task: UploadTask) => void
@@ -88,9 +89,10 @@ export function useMediaUpload(options: UseMediaUploadOptions = {}): UseMediaUpl
     return pending.value
   }
 
-  function taskOptions(mediaKind: string): UploadTaskOptions {
+  function taskOptions(mediaKind: string, purpose?: MediaUploadPurpose): UploadTaskOptions {
     return {
       mediaKind,
+      ...(purpose ? { purpose } : {}),
       apiBase,
       ...(options.fetcher ? { fetcher: options.fetcher } : {}),
       ...(options.api ? { api: options.api } : {}),
@@ -110,8 +112,8 @@ export function useMediaUpload(options: UseMediaUploadOptions = {}): UseMediaUpl
     return task
   }
 
-  function createTask(file: File, mediaKind: string): UploadTask {
-    return attach(new UploadTask(file, taskOptions(mediaKind)))
+  function createTask(file: File, mediaKind: string, purpose?: MediaUploadPurpose): UploadTask {
+    return attach(new UploadTask(file, taskOptions(mediaKind, purpose)))
   }
 
   function recover(
