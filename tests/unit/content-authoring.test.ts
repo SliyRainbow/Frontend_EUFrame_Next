@@ -328,7 +328,7 @@ describe('content composition identity', () => {
     expect(editor.dirty.value).toBe(false)
   })
 
-  it('preserves local changes made while saving instead of replacing them with the server response', async () => {
+  it('preserves local changes made while saving by reconciling id and version without forcing reload', async () => {
     const draft = videoDraft()
     let finish!: () => void
     const pending = new Promise<void>((resolve) => { finish = resolve })
@@ -336,16 +336,211 @@ describe('content composition identity', () => {
       await pending
       return { articleId: '42', version: 0, replayed: false }
     })
-    const latest = { ...structuredClone(draft), id: '42' }
+    const latest = { ...structuredClone(draft), id: '42', version: 0 }
+    latest.video.episodes[0]!.episodeId = '71'
     const editor = useContentEditor({
-      initialDraft: draft, createArticle, fetchArticle: vi.fn(async () => latest)
+      initialDraft: draft,
+      autosave: false,
+      createArticle,
+      fetchArticle: vi.fn(async () => latest)
     })
     const saving = editor.save()
     editor.draft.value.title = 'Local newer title'
     finish()
-    await expect(saving).rejects.toBeInstanceOf(ContentEditorRefreshError)
+    await expect(saving).resolves.toEqual({ articleId: '42', version: 0, replayed: false })
     expect(editor.draft.value.title).toBe('Local newer title')
-    expect(editor.needsReload.value).toBe(true)
+    expect(editor.draft.value.id).toBe('42')
+    expect(editor.draft.value.version).toBe(0)
+    expect(editor.draft.value).toMatchObject({ video: { episodes: [{ episodeId: '71' }] } })
+    expect(editor.needsReload.value).toBe(false)
     expect(editor.dirty.value).toBe(true)
+    expect(editor.lastSavedAt.value).not.toBeNull()
+  })
+})
+
+describe('useContentEditor autosave and local draft recovery', () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+  })
+
+  afterEach(() => {
+    window.localStorage.clear()
+  })
+
+  it('debounces background autosave for dirty, draft-valid work and updates lastSavedAt and autosaveState', async () => {
+    vi.useFakeTimers()
+    const draft = createContentDraft('GALLERY')
+    draft.id = '55'
+    draft.version = 2
+    draft.title = 'Initial title'
+    const updateArticle = vi.fn(async () => ({ articleId: '55', version: 3, replayed: false }))
+    const fetchArticle = vi.fn(async () => {
+      const next = structuredClone(draft)
+      next.version = 3
+      next.title = 'Autosaved title'
+      return next
+    })
+    const editor = useContentEditor({
+      initialDraft: draft,
+      autosaveDelayMs: 1500,
+      localBackupDelayMs: 200,
+      storageScope: 'user-1',
+      updateArticle,
+      fetchArticle
+    })
+
+    editor.draft.value.title = 'Autosaved title'
+    await vi.advanceTimersByTimeAsync(250)
+    // Local backup written before server autosave fires
+    expect(window.localStorage.getItem('euframe:creator-draft:v1:user-1:article:55')).toContain('Autosaved title')
+    expect(updateArticle).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(1300)
+    expect(updateArticle).toHaveBeenCalledTimes(1)
+    expect(editor.dirty.value).toBe(false)
+    expect(editor.version.value).toBe(3)
+    expect(editor.autosaveState.value).toBe('saved')
+    expect(editor.lastSavedAt.value).toMatch(/^\d{4}-\d{2}-\d{2}T/)
+    // Server save clears the local backup
+    expect(window.localStorage.getItem('euframe:creator-draft:v1:user-1:article:55')).toBeNull()
+  })
+
+  it('skips background autosave for IN_REVIEW articles, IN_REVIEW revisions, and invalid drafts', async () => {
+    vi.useFakeTimers()
+    const updateArticle = vi.fn(async () => ({ articleId: '60', version: 2, replayed: false }))
+    const fetchArticle = vi.fn()
+
+    const inReviewDraft = createContentDraft('GALLERY')
+    inReviewDraft.id = '60'
+    inReviewDraft.status = 'IN_REVIEW'
+    inReviewDraft.title = 'Under review'
+    const editor1 = useContentEditor({
+      initialDraft: inReviewDraft,
+      autosaveDelayMs: 500,
+      storageScope: 'user-1',
+      updateArticle,
+      fetchArticle
+    })
+    editor1.draft.value.title = 'Edited while in review'
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(updateArticle).not.toHaveBeenCalled()
+
+    const revisionInReviewDraft = createContentDraft('GALLERY')
+    revisionInReviewDraft.id = '61'
+    revisionInReviewDraft.status = 'PUBLISHED'
+    revisionInReviewDraft.title = 'Published work'
+    revisionInReviewDraft.review = {
+      rejectionReason: null,
+      revision: { status: 'IN_REVIEW', rejectionReason: null, submittedAt: '2026-10-01T00:00:00Z', updatedAt: '2026-10-01T00:00:00Z' }
+    }
+    const editor2 = useContentEditor({
+      initialDraft: revisionInReviewDraft,
+      autosaveDelayMs: 500,
+      storageScope: 'user-1',
+      updateArticle,
+      fetchArticle
+    })
+    editor2.draft.value.title = 'Edited revision while in review'
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(updateArticle).not.toHaveBeenCalled()
+
+    const invalidDraft = createContentDraft('GALLERY')
+    invalidDraft.id = '62'
+    invalidDraft.title = 'Valid initially'
+    const editor3 = useContentEditor({
+      initialDraft: invalidDraft,
+      autosaveDelayMs: 500,
+      storageScope: 'user-1',
+      updateArticle,
+      fetchArticle
+    })
+    editor3.draft.value.title = ''
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(updateArticle).not.toHaveBeenCalled()
+    expect(editor3.validationIssues.value).toEqual([])
+  })
+
+  it('scopes local backups by user and target, restores and discards recovery drafts, and migrates new:<type> on create', async () => {
+    const initial = createContentDraft('GALLERY')
+    initial.title = 'Crash draft'
+    const key = 'euframe:creator-draft:v1:user-a:new:GALLERY'
+    window.localStorage.setItem(key, JSON.stringify({
+      draft: initial,
+      savedAt: '2026-10-02T08:30:00.000Z',
+      baseVersion: 0
+    }))
+
+    // Different user scope must not see user-a's backup
+    const otherUserEditor = useContentEditor({
+      initialDraft: createContentDraft('GALLERY'),
+      autosave: false,
+      storageScope: 'user-b'
+    })
+    expect(otherUserEditor.recoverableDraft.value).toBeNull()
+
+    // Same user sees recoverableDraft and can restore it
+    const createArticle = vi.fn(async () => ({ articleId: '99', version: 0, replayed: false }))
+    const fetchArticle = vi.fn(async () => {
+      const saved = createContentDraft('GALLERY')
+      saved.id = '99'
+      saved.title = 'Crash draft'
+      return saved
+    })
+    const editor = useContentEditor({
+      initialDraft: createContentDraft('GALLERY'),
+      autosave: false,
+      storageScope: 'user-a',
+      createArticle,
+      fetchArticle
+    })
+    expect(editor.recoverableDraft.value?.draft.title).toBe('Crash draft')
+
+    editor.restoreRecoveryDraft()
+    expect(editor.recoverableDraft.value).toBeNull()
+    expect(editor.draft.value.title).toBe('Crash draft')
+    expect(editor.dirty.value).toBe(true)
+
+    // Saving creates article 99 and clears the new:GALLERY backup key
+    await editor.save()
+    expect(editor.draft.value.id).toBe('99')
+    expect(window.localStorage.getItem(key)).toBeNull()
+
+    // Discard removes backup without altering current draft
+    window.localStorage.setItem('euframe:creator-draft:v1:user-a:article:99', JSON.stringify({
+      draft: { ...initial, id: '99', title: 'Stale backup' },
+      savedAt: '2026-10-02T09:00:00.000Z',
+      baseVersion: 0
+    }))
+    const editorReloaded = useContentEditor({
+      initialDraft: { ...createContentDraft('GALLERY'), id: '99', title: 'Server version' },
+      autosave: false,
+      storageScope: 'user-a'
+    })
+    expect(editorReloaded.recoverableDraft.value?.draft.title).toBe('Stale backup')
+    editorReloaded.discardRecoveryDraft()
+    expect(editorReloaded.recoverableDraft.value).toBeNull()
+    expect(editorReloaded.draft.value.title).toBe('Server version')
+    expect(window.localStorage.getItem('euframe:creator-draft:v1:user-a:article:99')).toBeNull()
+  })
+
+  it('degrades gracefully when localStorage throws quota or security errors', async () => {
+    const getSpy = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('SecurityError') })
+    const setSpy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('QuotaExceededError') })
+    const removeSpy = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => { throw new Error('SecurityError') })
+    try {
+      const editor = useContentEditor({
+        initialDraft: createContentDraft('GALLERY'),
+        autosave: false,
+        storageScope: 'user-1'
+      })
+      expect(editor.recoverableDraft.value).toBeNull()
+      editor.draft.value.title = 'Still editable'
+      expect(() => editor.flushLocalBackup()).not.toThrow()
+      expect(() => editor.discardRecoveryDraft()).not.toThrow()
+    } finally {
+      getSpy.mockRestore()
+      setSpy.mockRestore()
+      removeSpy.mockRestore()
+    }
   })
 })

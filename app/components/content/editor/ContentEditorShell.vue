@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, toRef } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, toRef } from 'vue'
 import { useI18n } from '#imports'
 import ArticleDownloadSettings from './ArticleDownloadSettings.vue'
 import CommonFieldsForm from './CommonFieldsForm.vue'
@@ -21,6 +21,7 @@ import {
 import { CONTENT_TYPE_ICONS } from '../../../features/content/presentation/typeIcons'
 import { useContentEditor, type UseContentEditorOptions } from '../../../composables/content/useContentEditor'
 import { useSiteSettings } from '../../../composables/system/useSiteSettings'
+import { formatBusinessTimestamp } from '../../../utils/dateTime'
 import { resolveErrorMessage } from '../../../utils/errorMessage'
 
 const props = defineProps<{
@@ -33,14 +34,18 @@ const emit = defineEmits<{
   submitted: [articleId: string]
 }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const initialDraft = toRef(props, 'initialDraft')
 const siteSettings = useSiteSettings()
 const linkHosts = computed(() => siteSettings.settings.value.content.downloadLinkHosts)
 const reviewRequired = computed(() => siteSettings.settings.value.content.requireReviewBeforePublish)
+const commonImagesPending = ref(false)
+const chapterImagesPending = ref(false)
+const inlineUploadsPending = computed(() => commonImagesPending.value || chapterImagesPending.value)
 const editor = useContentEditor({
   initialDraft: initialDraft.value,
   validationContext: () => ({ linkHosts: linkHosts.value }),
+  canAutosave: () => !inlineUploadsPending.value,
   ...props.serviceOverrides
 })
 const draft = editor.draft
@@ -50,15 +55,27 @@ const submitting = editor.submitting
 const reloading = editor.reloading
 const discarding = editor.discarding
 const busy = editor.busy
+const formLocked = computed(() => submitting.value || reloading.value || discarding.value)
 const needsReload = editor.needsReload
 const error = editor.error
 const conflict = editor.conflict
 const validationIssues = editor.validationIssues
+const lastSavedAt = editor.lastSavedAt
+const autosaveState = editor.autosaveState
+const recoverableDraft = editor.recoverableDraft
 const galleryEditor = ref<InstanceType<typeof GalleryImageEditor> | null>(null)
 const confirmingDiscard = ref(false)
-const commonImagesPending = ref(false)
-const chapterImagesPending = ref(false)
-const inlineUploadsPending = computed(() => commonImagesPending.value || chapterImagesPending.value)
+const recoveryMessage = computed(() => {
+  if (!recoverableDraft.value) return ''
+  const formattedTime = formatBusinessTimestamp(recoverableDraft.value.savedAt, {
+    locale: locale.value,
+    preset: 'dateTime',
+    emptyFallback: ''
+  })
+  return formattedTime
+    ? t('creator.editor.recovery.message', { time: formattedTime })
+    : t('creator.editor.recovery.messageFallback')
+})
 const errorMessage = computed(() => {
   if (validationIssues.value.length) return t('creator.validation.formInvalid')
   return error.value ? resolveErrorMessage(error.value, t, 'creator.validation.formInvalid') : ''
@@ -140,6 +157,37 @@ function setEbookDownloadPolicy(ebookPolicy: DownloadPolicy) {
     ebookPolicy
   }
 }
+
+function restoreRecoveryDraft() {
+  editor.restoreRecoveryDraft()
+}
+
+function discardRecoveryDraft() {
+  editor.discardRecoveryDraft()
+}
+
+function handleKeydown(event: KeyboardEvent) {
+  if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 's') {
+    event.preventDefault()
+    if (!busy.value && !needsReload.value && !inlineUploadsPending.value) {
+      void save()
+    }
+  }
+}
+
+function handlePagehide() {
+  editor.flushLocalBackup()
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', handleKeydown)
+  window.addEventListener('pagehide', handlePagehide)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', handleKeydown)
+  window.removeEventListener('pagehide', handlePagehide)
+})
 </script>
 
 <template>
@@ -170,8 +218,26 @@ function setEbookDownloadPolicy(ebookPolicy: DownloadPolicy) {
       </button>
     </div>
 
+    <div
+      v-if="recoverableDraft"
+      data-testid="editor-recovery-banner"
+      role="status"
+      class="mb-4 flex flex-wrap items-center gap-2 rounded-lg bg-[var(--md-sys-color-secondary-container)] p-3 text-sm text-[var(--md-sys-color-on-secondary-container)]"
+    >
+      <UIcon name="i-lucide-history" class="size-4 shrink-0" />
+      <span class="min-w-0 flex-1 break-words">{{ recoveryMessage }}</span>
+      <div class="flex shrink-0 items-center gap-2">
+        <button type="button" data-testid="editor-recovery-discard" class="h-8 rounded-full px-3 font-semibold hover:bg-black/5 disabled:opacity-50" :disabled="busy" @click="discardRecoveryDraft">
+          {{ t('creator.editor.recovery.discard') }}
+        </button>
+        <button type="button" data-testid="editor-recovery-restore" class="h-8 rounded-full bg-[var(--md-sys-color-primary)] px-3 font-semibold text-[var(--md-sys-color-on-primary)] disabled:opacity-50" :disabled="busy" @click="restoreRecoveryDraft">
+          {{ t('creator.editor.recovery.restore') }}
+        </button>
+      </div>
+    </div>
+
     <main class="space-y-8 rounded-lg bg-[var(--md-sys-color-surface-container-lowest)] p-4 sm:p-6">
-      <fieldset class="min-w-0 space-y-8" :disabled="busy" :inert="busy">
+      <fieldset class="min-w-0 space-y-8" :disabled="formLocked" :inert="formLocked">
         <CommonFieldsForm
           v-model:title="draft.title"
           v-model:summary="draft.summary"
@@ -258,6 +324,8 @@ function setEbookDownloadPolicy(ebookPolicy: DownloadPolicy) {
       :dirty="dirty"
       :saving="saving"
       :submitting="submitting"
+      :last-saved-at="lastSavedAt"
+      :autosave-state="autosaveState"
       :disabled="reloading || discarding || needsReload || inlineUploadsPending"
       :needs-reload="needsReload"
       :conflict="Boolean(conflict)"
