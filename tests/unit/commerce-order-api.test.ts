@@ -211,7 +211,7 @@ describe('commerce order api', () => {
     })
   })
 
-  it('payOrdersBatch POSTs to pay-batch with CASH method and normalizes the payment group response', async () => {
+  it('payOrdersBatch POSTs to pay/batch with CASH method and normalizes the payment group response', async () => {
     const { calls, fetcher } = recordingFetcher({
       groupId: 77,
       outTradeNo: 'PG202612290001',
@@ -225,7 +225,7 @@ describe('commerce order api', () => {
     const result = await payOrdersBatch(['42', '43'], { fetcher, channel: 'ALIPAY' })
 
     expect(calls[0]).toEqual({
-      url: '/api/v1/commerce/orders/pay-batch',
+      url: '/api/v1/commerce/orders/pay/batch',
       options: {
         retry: false,
         method: 'POST',
@@ -245,7 +245,7 @@ describe('commerce order api', () => {
     expect(result.orders.map(o => o.id)).toEqual(['42', '43'])
   })
 
-  it('syncPaymentGroup POSTs to payment-groups sync and normalizes orders and ids', async () => {
+  it('syncPaymentGroup POSTs to payments/groups sync and normalizes orders and ids', async () => {
     const { calls, fetcher } = recordingFetcher({
       groupId: 77,
       outTradeNo: 'PG202612290001',
@@ -259,7 +259,7 @@ describe('commerce order api', () => {
     const result = await syncPaymentGroup('77', { fetcher })
 
     expect(calls[0]).toEqual({
-      url: '/api/v1/commerce/payment-groups/77/sync',
+      url: '/api/v1/commerce/payments/groups/77/sync',
       options: { retry: false, method: 'POST', headers: { 'X-EUFrame-CSRF': '1' }, credentials: 'include' }
     })
     expect(result).toMatchObject({

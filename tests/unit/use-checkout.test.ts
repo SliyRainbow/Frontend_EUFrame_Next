@@ -293,7 +293,7 @@ describe('useCheckout', () => {
     expect(deps.navigate).not.toHaveBeenCalled()
   })
 
-  it('submits a single combined payment form via pay-batch for multi-shop cash checkout and pays points-only orders with points', async () => {
+  it('submits a single combined payment form via pay/batch for multi-shop cash checkout and pays points-only orders with points', async () => {
     const pointsOrder = order('9002', [orderLine({ unitPriceAmount: null, unitPricePoints: 100, lineTotalAmount: '0.00', lineTotalPoints: 100 })])
     profileState.profile = ref({ balance: '0.00', points: 500 })
     const { checkout, deps } = setup({
@@ -325,7 +325,7 @@ describe('useCheckout', () => {
     expect(deps.navigate).not.toHaveBeenCalled()
   })
 
-  it('warns and opens the order center when pay-batch fails for a multi-shop cash checkout', async () => {
+  it('warns and opens the order center when pay/batch fails for a multi-shop cash checkout', async () => {
     profileState.profile = ref({ balance: '0.00', points: 0 })
     const { checkout, deps } = setup({
       checkout: vi.fn(async () => [order('9001'), order('9003')]),
@@ -346,7 +346,7 @@ describe('useCheckout', () => {
     expect(deps.navigate).toHaveBeenCalledWith('/account/orders')
   })
 
-  it('keeps multi-shop BALANCE and POINTS checkouts on per-order payment without calling pay-batch', async () => {
+  it('keeps multi-shop BALANCE and POINTS checkouts on per-order payment without calling pay/batch', async () => {
     profileState.profile = ref({ balance: '200.00', points: 1000 })
     const { checkout, deps } = setup({
       checkout: vi.fn(async () => [order('9001'), order('9002')])
