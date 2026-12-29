@@ -202,6 +202,19 @@ export default {
       cleared: 'Cleared {count} records',
       remove: 'Remove from history',
       empty: 'Nothing here yet. Go find something you like.',
+      emptyFiltered: 'No matching viewing history',
+      resetFilters: 'Reset filters',
+      filterLabel: 'Filter by content type',
+      searchLabel: 'Search viewing history',
+      searchPlaceholder: 'Search viewed titles',
+      types: {
+        ALL: 'All',
+        VIDEO: 'Video',
+        MUSIC: 'Music',
+        LITERATURE: 'Literature',
+        GALLERY: 'Gallery',
+        GAME: 'Game'
+      },
       loadFailed: 'Could not load your viewing history',
       retry: 'Retry'
     },

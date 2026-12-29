@@ -146,4 +146,102 @@ describe('AccountHistoryPage', () => {
 
     expect(privacyApi.updatePrivacySetting).toHaveBeenCalledWith({ historyEnabled: false, personalizedEnabled: true }, expect.anything())
   })
+
+  it('filters by media type chips and resets pagination back to page 1', async () => {
+    historyApi.fetchViewHistory
+      .mockResolvedValueOnce({ entries: [entry('1')], nextCursor: 'c2', hasMore: true, hasStoredEntries: true })
+      .mockResolvedValueOnce({ entries: [entry('2')], nextCursor: null, hasMore: false, hasStoredEntries: true })
+      .mockResolvedValueOnce({ entries: [entry('3')], nextCursor: null, hasMore: false, hasStoredEntries: true })
+    const wrapper = mount(HistoryPage, { global })
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="account-history-type-all"]').attributes('label')).toBe('全部')
+    expect(wrapper.get('[data-testid="account-history-type-video"]').attributes('label')).toBe('视频')
+    expect(wrapper.get('[data-testid="account-history-type-music"]').attributes('label')).toBe('音乐')
+    expect(wrapper.get('[data-testid="account-history-type-literature"]').attributes('label')).toBe('文学')
+    expect(wrapper.get('[data-testid="account-history-type-gallery"]').attributes('label')).toBe('图集')
+    expect(wrapper.get('[data-testid="account-history-type-game"]').attributes('label')).toBe('游戏')
+
+    await wrapper.get('[data-testid="account-history-next"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="view-history-entry-2"]').exists()).toBe(true)
+
+    await wrapper.get('[data-testid="account-history-type-music"]').trigger('click')
+    await flushPromises()
+
+    expect(historyApi.fetchViewHistory).toHaveBeenNthCalledWith(3, { cursor: null, size: 20, type: 'MUSIC' }, expect.anything())
+    expect(wrapper.find('[data-testid="view-history-entry-3"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="account-history-pagination"]').exists()).toBe(false)
+  })
+
+  it('debounces keyword search by 300ms, submits immediately on Enter, clears immediately, and caps at 100 chars', async () => {
+    vi.useFakeTimers()
+    try {
+      historyApi.fetchViewHistory.mockResolvedValue({ entries: [entry('1')], nextCursor: null, hasMore: false, hasStoredEntries: true })
+      const wrapper = mount(HistoryPage, { global })
+      await flushPromises()
+      expect(historyApi.fetchViewHistory).toHaveBeenCalledTimes(1)
+
+      const search = wrapper.get('[data-testid="account-history-search"]')
+      const inputEl = search.element as HTMLElement & { value: string }
+
+      inputEl.value = '星'
+      await search.trigger('input')
+      vi.advanceTimersByTime(200)
+      expect(historyApi.fetchViewHistory).toHaveBeenCalledTimes(1)
+
+      inputEl.value = '星际'
+      await search.trigger('input')
+      vi.advanceTimersByTime(299)
+      expect(historyApi.fetchViewHistory).toHaveBeenCalledTimes(1)
+
+      vi.advanceTimersByTime(1)
+      await flushPromises()
+      expect(historyApi.fetchViewHistory).toHaveBeenNthCalledWith(2, { cursor: null, size: 20, keyword: '星际' }, expect.anything())
+
+      // Immediate submit on Enter with >100 chars is capped to 100 chars and cancels debounce
+      const longQuery = 'k'.repeat(120)
+      inputEl.value = longQuery
+      await search.trigger('input')
+      await search.trigger('keydown', { key: 'Enter' })
+      await flushPromises()
+      expect(historyApi.fetchViewHistory).toHaveBeenNthCalledWith(3, { cursor: null, size: 20, keyword: 'k'.repeat(100) }, expect.anything())
+
+      vi.advanceTimersByTime(400)
+      await flushPromises()
+      expect(historyApi.fetchViewHistory).toHaveBeenCalledTimes(3)
+
+      // Clear button resets keyword immediately
+      await wrapper.get('[data-testid="account-history-search-clear"]').trigger('click')
+      await flushPromises()
+      expect(historyApi.fetchViewHistory).toHaveBeenNthCalledWith(4, { cursor: null, size: 20 }, expect.anything())
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('shows filtered empty state with reset button and restores unfiltered list on click', async () => {
+    historyApi.fetchViewHistory
+      .mockResolvedValueOnce({ entries: [entry('1')], nextCursor: null, hasMore: false, hasStoredEntries: true })
+      .mockResolvedValueOnce({ entries: [], nextCursor: null, hasMore: false, hasStoredEntries: true })
+      .mockResolvedValueOnce({ entries: [entry('1')], nextCursor: null, hasMore: false, hasStoredEntries: true })
+    const wrapper = mount(HistoryPage, { global })
+    await flushPromises()
+
+    await wrapper.get('[data-testid="account-history-type-game"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="account-history-empty-filtered"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="account-history-empty"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="account-history-reset-filters"]').text()).toContain('重置筛选')
+    // Clear-all remains enabled because stored history exists outside the active filter
+    expect(wrapper.get('[data-testid="account-history-clear"]').attributes('disabled')).toBeUndefined()
+
+    await wrapper.get('[data-testid="account-history-reset-filters"]').trigger('click')
+    await flushPromises()
+
+    expect(historyApi.fetchViewHistory).toHaveBeenNthCalledWith(3, { cursor: null, size: 20 }, expect.anything())
+    expect(wrapper.find('[data-testid="view-history-entry-1"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="account-history-empty-filtered"]').exists()).toBe(false)
+  })
 })

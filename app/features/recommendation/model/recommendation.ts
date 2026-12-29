@@ -55,6 +55,17 @@ export interface HomeFeedMetrics {
 }
 
 /** 浏览历史里的一条：最近一次什么时候看的，看的是哪部作品（与首页信息流同一套卡片）。 */
+export const VIEW_HISTORY_MEDIA_TYPES = ['VIDEO', 'MUSIC', 'LITERATURE', 'GALLERY', 'GAME'] as const
+export type ViewHistoryMediaType = typeof VIEW_HISTORY_MEDIA_TYPES[number]
+export const VIEW_HISTORY_MAX_KEYWORD_LENGTH = 100
+
+export interface ViewHistoryQuery {
+  cursor?: string | null
+  size?: number
+  type?: ViewHistoryMediaType | 'ALL' | null
+  keyword?: string | null
+}
+
 export interface ViewHistoryEntry {
   viewedAt: string
   content: ContentFeedItem

@@ -206,6 +206,19 @@ export default {
       cleared: '已清空 {count} 条浏览记录',
       remove: '删除这条记录',
       empty: '还没有浏览记录，去看看感兴趣的作品吧。',
+      emptyFiltered: '没有找到匹配的浏览记录',
+      resetFilters: '重置筛选',
+      filterLabel: '按内容类型筛选',
+      searchLabel: '搜索浏览历史',
+      searchPlaceholder: '搜索浏览过的作品标题',
+      types: {
+        ALL: '全部',
+        VIDEO: '视频',
+        MUSIC: '音乐',
+        LITERATURE: '文学',
+        GALLERY: '图集',
+        GAME: '游戏'
+      },
       loadFailed: '浏览历史加载失败',
       retry: '重试'
     },
