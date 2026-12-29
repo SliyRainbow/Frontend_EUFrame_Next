@@ -180,6 +180,30 @@ export default {
     crossDomainHint: '同时在其他栏目找到匹配内容：',
     crossDomainTopics: '社区帖子 ({count})',
     crossDomainUsers: '相关用户 ({count})',
+    sort: {
+      label: '排序',
+      RELEVANCE: '综合相关',
+      NEWEST: '最新发布',
+      POPULAR: '最多点赞'
+    },
+    publishedWithin: {
+      label: '发布时间',
+      ALL: '不限时间',
+      DAY: '24 小时内',
+      WEEK: '7 天内',
+      MONTH: '30 天内',
+      YEAR: '一年内'
+    },
+    tags: {
+      label: '标签筛选',
+      placeholder: '输入标签名称',
+      addInclude: '包含标签',
+      addExclude: '排除标签',
+      remove: '移除标签 {tag}',
+      clearAll: '清空标签',
+      limitReached: '每组最多选择 {max} 个标签',
+      tooLong: '单个标签不能超过 {max} 个字符'
+    },
     tabs: {
       all: '综合',
       video: '视频',

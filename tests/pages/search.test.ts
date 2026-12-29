@@ -275,4 +275,131 @@ describe('SearchPage', () => {
       'dark:hover:text-[var(--md-sys-color-on-primary-container)]'
     ]))
   })
+
+  it('restores sort, publishedWithin, tags, and excludeTags from URL query on mount', async () => {
+    setMockRoute({
+      path: '/search',
+      query: {
+        q: 'mlp',
+        tab: 'literature',
+        sort: 'POPULAR',
+        publishedWithin: 'MONTH',
+        tags: 'Twilight,Rainbow',
+        excludeTags: 'spoiler'
+      }
+    })
+    searchState.contentPageRef.value = resultPage([novelContent(1)])
+    const wrapper = mount(SearchPage, { global })
+    await nextTick()
+
+    expect(searchState.loadByType).toHaveBeenCalledWith({
+      keyword: 'mlp',
+      tags: ['Twilight', 'Rainbow'],
+      excludeTags: ['spoiler'],
+      sort: 'POPULAR',
+      publishedWithin: 'MONTH',
+      type: 'LITERATURE',
+      page: 1,
+      size: 20
+    })
+    expect(wrapper.get('[data-testid="search-sort-POPULAR"]').attributes('data-active')).toBe('true')
+    expect(wrapper.get('[data-testid="search-published-MONTH"]').attributes('data-active')).toBe('true')
+    expect(wrapper.findAll('[data-testid="search-tag-chip-include"]').map(el => el.text())).toEqual(['Twilight', 'Rainbow'])
+    expect(wrapper.findAll('[data-testid="search-tag-chip-exclude"]').map(el => el.text())).toEqual(['-spoiler'])
+    wrapper.unmount()
+  })
+
+  it('migrates legacy ?tag=foo into tags when adding another tag and resets page to 1', async () => {
+    setMockRoute({ path: '/search', query: { tag: 'foo', page: '3' } })
+    searchState.contentPageRef.value = resultPage([videoContent(1)], 80, 2)
+    const wrapper = mount(SearchPage, { global })
+    await nextTick()
+
+    // Tags-only search defaults to NEWEST sort in UI
+    expect(wrapper.get('[data-testid="search-sort-NEWEST"]').attributes('data-active')).toBe('true')
+
+    const input = wrapper.get('[data-testid="search-tag-input"]')
+    await input.setValue('bar')
+    await wrapper.get('[data-testid="search-tag-add-include"]').trigger('submit')
+
+    expect(useRouter().push).toHaveBeenCalledWith({
+      path: '/search',
+      query: { q: undefined, tab: undefined, tags: 'foo,bar' }
+    })
+    wrapper.unmount()
+  })
+
+  it('syncs sort, publish window, and excluded tags to URL query and resets pagination to page 1', async () => {
+    setMockRoute({ path: '/search', query: { q: 'rain', tab: 'video', page: '2' } })
+    searchState.contentPageRef.value = resultPage([videoContent(1)], 60, 1)
+    const wrapper = mount(SearchPage, { global })
+    await nextTick()
+
+    await wrapper.get('[data-testid="search-sort-POPULAR"]').trigger('click')
+    expect(useRouter().push).toHaveBeenLastCalledWith({
+      path: '/search',
+      query: { q: 'rain', tab: 'video', sort: 'POPULAR' }
+    })
+
+    await wrapper.get('[data-testid="search-published-WEEK"]').trigger('click')
+    expect(useRouter().push).toHaveBeenLastCalledWith({
+      path: '/search',
+      query: { q: 'rain', tab: 'video', publishedWithin: 'WEEK' }
+    })
+
+    await wrapper.get('[data-testid="search-tag-input"]').setValue('spoiler')
+    await wrapper.get('[data-testid="search-tag-add-exclude"]').trigger('click')
+    expect(useRouter().push).toHaveBeenLastCalledWith({
+      path: '/search',
+      query: { q: 'rain', tab: 'video', excludeTags: 'spoiler' }
+    })
+    wrapper.unmount()
+  })
+
+  it('enforces max 10 tags per group and 60-character tag length limit in UI', async () => {
+    const tenTags = Array.from({ length: 10 }, (_, idx) => `t${idx + 1}`).join(',')
+    setMockRoute({ path: '/search', query: { q: 'rain', tags: tenTags } })
+    searchState.contentPageRef.value = resultPage([videoContent(1)])
+    const wrapper = mount(SearchPage, { global })
+    await nextTick()
+
+    const input = wrapper.get('[data-testid="search-tag-input"]')
+    await input.setValue('t11')
+    await wrapper.get('[data-testid="search-tag-add-include"]').trigger('submit')
+    expect(wrapper.get('[data-testid="search-tag-error"]').text()).toContain('10')
+    expect(useRouter().push).not.toHaveBeenCalled()
+
+    await input.setValue('x'.repeat(61))
+    await wrapper.get('[data-testid="search-tag-add-exclude"]').trigger('click')
+    expect(wrapper.get('[data-testid="search-tag-error"]').text()).toContain('60')
+    expect(useRouter().push).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('hides content-only sort, publish-time, and tag controls on topic and user tabs', async () => {
+    setMockRoute({ path: '/search', query: { q: 'rain', tab: 'topic' } })
+    searchState.topicPageRef.value = resultPage([])
+    const topicWrapper = mount(SearchPage, { global })
+    await nextTick()
+
+    expect(topicWrapper.find('[data-testid="search-content-filters"]').exists()).toBe(false)
+    expect(topicWrapper.find('[data-testid="search-sort-bar"]').exists()).toBe(false)
+    expect(topicWrapper.find('[data-testid="search-published-within"]').exists()).toBe(false)
+    expect(topicWrapper.find('[data-testid="search-tag-controls"]').exists()).toBe(false)
+    topicWrapper.unmount()
+
+    setMockRoute({ path: '/search', query: { q: 'rain', tab: 'user' } })
+    searchState.userPageRef.value = resultPage([userItem(1)])
+    const userWrapper = mount(SearchPage, { global })
+    await nextTick()
+
+    expect(userWrapper.find('[data-testid="search-content-filters"]').exists()).toBe(false)
+    expect(searchState.loadByType).toHaveBeenLastCalledWith({
+      keyword: 'rain',
+      type: 'USER',
+      page: 1,
+      size: 20
+    })
+    userWrapper.unmount()
+  })
 })

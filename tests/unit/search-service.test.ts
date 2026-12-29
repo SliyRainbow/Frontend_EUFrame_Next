@@ -1,5 +1,11 @@
 import { httpFailure } from '../fixtures/api-problem'
-import { fetchSearchResult, fetchSuggestions, type SearchPage, type SearchFetcher } from '../../app/features/discovery/api/search'
+import {
+  fetchSearchResult,
+  fetchSuggestions,
+  normalizeSearchTags,
+  type SearchFetcher,
+  type SearchPage
+} from '../../app/features/discovery/api/search'
 import { mapContentSummaryToFeedItem, type ContentSummary } from '../../app/features/content/model/summary'
 import { mapContentToMusicTrack } from '../../app/features/content/presentation/feedMappers'
 
@@ -114,6 +120,73 @@ describe('search service', () => {
       expect(page.content).toEqual([])
       expect(page.totalElements).toBe(0)
       expect(fetcher).not.toHaveBeenCalled()
+    })
+
+    it('serializes sort, publishedWithin, tags, and excludeTags while normalizing limits', async () => {
+      const fetcher = vi.fn(async () => ({ data: {
+        content: [content(1, 'LITERATURE')], totalElements: 1, totalPages: 1, number: 0, size: 20, first: true, last: true
+      } }))
+
+      await fetchSearchResult<ContentSummary>({
+        keyword: '',
+        tags: [' Fluttershy ', 'Twilight', 'fluttershy', 'x'.repeat(61)],
+        excludeTags: ['ship-a', 'SHIP-A', 'ship-b'],
+        sort: 'POPULAR',
+        publishedWithin: 'MONTH',
+        type: 'LITERATURE',
+        page: 1,
+        size: 20
+      }, { fetcher: fetcher as unknown as SearchFetcher })
+
+      expect(fetcher).toHaveBeenCalledWith('/api/v1/search/result', {
+        retry: false,
+        credentials: 'include',
+        query: {
+          tags: 'Fluttershy,Twilight',
+          excludeTags: 'ship-a,ship-b',
+          sort: 'POPULAR',
+          publishedWithin: 'MONTH',
+          type: 'LITERATURE',
+          page: 1,
+          size: 20
+        }
+      })
+    })
+
+    it('keeps legacy tag parameter backward-compatible and merges it when tags array is also provided', async () => {
+      const fetcher = vi.fn(async () => ({ data: {
+        content: [], totalElements: 0, totalPages: 0, number: 0, size: 20, first: true, last: true
+      } }))
+
+      await fetchSearchResult({ keyword: '', tag: 'legacy-tag', type: 'ALL' }, { fetcher: fetcher as unknown as SearchFetcher })
+      expect(fetcher).toHaveBeenLastCalledWith('/api/v1/search/result', {
+        retry: false,
+        credentials: 'include',
+        query: { tag: 'legacy-tag', type: 'ALL', page: 1, size: 20 }
+      })
+
+      await fetchSearchResult({ keyword: '', tag: 'legacy-tag', tags: ['second-tag'], type: 'ALL' }, { fetcher: fetcher as unknown as SearchFetcher })
+      expect(fetcher).toHaveBeenLastCalledWith('/api/v1/search/result', {
+        retry: false,
+        credentials: 'include',
+        query: { tags: 'legacy-tag,second-tag', type: 'ALL', page: 1, size: 20 }
+      })
+    })
+
+    it('returns empty page when only excludeTags are set without keyword or included tags', async () => {
+      const fetcher = vi.fn()
+      const page = await fetchSearchResult({ keyword: ' ', excludeTags: ['spoiler'], type: 'ALL' }, { fetcher })
+      expect(page.content).toEqual([])
+      expect(fetcher).not.toHaveBeenCalled()
+    })
+
+    it('caps normalized tag lists at 10 items and drops entries longer than 60 chars', () => {
+      const input = Array.from({ length: 14 }, (_, idx) => `tag-${idx + 1}`)
+      input.splice(2, 0, 'a'.repeat(61), 'TAG-1')
+      expect(normalizeSearchTags(input)).toEqual([
+        'tag-1', 'tag-2', 'tag-3', 'tag-4', 'tag-5',
+        'tag-6', 'tag-7', 'tag-8', 'tag-9', 'tag-10'
+      ])
     })
   })
 

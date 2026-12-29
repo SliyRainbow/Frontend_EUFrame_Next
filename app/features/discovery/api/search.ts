@@ -9,6 +9,49 @@ import { normalizeId, type ApiId } from '../../../utils/id'
 import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
 
 export type SearchResultType = 'ALL' | 'VIDEO' | 'MUSIC' | 'LITERATURE' | 'GALLERY' | 'GAME' | 'USER' | 'TOPIC'
+export type SearchSort = 'RELEVANCE' | 'NEWEST' | 'POPULAR'
+export type SearchPublishedWithin = 'ALL' | 'DAY' | 'WEEK' | 'MONTH' | 'YEAR'
+
+export const SEARCH_SORT_OPTIONS: readonly SearchSort[] = ['RELEVANCE', 'NEWEST', 'POPULAR'] as const
+export const SEARCH_PUBLISHED_WITHIN_OPTIONS: readonly SearchPublishedWithin[] = ['ALL', 'DAY', 'WEEK', 'MONTH', 'YEAR'] as const
+export const SEARCH_MAX_TAGS = 10
+export const SEARCH_MAX_TAG_LENGTH = 60
+
+export function parseSearchSort(value?: string | null): SearchSort | undefined {
+  if (!value) return undefined
+  const normalized = value.trim().toUpperCase()
+  return SEARCH_SORT_OPTIONS.find(option => option === normalized)
+}
+
+export function parseSearchPublishedWithin(value?: string | null): SearchPublishedWithin | undefined {
+  if (!value) return undefined
+  const normalized = value.trim().toUpperCase()
+  return SEARCH_PUBLISHED_WITHIN_OPTIONS.find(option => option === normalized)
+}
+
+/**
+ * 规范化多标签列表：支持逗号分隔或字符串数组，去空白、丢弃超长项（>60 字符）、
+ * 按大小写不敏感去重并保留首次出现写法，最多保留 10 个。
+ */
+export function normalizeSearchTags(input?: string | readonly (string | null | undefined)[] | null): string[] {
+  if (!input) return []
+  const rawEntries = typeof input === 'string' ? [input] : input
+  const result: string[] = []
+  const seen = new Set<string>()
+  for (const entry of rawEntries) {
+    if (!entry) continue
+    for (const piece of entry.split(',')) {
+      const trimmed = piece.trim()
+      if (!trimmed || trimmed.length > SEARCH_MAX_TAG_LENGTH) continue
+      const key = trimmed.toLowerCase()
+      if (seen.has(key)) continue
+      seen.add(key)
+      result.push(trimmed)
+      if (result.length >= SEARCH_MAX_TAGS) return result
+    }
+  }
+  return result
+}
 
 
 /**
@@ -111,6 +154,10 @@ export interface SearchServiceOptions {
 export interface SearchResultRequest {
   keyword: string
   tag?: string
+  tags?: string[]
+  excludeTags?: string[]
+  sort?: SearchSort
+  publishedWithin?: SearchPublishedWithin
   type: SearchResultType
   page?: number
   size?: number
@@ -182,18 +229,35 @@ export async function fetchSearchResult<T extends SearchItem = SearchItem>(
 ): Promise<SearchPage<T>> {
   const trimmed = request.keyword.trim()
   const size = request.size ?? 20
-  const tag = request.tag?.trim()
-  if (!trimmed && !tag) return emptyPage<T>(size)
+  const rawLegacyTag = request.tag?.trim() ?? ''
+  const legacyTag = rawLegacyTag.length <= SEARCH_MAX_TAG_LENGTH ? rawLegacyTag : ''
+  const hasExplicitTags = Array.isArray(request.tags) && request.tags.length > 0
+  const normalizedTags = hasExplicitTags
+    ? normalizeSearchTags(legacyTag ? [legacyTag, ...request.tags!] : request.tags)
+    : []
+  const normalizedExcludeTags = normalizeSearchTags(request.excludeTags)
+  const sort = parseSearchSort(request.sort)
+  const publishedWithin = parseSearchPublishedWithin(request.publishedWithin)
+
+  if (!trimmed && !legacyTag && normalizedTags.length === 0) return emptyPage<T>(size)
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const page = request.page ?? 1
+  const query: Record<string, string | number | boolean | undefined> = {
+    keyword: trimmed,
+    ...(normalizedTags.length > 0
+      ? { tags: normalizedTags.join(',') }
+      : legacyTag
+        ? { tag: legacyTag }
+        : {}),
+    ...(normalizedExcludeTags.length > 0 ? { excludeTags: normalizedExcludeTags.join(',') } : {}),
+    ...(sort ? { sort } : {}),
+    ...(publishedWithin ? { publishedWithin } : {}),
+    type: request.type,
+    page,
+    size
+  }
   const data = await unwrap(
-    () => fetcher<SearchPage<SearchApiItem> | null>('/api/v1/search/result', buildOptions({ apiBase: options.apiBase, signal: options.signal, query: {
-      keyword: trimmed,
-      ...(tag ? { tag } : {}),
-      type: request.type,
-      page,
-      size
-    } })),
+    () => fetcher<SearchPage<SearchApiItem> | null>('/api/v1/search/result', buildOptions({ apiBase: options.apiBase, signal: options.signal, query })),
     'api.search.fetchSearchResult'
   )
   if (!data) return emptyPage<T>(size)
