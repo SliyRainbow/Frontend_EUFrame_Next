@@ -70,7 +70,9 @@ export function useUserContent() {
   /** 收藏 tab 的另外两组，仅自己可见 */
   const favoriteTopics   = createSlot<ForumTopicSummary>()
   const favoriteProducts = createSlot<StorefrontProduct>()
+  const favoritesCollectionId = ref<string | null>(null)
   let generation = 0
+  let favoritesGeneration = 0
 
   const postsCursor = ref<string | null>(null)
   const postsHasMore = ref(false)
@@ -145,9 +147,45 @@ export function useUserContent() {
     return slot.loaded.value && slot.page.value < slot.totalPages.value
   }
 
+  async function loadFavoritesPage(
+    userId: number | string,
+    collectionId: string | null,
+    page: number,
+    replaceScope: boolean
+  ): Promise<void> {
+    if (!replaceScope && favorites.pending.value) return
+    const currentGen = generation
+    const currentFavGen = replaceScope ? ++favoritesGeneration : favoritesGeneration
+    if (replaceScope) {
+      favoritesCollectionId.value = collectionId
+      favorites.items.value = []
+      favorites.page.value = 0
+      favorites.totalPages.value = 0
+      favorites.loaded.value = false
+    }
+    favorites.pending.value = true
+    favorites.error.value = null
+    try {
+      const result = await fetchUserFavorites(
+        userId,
+        { page, size: PAGE_SIZE, collectionId: collectionId ?? undefined },
+        { apiBase }
+      )
+      if (currentGen !== generation || currentFavGen !== favoritesGeneration) return
+      favorites.items.value = page === 1 ? result.content : [...favorites.items.value, ...result.content]
+      favorites.page.value = page
+      favorites.totalPages.value = result.totalPages
+      favorites.loaded.value = true
+    } catch (err) {
+      if (currentGen === generation && currentFavGen === favoritesGeneration) favorites.error.value = err
+    } finally {
+      if (currentGen === generation && currentFavGen === favoritesGeneration) favorites.pending.value = false
+    }
+  }
+
   return {
     works, posts, favorites, comments, followers, following,
-    favoriteTopics, favoriteProducts,
+    favoriteTopics, favoriteProducts, favoritesCollectionId,
 
     /** 作品 tab 首次加载：正式内容模型当前只包含五类文章。 */
     async loadWorks(userId: number | string) {
@@ -177,13 +215,21 @@ export function useUserContent() {
       await loadPostsPage(userId, postsCursor.value)
     },
 
-    async loadFavorites(userId: number | string) {
-      if (favorites.loaded.value) return
-      await loadSlot(favorites, (page, size) => fetchUserFavorites(userId, { page, size }, { apiBase }), 1)
+    async loadFavorites(userId: number | string, collectionId?: string | null) {
+      const normalized = collectionId != null && String(collectionId).trim() ? String(collectionId).trim() : null
+      if (favorites.loaded.value && favoritesCollectionId.value === normalized) return
+      const scopeChanged = favoritesCollectionId.value !== normalized
+      await loadFavoritesPage(userId, normalized, 1, scopeChanged || !favorites.loaded.value)
+    },
+    async reloadFavorites(userId: number | string, collectionId?: string | null) {
+      const normalized = collectionId !== undefined
+        ? (collectionId != null && String(collectionId).trim() ? String(collectionId).trim() : null)
+        : favoritesCollectionId.value
+      await loadFavoritesPage(userId, normalized, 1, true)
     },
     async loadMoreFavorites(userId: number | string) {
       if (!hasMore(favorites)) return
-      await loadSlot(favorites, (page, size) => fetchUserFavorites(userId, { page, size }, { apiBase }), favorites.page.value + 1)
+      await loadFavoritesPage(userId, favoritesCollectionId.value, favorites.page.value + 1, false)
     },
 
     /** 收藏的帖子 / 收藏的商品：接口只认登录态，不接受 userId——仅在自己主页调用 */
@@ -245,6 +291,8 @@ export function useUserContent() {
     /** 切换 user/[id] 路径时手动调，把所有槽清空避免串数据 */
     reset() {
       generation += 1
+      favoritesGeneration += 1
+      favoritesCollectionId.value = null
       const slots = [works, posts, favorites, comments, followers, following, favoriteTopics, favoriteProducts]
       for (const slot of slots as TabSlot<unknown>[]) {
         slot.items.value = []

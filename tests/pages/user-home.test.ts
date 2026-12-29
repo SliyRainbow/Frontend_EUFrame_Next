@@ -57,6 +57,18 @@ let works: unknown[]
 let userTopics: unknown[]
 let userComments: unknown[]
 let favoriteTopics: unknown[]
+let userCollectionFolders: Array<{
+  id: string
+  name: string
+  description: string | null
+  visibility: 'PUBLIC' | 'PRIVATE'
+  isDefault: boolean
+  itemCount: number
+  createdAt: string
+  updatedAt: string
+}>
+let favoriteQueries: Array<Record<string, unknown> | undefined>
+let collectionMutations: Array<{ url: string; method: string; body?: unknown }>
 /** 关注接口收到的请求方法，按顺序；failFollow 为真时关注接口报错 */
 let followRequests: string[]
 let failFollow: boolean
@@ -73,13 +85,16 @@ function stubFetch() {
     { id: '12', content: '这条跳不了', articleType: 'NOT_A_REAL_TYPE', articleId: '3', articleTitle: '未知类型', articleCover: null, createTime: '2026-09-01T00:00:00Z' }
   ]
   favoriteTopics = []
+  userCollectionFolders = []
+  favoriteQueries = []
+  collectionMutations = []
   followRequests = []
   failFollow = false
   standing = undefined
   socialListsVisible = true
   const page = (content: unknown[]) => ({ content, totalElements: content.length, totalPages: 1, number: 0, size: 20 })
 
-  ;(globalThis as Record<string, unknown>).$fetch = vi.fn(async (url: string, options?: { method?: string }) => {
+  ;(globalThis as Record<string, unknown>).$fetch = vi.fn(async (url: string, options?: { method?: string; query?: Record<string, unknown>; body?: Record<string, unknown> }) => {
     hits[url] = (hits[url] ?? 0) + 1
 
     if (url === '/api/v1/users/7/follow') {
@@ -100,7 +115,41 @@ function stubFetch() {
         } }
     }
     if (url === '/api/v1/content/authors/7/articles') return { data: page(works) }
-    if (url === '/api/v1/collections/users/7/articles') return { data: page([]) }
+    if (url === '/api/v1/users/7/collections') return { data: userCollectionFolders }
+    if (url === '/api/v1/collections' && options?.method === 'POST') {
+      collectionMutations.push({ url, method: 'POST', body: options.body })
+      return {
+        data: {
+          id: '300',
+          name: String(options.body?.name ?? ''),
+          description: (options.body?.description as string | undefined) ?? null,
+          visibility: options.body?.visibility === 'PRIVATE' ? 'PRIVATE' : 'PUBLIC',
+          isDefault: false,
+          itemCount: 0,
+          createdAt: '2026-09-05T00:00:00Z',
+          updatedAt: '2026-09-05T00:00:00Z'
+        }
+      }
+    }
+    if (url.startsWith('/api/v1/collections/') && options?.method === 'PATCH') {
+      collectionMutations.push({ url, method: 'PATCH', body: options.body })
+      const id = url.slice('/api/v1/collections/'.length)
+      const existing = userCollectionFolders.find(f => f.id === id)
+      return {
+        data: {
+          ...(existing ?? { id, name: 'Folder', description: null, visibility: 'PUBLIC', isDefault: false, itemCount: 0, createdAt: '', updatedAt: '' }),
+          ...options.body
+        }
+      }
+    }
+    if (url.startsWith('/api/v1/collections/') && options?.method === 'DELETE') {
+      collectionMutations.push({ url, method: 'DELETE' })
+      return { data: true }
+    }
+    if (url === '/api/v1/collections/users/7/articles') {
+      favoriteQueries.push(options?.query)
+      return { data: page([]) }
+    }
     if (url === '/api/v1/forum/users/7/topics') return { data: { items: userTopics, nextCursor: null, hasMore: false } }
     if (url === '/api/v1/forum/topics/favorites') return { data: { items: favoriteTopics, nextCursor: null, hasMore: false } }
     if (url === '/api/v1/commerce/favorites') return { data: page([]) }
@@ -413,6 +462,48 @@ describe('user home favourites', () => {
 
     expect(hits['/api/v1/commerce/favorites']).toBeUndefined()
     expect(hits['/api/v1/collections/users/7/articles']).toBe(1)
+  })
+
+  it('filters favorites by collectionId when a folder query is present and allows owner visibility toggle and deletion', async () => {
+    VIEWER.value = { id: '7' }
+    userCollectionFolders = [
+      { id: '101', name: '默认收藏夹', description: null, visibility: 'PUBLIC', isDefault: true, itemCount: 2, createdAt: '2026-09-01T00:00:00Z', updatedAt: '2026-09-01T00:00:00Z' },
+      { id: '102', name: '私密画集', description: '画风参考', visibility: 'PRIVATE', isDefault: false, itemCount: 1, createdAt: '2026-09-02T00:00:00Z', updatedAt: '2026-09-02T00:00:00Z' }
+    ]
+
+    const wrapper = await renderHome({ tab: 'favorites', folder: '102' })
+    expect(hits['/api/v1/users/7/collections']).toBe(1)
+    expect(favoriteQueries.at(-1)).toMatchObject({ collectionId: '102' })
+    expect(wrapper.find('[data-testid="collection-folder-bar"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="collection-folder-header"]').text()).toContain('私密画集')
+
+    // Toggle visibility on folder 102 from PRIVATE -> PUBLIC
+    await wrapper.get('[data-testid="collection-folder-toggle-visibility"]').trigger('click')
+    await flushPromises()
+    expect(collectionMutations).toContainEqual({
+      url: '/api/v1/collections/102',
+      method: 'PATCH',
+      body: { visibility: 'PUBLIC' }
+    })
+
+    // Selecting another folder writes ?folder= into the URL
+    const router = useRouter()
+    await wrapper.get('[data-testid="collection-folder-pill-101"]').trigger('click')
+    expect(router.replace).toHaveBeenCalledWith({ query: { tab: 'favorites', folder: '101' } })
+  })
+
+  it('shows only public folders to visitors without management controls', async () => {
+    VIEWER.value = { id: '99' }
+    userCollectionFolders = [
+      { id: '101', name: '公开音乐夹', description: '分享给访客', visibility: 'PUBLIC', isDefault: false, itemCount: 3, createdAt: '2026-09-01T00:00:00Z', updatedAt: '2026-09-01T00:00:00Z' }
+    ]
+
+    const wrapper = await renderHome({ tab: 'favorites', folder: '101' })
+    expect(wrapper.find('[data-testid="collection-folder-pill-101"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="collection-folder-create-btn"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="collection-folder-toggle-visibility"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="collection-folder-delete-btn"]').exists()).toBe(false)
+    expect(favoriteQueries.at(-1)).toMatchObject({ collectionId: '101' })
   })
 })
 

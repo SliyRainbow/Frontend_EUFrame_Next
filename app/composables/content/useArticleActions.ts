@@ -5,6 +5,7 @@ import { useFeedback } from '../ui/useFeedback'
 import { useSharePoster, type SharePosterPayload } from '../ui/useSharePoster'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useRequestScope } from '../ui/useRequestScope'
+import { useCollectionPicker } from './useCollectionPicker'
 import {
   fetchArticleActionStatus,
   setArticleCollected,
@@ -33,6 +34,8 @@ export interface UseArticleActionsOptions {
   sharePayload?: MaybeRefOrGetter<SharePosterPayload | null>
   customHandlers?: Partial<Record<string, ActionHandler>>
   commentSelector?: string
+  /** 是否在点击收藏时打开多收藏夹选择弹窗（默认开启，除非显式传入自定义 setCollect 覆盖）。 */
+  collectionPicker?: boolean
   services?: Partial<InteractionServices>
 }
 
@@ -41,6 +44,7 @@ export function useArticleActions(options: UseArticleActionsOptions) {
   const { openAuthDialog } = useAuthDialog()
   const feedback = useFeedback()
   const { openSharePoster } = useSharePoster()
+  const { openCollectionPicker } = useCollectionPicker()
   const { sessionKey } = useAuthSession()
   const identity = computed(() => JSON.stringify([toValue(options.articleId), sessionKey.value]))
   const writes = useRequestScope(identity)
@@ -161,9 +165,34 @@ export function useArticleActions(options: UseArticleActionsOptions) {
     document.querySelector(options.commentSelector ?? '[data-testid="comment-panel"]')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
   }
 
+  const useFolderPicker = options.collectionPicker
+    ?? (options.services?.setCollect === undefined || options.services.setCollect === setArticleCollected)
+
+  function openFavoritePicker() {
+    if (!toValue(options.isAuthenticated)) return openAuthDialog('login')
+    const id = toValue(options.articleId)
+    if (!id) return
+    openCollectionPicker({
+      articleId: id,
+      title: toValue(options.title) ?? '',
+      apiBase: toValue(options.apiBase),
+      onMembershipChange: ({ collected }) => {
+        if (toValue(options.articleId) !== id) return
+        if (collected !== status.value.collected) {
+          bumpActionCount('favorite', collected ? 1 : -1)
+          setStatus({ ...status.value, collected })
+        }
+      }
+    })
+  }
+
   async function handleAction({ key }: { key: string }) {
     if (busyKeys.value.includes(key)) return
-    if (key === 'like' || key === 'favorite') return toggle(key)
+    if (key === 'like') return toggle('like')
+    if (key === 'favorite') {
+      if (useFolderPicker) return openFavoritePicker()
+      return toggle('favorite')
+    }
     if (key === 'comment') return scrollToComments()
     if (key === 'share') return share()
     await options.customHandlers?.[key]?.()
