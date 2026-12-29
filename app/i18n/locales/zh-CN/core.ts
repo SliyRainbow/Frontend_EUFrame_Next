@@ -351,5 +351,39 @@ export default {
     copiedLink: '分享链接已复制到剪贴板',
     copyLinkFailed: '复制链接失败，请手动复制浏览器地址栏链接',
     savedPoster: '高清分享海报已保存'
+  },
+  errorPage: {
+    brandName: 'EUFrame NEXT',
+    statusLabel: '错误代码 {code}',
+    notFound: {
+      eyebrow: '页面未找到',
+      title: '这里似乎走偏了方向',
+      description: '您访问的页面不存在、已被移动，或链接地址有误。',
+      hint: '可以返回首页继续浏览，或通过搜索与帮助中心快速找到目标内容。'
+    },
+    forbidden: {
+      eyebrow: '访问受限',
+      title: '您暂时无权访问此页面',
+      description: '当前账号缺少访问该页面或资源所需的权限。',
+      hint: '如果这是您的专属内容，请确认登录状态，或前往帮助中心了解访问规则。'
+    },
+    serverError: {
+      eyebrow: '服务暂时不可用',
+      title: '服务器开了一会儿小差',
+      description: '页面暂时无法响应，我们正在处理问题。请稍后重试。',
+      hint: '若多次重试仍无法恢复，可以先返回首页或查看帮助中心获取支持。'
+    },
+    generic: {
+      eyebrow: '请求异常',
+      title: '当前页面暂时无法打开',
+      description: '处理您的请求时遇到意外情况，请稍后再试。',
+      hint: '您可以尝试重新加载当前页面，或返回首页重新进入。'
+    },
+    actions: {
+      returnHome: '返回首页',
+      tryAgain: '重试',
+      search: '搜索内容',
+      helpCenter: '帮助中心'
+    }
   }
 }

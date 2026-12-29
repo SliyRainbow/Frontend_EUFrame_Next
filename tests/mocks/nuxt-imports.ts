@@ -121,6 +121,9 @@ export const onBeforeRouteUpdate = vi.fn((guard: (to: typeof routeState, from: t
 /** Nuxt navigateTo 桩：只记录调用，用例通过 navigateTo.mock.calls 断言跳转目标。 */
 export const navigateTo = vi.fn(async (_to: unknown, _options?: { replace?: boolean }) => undefined as unknown)
 
+/** Nuxt clearError 桩：记录错误页恢复与重定向调用。 */
+export const clearError = vi.fn(async (_options?: { redirect?: string }) => undefined as unknown)
+
 /** Nuxt preloadRouteComponents 桩：测试环境不实际拉取异步分包，仅记录预加载意图。 */
 export const preloadRouteComponents = vi.fn(async (_to: unknown) => undefined as unknown)
 
@@ -417,6 +420,7 @@ export function resetNuxtImportMocks() {
   routerState.push.mockReset()
   routerState.replace.mockReset()
   navigateTo.mockClear()
+  clearError.mockClear()
   preloadRouteComponents.mockClear()
   onBeforeRouteLeave.mockClear()
   onBeforeRouteUpdate.mockClear()
