@@ -13,7 +13,8 @@ vi.mock('artplayer-plugin-danmuku', () => ({
     return () => {
       const emit = vi.fn()
       const load = vi.fn(async () => undefined)
-      const plugin = { name: 'artplayerPluginDanmuku', emit, load, options }
+      const config = vi.fn()
+      const plugin = { name: 'artplayerPluginDanmuku', emit, load, config, options }
       ;(globalThis as Record<string, unknown>).__lastDanmukuPlugin = plugin
       return plugin
     }

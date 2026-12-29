@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import { resetNuxtImportMocks, setMockRoute } from '#imports'
 import { createEmptyVideoDetail } from '../../app/features/content/model/videoDetail'
@@ -71,8 +71,15 @@ vi.mock('../../app/composables/content/useVideoSocket', () => ({
 
 // 页面级测试只验证布局 / 条件渲染，不关心 artplayer 内部。
 // 把 VideoPlayerPanel 整体 stub 掉以避免 happy-dom 跑不动 artplayer-plugin-danmuku 的 Worker。
+const stubSeekSpy = vi.fn()
+const stubRequestAutoplaySpy = vi.fn()
 const VideoPlayerPanelStub = {
   props: ['player', 'danmaku', 'watching', 'canSendDanmaku', 'registrationAllowed'],
+  emits: ['danmaku-send', 'time-change', 'request-auth', 'ended'],
+  methods: {
+    seek: stubSeekSpy,
+    requestAutoplayNext: stubRequestAutoplaySpy
+  },
   template: `
     <section data-testid="video-player-panel">
       <div data-testid="artplayer-container" class="aspect-video">
@@ -137,6 +144,9 @@ describe('VideoDetailPage', () => {
     siteSettings.refresh.mockClear()
     interactionMocks.postComment.mockReset()
     interactionMocks.fetchActionStatus.mockClear()
+    stubSeekSpy.mockClear()
+    stubRequestAutoplaySpy.mockClear()
+    window.localStorage.clear()
   })
 
   afterEach(() => vi.restoreAllMocks())
@@ -340,5 +350,87 @@ describe('VideoDetailPage', () => {
     expect(wrapper.find('[data-testid="video-player-panel"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="video-player-empty"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="video-detail-description"]').text()).toContain('外链视频介绍正文')
+  })
+
+  it('auto-advances to the next episode after a cancelable countdown when autoplay is enabled', async () => {
+    vi.useFakeTimers()
+    const value = createVideoDetailFixture('prototype')
+    value.player.sourceUrl = '/ep1.mp4'
+    value.episodes = [
+      { id: 'ep-1', title: '第一集', duration: '01:00', active: true, sourceUrl: '/ep1.mp4', posterUrl: '/ep1.jpg', subtitles: [] },
+      { id: 'ep-2', title: '第二集', duration: '01:00', active: false, sourceUrl: '/ep2.mp4', posterUrl: '/ep2.jpg', subtitles: [] }
+    ]
+    detailState.detail.value = value
+    detailState.loaded.value = true
+
+    const { default: VideoDetailPage } = await import('../../app/pages/video/[id].vue')
+    const wrapper = mount(VideoDetailPage, { global })
+    await Promise.resolve()
+
+    // Enable autoplay next
+    await wrapper.get('[data-testid="desktop-episode-list"] [data-testid="video-episode-autoplay-toggle"]').trigger('click')
+
+    // Emit player ended -> countdown banner appears
+    wrapper.getComponent(VideoPlayerPanelStub).vm.$emit('ended')
+    await Promise.resolve()
+    expect(wrapper.find('[data-testid="autoplay-countdown-banner"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="autoplay-countdown-banner"]').text()).toContain('第二集')
+
+    // Cancelling stops automatic transition
+    await wrapper.get('[data-testid="autoplay-cancel-button"]').trigger('click')
+    expect(wrapper.find('[data-testid="autoplay-countdown-banner"]').exists()).toBe(false)
+    vi.advanceTimersByTime(6000)
+    await Promise.resolve()
+    expect(wrapper.getComponent(VideoPlayerPanelStub).props('player')).toMatchObject({ sourceUrl: '/ep1.mp4' })
+
+    // Trigger ended again and let countdown complete
+    wrapper.getComponent(VideoPlayerPanelStub).vm.$emit('ended')
+    await Promise.resolve()
+    expect(wrapper.find('[data-testid="autoplay-countdown-banner"]').exists()).toBe(true)
+    vi.advanceTimersByTime(5000)
+    await Promise.resolve()
+
+    expect(wrapper.find('[data-testid="autoplay-countdown-banner"]').exists()).toBe(false)
+    expect(stubRequestAutoplaySpy).toHaveBeenCalledTimes(1)
+    expect(wrapper.getComponent(VideoPlayerPanelStub).props('player')).toMatchObject({ sourceUrl: '/ep2.mp4' })
+  })
+
+  it('seeks the video player when a row in the collapsible Danmaku List panel is clicked', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.includes('/danmaku')) {
+        return {
+          data: {
+            items: [
+              { messageId: 'm1', episodeId: 'ep-1', userId: 'u1', text: '高能预警', time: 33.5, color: '#FFFFFF', mode: 0 }
+            ],
+            nextCursor: null,
+            hasMore: false
+          }
+        }
+      }
+      throw new Error(`unexpected fetch: ${url}`)
+    })
+    ;(globalThis as Record<string, unknown>).$fetch = fetchMock
+
+    const value = createVideoDetailFixture('prototype')
+    value.episodes = [
+      { id: 'ep-1', title: '第一集', duration: '01:00', active: true, sourceUrl: '/ep1.mp4', posterUrl: '/ep1.jpg', subtitles: [] }
+    ]
+    detailState.detail.value = value
+    detailState.loaded.value = true
+
+    const { default: VideoDetailPage } = await import('../../app/pages/video/[id].vue')
+    const wrapper = mount(VideoDetailPage, { global })
+    await Promise.resolve()
+
+    await wrapper.get('[data-testid="danmaku-list-toggle"]').trigger('click')
+    await flushPromises()
+
+    const row = wrapper.get('[data-testid="danmaku-list-item"]')
+    expect(row.text()).toContain('00:33')
+    expect(row.text()).toContain('高能预警')
+
+    await row.trigger('click')
+    expect(stubSeekSpy).toHaveBeenCalledWith(33.5)
   })
 })

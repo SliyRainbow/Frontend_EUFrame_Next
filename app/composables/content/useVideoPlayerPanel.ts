@@ -1,9 +1,20 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import { DANMAKU_MAX_LENGTH, sanitizeDanmaku } from '../../features/content/model/danmakuText'
+import {
+  DANMAKU_DISPLAY_AREA_OPTIONS,
+  DANMAKU_FONT_SIZE_RANGE,
+  DANMAKU_OPACITY_RANGE,
+  DANMAKU_SPEED_RANGE,
+  displayAreaToMargin,
+  getAllowedDanmakuModes,
+  type DanmakuDisplayArea,
+  type DanmakuMode
+} from '../../features/content/model/danmakuPreferences'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useRequestScope } from '../ui/useRequestScope'
 import { useVideoSubtitles } from './useVideoSubtitles'
+import { useDanmakuPreferences, type AddDanmakuKeywordError, type AddDanmakuRegexError } from './useDanmakuPreferences'
 import { resolveMediaReadRequest } from '../../features/media/api/read'
 import { prepareFmp4Stream } from '../../features/media/player/fmp4Session'
 import { createVideoSourceSwitcher, resumeVideoPlayback, videoPlaybackPlugin } from '../../runtime/videoPlayback.client'
@@ -35,6 +46,14 @@ export function useVideoPlayerPanel(
   const danmakuColor = ref<string>('#FFFFFF')
   const stylePanelOpen = ref(false)
   const styleAnchorRef = ref<HTMLElement | null>(null)
+  const settingsPanelOpen = ref(false)
+  const settingsAnchorRef = ref<HTMLElement | null>(null)
+  const keywordDraft = ref('')
+  const keywordError = ref<AddDanmakuKeywordError | null>(null)
+  const regexDraft = ref('')
+  const regexError = ref<AddDanmakuRegexError | null>(null)
+
+  const danmakuPrefs = useDanmakuPreferences()
 
   interface DanmakuModeOption { value: 0 | 1 | 2; label: string; icon: string }
   const DANMAKU_MODES = computed<DanmakuModeOption[]>(() => [
@@ -58,19 +77,82 @@ export function useVideoPlayerPanel(
 
   function toggleStylePanel() {
     stylePanelOpen.value = !stylePanelOpen.value
+    if (stylePanelOpen.value) settingsPanelOpen.value = false
   }
 
   function closeStylePanel() {
     stylePanelOpen.value = false
   }
 
-  function handleDocumentClickForStylePanel(event: MouseEvent) {
-    if (!stylePanelOpen.value) return
-    const anchor = styleAnchorRef.value
-    if (!anchor) return
+  function toggleSettingsPanel() {
+    settingsPanelOpen.value = !settingsPanelOpen.value
+    if (settingsPanelOpen.value) stylePanelOpen.value = false
+  }
+
+  function closeSettingsPanel() {
+    settingsPanelOpen.value = false
+  }
+
+  function submitKeywordFilter() {
+    const result = danmakuPrefs.addKeyword(keywordDraft.value)
+    if (result.ok) {
+      keywordDraft.value = ''
+      keywordError.value = null
+    } else if ('error' in result) {
+      keywordError.value = result.error
+    }
+  }
+
+  function submitRegexFilter() {
+    const result = danmakuPrefs.addRegex(regexDraft.value)
+    if (result.ok) {
+      regexDraft.value = ''
+      regexError.value = null
+    } else if ('error' in result) {
+      regexError.value = result.error
+    }
+  }
+
+  function setShieldModeAllowed(mode: DanmakuMode, allowed: boolean) {
+    danmakuPrefs.setModeAllowed(mode, allowed)
+  }
+
+  function setDanmakuOpacity(opacity: number) {
+    danmakuPrefs.updateDisplay({ opacity })
+  }
+
+  function setDanmakuSpeed(speed: number) {
+    danmakuPrefs.updateDisplay({ speed })
+  }
+
+  function setDanmakuFontSize(fontSize: number) {
+    danmakuPrefs.updateDisplay({ fontSize })
+  }
+
+  function setDanmakuDisplayArea(displayArea: DanmakuDisplayArea) {
+    danmakuPrefs.updateDisplay({ displayArea })
+  }
+
+  function resetDanmakuSettings() {
+    danmakuPrefs.resetPreferences()
+    keywordError.value = null
+    regexError.value = null
+  }
+
+  function handleDocumentClickForPopovers(event: MouseEvent) {
     const target = event.target as Node | null
-    if (target && anchor.contains(target)) return
-    closeStylePanel()
+    if (stylePanelOpen.value) {
+      const anchor = styleAnchorRef.value
+      if (anchor && (!target || !anchor.contains(target))) {
+        closeStylePanel()
+      }
+    }
+    if (settingsPanelOpen.value) {
+      const anchor = settingsAnchorRef.value
+      if (anchor && (!target || !anchor.contains(target))) {
+        closeSettingsPanel()
+      }
+    }
   }
 
   let instance: ArtplayerInstance | null = null
@@ -250,9 +332,12 @@ export function useVideoPlayerPanel(
         plugins: [videoPlaybackPlugin, ...(danmakuModule ? [
           danmakuModule.default({
             danmuku: mapDanmakuForPlugin(props.danmaku),
-            speed: 5,
-            opacity: 1,
-            fontSize: 22,
+            speed: danmakuPrefs.preferences.value.display.speed,
+            opacity: danmakuPrefs.preferences.value.display.opacity,
+            fontSize: danmakuPrefs.preferences.value.display.fontSize,
+            margin: displayAreaToMargin(danmakuPrefs.preferences.value.display.displayArea),
+            modes: getAllowedDanmakuModes(danmakuPrefs.preferences.value.shield),
+            filter: (danmu: { text?: string; mode?: number }) => danmakuPrefs.isDanmakuAllowed(danmu),
             synchronousPlayback: true,
             antiOverlap: true,          // 防重叠：弹幕不会互相遮挡
             heatmap: props.danmaku.length > 0,
@@ -307,6 +392,11 @@ export function useVideoPlayerPanel(
         lastSecond = second
         emit('time-change', second)
       })
+      if (!props.preview) {
+        instance.on?.('video:ended', () => {
+          emit('ended')
+        })
+      }
       try {
         instance.on?.('ready', () => applyEmitterGuestState())
       } catch (_e) {
@@ -413,7 +503,7 @@ export function useVideoPlayerPanel(
     mounted = true
     void bootstrapArtplayer()
     if (typeof document !== 'undefined') {
-      document.addEventListener('click', handleDocumentClickForStylePanel)
+      document.addEventListener('click', handleDocumentClickForPopovers)
       // 捕获阶段：要赶在插件自己的监听器之前（见 handleGuestLoginGate）
       document.addEventListener('click', handleEmitterClick, true)
       document.addEventListener('keydown', handleEmitterKeydown, true)
@@ -426,7 +516,7 @@ export function useVideoPlayerPanel(
     releaseSubtitleSources()
     unbindGuestLoginGate()
     if (typeof document !== 'undefined') {
-      document.removeEventListener('click', handleDocumentClickForStylePanel)
+      document.removeEventListener('click', handleDocumentClickForPopovers)
     }
   })
 
@@ -520,15 +610,17 @@ export function useVideoPlayerPanel(
   }
 
   function mapDanmakuForPlugin(danmaku: VideoDanmakuDTO[]) {
-    return danmaku.map((item) => ({
-      text: item.text,
-      time: item.time,
-      color: item.color,
-      mode: item.mode
-    }))
+    return danmaku
+      .filter((item) => danmakuPrefs.isDanmakuAllowed(item))
+      .map((item) => ({
+        text: item.text,
+        time: item.time,
+        color: item.color,
+        mode: item.mode
+      }))
   }
 
-  watch(() => props.danmaku, async (danmaku) => {
+  async function reloadHistoricalDanmaku(danmaku: VideoDanmakuDTO[]) {
     const plugin = getDanmukuPlugin()
     if (!plugin?.load) return
     try {
@@ -538,7 +630,36 @@ export function useVideoPlayerPanel(
         console.warn('[VideoPlayerPanel] Reloading historical danmaku failed:', err)
       }
     }
+  }
+
+  function syncDanmukuPluginConfig() {
+    const plugin = getDanmukuPlugin()
+    if (!plugin?.config) return
+    const { display, shield } = danmakuPrefs.preferences.value
+    try {
+      plugin.config({
+        speed: display.speed,
+        opacity: display.opacity,
+        fontSize: display.fontSize,
+        margin: displayAreaToMargin(display.displayArea),
+        modes: getAllowedDanmakuModes(shield),
+        filter: (danmu: { text?: string; mode?: number }) => danmakuPrefs.isDanmakuAllowed(danmu)
+      })
+    } catch (err) {
+      if (typeof console !== 'undefined') {
+        console.warn('[VideoPlayerPanel] Updating danmuku config failed:', err)
+      }
+    }
+  }
+
+  watch(() => props.danmaku, (danmaku) => {
+    void reloadHistoricalDanmaku(danmaku)
   })
+
+  watch(danmakuPrefs.preferences, () => {
+    syncDanmukuPluginConfig()
+    void reloadHistoricalDanmaku(props.danmaku)
+  }, { deep: true })
 
   function injectLocalDanmaku(text: string, color: string, mode: 0 | 1 | 2): void {
     const plugin = getDanmukuPlugin()
@@ -583,11 +704,13 @@ export function useVideoPlayerPanel(
     if (!plugin?.emit) return
     const text = (payload.text ?? '').toString()
     if (!text.trim()) return
+    const mode = typeof payload.mode === 'number' ? clampDanmakuMode(payload.mode) : 0
+    if (!danmakuPrefs.isDanmakuAllowed({ text, mode })) return
     try {
       plugin.emit({
         text,
         color: payload.color || '#FFFFFF',
-        mode: typeof payload.mode === 'number' ? clampDanmakuMode(payload.mode) : 0,
+        mode,
         // The plugin only schedules a 100 ms window around the viewer's playback clock.
         // Keep future timeline points, but schedule late live events on the next frame window.
         time: Math.max((instance?.currentTime ?? 0) + 0.5,
@@ -602,6 +725,16 @@ export function useVideoPlayerPanel(
 
   function getCurrentTime(): number {
     return typeof instance?.currentTime === 'number' ? instance.currentTime : 0
+  }
+
+  function seek(seconds: number): void {
+    if (!instance || !Number.isFinite(seconds) || seconds < 0) return
+    instance.currentTime = seconds
+    emit('time-change', Math.floor(seconds))
+  }
+
+  function requestAutoplayNext(): void {
+    resumeAfterSourceSwitch = true
   }
 
   function clampDanmakuMode(value: number): 0 | 1 | 2 {
@@ -621,15 +754,40 @@ export function useVideoPlayerPanel(
     danmakuColor,
     stylePanelOpen,
     styleAnchorRef,
+    settingsPanelOpen,
+    settingsAnchorRef,
+    keywordDraft,
+    keywordError,
+    regexDraft,
+    regexError,
+    danmakuPreferences: danmakuPrefs.preferences,
     DANMAKU_MODES,
     DANMAKU_COLORS,
+    DANMAKU_OPACITY_RANGE,
+    DANMAKU_SPEED_RANGE,
+    DANMAKU_FONT_SIZE_RANGE,
+    DANMAKU_DISPLAY_AREA_OPTIONS,
     setDanmakuMode,
     setDanmakuColor,
     toggleStylePanel,
     closeStylePanel,
+    toggleSettingsPanel,
+    closeSettingsPanel,
+    setShieldModeAllowed,
+    submitKeywordFilter,
+    removeKeywordFilter: danmakuPrefs.removeKeyword,
+    submitRegexFilter,
+    removeRegexFilter: danmakuPrefs.removeRegex,
+    setDanmakuOpacity,
+    setDanmakuSpeed,
+    setDanmakuFontSize,
+    setDanmakuDisplayArea,
+    resetDanmakuSettings,
     submitDanmaku,
     requestAuth,
     injectRemoteDanmaku,
-    getCurrentTime
+    getCurrentTime,
+    seek,
+    requestAutoplayNext
   }
 }

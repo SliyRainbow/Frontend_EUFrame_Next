@@ -7,6 +7,7 @@ import VideoPlayerPanel from '../../components/content/detail/VideoPlayerPanel.v
 import AuthorCompactBar from '../../components/content/detail/AuthorCompactBar.vue'
 import AuthorProfileCard from '../../components/content/detail/AuthorProfileCard.vue'
 import VideoEpisodeList from '../../components/content/detail/VideoEpisodeList.vue'
+import VideoDanmakuList from '../../components/content/detail/VideoDanmakuList.vue'
 import ContentRecommendationList from '../../components/content/detail/ContentRecommendationList.vue'
 import CommentPanel from '../../components/content/detail/CommentPanel.vue'
 import ReportDialog from '../../components/moderation/ReportDialog.vue'
@@ -33,6 +34,15 @@ const {
   hasTitle,
   titleLikeCount,
   playerPanelRef,
+  activeEpisodeId,
+  apiBase,
+  autoplayNext,
+  setAutoplayNext,
+  autoplayCountdown,
+  handlePlayerEnded,
+  cancelAutoplayCountdown,
+  playNextNow,
+  handleDanmakuSeek,
   windowDanmaku,
   handlePlaybackTime,
   watching,
@@ -127,7 +137,38 @@ const reportArticleId = computed(() => {
           @danmaku-send="handleDanmakuSend"
           @time-change="handlePlaybackTime"
           @request-auth="handleRequestAuth"
+          @ended="handlePlayerEnded"
         />
+
+        <div
+          v-if="autoplayCountdown"
+          data-testid="autoplay-countdown-banner"
+          role="status"
+          aria-live="polite"
+          class="flex flex-wrap items-center justify-between gap-3 rounded-[var(--md-sys-shape-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-high)] px-4 py-3 text-sm"
+        >
+          <span class="min-w-0 flex-1 text-[var(--md-sys-color-on-surface)]">
+            {{ t('video.detail.autoplay.countdownNotice', { title: autoplayCountdown.episode.title, seconds: autoplayCountdown.remainingSeconds }) }}
+          </span>
+          <div class="flex shrink-0 items-center gap-2">
+            <button
+              data-testid="autoplay-play-now-button"
+              type="button"
+              class="rounded-full bg-[var(--md-sys-color-primary)] px-3.5 py-1.5 text-xs font-semibold text-[var(--md-sys-color-on-primary)] transition hover:opacity-90"
+              @click="playNextNow"
+            >
+              {{ t('video.detail.autoplay.playNow') }}
+            </button>
+            <button
+              data-testid="autoplay-cancel-button"
+              type="button"
+              class="rounded-full bg-[var(--md-sys-color-surface-container-highest)] px-3.5 py-1.5 text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] transition hover:text-[var(--md-sys-color-on-surface)]"
+              @click="cancelAutoplayCountdown"
+            >
+              {{ t('video.detail.autoplay.cancel') }}
+            </button>
+          </div>
+        </div>
 
         <AuthorCompactBar
           v-if="hasAuthor || showSkeleton"
@@ -142,7 +183,12 @@ const reportArticleId = computed(() => {
           @view-author="handleViewAuthor"
         />
         <div v-if="hasEpisodes" data-testid="mobile-episode-list" class="lg:hidden">
-          <VideoEpisodeList :episodes="detail.episodes" @episode-select="handleEpisodeSwitch" />
+          <VideoEpisodeList
+            :episodes="detail.episodes"
+            :autoplay-next="autoplayNext"
+            @episode-select="handleEpisodeSwitch"
+            @update:autoplay-next="setAutoplayNext"
+          />
         </div>
 
         <ContentDescription
@@ -199,8 +245,19 @@ const reportArticleId = computed(() => {
           />
         </div>
         <div v-if="hasEpisodes" data-testid="desktop-episode-list" class="hidden lg:block">
-          <VideoEpisodeList :episodes="detail.episodes" @episode-select="handleEpisodeSwitch" />
+          <VideoEpisodeList
+            :episodes="detail.episodes"
+            :autoplay-next="autoplayNext"
+            @episode-select="handleEpisodeSwitch"
+            @update:autoplay-next="setAutoplayNext"
+          />
         </div>
+        <VideoDanmakuList
+          v-if="!showSkeleton && detail.player.sourceUrl && activeEpisodeId"
+          :episode-id="activeEpisodeId"
+          :api-base="apiBase"
+          @seek="handleDanmakuSeek"
+        />
         <LoadErrorState v-if="recommendationsError" compact :pending="recommendationsPending" retry-test-id="recommendations-retry" @retry="retrySection('recommendations')" />
         <ContentRecommendationList v-if="hasRecommendations || showSkeleton || recommendationsPending" class="hidden lg:block" :items="detail.recommendations" :loading="showSkeleton || recommendationsPending" />
       </template>

@@ -28,21 +28,47 @@ const {
   danmakuColor,
   stylePanelOpen,
   styleAnchorRef,
+  settingsPanelOpen,
+  settingsAnchorRef,
+  keywordDraft,
+  keywordError,
+  regexDraft,
+  regexError,
+  danmakuPreferences,
   DANMAKU_MODES,
   DANMAKU_COLORS,
+  DANMAKU_OPACITY_RANGE,
+  DANMAKU_SPEED_RANGE,
+  DANMAKU_FONT_SIZE_RANGE,
+  DANMAKU_DISPLAY_AREA_OPTIONS,
   setDanmakuMode,
   setDanmakuColor,
   toggleStylePanel,
   closeStylePanel,
+  toggleSettingsPanel,
+  setShieldModeAllowed,
+  submitKeywordFilter,
+  removeKeywordFilter,
+  submitRegexFilter,
+  removeRegexFilter,
+  setDanmakuOpacity,
+  setDanmakuSpeed,
+  setDanmakuFontSize,
+  setDanmakuDisplayArea,
+  resetDanmakuSettings,
   submitDanmaku,
   requestAuth,
   injectRemoteDanmaku,
-  getCurrentTime
+  getCurrentTime,
+  seek,
+  requestAutoplayNext
 } = useVideoPlayerPanel(props, emit)
 
 defineExpose({
   injectRemoteDanmaku,
-  getCurrentTime
+  getCurrentTime,
+  seek,
+  requestAutoplayNext
 })
 </script>
 
@@ -72,6 +98,233 @@ defineExpose({
           {{ watching === null ? t('video.detail.watchingUnavailable') : watching + ' ' + t('video.detail.watchingSuffix') }}
         </span>
         <span data-testid="danmaku-count">{{ t('video.detail.danmakuCountPrefix') }} {{ player.danmakuCount }}</span>
+        <div ref="settingsAnchorRef" class="relative">
+          <button
+            data-testid="danmaku-settings-toggle"
+            type="button"
+            :aria-expanded="settingsPanelOpen"
+            aria-haspopup="dialog"
+            :title="t('video.detail.danmakuSettings.title')"
+            :aria-label="t('video.detail.danmakuSettings.title')"
+            class="danmaku-settings-toggle inline-flex size-9 items-center justify-center rounded-full transition"
+            @click="toggleSettingsPanel"
+          >
+            <UIcon name="i-lucide-sliders-horizontal" class="size-4" />
+          </button>
+
+          <Transition name="ui-popover">
+            <div
+              v-if="settingsPanelOpen"
+              data-testid="danmaku-settings-panel"
+              data-origin="bottom-start"
+              role="dialog"
+              :aria-label="t('video.detail.danmakuSettings.title')"
+              class="danmaku-settings-panel absolute bottom-full left-0 z-30 mb-2 max-h-96 w-80 space-y-4 overflow-y-auto rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] p-3.5 text-left whitespace-normal text-[var(--md-sys-color-on-surface)] shadow-md"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold">{{ t('video.detail.danmakuSettings.title') }}</span>
+                <button
+                  data-testid="danmaku-settings-reset"
+                  type="button"
+                  class="text-xs font-medium text-[var(--md-sys-color-primary)] hover:underline"
+                  @click.stop="resetDanmakuSettings"
+                >
+                  {{ t('video.detail.danmakuSettings.reset') }}
+                </button>
+              </div>
+
+              <!-- 屏蔽模式 -->
+              <div class="space-y-1.5">
+                <div class="text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
+                  {{ t('video.detail.danmakuSettings.shieldModes') }}
+                </div>
+                <div class="grid grid-cols-3 gap-1.5">
+                  <button
+                    v-for="opt in DANMAKU_MODES"
+                    :key="`shield-${opt.value}`"
+                    :data-testid="`danmaku-shield-mode-${opt.value}`"
+                    type="button"
+                    :aria-pressed="opt.value === 0 ? danmakuPreferences.shield.allowScroll : opt.value === 1 ? danmakuPreferences.shield.allowTop : danmakuPreferences.shield.allowBottom"
+                    class="danmaku-mode flex flex-col items-center gap-1 rounded-md py-1.5 text-xs font-medium transition"
+                    @click.stop="setShieldModeAllowed(opt.value, !(opt.value === 0 ? danmakuPreferences.shield.allowScroll : opt.value === 1 ? danmakuPreferences.shield.allowTop : danmakuPreferences.shield.allowBottom))"
+                  >
+                    <UIcon :name="opt.icon" class="size-3.5" />
+                    <span>{{ opt.label }}</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- 关键词屏蔽 -->
+              <div class="space-y-1.5">
+                <label for="danmaku-keyword-input" class="block text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
+                  {{ t('video.detail.danmakuSettings.keywordsLabel') }}
+                </label>
+                <div class="flex gap-1.5">
+                  <input
+                    id="danmaku-keyword-input"
+                    v-model="keywordDraft"
+                    data-testid="danmaku-keyword-input"
+                    type="text"
+                    class="danmaku-settings-input min-w-0 flex-1 rounded-lg border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-2.5 py-1.5 text-xs outline-none"
+                    :placeholder="t('video.detail.danmakuSettings.keywordsPlaceholder')"
+                    @keyup.enter="submitKeywordFilter"
+                  >
+                  <button
+                    data-testid="danmaku-keyword-add"
+                    type="button"
+                    class="danmaku-settings-add shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition"
+                    @click.stop="submitKeywordFilter"
+                  >
+                    {{ t('video.detail.danmakuSettings.add') }}
+                  </button>
+                </div>
+                <p v-if="keywordError" data-testid="danmaku-keyword-error" class="text-xs text-red-500">
+                  {{ t(`video.detail.danmakuSettings.errors.${keywordError}`) }}
+                </p>
+                <div v-if="danmakuPreferences.shield.keywords.length > 0" class="flex flex-wrap gap-1">
+                  <span
+                    v-for="keyword in danmakuPreferences.shield.keywords"
+                    :key="keyword"
+                    data-testid="danmaku-keyword-chip"
+                    class="inline-flex items-center gap-1 rounded-full bg-[var(--md-sys-color-surface-container-high)] px-2 py-0.5 text-xs"
+                  >
+                    <span class="max-w-36 truncate">{{ keyword }}</span>
+                    <button
+                      type="button"
+                      :aria-label="t('video.detail.danmakuSettings.removeRule', { rule: keyword })"
+                      class="text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
+                      @click.stop="removeKeywordFilter(keyword)"
+                    >
+                      &times;
+                    </button>
+                  </span>
+                </div>
+              </div>
+
+              <!-- 正则屏蔽 -->
+              <div class="space-y-1.5">
+                <label for="danmaku-regex-input" class="block text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
+                  {{ t('video.detail.danmakuSettings.regexLabel') }}
+                </label>
+                <div class="flex gap-1.5">
+                  <input
+                    id="danmaku-regex-input"
+                    v-model="regexDraft"
+                    data-testid="danmaku-regex-input"
+                    type="text"
+                    class="danmaku-settings-input min-w-0 flex-1 rounded-lg border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-2.5 py-1.5 font-mono text-xs outline-none"
+                    :placeholder="t('video.detail.danmakuSettings.regexPlaceholder')"
+                    @keyup.enter="submitRegexFilter"
+                  >
+                  <button
+                    data-testid="danmaku-regex-add"
+                    type="button"
+                    class="danmaku-settings-add shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition"
+                    @click.stop="submitRegexFilter"
+                  >
+                    {{ t('video.detail.danmakuSettings.add') }}
+                  </button>
+                </div>
+                <p v-if="regexError" data-testid="danmaku-regex-error" class="text-xs text-red-500">
+                  {{ t(`video.detail.danmakuSettings.errors.${regexError}`) }}
+                </p>
+                <div v-if="danmakuPreferences.shield.regexes.length > 0" class="flex flex-wrap gap-1">
+                  <span
+                    v-for="pattern in danmakuPreferences.shield.regexes"
+                    :key="pattern"
+                    data-testid="danmaku-regex-chip"
+                    class="inline-flex items-center gap-1 rounded-full bg-[var(--md-sys-color-surface-container-high)] px-2 py-0.5 font-mono text-xs"
+                  >
+                    <span class="max-w-36 truncate">{{ pattern }}</span>
+                    <button
+                      type="button"
+                      :aria-label="t('video.detail.danmakuSettings.removeRule', { rule: pattern })"
+                      class="text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
+                      @click.stop="removeRegexFilter(pattern)"
+                    >
+                      &times;
+                    </button>
+                  </span>
+                </div>
+              </div>
+
+              <!-- 显示设置 -->
+              <div class="space-y-2.5 border-t border-[var(--md-sys-color-outline-variant)] pt-3">
+                <div class="text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
+                  {{ t('video.detail.danmakuSettings.displayLabel') }}
+                </div>
+
+                <label class="block space-y-1">
+                  <div class="flex justify-between text-xs">
+                    <span>{{ t('video.detail.danmakuSettings.opacity') }}</span>
+                    <span class="tabular-nums text-[var(--md-sys-color-on-surface-variant)]">{{ Math.round(danmakuPreferences.display.opacity * 100) }}%</span>
+                  </div>
+                  <input
+                    data-testid="danmaku-opacity-slider"
+                    type="range"
+                    :min="DANMAKU_OPACITY_RANGE.min"
+                    :max="DANMAKU_OPACITY_RANGE.max"
+                    :step="DANMAKU_OPACITY_RANGE.step"
+                    :value="danmakuPreferences.display.opacity"
+                    class="w-full accent-[var(--md-sys-color-primary)]"
+                    @input="setDanmakuOpacity(Number(($event.target as HTMLInputElement).value))"
+                  >
+                </label>
+
+                <label class="block space-y-1">
+                  <div class="flex justify-between text-xs">
+                    <span>{{ t('video.detail.danmakuSettings.speed') }}</span>
+                    <span class="tabular-nums text-[var(--md-sys-color-on-surface-variant)]">{{ danmakuPreferences.display.speed }}s</span>
+                  </div>
+                  <input
+                    data-testid="danmaku-speed-slider"
+                    type="range"
+                    :min="DANMAKU_SPEED_RANGE.min"
+                    :max="DANMAKU_SPEED_RANGE.max"
+                    :step="DANMAKU_SPEED_RANGE.step"
+                    :value="danmakuPreferences.display.speed"
+                    class="w-full accent-[var(--md-sys-color-primary)]"
+                    @input="setDanmakuSpeed(Number(($event.target as HTMLInputElement).value))"
+                  >
+                </label>
+
+                <label class="block space-y-1">
+                  <div class="flex justify-between text-xs">
+                    <span>{{ t('video.detail.danmakuSettings.fontSize') }}</span>
+                    <span class="tabular-nums text-[var(--md-sys-color-on-surface-variant)]">{{ danmakuPreferences.display.fontSize }}px</span>
+                  </div>
+                  <input
+                    data-testid="danmaku-fontsize-slider"
+                    type="range"
+                    :min="DANMAKU_FONT_SIZE_RANGE.min"
+                    :max="DANMAKU_FONT_SIZE_RANGE.max"
+                    :step="DANMAKU_FONT_SIZE_RANGE.step"
+                    :value="danmakuPreferences.display.fontSize"
+                    class="w-full accent-[var(--md-sys-color-primary)]"
+                    @input="setDanmakuFontSize(Number(($event.target as HTMLInputElement).value))"
+                  >
+                </label>
+
+                <div class="space-y-1">
+                  <div class="text-xs">{{ t('video.detail.danmakuSettings.displayArea') }}</div>
+                  <div class="grid grid-cols-4 gap-1">
+                    <button
+                      v-for="area in DANMAKU_DISPLAY_AREA_OPTIONS"
+                      :key="area"
+                      :data-testid="`danmaku-area-${area}`"
+                      type="button"
+                      :aria-pressed="danmakuPreferences.display.displayArea === area"
+                      class="danmaku-mode rounded-md py-1 text-xs font-medium transition"
+                      @click.stop="setDanmakuDisplayArea(area)"
+                    >
+                      {{ area }}%
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </Transition>
+        </div>
       </div>
 
       <!-- 已登录：B 站风格胶囊输入栏 —— [A | input | 发射] 一体式 -->
@@ -310,10 +563,23 @@ defineExpose({
 }
 .danmaku-send--guest:hover { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); }
 .danmaku-send:disabled { cursor: not-allowed; }
-.danmaku-style-toggle:hover { background: var(--md-sys-color-surface-container-highest); }
+.danmaku-style-toggle:hover, .danmaku-settings-toggle:hover { background: var(--md-sys-color-surface-container-highest); }
+.danmaku-settings-toggle[aria-expanded="true"] {
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+.danmaku-settings-input:focus { border-color: var(--md-sys-color-primary); }
+.danmaku-settings-add {
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+.danmaku-settings-add:hover {
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+}
 .danmaku-mode { background: var(--md-sys-color-surface-container-high); color: var(--md-sys-color-on-surface-variant); }
 .danmaku-mode[aria-pressed="true"] { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
-.danmaku-send:focus-visible, .danmaku-auth-link:focus-visible, .danmaku-style-toggle:focus-visible {
+.danmaku-send:focus-visible, .danmaku-auth-link:focus-visible, .danmaku-style-toggle:focus-visible, .danmaku-settings-toggle:focus-visible {
   outline: 2px solid var(--md-sys-color-primary);
   outline-offset: 2px;
 }
