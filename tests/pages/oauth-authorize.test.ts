@@ -33,7 +33,12 @@ const global = {
   stubs: {
     UIcon: { props: ['name'], template: '<span :name="name" />' },
     NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
-    AuthPanel: { props: ['mode', 'redirect'], template: '<div data-testid="embedded-auth-panel" :data-redirect="redirect" />' }
+    AuthPanel: {
+      name: 'AuthPanel',
+      props: ['mode', 'redirect'],
+      emits: ['mode-change'],
+      template: '<div data-testid="embedded-auth-panel" :data-mode="mode" :data-redirect="redirect" />'
+    }
   }
 }
 
@@ -64,9 +69,157 @@ describe('OAuthAuthorizePage', () => {
     const wrapper = mount(OAuthAuthorizePage, { global })
     await flushPromises()
 
+    expect(wrapper.get('[data-testid="embedded-auth-panel"]').attributes('data-mode')).toBe('login')
     expect(wrapper.get('[data-testid="embedded-auth-panel"]').attributes('data-redirect'))
       .toContain('/oauth/authorize?response_type=code')
     expect(authorizationApi.inspectOAuthAuthorization).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['register', 'register'],
+    ['forgot-password', 'forgot-password'],
+    ['login', 'login']
+  ] as const)('initializes AuthPanel mode from allowlisted auth_mode=%s query parameter', async (queryMode, expectedMode) => {
+    setMockRoute({
+      path: '/oauth/authorize',
+      query: {
+        response_type: 'code',
+        client_id: '11111111-1111-1111-1111-111111111111',
+        redirect_uri: 'eypa://oauth/callback',
+        code_challenge: 'challenge_12345678901234567890123456789012345',
+        code_challenge_method: 'S256',
+        state: 'mobile-state-1',
+        auth_mode: queryMode
+      }
+    })
+
+    const wrapper = mount(OAuthAuthorizePage, { global })
+    await flushPromises()
+
+    const panel = wrapper.get('[data-testid="embedded-auth-panel"]')
+    expect(panel.attributes('data-mode')).toBe(expectedMode)
+    expect(panel.attributes('data-redirect')).toContain('response_type=code')
+    expect(panel.attributes('data-redirect')).toContain('state=mobile-state-1')
+    expect(panel.attributes('data-redirect')).not.toContain('auth_mode=')
+  })
+
+  it.each([
+    ['unrecognized value', 'signup'],
+    ['empty string', ''],
+    ['injected scheme', 'javascript:alert(1)'],
+    ['invalid array entry', ['admin', 'register']]
+  ])('falls back to login mode and strips unvalidated auth_mode (%s) from redirects', async (_label, invalidMode) => {
+    setMockRoute({
+      path: '/oauth/authorize',
+      query: {
+        response_type: 'code',
+        client_id: '11111111-1111-1111-1111-111111111111',
+        redirect_uri: 'eypa://oauth/callback',
+        code_challenge: 'challenge_12345678901234567890123456789012345',
+        code_challenge_method: 'S256',
+        auth_mode: invalidMode as unknown as string
+      }
+    })
+
+    const wrapper = mount(OAuthAuthorizePage, { global })
+    await flushPromises()
+
+    const panel = wrapper.get('[data-testid="embedded-auth-panel"]')
+    expect(panel.attributes('data-mode')).toBe('login')
+    expect(panel.attributes('data-redirect')).not.toContain('auth_mode')
+    expect(panel.attributes('data-redirect')).not.toContain('javascript')
+  })
+
+  it('preserves OAuth parameters across mode switches, runs verifyRequest after registration, and redirects to eypa://oauth/callback on approval', async () => {
+    const challenge = 'challenge_12345678901234567890123456789012345'
+    setMockRoute({
+      path: '/oauth/authorize',
+      query: {
+        response_type: 'code',
+        client_id: '11111111-1111-1111-1111-111111111111',
+        redirect_uri: 'eypa://oauth/callback',
+        code_challenge: challenge,
+        code_challenge_method: 'S256',
+        state: 'mobile-state-reg',
+        auth_mode: 'register'
+      }
+    })
+    authorizationApi.inspectOAuthAuthorization.mockResolvedValue({
+      clientId: '11111111-1111-1111-1111-111111111111',
+      applicationName: 'EYPA 移动客户端',
+      ownerUsername: 'eypa',
+      ownerNickname: 'EYPA 官方',
+      redirectUri: 'eypa://oauth/callback',
+      previouslyAuthorized: false
+    })
+    authorizationApi.decideOAuthAuthorization.mockResolvedValue({
+      redirectTo: 'eypa://oauth/callback?code=auth-code-123&state=mobile-state-reg'
+    })
+
+    const assignSpy = vi.fn()
+    const originalLocation = window.location
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: { ...originalLocation, assign: assignSpy }
+    })
+
+    try {
+      const wrapper = mount(OAuthAuthorizePage, { global })
+      await flushPromises()
+
+      const panel = wrapper.findComponent({ name: 'AuthPanel' })
+      expect(wrapper.get('[data-testid="embedded-auth-panel"]').attributes('data-mode')).toBe('register')
+
+      // Switching mode locally preserves all OAuth query parameters.
+      panel.vm.$emit('mode-change', 'forgot-password')
+      await flushPromises()
+      expect(wrapper.get('[data-testid="embedded-auth-panel"]').attributes('data-mode')).toBe('forgot-password')
+      expect(wrapper.get('[data-testid="embedded-auth-panel"]').attributes('data-redirect')).toContain('state=mobile-state-reg')
+
+      panel.vm.$emit('mode-change', 'register')
+      await flushPromises()
+      expect(wrapper.get('[data-testid="embedded-auth-panel"]').attributes('data-mode')).toBe('register')
+
+      // Completing registration signs the user into the web session and automatically runs verifyRequest.
+      authState.currentUser.value = { id: 42, username: 'newpony', nickname: '新小马' }
+      authState.isAuthenticated.value = true
+      authState.sessionKey.value = '1:42:USER'
+      await flushPromises()
+
+      expect(authorizationApi.inspectOAuthAuthorization).toHaveBeenCalledWith(
+        {
+          clientId: '11111111-1111-1111-1111-111111111111',
+          redirectUri: 'eypa://oauth/callback',
+          responseType: 'code',
+          codeChallenge: challenge,
+          codeChallengeMethod: 'S256'
+        },
+        expect.anything()
+      )
+      expect(wrapper.get('[data-testid="oauth-authorize-consent"]').text()).toContain('EYPA 移动客户端')
+
+      await wrapper.get('[data-testid="oauth-approve-btn"]').trigger('click')
+      await flushPromises()
+
+      expect(authorizationApi.decideOAuthAuthorization).toHaveBeenCalledWith(
+        {
+          clientId: '11111111-1111-1111-1111-111111111111',
+          redirectUri: 'eypa://oauth/callback',
+          responseType: 'code',
+          codeChallenge: challenge,
+          codeChallengeMethod: 'S256',
+          state: 'mobile-state-reg',
+          approved: true
+        },
+        expect.anything()
+      )
+      expect(assignSpy).toHaveBeenCalledWith('eypa://oauth/callback?code=auth-code-123&state=mobile-state-reg')
+    } finally {
+      Object.defineProperty(window, 'location', {
+        configurable: true,
+        value: originalLocation
+      })
+    }
   })
 
   it('holds loading state instead of flashing AuthPanel while silent boot refresh is pending', async () => {

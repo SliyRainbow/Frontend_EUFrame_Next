@@ -9,7 +9,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n, useRoute, useRuntimeConfig } from '#imports'
 import AuthPanel from '../../components/auth/AuthPanel.vue'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
-import type { AuthMode } from '../../composables/auth/useAuthDialog'
+import { parseAuthModeQuery, type AuthMode } from '../../composables/auth/useAuthDialog'
 import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { useSeo } from '../../composables/ui/useSeo'
 import {
@@ -27,7 +27,7 @@ const route = useRoute()
 const apiBase = useRuntimeConfig().public.apiBase as string
 const { currentUser, isAuthenticated, bootRefreshPending, sessionKey, logout } = useAuthSession()
 
-const authMode = ref<AuthMode>('login')
+const authMode = ref<AuthMode>(parseAuthModeQuery(route.query.auth_mode) ?? 'login')
 const inspecting = ref(false)
 const submittingDecision = ref<'approve' | 'deny' | null>(null)
 const isSubmitting = computed(() => submittingDecision.value !== null)
@@ -52,6 +52,18 @@ const oauthParams = computed<OAuthInspectQuery & { state?: string }>(() => ({
   codeChallengeMethod: queryText(route.query.code_challenge_method, 'S256'),
   state: queryText(route.query.state) || undefined
 }))
+
+const authPanelRedirect = computed(() => {
+  const search = new URLSearchParams()
+  for (const [key, value] of Object.entries(route.query)) {
+    if (key === 'auth_mode' || value == null) continue
+    for (const entry of Array.isArray(value) ? value : [value]) {
+      if (typeof entry === 'string') search.append(key, entry)
+    }
+  }
+  const query = search.toString()
+  return query ? `${route.path}?${query}` : route.path
+})
 
 const callbackTargetLabel = computed(() => {
   const raw = prompt.value?.redirectUri ?? ''
@@ -154,6 +166,10 @@ async function handleSwitchAccount() {
   authMode.value = 'login'
 }
 
+watch(() => route.query.auth_mode, (value) => {
+  authMode.value = parseAuthModeQuery(value) ?? 'login'
+})
+
 watch(
   [isAuthenticated, () => Boolean(bootRefreshPending?.value), sessionKey, () => route.fullPath],
   () => {
@@ -189,7 +205,7 @@ watch(
 
         <AuthPanel
           :mode="authMode"
-          :redirect="route.fullPath"
+          :redirect="authPanelRedirect"
           @mode-change="authMode = $event"
         />
       </div>
