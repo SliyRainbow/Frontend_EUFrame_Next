@@ -33,6 +33,7 @@ export default {
       profile: 'Profile',
       privacy: 'Privacy',
       security: 'Security',
+      moderation: 'Reports & sanctions',
       addresses: 'Addresses'
     },
     privacy: {
@@ -58,6 +59,85 @@ export default {
       unblock: 'Unblock',
       saved: 'Privacy settings saved', loadFailed: 'Some privacy settings could not be loaded. Please retry.',
       saveFailed: 'Could not save. Your previous setting has been restored.'
+    },
+    moderation: {
+      title: 'Reports & sanctions',
+      description: 'Track your submitted reports, review account sanctions, and submit appeals.',
+      tabs: {
+        reports: 'My reports',
+        sanctions: 'Sanctions & appeals'
+      },
+      reports: {
+        filterLabel: 'Filter by status',
+        filters: {
+          ALL: 'All',
+          OPEN: 'Pending',
+          RESOLVED: 'Resolved',
+          DISMISSED: 'Dismissed'
+        },
+        status: {
+          OPEN: 'Pending',
+          RESOLVED: 'Resolved',
+          DISMISSED: 'Dismissed'
+        },
+        targetMissing: 'Reported content is no longer available',
+        targetFallback: '{type} #{id}',
+        viewTarget: 'View target',
+        reasonPrefix: 'Reason: {reason}',
+        detailPrefix: 'Details: {detail}',
+        handleNoteLabel: 'Disposition note',
+        submittedAt: 'Submitted {time}',
+        handledAt: 'Handled {time}',
+        empty: 'No reports yet',
+        emptyFiltered: 'No reports match this filter',
+        loadFailed: 'Could not load your reports. Please try again.',
+        retry: 'Retry',
+        pagination: 'Reports pagination',
+        pageInfo: 'Page {page} / {total} · {count} total',
+        prev: 'Previous',
+        next: 'Next'
+      },
+      sanctions: {
+        types: {
+          MUTE: 'Mute',
+          OTHER: 'Account sanction'
+        },
+        state: {
+          active: 'Active',
+          revoked: 'Revoked',
+          expired: 'Expired'
+        },
+        reasonLabel: 'Reason',
+        startsAt: 'Started: {time}',
+        expiresAt: 'Expires: {time}',
+        permanent: 'Duration: Permanent',
+        revokedAt: 'Revoked: {time}',
+        empty: 'No sanctions on your account',
+        loadFailed: 'Could not load your sanctions. Please try again.',
+        retry: 'Retry'
+      },
+      appeal: {
+        action: 'Submit appeal',
+        pendingAction: 'Appeal pending',
+        status: {
+          PENDING: 'Appeal pending',
+          APPROVED: 'Appeal approved',
+          REJECTED: 'Appeal rejected'
+        },
+        latestTitle: 'Latest appeal',
+        reasonLabel: 'Appeal reason',
+        submittedAt: 'Submitted {time}',
+        reviewedAt: 'Reviewed {time}',
+        reviewNoteLabel: 'Review note',
+        dialogTitle: 'Appeal sanction',
+        dialogLead: 'Explain why this sanction should be reconsidered. You will receive a notification once reviewed.',
+        placeholder: 'Describe your appeal reason (max 500 characters)',
+        charCount: '{count} / 500',
+        cancel: 'Cancel',
+        submit: 'Submit appeal',
+        submitting: 'Submitting…',
+        submitted: 'Appeal submitted for review'
+      }
     },
     merchant: {
       title: 'Become a merchant',

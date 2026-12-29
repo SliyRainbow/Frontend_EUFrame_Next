@@ -150,6 +150,13 @@ export default {
         // 提现办结：只发给店主
         MERCHANT_WITHDRAWAL_PAID: '你的提现已打款，请留意到账',
         MERCHANT_WITHDRAWAL_REJECTED: '你的提现被驳回，钱已回到可提现',
+        // 治理与处罚通知：直达 /account/moderation
+        MODERATION_REPORT_RESOLVED: '你提交的举报已受理并完成处置',
+        MODERATION_REPORT_DISMISSED: '你提交的举报经核实暂不构成违规，已驳回',
+        MODERATION_SANCTION_MUTED: '你因违反社区规范被施加禁言处罚',
+        MODERATION_SANCTION_UNMUTED: '你的禁言处罚已解除，现已恢复正常发言权限',
+        MODERATION_APPEAL_APPROVED: '你的处罚申诉已通过审核',
+        MODERATION_APPEAL_REJECTED: '你的处罚申诉未通过审核',
         fallback: '给你发来一条通知'
       },
       system: '系统',

@@ -4,7 +4,7 @@ import type { NavigationItem } from '../types/layout'
 type SinglePageSection = 'wallet' | 'growth' | 'content-pass' | 'merchant'
 
 /** 账户中心的页面，与 `/account/<segment>` 的路由段一一对应。 */
-export type AccountPage = SinglePageSection | 'decorations' | 'theme' | 'decoration-shop' | 'orders' | 'after-sales' | 'history' | 'recommendation' | 'profile' | 'privacy' | 'security' | 'applications' | 'addresses'
+export type AccountPage = SinglePageSection | 'decorations' | 'theme' | 'decoration-shop' | 'orders' | 'after-sales' | 'history' | 'recommendation' | 'profile' | 'privacy' | 'security' | 'applications' | 'moderation' | 'addresses'
 
 /** 左栏的一项。相关的几页并成一项，进去以后在主区顶上用标签切换。 */
 export type AccountSection = SinglePageSection | 'appearance' | 'orders' | 'browsing' | 'settings'
@@ -100,6 +100,7 @@ export const ACCOUNT_MENU_ITEMS: readonly AccountMenuItem[] = [
       { key: 'privacy', to: '/account/privacy', labelKey: 'account.tabs.privacy' },
       { key: 'security', to: '/account/security', labelKey: 'account.tabs.security' },
       { key: 'applications', to: '/account/applications', labelKey: 'developer.title' },
+      { key: 'moderation', to: '/account/moderation', labelKey: 'account.tabs.moderation' },
       { key: 'addresses', to: '/account/addresses', labelKey: 'account.tabs.addresses' }
     ]
   },
