@@ -135,4 +135,36 @@ describe('AccountInterestsPage', () => {
     expect(wrapper.find('[data-testid="declared-interest-30"]').exists()).toBe(true)
     expect(explanationApi.fetchInterestProfile).toHaveBeenCalledTimes(2)
   })
+
+  it('shows independent compact LoadErrorState blocks for declared and inferred sections and retries only the failed section', async () => {
+    let resolveDeclared!: (value: typeof OVERVIEW) => void
+    interestApi.fetchInterests
+      .mockRejectedValueOnce(new Error('declared failed'))
+      .mockImplementationOnce(() => new Promise<typeof OVERVIEW>((resolve) => { resolveDeclared = resolve }))
+    explanationApi.fetchInterestProfile
+      .mockRejectedValueOnce(new Error('profile failed'))
+      .mockResolvedValueOnce(PROFILE)
+
+    const wrapper = mount(InterestsPage, { global })
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="account-interests-declared-error"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="account-interests-inferred-error"]').exists()).toBe(true)
+
+    await wrapper.get('[data-testid="account-interests-declared-retry"]').trigger('click')
+    expect(wrapper.get('[data-testid="account-interests-declared-retry"]').attributes('disabled')).toBeDefined()
+    expect(interestApi.fetchInterests).toHaveBeenCalledTimes(2)
+    expect(explanationApi.fetchInterestProfile).toHaveBeenCalledTimes(1)
+
+    resolveDeclared(OVERVIEW)
+    await flushPromises()
+    expect(wrapper.find('[data-testid="account-interests-declared-error"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="declared-interest-20"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="account-interests-inferred-error"]').exists()).toBe(true)
+
+    await wrapper.get('[data-testid="account-interests-inferred-retry"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="account-interests-inferred-error"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="inferred-interest-3"]').exists()).toBe(true)
+  })
 })

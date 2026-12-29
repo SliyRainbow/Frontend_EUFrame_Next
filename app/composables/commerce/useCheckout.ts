@@ -234,6 +234,16 @@ export function useCheckout(options: UseCheckoutOptions = {}) {
     }
   }
 
+  /** 在结算弹窗内联新增收货地址后就地注册并选中，不重新报价、不丢当前规格/数量/付法。 */
+  function registerAddress(created: ShippingAddress) {
+    const others = addresses.value
+      .filter((address) => address.id !== created.id)
+      .map((address) => (created.defaultAddress && address.defaultAddress ? { ...address, defaultAddress: false } : address))
+    addresses.value = created.defaultAddress ? [created, ...others] : [...others, created]
+    selectedAddressId.value = created.id
+    addressesLoaded.value = true
+  }
+
   // ---------------------------------------------------------------------------
   // 支付方式
   // ---------------------------------------------------------------------------
@@ -480,7 +490,7 @@ export function useCheckout(options: UseCheckoutOptions = {}) {
     source, product, selectedSku, skuId, quantity, maxQuantity,
     groups, lines, totalItems,
     orderQuotes, quoteFresh, quoteError, retryQuote,
-    addresses, addressesLoaded, selectedAddressId, selectedAddress,
+    addresses, addressesLoaded, selectedAddressId, selectedAddress, registerAddress,
     wallet, walletSettled, payOptions, payOptionsReady, payMethod, onlineChannel, channelsAvailable, cashOrderCount, combinedCashCheckout, quote,
     blockers, ready, canSubmit, submitting,
     open, close, submit, selectSku, setQuantity, choosePayMethod

@@ -49,11 +49,20 @@ useSeo({
       :tags="lists.tags.value"
       :authors="lists.authors.value"
       :articles="lists.articles.value"
+      :tags-error="lists.tagsError.value"
+      :tags-pending="lists.tagsPending.value"
+      :authors-error="lists.authorsError.value"
+      :authors-pending="lists.authorsPending.value"
+      :articles-error="lists.articlesError.value"
+      :articles-pending="lists.articlesPending.value"
       :is-restoring="lists.isRestoring"
       :restoring-all="lists.restoringAll.value"
       @restore="lists.restore"
       @restore-all="restoreAllArticles"
       @page="lists.loadArticles"
+      @retry-tags="lists.loadTags"
+      @retry-authors="lists.loadAuthors"
+      @retry-articles="lists.retryArticles"
     />
   </section>
 </template>

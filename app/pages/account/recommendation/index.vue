@@ -62,7 +62,10 @@ useSeo({
         privacy-key="personalizedEnabled"
         :setting="privacy.setting.value"
         :saving="privacy.saving.value"
+        :error="privacy.error.value"
+        :pending="privacy.pending.value"
         @change="privacy.update"
+        @retry="privacy.load()"
       />
       <details data-testid="recommendation-explanation" class="group mt-3.5 border-t border-slate-200/70 pt-3 dark:border-slate-700/60">
         <summary class="flex cursor-pointer list-none items-center gap-1.5 text-sm font-medium text-[var(--md-sys-color-primary)]">

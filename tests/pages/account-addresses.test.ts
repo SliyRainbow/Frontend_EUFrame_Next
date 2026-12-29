@@ -166,4 +166,58 @@ describe('AccountAddressesPage', () => {
     expect(addressApi.markAddressDefault).toHaveBeenCalledWith('502', expect.anything())
     expect(addressApi.fetchMyAddresses).toHaveBeenCalledTimes(2)
   })
+
+  it('replaces the skeleton with LoadErrorState on initial load failure, guards retry while pending, and recovers', async () => {
+    let resolveRetry!: (value: ShippingAddress[]) => void
+    addressApi.fetchMyAddresses
+      .mockRejectedValueOnce(new Error('network down'))
+      .mockImplementationOnce(() => new Promise<ShippingAddress[]>((resolve) => { resolveRetry = resolve }))
+
+    const wrapper = mount(AddressesPage, { global })
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="account-addresses-skeleton"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="account-addresses-empty"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="account-addresses-error"]').exists()).toBe(true)
+
+    const retry = wrapper.get('[data-testid="account-addresses-retry"]')
+    await retry.trigger('click')
+    expect(wrapper.get('[data-testid="account-addresses-retry"]').attributes('disabled')).toBeDefined()
+    expect(addressApi.fetchMyAddresses).toHaveBeenCalledTimes(2)
+
+    // Duplicate click while pending is ignored
+    await wrapper.get('[data-testid="account-addresses-retry"]').trigger('click')
+    expect(addressApi.fetchMyAddresses).toHaveBeenCalledTimes(2)
+
+    resolveRetry([address()])
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="account-addresses-error"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="account-address-501"]').exists()).toBe(true)
+  })
+
+  it('keeps existing addresses visible with a compact LoadErrorState when a post-mutation refresh fails', async () => {
+    addressApi.createAddress.mockResolvedValue(address({ id: '503' }))
+    addressApi.fetchMyAddresses
+      .mockResolvedValueOnce([address()])
+      .mockRejectedValueOnce(new Error('refresh failed'))
+      .mockResolvedValueOnce([address(), address({ id: '503', defaultAddress: false })])
+
+    const wrapper = mount(AddressesPage, { global })
+    await flushPromises()
+
+    await wrapper.get('[data-testid="account-addresses-create"]').trigger('click')
+    await fillRequiredFields(wrapper)
+    await wrapper.get('[data-testid="account-address-dialog"] form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="account-address-501"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="account-addresses-error"]').exists()).toBe(true)
+
+    await wrapper.get('[data-testid="account-addresses-retry"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="account-addresses-error"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="account-address-503"]').exists()).toBe(true)
+  })
 })

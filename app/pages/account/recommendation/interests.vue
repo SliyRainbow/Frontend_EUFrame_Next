@@ -14,11 +14,13 @@ import { definePageMeta, useI18n } from '#imports'
 import AccountSubpageHeader from '../../../components/account/AccountSubpageHeader.vue'
 import InterestSelectionDialog from '../../../components/recommendation/InterestSelectionDialog.vue'
 import RemovableTagChips from '../../../components/recommendation/RemovableTagChips.vue'
+import LoadErrorState from '../../../components/ui/LoadErrorState.vue'
 import { useInterestProfile } from '../../../composables/recommendation/useInterestProfile'
 import { useInterests } from '../../../composables/recommendation/useInterests'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useSeo } from '../../../composables/ui/useSeo'
 import type { ContentTagRef } from '../../../features/content/model/tag'
+import { resolveErrorMessage } from '../../../utils/errorMessage'
 
 definePageMeta({ middleware: 'auth' })
 
@@ -80,15 +82,25 @@ useSeo({
           {{ t('recommendation.interests.choose') }}
         </md-text-button>
       </div>
-      <div v-if="!interests.overview.value" class="ef-shimmer mt-3 h-8 w-2/3 rounded-full" aria-hidden="true" />
+      <LoadErrorState
+        v-if="interests.error.value !== null"
+        compact
+        class="mt-3"
+        data-testid="account-interests-declared-error"
+        retry-test-id="account-interests-declared-retry"
+        :pending="interests.pending.value"
+        :message="resolveErrorMessage(interests.error.value, t, 'recommendation.interests.loadFailed')"
+        @retry="interests.load()"
+      />
+      <div v-if="!interests.overview.value && interests.error.value === null" class="ef-shimmer mt-3 h-8 w-2/3 rounded-full" aria-hidden="true" />
       <p
-        v-else-if="interests.overview.value.declared.length === 0"
+        v-else-if="interests.overview.value && interests.overview.value.declared.length === 0"
         class="mt-2 text-sm text-[var(--md-sys-color-on-surface-variant)]"
       >
         {{ t(interests.overview.value.options.length ? 'recommendation.interests.declaredEmpty' : 'recommendation.interests.noOptions') }}
       </p>
       <RemovableTagChips
-        v-else
+        v-else-if="interests.overview.value"
         class="mt-3"
         test-id="declared-interest"
         :tags="interests.overview.value.declared"
@@ -105,19 +117,29 @@ useSeo({
     >
       <h2 class="text-base font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('recommendation.interests.inferred') }}</h2>
       <p class="mt-1 text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{{ t('recommendation.interests.inferredHint') }}</p>
-      <div v-if="!profile.profile.value" class="ef-shimmer mt-3 h-8 w-3/4 rounded-full" aria-hidden="true" />
+      <LoadErrorState
+        v-if="profile.error.value !== null"
+        compact
+        class="mt-3"
+        data-testid="account-interests-inferred-error"
+        retry-test-id="account-interests-inferred-retry"
+        :pending="profile.pending.value"
+        :message="resolveErrorMessage(profile.error.value, t, 'recommendation.interests.profileLoadFailed')"
+        @retry="profile.load()"
+      />
+      <div v-if="!profile.profile.value && profile.error.value === null" class="ef-shimmer mt-3 h-8 w-3/4 rounded-full" aria-hidden="true" />
       <p
-        v-else-if="!profile.profile.value.personalized"
+        v-else-if="profile.profile.value && !profile.profile.value.personalized"
         data-testid="account-interests-off"
         class="mt-3 text-sm text-[var(--md-sys-color-on-surface-variant)]"
       >
         {{ t('recommendation.interests.inferredOff') }}
       </p>
-      <p v-else-if="inferred.length === 0" class="mt-3 text-sm text-[var(--md-sys-color-on-surface-variant)]">
+      <p v-else-if="profile.profile.value && inferred.length === 0" class="mt-3 text-sm text-[var(--md-sys-color-on-surface-variant)]">
         {{ t('recommendation.interests.inferredEmpty') }}
       </p>
       <RemovableTagChips
-        v-else
+        v-else-if="profile.profile.value"
         class="mt-3"
         test-id="inferred-interest"
         :tags="inferred"

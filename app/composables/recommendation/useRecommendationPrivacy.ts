@@ -23,17 +23,25 @@ export function useRecommendationPrivacy() {
 
   /** 还没读到时为 null：开关不可用，而不是先摆出一个可能不对的状态 */
   const setting = ref<RecommendationPrivacySetting | null>(null)
+  const pending = ref(false)
+  const error = ref<unknown>(null)
   const saving = ref<RecommendationPrivacyKey | null>(null)
   let generation = 0
 
   async function load(): Promise<void> {
-    if (!isAuthenticated.value) return
+    if (!isAuthenticated.value || pending.value) return
     const current = ++generation
+    pending.value = true
     try {
       const loaded = await fetchPrivacySetting({ apiBase })
-      if (current === generation) setting.value = loaded
-    } catch {
-      // 读不到就保持不可用；刷新页面可以再试
+      if (current === generation) {
+        setting.value = loaded
+        error.value = null
+      }
+    } catch (caught) {
+      if (current === generation) error.value = caught
+    } finally {
+      if (current === generation) pending.value = false
     }
   }
 
@@ -58,12 +66,16 @@ export function useRecommendationPrivacy() {
   watch(sessionKey, () => {
     generation++
     setting.value = null
+    pending.value = false
+    error.value = null
     saving.value = null
     void load()
   })
 
   return {
     setting: computed(() => setting.value),
+    pending: computed(() => pending.value),
+    error: computed(() => error.value),
     saving: computed(() => saving.value),
     load,
     update

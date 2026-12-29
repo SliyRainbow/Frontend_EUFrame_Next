@@ -60,47 +60,76 @@ export function useNotInterestedLists() {
   const tags = shallowRef<MutedTag[] | null>(null)
   const authors = shallowRef<MutedAuthor[] | null>(null)
   const articles = shallowRef<DismissedArticlePage | null>(null)
+  const tagsPending = ref(false)
+  const tagsError = ref<unknown>(null)
+  const authorsPending = ref(false)
+  const authorsError = ref<unknown>(null)
+  const articlesPending = ref(false)
+  const articlesError = ref<unknown>(null)
+  const lastArticlesPage = ref(1)
   const restoring = ref<string[]>([])
   const restoringAll = ref(false)
   let generation = 0
 
   async function loadTags(): Promise<void> {
-    if (!isAuthenticated.value) return
+    if (!isAuthenticated.value || tagsPending.value) return
     const current = generation
+    tagsPending.value = true
     try {
       const loaded = await fetchMutedTags({ apiBase })
-      if (current === generation) tags.value = loaded
-    } catch {
-      // 保持未加载；页面上这一块显示为空也不误导——恢复入口本来就在列表里
+      if (current === generation) {
+        tags.value = loaded
+        tagsError.value = null
+      }
+    } catch (caught) {
+      if (current === generation) tagsError.value = caught
+    } finally {
+      if (current === generation) tagsPending.value = false
     }
   }
 
   async function loadAuthors(): Promise<void> {
-    if (!isAuthenticated.value) return
+    if (!isAuthenticated.value || authorsPending.value) return
     const current = generation
+    authorsPending.value = true
     try {
       const loaded = await fetchMutedAuthors({ apiBase })
-      if (current === generation) authors.value = loaded
-    } catch {
-      // 同上
+      if (current === generation) {
+        authors.value = loaded
+        authorsError.value = null
+      }
+    } catch (caught) {
+      if (current === generation) authorsError.value = caught
+    } finally {
+      if (current === generation) authorsPending.value = false
     }
   }
 
   async function loadArticles(page = articles.value?.page ?? 1): Promise<void> {
-    if (!isAuthenticated.value) return
+    if (!isAuthenticated.value || articlesPending.value) return
     const current = generation
+    lastArticlesPage.value = page
+    articlesPending.value = true
     try {
       const loaded = await fetchDismissedArticles({ page, size: ARTICLE_PAGE_SIZE }, { apiBase })
       if (current !== generation) return
       // 恢复掉最后一页的最后几部后，当前页可能已经不存在了：退回到最后一页
       if (loaded.items.length === 0 && page > 1 && loaded.totalPages > 0 && page > loaded.totalPages) {
+        articlesPending.value = false
         await loadArticles(loaded.totalPages)
         return
       }
       articles.value = loaded
-    } catch {
-      // 同上
+      articlesError.value = null
+    } catch (caught) {
+      if (current === generation) articlesError.value = caught
+    } finally {
+      if (current === generation) articlesPending.value = false
     }
+  }
+
+  function retryArticles(): Promise<void> {
+    return loadArticles(lastArticlesPage.value)
   }
 
   function loadAll(): Promise<void> {
@@ -183,6 +212,13 @@ export function useNotInterestedLists() {
     tags.value = null
     authors.value = null
     articles.value = null
+    tagsPending.value = false
+    tagsError.value = null
+    authorsPending.value = false
+    authorsError.value = null
+    articlesPending.value = false
+    articlesError.value = null
+    lastArticlesPage.value = 1
     restoring.value = []
     restoringAll.value = false
     void loadAll()
@@ -192,11 +228,19 @@ export function useNotInterestedLists() {
     tags: computed(() => tags.value),
     authors: computed(() => authors.value),
     articles: computed(() => articles.value),
+    tagsPending: computed(() => tagsPending.value),
+    tagsError: computed(() => tagsError.value),
+    authorsPending: computed(() => authorsPending.value),
+    authorsError: computed(() => authorsError.value),
+    articlesPending: computed(() => articlesPending.value),
+    articlesError: computed(() => articlesError.value),
     restoringAll: computed(() => restoringAll.value),
     isRestoring,
     loadAll,
     loadTags,
+    loadAuthors,
     loadArticles,
+    retryArticles,
     restore,
     restoreAllArticles
   }

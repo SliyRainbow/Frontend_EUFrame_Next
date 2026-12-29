@@ -26,20 +26,26 @@ export function useInterests() {
 
   /** 还没读到时为 null */
   const overview = ref<InterestOverview | null>(null)
+  const pending = ref(false)
   const saving = ref(false)
   const error = ref<unknown>(null)
   /** 换人之后，在途请求的结果一律作废 */
   let generation = 0
 
   async function load(): Promise<void> {
-    if (!isAuthenticated.value) return
+    if (!isAuthenticated.value || pending.value) return
     const current = ++generation
-    error.value = null
+    pending.value = true
     try {
       const loaded = await fetchInterests({ apiBase })
-      if (current === generation) overview.value = loaded
+      if (current === generation) {
+        overview.value = loaded
+        error.value = null
+      }
     } catch (caught) {
       if (current === generation) error.value = caught
+    } finally {
+      if (current === generation) pending.value = false
     }
   }
 
@@ -108,6 +114,7 @@ export function useInterests() {
   watch(sessionKey, () => {
     generation++
     overview.value = null
+    pending.value = false
     saving.value = false
     error.value = null
     void load()
@@ -115,6 +122,7 @@ export function useInterests() {
 
   return {
     overview: computed(() => overview.value),
+    pending: computed(() => pending.value),
     saving: computed(() => saving.value),
     error: computed(() => error.value),
     load,

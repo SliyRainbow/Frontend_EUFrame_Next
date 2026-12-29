@@ -242,7 +242,8 @@ export default {
       city: '城市',
       district: '区/县（选填）',
       detail: '详细地址',
-      postalCode: '邮政编码'
+      postalCode: '邮政编码',
+      loadFailed: '收货地址加载失败，请重试'
     },
     hero: {
       uidLabel: 'UID: {uid}',

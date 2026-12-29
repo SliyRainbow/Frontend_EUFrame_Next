@@ -43,6 +43,7 @@ export function useMerchantApplication(options: UseMerchantApplicationOptions = 
   const loading = ref(false)
   const loaded = ref(false)
   const failed = ref(false)
+  const error = ref<unknown>(null)
   const submitting = ref(false)
   const withdrawing = ref(false)
 
@@ -51,19 +52,25 @@ export function useMerchantApplication(options: UseMerchantApplicationOptions = 
   watch(sessionKey, () => {
     application.value = null
     loading.value = loaded.value = failed.value = submitting.value = withdrawing.value = false
+    error.value = null
   }, { flush: 'sync' })
 
   async function refresh() {
+    if (loading.value) return
     const request = reads.begin(true)
     loading.value = true
-    failed.value = false
     try {
       const result = await load(request.signal)
       if (!request.current()) return
       application.value = result
       loaded.value = true
-    } catch {
-      if (request.current()) failed.value = true
+      failed.value = false
+      error.value = null
+    } catch (caught) {
+      if (request.current()) {
+        failed.value = true
+        error.value = caught
+      }
     } finally {
       if (request.current()) loading.value = false
       request.finish()
@@ -79,6 +86,7 @@ export function useMerchantApplication(options: UseMerchantApplicationOptions = 
       if (!request.current()) return false
       reads.invalidate()
       loading.value = failed.value = false
+      error.value = null
       application.value = result
       return true
     } catch (failure) {
@@ -100,6 +108,7 @@ export function useMerchantApplication(options: UseMerchantApplicationOptions = 
       if (!request.current()) return false
       reads.invalidate()
       loading.value = failed.value = false
+      error.value = null
       application.value = result
       return true
     } catch (failure) {
@@ -111,5 +120,5 @@ export function useMerchantApplication(options: UseMerchantApplicationOptions = 
     }
   }
 
-  return { application, status, loading, loaded, failed, submitting, withdrawing, canSubmit, refresh, submit, withdraw }
+  return { application, status, loading, loaded, failed, error, submitting, withdrawing, canSubmit, refresh, submit, withdraw }
 }

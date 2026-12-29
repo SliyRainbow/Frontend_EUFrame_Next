@@ -32,10 +32,12 @@ export function useDecorationShop(kind: Ref<DecorationKind>, options: UseDecorat
   const more = ref<DecorationItem[]>([])
   const page = ref(1)
   const loadingMore = ref(false)
+  const loadMoreError = ref<unknown>(null)
 
   watch(kind, () => {
     more.value = []
     page.value = 1
+    loadMoreError.value = null
   })
 
   const items = computed(() => [...(data.value?.content ?? []), ...more.value])
@@ -50,25 +52,30 @@ export function useDecorationShop(kind: Ref<DecorationKind>, options: UseDecorat
       if (requestedKind !== kind.value) return
       more.value = [...more.value, ...next.content]
       page.value += 1
-    } catch {
-      // 全局错误钩子已提示；按钮还在，可以再点
+      loadMoreError.value = null
+    } catch (caught) {
+      if (requestedKind === kind.value) loadMoreError.value = caught
     } finally {
       loadingMore.value = false
     }
   }
 
   async function reload() {
+    if (pending.value) return
     more.value = []
     page.value = 1
+    loadMoreError.value = null
     await refresh()
   }
 
   return {
     items,
     pending,
+    error,
     failed: computed(() => error.value !== null && error.value !== undefined),
     hasMore,
     loadingMore,
+    loadMoreError,
     loadMore,
     reload
   }

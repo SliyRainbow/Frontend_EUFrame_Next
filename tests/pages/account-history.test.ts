@@ -244,4 +244,22 @@ describe('AccountHistoryPage', () => {
     expect(wrapper.find('[data-testid="view-history-entry-1"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="account-history-empty-filtered"]').exists()).toBe(false)
   })
+
+  it('shows inline compact LoadErrorState for the history privacy toggle when loading privacy settings fails', async () => {
+    privacyApi.fetchPrivacySetting
+      .mockRejectedValueOnce(new Error('privacy down'))
+      .mockResolvedValueOnce({ historyEnabled: true, personalizedEnabled: true })
+
+    const wrapper = mount(HistoryPage, { global })
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="recommendation-privacy-historyEnabled-error"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="recommendation-privacy-historyEnabled"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="recommendation-privacy-historyEnabled-retry"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="recommendation-privacy-historyEnabled-error"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="recommendation-privacy-historyEnabled"]').attributes('selected')).toBe('true')
+  })
 })

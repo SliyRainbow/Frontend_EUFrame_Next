@@ -58,3 +58,27 @@ export function isAddressInputComplete(input: ShippingAddressInput): boolean {
     && input.detail.trim()
   )
 }
+
+/** 创建一份空白收货地址表单模型。 */
+export function emptyShippingAddressInput(makeDefault = false): ShippingAddressInput {
+  return {
+    receiverName: '',
+    receiverPhone: '',
+    province: '',
+    city: '',
+    district: '',
+    detail: '',
+    postalCode: '',
+    makeDefault
+  }
+}
+
+/** 提交前规整可空字段：纯空白的区/县与邮编转为 null，与后端校验口径一致。 */
+export function normalizeShippingAddressInput(input: ShippingAddressInput): ShippingAddressInput {
+  return {
+    ...input,
+    district: input.district?.trim() || null,
+    postalCode: input.postalCode?.trim() || null
+  }
+}
+

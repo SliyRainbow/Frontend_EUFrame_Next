@@ -64,4 +64,26 @@ describe('AccountRecommendationSettingsPage', () => {
 
     expect(privacyApi.updatePrivacySetting).toHaveBeenCalledWith({ historyEnabled: true, personalizedEnabled: false }, expect.anything())
   })
+
+  it('shows inline compact LoadErrorState with pending guard when privacy setting fails to load and restores switch on retry', async () => {
+    let resolveRetry!: (value: { historyEnabled: boolean; personalizedEnabled: boolean }) => void
+    privacyApi.fetchPrivacySetting
+      .mockRejectedValueOnce(new Error('privacy load failed'))
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveRetry = resolve }))
+
+    const wrapper = mount(RecommendationSettingsPage, { global })
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="recommendation-privacy-personalizedEnabled-error"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="recommendation-privacy-personalizedEnabled"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="recommendation-privacy-personalizedEnabled-retry"]').trigger('click')
+    expect(wrapper.get('[data-testid="recommendation-privacy-personalizedEnabled-retry"]').attributes('disabled')).toBeDefined()
+
+    resolveRetry({ historyEnabled: true, personalizedEnabled: false })
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="recommendation-privacy-personalizedEnabled-error"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="recommendation-privacy-personalizedEnabled"]').attributes('selected')).toBe('false')
+  })
 })
