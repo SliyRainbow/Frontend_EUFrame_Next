@@ -2,9 +2,10 @@ import { effectScope, nextTick } from 'vue'
 import {
   SEARCH_TAB_TYPE_MAP,
   useSearchResults,
-  useSearchSuggestions
+  useSearchSuggestions,
+  useSearchTrending
 } from '../../app/composables/search/useSearch'
-import type { fetchSearchOverview, SearchOverviewCounts, SearchPage, SearchTopicItem, SearchUser, SearchResultRequest } from '../../app/features/discovery/api/search'
+import type { fetchSearchOverview, SearchOverviewCounts, SearchPage, SearchTopicItem, SearchUser, SearchResultRequest, TrendingTerm } from '../../app/features/discovery/api/search'
 import type { ContentSummary } from '../../app/features/content/model/summary'
 
 function makeContentPage(items: ContentSummary[]): SearchPage<ContentSummary> {
@@ -280,5 +281,44 @@ describe('useSearchResults', () => {
     expect(search.contentPage.value).toBeNull()
     expect(search.userPage.value).toBeNull()
     expect(search.loaded.value).toBe(false)
+  })
+})
+
+describe('useSearchTrending', () => {
+  it('loads trending terms and degrades gracefully to empty list when the request fails', async () => {
+    const sample: TrendingTerm[] = [
+      { term: '动画', tagId: '101', count: 15, score: 9.5 },
+      { term: '音乐', tagId: '102', count: 9, score: 6.2 }
+    ]
+    const fetchTrendingImpl = vi.fn(async () => sample)
+    const trending = useSearchTrending({ fetchTrendingImpl })
+
+    await trending.load(8)
+    expect(fetchTrendingImpl).toHaveBeenCalledWith(8, expect.objectContaining({ signal: expect.any(AbortSignal) }))
+    expect(trending.terms.value).toEqual(sample)
+    expect(trending.loaded.value).toBe(true)
+    expect(trending.error.value).toBeNull()
+
+    fetchTrendingImpl.mockRejectedValueOnce(new Error('network error'))
+    await trending.load()
+    expect(trending.terms.value).toEqual([])
+    expect(trending.error.value).toBeInstanceOf(Error)
+    expect(trending.pending.value).toBe(false)
+  })
+
+  it('aborts in-flight trending request on scope disposal', async () => {
+    let finish!: (value: TrendingTerm[]) => void
+    const fetchTrendingImpl = vi.fn(() => new Promise<TrendingTerm[]>(resolve => { finish = resolve }))
+    const scope = effectScope()
+    const trending = scope.run(() => useSearchTrending({ fetchTrendingImpl }))!
+
+    const pending = trending.load()
+    const options = fetchTrendingImpl.mock.calls[0] as unknown as [number, { signal: AbortSignal }]
+    scope.stop()
+    expect(options[1].signal.aborted).toBe(true)
+
+    finish([{ term: 'late', tagId: '1', count: 1, score: 1 }])
+    await pending
+    expect(trending.terms.value).toEqual([])
   })
 })

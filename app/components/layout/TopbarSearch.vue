@@ -4,7 +4,8 @@
  */
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n, useRoute, useRouter, useRuntimeConfig } from '#imports'
-import { useSearchSuggestions } from '../../composables/search/useSearch'
+import { useSearchSuggestions, useSearchTrending } from '../../composables/search/useSearch'
+import { useSearchHistory } from '../../composables/search/useSearchHistory'
 import { fetchSuggestions } from '../../features/discovery/api/search'
 import { fetchStorefrontSuggestions } from '../../features/commerce/api/storefront'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
@@ -49,6 +50,21 @@ const { suggestions, run: runSuggestions, reset: resetSuggestions } = useSearchS
     : fetchSuggestions(value, options))
 })
 
+const searchHistory = useSearchHistory(computed(() => (mallMode.value ? 'mall' : 'content')))
+const trending = useSearchTrending({ apiBase: apiBase.value })
+let trendingRequested = false
+
+function ensureTrendingLoaded() {
+  if (mallMode.value || trendingRequested) return
+  trendingRequested = true
+  void trending.load()
+}
+
+const isEmptyKeyword = computed(() => !keyword.value.trim())
+const recentItems = computed(() => searchHistory.items.value)
+const trendingTerms = computed(() => (mallMode.value ? [] : trending.terms.value))
+const hasDiscoveryContent = computed(() => recentItems.value.length > 0 || trendingTerms.value.length > 0)
+
 const items = computed<SearchEntry[]>(() => {
   const list = suggestions.value
   const trimmed = keyword.value.trim()
@@ -56,31 +72,42 @@ const items = computed<SearchEntry[]>(() => {
   return base.map(label => ({ id: label, label }))
 })
 
-const showPanel = computed(() => isOpen.value && items.value.length > 0)
-const showMobileSuggestions = computed(() => mobileExpanded.value && items.value.length > 0)
+const showPanel = computed(() =>
+  isOpen.value && (isEmptyKeyword.value ? hasDiscoveryContent.value : items.value.length > 0)
+)
+const showMobileSuggestions = computed(() => mobileExpanded.value && !isEmptyKeyword.value && items.value.length > 0)
+const showMobileDiscovery = computed(() => mobileExpanded.value && isEmptyKeyword.value && hasDiscoveryContent.value)
 
 watch(keyword, (value) => {
   activeIndex.value = -1
   if (!value.trim()) {
     resetSuggestions()
+    if (isOpen.value || mobileExpanded.value) ensureTrendingLoaded()
     return
   }
   runSuggestions(value)
 })
 
-watch(mallMode, () => {
+watch(mallMode, (inMall) => {
   resetSuggestions()
   activeIndex.value = -1
+  if (!inMall && (isOpen.value || mobileExpanded.value) && isEmptyKeyword.value) {
+    ensureTrendingLoaded()
+  }
 })
 
 watch(() => sessionKey.value, () => {
   resetSuggestions()
+  trendingRequested = false
+  trending.reset()
   if (isOpen.value && keyword.value.trim()) runSuggestions(keyword.value)
+  else if ((isOpen.value || mobileExpanded.value) && isEmptyKeyword.value) ensureTrendingLoaded()
 })
 
 function openPanel() {
-  if (keyword.value.trim() || suggestions.value.length > 0) {
-    isOpen.value = true
+  isOpen.value = true
+  if (isEmptyKeyword.value) {
+    ensureTrendingLoaded()
   }
 }
 
@@ -103,6 +130,9 @@ function clearSearch(mobile = false) {
 
 async function openOverlay() {
   mobileExpanded.value = true
+  if (isEmptyKeyword.value) {
+    ensureTrendingLoaded()
+  }
   await nextTick()
   mobileInputRef.value?.focus()
 }
@@ -121,12 +151,18 @@ function closeAll() {
 function submitContent(target?: string) {
   const value = (target ?? keyword.value).trim()
   if (!value) return
+  searchHistory.add(value)
   if (mallMode.value) {
     void router.push({ path: '/market', query: { ...route.query, keyword: value } })
   } else {
     void router.push({ path: '/search', query: { q: value } })
   }
   closeAll()
+}
+
+function onPickTerm(term: string) {
+  keyword.value = term
+  submitContent(term)
 }
 
 function moveActive(delta: number) {
@@ -229,6 +265,7 @@ defineExpose({ open: openOverlay, close: closeOverlay })
       >
         <div aria-hidden="true" class="mx-3.5 border-t border-[color:color-mix(in_srgb,var(--md-sys-color-outline-variant)_55%,transparent)]" />
         <ul
+          v-if="!isEmptyKeyword"
           data-testid="topbar-search-suggestions"
           role="listbox"
           class="topbar-search-list max-h-80 overflow-y-auto py-1.5"
@@ -250,6 +287,82 @@ defineExpose({ open: openOverlay, close: closeOverlay })
             <span class="truncate">{{ item.label }}</span>
           </li>
         </ul>
+        <div
+          v-else
+          data-testid="topbar-search-discovery"
+          class="max-h-96 space-y-3.5 overflow-y-auto px-3.5 py-3"
+        >
+          <div v-if="recentItems.length > 0" data-testid="topbar-search-recent" class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
+                <UIcon name="i-lucide-history" class="size-3.5" />
+                <span>{{ t('search.recentTitle') }}</span>
+              </span>
+              <button
+                type="button"
+                data-testid="topbar-search-history-clear"
+                class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium text-[var(--md-sys-color-on-surface-variant)] transition hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)]"
+                @mousedown.prevent
+                @click="searchHistory.clear()"
+              >
+                <UIcon name="i-lucide-trash-2" class="size-3" />
+                <span>{{ t('search.clearHistory') }}</span>
+              </button>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <span
+                v-for="term in recentItems"
+                :key="term"
+                class="inline-flex max-w-full items-center rounded-full bg-[var(--md-sys-color-surface-container-high)] text-xs text-[var(--md-sys-color-on-surface)] transition hover:bg-[var(--md-sys-color-secondary-container)] hover:text-[var(--md-sys-color-on-secondary-container)]"
+              >
+                <button
+                  type="button"
+                  data-testid="topbar-search-recent-item"
+                  class="max-w-44 truncate py-1 pl-3 pr-1.5 text-left font-medium"
+                  @mousedown.prevent="onPickTerm(term)"
+                >
+                  {{ term }}
+                </button>
+                <button
+                  type="button"
+                  data-testid="topbar-search-recent-remove"
+                  :aria-label="t('search.removeHistoryItem', { term })"
+                  class="mr-1 grid size-5 shrink-0 place-items-center rounded-full text-[var(--md-sys-color-on-surface-variant)] transition hover:bg-black/10 hover:text-[var(--md-sys-color-on-surface)] dark:hover:bg-white/10"
+                  @mousedown.prevent
+                  @click.stop="searchHistory.remove(term)"
+                >
+                  <UIcon name="i-lucide-x" class="size-3" />
+                </button>
+              </span>
+            </div>
+          </div>
+          <div v-if="trendingTerms.length > 0" data-testid="topbar-search-trending" class="space-y-2">
+            <div class="flex items-center gap-1.5 text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
+              <UIcon name="i-lucide-flame" class="size-3.5 text-orange-500" />
+              <span>{{ t('search.trendingTitle') }}</span>
+            </div>
+            <div class="grid grid-cols-1 gap-1 sm:grid-cols-2">
+              <button
+                v-for="(item, index) in trendingTerms"
+                :key="item.tagId ?? item.term"
+                type="button"
+                data-testid="topbar-search-trending-item"
+                class="flex h-9 items-center gap-2 rounded-xl px-2.5 text-left text-sm text-[var(--md-sys-color-on-surface)] transition hover:bg-[var(--md-sys-color-surface-container-high)]"
+                @mousedown.prevent="onPickTerm(item.term)"
+              >
+                <span
+                  :class="[
+                    'w-4 shrink-0 text-center text-xs font-bold tabular-nums',
+                    index < 3 ? 'text-orange-500 dark:text-orange-400' : 'text-[var(--md-sys-color-on-surface-variant)]'
+                  ]"
+                >
+                  {{ index + 1 }}
+                </span>
+                <span class="truncate">{{ item.term }}</span>
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -315,6 +428,70 @@ defineExpose({ open: openOverlay, close: closeOverlay })
               <span class="truncate">{{ item.label }}</span>
             </li>
           </ul>
+          <div
+            v-else-if="showMobileDiscovery"
+            data-testid="topbar-search-mobile-discovery"
+            class="flex-1 space-y-5 overflow-y-auto px-4 py-4"
+          >
+            <div v-if="recentItems.length > 0" class="space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  <UIcon name="i-lucide-history" class="size-3.5" />
+                  <span>{{ t('search.recentTitle') }}</span>
+                </span>
+                <button
+                  type="button"
+                  class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+                  @mousedown.prevent
+                  @click="searchHistory.clear()"
+                >
+                  <UIcon name="i-lucide-trash-2" class="size-3" />
+                  <span>{{ t('search.clearHistory') }}</span>
+                </button>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <span
+                  v-for="term in recentItems"
+                  :key="term"
+                  class="inline-flex max-w-full items-center rounded-full bg-slate-100 text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                >
+                  <button
+                    type="button"
+                    class="max-w-48 truncate py-1.5 pl-3 pr-1.5 text-left font-medium"
+                    @mousedown.prevent="onPickTerm(term)"
+                  >
+                    {{ term }}
+                  </button>
+                  <button
+                    type="button"
+                    :aria-label="t('search.removeHistoryItem', { term })"
+                    class="mr-1 grid size-6 shrink-0 place-items-center rounded-full text-slate-400 hover:bg-black/10 dark:hover:bg-white/10"
+                    @mousedown.prevent
+                    @click.stop="searchHistory.remove(term)"
+                  >
+                    <UIcon name="i-lucide-x" class="size-3" />
+                  </button>
+                </span>
+              </div>
+            </div>
+            <div v-if="trendingTerms.length > 0" class="space-y-2.5">
+              <div class="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                <UIcon name="i-lucide-flame" class="size-3.5 text-orange-500" />
+                <span>{{ t('search.trendingTitle') }}</span>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button
+                  v-for="item in trendingTerms"
+                  :key="item.tagId ?? item.term"
+                  type="button"
+                  class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  @mousedown.prevent="onPickTerm(item.term)"
+                >
+                  <span>{{ item.term }}</span>
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       </Transition>
     </Teleport>

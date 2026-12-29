@@ -4,13 +4,15 @@ import {
   fetchSearchOverview,
   fetchSearchResult,
   fetchSuggestions,
+  fetchTrendingTerms,
   type SearchFetcher,
   type SearchOverviewCounts,
   type SearchPage,
   type SearchResultRequest,
   type SearchResultType,
   type SearchTopicItem,
-  type SearchUser
+  type SearchUser,
+  type TrendingTerm
 } from '../../features/discovery/api/search'
 import type { ContentSummary } from '../../features/content/model/summary'
 
@@ -177,6 +179,69 @@ export function useSearchResults(options: UseSearchResultsOptions = {}) {
 
   if (getCurrentScope()) onScopeDispose(() => { disposed = true; reset() })
   return { contentPage, topicPage, userPage, overview, pending, loaded, error, loadByType, loadOverview, reset }
+}
+
+export interface UseSearchTrendingOptions {
+  apiBase?: string
+  fetcher?: SearchFetcher
+  fetchTrendingImpl?: typeof fetchTrendingTerms
+}
+
+/** Loads viewer-rating-aware trending search terms and degrades gracefully on failure. */
+export function useSearchTrending(options: UseSearchTrendingOptions = {}) {
+  const terms = ref<TrendingTerm[]>([])
+  const pending = ref(false)
+  const loaded = ref(false)
+  const error = shallowRef<unknown>(null)
+  const impl = options.fetchTrendingImpl ?? fetchTrendingTerms
+  let sequence = 0
+  let controller: AbortController | undefined
+  let disposed = false
+
+  function reset() {
+    sequence += 1
+    controller?.abort()
+    controller = undefined
+    terms.value = []
+    pending.value = false
+    loaded.value = false
+    error.value = null
+  }
+
+  async function load(limit = 10) {
+    if (disposed) return
+    sequence += 1
+    controller?.abort()
+    const expected = sequence
+    const request = new AbortController()
+    controller = request
+    pending.value = true
+    error.value = null
+    try {
+      const result = await impl(limit, {
+        apiBase: options.apiBase,
+        fetcher: options.fetcher,
+        signal: request.signal
+      })
+      if (disposed || expected !== sequence) return
+      terms.value = result
+      loaded.value = true
+    } catch (failure) {
+      if (failure instanceof ApiError) failure.silent = true
+      if (!disposed && expected === sequence) {
+        terms.value = []
+        error.value = failure
+      }
+    } finally {
+      if (expected === sequence) {
+        pending.value = false
+        controller = undefined
+      }
+    }
+  }
+
+  if (getCurrentScope()) onScopeDispose(() => { disposed = true; reset() })
+  return { terms, pending, loaded, error, load, reset }
 }
 
 export type SearchTabKey = 'all' | 'video' | 'music' | 'literature' | 'gallery' | 'game' | 'topic' | 'user'

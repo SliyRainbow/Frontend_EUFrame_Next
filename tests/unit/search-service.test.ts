@@ -2,6 +2,7 @@ import { httpFailure } from '../fixtures/api-problem'
 import {
   fetchSearchResult,
   fetchSuggestions,
+  fetchTrendingTerms,
   normalizeSearchTags,
   type SearchFetcher,
   type SearchPage
@@ -65,6 +66,49 @@ describe('search service', () => {
     it('throws when backend Result is not successful', async () => {
       const fetcher = vi.fn(async () => (Promise.reject(httpFailure(500, "api.unavailable", 'boom'))))
       await expect(fetchSuggestions('hi', { fetcher: fetcher as unknown as SearchFetcher })).rejects.toThrow('boom')
+    })
+  })
+
+  describe('fetchTrendingTerms', () => {
+    it('requests /api/v1/search/trending with bounded limit and normalizes tagId and blank items', async () => {
+      const calls: Array<{ url: string; options: unknown }> = []
+      const fetcher = vi.fn(async (url: string, options: unknown) => {
+        calls.push({ url, options })
+        return {
+          data: [
+            { term: ' 动画 ', tagId: '9007199254740993', count: 12, score: 8.5 },
+            { term: '   ', tagId: '1', count: 5, score: 4.0 },
+            { term: '音乐', tagId: null, count: 7, score: 6.1 }
+          ]
+        }
+      })
+
+      const items = await fetchTrendingTerms(25, {
+        fetcher: fetcher as unknown as SearchFetcher,
+        apiBase: 'http://localhost:8080'
+      })
+
+      expect(items).toEqual([
+        { term: '动画', tagId: '9007199254740993', count: 12, score: 8.5 },
+        { term: '音乐', tagId: null, count: 7, score: 6.1 }
+      ])
+      expect(calls[0]).toEqual({
+        url: '/api/v1/search/trending',
+        options: { retry: false, baseURL: 'http://localhost:8080', credentials: 'include', query: { limit: 10 } }
+      })
+    })
+
+    it('clamps low limits to 1 and rejects when backend fails', async () => {
+      const fetcher = vi.fn(async () => ({ data: [] }))
+      await fetchTrendingTerms(0, { fetcher: fetcher as unknown as SearchFetcher })
+      expect(fetcher).toHaveBeenCalledWith('/api/v1/search/trending', {
+        retry: false,
+        credentials: 'include',
+        query: { limit: 1 }
+      })
+
+      const failingFetcher = vi.fn(async () => Promise.reject(httpFailure(503, 'api.unavailable', 'down')))
+      await expect(fetchTrendingTerms(10, { fetcher: failingFetcher as unknown as SearchFetcher })).rejects.toThrow('down')
     })
   })
 

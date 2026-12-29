@@ -3,7 +3,8 @@ import { nextTick } from 'vue'
 import { resetNuxtImportMocks, setMockRoute, useRouter } from '#imports'
 import SearchPage from '../../app/pages/search.vue'
 import GameCard from '../../app/components/content/cards/GameCard.vue'
-import type { SearchOverviewCounts, SearchPage as SearchPageDTO, SearchResultRequest, SearchUser, SearchTopicItem } from '../../app/features/discovery/api/search'
+import { searchHistoryStorageKey } from '../../app/composables/search/useSearchHistory'
+import type { SearchOverviewCounts, SearchPage as SearchPageDTO, SearchResultRequest, SearchUser, SearchTopicItem, TrendingTerm } from '../../app/features/discovery/api/search'
 import type { ContentSummary } from '../../app/features/content/model/summary'
 
 const searchState = vi.hoisted(() => ({
@@ -18,6 +19,13 @@ const searchState = vi.hoisted(() => ({
   loadOverview: vi.fn(async (_keyword: string) => {}),
   reset: vi.fn()
 }))
+
+const trendingTermsMock = vi.hoisted(() => vi.fn(async (_limit?: number): Promise<TrendingTerm[]> => []))
+
+vi.mock('../../app/features/discovery/api/search', async () => {
+  const actual = await vi.importActual<typeof import('../../app/features/discovery/api/search')>('../../app/features/discovery/api/search')
+  return { ...actual, fetchTrendingTerms: trendingTermsMock }
+})
 
 vi.mock('../../app/composables/search/useSearch', async () => {
   const actual = await vi.importActual<typeof import('../../app/composables/search/useSearch')>('../../app/composables/search/useSearch')
@@ -79,6 +87,9 @@ function userItem(id: number | string): SearchUser {
 describe('SearchPage', () => {
   beforeEach(() => {
     resetNuxtImportMocks()
+    window.localStorage.clear()
+    trendingTermsMock.mockReset()
+    trendingTermsMock.mockResolvedValue([])
     searchState.contentPageRef.value = null
     searchState.userPageRef.value = null
     searchState.topicPageRef.value = null
@@ -401,5 +412,51 @@ describe('SearchPage', () => {
       size: 20
     })
     userWrapper.unmount()
+  })
+
+  it('displays recent searches and clickable trending term chips on empty search state', async () => {
+    setMockRoute({ path: '/search', query: {} })
+    window.localStorage.setItem(searchHistoryStorageKey('content'), JSON.stringify(['旧词一', '旧词二']))
+    trendingTermsMock.mockResolvedValue([
+      { term: '热门动画', tagId: '101', count: 30, score: 20 },
+      { term: '原声音乐', tagId: '102', count: 15, score: 12 }
+    ])
+
+    const wrapper = mount(SearchPage, { global })
+    await Promise.resolve()
+    await Promise.resolve()
+    await nextTick()
+
+    expect(wrapper.find('[data-testid="search-empty-recent"]').exists()).toBe(true)
+    expect(wrapper.findAll('[data-testid="search-empty-recent-item"]').map(el => el.text())).toEqual(['旧词一', '旧词二'])
+    expect(wrapper.findAll('[data-testid="search-empty-trending-item"]').map(el => el.text())).toEqual(['1热门动画', '2原声音乐'])
+
+    await wrapper.findAll('[data-testid="search-empty-trending-item"]')[0]!.trigger('click')
+    expect(useRouter().push).toHaveBeenCalledWith({ path: '/search', query: { q: '热门动画' } })
+    expect(JSON.parse(window.localStorage.getItem(searchHistoryStorageKey('content')) ?? '[]')[0]).toBe('热门动画')
+    wrapper.unmount()
+  })
+
+  it('supports single delete, clear all, and graceful degradation when trending fails on empty search page', async () => {
+    setMockRoute({ path: '/search', query: {} })
+    window.localStorage.setItem(searchHistoryStorageKey('content'), JSON.stringify(['记录A', '记录B']))
+    trendingTermsMock.mockRejectedValueOnce(new Error('trending failed'))
+
+    const wrapper = mount(SearchPage, { global })
+    await Promise.resolve()
+    await Promise.resolve()
+    await nextTick()
+
+    expect(wrapper.find('[data-testid="search-empty-trending"]').exists()).toBe(false)
+    expect(wrapper.findAll('[data-testid="search-empty-recent-item"]').map(el => el.text())).toEqual(['记录A', '记录B'])
+
+    await wrapper.findAll('[data-testid="search-empty-recent-remove"]')[0]!.trigger('click')
+    await nextTick()
+    expect(wrapper.findAll('[data-testid="search-empty-recent-item"]').map(el => el.text())).toEqual(['记录B'])
+
+    await wrapper.get('[data-testid="search-empty-history-clear"]').trigger('click')
+    await nextTick()
+    expect(wrapper.find('[data-testid="search-empty-recent"]').exists()).toBe(false)
+    wrapper.unmount()
   })
 })
