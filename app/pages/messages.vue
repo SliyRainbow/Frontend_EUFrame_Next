@@ -150,7 +150,7 @@ async function openNotification(item: NotificationItem) {
       <button
         data-testid="messages-guest-login"
         type="button"
-        class="mt-5 inline-flex h-10 items-center gap-1.5 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white hover:bg-blue-500"
+        class="ui-surface--primary mt-5 inline-flex h-10 items-center gap-1.5 rounded-xl px-5 text-sm font-semibold transition-colors"
         @click="openAuthDialog('login')"
       >
         {{ t('messages.guestLogin') }}
@@ -186,21 +186,21 @@ async function openNotification(item: NotificationItem) {
             <span
               v-if="tab.key === 'chats' && center.unreadTotal.value > 0"
               data-testid="messages-tab-chats-unread"
-              class="grid h-4 min-w-4 place-items-center rounded-full bg-red-500 px-1 text-[10px] font-bold leading-none text-white"
+              class="ui-surface--error grid h-4 min-w-4 place-items-center rounded-full px-1 text-[10px] font-bold leading-none"
             >
               {{ center.unreadTotal.value > 99 ? '99+' : center.unreadTotal.value }}
             </span>
             <span
               v-else-if="tab.key === 'system' && systemUnreadCount > 0"
               data-testid="messages-tab-system-unread"
-              class="grid h-4 min-w-4 place-items-center rounded-full bg-red-500 px-1 text-[10px] font-bold leading-none text-white"
+              class="ui-surface--error grid h-4 min-w-4 place-items-center rounded-full px-1 text-[10px] font-bold leading-none"
             >
               {{ systemUnreadCount > 99 ? '99+' : systemUnreadCount }}
             </span>
             <span
               v-else-if="tab.key === 'interactions' && notifications.unreadCount.value > 0"
               data-testid="messages-tab-interactions-unread"
-              class="grid h-4 min-w-4 place-items-center rounded-full bg-red-500 px-1 text-[10px] font-bold leading-none text-white"
+              class="ui-surface--error grid h-4 min-w-4 place-items-center rounded-full px-1 text-[10px] font-bold leading-none"
             >
               {{ notifications.unreadCount.value > 99 ? '99+' : notifications.unreadCount.value }}
             </span>
@@ -252,7 +252,7 @@ async function openNotification(item: NotificationItem) {
                   <span
                     v-if="conv.unreadCount > 0"
                     :data-testid="`messages-conversation-unread-${conv.otherUserId}`"
-                    class="grid h-4 min-w-4 shrink-0 place-items-center rounded-full bg-red-500 px-1 text-[10px] font-bold leading-none text-white"
+                    class="ui-surface--error grid h-4 min-w-4 shrink-0 place-items-center rounded-full px-1 text-[10px] font-bold leading-none"
                   >
                     {{ conv.unreadCount > 99 ? '99+' : conv.unreadCount }}
                   </span>
@@ -528,7 +528,7 @@ async function openNotification(item: NotificationItem) {
             data-testid="messages-chat-send"
             type="submit"
             :class="[
-              'group inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white transition-transform duration-150 hover:bg-blue-500 active:scale-95 disabled:opacity-60 disabled:active:scale-100',
+              'ui-surface--primary group inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl px-4 text-sm font-semibold transition-transform duration-150 active:scale-95 disabled:opacity-60 disabled:active:scale-100',
               sendBurst && 'send-burst'
             ]"
             :disabled="!center.connected.value || !draft.trim()"
