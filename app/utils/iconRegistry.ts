@@ -2,11 +2,11 @@ import type { IconifyIcon, IconifyJSON } from '@iconify/types'
 import { addCollection, getIcon } from '@iconify/vue'
 import { ref } from 'vue'
 import { extendedLucideIconNames, lucideIcons } from './lucideIcons'
-import { mdiIcons } from './mdiIcons'
+import { extendedMdiIconNames, mdiIcons } from './mdiIcons'
 
 // Core Lucide and MDI collections are bundled synchronously so SSR and public shell icons
-// render without network requests. Backoffice/picker Lucide icons load on demand from a
-// local async chunk and register via addCollection, still with zero Iconify API calls.
+// render without network requests. Secondary-route and backoffice icons load on demand from
+// local async chunks and register via addCollection, still with zero Iconify API calls.
 addCollection(lucideIcons)
 addCollection(mdiIcons)
 
@@ -14,6 +14,8 @@ const EMPTY_ICON: IconifyIcon = { body: '', width: 24, height: 24 }
 const extendedIconsVersion = ref(0)
 let extendedIconsLoaded = false
 let extendedIconsPromise: Promise<void> | null = null
+let extendedMdiLoaded = false
+let extendedMdiPromise: Promise<void> | null = null
 
 export function ensureExtendedLucideIcons(): Promise<void> {
   if (extendedIconsLoaded) return Promise.resolve()
@@ -28,6 +30,21 @@ export function ensureExtendedLucideIcons(): Promise<void> {
       throw error
     })
   return extendedIconsPromise
+}
+
+export function ensureExtendedMdiIcons(): Promise<void> {
+  if (extendedMdiLoaded) return Promise.resolve()
+  extendedMdiPromise ??= import('./mdiIconsExtended')
+    .then(({ mdiIconsExtended }) => {
+      addCollection(mdiIconsExtended)
+      extendedMdiLoaded = true
+      extendedIconsVersion.value += 1
+    })
+    .catch((error) => {
+      extendedMdiPromise = null
+      throw error
+    })
+  return extendedMdiPromise
 }
 
 const legacyMdiAliases: Record<string, string> = {
@@ -62,6 +79,10 @@ function includesIcon(collection: IconifyJSON, name: string): boolean {
   return Boolean(collection.icons[name] || collection.aliases?.[name])
 }
 
+function hasMdiIcon(name: string): boolean {
+  return includesIcon(mdiIcons, name) || extendedMdiIconNames.has(name)
+}
+
 function parseIconName(name: string): { prefix?: 'lucide' | 'mdi'; icon: string } {
   const value = name.trim()
   const colonName = /^(lucide|mdi):(.+)$/.exec(value)
@@ -79,11 +100,11 @@ export function resolveLocalIconName(name: string): string {
   if (prefix !== 'mdi' && (includesIcon(lucideIcons, icon) || extendedLucideIconNames.has(icon))) {
     return `lucide:${icon}`
   }
-  if (prefix === 'mdi' && includesIcon(mdiIcons, icon)) return `mdi:${icon}`
+  if (prefix === 'mdi' && hasMdiIcon(icon)) return `mdi:${icon}`
 
   const legacyName = legacyMdiAliases[icon]
-  if (legacyName && includesIcon(mdiIcons, legacyName)) return `mdi:${legacyName}`
-  if (includesIcon(mdiIcons, icon)) return `mdi:${icon}`
+  if (legacyName && hasMdiIcon(legacyName)) return `mdi:${legacyName}`
+  if (hasMdiIcon(icon)) return `mdi:${icon}`
 
   return 'lucide:circle-help'
 }
@@ -99,6 +120,13 @@ export function resolveLocalIcon(name: string): IconifyIcon {
   if (resolved.startsWith('lucide:') && extendedLucideIconNames.has(resolved.slice(7))) {
     if (typeof window !== 'undefined') {
       void ensureExtendedLucideIcons().catch(() => {})
+    }
+    return EMPTY_ICON
+  }
+
+  if (resolved.startsWith('mdi:') && extendedMdiIconNames.has(resolved.slice(4))) {
+    if (typeof window !== 'undefined') {
+      void ensureExtendedMdiIcons().catch(() => {})
     }
     return EMPTY_ICON
   }
