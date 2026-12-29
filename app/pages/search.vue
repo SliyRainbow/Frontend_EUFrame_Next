@@ -5,7 +5,8 @@ import { navigateTo, useI18n, useRoute, useRouter, useRuntimeConfig } from '#imp
 import { useSiteSettings } from '../composables/system/useSiteSettings'
 import { useAuthSession } from '../composables/auth/useAuthSession'
 import { useSeo } from '../composables/ui/useSeo'
-import { SEARCH_TAB_TYPE_MAP, useSearchResults, type SearchTabKey } from '../composables/search/useSearch'
+import { SEARCH_TAB_TYPE_MAP, useSearchResults, useSearchTrending, type SearchTabKey } from '../composables/search/useSearch'
+import { useSearchHistory } from '../composables/search/useSearchHistory'
 import {
   normalizeSearchTags,
   parseSearchPublishedWithin,
@@ -43,7 +44,10 @@ const route = useRoute()
 const router = useRouter()
 const siteSettings = useSiteSettings()
 const { isAuthenticated, sessionKey } = useAuthSession()
-const search = useSearchResults({ apiBase: useRuntimeConfig().public.apiBase as string | undefined })
+const apiBase = useRuntimeConfig().public.apiBase as string | undefined
+const search = useSearchResults({ apiBase })
+const searchHistory = useSearchHistory('content')
+const trending = useSearchTrending({ apiBase })
 const queryText = (key: string) => {
   const value = route.query[key]
   return (Array.isArray(value) ? value[0] : value)?.trim() ?? ''
@@ -333,9 +337,31 @@ function reloadOverview() {
   return search.loadOverview(hasTagFilters.value ? '' : keyword.value)
 }
 
+function runQuickSearch(term: string) {
+  const trimmed = term.trim()
+  if (!trimmed) return
+  searchHistory.add(trimmed)
+  void router.push({ path: '/search', query: { q: trimmed } })
+}
+
+watch(keyword, (value) => {
+  if (value) searchHistory.add(value)
+})
+
+watch([hasSearchCriteria, sessionKey], ([hasCriteria], [, prevSession]) => {
+  if (sessionKey.value !== prevSession) {
+    trending.reset()
+  }
+  if (!hasCriteria && !trending.loaded.value && !trending.pending.value) {
+    void trending.load()
+  }
+})
+
 watch([keyword, hasTagFilters, sessionKey], () => { void reloadOverview() }, { flush: 'sync' })
 if (siteSettings.loaded.value && !siteSettings.isModuleEnabled('search')) void navigateTo('/', { replace: true })
 onMounted(() => {
+  if (keyword.value) searchHistory.add(keyword.value)
+  if (!hasSearchCriteria.value) void trending.load()
   void reload()
   void reloadOverview()
   void siteSettings.ensureLoaded().then(() => {
@@ -521,7 +547,86 @@ onMounted(() => {
       </button>
     </div>
     <section class="mt-6 min-h-48" :aria-busy="search.pending.value">
-      <EmptyState v-if="!hasSearchCriteria" plain :message="t('search.emptyKeyword')" />
+      <div v-if="!hasSearchCriteria" data-testid="search-empty-discovery" class="space-y-4">
+        <EmptyState
+          plain
+          :compact="searchHistory.items.value.length > 0 || trending.terms.value.length > 0"
+          :message="t('search.emptyKeyword')"
+        />
+        <div
+          v-if="searchHistory.items.value.length > 0 || trending.terms.value.length > 0"
+          class="mx-auto max-w-3xl space-y-5 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] p-4 sm:p-5"
+        >
+          <div v-if="searchHistory.items.value.length > 0" data-testid="search-empty-recent" class="space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
+                <UIcon name="i-lucide-history" class="size-3.5" />
+                <span>{{ t('search.recentTitle') }}</span>
+              </span>
+              <button
+                type="button"
+                data-testid="search-empty-history-clear"
+                class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-[var(--md-sys-color-on-surface-variant)] transition hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)]"
+                @click="searchHistory.clear()"
+              >
+                <UIcon name="i-lucide-trash-2" class="size-3" />
+                <span>{{ t('search.clearHistory') }}</span>
+              </button>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <span
+                v-for="term in searchHistory.items.value"
+                :key="term"
+                class="inline-flex max-w-full items-center rounded-full bg-[var(--md-sys-color-surface-container-lowest)] text-xs text-[var(--md-sys-color-on-surface)] ring-1 ring-[var(--md-sys-color-outline-variant)] transition hover:bg-[var(--md-sys-color-secondary-container)] hover:text-[var(--md-sys-color-on-secondary-container)]"
+              >
+                <button
+                  type="button"
+                  data-testid="search-empty-recent-item"
+                  class="max-w-52 truncate py-1.5 pl-3 pr-1.5 text-left font-medium"
+                  @click="runQuickSearch(term)"
+                >
+                  {{ term }}
+                </button>
+                <button
+                  type="button"
+                  data-testid="search-empty-recent-remove"
+                  :aria-label="t('search.removeHistoryItem', { term })"
+                  class="mr-1 grid size-5 shrink-0 place-items-center rounded-full text-[var(--md-sys-color-on-surface-variant)] transition hover:bg-black/10 hover:text-[var(--md-sys-color-on-surface)] dark:hover:bg-white/10"
+                  @click.stop="searchHistory.remove(term)"
+                >
+                  <UIcon name="i-lucide-x" class="size-3" />
+                </button>
+              </span>
+            </div>
+          </div>
+          <div v-if="trending.terms.value.length > 0" data-testid="search-empty-trending" class="space-y-2.5">
+            <div class="flex items-center gap-1.5 text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
+              <UIcon name="i-lucide-flame" class="size-3.5 text-orange-500" />
+              <span>{{ t('search.trendingTitle') }}</span>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button
+                v-for="(item, index) in trending.terms.value"
+                :key="item.tagId ?? item.term"
+                type="button"
+                data-testid="search-empty-trending-item"
+                class="inline-flex items-center gap-1.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] px-3 py-1.5 text-xs font-medium text-[var(--md-sys-color-on-surface)] ring-1 ring-[var(--md-sys-color-outline-variant)] transition hover:bg-[var(--md-sys-color-secondary-container)] hover:text-[var(--md-sys-color-on-secondary-container)]"
+                @click="runQuickSearch(item.term)"
+              >
+                <span
+                  :class="[
+                    'text-[11px] font-bold tabular-nums',
+                    index < 3 ? 'text-orange-500 dark:text-orange-400' : 'text-[var(--md-sys-color-on-surface-variant)]'
+                  ]"
+                >
+                  {{ index + 1 }}
+                </span>
+                <span>{{ item.term }}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
       <LoadErrorState v-else-if="search.error.value" data-testid="search-error" :message="t('search.loadFailed')" retry-test-id="search-retry" @retry="reload" />
       <div v-else-if="!search.loaded.value" data-testid="search-loading" class="min-h-48">
         <CardList v-if="showLoading && activeTab === 'user'" :items="[1, 2, 3, 4, 5, 6]" variant="grid" grid-gap-class="gap-5" aria-hidden="true">

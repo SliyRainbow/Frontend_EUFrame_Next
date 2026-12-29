@@ -212,6 +212,55 @@ export async function fetchSearchOverview(
   }
 }
 
+export interface TrendingTerm {
+  term: string
+  tagId: string | null
+  count: number
+  score: number
+}
+
+interface TrendingTermApiItem {
+  term?: string | null
+  tagId?: ApiId | null
+  count?: number | string | null
+  score?: number | string | null
+}
+
+export const SEARCH_TRENDING_DEFAULT_LIMIT = 10
+export const SEARCH_TRENDING_MAX_LIMIT = 10
+
+export async function fetchTrendingTerms(
+  limit = SEARCH_TRENDING_DEFAULT_LIMIT,
+  options: SearchServiceOptions = {}
+): Promise<TrendingTerm[]> {
+  const bounded = Number.isFinite(limit)
+    ? Math.max(1, Math.min(Math.trunc(limit), SEARCH_TRENDING_MAX_LIMIT))
+    : SEARCH_TRENDING_DEFAULT_LIMIT
+  const fetcher = options.fetcher ?? getDefaultFetcher()
+  const raw = await unwrap(
+    () => fetcher<TrendingTermApiItem[] | null>(
+      '/api/v1/search/trending',
+      buildOptions({ apiBase: options.apiBase, signal: options.signal, query: { limit: bounded } })
+    ),
+    'api.search.fetchTrendingTerms',
+    { silent: true }
+  )
+  if (!Array.isArray(raw)) return []
+  const items: TrendingTerm[] = []
+  for (const entry of raw) {
+    if (!entry || typeof entry.term !== 'string') continue
+    const term = entry.term.trim()
+    if (!term) continue
+    items.push({
+      term,
+      tagId: entry.tagId == null ? null : normalizeId(entry.tagId, 'trending tag id'),
+      count: Number(entry.count ?? 0),
+      score: Number(entry.score ?? 0)
+    })
+  }
+  return items
+}
+
 export async function fetchSuggestions(keyword: string, options: SearchServiceOptions = {}): Promise<string[]> {
   const trimmed = keyword.trim()
   if (!trimmed) return []

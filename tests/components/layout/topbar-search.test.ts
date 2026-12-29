@@ -6,6 +6,8 @@ import TopbarSearch from '../../../app/components/layout/TopbarSearch.vue'
 import { adminNavigationGroups, adminNavigationPages } from '../../../app/config/adminNavigation'
 import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
 import { useMerchantWorkspace } from '../../../app/composables/commerce/useMerchantWorkspace'
+import { searchHistoryStorageKey } from '../../../app/composables/search/useSearchHistory'
+import type { TrendingTerm } from '../../../app/features/discovery/api/search'
 
 const global = {
   stubs: {
@@ -19,11 +21,12 @@ const global = {
  * 对 useSearchSuggestions 只做一件事：把防抖缩短到 50ms。
  */
 const contentSuggestMock = vi.hoisted(() => vi.fn(async (_keyword: string) => ['rain', 'rainbow']))
+const trendingTermsMock = vi.hoisted(() => vi.fn(async (_limit?: number): Promise<TrendingTerm[]> => []))
 const mallSuggestMock = vi.hoisted(() => vi.fn(async (_keyword: string) => ['小皮手办', '小皮抱枕']))
 
 vi.mock('../../../app/features/discovery/api/search', async () => {
   const actual = await vi.importActual<typeof import('../../../app/features/discovery/api/search')>('../../../app/features/discovery/api/search')
-  return { ...actual, fetchSuggestions: contentSuggestMock }
+  return { ...actual, fetchSuggestions: contentSuggestMock, fetchTrendingTerms: trendingTermsMock }
 })
 vi.mock('../../../app/features/commerce/api/storefront', async () => {
   const actual = await vi.importActual<typeof import('../../../app/features/commerce/api/storefront')>('../../../app/features/commerce/api/storefront')
@@ -51,8 +54,11 @@ describe('TopbarSearch', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     resetNuxtImportMocks()
+    window.localStorage.clear()
     contentSuggestMock.mockReset()
     contentSuggestMock.mockResolvedValue(['rain', 'rainbow'])
+    trendingTermsMock.mockReset()
+    trendingTermsMock.mockResolvedValue([])
     mallSuggestMock.mockReset()
     mallSuggestMock.mockResolvedValue(['小皮手办', '小皮抱枕'])
   })
@@ -444,5 +450,106 @@ describe('TopbarSearch', () => {
     // 面板本身不消失——输入的原词始终作为"就搜这个"的第一条留着。
     const entries = wrapper.findAll('[data-testid^="topbar-search-suggestion-"]')
     expect(entries.map((entry) => entry.text())).toEqual(['小皮'])
+  })
+
+  // ------------------------------------------------------------------
+  // 搜索历史与热门搜索词
+  // ------------------------------------------------------------------
+
+  it('opens recent searches and trending terms when focusing an empty input', async () => {
+    window.localStorage.setItem(searchHistoryStorageKey('content'), JSON.stringify(['Twilight', 'Rainbow']))
+    trendingTermsMock.mockResolvedValue([
+      { term: '动画', tagId: '101', count: 18, score: 12.5 },
+      { term: '音乐', tagId: '102', count: 9, score: 8.2 }
+    ])
+
+    const wrapper = mount(TopbarSearch, { global })
+    const input = wrapper.get('[data-testid="topbar-search"]')
+
+    await input.trigger('focus')
+    await Promise.resolve()
+    await Promise.resolve()
+    await nextTick()
+
+    expect(trendingTermsMock).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('[data-testid="topbar-search-suggestions"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="topbar-search-discovery"]').exists()).toBe(true)
+    expect(wrapper.findAll('[data-testid="topbar-search-recent-item"]').map(el => el.text())).toEqual(['Twilight', 'Rainbow'])
+    expect(wrapper.findAll('[data-testid="topbar-search-trending-item"]').map(el => el.text())).toEqual(['1动画', '2音乐'])
+  })
+
+  it('fills query, records history, and executes search when clicking a trending term', async () => {
+    trendingTermsMock.mockResolvedValue([
+      { term: '同人音乐', tagId: '201', count: 22, score: 15 }
+    ])
+
+    const wrapper = mount(TopbarSearch, { global })
+    const router = useRouter()
+    const input = wrapper.get<HTMLInputElement>('[data-testid="topbar-search"]')
+
+    await input.trigger('focus')
+    await Promise.resolve()
+    await Promise.resolve()
+    await nextTick()
+
+    await wrapper.get('[data-testid="topbar-search-trending-item"]').trigger('mousedown')
+    await nextTick()
+
+    expect(input.element.value).toBe('同人音乐')
+    expect(router.push).toHaveBeenCalledWith({ path: '/search', query: { q: '同人音乐' } })
+    expect(JSON.parse(window.localStorage.getItem(searchHistoryStorageKey('content')) ?? '[]')).toEqual(['同人音乐'])
+  })
+
+  it('supports single-item deletion and clear-all for recent searches in the dropdown', async () => {
+    window.localStorage.setItem(searchHistoryStorageKey('content'), JSON.stringify(['Alpha', 'Beta']))
+
+    const wrapper = mount(TopbarSearch, { global })
+    await wrapper.get('[data-testid="topbar-search"]').trigger('focus')
+    await nextTick()
+
+    const removeButtons = wrapper.findAll('[data-testid="topbar-search-recent-remove"]')
+    expect(removeButtons).toHaveLength(2)
+    await removeButtons[0]!.trigger('click')
+    await nextTick()
+
+    expect(wrapper.findAll('[data-testid="topbar-search-recent-item"]').map(el => el.text())).toEqual(['Beta'])
+    expect(JSON.parse(window.localStorage.getItem(searchHistoryStorageKey('content')) ?? '[]')).toEqual(['Beta'])
+
+    await wrapper.get('[data-testid="topbar-search-history-clear"]').trigger('click')
+    await nextTick()
+
+    expect(wrapper.find('[data-testid="topbar-search-recent"]').exists()).toBe(false)
+    expect(window.localStorage.getItem(searchHistoryStorageKey('content'))).toBeNull()
+  })
+
+  it('degrades gracefully to local recent history only when /api/v1/search/trending fails', async () => {
+    window.localStorage.setItem(searchHistoryStorageKey('content'), JSON.stringify(['离线历史']))
+    trendingTermsMock.mockRejectedValueOnce(new Error('503 Service Unavailable'))
+
+    const wrapper = mount(TopbarSearch, { global })
+    await wrapper.get('[data-testid="topbar-search"]').trigger('focus')
+    await Promise.resolve()
+    await Promise.resolve()
+    await nextTick()
+
+    expect(wrapper.find('[data-testid="topbar-search-recent"]').exists()).toBe(true)
+    expect(wrapper.findAll('[data-testid="topbar-search-recent-item"]').map(el => el.text())).toEqual(['离线历史'])
+    expect(wrapper.find('[data-testid="topbar-search-trending"]').exists()).toBe(false)
+  })
+
+  it('isolates mall search history and skips content trending terms in mall mode', async () => {
+    setMockRoute({ path: '/market' })
+    window.localStorage.setItem(searchHistoryStorageKey('content'), JSON.stringify(['站内词']))
+    window.localStorage.setItem(searchHistoryStorageKey('mall'), JSON.stringify(['手办']))
+    trendingTermsMock.mockResolvedValue([{ term: '动画', tagId: '1', count: 10, score: 5 }])
+
+    const wrapper = mount(TopbarSearch, { global })
+    await wrapper.get('[data-testid="topbar-search"]').trigger('focus')
+    await Promise.resolve()
+    await nextTick()
+
+    expect(trendingTermsMock).not.toHaveBeenCalled()
+    expect(wrapper.findAll('[data-testid="topbar-search-recent-item"]').map(el => el.text())).toEqual(['手办'])
+    expect(wrapper.find('[data-testid="topbar-search-trending"]').exists()).toBe(false)
   })
 })
