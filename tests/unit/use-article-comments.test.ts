@@ -1,6 +1,7 @@
 import { computed, effectScope, nextTick, ref } from 'vue'
 import { useArticleComments } from '../../app/composables/content/useArticleComments'
 import type { ArticleCommentView } from '../../app/features/content/api/articleDetail'
+import { ApiError } from '../../app/services/http'
 
 function comment(id: string, overrides: Partial<ArticleCommentView> = {}): ArticleCommentView {
   return {
@@ -285,5 +286,39 @@ describe('useArticleComments', () => {
     await nextTick()
     expect(cursor.value).toBeNull()
     expect(hasMore.value).toBe(true)
+  })
+
+  it('returns explicit submission outcome on success and failure without firing duplicate error toasts', async () => {
+    const values = ref<ArticleCommentView[]>([])
+    const comments = computed({ get: () => values.value, set: value => { values.value = value } })
+    const onError = vi.fn()
+    const failure = new ApiError(400, '评论包含违规内容')
+    const post = vi.fn()
+      .mockRejectedValueOnce(failure)
+      .mockResolvedValueOnce(comment('retry-ok'))
+    const scope = effectScope()
+    const state = scope.run(() => useArticleComments({
+      articleId: 'article-1',
+      comments,
+      cursor: ref(null),
+      hasMore: ref(false),
+      apiBase: '',
+      isAuthenticated: true,
+      allowCreation: true,
+      onLoginRequired: vi.fn(),
+      onError,
+      services: { post }
+    }))!
+
+    const failed = await state.submit({ content: '测试评论' })
+    expect(failed).toEqual({ ok: false, error: '评论包含违规内容' })
+    expect(failure.silent).toBe(true)
+    expect(onError).not.toHaveBeenCalled()
+    expect(state.submitting.value).toBe(false)
+
+    const succeeded = await state.submit({ content: '重试评论' })
+    expect(succeeded).toEqual({ ok: true })
+    expect(values.value.map(item => item.id)).toEqual(['retry-ok'])
+    scope.stop()
   })
 })

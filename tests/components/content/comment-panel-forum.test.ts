@@ -1,7 +1,8 @@
-import { mount } from '@vue/test-utils'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetNuxtImportMocks } from '#imports'
 import CommentPanel from '../../../app/components/content/detail/CommentPanel.vue'
+import type { ArticleCommentSubmitPayload, CommentSubmitResult } from '../../../app/composables/content/useArticleComments'
 import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
 import type { ArticleCommentView } from '../../../app/features/content/api/articleDetail'
 
@@ -133,18 +134,20 @@ describe('CommentPanel forum extensions', () => {
   })
 
   it('submits on ctrl+enter in the multiline box (plain enter must stay a newline)', async () => {
+    const onSubmitComment = vi.fn<(payload: ArticleCommentSubmitPayload) => Promise<CommentSubmitResult>>(async () => ({ ok: true }))
     const wrapper = mount(CommentPanel, {
       global,
-      props: { comments: [comment()], allowCreation: true, multiline: true }
+      props: { comments: [comment()], allowCreation: true, multiline: true, onSubmitComment }
     })
     const input = wrapper.get('[data-testid="comment-input"]')
     await input.setValue('两行\n第二行')
 
     await input.trigger('keydown', { key: 'Enter' })
-    expect(wrapper.emitted('comment-submit')).toBeUndefined()
+    expect(onSubmitComment).not.toHaveBeenCalled()
 
     await input.trigger('keydown', { key: 'Enter', ctrlKey: true })
-    expect(wrapper.emitted('comment-submit')?.[0]?.[0]).toMatchObject({ content: '两行\n第二行' })
+    await flushPromises()
+    expect(onSubmitComment).toHaveBeenCalledWith(expect.objectContaining({ content: '两行\n第二行' }))
   })
 
   it('inserts a code fence pair at the caret', async () => {
@@ -182,5 +185,146 @@ describe('CommentPanel forum extensions', () => {
         expect.arrayContaining(['shrink-0', 'whitespace-nowrap'])
       )
     }
+  })
+
+  // ---------- 异步提交合同、失败保留与 pending 防重 ----------
+
+  it('blocks duplicate root submits from clicks and keyboard shortcuts while submitting is true', async () => {
+    const onSubmitComment = vi.fn<(payload: ArticleCommentSubmitPayload) => Promise<CommentSubmitResult>>(async () => ({ ok: true }))
+    const multiline = mount(CommentPanel, {
+      global,
+      props: { comments: [comment()], allowCreation: true, multiline: true, submitting: true, onSubmitComment }
+    })
+    const textarea = multiline.get('[data-testid="comment-input"]')
+    await textarea.setValue('正在发送')
+    await textarea.trigger('keydown', { key: 'Enter', ctrlKey: true })
+    await textarea.trigger('keydown', { key: 'Enter', metaKey: true })
+    await multiline.get('[data-testid="comment-submit"]').trigger('click')
+    expect(onSubmitComment).not.toHaveBeenCalled()
+
+    const singleLine = mount(CommentPanel, {
+      global,
+      props: { comments: [comment()], allowCreation: true, submitting: true, onSubmitComment }
+    })
+    const input = singleLine.get('[data-testid="comment-input"]')
+    await input.setValue('单行发送')
+    await input.trigger('keyup', { key: 'Enter' })
+    await singleLine.get('[data-testid="comment-submit"]').trigger('click')
+    expect(onSubmitComment).not.toHaveBeenCalled()
+  })
+
+  it('clears inline comment-error when user edits input after a failed root submission', async () => {
+    const onSubmitComment = vi.fn<(payload: ArticleCommentSubmitPayload) => Promise<CommentSubmitResult>>()
+      .mockResolvedValueOnce({ ok: false, error: '网络波动，请重试' })
+    const wrapper = mount(CommentPanel, {
+      global,
+      props: { comments: [comment()], allowCreation: true, multiline: true, onSubmitComment }
+    })
+    const input = wrapper.get('[data-testid="comment-input"]')
+    await input.setValue('保留草稿')
+    await wrapper.get('[data-testid="comment-submit"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="comment-error"]').text()).toBe('网络波动，请重试')
+    expect((input.element as HTMLTextAreaElement).value).toBe('保留草稿')
+
+    await input.setValue('保留草稿（已修改）')
+    expect(wrapper.find('[data-testid="comment-error"]').exists()).toBe(false)
+  })
+
+  it('keeps inline reply composer open with draft intact on failure, disables controls while pending, and closes on success', async () => {
+    let resolvePending!: (result: CommentSubmitResult) => void
+    const onSubmitComment = vi.fn<(payload: ArticleCommentSubmitPayload) => Promise<CommentSubmitResult>>()
+      .mockImplementationOnce(() => new Promise<CommentSubmitResult>((resolve) => { resolvePending = resolve }))
+      .mockResolvedValueOnce({ ok: true })
+
+    const wrapper = mount(CommentPanel, {
+      global,
+      props: {
+        comments: [comment({ id: 'c1', userId: 'u1' }), comment({ id: 'c2', userId: 'u2' })],
+        allowCreation: true,
+        mentionable: true,
+        multiline: true,
+        onSubmitComment
+      }
+    })
+
+    await wrapper.findAll('[data-testid="comment-reply-button"]')[0]!.trigger('click')
+    const replyInput = wrapper.get('[data-testid="comment-reply-input"]')
+    await replyInput.setValue('内联回复内容')
+    await wrapper.get('[data-testid="comment-reply-submit"]').trigger('click')
+
+    // 请求进行中：输入框、@ 按钮与提交按钮均禁用，键盘快捷键不触发重复请求
+    expect(wrapper.get('[data-testid="comment-reply-input"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[data-testid="comment-reply-mention"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[data-testid="comment-reply-submit"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[data-testid="comment-reply-submit"]').text()).toContain('发布中')
+    await replyInput.trigger('keydown', { key: 'Enter', ctrlKey: true })
+    await replyInput.trigger('keydown', { key: 'Enter', metaKey: true })
+    expect(onSubmitComment).toHaveBeenCalledTimes(1)
+
+    // 失败后保持内联回复框打开且草稿完整，并显示错误提示
+    resolvePending({ ok: false, error: '回复发送失败' })
+    await flushPromises()
+    expect(wrapper.find('[data-testid="comment-reply-composer"]').exists()).toBe(true)
+    expect((wrapper.get('[data-testid="comment-reply-input"]').element as HTMLTextAreaElement).value).toBe('内联回复内容')
+    expect(wrapper.get('[data-testid="comment-error"]').text()).toBe('回复发送失败')
+
+    // 重试成功后清空并收起回复框
+    await wrapper.get('[data-testid="comment-reply-submit"]').trigger('click')
+    await flushPromises()
+    expect(onSubmitComment).toHaveBeenCalledTimes(2)
+    expect(wrapper.find('[data-testid="comment-reply-composer"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="comment-error"]').exists()).toBe(false)
+  })
+
+  it('clears previous reply draft when switching to another reply target', async () => {
+    const wrapper = mount(CommentPanel, {
+      global,
+      props: {
+        comments: [comment({ id: 'c1', userId: 'u1' }), comment({ id: 'c2', userId: 'u2' })],
+        allowCreation: true
+      }
+    })
+    const buttons = wrapper.findAll('[data-testid="comment-reply-button"]')
+    await buttons[0]!.trigger('click')
+    await wrapper.get('[data-testid="comment-reply-input"]').setValue('旧回复草稿')
+
+    await buttons[1]!.trigger('click')
+    expect((wrapper.get('[data-testid="comment-reply-input"]').element as HTMLInputElement).value).toBe('')
+  })
+
+  // ---------- 论坛回复重载/分页内联重试状态 ----------
+
+  it('renders compact LoadErrorState above replies and suppresses comment-empty when repliesError is set', async () => {
+    const wrapper = mount(CommentPanel, {
+      global,
+      props: {
+        comments: [],
+        repliesError: '回复加载失败'
+      }
+    })
+
+    expect(wrapper.find('[data-testid="comment-empty"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="load-error-state"]').text()).toContain('回复加载失败')
+    await wrapper.get('[data-testid="comment-replies-retry"]').trigger('click')
+    expect(wrapper.emitted('retry-replies')).toHaveLength(1)
+  })
+
+  it('replaces InfiniteScrollSentinel with compact LoadErrorState when loadMoreError is set', async () => {
+    const wrapper = mount(CommentPanel, {
+      global,
+      props: {
+        comments: [comment()],
+        hasMore: true,
+        loadMoreError: '下一页加载失败'
+      }
+    })
+
+    expect(wrapper.find('[data-testid="comment-load-sentinel"]').exists()).toBe(false)
+    expect(wrapper.findAll('[data-testid="comment-item"]')).toHaveLength(1)
+    expect(wrapper.get('[data-testid="load-error-state"]').text()).toContain('下一页加载失败')
+    await wrapper.get('[data-testid="comment-load-more-retry"]').trigger('click')
+    expect(wrapper.emitted('retry-load-more')).toHaveLength(1)
   })
 })

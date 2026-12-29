@@ -291,8 +291,8 @@ describe('VideoDetailPage', () => {
     await Promise.resolve()
 
     expect(wrapper.get('[data-testid="comment-input"]').attributes('disabled')).toBeDefined()
-    wrapper.getComponent({ name: 'CommentPanel' }).vm.$emit('comment-submit', { content: 'blocked' })
-    await Promise.resolve()
+    const submitHandler = wrapper.getComponent({ name: 'CommentPanel' }).props('onSubmitComment') as ((payload: { content: string }) => Promise<unknown>) | undefined
+    await submitHandler?.({ content: 'blocked' })
 
     expect(interactionMocks.postComment).not.toHaveBeenCalled()
   })
@@ -317,8 +317,11 @@ describe('VideoDetailPage', () => {
     await wrapper.get('[data-testid="comment-submit"]').trigger('click')
     await Promise.resolve()
     await Promise.resolve()
+    await Promise.resolve()
 
-    expect(feedback.error).toHaveBeenCalledWith(expect.objectContaining({ message: '评论功能当前已关闭' }))
+    expect(wrapper.get('[data-testid="comment-error"]').text()).toContain('评论功能当前已关闭')
+    expect((wrapper.get('[data-testid="comment-input"]').element as HTMLTextAreaElement).value).toBe('test')
+    expect(feedback.error).not.toHaveBeenCalled()
     expect(siteSettings.refresh).toHaveBeenCalled()
   })
 

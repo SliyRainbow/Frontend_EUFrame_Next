@@ -584,11 +584,13 @@ describe('video detail visual density', () => {
 
 describe('comment creation policy', () => {
   it('shows an explicit closed status and keeps creation controls unavailable', async () => {
+    const onSubmitComment = vi.fn(async () => ({ ok: true as const }))
     const wrapper = mount(CommentPanel, {
       global,
       props: {
         comments: [{ id: 'comment-1', userId: 'user-1', author: '用户', avatarUrl: '', content: '内容', postedAt: '今天', isLiked: false, likes: 0 }],
-        allowCreation: false
+        allowCreation: false,
+        onSubmitComment
       }
     })
 
@@ -598,7 +600,7 @@ describe('comment creation policy', () => {
     expect(wrapper.find('[data-testid="comment-reply-button"]').exists()).toBe(false)
 
     await wrapper.get('[data-testid="comment-input"]').trigger('click')
-    expect(wrapper.emitted('comment-submit')).toBeUndefined()
+    expect(onSubmitComment).not.toHaveBeenCalled()
   })
 })
 
