@@ -8,15 +8,25 @@ const props = withDefaults(defineProps<{
   disabled?: boolean
   testId?: string
   ariaLabel?: string
-}>(), { placeholder: '', disabled: false, testId: 'search-field', ariaLabel: '' })
+  maxlength?: number
+}>(), { placeholder: '', disabled: false, testId: 'search-field', ariaLabel: '', maxlength: undefined })
 const emit = defineEmits<{ 'update:modelValue': [value: string]; search: [value: string] }>()
 const { t } = useI18n()
 
+function clamp(value: string): string {
+  return props.maxlength && props.maxlength > 0 ? value.slice(0, props.maxlength) : value
+}
+
 function input(event: Event) {
-  if (!props.disabled) emit('update:modelValue', (event.target as EventTarget & { value?: string }).value ?? '')
+  if (props.disabled) return
+  const target = event.target as EventTarget & { value?: string }
+  const raw = target.value ?? ''
+  const clamped = clamp(raw)
+  if (clamped !== raw) target.value = clamped
+  emit('update:modelValue', clamped)
 }
 function search(event: KeyboardEvent) {
-  if (!props.disabled && !event.isComposing) emit('search', props.modelValue)
+  if (!props.disabled && !event.isComposing) emit('search', clamp(props.modelValue))
 }
 function clear() {
   if (props.disabled) return

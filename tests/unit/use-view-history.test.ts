@@ -208,4 +208,87 @@ describe('useViewHistory', () => {
     expect(ids(history)).toEqual(['1'])
     expect(history.hasMore.value).toBe(false)
   })
+
+  it('resets cursor pagination when type or keyword filters change and restores full history on resetFilters', async () => {
+    fetchPage
+      .mockResolvedValueOnce(page([A], 'cursor-2'))
+      .mockResolvedValueOnce(page([B], null))
+      .mockResolvedValueOnce(page([C], 'video-2'))
+      .mockResolvedValueOnce(page([D], null))
+      .mockResolvedValueOnce(page([A, B], null))
+    const history = setup()
+
+    await history.load()
+    await history.goToPage(2)
+    expect(history.page.value).toBe(2)
+
+    await history.setType('VIDEO')
+    expect(history.page.value).toBe(1)
+    expect(history.type.value).toBe('VIDEO')
+    expect(history.hasActiveFilters.value).toBe(true)
+    expect(fetchPage).toHaveBeenNthCalledWith(3, { cursor: null, size: 20, type: 'VIDEO' }, expect.anything())
+
+    await history.setKeyword(`  ${'x'.repeat(110)}  `)
+    expect(history.page.value).toBe(1)
+    expect(history.keyword.value).toBe('x'.repeat(100))
+    expect(fetchPage).toHaveBeenNthCalledWith(4, { cursor: null, size: 20, type: 'VIDEO', keyword: 'x'.repeat(100) }, expect.anything())
+
+    // Unchanged trimmed keyword is a no-op
+    await history.setKeyword(`   ${'x'.repeat(100)}   `)
+    expect(fetchPage).toHaveBeenCalledTimes(4)
+
+    await history.resetFilters()
+    expect(history.type.value).toBeNull()
+    expect(history.keyword.value).toBe('')
+    expect(history.hasActiveFilters.value).toBe(false)
+    expect(fetchPage).toHaveBeenNthCalledWith(5, { cursor: null, size: 20 }, expect.anything())
+  })
+
+  it('ignores stale out-of-order responses when filters change rapidly', async () => {
+    const slowVideo = deferred<ViewHistoryPage>()
+    const fastMusic = deferred<ViewHistoryPage>()
+    fetchPage
+      .mockResolvedValueOnce(page([A]))
+      .mockReturnValueOnce(slowVideo.promise)
+      .mockReturnValueOnce(fastMusic.promise)
+    const history = setup()
+    await history.load()
+
+    const firstFilter = history.setType('VIDEO')
+    const secondFilter = history.setType('MUSIC')
+
+    fastMusic.resolve(page([C]))
+    await secondFilter
+    expect(ids(history)).toEqual(['3'])
+
+    slowVideo.resolve(page([B]))
+    await firstFilter
+    expect(ids(history)).toEqual(['3'])
+    expect(history.type.value).toBe('MUSIC')
+  })
+
+  it('preserves active filters when removing the last item on a page and resets filters on clear', async () => {
+    fetchPage
+      .mockResolvedValueOnce(page([A, B]))
+      .mockResolvedValueOnce(page([B]))
+      .mockResolvedValueOnce({ entries: [], nextCursor: null, hasMore: false, hasStoredEntries: true })
+    removeEntry.mockResolvedValueOnce()
+    clearAll.mockResolvedValueOnce(1)
+    const history = setup()
+
+    await history.load()
+    await history.setType('VIDEO')
+    await history.remove('2')
+
+    expect(fetchPage).toHaveBeenNthCalledWith(3, { cursor: null, size: 20, type: 'VIDEO' }, expect.anything())
+    expect(ids(history)).toEqual([])
+    expect(history.canClear.value).toBe(true)
+    expect(history.hasActiveFilters.value).toBe(true)
+
+    await expect(history.clear()).resolves.toBe(1)
+    expect(history.type.value).toBeNull()
+    expect(history.keyword.value).toBe('')
+    expect(history.hasActiveFilters.value).toBe(false)
+    expect(history.canClear.value).toBe(false)
+  })
 })

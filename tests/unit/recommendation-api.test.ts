@@ -166,6 +166,28 @@ describe('view history api', () => {
     expect(page).toMatchObject({ nextCursor: 'h1|1|42', hasMore: true, hasStoredEntries: true })
   })
 
+  it('serializes optional type and trimmed/capped keyword query params and omits ALL or blank values', async () => {
+    const filtered = recordingFetcher({ entries: [], nextCursor: null, hasMore: false, hasStoredEntries: true })
+    await fetchViewHistory({
+      cursor: 'h1|5|9',
+      size: 20,
+      type: 'VIDEO',
+      keyword: `  ${'a'.repeat(120)}  `
+    }, { fetcher: filtered.fetcher })
+    expect(filtered.calls[0]?.options.query).toEqual({
+      cursor: 'h1|5|9',
+      size: 20,
+      type: 'VIDEO',
+      keyword: 'a'.repeat(100)
+    })
+
+    const unfiltered = recordingFetcher({ entries: [], nextCursor: null, hasMore: false, hasStoredEntries: false })
+    await fetchViewHistory({ size: 20, type: 'ALL', keyword: '   ' }, { fetcher: unfiltered.fetcher })
+    expect(unfiltered.calls[0]?.options.query).toEqual({ size: 20 })
+    expect(unfiltered.calls[0]?.options.query).not.toHaveProperty('type')
+    expect(unfiltered.calls[0]?.options.query).not.toHaveProperty('keyword')
+  })
+
   it('removes one entry or clears everything with CSRF-protected DELETEs', async () => {
     const one = recordingFetcher(undefined)
     await removeViewHistoryEntry('42', { fetcher: one.fetcher })

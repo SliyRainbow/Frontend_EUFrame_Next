@@ -3,7 +3,12 @@ import { useRuntimeConfig } from '#imports'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useRequestScope } from '../ui/useRequestScope'
 import { clearViewHistory, fetchViewHistory, removeViewHistoryEntry } from '../../features/recommendation/api/viewHistory'
-import type { ViewHistoryEntry } from '../../features/recommendation/model/recommendation'
+import {
+  VIEW_HISTORY_MAX_KEYWORD_LENGTH,
+  type ViewHistoryEntry,
+  type ViewHistoryMediaType,
+  type ViewHistoryQuery
+} from '../../features/recommendation/model/recommendation'
 
 const PAGE_SIZE = 20
 
@@ -22,19 +27,36 @@ export function useViewHistory() {
   const clearing = ref(false)
   const error = ref<unknown>(null)
   const removing = ref<string[]>([])
+  const type = ref<ViewHistoryMediaType | null>(null)
+  const keyword = ref('')
+  const hasActiveFilters = computed(() => type.value !== null || keyword.value.length > 0)
   let cursors: Array<string | null> = [null]
   let requestedPage = 1
+
+  function resetPagination() {
+    page.value = requestedPage = 1
+    cursors = [null]
+    hasMore.value = false
+  }
 
   function reset() {
     reads.invalidate()
     writes.invalidate()
     entries.value = []
-    page.value = requestedPage = 1
-    cursors = [null]
+    resetPagination()
+    type.value = null
+    keyword.value = ''
     hasStoredEntries.value = false
-    hasMore.value = loaded.value = pending.value = clearing.value = false
+    loaded.value = pending.value = clearing.value = false
     error.value = null
     removing.value = []
+  }
+
+  function buildQuery(cursor: string | null): ViewHistoryQuery {
+    const query: ViewHistoryQuery = { cursor, size: PAGE_SIZE }
+    if (type.value) query.type = type.value
+    if (keyword.value) query.keyword = keyword.value
+    return query
   }
 
   async function fetchPage(target: number): Promise<void> {
@@ -44,7 +66,7 @@ export function useViewHistory() {
     pending.value = true
     error.value = null
     try {
-      const result = await fetchViewHistory({ cursor: cursors[target - 1], size: PAGE_SIZE }, { apiBase, signal: request.signal })
+      const result = await fetchViewHistory(buildQuery(cursors[target - 1] ?? null), { apiBase, signal: request.signal })
       if (!request.current()) return
       entries.value = result.entries
       hasStoredEntries.value = result.hasStoredEntries
@@ -69,6 +91,29 @@ export function useViewHistory() {
 
   async function load() {
     cursors = [null]
+    await fetchPage(1)
+  }
+
+  async function setType(nextType: ViewHistoryMediaType | null) {
+    if (clearing.value || type.value === nextType) return
+    type.value = nextType
+    resetPagination()
+    await fetchPage(1)
+  }
+
+  async function setKeyword(nextKeyword: string) {
+    const normalized = nextKeyword.trim().slice(0, VIEW_HISTORY_MAX_KEYWORD_LENGTH)
+    if (clearing.value || keyword.value === normalized) return
+    keyword.value = normalized
+    resetPagination()
+    await fetchPage(1)
+  }
+
+  async function resetFilters() {
+    if (clearing.value || !hasActiveFilters.value) return
+    type.value = null
+    keyword.value = ''
+    resetPagination()
     await fetchPage(1)
   }
 
@@ -116,6 +161,9 @@ export function useViewHistory() {
     hasMore: computed(() => hasMore.value), loaded: computed(() => loaded.value),
     pending: computed(() => pending.value), clearing: computed(() => clearing.value),
     removing: computed(() => removing.value), error: computed(() => error.value),
-    load, goToPage, retry: () => fetchPage(requestedPage), remove, clear
+    type: computed(() => type.value), keyword: computed(() => keyword.value),
+    hasActiveFilters,
+    load, goToPage, retry: () => fetchPage(requestedPage),
+    setType, setKeyword, resetFilters, remove, clear
   }
 }
