@@ -13,7 +13,8 @@ export function useWaterfallGrid(containerRef: MaybeRefOrGetter<HTMLElement | nu
   let resizeObserver: ResizeObserver | null = null
   let mutationObserver: MutationObserver | null = null
   let rafId: number | null = null
-  let structureDirty = true
+  let needsFullMeasure = true
+  let childrenDirty = false
   let cachedCols = 0
   let cachedRowGap = 0
   let cachedGridActive = false
@@ -30,7 +31,7 @@ export function useWaterfallGrid(containerRef: MaybeRefOrGetter<HTMLElement | nu
   function handleSidebarTransitionEnd() {
     if (!pendingSidebarRelayout) return
     pendingSidebarRelayout = false
-    scheduleRelayout()
+    scheduleRelayout(true)
   }
 
   function resetStyles(container: HTMLElement) {
@@ -60,8 +61,20 @@ export function useWaterfallGrid(containerRef: MaybeRefOrGetter<HTMLElement | nu
       if (!nextChildren.has(prev)) {
         resizeObserver.unobserve(prev)
         observedChildren.delete(prev)
+        cachedHeights.delete(prev)
+        hiddenChildren.delete(prev)
       }
     }
+  }
+
+  function hasUnmeasuredChildren(container: HTMLElement): boolean {
+    for (const child of Array.from(container.children)) {
+      if (!(child instanceof HTMLElement)) continue
+      if (hiddenChildren.has(child)) continue
+      const cached = cachedHeights.get(child)
+      if (cached === undefined || cached <= 0) return true
+    }
+    return false
   }
 
   function measureChildHeight(child: HTMLElement): number {
@@ -97,7 +110,7 @@ export function useWaterfallGrid(containerRef: MaybeRefOrGetter<HTMLElement | nu
 
     const heights = visible.map(child => {
       const known = cachedHeights.get(child)
-      if (known !== undefined) return known
+      if (known !== undefined && known > 0) return known
       const measured = measureChildHeight(child)
       cachedHeights.set(child, measured)
       return measured
@@ -138,32 +151,49 @@ export function useWaterfallGrid(containerRef: MaybeRefOrGetter<HTMLElement | nu
     }
   }
 
-  function relayout() {
+  function relayout(fullMeasure = true) {
     if (rafId !== null) {
       cancelAnimationFrame(rafId)
       rafId = null
     }
     const container = activeContainer
     if (!container || typeof window === 'undefined') return
-    if (container.childElementCount !== observedChildren.size) {
+    if (childrenDirty || container.childElementCount !== observedChildren.size) {
       syncObservedChildren(container)
     }
 
     const style = window.getComputedStyle(container)
-    if (style.display !== 'grid' || container.clientWidth <= 0) {
+    const nextWidth = container.clientWidth
+    if (style.display !== 'grid' || nextWidth <= 0) {
       cachedGridActive = false
-      structureDirty = false
+      needsFullMeasure = false
+      childrenDirty = false
       resetStyles(container)
       return
     }
 
+    const nextCols = style.gridTemplateColumns.trim().split(/\s+/).filter(Boolean).length
+    const nextRowGap = Number.parseFloat(style.rowGap) || 0
+    const shouldFullMeasure = fullMeasure
+      || needsFullMeasure
+      || !cachedGridActive
+      || Math.abs(nextWidth - lastContainerWidth) >= 0.5
+      || nextCols !== cachedCols
+      || nextRowGap !== cachedRowGap
+      || resizeObserver === null
+
     cachedGridActive = true
-    lastContainerWidth = container.clientWidth
-    cachedCols = style.gridTemplateColumns.trim().split(/\s+/).filter(Boolean).length
-    cachedRowGap = Number.parseFloat(style.rowGap) || 0
+    lastContainerWidth = nextWidth
+    cachedCols = nextCols
+    cachedRowGap = nextRowGap
 
     for (const child of Array.from(container.children)) {
       if (!(child instanceof HTMLElement)) continue
+      if (!shouldFullMeasure) {
+        if (hiddenChildren.has(child)) continue
+        const cached = cachedHeights.get(child)
+        if (cached !== undefined && cached > 0) continue
+      }
       if (window.getComputedStyle(child).display === 'none') {
         hiddenChildren.add(child)
         cachedHeights.delete(child)
@@ -173,7 +203,8 @@ export function useWaterfallGrid(containerRef: MaybeRefOrGetter<HTMLElement | nu
       }
     }
 
-    structureDirty = false
+    needsFullMeasure = false
+    childrenDirty = false
     applyColumnOffsets(container)
   }
 
@@ -184,25 +215,34 @@ export function useWaterfallGrid(containerRef: MaybeRefOrGetter<HTMLElement | nu
       pendingSidebarRelayout = true
       return
     }
-    if (structureDirty || entries.length === 0) {
-      relayout()
+    if (needsFullMeasure || !cachedGridActive || entries.length === 0) {
+      relayout(true)
       return
     }
     const containerEntry = entries.find(entry => entry.target === container)
     if (containerEntry) {
+      const style = window.getComputedStyle(container)
       const nextWidth = containerEntry.contentRect?.width || container.clientWidth
-      const nextCols = window.getComputedStyle(container).gridTemplateColumns.trim().split(/\s+/).filter(Boolean).length
-      if (Math.abs(nextWidth - lastContainerWidth) >= 0.5 || nextCols !== cachedCols) {
-        relayout()
+      const nextCols = style.gridTemplateColumns.trim().split(/\s+/).filter(Boolean).length
+      const nextRowGap = Number.parseFloat(style.rowGap) || 0
+      if (
+        style.display !== 'grid'
+        || nextWidth <= 0
+        || Math.abs(nextWidth - lastContainerWidth) >= 0.5
+        || nextCols !== cachedCols
+        || nextRowGap !== cachedRowGap
+      ) {
+        relayout(true)
         return
       }
-      if (entries.length === 1) return
+      if (entries.length === 1 && !childrenDirty) return
     }
 
     let changed = false
     for (const entry of entries) {
       if (!(entry.target instanceof HTMLElement)) continue
       const target = entry.target
+      if (target === container || target.parentElement !== container) continue
       const entryHeight = entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect?.height ?? measureChildHeight(target)
       if (entryHeight <= 0 && window.getComputedStyle(target).display === 'none') {
         if (!hiddenChildren.has(target)) {
@@ -223,16 +263,33 @@ export function useWaterfallGrid(containerRef: MaybeRefOrGetter<HTMLElement | nu
       }
     }
 
+    if (childrenDirty) {
+      if (container.childElementCount !== observedChildren.size) {
+        syncObservedChildren(container)
+      }
+      if (!hasUnmeasuredChildren(container)) {
+        childrenDirty = false
+        if (rafId !== null && typeof cancelAnimationFrame !== 'undefined') {
+          cancelAnimationFrame(rafId)
+          rafId = null
+        }
+        changed = true
+      }
+    }
+
     if (changed) {
       applyColumnOffsets(container)
     }
   }
 
-  function scheduleRelayout() {
+  function scheduleRelayout(fullMeasure = true) {
+    if (fullMeasure) {
+      needsFullMeasure = true
+    }
     if (rafId !== null || typeof requestAnimationFrame === 'undefined') return
     rafId = requestAnimationFrame(() => {
       rafId = null
-      relayout()
+      relayout(needsFullMeasure)
     })
   }
 
@@ -250,8 +307,12 @@ export function useWaterfallGrid(containerRef: MaybeRefOrGetter<HTMLElement | nu
     mutationObserver?.disconnect()
     mutationObserver = null
     observedChildren.clear()
-    structureDirty = true
+    needsFullMeasure = true
+    childrenDirty = false
     cachedGridActive = false
+    lastContainerWidth = 0
+    cachedCols = 0
+    cachedRowGap = 0
     activeContainer = null
   }
 
@@ -260,7 +321,8 @@ export function useWaterfallGrid(containerRef: MaybeRefOrGetter<HTMLElement | nu
     detach()
     if (!container || typeof window === 'undefined') return
     activeContainer = container
-    structureDirty = true
+    needsFullMeasure = true
+    childrenDirty = false
 
     if (typeof window !== 'undefined') {
       window.addEventListener('euframe:sidebar-transition-end', handleSidebarTransitionEnd)
@@ -275,18 +337,21 @@ export function useWaterfallGrid(containerRef: MaybeRefOrGetter<HTMLElement | nu
 
     if (typeof MutationObserver !== 'undefined') {
       mutationObserver = new MutationObserver(() => {
-        structureDirty = true
+        childrenDirty = true
         if (activeContainer) syncObservedChildren(activeContainer)
-        scheduleRelayout()
+        scheduleRelayout(false)
       })
       mutationObserver.observe(container, { childList: true })
     }
 
-    relayout()
+    relayout(true)
   }
 
   watch(() => toValue(containerRef), next => attach(next), { immediate: true, flush: 'post' })
   onBeforeUnmount(detach)
 
-  return { relayout, scheduleRelayout }
+  return {
+    relayout: () => relayout(true),
+    scheduleRelayout: () => scheduleRelayout(true)
+  }
 }
