@@ -178,6 +178,30 @@ export default {
     crossDomainHint: 'Also matched across other sections:',
     crossDomainTopics: 'Forum topics ({count})',
     crossDomainUsers: 'Users ({count})',
+    sort: {
+      label: 'Sort by',
+      RELEVANCE: 'Relevance',
+      NEWEST: 'Newest',
+      POPULAR: 'Popular'
+    },
+    publishedWithin: {
+      label: 'Published',
+      ALL: 'Any time',
+      DAY: 'Past 24 hours',
+      WEEK: 'Past 7 days',
+      MONTH: 'Past 30 days',
+      YEAR: 'Past year'
+    },
+    tags: {
+      label: 'Tags',
+      placeholder: 'Enter tag name',
+      addInclude: 'Include tag',
+      addExclude: 'Exclude tag',
+      remove: 'Remove tag {tag}',
+      clearAll: 'Clear tags',
+      limitReached: 'Up to {max} tags per group',
+      tooLong: 'Each tag must be {max} characters or fewer'
+    },
     tabs: {
       all: 'All',
       video: 'Video',
