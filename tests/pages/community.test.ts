@@ -2,10 +2,22 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { ref } from 'vue'
 import { navigateTo, resetNuxtImportMocks, setMockRoute, useState } from '#imports'
 import CommunityPage from '../../app/pages/community/index.vue'
+import { defaultPublicSettings } from '../../app/composables/system/useSiteSettings'
 import type { ForumBoard, ForumTopicPage, ForumTopicSummary } from '../../app/features/forum/api/forum'
 
+const mockAuthSession = {
+  sessionKey: ref('guest'),
+  isAuthenticated: ref(false),
+  isBackoffice: ref(false),
+  currentUser: ref<{ id: string; role: string } | null>(null)
+}
+const mockAuthDialog = vi.hoisted(() => ({ openAuthDialog: vi.fn() }))
+
 vi.mock('../../app/composables/auth/useAuthSession', () => ({
-  useAuthSession: () => ({ sessionKey: ref('guest'), isAuthenticated: ref(false), currentUser: ref(null) })
+  useAuthSession: () => mockAuthSession
+}))
+vi.mock('../../app/composables/auth/useAuthDialog', () => ({
+  useAuthDialog: () => mockAuthDialog
 }))
 
 const global = {
@@ -72,6 +84,12 @@ describe('CommunityPage', () => {
   beforeEach(() => {
     resetNuxtImportMocks()
     resetBoardState()
+    mockAuthSession.sessionKey.value = 'guest'
+    mockAuthSession.isAuthenticated.value = false
+    mockAuthSession.isBackoffice.value = false
+    mockAuthSession.currentUser.value = null
+    mockAuthDialog.openAuthDialog.mockReset()
+    useState('site-settings', defaultPublicSettings).value = defaultPublicSettings()
     setMockRoute({ path: '/community', query: {} })
   })
 
@@ -295,5 +313,71 @@ describe('CommunityPage', () => {
     expect(wrapper.get('[data-testid="forum-topic-list"]').find('[data-testid="forum-topic-board"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="forum-board-navigation"]').text()).toContain('版块简介')
     wrapper.unmount()
+  })
+
+  it('forwards board and poll query params on /community?compose=1 redirect', async () => {
+    setMockRoute({ path: '/community', query: { compose: '1', board: 'water', poll: '1' } })
+    stubFetch({ topics: async () => page([]) })
+    const wrapper = mount(CommunityPage, { global })
+    await flushPromises()
+    expect(navigateTo).toHaveBeenCalledWith(
+      { path: '/creator/new', query: { type: 'FORUM', board: 'water', poll: '1' } },
+      { replace: true }
+    )
+    wrapper.unmount()
+  })
+
+  it('opens the login dialog when a guest selects Full editor from the toolbar overflow menu', async () => {
+    stubFetch({ topics: async () => page([]), boards: async () => [board('water', '聊天灌水')] })
+    const wrapper = mount(CommunityPage, { global })
+    await flushPromises()
+
+    await wrapper.get('[data-testid="forum-tools-menu"]').trigger('click')
+    const fullEditorItem = document.body.querySelector<HTMLButtonElement>('[data-testid="forum-tools-menu-item-full-editor"]')
+    expect(fullEditorItem).not.toBeNull()
+    fullEditorItem!.click()
+    await flushPromises()
+    expect(mockAuthDialog.openAuthDialog).toHaveBeenCalledWith('login')
+    expect(navigateTo).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('navigates to /creator/new with activeBoard when an authenticated user selects Full editor and disables it when restricted', async () => {
+    mockAuthSession.sessionKey.value = 'user:1'
+    mockAuthSession.isAuthenticated.value = true
+    mockAuthSession.currentUser.value = { id: '1', role: 'USER' }
+    setMockRoute({ path: '/community', query: { board: 'water' } })
+    ;(globalThis as Record<string, unknown>).$fetch = vi.fn(async (url: string) => {
+      if (url === '/api/v1/forum/highlights') return { data: [] }
+      if (url === '/api/v1/forum/subjects') return { data: [] }
+      if (url === '/api/v1/forum/moderation/scope') return { data: { siteWide: false, boardSlugs: [] } }
+      if (url === '/api/v1/forum/boards') return { data: [board('water', '聊天灌水'), { ...board('staff', '站务公告'), postAccess: 'MODERATOR' }] }
+      if (url === '/api/v1/forum/topics') return { data: page([]) }
+      throw new Error(`unexpected fetch: ${url}`)
+    })
+
+    const wrapper = mount(CommunityPage, { global })
+    await flushPromises()
+
+    await wrapper.get('[data-testid="forum-tools-menu"]').trigger('click')
+    const fullEditorItem = document.body.querySelector<HTMLButtonElement>('[data-testid="forum-tools-menu-item-full-editor"]')
+    expect(fullEditorItem).not.toBeNull()
+    fullEditorItem!.click()
+    await flushPromises()
+    expect(navigateTo).toHaveBeenCalledWith({
+      path: '/creator/new',
+      query: { type: 'FORUM', board: 'water' }
+    })
+    wrapper.unmount()
+
+    navigateTo.mockClear()
+    setMockRoute({ path: '/community', query: { board: 'staff' } })
+    const restrictedWrapper = mount(CommunityPage, { global })
+    await flushPromises()
+    await restrictedWrapper.get('[data-testid="forum-tools-menu"]').trigger('click')
+    const disabledItem = document.body.querySelector<HTMLButtonElement>('[data-testid="forum-tools-menu-item-full-editor"]')
+    expect(disabledItem).not.toBeNull()
+    expect(disabledItem!.disabled).toBe(true)
+    restrictedWrapper.unmount()
   })
 })

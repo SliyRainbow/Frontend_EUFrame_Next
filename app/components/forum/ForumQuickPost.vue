@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, toRef } from 'vue'
-import { useI18n } from '#imports'
+import { computed, nextTick, ref, toRef } from 'vue'
+import { navigateTo, useI18n } from '#imports'
 import UMdMenu from '../ui/UMdMenu.vue'
 import ContentPublisherAvatar from '../content/common/ContentPublisherAvatar.vue'
 import UnsavedChangesGuard from '../ui/UnsavedChangesGuard.vue'
@@ -9,6 +9,7 @@ import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useAuthDialog } from '../../composables/auth/useAuthDialog'
 import { useForumModeration } from '../../composables/forum/useForumModeration'
 import { useForumQuickPost } from '../../composables/forum/useForumQuickPost'
+import { useForumQuickPostHandoff } from '../../composables/forum/useForumQuickPostHandoff'
 import { useAutoGrowTextarea } from '../../composables/ui/useAutoGrowTextarea'
 import { useUploadPolicy } from '../../composables/system/useUploadPolicy'
 import { QUICK_POST_IMAGE_LIMIT, QUICK_POST_TEXT_LIMIT, FORUM_TITLE_MAX_LENGTH } from '../../features/forum/model/topicWriting'
@@ -17,11 +18,17 @@ import type { ForumBoard, ForumTopicDetail } from '../../features/forum/api/foru
 const props = withDefaults(defineProps<{ boards: ForumBoard[]; activeBoard: string | null; boardsPending: boolean; activeSubject?: string }>(), { activeSubject: '' })
 const emit = defineEmits<{ published: [topic: ForumTopicDetail] }>()
 const { t } = useI18n()
-const { isAuthenticated, currentUser } = useAuthSession()
+const { isAuthenticated, currentUser, sessionKey } = useAuthSession()
 const { openAuthDialog } = useAuthDialog()
 const { canModerate } = useForumModeration({ immediate: true })
+const handoff = useForumQuickPostHandoff()
 const form = useForumQuickPost({ boards: toRef(props, 'boards'), activeBoard: toRef(props, 'activeBoard'), activeSubject: toRef(props, 'activeSubject'), canModerate })
 const { board, type, title, topicName, text, cover, images, error, result, busy, dirty, submitting, postingRestrictionReason, accept } = form
+const handoffDisabled = computed(() =>
+  busy.value
+  || Boolean(postingRestrictionReason.value)
+  || (!props.boardsPending && (!form.postableBoards.value.length || (Boolean(board.value) && !form.boardAllowed.value)))
+)
 const showTextCount = computed(() => text.value.length >= QUICK_POST_TEXT_LIMIT * 0.9)
 const bodyFocused = ref(false)
 const expanded = computed(() => bodyFocused.value || Boolean(title.value.trim() || text.value.trim() || images.value.length))
@@ -45,6 +52,42 @@ const typeItems = computed(() => [
 async function publish() {
   const created = await form.submit()
   if (created) emit('published', created)
+}
+async function openFullEditor(withPoll = false) {
+  if (!isAuthenticated.value) {
+    openAuthDialog('login')
+    return
+  }
+  if (handoffDisabled.value) return
+  const selectedSlug = board.value && form.boardAllowed.value ? board.value : ''
+  const readyImages = images.value.filter(image => image.state === 'ready').map(image => image.url)
+  const hasDraft = Boolean(
+    title.value.trim()
+    || text.value.trim()
+    || readyImages.length
+    || topicName.value.trim()
+    || type.value !== 'DISCUSSION'
+    || selectedSlug
+  )
+  if (hasDraft) {
+    handoff.save({
+      board: selectedSlug,
+      type: type.value,
+      title: title.value,
+      topicName: topicName.value,
+      text: text.value,
+      images: readyImages,
+      cover: readyImages.includes(cover.value) ? cover.value : ''
+    }, sessionKey.value)
+  } else {
+    handoff.clear()
+  }
+  form.clear()
+  await nextTick()
+  const query: Record<string, string> = { type: 'FORUM' }
+  if (selectedSlug) query.board = selectedSlug
+  if (withPoll) query.poll = '1'
+  await navigateTo({ path: '/creator/new', query })
 }
 async function pickFiles(event: Event) {
   const input = event.target as HTMLInputElement
@@ -148,6 +191,12 @@ function pasteImages(event: ClipboardEvent) {
           <button type="button" :disabled="busy || images.length >= QUICK_POST_IMAGE_LIMIT" data-testid="quick-post-add-images" :title="policy.hint('siteImage')" class="forum-quick-post__tool" @click="fileInput?.click()">
             <UIcon name="i-lucide-image" class="size-3.5 text-[var(--md-sys-color-primary)]" aria-hidden="true" />{{ t('forum.quickPost.images') }}<span v-if="images.length" class="tabular-nums">{{ images.length }}/{{ QUICK_POST_IMAGE_LIMIT }}</span><md-ripple :disabled="busy || images.length >= QUICK_POST_IMAGE_LIMIT" />
           </button>
+          <button type="button" :disabled="handoffDisabled" data-testid="quick-post-poll" class="forum-quick-post__tool forum-quick-post__tool--poll" @click="openFullEditor(true)">
+            <UIcon name="i-lucide-bar-chart-3" class="size-3.5" aria-hidden="true" />{{ t('forum.quickPost.poll') }}<md-ripple :disabled="handoffDisabled" />
+          </button>
+          <button type="button" :disabled="handoffDisabled" data-testid="quick-post-full-editor" class="forum-quick-post__tool forum-quick-post__tool--ghost" @click="openFullEditor(false)">
+            <UIcon name="i-lucide-maximize-2" class="size-3.5" aria-hidden="true" />{{ t('forum.quickPost.fullEditor') }}<md-ripple :disabled="handoffDisabled" />
+          </button>
         </div>
         <div class="forum-quick-post__submit">
           <span v-if="showTextCount" data-testid="quick-post-text-count" class="text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]">{{ text.length }}/{{ QUICK_POST_TEXT_LIMIT }}</span>
@@ -181,8 +230,12 @@ function pasteImages(event: ClipboardEvent) {
 .forum-quick-post__footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .forum-quick-post__tools { display: flex; flex-wrap: wrap; min-width: 0; align-items: center; gap: 0.375rem; }
 .forum-quick-post__board { max-width: 13rem; min-width: 0; }
-.forum-quick-post__tool { position: relative; display: inline-flex; min-height: 2.25rem; align-items: center; gap: 0.375rem; overflow: hidden; border-radius: var(--md-sys-shape-full); background: var(--md-sys-color-surface-container); padding-inline: 0.75rem; font-size: 0.75rem; font-weight: 500; cursor: pointer; transition: background-color var(--ui-duration-fast) var(--md-motion-emphasized); }
+.forum-quick-post__tool { position: relative; display: inline-flex; min-height: 2.25rem; align-items: center; gap: 0.375rem; overflow: hidden; border-radius: var(--md-sys-shape-full); background: var(--md-sys-color-surface-container); padding-inline: 0.75rem; font-size: 0.75rem; font-weight: 500; white-space: nowrap; cursor: pointer; transition: background-color var(--ui-duration-fast) var(--md-motion-emphasized), color var(--ui-duration-fast) var(--md-motion-emphasized); }
 .forum-quick-post__tool:hover:not(:disabled) { background: var(--md-sys-color-surface-container-high); }
+.forum-quick-post__tool--poll { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); }
+.forum-quick-post__tool--poll:hover:not(:disabled) { background: color-mix(in srgb, var(--md-sys-color-secondary-container) 86%, var(--md-sys-color-on-secondary-container)); }
+.forum-quick-post__tool--ghost { background: transparent; color: var(--md-sys-color-on-surface-variant); }
+.forum-quick-post__tool--ghost:hover:not(:disabled) { background: var(--md-sys-color-surface-container); color: var(--md-sys-color-on-surface); }
 .forum-quick-post__submit { display: flex; align-items: center; gap: 0.75rem; margin-left: auto; }
 .forum-quick-post__images { display: grid; grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr)); gap: 0.75rem; }
 .forum-quick-post__image { position: relative; min-width: 0; }

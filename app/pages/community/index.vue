@@ -19,10 +19,13 @@ import { useForumTopics } from '../../composables/forum/useForumTopics'
 import { useForumSubjects } from '../../composables/forum/useForumSubjects'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useAuthDialog } from '../../composables/auth/useAuthDialog'
+import { useSiteSettings } from '../../composables/system/useSiteSettings'
+import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProfile'
 import { useSeo } from '../../composables/ui/useSeo'
 import { usePageLoadState } from '../../composables/ui/usePageLoadState'
 import { useReducedMotion } from '../../composables/ui/useReducedMotion'
 import { useStickySidebar } from '../../composables/ui/useStickySidebar'
+import { canPostToForumBoard } from '../../features/forum/model/topicWriting'
 import type { ForumTopicDetail, ForumTopicFilter, ForumTopicSort } from '../../features/forum/api/forum'
 
 const FILTERS: ForumTopicFilter[] = ['all', 'featured', 'question', 'solved', 'poll', 'following']
@@ -42,10 +45,12 @@ const SORTS: Array<{ key: ForumTopicSort; label: string; icon: string }> = [
 ]
 const { t } = useI18n()
 const route = useRoute()
-const { isAuthenticated, sessionKey } = useAuthSession()
+const { isAuthenticated, sessionKey, currentUser, isBackoffice } = useAuthSession()
 const { openAuthDialog } = useAuthDialog()
+const siteSettings = useSiteSettings()
+const { profile } = useCurrentUserProfile()
 const directory = useForumBoards({ immediate: true })
-const { hasAnyAuthority } = useForumModeration({ immediate: true })
+const { hasAnyAuthority, canModerate } = useForumModeration({ immediate: true })
 
 function queryValue(key: string) {
   const value = route.query[key]
@@ -76,7 +81,31 @@ const boardItems = computed<UMdMenuItem[]>(() => [
 ])
 const sortItems = computed<UMdMenuItem[]>(() => SORTS.map(item => ({ ...item, label: t(item.label) })))
 const sortLabel = computed(() => sortItems.value.find(item => item.key === sort.value)!.label)
+const canBypassCommunityPolicy = computed(() =>
+  Boolean(isBackoffice?.value) || Boolean(currentBoard.value && canModerate(currentBoard.value.slug))
+)
+const postingRestricted = computed(() => {
+  if (!isAuthenticated.value || canBypassCommunityPolicy.value) return false
+  const policy = siteSettings.community.value
+  if (!policy.allowNewThreads) return true
+  if (policy.minLevelToPost > 0 && profile.value && profile.value.level < policy.minLevelToPost) return true
+  return false
+})
+const fullEditorDisabled = computed(() => {
+  if (!isAuthenticated.value) return false
+  if (postingRestricted.value) return true
+  if (!directory.loaded.value) return false
+  const role = currentUser.value?.role ?? ''
+  if (currentBoard.value) return !canPostToForumBoard(currentBoard.value, role, canModerate(currentBoard.value.slug))
+  return directory.boards.value.length > 0 && !directory.boards.value.some(board => canPostToForumBoard(board, role, canModerate(board.slug)))
+})
 const utilityItems = computed<UMdMenuItem[]>(() => [
+  {
+    key: 'full-editor',
+    label: t('forum.feed.fullEditor'),
+    icon: 'i-lucide-pen-line',
+    disabled: fullEditorDisabled.value
+  },
   { key: 'directory', label: t('forum.boards.directory'), icon: 'i-lucide-panels-top-left' },
   ...(hasAnyAuthority.value ? [{ key: 'moderation', label: t('forum.moderation.queue.entry'), icon: 'i-lucide-clipboard-check' }] : [])
 ])
@@ -152,12 +181,30 @@ function pickSort(item: UMdMenuItem) {
   void updateQuery('sort', item.key, 'latest-reply')
 }
 function pickUtility(item: UMdMenuItem) {
-  if (item.key === 'directory') void navigateTo('/community/boards')
-  else if (item.key === 'moderation') void navigateTo('/community/moderation')
+  if (item.key === 'full-editor') {
+    if (!isAuthenticated.value) {
+      openAuthDialog('login')
+      return
+    }
+    if (fullEditorDisabled.value) return
+    const query: Record<string, string> = { type: 'FORUM' }
+    if (activeBoard.value) query.board = activeBoard.value
+    void navigateTo({ path: '/creator/new', query })
+  } else if (item.key === 'directory') {
+    void navigateTo('/community/boards')
+  } else if (item.key === 'moderation') {
+    void navigateTo('/community/moderation')
+  }
 }
 
-watch(() => route.query.compose, value => {
-  if (value === '1') navigateTo('/creator/new?type=FORUM', { replace: true })
+watch(() => [route.query.compose, route.query.board, route.query.poll] as const, ([value]) => {
+  if (value !== '1') return
+  const query: Record<string, string> = { type: 'FORUM' }
+  const board = queryValue('board')
+  const poll = queryValue('poll')
+  if (board) query.board = board
+  if (poll === '1' || poll === 'true') query.poll = '1'
+  void navigateTo({ path: '/creator/new', query }, { replace: true })
 }, { immediate: true })
 
 async function onPublished(topic: ForumTopicDetail) {
