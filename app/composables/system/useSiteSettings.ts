@@ -9,7 +9,7 @@
  * 容错优先：拉取失败时回退到 defaultPublicSettings()（与后端默认值一致），
  * 保证即便后端未配置 / 暂时不可达，前台也不致白屏或误隐藏模块。
  */
-import { computed } from 'vue'
+import { computed, toRaw } from 'vue'
 import { useNuxtApp, useRuntimeConfig, useState } from '#imports'
 import { isRechargeAmount } from '../../features/commerce/model/rechargeSettings'
 import type { PublicSiteSettings } from '../../types/system'
@@ -19,8 +19,19 @@ import { isSsrCacheRuntime, normalizeApiBaseKey, ssrPublicCache } from '../../ut
 import { defaultUploadRules, normalizeUploadRules } from '../../utils/uploadPolicy'
 import { normalizeSiteQuotes } from '../../features/system/model/siteQuotes'
 
+const normalizedSettingsObjects = new WeakSet<object>()
+
+function markNormalizedSettings(settings: PublicSiteSettings): PublicSiteSettings {
+  normalizedSettingsObjects.add(settings)
+  return settings
+}
+
+function isNormalizedSettings(value: unknown): value is PublicSiteSettings {
+  return value !== null && typeof value === 'object' && normalizedSettingsObjects.has(toRaw(value))
+}
+
 export function defaultPublicSettings(): PublicSiteSettings {
-  return {
+  return markNormalizedSettings({
     quotes: { enabled: false, entries: [] },
     recharge: { presetAmounts: [], notice: '' },
     site: {
@@ -89,7 +100,7 @@ export function defaultPublicSettings(): PublicSiteSettings {
       announcementText: '',
       announcementLevel: 'info'
     }
-  }
+  })
 }
 
 function recordSection(value: unknown): Record<string, unknown> {
@@ -119,7 +130,7 @@ export function normalizePublicSettings(value: unknown): PublicSiteSettings {
   const quotes = recordSection(source.quotes)
   const recharge = recordSection(source.recharge)
 
-  return {
+  return markNormalizedSettings({
     recharge: {
       presetAmounts: Array.isArray(recharge.presetAmounts)
         ? recharge.presetAmounts.filter((amount): amount is string => typeof amount === 'string' && isRechargeAmount(amount))
@@ -177,7 +188,7 @@ export function normalizePublicSettings(value: unknown): PublicSiteSettings {
     oauth: { qqEnabled: oauth.qqEnabled === true },
     upload: normalizeUploadRules(source.upload),
     announcement: { ...defaults.announcement, ...recordSection(source.announcement) }
-  } as PublicSiteSettings
+  } as PublicSiteSettings)
 }
 
 const activeRequests = new WeakMap<object, Promise<void>>()
@@ -271,7 +282,9 @@ export function useSiteSettings() {
 
   // useState may already contain an SSR payload or state created by an older application
   // version. Normalize synchronously before any component reads nested sections.
-  settings.value = normalizePublicSettings(settings.value)
+  if (!isNormalizedSettings(settings.value)) {
+    settings.value = normalizePublicSettings(settings.value)
+  }
 
   // 多个组件可能同时 ensureLoaded/refresh。共享同一 promise，避免 pending 时调用者提前返回，
   // 让 SSR 顶层 await 真正等待正在进行的请求。
