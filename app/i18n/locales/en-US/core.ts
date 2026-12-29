@@ -345,5 +345,39 @@ export default {
     copiedLink: 'Share link copied to clipboard',
     copyLinkFailed: 'Could not copy link. Please copy the page URL from the address bar.',
     savedPoster: 'HD share poster saved'
+  },
+  errorPage: {
+    brandName: 'EUFrame NEXT',
+    statusLabel: 'Error {code}',
+    notFound: {
+      eyebrow: 'Page not found',
+      title: 'We could not find that page',
+      description: 'The page you are looking for does not exist, was moved, or the link may be outdated.',
+      hint: 'Head back home to keep exploring, or jump straight into Search or the Help Center.'
+    },
+    forbidden: {
+      eyebrow: 'Access restricted',
+      title: 'You do not have permission to view this page',
+      description: 'Your current account does not have access to this page or resource.',
+      hint: 'Check that you are signed in with the right account, or visit the Help Center for guidance.'
+    },
+    serverError: {
+      eyebrow: 'Service temporarily unavailable',
+      title: 'Something went wrong on our side',
+      description: 'We ran into a temporary server issue while loading this page. Please try again shortly.',
+      hint: 'If retrying does not resolve it, you can return home or check the Help Center.'
+    },
+    generic: {
+      eyebrow: 'Request error',
+      title: 'Unable to open this page right now',
+      description: 'An unexpected error occurred while handling your request. Please try again.',
+      hint: 'Try reloading this page, or return home to navigate from the start.'
+    },
+    actions: {
+      returnHome: 'Return Home',
+      tryAgain: 'Try Again',
+      search: 'Search',
+      helpCenter: 'Help Center'
+    }
   }
 }

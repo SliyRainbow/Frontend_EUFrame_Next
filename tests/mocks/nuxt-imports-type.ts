@@ -1,5 +1,6 @@
 export * from '../../.euframe-cache/nuxt/typecheck/imports'
 export {
+  clearError,
   nuxtAppPayload,
   resetNuxtAppMock,
   resetNuxtImportMocks,
