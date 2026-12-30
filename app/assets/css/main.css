@@ -1117,6 +1117,12 @@ md-select-option {
 .md3-toast__text { min-width: 0; flex: 1; }
 .md3-toast__title { font-size: 14px; font-weight: 700; }
 .md3-toast__description { margin-top: 2px; font-size: 13px; opacity: .78; }
+.md3-toast__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
 .md3-toast__action {
   flex-shrink: 0;
   border: 0;
@@ -1130,6 +1136,34 @@ md-select-option {
   white-space: nowrap;
 }
 .md3-toast__action:hover { opacity: .88; }
+.md3-toast__action:focus-visible {
+  outline: 2px solid var(--md-sys-color-inverse-primary, var(--md-sys-color-primary-container));
+  outline-offset: 2px;
+}
+.md3-toast__close {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--md-sys-color-surface);
+  opacity: .78;
+  cursor: pointer;
+  padding: 0;
+  transition: background-color 150ms ease, opacity 150ms ease;
+}
+.md3-toast__close:hover {
+  background: color-mix(in srgb, var(--md-sys-color-surface) 14%, transparent);
+  opacity: 1;
+}
+.md3-toast__close:focus-visible {
+  opacity: 1;
+  outline: 2px solid var(--md-sys-color-inverse-primary, var(--md-sys-color-primary-container));
+  outline-offset: 2px;
+}
 
 .ef-shimmer {
   position: relative;

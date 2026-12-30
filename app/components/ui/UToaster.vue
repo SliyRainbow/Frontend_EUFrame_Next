@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { navigateTo } from '#imports'
+import { navigateTo, useI18n } from '#imports'
 import { useToast, type Md3Toast } from '../../composables/ui/useToast'
 
+const { t } = useI18n()
 const { toasts, remove } = useToast()
 
 function triggerAction(toast: Md3Toast) {
@@ -15,21 +16,32 @@ function triggerAction(toast: Md3Toast) {
 
 <template>
   <TransitionGroup tag="section" name="md3-toast" class="md3-toast-region" aria-live="polite">
-    <article v-for="toast in toasts" :key="toast.id" class="md3-toast" @click="remove(toast.id)">
+    <article v-for="toast in toasts" :key="toast.id" role="status" class="md3-toast">
       <div class="md3-toast__content">
         <div class="md3-toast__text">
           <div class="md3-toast__title">{{ toast.title }}</div>
           <div v-if="toast.description" class="md3-toast__description">{{ toast.description }}</div>
         </div>
-        <button
-          v-if="toast.action"
-          type="button"
-          data-testid="md3-toast-action"
-          class="md3-toast__action"
-          @click.stop="triggerAction(toast)"
-        >
-          {{ toast.action.label }}
-        </button>
+        <div class="md3-toast__actions">
+          <button
+            v-if="toast.action"
+            type="button"
+            data-testid="md3-toast-action"
+            class="md3-toast__action"
+            @click="triggerAction(toast)"
+          >
+            {{ toast.action.label }}
+          </button>
+          <button
+            type="button"
+            data-testid="md3-toast-close"
+            class="md3-toast__close"
+            :aria-label="t('common.close')"
+            @click="remove(toast.id)"
+          >
+            <UIcon name="i-lucide-x" class="size-4" aria-hidden="true" />
+          </button>
+        </div>
       </div>
     </article>
   </TransitionGroup>

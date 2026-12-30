@@ -953,4 +953,131 @@ describe('MessagesPage deep link with ?with=', () => {
     expect(wrapper.find('[data-testid="messages-chat-header"]').exists()).toBe(false)
     wrapper.unmount()
   })
+
+  it('renders conversation rows as native buttons inside li with aria-current and sibling hide buttons', async () => {
+    setSession('tok', '10')
+    setMockRoute({ path: '/messages', query: {} })
+
+    const fetcher = fetcherForRoutes({
+      '/api/v1/messages/conversations': {
+        data: [
+          { otherUserId: '42', otherUserName: 'Alice', otherUserAvatar: '', lastMessage: 'hello', time: '2026-05-16T10:00:00Z', unreadCount: 1 },
+          { otherUserId: '43', otherUserName: 'Bob', otherUserAvatar: '', lastMessage: 'world', time: '2026-05-16T09:00:00Z', unreadCount: 0 }
+        ]
+      },
+      '/api/v1/messages/unread': { data: { total: 1 } },
+      '/api/v1/messages/history': { data: { list: [], page: 0, size: 30, total: 0, hasMore: false } },
+      '/api/v1/messages/conversations/42/read': { data: { updated: 0 } }
+    })
+    useMessageCenter({ clientOverride: createFakeSocket(), fetcher })
+
+    const wrapper = mount(MessagesPage, { global: { stubs: { ...global.stubs, Teleport: true } } })
+    await flushPromises()
+    await flushPromises()
+
+    const aliceBtn = wrapper.get('[data-testid="messages-conversation-42"]')
+    const bobBtn = wrapper.get('[data-testid="messages-conversation-43"]')
+    const aliceHideBtn = wrapper.get('[data-testid="messages-conversation-hide-42"]')
+
+    expect(aliceBtn.element.tagName).toBe('BUTTON')
+    expect(aliceBtn.attributes('type')).toBe('button')
+    expect(aliceBtn.element.parentElement?.tagName).toBe('LI')
+    expect(aliceBtn.attributes('aria-current')).toBeUndefined()
+    expect(bobBtn.attributes('aria-current')).toBeUndefined()
+
+    // Hide button must be a sibling of the select button inside <li>, never nested inside it
+    expect(aliceHideBtn.element.tagName).toBe('BUTTON')
+    expect(aliceHideBtn.attributes('type')).toBe('button')
+    expect(aliceBtn.element.contains(aliceHideBtn.element)).toBe(false)
+    expect(aliceHideBtn.element.parentElement).toBe(aliceBtn.element.parentElement)
+
+    // Clicking the parent <li> does not select the conversation
+    const aliceLi = aliceBtn.element.parentElement!
+    aliceLi.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await flushPromises()
+    expect(wrapper.find('[data-testid="messages-chat-header"]').exists()).toBe(false)
+
+    // Activating the native conversation button selects it and sets aria-current="true"
+    await aliceBtn.trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="messages-conversation-42"]').attributes('aria-current')).toBe('true')
+    expect(wrapper.get('[data-testid="messages-conversation-43"]').attributes('aria-current')).toBeUndefined()
+    expect(wrapper.find('[data-testid="messages-chat-header"]').exists()).toBe(true)
+
+    // Clicking the sibling hide button opens the dialog without re-triggering conversation selection
+    await aliceHideBtn.trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="messages-hide-dialog"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('renders notification items as native buttons inside li and opens them on activation', async () => {
+    setSession('tok', '10')
+    setMockRoute({ path: '/messages', query: {} })
+
+    const fetchMock = vi.fn(async (url: string, options?: { method?: string, query?: Record<string, string | number | boolean | undefined> }) => {
+      if (url === '/api/v1/messages/notifications' && options?.query?.category === 'system') {
+        return {
+          data: {
+            list: [{
+              id: 'sys-99',
+              type: 'ORDER_SHIPPED',
+              actorId: null,
+              actorName: null,
+              actorAvatar: null,
+              targetType: 'ORDER',
+              targetId: '99',
+              payload: { title: 'Order #99' },
+              read: false,
+              createdAt: '2026-11-06T00:00:00Z'
+            }],
+            nextCursor: null,
+            hasMore: false,
+            unreadCount: 1,
+            systemUnreadCount: 1,
+            interactionsUnreadCount: 0
+          }
+        }
+      }
+      if (url === '/api/v1/messages/notifications/sys-99/read' && options?.method === 'POST') {
+        return { data: { updated: 1 } }
+      }
+      return { data: undefined }
+    })
+    ;(globalThis as { $fetch?: unknown }).$fetch = fetchMock
+
+    const fetcher = fetcherForRoutes({
+      '/api/v1/messages/conversations': { data: [] },
+      '/api/v1/messages/unread': { data: { total: 0 } }
+    })
+    useMessageCenter({ clientOverride: createFakeSocket(), fetcher })
+
+    const wrapper = mount(MessagesPage, { global })
+    await flushPromises()
+    await wrapper.get('[data-testid="messages-tab-system"]').trigger('click')
+    await flushPromises()
+
+    const notifBtn = wrapper.get('[data-testid="notification-sys-99"]')
+    expect(notifBtn.element.tagName).toBe('BUTTON')
+    expect(notifBtn.attributes('type')).toBe('button')
+    expect(notifBtn.element.parentElement?.tagName).toBe('LI')
+
+    // Clicking the parent <li> does not trigger openNotification
+    const notifLi = notifBtn.element.parentElement!
+    notifLi.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await flushPromises()
+    expect(fetchMock).not.toHaveBeenCalledWith(
+      '/api/v1/messages/notifications/sys-99/read',
+      expect.anything()
+    )
+
+    // Activating the native button marks the notification read
+    await notifBtn.trigger('click')
+    await flushPromises()
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/messages/notifications/sys-99/read',
+      expect.objectContaining({ method: 'POST' })
+    )
+    wrapper.unmount()
+  })
 })
