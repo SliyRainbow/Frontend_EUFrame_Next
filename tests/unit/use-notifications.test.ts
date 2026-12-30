@@ -1,16 +1,58 @@
 import { effectScope } from 'vue'
+import { createPinia, setActivePinia } from 'pinia'
 import { resetNuxtImportMocks } from '#imports'
 import { useAuthSession } from '../../app/composables/auth/useAuthSession'
 import { useNotifications } from '../../app/composables/message/useNotifications'
-import type { NotificationItem, NotificationPage } from '../../app/features/message/api/notifications'
+import { useMessageCenterStore } from '../../app/stores/messageCenter'
+import type {
+  MarkAllNotificationsReadOptions,
+  NotificationCategory,
+  NotificationItem,
+  NotificationPage,
+  NotificationServiceOptions
+} from '../../app/features/message/api/notifications'
 
-const api = vi.hoisted(() => ({ fetchNotifications: vi.fn(), markNotificationRead: vi.fn(), markAllNotificationsRead: vi.fn() }))
+type IncomingListener = (item: NotificationItem) => void
+const incomingListeners = new Set<IncomingListener>()
+
+const api = vi.hoisted(() => ({
+  fetchNotifications: vi.fn<(request?: { cursor?: string, size?: number, category?: NotificationCategory }, options?: NotificationServiceOptions) => Promise<NotificationPage>>(),
+  markNotificationRead: vi.fn<(id: string, options?: NotificationServiceOptions) => Promise<void>>(),
+  markAllNotificationsRead: vi.fn<(options?: MarkAllNotificationsReadOptions) => Promise<void>>()
+}))
 vi.mock('../../app/features/message/api/notifications', () => api)
+vi.mock('../../app/composables/message/useMessageCenter', () => ({
+  useMessageCenter: () => ({
+    onIncomingNotification(listener: IncomingListener) {
+      incomingListeners.add(listener)
+      return () => { incomingListeners.delete(listener) }
+    }
+  })
+}))
 
-function page(id: string, more = false): NotificationPage {
-  return { list: [{ id, type: 'ORDER_SHIPPED', actorId: null, actorName: null, actorAvatar: null,
-    targetType: 'ORDER', targetId: '8', payload: {}, read: false, createdAt: '2026-11-06T00:00:00Z' }],
-  unreadCount: 1, nextCursor: more ? id : null, hasMore: more }
+function notice(id: string, actorId: string | null = null, read = false): NotificationItem {
+  return {
+    id,
+    type: actorId == null ? 'ORDER_SHIPPED' : 'FORUM_REPLY',
+    actorId,
+    actorName: actorId == null ? null : `User ${actorId}`,
+    actorAvatar: null,
+    targetType: actorId == null ? 'ORDER' : 'TOPIC',
+    targetId: '8',
+    payload: {},
+    read,
+    createdAt: '2026-11-06T00:00:00Z'
+  }
+}
+
+function page(id: string, more = false, extras: Partial<NotificationPage> = {}): NotificationPage {
+  return {
+    list: [notice(id, null, false)],
+    unreadCount: 1,
+    nextCursor: more ? id : null,
+    hasMore: more,
+    ...extras
+  }
 }
 
 function deferred<T>() {
@@ -21,7 +63,9 @@ function deferred<T>() {
 }
 
 beforeEach(() => {
+  setActivePinia(createPinia())
   resetNuxtImportMocks()
+  incomingListeners.clear()
   Object.values(api).forEach(mock => mock.mockReset())
 })
 
@@ -33,7 +77,7 @@ it('clears private notices on session change and discards the previous account r
   try {
     await state.load()
     const old = state.loadMore()
-    const signal = api.fetchNotifications.mock.calls[1]![1].signal
+    const signal = api.fetchNotifications.mock.calls[1]![1]!.signal!
     useAuthSession().invalidateSession()
     expect(state.items.value).toEqual([])
     expect(signal.aborted).toBe(true)
@@ -45,7 +89,7 @@ it('clears private notices on session change and discards the previous account r
   } finally { scope.stop() }
 })
 
-it('retries initial failure and preserves the cursor when the next page fails', async () => {
+it('retries initial failure and preserves items and cursor with loadMoreError when the next page fails', async () => {
   const scope = effectScope()
   const state = scope.run(useNotifications)!
   api.fetchNotifications.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(page('3', true))
@@ -57,11 +101,13 @@ it('retries initial failure and preserves the cursor when the next page fails', 
     await state.load(true)
     expect(state.failed.value).toBe(false)
     await state.loadMore()
+    expect(state.loadMoreError.value).toBe(true)
     expect(state.items.value.map(item => item.id)).toEqual(['3'])
     expect(state.hasMore.value).toBe(true)
     expect(state.loadingMore.value).toBe(false)
     await state.loadMore()
-    expect(api.fetchNotifications.mock.calls[3]![0]).toEqual({ cursor: '3' })
+    expect(api.fetchNotifications.mock.calls[3]![0]).toEqual({ cursor: '3', category: 'system' })
+    expect(state.loadMoreError.value).toBe(false)
     expect(state.items.value.map(item => item.id)).toEqual(['3', '2'])
   } finally { scope.stop() }
 })
@@ -92,12 +138,12 @@ it('failed writes after logout do not reload notices using the replacement sessi
   api.markNotificationRead.mockReturnValue(delayed.promise)
   try {
     await state.load()
-    const notice = state.items.value[0]!
-    const write = state.markRead(notice)
+    const item = state.items.value[0]!
+    const write = state.markRead(item)
     useAuthSession().invalidateSession()
     delayed.reject(new Error('old write failed'))
     await write
-    await state.markRead(notice as NotificationItem)
+    await state.markRead(item)
     expect(api.fetchNotifications).toHaveBeenCalledTimes(1)
     expect(api.markNotificationRead).toHaveBeenCalledTimes(1)
     expect(state.items.value).toEqual([])
@@ -111,8 +157,124 @@ it('disposal aborts and discards pending notification responses', async () => {
   api.fetchNotifications.mockReturnValue(delayed.promise)
   const pending = state.load()
   scope.stop()
-  expect(api.fetchNotifications.mock.calls[0]![1].signal.aborted).toBe(true)
+  expect(api.fetchNotifications.mock.calls[0]![1]!.signal!.aborted).toBe(true)
   delayed.resolve(page('1'))
   await pending
   expect(state.items.value).toEqual([])
+})
+
+it('maintains separate streams, cursors, unread counts, and scoped mark-all-read for system and interactions', async () => {
+  const scope = effectScope()
+  const state = scope.run(useNotifications)!
+  const centerStore = useMessageCenterStore()
+
+  api.fetchNotifications
+    .mockResolvedValueOnce({
+      list: [notice('sys-1', null, false)],
+      nextCursor: 'sys-1',
+      hasMore: true,
+      unreadCount: 5,
+      systemUnreadCount: 2,
+      interactionsUnreadCount: 3
+    })
+    .mockResolvedValueOnce({
+      list: [notice('int-1', '42', false)],
+      nextCursor: 'int-1',
+      hasMore: true,
+      unreadCount: 5,
+      systemUnreadCount: 2,
+      interactionsUnreadCount: 3
+    })
+    .mockResolvedValueOnce({
+      list: [notice('int-2', '43', false)],
+      nextCursor: null,
+      hasMore: false,
+      unreadCount: 5,
+      systemUnreadCount: 2,
+      interactionsUnreadCount: 3
+    })
+  api.markAllNotificationsRead.mockResolvedValue(undefined)
+
+  try {
+    await state.load('system')
+    await state.load('interactions')
+
+    expect(state.system.items.value.map(item => item.id)).toEqual(['sys-1'])
+    expect(state.interactions.items.value.map(item => item.id)).toEqual(['int-1'])
+    expect(state.systemUnreadCount.value).toBe(2)
+    expect(state.interactionsUnreadCount.value).toBe(3)
+    expect(centerStore.notificationUnreadTotal).toBe(5)
+
+    // Paginating interactions uses interactions cursor and leaves system untouched
+    await state.loadMore('interactions')
+    expect(api.fetchNotifications).toHaveBeenLastCalledWith(
+      { cursor: 'int-1', category: 'interactions' },
+      expect.any(Object)
+    )
+    expect(state.interactions.items.value.map(item => item.id)).toEqual(['int-1', 'int-2'])
+    expect(state.system.items.value.map(item => item.id)).toEqual(['sys-1'])
+    expect(state.system.hasMore.value).toBe(true)
+    expect(state.interactions.hasMore.value).toBe(false)
+
+    // Scoped mark-all-read clears only system and preserves interactions unread state
+    await state.markAll('system')
+    expect(api.markAllNotificationsRead).toHaveBeenCalledWith(
+      expect.objectContaining({ category: 'system' })
+    )
+    expect(state.systemUnreadCount.value).toBe(0)
+    expect(state.system.items.value[0]?.read).toBe(true)
+    expect(state.interactionsUnreadCount.value).toBe(3)
+    expect(state.interactions.items.value[0]?.read).toBe(false)
+    expect(centerStore.notificationUnreadTotal).toBe(3)
+  } finally { scope.stop() }
+})
+
+it('routes real-time incoming notifications by actorId and decrements both category and global unread on markRead', async () => {
+  const scope = effectScope()
+  const state = scope.run(useNotifications)!
+  const centerStore = useMessageCenterStore()
+
+  api.fetchNotifications.mockResolvedValueOnce({
+    list: [notice('sys-1', null, false)],
+    nextCursor: null,
+    hasMore: false,
+    unreadCount: 1,
+    systemUnreadCount: 1,
+    interactionsUnreadCount: 0
+  })
+  api.markNotificationRead.mockResolvedValue(undefined)
+
+  try {
+    await state.load('system')
+    expect(state.systemUnreadCount.value).toBe(1)
+    expect(state.interactionsUnreadCount.value).toBe(0)
+    expect(centerStore.notificationUnreadTotal).toBe(1)
+
+    // Real-time interaction notification routes only into interactions
+    const incomingInteraction = notice('int-live', '77', false)
+    centerStore.notificationUnreadTotal += 1
+    incomingListeners.forEach(listener => listener(incomingInteraction))
+
+    expect(state.interactions.items.value.map(item => item.id)).toEqual(['int-live'])
+    expect(state.interactionsUnreadCount.value).toBe(1)
+    expect(state.system.items.value.map(item => item.id)).toEqual(['sys-1'])
+    expect(state.systemUnreadCount.value).toBe(1)
+
+    // Real-time system notification routes only into system
+    const incomingSystem = notice('sys-live', null, false)
+    centerStore.notificationUnreadTotal += 1
+    incomingListeners.forEach(listener => listener(incomingSystem))
+
+    expect(state.system.items.value.map(item => item.id)).toEqual(['sys-live', 'sys-1'])
+    expect(state.systemUnreadCount.value).toBe(2)
+    expect(state.interactionsUnreadCount.value).toBe(1)
+    expect(centerStore.notificationUnreadTotal).toBe(3)
+
+    // Marking one interaction notification read decrements interactions unread and global unread
+    await state.markRead(incomingInteraction)
+    expect(state.interactions.items.value[0]?.read).toBe(true)
+    expect(state.interactionsUnreadCount.value).toBe(0)
+    expect(state.systemUnreadCount.value).toBe(2)
+    expect(centerStore.notificationUnreadTotal).toBe(2)
+  } finally { scope.stop() }
 })

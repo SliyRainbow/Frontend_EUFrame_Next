@@ -67,11 +67,16 @@ export interface NotificationItem {
   createdAt: string
 }
 
+export type NotificationCategory = 'all' | 'system' | 'interactions'
+export type NotificationStreamCategory = 'system' | 'interactions'
+
 export interface NotificationPage {
   list: NotificationItem[]
   nextCursor: string | null
   hasMore: boolean
   unreadCount: number
+  systemUnreadCount?: number
+  interactionsUnreadCount?: number
 }
 
 export interface NotificationServiceOptions {
@@ -80,10 +85,25 @@ export interface NotificationServiceOptions {
   signal?: AbortSignal
 }
 
+export interface MarkAllNotificationsReadOptions extends NotificationServiceOptions {
+  category?: NotificationCategory
+}
+
 type ApiNotificationItem = Omit<NotificationItem, 'id' | 'actorId'> & { id: ApiId, actorId: ApiId | null }
 type ApiNotificationPage = Omit<NotificationPage, 'list' | 'nextCursor'> & {
   list: ApiNotificationItem[]
   nextCursor: ApiId | null
+}
+
+function toNonNegativeCount(value: unknown): number {
+  const numeric = Number(value ?? 0)
+  return Number.isFinite(numeric) ? Math.max(0, numeric) : 0
+}
+
+function toOptionalCount(value: unknown): number | undefined {
+  if (value == null) return undefined
+  const numeric = Number(value)
+  return Number.isFinite(numeric) ? Math.max(0, numeric) : undefined
 }
 
 export function mapNotificationItem(value: ApiNotificationItem): NotificationItem {
@@ -100,17 +120,17 @@ export async function fetchNotificationUnreadTotal(
 ): Promise<number> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const result = await unwrap(
-    () => fetcher<{ total?: number }>('/api/v1/messages/notifications/unread', buildOptions({
+    () => fetcher<{ total?: number, systemUnreadCount?: number, interactionsUnreadCount?: number }>('/api/v1/messages/notifications/unread', buildOptions({
       apiBase: options.apiBase,
       signal: options.signal
     })),
     'api.message.fetchNotificationUnread'
   )
-  return Math.max(0, Number(result?.total ?? 0) || 0)
+  return toNonNegativeCount(result?.total)
 }
 
 export async function fetchNotifications(
-  request: { cursor?: string, size?: number } = {},
+  request: { cursor?: string, size?: number, category?: NotificationCategory } = {},
   options: NotificationServiceOptions = {}
 ): Promise<NotificationPage> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
@@ -118,15 +138,29 @@ export async function fetchNotifications(
     () => fetcher<ApiNotificationPage>('/api/v1/messages/notifications', buildOptions({
       apiBase: options.apiBase,
       signal: options.signal,
-      query: { cursor: request.cursor, size: request.size }
+      query: { cursor: request.cursor, size: request.size, category: request.category }
     })),
     'api.message.fetchNotifications'
   )
+  const list = page.list.map(mapNotificationItem)
+  const unreadCount = toNonNegativeCount(page.unreadCount)
+  const decodedSystem = toOptionalCount(page.systemUnreadCount)
+  const decodedInteractions = toOptionalCount(page.interactionsUnreadCount)
+  const systemUnreadCount = decodedSystem
+    ?? (decodedInteractions !== undefined
+      ? Math.max(0, unreadCount - decodedInteractions)
+      : list.filter(item => item.actorId == null && !item.read).length)
+  const interactionsUnreadCount = decodedInteractions
+    ?? (decodedSystem !== undefined
+      ? Math.max(0, unreadCount - decodedSystem)
+      : Math.max(0, unreadCount - systemUnreadCount))
   return {
-    list: page.list.map(mapNotificationItem),
+    list,
     nextCursor: page.nextCursor == null ? null : normalizeId(page.nextCursor, 'cursor'),
     hasMore: page.hasMore,
-    unreadCount: page.unreadCount
+    unreadCount,
+    systemUnreadCount,
+    interactionsUnreadCount
   }
 }
 
@@ -145,12 +179,17 @@ export async function markNotificationRead(
 }
 
 export async function markAllNotificationsRead(
-  options: NotificationServiceOptions = {}
+  options: MarkAllNotificationsReadOptions = {}
 ): Promise<void> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   await unwrap(
     () => fetcher<{ updated: number }>('/api/v1/messages/notifications/read',
-      buildOptions({ apiBase: options.apiBase, method: 'POST', signal: options.signal })),
+      buildOptions({
+        apiBase: options.apiBase,
+        method: 'POST',
+        signal: options.signal,
+        query: options.category ? { category: options.category } : undefined
+      })),
     'api.message.markAllNotificationsRead'
   )
 }

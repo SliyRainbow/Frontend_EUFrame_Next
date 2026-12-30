@@ -16,7 +16,7 @@ import { safeImageUrl } from '../utils/safeUrl'
 import { notificationDestination } from '../features/message/presentation/notificationDestination'
 import { commerceNotificationDetails } from '../features/message/presentation/notificationDetails'
 import { collapseSmilies } from '../utils/smilies'
-import type { NotificationItem } from '../features/message/api/notifications'
+import type { NotificationItem, NotificationStreamCategory } from '../features/message/api/notifications'
 
 const {
   t,
@@ -49,8 +49,13 @@ const notifications = useNotifications()
 const feedback = useFeedback()
 const apiBase = useRuntimeConfig().public.apiBase as string | undefined
 const { sessionKey, bootRefreshPending } = useAuthSession()
-watch([isAuthenticated, sessionKey], ([authed]) => {
-  if (authed) void notifications.load()
+watch([isAuthenticated, sessionKey, activeTab], ([authed, , tab]) => {
+  if (!authed) return
+  if (tab === 'system' || tab === 'interactions') {
+    void notifications.load(tab)
+  } else if (!notifications.system.loaded.value && !notifications.interactions.loaded.value) {
+    void notifications.load('system')
+  }
 }, { immediate: true })
 
 const activeBlocked = ref(false)
@@ -89,15 +94,20 @@ async function toggleBlockActiveUser() {
   }
 }
 
-const visibleNotifications = computed(() =>
-  activeTab.value === 'system'
-    ? notifications.items.value.filter(isSystemNotification)
-    : notifications.items.value
+const activeNotificationCategory = computed<NotificationStreamCategory>(() =>
+  activeTab.value === 'system' ? 'system' : 'interactions'
 )
 
-const systemUnreadCount = computed(() =>
-  notifications.items.value.filter(item => isSystemNotification(item) && !item.read).length
-)
+const activeNotifications = computed(() => notifications[activeNotificationCategory.value])
+const visibleNotifications = computed(() => activeNotifications.value.items.value)
+
+function retryActiveHistory() {
+  if (activeMessages.value.length > 0) {
+    void loadEarlierMessages()
+  } else if (center.activeOtherUserId.value) {
+    void selectConversation(center.activeOtherUserId.value)
+  }
+}
 
 /** 审核结果类通知没有 actor，用系统文案；其余是"{actor} {动作}"。 */
 function notificationText(item: NotificationItem): string {
@@ -191,18 +201,18 @@ async function openNotification(item: NotificationItem) {
               {{ center.unreadTotal.value > 99 ? '99+' : center.unreadTotal.value }}
             </span>
             <span
-              v-else-if="tab.key === 'system' && systemUnreadCount > 0"
+              v-else-if="tab.key === 'system' && notifications.systemUnreadCount.value > 0"
               data-testid="messages-tab-system-unread"
               class="ui-surface--error grid h-4 min-w-4 place-items-center rounded-full px-1 text-[10px] font-bold leading-none"
             >
-              {{ systemUnreadCount > 99 ? '99+' : systemUnreadCount }}
+              {{ notifications.systemUnreadCount.value > 99 ? '99+' : notifications.systemUnreadCount.value }}
             </span>
             <span
-              v-else-if="tab.key === 'interactions' && notifications.unreadCount.value > 0"
+              v-else-if="tab.key === 'interactions' && notifications.interactionsUnreadCount.value > 0"
               data-testid="messages-tab-interactions-unread"
               class="ui-surface--error grid h-4 min-w-4 place-items-center rounded-full px-1 text-[10px] font-bold leading-none"
             >
-              {{ notifications.unreadCount.value > 99 ? '99+' : notifications.unreadCount.value }}
+              {{ notifications.interactionsUnreadCount.value > 99 ? '99+' : notifications.interactionsUnreadCount.value }}
             </span>
           </button>
         </div>
@@ -212,7 +222,7 @@ async function openNotification(item: NotificationItem) {
             <li v-if="center.pending.value && center.conversations.value.length === 0" class="px-4 py-6 text-center text-xs text-slate-400">
               {{ t('messages.loading') }}
             </li>
-            <li v-else-if="center.error.value"><LoadErrorState compact :message="t('messages.loadFailed')" retry-test-id="messages-list-retry" @retry="center.ensureReady().then(() => center.loadConversations())" /></li>
+            <li v-else-if="center.error.value"><LoadErrorState compact :message="t('messages.loadFailed')" :pending="center.pending.value" retry-test-id="messages-list-retry" @retry="center.ensureReady().then(() => center.loadConversations())" /></li>
             <li v-else-if="center.conversations.value.length === 0" data-testid="messages-empty">
               <EmptyState compact icon="i-lucide-message-circle" :message="t('messages.empty')" />
             </li>
@@ -269,7 +279,7 @@ async function openNotification(item: NotificationItem) {
             </li>
           </ul>
 
-          <!-- 站内通知：系统通知切面（activeTab === 'system'）与全量互动通知切面（activeTab === 'interactions'） -->
+          <!-- 站内通知：系统通知（activeTab === 'system'）与互动通知（activeTab === 'interactions'）独立流 -->
           <div v-else data-testid="messages-notifications">
             <div
               v-if="visibleNotifications.length > 0"
@@ -279,14 +289,14 @@ async function openNotification(item: NotificationItem) {
                 type="button"
                 data-testid="notifications-mark-all"
                 class="text-[11px] font-semibold text-blue-600 hover:underline disabled:opacity-50 dark:text-blue-300"
-                :disabled="notifications.unreadCount.value === 0"
-                @click="notifications.markAll()"
+                :disabled="activeNotifications.unreadCount.value === 0"
+                @click="notifications.markAll(activeNotificationCategory)"
               >
                 {{ t('messages.notifications.markAll') }}
               </button>
             </div>
-            <LoadErrorState v-if="notifications.failed.value" compact :message="t('common.loadFailed')" retry-test-id="notifications-retry" @retry="notifications.load(true)" />
-            <p v-else-if="notifications.pending.value && visibleNotifications.length === 0" class="px-4 py-6 text-center text-xs text-slate-400">
+            <LoadErrorState v-if="activeNotifications.failed.value" compact :message="t('common.loadFailed')" :pending="activeNotifications.pending.value" retry-test-id="notifications-retry" @retry="notifications.load(activeNotificationCategory, true)" />
+            <p v-else-if="activeNotifications.pending.value && visibleNotifications.length === 0" class="px-4 py-6 text-center text-xs text-slate-400">
               {{ t('messages.loading') }}
             </p>
             <EmptyState v-else-if="visibleNotifications.length === 0" data-testid="notifications-empty" compact :icon="activeTab === 'system' ? 'i-lucide-megaphone' : 'i-lucide-bell'" :message="t(activeTab === 'system' ? 'messages.notifications.emptySystem' : 'messages.notifications.empty')" />
@@ -349,13 +359,21 @@ async function openNotification(item: NotificationItem) {
                 />
               </li>
             </ul>
-            <div v-if="notifications.hasMore.value" class="px-4 py-3 text-center">
+            <LoadErrorState
+              v-if="activeNotifications.loadMoreError.value"
+              compact
+              :message="t('common.loadFailed')"
+              :pending="activeNotifications.loadingMore.value"
+              retry-test-id="notifications-load-more-retry"
+              @retry="notifications.loadMore(activeNotificationCategory)"
+            />
+            <div v-else-if="activeNotifications.hasMore.value" class="px-4 py-3 text-center">
               <button
                 type="button"
                 data-testid="notifications-load-more"
                 class="text-xs font-semibold text-blue-600 hover:underline disabled:opacity-50 dark:text-blue-300"
-                :disabled="notifications.loadingMore.value"
-                @click="notifications.loadMore()"
+                :disabled="activeNotifications.loadingMore.value"
+                @click="notifications.loadMore(activeNotificationCategory)"
               >
                 {{ t('messages.notifications.loadMore') }}
               </button>
@@ -442,9 +460,9 @@ async function openNotification(item: NotificationItem) {
           <p v-if="center.activePending.value && activeMessages.length === 0" class="text-center text-xs text-slate-400">
             {{ t('messages.loading') }}
           </p>
-          <LoadErrorState v-else-if="center.activeError.value" compact :message="t('messages.loadFailed')" :retryable="Boolean(activeMessages.length === 0 && center.activeOtherUserId.value)" retry-test-id="messages-history-retry" @retry="center.activeOtherUserId.value && selectConversation(center.activeOtherUserId.value)" />
+          <LoadErrorState v-else-if="center.activeError.value" compact :message="t('messages.loadFailed')" :pending="center.activePending.value || center.activeLoadingMore.value" :retryable="Boolean(center.activeOtherUserId.value)" retry-test-id="messages-history-retry" @retry="retryActiveHistory" />
           <EmptyState v-else-if="activeMessages.length === 0" compact icon="i-lucide-message-circle" :message="t('messages.chatEmpty')" />
-          <div v-if="center.activeHasMore.value" class="mb-3 text-center">
+          <div v-if="center.activeHasMore.value && !center.activeError.value" class="mb-3 text-center">
             <md-text-button data-testid="messages-load-earlier" :disabled="center.activeLoadingMore.value" @click="loadEarlierMessages">
               {{ t(center.activeLoadingMore.value ? 'messages.loading' : 'messages.loadEarlier') }}
             </md-text-button>
