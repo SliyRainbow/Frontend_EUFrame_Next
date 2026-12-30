@@ -275,6 +275,176 @@ export function snapshotContentDraft(draft: ContentDraft): string {
   return JSON.stringify({ ...editable, review: undefined })
 }
 
+function arrayEqual<T>(
+  a: readonly T[] | undefined,
+  b: readonly T[] | undefined,
+  itemEqual: (left: T, right: T) => boolean
+): boolean {
+  if (a === b) return true
+  if (!a || !b || a.length !== b.length) return false
+  for (let index = 0; index < a.length; index += 1) {
+    if (!itemEqual(a[index]!, b[index]!)) return false
+  }
+  return true
+}
+
+function stringEqual(a: string, b: string): boolean {
+  return a === b
+}
+
+function downloadSettingsEqual(a: ContentDownloadSettings | undefined, b: ContentDownloadSettings | undefined): boolean {
+  if (a === b) return true
+  if (!a || !b) return false
+  if (a.ebookPolicy !== b.ebookPolicy) return false
+  return arrayEqual(a.resources, b.resources, (left, right) =>
+    left === right || (
+      left.assetId === right.assetId
+      && left.policy === right.policy
+      && left.filename === right.filename
+      && left.attached === right.attached
+    ))
+}
+
+function videoContentEqual(a: VideoContent, b: VideoContent): boolean {
+  if (a === b) return true
+  return arrayEqual(a.episodes, b.episodes, (left, right) =>
+    left === right || (
+      left.episodeId === right.episodeId
+      && left.title === right.title
+      && left.videoAssetId === right.videoAssetId
+      && left.posterAssetId === right.posterAssetId
+      && arrayEqual(left.subtitles, right.subtitles, (leftSub, rightSub) =>
+        leftSub === rightSub || (
+          leftSub.subtitleId === rightSub.subtitleId
+          && leftSub.assetId === rightSub.assetId
+          && leftSub.languageTag === rightSub.languageTag
+          && leftSub.label === rightSub.label
+          && leftSub.format === rightSub.format
+          && leftSub.defaultSubtitle === rightSub.defaultSubtitle
+        ))
+    ))
+}
+
+function musicContentEqual(a: MusicContent, b: MusicContent): boolean {
+  if (a === b) return true
+  if (a.albumTitle !== b.albumTitle || a.albumArtist !== b.albumArtist || a.releaseDate !== b.releaseDate) return false
+  return arrayEqual(a.tracks, b.tracks, (left, right) =>
+    left === right || (
+      left.trackId === right.trackId
+      && left.title === right.title
+      && left.artist === right.artist
+      && left.discNumber === right.discNumber
+      && left.trackNumber === right.trackNumber
+      && left.audioAssetId === right.audioAssetId
+      && left.coverAssetId === right.coverAssetId
+      && arrayEqual(left.lyrics, right.lyrics, (leftLyric, rightLyric) =>
+        leftLyric === rightLyric || (
+          leftLyric.lyricsId === rightLyric.lyricsId
+          && leftLyric.languageTag === rightLyric.languageTag
+          && leftLyric.format === rightLyric.format
+          && leftLyric.contentText === rightLyric.contentText
+          && leftLyric.sourceAssetId === rightLyric.sourceAssetId
+          && leftLyric.offsetMs === rightLyric.offsetMs
+          && leftLyric.defaultLyrics === rightLyric.defaultLyrics
+        ))
+    ))
+}
+
+function galleryContentEqual(a: GalleryContent, b: GalleryContent): boolean {
+  if (a === b) return true
+  if (a.layout !== b.layout) return false
+  return arrayEqual(a.images, b.images, (left, right) =>
+    left === right || (
+      left.imageId === right.imageId
+      && left.assetId === right.assetId
+      && left.title === right.title
+      && left.caption === right.caption
+      && left.altText === right.altText
+    ))
+}
+
+function gameContentEqual(a: GameContent, b: GameContent): boolean {
+  if (a === b) return true
+  if (a.developer !== b.developer || a.engine !== b.engine || a.releaseDate !== b.releaseDate) return false
+  if (!arrayEqual(a.media, b.media, (left, right) =>
+    left === right || (
+      left.key === right.key
+      && left.assetId === right.assetId
+      && left.kind === right.kind
+      && left.label === right.label
+    ))) {
+    return false
+  }
+  return arrayEqual(a.releases, b.releases, (left, right) =>
+    left === right || (
+      left.key === right.key
+      && left.releaseId === right.releaseId
+      && left.versionName === right.versionName
+      && left.releaseDate === right.releaseDate
+      && left.notes === right.notes
+      && arrayEqual(left.packages, right.packages, (leftPkg, rightPkg) =>
+        leftPkg === rightPkg || (
+          leftPkg.key === rightPkg.key
+          && leftPkg.packageId === rightPkg.packageId
+          && leftPkg.assetId === rightPkg.assetId
+          && leftPkg.label === rightPkg.label
+          && leftPkg.platform === rightPkg.platform
+          && leftPkg.architecture === rightPkg.architecture
+        ))
+      && arrayEqual(left.links, right.links, (leftLink, rightLink) =>
+        leftLink === rightLink || (
+          leftLink.key === rightLink.key
+          && leftLink.linkId === rightLink.linkId
+          && leftLink.label === rightLink.label
+          && leftLink.url === rightLink.url
+          && leftLink.downloadPolicy === rightLink.downloadPolicy
+          && leftLink.extractionCode === rightLink.extractionCode
+          && leftLink.platform === rightLink.platform
+        ))
+    ))
+}
+
+function literatureContentEqual(a: LiteratureContent, b: LiteratureContent): boolean {
+  if (a === b) return true
+  return arrayEqual(a.chapters, b.chapters, (left, right) => {
+    if (left === right) return true
+    if (left.key !== right.key || left.chapterId !== right.chapterId || left.title !== right.title) return false
+    const leftBody = left.chapterId && left.bodyHtml === left.savedBodyHtml ? null : left.bodyHtml
+    const rightBody = right.chapterId && right.bodyHtml === right.savedBodyHtml ? null : right.bodyHtml
+    return leftBody === rightBody
+  })
+}
+
+/** 结构化比较两份草稿的可编辑字段是否有差异，语义与 snapshotContentDraft 一致且无需分配 JSON 字符串。 */
+export function isContentDraftDirty(current: ContentDraft, baseline: ContentDraft): boolean {
+  if (current === baseline) return false
+  if (
+    current.type !== baseline.type
+    || current.id !== baseline.id
+    || current.version !== baseline.version
+    || current.status !== baseline.status
+    || current.visibility !== baseline.visibility
+    || current.rating !== baseline.rating
+    || current.title !== baseline.title
+    || current.summary !== baseline.summary
+    || current.bodyHtml !== baseline.bodyHtml
+    || current.coverAssetId !== baseline.coverAssetId
+  ) {
+    return true
+  }
+  if (!arrayEqual(current.tags, baseline.tags, stringEqual)) return true
+  if (!arrayEqual(current.taxonomyTermIds, baseline.taxonomyTermIds, stringEqual)) return true
+  if (!downloadSettingsEqual(current.downloads, baseline.downloads)) return true
+
+  switch (current.type) {
+    case 'VIDEO': return baseline.type !== 'VIDEO' || !videoContentEqual(current.video, baseline.video)
+    case 'MUSIC': return baseline.type !== 'MUSIC' || !musicContentEqual(current.music, baseline.music)
+    case 'GALLERY': return baseline.type !== 'GALLERY' || !galleryContentEqual(current.gallery, baseline.gallery)
+    case 'GAME': return baseline.type !== 'GAME' || !gameContentEqual(current.game, baseline.game)
+    case 'LITERATURE': return baseline.type !== 'LITERATURE' || !literatureContentEqual(current.literature, baseline.literature)
+  }
+}
+
 /**
  * 保存后从服务端取回的草稿接上本地才有的状态（小说已打开的正文、章节的本地标识），
  * 其余品类的草稿完全由服务端的为准。

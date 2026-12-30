@@ -1,15 +1,23 @@
+import { nextTick } from 'vue'
 import { ApiError } from '../../app/services/http'
 import {
   mapEditableArticle
 } from '../../app/features/content/api/authoring'
 import {
+  cloneContentDraft,
   createContentDraft,
+  createGameDownloadLink,
+  createGamePackage,
+  createGalleryImage,
   createMusicTrack,
   createVideoEpisode,
+  isContentDraftDirty,
   serializeContentDraft,
+  snapshotContentDraft,
   validateContentDraft
 } from '../../app/features/content/model/draft'
-import { ContentEditorRefreshError, useContentEditor } from '../../app/composables/content/useContentEditor'
+import { withLoadedBody } from '../../app/features/content/model/literatureDraft'
+import { ContentDraftValidationError, ContentEditorRefreshError, useContentEditor } from '../../app/composables/content/useContentEditor'
 
 describe('content authoring draft payloads', () => {
   it('serializes a VIDEO create payload without converting large IDs to Number', () => {
@@ -542,5 +550,103 @@ describe('useContentEditor autosave and local draft recovery', () => {
       setSpy.mockRestore()
       removeSpy.mockRestore()
     }
+  })
+
+  it('matches snapshotContentDraft semantics in isContentDraftDirty across all draft types', () => {
+    const assertParity = (current: ReturnType<typeof createContentDraft>, baseline: ReturnType<typeof createContentDraft>, expectedDirty: boolean) => {
+      const snapshotDirty = snapshotContentDraft(current) !== snapshotContentDraft(baseline)
+      expect(snapshotDirty).toBe(expectedDirty)
+      expect(isContentDraftDirty(current, baseline)).toBe(expectedDirty)
+    }
+
+    // VIDEO
+    const videoBase = createContentDraft('VIDEO')
+    videoBase.title = 'Video'
+    videoBase.video.episodes.push({ ...createVideoEpisode(), title: 'Ep 1', videoAssetId: '101' })
+    const videoCurr = cloneContentDraft(videoBase)
+    assertParity(videoCurr, videoBase, false)
+    videoCurr.review = { rejectionReason: 'Needs polish', revision: null }
+    assertParity(videoCurr, videoBase, false)
+    videoCurr.video.episodes[0]!.title = 'Ep 1 edited'
+    assertParity(videoCurr, videoBase, true)
+    videoCurr.video.episodes[0]!.title = 'Ep 1'
+    assertParity(videoCurr, videoBase, false)
+
+    // MUSIC
+    const musicBase = createContentDraft('MUSIC')
+    musicBase.music.tracks.push({
+      ...createMusicTrack(0),
+      title: 'Track 1',
+      audioAssetId: '201',
+      lyrics: [{ languageTag: 'en', format: 'PLAIN', contentText: 'la', sourceAssetId: '', offsetMs: 0, defaultLyrics: true }]
+    })
+    const musicCurr = cloneContentDraft(musicBase)
+    assertParity(musicCurr, musicBase, false)
+    musicCurr.music.tracks[0]!.lyrics[0]!.offsetMs = 250
+    assertParity(musicCurr, musicBase, true)
+    musicCurr.music.tracks[0]!.lyrics[0]!.offsetMs = 0
+    assertParity(musicCurr, musicBase, false)
+
+    // GALLERY
+    const galleryBase = createContentDraft('GALLERY')
+    galleryBase.gallery.images.push(createGalleryImage('301'))
+    const galleryCurr = cloneContentDraft(galleryBase)
+    assertParity(galleryCurr, galleryBase, false)
+    galleryCurr.gallery.layout = 'GRID'
+    assertParity(galleryCurr, galleryBase, true)
+    galleryCurr.gallery.layout = 'MASONRY'
+    assertParity(galleryCurr, galleryBase, false)
+
+    // GAME
+    const gameBase = createContentDraft('GAME')
+    gameBase.game.releases[0]!.packages.push(createGamePackage('401'))
+    gameBase.game.releases[0]!.links.push(createGameDownloadLink())
+    const gameCurr = cloneContentDraft(gameBase)
+    assertParity(gameCurr, gameBase, false)
+    gameCurr.game.releases[0]!.links[0]!.url = 'https://pan.baidu.com/s/1'
+    assertParity(gameCurr, gameBase, true)
+    gameCurr.game.releases[0]!.links[0]!.url = ''
+    assertParity(gameCurr, gameBase, false)
+
+    // LITERATURE: opened chapter without edits counts as clean
+    const litBase = createContentDraft('LITERATURE', { firstChapterTitle: 'Ch 1' })
+    litBase.literature.chapters[0] = {
+      key: 'chapter:1', chapterId: '1', title: 'Ch 1', bodyHtml: null, savedBodyHtml: null, wordCount: 5, publishedAt: null
+    }
+    const litCurr = cloneContentDraft(litBase)
+    litCurr.literature.chapters[0] = withLoadedBody(litCurr.literature.chapters[0]!, '<p>Original</p>')
+    assertParity(litCurr, litBase, false)
+    litCurr.literature.chapters[0] = { ...litCurr.literature.chapters[0]!, bodyHtml: '<p>Edited</p>' }
+    assertParity(litCurr, litBase, true)
+    litCurr.literature.chapters[0] = { ...litCurr.literature.chapters[0]!, bodyHtml: '<p>Original</p>' }
+    assertParity(litCurr, litBase, false)
+  })
+
+  it('clears validationIssues and ContentDraftValidationError lazily on the next draft edit and re-arms on subsequent failures', async () => {
+    const editor = useContentEditor({
+      initialDraft: createContentDraft('GALLERY'),
+      autosave: false,
+      storageScope: 'user-1',
+      createArticle: vi.fn()
+    })
+
+    await expect(editor.save()).rejects.toBeInstanceOf(ContentDraftValidationError)
+    expect(editor.validationIssues.value.length).toBeGreaterThan(0)
+    expect(editor.error.value).toBeInstanceOf(ContentDraftValidationError)
+
+    editor.draft.value.title = 'Valid title'
+    await nextTick()
+    expect(editor.validationIssues.value).toEqual([])
+    expect(editor.error.value).toBeNull()
+
+    editor.draft.value.title = ''
+    await expect(editor.save()).rejects.toBeInstanceOf(ContentDraftValidationError)
+    expect(editor.validationIssues.value.length).toBeGreaterThan(0)
+    expect(editor.error.value).toBeInstanceOf(ContentDraftValidationError)
+
+    editor.draft.value.title = 'Fixed again'
+    await nextTick()
+    expect(editor.validationIssues.value).toEqual([])
+    expect(editor.error.value).toBeNull()
   })
 })

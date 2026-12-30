@@ -67,7 +67,38 @@ function onEbookPolicyChange(next: string) {
 
 const selectedIndex = computed(() => props.chapters.findIndex(chapter => chapter.key === selectedKey.value))
 const selected = computed(() => props.chapters[selectedIndex.value] ?? null)
-const totalWords = computed(() => props.chapters.reduce((sum, chapter) => sum + literatureChapterWordCount(chapter), 0))
+const wordCountCache = new Map<string, { bodyHtml: string | null, wordCount: number, count: number }>()
+const chapterWordCounts = computed<Map<string, number>>(() => {
+  const counts = new Map<string, number>()
+  const activeKeys = new Set<string>()
+  for (const chapter of props.chapters) {
+    activeKeys.add(chapter.key)
+    const cached = wordCountCache.get(chapter.key)
+    if (
+      cached
+      && cached.bodyHtml === chapter.bodyHtml
+      && (chapter.bodyHtml !== null || cached.wordCount === chapter.wordCount)
+    ) {
+      counts.set(chapter.key, cached.count)
+      continue
+    }
+    const count = literatureChapterWordCount(chapter)
+    wordCountCache.set(chapter.key, { bodyHtml: chapter.bodyHtml, wordCount: chapter.wordCount, count })
+    counts.set(chapter.key, count)
+  }
+  for (const key of wordCountCache.keys()) {
+    if (!activeKeys.has(key)) wordCountCache.delete(key)
+  }
+  return counts
+})
+function wordCountOf(chapter: LiteratureChapterDraft): number {
+  return chapterWordCounts.value.get(chapter.key) ?? literatureChapterWordCount(chapter)
+}
+const totalWords = computed(() => {
+  let sum = 0
+  for (const count of chapterWordCounts.value.values()) sum += count
+  return sum
+})
 const listIssue = computed(() => props.issues.find(issue => issue.path === 'literature.chapters'))
 
 function issueFor(index: number, field: 'title' | 'bodyHtml'): ContentDraftValidationIssue | undefined {
@@ -198,7 +229,7 @@ watch(selected, (chapter) => { if (chapter) void loadBody(chapter) }, { immediat
                 <UIcon v-if="hasIssue(index)" name="i-lucide-circle-alert" class="size-4 shrink-0 text-[var(--md-sys-color-error)]" :aria-label="t('creator.literature.chapters.hasIssue')" />
               </span>
               <span class="mt-0.5 flex items-center gap-2 text-xs opacity-70">
-                <span>{{ t('creator.literature.chapters.words', { count: numberFormat.format(literatureChapterWordCount(chapter)) }) }}</span>
+                <span>{{ t('creator.literature.chapters.words', { count: numberFormat.format(wordCountOf(chapter)) }) }}</span>
                 <span v-if="published && !chapter.publishedAt" data-testid="literature-chapter-unpublished">· {{ t('creator.literature.chapters.unpublished') }}</span>
               </span>
             </button>
@@ -232,7 +263,7 @@ watch(selected, (chapter) => { if (chapter) void loadBody(chapter) }, { immediat
           <span class="flex items-center justify-between gap-3 text-sm font-medium leading-5">
             <span>{{ t('creator.literature.chapters.body') }}</span>
             <span data-testid="literature-chapter-word-count" class="font-normal text-[var(--md-sys-color-on-surface-variant)]">
-              {{ t('creator.literature.chapters.words', { count: numberFormat.format(literatureChapterWordCount(selected)) }) }}
+              {{ t('creator.literature.chapters.words', { count: numberFormat.format(wordCountOf(selected)) }) }}
             </span>
           </span>
           <LoadErrorState v-if="loadError?.key === selected.key" data-testid="literature-chapter-load-error" compact :pending="loadingKey === selected.key" :message="loadError?.message" @retry="loadBody(selected)" />

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { Extension, type EditorOptions } from '@tiptap/core'
 import Link from '@tiptap/extension-link'
 import Underline from '@tiptap/extension-underline'
@@ -69,9 +69,42 @@ const linkPanelOpen = ref(false)
 const linkUrl = ref('')
 const linkInput = ref<HTMLInputElement>()
 const toolbarVersion = ref(0)
+const characterCount = ref(0)
+let characterCountFrame: number | null = null
+let lastEmittedHtml: string | null = null
 
 function documentTextLength(document: { textBetween: (from: number, to: number, blockSeparator?: string, leafText?: string) => string; content: { size: number } }): number {
   return document.textBetween(0, document.content.size, '\n', '\n').length
+}
+
+function cancelCharacterCountFrame() {
+  if (characterCountFrame !== null && typeof cancelAnimationFrame === 'function') {
+    cancelAnimationFrame(characterCountFrame)
+  }
+  characterCountFrame = null
+}
+
+function syncCharacterCount(currentEditor?: { state: { doc: Parameters<typeof documentTextLength>[0] } } | null) {
+  cancelCharacterCountFrame()
+  characterCount.value = currentEditor ? documentTextLength(currentEditor.state.doc) : 0
+}
+
+function scheduleCharacterCount(currentEditor?: { state: { doc: Parameters<typeof documentTextLength>[0] }; isDestroyed?: boolean } | null) {
+  if (!currentEditor) {
+    syncCharacterCount(null)
+    return
+  }
+  if (typeof requestAnimationFrame !== 'function') {
+    syncCharacterCount(currentEditor)
+    return
+  }
+  if (characterCountFrame !== null) return
+  characterCountFrame = requestAnimationFrame(() => {
+    characterCountFrame = null
+    const activeEditor = editor.value
+    if (!activeEditor || activeEditor.isDestroyed) return
+    characterCount.value = documentTextLength(activeEditor.state.doc)
+  })
 }
 
 function createMaxLengthExtension(maxLength: number, onExceeded: () => void) {
@@ -82,15 +115,34 @@ function createMaxLengthExtension(maxLength: number, onExceeded: () => void) {
     },
     addProseMirrorPlugins() {
       const options = this.options
+      const pluginKey = new PluginKey<number | null>('contentMaxLength')
+      let lastComputed: { doc: unknown; length: number } | null = null
       return [
-        new Plugin({
-          key: new PluginKey('contentMaxLength'),
+        new Plugin<number | null>({
+          key: pluginKey,
+          state: {
+            init(_config, instance) {
+              if (instance.doc.content.size <= options.maxLength) return null
+              return documentTextLength(instance.doc)
+            },
+            apply(tr, value) {
+              if (!tr.docChanged) return value
+              if (tr.doc.content.size <= options.maxLength) return null
+              if (lastComputed && lastComputed.doc === tr.doc) return lastComputed.length
+              return documentTextLength(tr.doc)
+            }
+          },
           filterTransaction(transaction, state) {
             if (!transaction.docChanged) return true
+            if (transaction.doc.content.size <= options.maxLength) return true
 
-            const currentLength = documentTextLength(state.doc)
             const nextLength = documentTextLength(transaction.doc)
-            if (nextLength <= options.maxLength || nextLength < currentLength) return true
+            lastComputed = { doc: transaction.doc, length: nextLength }
+            if (nextLength <= options.maxLength) return true
+
+            const cachedCurrent = pluginKey.getState(state)
+            const currentLength = cachedCurrent ?? (state.doc.content.size <= options.maxLength ? options.maxLength : documentTextLength(state.doc))
+            if (nextLength < currentLength) return true
 
             onExceeded()
             return false
@@ -155,10 +207,13 @@ const editorOptions = {
   },
   onUpdate: ({ editor: currentEditor }) => {
     limitExceeded.value = false
-    emit('update:modelValue', currentEditor.isEmpty ? '' : currentEditor.getHTML())
+    const nextHtml = currentEditor.isEmpty ? '' : currentEditor.getHTML()
+    lastEmittedHtml = nextHtml
+    emit('update:modelValue', nextHtml)
   },
-  onTransaction: () => {
+  onTransaction: ({ editor: currentEditor, transaction }) => {
     toolbarVersion.value += 1
+    if (transaction.docChanged) scheduleCharacterCount(currentEditor)
   },
   onSelectionUpdate: () => {
     toolbarVersion.value += 1
@@ -166,6 +221,9 @@ const editorOptions = {
 } as Partial<EditorOptions> & { immediatelyRender: false }
 
 const editor = useEditor(editorOptions)
+watch(editor, (currentEditor) => {
+  syncCharacterCount(currentEditor)
+}, { immediate: true, flush: 'sync' })
 defineExpose({ editor })
 
 const imageUpload = props.images === 'upload' ? useRichTextImageUpload(editor) : null
@@ -311,10 +369,6 @@ watch(() => props.maxLength, (maxLength) => {
   maxLengthExtension.options.maxLength = maxLength
 })
 
-const characterCount = computed(() => {
-  const version = toolbarVersion.value
-  return (editor.value ? documentTextLength(editor.value.state.doc) : 0) + version * 0
-})
 const hasError = computed(() => Boolean(props.error) || limitExceeded.value)
 const errorMessage = computed(() => {
   if (limitExceeded.value) return t('creator.editor.richText.limitReached', { max: props.maxLength.toLocaleString() })
@@ -324,10 +378,17 @@ const errorMessage = computed(() => {
 watch(() => props.modelValue, (value) => {
   const currentEditor = editor.value
   if (!currentEditor) return
+  if (lastEmittedHtml !== null && value === lastEmittedHtml) return
+  lastEmittedHtml = null
   const currentHtml = currentEditor.isEmpty ? '' : currentEditor.getHTML()
   if (value === currentHtml) return
   currentEditor.commands.setContent(value, { emitUpdate: false })
   limitExceeded.value = false
+  syncCharacterCount(currentEditor)
+})
+
+onBeforeUnmount(() => {
+  cancelCharacterCountFrame()
 })
 
 watch(() => props.disabled, (disabled) => {
