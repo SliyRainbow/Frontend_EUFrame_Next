@@ -5,8 +5,9 @@
  * 当全新部署环境尚不存在活跃超级管理员时，站长无需编写 SQL 或接触终端命令，
  * 即可在浏览器内一步完成站点品牌命名、超级管理员创建及初始协议文档播种，并自动登录进入管理后台。
  */
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, useId } from 'vue'
 import { definePageMeta, navigateTo, useHead, useI18n, useRuntimeConfig } from '#imports'
+import FormErrorAlert from '../components/ui/FormErrorAlert.vue'
 import { fetchSiteBootstrapStatus, initializeSiteBootstrap } from '../features/system/api/bootstrap'
 import { useAuthSession } from '../composables/auth/useAuthSession'
 import { broadcastSiteSettingsChanged, useSiteSettings } from '../composables/system/useSiteSettings'
@@ -27,13 +28,33 @@ useHead({
   title: computed(() => t('setup.pageTitle'))
 })
 
+type SetupField = 'siteName' | 'username' | 'email' | 'password' | 'confirmPassword'
+
 const loading = ref(true)
 const initialized = ref(false)
 const submitting = ref(false)
 const errorMessage = ref('')
+const errorSequence = ref(0)
+const invalidFields = ref<Set<SetupField>>(new Set())
 const passwordVisible = ref(false)
 const usernameMinLength = ref(3)
 const passwordMinLength = ref(8)
+const errorId = `setup-error-${useId()}`
+
+function clearFormError() {
+  errorMessage.value = ''
+  invalidFields.value = new Set()
+}
+
+function setFormError(message: string, fields: SetupField[]) {
+  errorMessage.value = message
+  invalidFields.value = new Set(fields)
+  errorSequence.value += 1
+}
+
+function isFieldInvalid(field: SetupField) {
+  return Boolean(errorMessage.value) && invalidFields.value.has(field)
+}
 
 const form = reactive({
   siteName: 'EUFrame',
@@ -48,7 +69,7 @@ const form = reactive({
 
 async function loadStatus() {
   loading.value = true
-  errorMessage.value = ''
+  clearFormError()
   try {
     const status = await fetchSiteBootstrapStatus({ apiBase })
     initialized.value = status.initialized
@@ -61,7 +82,7 @@ async function loadStatus() {
       form.siteUrl = window.location.origin
     }
   } catch (err) {
-    errorMessage.value = resolveErrorMessage(err, t, 'common.loadFailed')
+    setFormError(resolveErrorMessage(err, t, 'common.loadFailed'), [])
   } finally {
     loading.value = false
   }
@@ -72,13 +93,13 @@ onMounted(() => {
 })
 
 async function handleSubmit() {
-  errorMessage.value = ''
+  clearFormError()
   if (!form.siteName.trim()) {
-    errorMessage.value = t('setup.errors.siteNameRequired')
+    setFormError(t('setup.errors.siteNameRequired'), ['siteName'])
     return
   }
   if (form.password !== form.confirmPassword) {
-    errorMessage.value = t('setup.errors.passwordMismatch')
+    setFormError(t('setup.errors.passwordMismatch'), ['confirmPassword'])
     return
   }
 
@@ -108,7 +129,10 @@ async function handleSubmit() {
     if (err instanceof ApiError) {
       err.silent = true
     }
-    errorMessage.value = resolveErrorMessage(err, t, 'feedback.error.default')
+    setFormError(
+      resolveErrorMessage(err, t, 'feedback.error.default'),
+      ['siteName', 'username', 'email', 'password', 'confirmPassword']
+    )
   } finally {
     submitting.value = false
   }
@@ -187,6 +211,8 @@ async function handleSubmit() {
                   type="text"
                   maxlength="80"
                   required
+                  :aria-invalid="isFieldInvalid('siteName') ? 'true' : undefined"
+                  :aria-describedby="isFieldInvalid('siteName') ? errorId : undefined"
                   class="h-11 w-full rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-3.5 text-sm outline-none transition focus:border-[var(--md-sys-color-primary)]"
                   :placeholder="t('setup.placeholders.siteName')"
                 >
@@ -232,6 +258,8 @@ async function handleSubmit() {
                   maxlength="20"
                   required
                   autocomplete="username"
+                  :aria-invalid="isFieldInvalid('username') ? 'true' : undefined"
+                  :aria-describedby="isFieldInvalid('username') ? errorId : undefined"
                   class="h-11 w-full rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-3.5 text-sm outline-none transition focus:border-[var(--md-sys-color-primary)]"
                 >
               </label>
@@ -256,6 +284,8 @@ async function handleSubmit() {
                 maxlength="120"
                 required
                 autocomplete="email"
+                :aria-invalid="isFieldInvalid('email') ? 'true' : undefined"
+                :aria-describedby="isFieldInvalid('email') ? errorId : undefined"
                 class="h-11 w-full rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-3.5 text-sm outline-none transition focus:border-[var(--md-sys-color-primary)]"
                 placeholder="admin@example.com"
               >
@@ -272,6 +302,8 @@ async function handleSubmit() {
                     maxlength="64"
                     required
                     autocomplete="new-password"
+                    :aria-invalid="isFieldInvalid('password') ? 'true' : undefined"
+                    :aria-describedby="isFieldInvalid('password') ? errorId : undefined"
                     class="h-11 w-full rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] pl-3.5 pr-10 text-sm outline-none transition focus:border-[var(--md-sys-color-primary)]"
                     :placeholder="t('setup.placeholders.password', { min: passwordMinLength })"
                   >
@@ -296,15 +328,21 @@ async function handleSubmit() {
                   maxlength="64"
                   required
                   autocomplete="new-password"
+                  :aria-invalid="isFieldInvalid('confirmPassword') ? 'true' : undefined"
+                  :aria-describedby="isFieldInvalid('confirmPassword') ? errorId : undefined"
                   class="h-11 w-full rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-3.5 text-sm outline-none transition focus:border-[var(--md-sys-color-primary)]"
                 >
               </label>
             </div>
           </section>
 
-          <p v-if="errorMessage" data-testid="setup-error" class="rounded-xl bg-[var(--md-sys-color-error-container)] px-4 py-2.5 text-sm font-medium text-[var(--md-sys-color-on-error-container)]">
-            {{ errorMessage }}
-          </p>
+          <FormErrorAlert
+            :id="errorId"
+            :message="errorMessage"
+            :announcement-key="errorSequence"
+            variant="banner"
+            test-id="setup-error"
+          />
 
           <div class="flex items-center justify-between gap-4 pt-2">
             <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">

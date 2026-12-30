@@ -36,13 +36,22 @@ describe('AccountEmailDialog', () => {
 
     await wrapper.get('[data-testid="account-email-code-input"]').setValue('123456')
     await wrapper.get('form').trigger('submit')
-    expect(wrapper.get('[data-testid="account-email-error"]').text()).toBe('请输入当前密码')
+    const alert = wrapper.get('[data-testid="account-email-error"]')
+    const alertId = alert.attributes('id')
+    expect(alert.attributes('role')).toBe('alert')
+    expect(alert.attributes('aria-atomic')).toBe('true')
+    expect(alert.text()).toBe('请输入当前密码')
+    expect(wrapper.get('[data-testid="account-email-password"]').attributes('aria-invalid')).toBe('true')
+    expect(wrapper.get('[data-testid="account-email-password"]').attributes('aria-describedby')).toBe(alertId)
+    expect(wrapper.get('[data-testid="account-email-new"]').attributes('aria-invalid')).toBeUndefined()
     expect(api.changeAccountEmail).not.toHaveBeenCalled()
 
     await wrapper.get('[data-testid="account-email-password"]').setValue('Password123')
     await wrapper.get('form').trigger('submit')
     await flushPromises()
 
+    expect(wrapper.get('[data-testid="account-email-password"]').attributes('aria-invalid')).toBeUndefined()
+    expect(wrapper.get('[data-testid="account-email-password"]').attributes('aria-describedby')).toBeUndefined()
     expect(api.changeAccountEmail).toHaveBeenCalledWith(
       { email: 'New@example.test', code: '123456', password: 'Password123' }, expect.anything())
     expect(wrapper.emitted('changed')).toEqual([['new@example.test']])
@@ -55,7 +64,8 @@ describe('AccountEmailDialog', () => {
   })
 
   it('shows why the server refused', async () => {
-    api.changeAccountEmail.mockRejectedValue(new ApiError(400, '当前密码不正确', 'api.request_failed', apiProblem(400, 'api.request_failed', '当前密码不正确')))
+    const apiErr = new ApiError(400, '当前密码不正确', 'api.request_failed', apiProblem(400, 'api.request_failed', '当前密码不正确'))
+    api.changeAccountEmail.mockRejectedValue(apiErr)
     const wrapper = mount(AccountEmailDialog, { props: { open: true, currentEmail: 'old@example.test' }, global })
 
     await wrapper.get('[data-testid="account-email-new"]').setValue('new@example.test')
@@ -64,7 +74,15 @@ describe('AccountEmailDialog', () => {
     await wrapper.get('form').trigger('submit')
     await flushPromises()
 
-    expect(wrapper.get('[data-testid="account-email-error"]').text()).toBe('当前密码不正确')
+    const alert = wrapper.get('[data-testid="account-email-error"]')
+    const alertId = alert.attributes('id')
+    expect(apiErr.silent).toBe(true)
+    expect(alert.attributes('role')).toBe('alert')
+    expect(alert.text()).toBe('当前密码不正确')
+    expect(wrapper.get('[data-testid="account-email-password"]').attributes('aria-invalid')).toBe('true')
+    expect(wrapper.get('[data-testid="account-email-password"]').attributes('aria-describedby')).toBe(alertId)
+    expect(wrapper.get('[data-testid="account-email-code-input"]').attributes('aria-invalid')).toBe('true')
+    expect(wrapper.get('[data-testid="account-email-code-input"]').attributes('aria-describedby')).toBe(alertId)
     expect(wrapper.emitted('changed')).toBeUndefined()
   })
 })

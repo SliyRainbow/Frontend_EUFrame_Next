@@ -13,7 +13,9 @@ const props = withDefaults(defineProps<{
   sending: boolean
   disabled?: boolean
   testId?: string
-}>(), { disabled: false, testId: 'verification-code' })
+  invalid?: boolean
+  describedBy?: string
+}>(), { disabled: false, testId: 'verification-code', invalid: false, describedBy: undefined })
 
 const emit = defineEmits<{ 'update:modelValue': [value: string], send: [] }>()
 
@@ -42,6 +44,8 @@ function onInput(event: Event) {
       <input
         :value="modelValue" :data-testid="`${testId}-input`" type="text" inputmode="numeric" autocomplete="one-time-code"
         maxlength="6" :aria-label="t('auth.code.label')" :placeholder="t('auth.code.placeholder')"
+        :aria-invalid="invalid ? 'true' : undefined"
+        :aria-describedby="describedBy || undefined"
         class="auth-field-input h-full w-full bg-transparent text-sm tracking-[0.2em] text-slate-900 outline-none placeholder:tracking-normal placeholder:text-slate-400 dark:text-slate-100"
         @input="onInput"
       >
