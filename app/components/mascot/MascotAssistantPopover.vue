@@ -5,9 +5,10 @@
  * 采用单卡片克制布局（无多层嵌套页签）：初始态提供四枚高频快捷胶囊，输入后仅展示最新一轮简洁答复与最多 3 张作品直达卡，
  * 点击任意链接、按 Esc 或点击外部即刻收起，保持页面交互轻盈不臃肿。
  */
-import { nextTick, ref, watch } from 'vue'
+import { ref } from 'vue'
 import { useI18n } from '#imports'
 import type { MascotExchange } from '../../composables/mascot/useMascotCompanion'
+import { useDialogFocusTrap } from '../../composables/ui/useDialogFocusTrap'
 
 const props = withDefaults(defineProps<{
   open: boolean
@@ -15,9 +16,11 @@ const props = withDefaults(defineProps<{
   exchange: MascotExchange | null
   mascotName?: string
   siteName?: string
+  returnFocusTo?: HTMLElement | null
 }>(), {
   mascotName: '溯光',
-  siteName: 'EUFrame'
+  siteName: 'EUFrame',
+  returnFocusTo: null
 })
 
 const emit = defineEmits<{
@@ -30,6 +33,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const draft = ref('')
+const popoverEl = ref<HTMLElement | null>(null)
 const inputEl = ref<HTMLInputElement | null>(null)
 
 function handleSubmit() {
@@ -39,10 +43,13 @@ function handleSubmit() {
   draft.value = ''
 }
 
-watch(() => props.open, (isOpen) => {
-  if (isOpen) {
-    void nextTick(() => inputEl.value?.focus())
-  }
+const { handleKeydown } = useDialogFocusTrap({
+  open: () => props.open,
+  container: popoverEl,
+  initialFocus: inputEl,
+  fallbackFocus: () => props.returnFocusTo,
+  trapTab: false,
+  onClose: () => emit('close')
 })
 </script>
 
@@ -50,10 +57,13 @@ watch(() => props.open, (isOpen) => {
   <Transition name="mascot-popover">
     <section
       v-if="open"
+      ref="popoverEl"
       data-testid="mascot-assistant-popover"
       class="mascot-popover"
       role="dialog"
       :aria-label="t('mascot.askTitle', { name: mascotName })"
+      tabindex="-1"
+      @keydown="handleKeydown"
     >
       <header class="mascot-popover__head">
         <div class="flex min-w-0 items-center gap-1.5">
@@ -193,6 +203,9 @@ watch(() => props.open, (isOpen) => {
   color: var(--md-sys-color-on-surface);
   box-shadow: 0 16px 40px -10px rgb(0 0 0 / 0.22);
   pointer-events: auto;
+}
+.mascot-popover:focus {
+  outline: none;
 }
 .mascot-popover__head {
   display: flex;

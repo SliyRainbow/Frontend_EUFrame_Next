@@ -243,4 +243,145 @@ describe('useDialogFocusTrap', () => {
       wrapper.unmount()
     }
   })
+
+  it('supports initialFocus, fallbackFocus, trapTab: false, onEscape precedence, and IME isComposing guard', async () => {
+    const onClose = vi.fn<() => void>()
+    const onEscape = vi.fn<() => void>()
+    const open = ref(false)
+
+    const Host = defineComponent({
+      setup() {
+        const container = ref<HTMLElement | null>(null)
+        const input = ref<HTMLInputElement | null>(null)
+        const fallbackBtn = ref<HTMLButtonElement | null>(null)
+        const { handleKeydown } = useDialogFocusTrap({
+          open,
+          container,
+          initialFocus: input,
+          fallbackFocus: fallbackBtn,
+          trapTab: false,
+          onClose,
+          onEscape
+        })
+        return () => h('div', [
+          h('button', { id: 'fallback-opener', ref: fallbackBtn }, 'Open'),
+          h('button', { id: 'external-target' }, 'External'),
+          open.value
+            ? h('div', {
+                id: 'popover',
+                ref: container,
+                tabindex: '-1',
+                onKeydown: handleKeydown
+              }, [
+                h('input', { id: 'popover-input', ref: input }),
+                h('button', { id: 'popover-close' }, 'Close')
+              ])
+            : null
+        ])
+      }
+    })
+
+    const wrapper = mount(Host, { attachTo: document.body })
+    try {
+      const fallbackOpener = document.getElementById('fallback-opener') as HTMLButtonElement
+      const externalTarget = document.getElementById('external-target') as HTMLButtonElement
+      document.body.focus()
+
+      open.value = true
+      await nextTick()
+      await nextTick()
+
+      const popover = document.getElementById('popover') as HTMLElement
+      const input = document.getElementById('popover-input') as HTMLInputElement
+      expect(document.activeElement).toBe(input)
+
+      // trapTab: false lets Tab propagate naturally without preventDefault.
+      markVisible([...popover.querySelectorAll('*')])
+      const tabEvent = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+      input.dispatchEvent(tabEvent)
+      expect(tabEvent.defaultPrevented).toBe(false)
+
+      // IME composition Escape is ignored.
+      const composingEscape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true, isComposing: true })
+      input.dispatchEvent(composingEscape)
+      expect(composingEscape.defaultPrevented).toBe(false)
+      expect(onEscape).not.toHaveBeenCalled()
+
+      // Non-composing Escape invokes onEscape override instead of onClose.
+      const escapeEvent = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+      input.dispatchEvent(escapeEvent)
+      expect(escapeEvent.defaultPrevented).toBe(true)
+      expect(onEscape).toHaveBeenCalledTimes(1)
+      expect(onClose).not.toHaveBeenCalled()
+
+      // Closing while focus is inside restores to fallbackFocus.
+      open.value = false
+      await nextTick()
+      await nextTick()
+      expect(document.activeElement).toBe(fallbackOpener)
+
+      // Re-open, move focus intentionally outside, and close: focus must NOT be stolen back.
+      open.value = true
+      await nextTick()
+      await nextTick()
+      externalTarget.focus()
+      open.value = false
+      await nextTick()
+      await nextTick()
+      expect(document.activeElement).toBe(externalTarget)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('respects closeOnEscape: false and restoreFocus: false', async () => {
+    const onClose = vi.fn<() => void>()
+    const open = ref(false)
+
+    const Host = defineComponent({
+      setup() {
+        const container = ref<HTMLElement | null>(null)
+        const { handleKeydown } = useDialogFocusTrap({
+          open,
+          container,
+          closeOnEscape: false,
+          restoreFocus: false,
+          onClose
+        })
+        return () => h('div', [
+          h('button', { id: 'no-restore-opener' }, 'Open'),
+          open.value
+            ? h('div', {
+                id: 'no-esc-dialog',
+                ref: container,
+                tabindex: '-1',
+                onKeydown: handleKeydown
+              }, [h('button', { id: 'inner' }, 'Inner')])
+            : null
+        ])
+      }
+    })
+
+    const wrapper = mount(Host, { attachTo: document.body })
+    try {
+      const opener = document.getElementById('no-restore-opener') as HTMLButtonElement
+      opener.focus()
+      open.value = true
+      await nextTick()
+      await nextTick()
+
+      const dialog = document.getElementById('no-esc-dialog') as HTMLElement
+      const escEvent = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+      dialog.dispatchEvent(escEvent)
+      expect(escEvent.defaultPrevented).toBe(false)
+      expect(onClose).not.toHaveBeenCalled()
+
+      open.value = false
+      await nextTick()
+      await nextTick()
+      expect(document.activeElement).not.toBe(opener)
+    } finally {
+      wrapper.unmount()
+    }
+  })
 })

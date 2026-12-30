@@ -18,6 +18,7 @@ import {
 } from '../../config/adminSettingsCatalog'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useMerchantWorkspace } from '../../composables/commerce/useMerchantWorkspace'
+import { useDialogFocusTrap } from '../../composables/ui/useDialogFocusTrap'
 
 interface CommandFieldTerm {
   key: string
@@ -61,9 +62,9 @@ const isOpen = ref(false)
 const keyword = ref('')
 const activeIndex = ref(0)
 const triggerRef = ref<HTMLButtonElement | null>(null)
+const panelRef = ref<HTMLElement | null>(null)
 const inputRef = ref<HTMLInputElement | null>(null)
 const resultsRef = ref<HTMLElement | null>(null)
-let returnFocusEl: HTMLElement | null = null
 
 const settingsByRoute = new Map<string, AdminSettingsEntry>(
   adminSettingsCatalog.map(entry => [entry.route, entry])
@@ -218,15 +219,9 @@ async function open() {
     inputRef.value?.focus()
     return
   }
-  if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
-    returnFocusEl = document.activeElement
-  } else {
-    returnFocusEl = triggerRef.value
-  }
   isOpen.value = true
   activeIndex.value = 0
   await nextTick()
-  inputRef.value?.focus()
 }
 
 function close() {
@@ -234,12 +229,16 @@ function close() {
   isOpen.value = false
   keyword.value = ''
   activeIndex.value = 0
-  const target = returnFocusEl
-  returnFocusEl = null
-  nextTick(() => {
-    if (target && target.isConnected) target.focus({ preventScroll: true })
-  })
 }
+
+const { handleKeydown: handleDialogKeydown } = useDialogFocusTrap({
+  open: isOpen,
+  container: panelRef,
+  initialFocus: inputRef,
+  fallbackFocus: triggerRef,
+  trapTab: true,
+  onClose: close
+})
 
 function clearQuery() {
   keyword.value = ''
@@ -279,11 +278,6 @@ function onKeydown(event: KeyboardEvent) {
       event.preventDefault()
       selectEntry(flatResults.value[activeIndex.value] ?? flatResults.value[0])
       break
-    case 'Escape':
-      event.preventDefault()
-      event.stopPropagation()
-      close()
-      break
   }
 }
 
@@ -294,7 +288,7 @@ function onGlobalKeydown(event: KeyboardEvent) {
     else void open()
     return
   }
-  if (isOpen.value && event.key === 'Escape') {
+  if (isOpen.value && event.key === 'Escape' && !event.isComposing && !event.defaultPrevented) {
     event.preventDefault()
     close()
   }
@@ -346,6 +340,7 @@ defineExpose({ open, close })
         aria-modal="true"
         :aria-label="t(isMerchant ? 'topbar.merchantCommandTitle' : 'topbar.adminCommandTitle')"
         class="fixed inset-0 z-[70] flex items-start justify-center px-3 pt-[7vh] sm:px-4 sm:pt-[12vh]"
+        @keydown="handleDialogKeydown"
       >
         <div
           :data-testid="isMerchant ? 'merchant-command-backdrop' : 'admin-command-backdrop'"
@@ -354,7 +349,9 @@ defineExpose({ open, close })
         />
 
         <div
-          class="admin-cmd-palette__panel relative z-10 flex w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] shadow-2xl dark:bg-[var(--md-sys-color-surface-container)]"
+          ref="panelRef"
+          tabindex="-1"
+          class="admin-cmd-palette__panel relative z-10 flex w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] shadow-2xl focus:outline-none dark:bg-[var(--md-sys-color-surface-container)]"
         >
           <div class="flex h-13 shrink-0 items-center gap-3 border-b border-[var(--md-sys-color-outline-variant)] px-4">
             <UIcon name="i-lucide-search" aria-hidden="true" class="size-4.5 shrink-0 text-[var(--md-sys-color-primary)]" />
@@ -376,7 +373,7 @@ defineExpose({ open, close })
               class="admin-cmd-palette__clear shrink-0"
               :aria-label="t('topbar.clearSearch')"
               @mousedown.prevent
-              @keydown.stop
+              @keydown.enter.stop
               @click="clearQuery"
             >
               <UIcon name="i-mdi-close" class="size-4" />

@@ -13,6 +13,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import { useMusicPlayer } from '../../../composables/music/useMusicPlayer'
+import { useDialogFocusTrap } from '../../../composables/ui/useDialogFocusTrap'
 import { selectedOf } from '../../../utils/controlValue'
 import { vImageFailure } from '../../../utils/imageFailure'
 import { parsePlaybackTime } from '../../../utils/playbackTime'
@@ -25,6 +26,7 @@ import MusicTrackQueue from './MusicTrackQueue.vue'
 const { t } = useI18n()
 const runtime = useMusicPlayer()
 const player = runtime.player
+const overlayEl = ref<HTMLElement | null>(null)
 const closeButton = ref<HTMLElement | null>(null)
 const queueScroller = ref<HTMLElement | null>(null)
 const queueOpen = ref(false)
@@ -76,21 +78,24 @@ function showMobileLyrics() {
   if (hasLyrics.value) mobilePane.value = 'lyrics'
 }
 
-function handleKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape' && open.value) {
-    event.preventDefault()
+const { handleKeydown } = useDialogFocusTrap({
+  open,
+  container: overlayEl,
+  initialFocus: closeButton,
+  trapTab: true,
+  onClose: close,
+  onEscape: () => {
     if (queueOpen.value) queueOpen.value = false
     else close()
   }
-}
+})
 
 onMounted(() => document.addEventListener('keydown', handleKeydown))
 onBeforeUnmount(() => document.removeEventListener('keydown', handleKeydown))
 watch(authorAvatar, () => { failedAvatar.value = '' })
-watch(open, value => {
+watch(open, () => {
   queueOpen.value = false
   mobilePane.value = 'cover'
-  if (value) void nextTick(() => closeButton.value?.focus())
 }, { immediate: true })
 watch(hasLyrics, value => {
   if (!value) mobilePane.value = 'cover'
@@ -111,11 +116,14 @@ watch(isQueueOpen, value => {
   <Transition name="music-full">
     <section
       v-if="open && meta"
+      ref="overlayEl"
       data-testid="music-immersive-overlay"
       class="music-full"
       role="dialog"
       aria-modal="true"
       :aria-label="t('musicPlayer.nowPlaying')"
+      tabindex="-1"
+      @keydown="handleKeydown"
     >
       <div class="music-full__backdrop" aria-hidden="true">
         <img v-if="backdrop" loading="lazy" decoding="async" :src="backdrop" alt="">
@@ -347,6 +355,9 @@ watch(isQueueOpen, value => {
   overflow: hidden;
   background: var(--md-sys-color-surface);
   color: var(--md-sys-color-on-surface);
+}
+.music-full:focus {
+  outline: none;
 }
 .music-full md-icon-button:not(:defined) {
   display: inline-grid;

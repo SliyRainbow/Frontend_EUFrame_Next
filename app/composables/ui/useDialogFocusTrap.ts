@@ -18,8 +18,20 @@ export interface UseDialogFocusTrapOptions {
   open: MaybeRefOrGetter<boolean>
   /** Focusable dialog container element (should have `tabindex="-1"`). */
   container: Ref<HTMLElement | null>
-  /** Invoked when Escape is pressed while the dialog is open. */
-  onClose: () => void
+  /** Invoked when Escape is pressed while the dialog is open (unless `onEscape` is provided). */
+  onClose?: () => void
+  /** Optional Escape handler override (e.g. close a nested sheet before closing the dialog). */
+  onEscape?: () => void
+  /** Whether to trap Tab / Shift+Tab inside the container. Defaults to `true`. */
+  trapTab?: boolean
+  /** Whether pressing Escape invokes `onEscape` / `onClose`. Defaults to `true`. */
+  closeOnEscape?: boolean
+  /** Optional element to focus on open instead of the container itself. */
+  initialFocus?: MaybeRefOrGetter<HTMLElement | null | undefined>
+  /** Optional fallback element to restore focus to when `document.activeElement` is not an opener control. */
+  fallbackFocus?: MaybeRefOrGetter<HTMLElement | null | undefined>
+  /** Whether to restore focus to the triggering control on close. Defaults to `true`. */
+  restoreFocus?: boolean
   /** Optional hook invoked immediately when the dialog opens. */
   onOpen?: () => void
   /**
@@ -40,24 +52,28 @@ function getFocusableControls(element: HTMLElement): HTMLElement[] {
 }
 
 /**
- * Shared focus management for modal dialogs, side sheets, and navigation drawers:
- * - Moves initial focus inside the container on open without overriding autofocused controls.
- * - Traps Tab / Shift+Tab across native controls and Material Web Shadow DOM hosts.
- * - Dismisses on Escape.
+ * Shared focus management for modal dialogs, side sheets, navigation drawers, and popovers:
+ * - Moves initial focus into the configured target or container on open without overriding autofocused controls.
+ * - Optionally traps Tab / Shift+Tab across native controls and Material Web Shadow DOM hosts.
+ * - Dismisses on Escape (with optional precedence callback and IME composition guard).
  * - Restores focus to the triggering control on close only when focus was not intentionally moved elsewhere.
  */
 export function useDialogFocusTrap(options: UseDialogFocusTrapOptions) {
   let returnFocusTo: HTMLElement | null = null
 
   function handleKeydown(event: KeyboardEvent) {
-    if (!toValue(options.open)) return
+    if (!toValue(options.open) || event.isComposing || event.defaultPrevented) return
 
     if (event.key === 'Escape') {
+      if (options.closeOnEscape === false) return
       event.preventDefault()
       event.stopPropagation()
-      options.onClose()
+      if (options.onEscape) options.onEscape()
+      else options.onClose?.()
       return
     }
+
+    if (options.trapTab === false) return
 
     const element = options.container.value
     if (!element || event.key !== 'Tab') return
@@ -66,14 +82,15 @@ export function useDialogFocusTrap(options: UseDialogFocusTrapOptions) {
     const first = controls[0]
     const last = controls.at(-1)
     const active = document.activeElement
+    const insideContainer = active instanceof Node && element.contains(active)
 
     if (!first || !last) {
       event.preventDefault()
       element.focus()
-    } else if (event.shiftKey && (active === first || active === element)) {
+    } else if (event.shiftKey && (active === first || active === element || !insideContainer)) {
       event.preventDefault()
       last.focus()
-    } else if (!event.shiftKey && (active === last || active === element)) {
+    } else if (!event.shiftKey && (active === last || active === element || !insideContainer)) {
       event.preventDefault()
       first.focus()
     }
@@ -85,11 +102,21 @@ export function useDialogFocusTrap(options: UseDialogFocusTrapOptions) {
     if (open) {
       options.onOpen?.()
       const active = document.activeElement
-      returnFocusTo = active instanceof HTMLElement && active !== document.body ? active : null
+      const fallback = toValue(options.fallbackFocus)
+      returnFocusTo = active instanceof HTMLElement && active !== document.body
+        ? active
+        : fallback instanceof HTMLElement
+          ? fallback
+          : null
       await nextTick()
       if (!toValue(options.open)) return
       const element = options.container.value
-      if (element && !element.contains(document.activeElement)) {
+      const initialTarget = toValue(options.initialFocus)
+      if (initialTarget instanceof HTMLElement) {
+        if (document.activeElement !== initialTarget) {
+          initialTarget.focus({ preventScroll: true })
+        }
+      } else if (element && !element.contains(document.activeElement)) {
         element.focus({ preventScroll: true })
       }
       return
@@ -97,6 +124,7 @@ export function useDialogFocusTrap(options: UseDialogFocusTrapOptions) {
 
     const target = returnFocusTo
     returnFocusTo = null
+    if (options.restoreFocus === false) return
     if (options.shouldRestoreFocus && !options.shouldRestoreFocus()) return
 
     const active = document.activeElement
