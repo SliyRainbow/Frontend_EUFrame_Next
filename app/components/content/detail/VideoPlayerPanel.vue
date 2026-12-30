@@ -34,8 +34,14 @@ const {
   danmakuColor,
   stylePanelOpen,
   styleAnchorRef,
+  stylePanelRef,
+  styleToggleRef,
+  handleStylePanelKeydown,
   settingsPanelOpen,
   settingsAnchorRef,
+  settingsPanelRef,
+  settingsToggleRef,
+  handleSettingsPanelKeydown,
   keywordDraft,
   keywordError,
   regexDraft,
@@ -139,6 +145,7 @@ defineExpose({
         <span data-testid="danmaku-count">{{ t('video.detail.danmakuCountPrefix') }} {{ player.danmakuCount }}</span>
         <div ref="settingsAnchorRef" class="relative">
           <button
+            ref="settingsToggleRef"
             data-testid="danmaku-settings-toggle"
             type="button"
             :aria-expanded="settingsPanelOpen"
@@ -154,11 +161,14 @@ defineExpose({
           <Transition name="ui-popover">
             <div
               v-if="settingsPanelOpen"
+              ref="settingsPanelRef"
               data-testid="danmaku-settings-panel"
               data-origin="bottom-start"
               role="dialog"
+              tabindex="-1"
               :aria-label="t('video.detail.danmakuSettings.title')"
-              class="danmaku-settings-panel absolute bottom-full left-0 z-30 mb-2 max-h-96 w-80 space-y-4 overflow-y-auto rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] p-3.5 text-left whitespace-normal text-[var(--md-sys-color-on-surface)] shadow-md"
+              class="danmaku-settings-panel absolute bottom-full left-0 z-30 mb-2 max-h-96 w-80 space-y-4 overflow-y-auto rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] p-3.5 text-left whitespace-normal text-[var(--md-sys-color-on-surface)] shadow-md focus:outline-none"
+              @keydown="handleSettingsPanelKeydown"
             >
               <div class="flex items-center justify-between gap-2">
                 <span class="text-xs font-bold">{{ t('video.detail.danmakuSettings.title') }}</span>
@@ -371,6 +381,7 @@ defineExpose({
         <div ref="styleAnchorRef" class="danmaku-surface danmaku-composer relative" :class="!danmakuVisible && 'opacity-60'">
           <!-- 样式触发按钮：内嵌在胶囊左侧 -->
           <button
+            ref="styleToggleRef"
             data-testid="danmaku-style-toggle"
             type="button"
             :disabled="!danmakuVisible"
@@ -413,10 +424,13 @@ defineExpose({
           <Transition name="ui-popover">
             <div
               v-if="stylePanelOpen"
+              ref="stylePanelRef"
               data-testid="danmaku-style-panel"
               data-origin="bottom-start"
               role="dialog"
-              class="absolute bottom-full left-0 z-20 mb-2 w-64 space-y-3 rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] p-3"
+              tabindex="-1"
+              class="absolute bottom-full left-0 z-20 mb-2 w-64 space-y-3 rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] p-3 focus:outline-none"
+              @keydown="handleStylePanelKeydown"
             >
             <div>
               <div class="mb-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">{{ t('video.detail.styleModeLabel') }}</div>

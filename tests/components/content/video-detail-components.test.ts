@@ -1014,5 +1014,61 @@ describe('autoplay toggle, player ended/seek, and danmaku shield/display setting
     expect(saved.display?.opacity).toBe(0.7)
     expect(saved.display?.displayArea).toBe(50)
   })
+
+  it('manages initial focus, Escape dismissal, and guarded focus restoration for danmaku settings and style popovers', async () => {
+    const wrapper = mount(VideoPlayerPanel, {
+      global: { stubs: { ...global.stubs, Transition: true } },
+      props: { player, canSendDanmaku: true },
+      attachTo: document.body
+    })
+    try {
+      await flushPromises()
+
+      const settingsToggle = wrapper.get<HTMLButtonElement>('[data-testid="danmaku-settings-toggle"]')
+      settingsToggle.element.focus()
+      await settingsToggle.trigger('click')
+      await flushPromises()
+
+      const settingsPanel = wrapper.get<HTMLElement>('[data-testid="danmaku-settings-panel"]')
+      expect(settingsPanel.element.contains(document.activeElement)).toBe(true)
+
+      const settingsEsc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+      settingsPanel.element.dispatchEvent(settingsEsc)
+      await flushPromises()
+      expect(settingsEsc.defaultPrevented).toBe(true)
+      expect(wrapper.find('[data-testid="danmaku-settings-panel"]').exists()).toBe(false)
+      expect(document.activeElement).toBe(settingsToggle.element)
+
+      const styleToggle = wrapper.get<HTMLButtonElement>('[data-testid="danmaku-style-toggle"]')
+      styleToggle.element.focus()
+      await styleToggle.trigger('click')
+      await flushPromises()
+
+      const stylePanel = wrapper.get<HTMLElement>('[data-testid="danmaku-style-panel"]')
+      expect(stylePanel.element.contains(document.activeElement)).toBe(true)
+
+      const styleEsc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+      stylePanel.element.dispatchEvent(styleEsc)
+      await flushPromises()
+      expect(styleEsc.defaultPrevented).toBe(true)
+      expect(wrapper.find('[data-testid="danmaku-style-panel"]').exists()).toBe(false)
+      expect(document.activeElement).toBe(styleToggle.element)
+
+      // Intentional focus transfer to danmaku-input closes danmaku-style-panel without stealing focus back.
+      await styleToggle.trigger('click')
+      await flushPromises()
+      expect(wrapper.find('[data-testid="danmaku-style-panel"]').exists()).toBe(true)
+
+      const danmakuInput = wrapper.get<HTMLInputElement>('[data-testid="danmaku-input"]')
+      danmakuInput.element.focus()
+      await danmakuInput.trigger('focus')
+      await flushPromises()
+
+      expect(wrapper.find('[data-testid="danmaku-style-panel"]').exists()).toBe(false)
+      expect(document.activeElement).toBe(danmakuInput.element)
+    } finally {
+      wrapper.unmount()
+    }
+  })
 })
 

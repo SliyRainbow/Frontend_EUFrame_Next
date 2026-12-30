@@ -32,6 +32,7 @@ const { t } = useI18n()
 const rootEl = ref<HTMLElement | null>(null)
 const stageEl = ref<HTMLElement | null>(null)
 const canvasEl = ref<HTMLCanvasElement | null>(null)
+const askToggleEl = ref<HTMLButtonElement | null>(null)
 const phase = ref<MascotPhase>('idle')
 const signFocused = ref(false)
 const peekHovered = ref(false)
@@ -376,7 +377,7 @@ function handleWindowPointerDown(event: PointerEvent) {
 }
 
 function handleWindowKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape' && companion.assistantOpen.value) {
+  if (event.key === 'Escape' && companion.assistantOpen.value && !event.isComposing && !event.defaultPrevented) {
     event.preventDefault()
     companion.assistantOpen.value = false
   }
@@ -504,6 +505,7 @@ onBeforeUnmount(() => {
           :exchange="companion.exchange.value"
           :mascot-name="companion.mascotName.value"
           :site-name="companion.siteName.value"
+          :return-focus-to="askToggleEl"
           @close="companion.assistantOpen.value = false"
           @clear="companion.clearAssistant"
           @submit="companion.submitQuestion"
@@ -583,6 +585,7 @@ onBeforeUnmount(() => {
           :class="{ 'is-active': companion.assistantOpen.value }"
         >
           <button
+            ref="askToggleEl"
             type="button"
             data-testid="mascot-ask-toggle"
             class="mascot-dock__pedestal-btn"

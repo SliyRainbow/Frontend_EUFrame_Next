@@ -12,6 +12,7 @@ import {
   type DanmakuMode
 } from '../../features/content/model/danmakuPreferences'
 import { useAuthSession } from '../auth/useAuthSession'
+import { useDialogFocusTrap } from '../ui/useDialogFocusTrap'
 import { useRequestScope } from '../ui/useRequestScope'
 import { useVideoSubtitles } from './useVideoSubtitles'
 import { useDanmakuPreferences, type AddDanmakuKeywordError, type AddDanmakuRegexError } from './useDanmakuPreferences'
@@ -66,8 +67,12 @@ export function useVideoPlayerPanel(
   const danmakuColor = ref<string>('#FFFFFF')
   const stylePanelOpen = ref(false)
   const styleAnchorRef = ref<HTMLElement | null>(null)
+  const stylePanelRef = ref<HTMLElement | null>(null)
+  const styleToggleRef = ref<HTMLButtonElement | null>(null)
   const settingsPanelOpen = ref(false)
   const settingsAnchorRef = ref<HTMLElement | null>(null)
+  const settingsPanelRef = ref<HTMLElement | null>(null)
+  const settingsToggleRef = ref<HTMLButtonElement | null>(null)
   const keywordDraft = ref('')
   const keywordError = ref<AddDanmakuKeywordError | null>(null)
   const regexDraft = ref('')
@@ -112,6 +117,24 @@ export function useVideoPlayerPanel(
   function closeSettingsPanel() {
     settingsPanelOpen.value = false
   }
+
+  const { handleKeydown: handleSettingsPanelKeydown } = useDialogFocusTrap({
+    open: settingsPanelOpen,
+    container: settingsPanelRef,
+    fallbackFocus: settingsToggleRef,
+    trapTab: false,
+    onClose: closeSettingsPanel,
+    shouldRestoreFocus: () => !stylePanelOpen.value
+  })
+
+  const { handleKeydown: handleStylePanelKeydown } = useDialogFocusTrap({
+    open: stylePanelOpen,
+    container: stylePanelRef,
+    fallbackFocus: styleToggleRef,
+    trapTab: false,
+    onClose: closeStylePanel,
+    shouldRestoreFocus: () => !settingsPanelOpen.value
+  })
 
   function submitKeywordFilter() {
     const result = danmakuPrefs.addKeyword(keywordDraft.value)
@@ -929,8 +952,14 @@ export function useVideoPlayerPanel(
     danmakuColor,
     stylePanelOpen,
     styleAnchorRef,
+    stylePanelRef,
+    styleToggleRef,
+    handleStylePanelKeydown,
     settingsPanelOpen,
     settingsAnchorRef,
+    settingsPanelRef,
+    settingsToggleRef,
+    handleSettingsPanelKeydown,
     keywordDraft,
     keywordError,
     regexDraft,

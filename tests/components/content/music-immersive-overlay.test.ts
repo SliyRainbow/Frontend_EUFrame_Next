@@ -137,4 +137,63 @@ describe('MusicImmersiveOverlay', () => {
     expect(runtime.immersiveOpen.value).toBe(false)
     wrapper.unmount()
   })
+
+  it('focuses close button on open, traps Tab across md-icon-button controls, and restores opener focus on close', async () => {
+    const runtime = mockState.runtime!
+    const opener = document.createElement('button')
+    opener.textContent = 'Expand player'
+    document.body.appendChild(opener)
+    opener.focus()
+
+    const wrapper = mount(MusicImmersiveOverlay, { global, attachTo: document.body })
+    try {
+      runtime.immersiveOpen.value = true
+      await wrapper.vm.$nextTick()
+      await wrapper.vm.$nextTick()
+
+      const overlay = wrapper.get('[data-testid="music-immersive-overlay"]').element as HTMLElement
+      const closeBtn = wrapper.get('[data-testid="music-immersive-close"]').element as HTMLElement
+      const volumeSlider = wrapper.get('[data-testid="music-volume"]').element as HTMLElement
+
+      const rect = { x: 0, y: 0, width: 40, height: 40, top: 0, right: 40, bottom: 40, left: 0, toJSON: () => ({}) } as DOMRect
+      const rectList = Object.assign([rect], { item: (i: number) => (i === 0 ? rect : null) }) as unknown as DOMRectList
+      for (const el of overlay.querySelectorAll('*')) {
+        Object.defineProperty(el, 'getClientRects', { configurable: true, value: () => rectList })
+      }
+
+      const closeFocus = vi.spyOn(closeBtn, 'focus').mockImplementation(() => {
+        Object.defineProperty(document, 'activeElement', { configurable: true, value: closeBtn })
+      })
+      const volumeFocus = vi.spyOn(volumeSlider, 'focus').mockImplementation(() => {
+        Object.defineProperty(document, 'activeElement', { configurable: true, value: volumeSlider })
+      })
+
+      // Shift+Tab from first control (close md-icon-button) wraps to last control (volume md-slider).
+      Object.defineProperty(document, 'activeElement', { configurable: true, value: closeBtn })
+      const shiftTab = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true })
+      overlay.dispatchEvent(shiftTab)
+      expect(shiftTab.defaultPrevented).toBe(true)
+      expect(volumeFocus).toHaveBeenCalledTimes(1)
+
+      // Tab from last control wraps back to first control (close md-icon-button).
+      const tabFromLast = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+      overlay.dispatchEvent(tabFromLast)
+      expect(tabFromLast.defaultPrevented).toBe(true)
+      expect(closeFocus).toHaveBeenCalledTimes(1)
+
+      // Restore native activeElement descriptor and close via Escape: focus returns to opener.
+      delete (document as unknown as Record<string, unknown>).activeElement
+      overlay.focus()
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+      await wrapper.vm.$nextTick()
+      await wrapper.vm.$nextTick()
+
+      expect(runtime.immersiveOpen.value).toBe(false)
+      expect(document.activeElement).toBe(opener)
+    } finally {
+      delete (document as unknown as Record<string, unknown>).activeElement
+      wrapper.unmount()
+      opener.remove()
+    }
+  })
 })

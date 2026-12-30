@@ -308,6 +308,70 @@ describe('TopbarSearch', () => {
 
       expect(router.push).toHaveBeenCalledWith('/admin/system/mail')
     })
+
+    it('traps Tab and Shift+Tab inside the command palette (including md-icon-button) and restores trigger focus on Escape', async () => {
+      vi.useRealTimers()
+      const wrapper = mount(AdminCommandPalette, { global: adminGlobal, attachTo: document.body })
+      try {
+        const trigger = wrapper.get<HTMLButtonElement>('[data-testid="admin-command-trigger"]').element
+        trigger.focus()
+        await wrapper.get('[data-testid="admin-command-trigger"]').trigger('click')
+        await nextTick()
+        await nextTick()
+
+        const input = wrapper.get<HTMLInputElement>('[data-testid="admin-command-input"]').element
+        expect(document.activeElement).toBe(input)
+
+        // Enter a keyword so the Material Web clear button (md-icon-button) is rendered.
+        await wrapper.get('[data-testid="admin-command-input"]').setValue('邮件')
+        await nextTick()
+
+        const dialog = wrapper.get('[data-testid="admin-command-dialog"]').element as HTMLElement
+        const clearBtn = wrapper.get('[data-testid="topbar-search-clear"]').element as HTMLElement
+        const escBtn = wrapper.get<HTMLButtonElement>('[data-testid="admin-command-esc"]').element
+
+        const rect = { x: 0, y: 0, width: 80, height: 32, top: 0, right: 80, bottom: 32, left: 0, toJSON: () => ({}) } as DOMRect
+        const rectList = Object.assign([rect], { item: (i: number) => (i === 0 ? rect : null) }) as unknown as DOMRectList
+        for (const el of [input, clearBtn, escBtn]) {
+          Object.defineProperty(el, 'getClientRects', { configurable: true, value: () => rectList })
+        }
+
+        // Shift+Tab from first control (input) wraps to last control (Esc button).
+        input.focus()
+        const shiftTab = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true })
+        input.dispatchEvent(shiftTab)
+        expect(shiftTab.defaultPrevented).toBe(true)
+        expect(document.activeElement).toBe(escBtn)
+
+        // Tab from last control (Esc button) wraps back to first control (input).
+        const tabFromLast = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+        escBtn.dispatchEvent(tabFromLast)
+        expect(tabFromLast.defaultPrevented).toBe(true)
+        expect(document.activeElement).toBe(input)
+
+        // Escape during IME composition does not close the dialog.
+        const composingEsc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true, isComposing: true })
+        input.dispatchEvent(composingEsc)
+        await nextTick()
+        expect(wrapper.find('[data-testid="admin-command-dialog"]').exists()).toBe(true)
+
+        // Escape from the md-icon-button clear control bubbles to close and restores focus to trigger.
+        clearBtn.focus()
+        Object.defineProperty(document, 'activeElement', { configurable: true, value: clearBtn })
+        const escFromClear = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+        clearBtn.dispatchEvent(escFromClear)
+        delete (document as unknown as Record<string, unknown>).activeElement
+        await nextTick()
+        await nextTick()
+
+        expect(escFromClear.defaultPrevented).toBe(true)
+        expect(wrapper.find('[data-testid="admin-command-dialog"]').exists()).toBe(false)
+        expect(document.activeElement).toBe(trigger)
+        expect(dialog.isConnected).toBe(false)
+      } finally {
+        wrapper.unmount()
+      }
+    })
   })
 
   describe('merchant (command palette modal) mode', () => {
