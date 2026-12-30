@@ -23,6 +23,8 @@ const props = defineProps<{
   /** data-testid 前缀，如 admin-decoration */
   testIdPrefix: string
   nameReadonly?: boolean
+  /** 仅允许积分定价时隐藏余额价输入框，只保留必填的积分价 */
+  pointsOnly?: boolean
 }>()
 
 const emit = defineEmits<{ 'update:form': [form: T] }>()
@@ -82,7 +84,7 @@ function errorText(key: string, params: Record<string, unknown> = {}): string | 
 
     <slot />
 
-    <div class="grid gap-3 sm:grid-cols-2">
+    <div :class="pointsOnly ? 'space-y-2' : 'grid gap-3 sm:grid-cols-2'">
       <div class="ui-dialog-field-group">
         <span class="ui-dialog-field-label">{{ t(`${PREFIX}.form.pricePoints`) }}</span>
         <label class="ui-dialog-field">
@@ -92,7 +94,7 @@ function errorText(key: string, params: Record<string, unknown> = {}): string | 
             :data-testid="`${testIdPrefix}-price-points`"
             :value="form.pricePoints"
             :placeholder="t(`${PREFIX}.form.pricePoints`)"
-            :aria-invalid="problem === 'pricePoints' || undefined"
+            :aria-invalid="problem === 'pricePoints' || (pointsOnly && problem === 'priceRequired') || undefined"
             class="ui-dialog-field__input"
             :aria-label="t(`${PREFIX}.form.pricePoints`)"
             @input="field('pricePoints', textOf($event))"
@@ -100,7 +102,7 @@ function errorText(key: string, params: Record<string, unknown> = {}): string | 
         </label>
         <p v-if="problem === 'pricePoints'" class="ui-dialog-error">{{ errorText('pricePoints', { max: MAX_PRICE_POINTS }) }}</p>
       </div>
-      <div class="ui-dialog-field-group">
+      <div v-if="!pointsOnly" class="ui-dialog-field-group">
         <span class="ui-dialog-field-label">{{ t(`${PREFIX}.form.priceAmount`) }}</span>
         <label class="ui-dialog-field">
           <input
@@ -123,7 +125,7 @@ function errorText(key: string, params: Record<string, unknown> = {}): string | 
       class="ui-dialog-field__hint m-0 leading-relaxed"
       :class="problem === 'priceRequired' ? '!text-[var(--md-sys-color-error)]' : ''"
     >
-      {{ t(`${PREFIX}.form.priceHint`) }}
+      {{ pointsOnly ? t(`${PREFIX}.form.priceHintPointsOnly`, { max: MAX_PRICE_POINTS }) : t(`${PREFIX}.form.priceHint`) }}
     </p>
 
     <slot name="duration">

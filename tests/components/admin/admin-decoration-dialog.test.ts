@@ -47,6 +47,7 @@ describe('AdminDecorationDialog', () => {
 
     expect(wrapper.find('[data-testid="admin-decoration-upload"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="admin-decoration-color"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="admin-decoration-price-amount"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="admin-decoration-name"]').attributes('aria-invalid')).toBeUndefined()
 
     await wrapper.get('[data-testid="admin-decoration-save"]').trigger('click')

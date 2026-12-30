@@ -95,6 +95,7 @@ export default {
         pricePoints: '积分价',
         priceAmount: '余额价（元）',
         priceHint: '积分价与余额价至少填写一项；同时填写时买家可任选其一支付。',
+        priceHintPointsOnly: '仅支持积分兑换，请填写 1 到 {max} 的整数积分价。',
         permanent: '永久',
         durationDays: '时长（天）',
         listed: '上架',

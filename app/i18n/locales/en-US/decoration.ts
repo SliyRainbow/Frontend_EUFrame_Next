@@ -13,7 +13,7 @@ export default {
     },
     shop: {
       title: 'Decoration shop',
-      description: 'Avatar frames and titles, paid with points or balance. Once worn, others see them on your profile and comments.',
+      description: 'Avatar frames and titles, redeemed with points. Once worn, others see them on your profile and comments.',
       buy: 'Buy',
       renew: 'Renew',
       owned: 'Owned',

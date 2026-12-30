@@ -95,6 +95,7 @@ export default {
         pricePoints: 'Price in points',
         priceAmount: 'Price in balance (¥)',
         priceHint: 'Set at least one price. With both, buyers choose how to pay.',
+        priceHintPointsOnly: 'Points-only redemption. Enter a whole number from 1 to {max}.',
         permanent: 'Permanent',
         durationDays: 'Duration (days)',
         listed: 'On sale',

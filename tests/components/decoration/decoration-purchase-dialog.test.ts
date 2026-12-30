@@ -128,6 +128,30 @@ describe('DecorationPurchaseDialog', () => {
     expect(wrapper.get('[data-testid="decoration-purchase-confirm"]').attributes('disabled')).toBeDefined()
   })
 
+  it('directs points-only decoration shortfalls to /account/growth instead of /account/wallet', async () => {
+    const pointsOnlyFrame: DecorationItem = { ...FRAME, priceAmount: null }
+    wallet.current = { points: 100, balance: '99.00', avatar: null, nickname: '小马' }
+    const wrapper = mountDialog(pointsOnlyFrame)
+
+    expect(wrapper.find('[data-testid="wallet-pay-balance"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="wallet-pay-earn-points"] a').attributes('href')).toBe('/account/growth')
+    expect(wrapper.find('[data-testid="wallet-pay-recharge"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="decoration-purchase-confirm"]').attributes('disabled')).toBeDefined()
+
+    wallet.current = { points: 500, balance: '0.00', avatar: null, nickname: '小马' }
+    const short = serverError(400, 'wallet.balance_insufficient')
+    api.purchaseDecoration.mockRejectedValueOnce(short)
+    const retryWrapper = mountDialog(pointsOnlyFrame)
+
+    await retryWrapper.get('[data-testid="decoration-purchase-confirm"]').trigger('click')
+    await flushPromises()
+
+    expect(short.silent).toBe(true)
+    expect(retryWrapper.get('[data-testid="wallet-pay-earn-points"]').text()).toContain('这次没有扣款')
+    expect(retryWrapper.get('[data-testid="wallet-pay-earn-points"] a').attributes('href')).toBe('/account/growth')
+    expect(retryWrapper.find('[data-testid="wallet-pay-recharge"]').exists()).toBe(false)
+  })
+
   it('retries with the same idempotency key and uses a new one next time', async () => {
     api.purchaseDecoration.mockRejectedValueOnce(serverError(503, 'common.unavailable')).mockResolvedValueOnce(RECEIPT)
     const wrapper = mountDialog()
