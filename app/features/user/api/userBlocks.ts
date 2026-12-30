@@ -1,4 +1,4 @@
-import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
+import { buildOptions, getDefaultFetcher, requestNoContent, unwrap, type Fetcher } from '../../../services/http'
 
 export interface BlockedUserItem {
   userId: string
@@ -32,18 +32,24 @@ export function fetchBlockStatus(targetUserId: string, options: BlockRequestOpti
   )
 }
 
-export async function blockUser(targetUserId: string, options: BlockRequestOptions = {}): Promise<void> {
-  const fetcher = options.fetcher ?? getDefaultFetcher()
-  await fetcher(`/api/v1/me/blocks/${encodeURIComponent(targetUserId)}`, buildOptions({
-    ...options,
-    method: 'PUT'
-  }))
+export function blockUser(targetUserId: string, options: BlockRequestOptions = {}): Promise<void> {
+  return requestNoContent(
+    `/api/v1/me/blocks/${encodeURIComponent(targetUserId)}`,
+    {
+      ...options,
+      method: 'PUT'
+    },
+    'api.account.blockUser'
+  )
 }
 
-export async function unblockUser(targetUserId: string, options: BlockRequestOptions = {}): Promise<void> {
-  const fetcher = options.fetcher ?? getDefaultFetcher()
-  await fetcher(`/api/v1/me/blocks/${encodeURIComponent(targetUserId)}`, buildOptions({
-    ...options,
-    method: 'DELETE'
-  }))
+export function unblockUser(targetUserId: string, options: BlockRequestOptions = {}): Promise<void> {
+  return requestNoContent(
+    `/api/v1/me/blocks/${encodeURIComponent(targetUserId)}`,
+    {
+      ...options,
+      method: 'DELETE'
+    },
+    'api.account.unblockUser'
+  )
 }

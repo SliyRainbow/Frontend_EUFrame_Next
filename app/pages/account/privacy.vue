@@ -6,6 +6,7 @@ import { useAccountPrivacy, type PrivacySwitchKey } from '../../composables/acco
 import { useSeo } from '../../composables/ui/useSeo'
 import type { DirectMessagePolicy, ProfileVisibility } from '../../features/user/api/userPrivacy'
 import { fetchBlockedUsers, unblockUser, type BlockedUserItem } from '../../features/user/api/userBlocks'
+import { resolveErrorMessage } from '../../utils/errorMessage'
 import { safeImageUrl } from '../../utils/safeUrl'
 
 const { t } = useI18n()
@@ -20,13 +21,21 @@ const dmOptions = computed(() => (['ALL', 'FOLLOWING_ONLY', 'MUTUAL_FOLLOW', 'NO
 })))
 
 const blockedUsers = ref<BlockedUserItem[]>([])
+const blocksPending = ref(false)
+const blocksLoadError = ref<string | null>(null)
 const unblockingId = ref<string | null>(null)
 
-async function loadBlocksSilently() {
+async function loadBlocks() {
+  if (blocksPending.value) return
+  blocksPending.value = true
   try {
     blockedUsers.value = await fetchBlockedUsers({ apiBase })
-  } catch {
+    blocksLoadError.value = null
+  } catch (err) {
     blockedUsers.value = []
+    blocksLoadError.value = resolveErrorMessage(err, t, 'api.account.fetchBlockedUsers')
+  } finally {
+    blocksPending.value = false
   }
 }
 
@@ -44,7 +53,7 @@ async function handleUnblock(userId: string) {
 }
 
 onMounted(() => {
-  void loadBlocksSilently()
+  void loadBlocks()
 })
 
 useSeo({ title: () => t('account.tabs.privacy'), robots: 'noindex,follow' })
@@ -78,10 +87,19 @@ function toggle(key: PrivacySwitchKey, event: Event) {
       <UMdSelect :model-value="privacy.profile.value?.directMessagePolicy ?? 'ALL'" :options="dmOptions" :label="t('account.privacy.directMessagePolicy')" :disabled="privacy.disabled('directMessagePolicy')" test-id="privacy-direct-message-policy" @update:model-value="privacy.save('directMessagePolicy', $event as DirectMessagePolicy)" />
     </div>
 
-    <div v-if="!privacy.pending.value && blockedUsers.length > 0" data-testid="privacy-blocked-users" class="mt-8 border-t border-[var(--md-sys-color-outline-variant)] pt-6">
+    <div v-if="!privacy.pending.value && (blockedUsers.length > 0 || blocksLoadError)" data-testid="privacy-blocked-users" class="mt-8 border-t border-[var(--md-sys-color-outline-variant)] pt-6">
       <h2 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('account.privacy.blockedUsersTitle') }}</h2>
       <p class="mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('account.privacy.blockedUsersHint') }}</p>
-      <ul class="mt-3 divide-y divide-[var(--md-sys-color-outline-variant)]">
+      <LoadErrorState
+        v-if="blocksLoadError"
+        compact
+        class="mt-3"
+        :message="blocksLoadError"
+        :pending="blocksPending"
+        retry-test-id="privacy-blocked-users-retry"
+        @retry="loadBlocks"
+      />
+      <ul v-else class="mt-3 divide-y divide-[var(--md-sys-color-outline-variant)]">
         <li v-for="item in blockedUsers" :key="item.userId" class="flex items-center justify-between gap-3 py-2.5">
           <div class="flex min-w-0 items-center gap-2.5">
             <img v-if="safeImageUrl(item.avatar)" :src="safeImageUrl(item.avatar)" :alt="item.nickname || item.username" class="size-8 shrink-0 rounded-full object-cover">
