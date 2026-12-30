@@ -6,6 +6,7 @@
  * 保存失败要改回时界面才不会和数据对不上。
  */
 import { useI18n } from '#imports'
+import { useMaterialWebGroups } from '../../composables/ui/useMaterialWebGroups'
 import type { InterestOption } from '../../features/recommendation/model/recommendation'
 
 defineProps<{
@@ -20,6 +21,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+useMaterialWebGroups(['chips'])
 </script>
 
 <template>

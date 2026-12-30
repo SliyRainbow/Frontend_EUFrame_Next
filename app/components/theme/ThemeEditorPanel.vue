@@ -16,6 +16,7 @@ import ThemePaletteSection from './sections/ThemePaletteSection.vue'
 import ThemeTypographySection from './sections/ThemeTypographySection.vue'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useThemeEditor } from '../../composables/theme/useThemeEditor'
+import { useMaterialWebGroups } from '../../composables/ui/useMaterialWebGroups'
 import { applyPreset, THEME_PRESETS } from '../../features/theme/model/presets'
 import { defaultThemeSettings } from '../../features/theme/model/settings'
 
@@ -32,6 +33,10 @@ const confirmingReset = ref(false)
 const peeking = ref(false)
 
 watch(editor.open, (open) => { if (!open) peeking.value = false })
+useMaterialWebGroups(
+  ['chips', 'outlined-button', 'outlined-text-field', 'select', 'slider', 'switch', 'tabs'],
+  () => Boolean(editor.open.value && draft.value)
+)
 
 const sectionIndex = computed(() => SECTIONS.indexOf(section.value))
 

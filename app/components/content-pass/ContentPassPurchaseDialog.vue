@@ -5,6 +5,7 @@ import { useI18n, useRuntimeConfig } from '#imports'
 import ModalDialog from '../ui/ModalDialog.vue'
 import WalletPaymentPicker from '../wallet-pay/WalletPaymentPicker.vue'
 import { useFeedback } from '../../composables/ui/useFeedback'
+import { useMaterialWebGroups } from '../../composables/ui/useMaterialWebGroups'
 import { useWalletPayment } from '../../composables/wallet-pay/useWalletPayment'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../composables/ui/useRequestScope'
@@ -28,6 +29,7 @@ const emit = defineEmits<{
 }>()
 
 const { t, locale } = useI18n()
+useMaterialWebGroups(['checkbox'], () => Boolean(props.offer))
 const feedback = useFeedback()
 const apiBase = useRuntimeConfig().public.apiBase as string | undefined
 const payment = useWalletPayment(() => props.offer)

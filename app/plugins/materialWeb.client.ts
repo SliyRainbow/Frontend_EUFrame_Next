@@ -1,7 +1,7 @@
 /**
  * Material Web 客户端注册插件：
  * - 首屏壳层与公共卡片高频依赖的 7 个轻量基础组件随入口直接注册；
- * - 其余表单、筛选、选项卡与后台组件交给 `materialWebLoader.client` 按路由与 DOM 按需加载；
+ * - 其余表单、筛选、选项卡与后台组件交给 `materialWebLoader.client` 按路由预加载与组件显式声明按需加载；
  * - 已移除全站零引用的 `@material/web/dialog/dialog.js`。
  */
 import '@material/web/button/filled-button.js'
@@ -12,7 +12,11 @@ import '@material/web/iconbutton/icon-button.js'
 import '@material/web/ripple/ripple.js'
 import '@material/web/textfield/filled-text-field.js'
 import { defineNuxtPlugin, useRoute, useRouter } from '#imports'
-import { createMaterialWebLoader, type MaterialWebGroupLoaders } from '../runtime/materialWebLoader.client'
+import {
+  createMaterialWebLoader,
+  registerMaterialWebLoader,
+  type MaterialWebGroupLoaders
+} from '../runtime/materialWebLoader.client'
 
 /** 显式静态字符串确保 Vite 为每个 Material Web 懒加载分组稳定拆包。 */
 function createMaterialWebLoaders(): MaterialWebGroupLoaders {
@@ -156,7 +160,7 @@ function installMaterialShadowScrollbars() {
   }
 }
 
-export default defineNuxtPlugin((nuxtApp) => {
+export default defineNuxtPlugin(() => {
   installMaterialShadowScrollbars()
 
   const loader = createMaterialWebLoader({
@@ -165,6 +169,7 @@ export default defineNuxtPlugin((nuxtApp) => {
       console.warn(`[material-web] Failed to load component group "${group}":`, error)
     }
   })
+  registerMaterialWebLoader(loader)
 
   const route = useRoute()
   const router = useRouter()
@@ -175,16 +180,5 @@ export default defineNuxtPlugin((nuxtApp) => {
 
   router.beforeResolve(async (to) => {
     await loader.preloadForPath(to.path)
-  })
-
-  nuxtApp.hook('app:mounted', () => {
-    if (typeof document === 'undefined') return
-    void loader.scanNode(document.body)
-    loader.observe(document.body)
-  })
-
-  nuxtApp.hook('page:finish', () => {
-    if (typeof document === 'undefined') return
-    void loader.scanNode(document.body)
   })
 })

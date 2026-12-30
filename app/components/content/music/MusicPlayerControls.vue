@@ -10,6 +10,7 @@
 import { computed, ref } from 'vue'
 import { useI18n } from '#imports'
 import type { AudioPlayerController } from '../../../composables/music/useAudioPlayer'
+import { useMaterialWebGroups } from '../../../composables/ui/useMaterialWebGroups'
 import { numberOf, selectedOf } from '../../../utils/controlValue'
 import { formatPlaybackTime } from '../../../utils/playbackTime'
 import MusicSeekBar from './MusicSeekBar.vue'
@@ -28,6 +29,7 @@ const props = withDefaults(defineProps<{
 }>(), { seekable: true, size: 'regular' })
 
 const { t } = useI18n()
+useMaterialWebGroups(['slider'])
 const scrubbing = ref<number | null>(null)
 const position = computed(() => scrubbing.value ?? Math.min(props.currentTime, props.duration || props.currentTime))
 const repeatLabel = computed(() => t('music.player.repeat', { mode: t(`music.player.repeatModes.${props.player.repeat.value}`) }))

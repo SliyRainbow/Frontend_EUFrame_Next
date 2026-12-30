@@ -10,6 +10,7 @@
  */
 import { computed } from 'vue'
 import { useI18n } from '#imports'
+import { useMaterialWebGroups } from '../../composables/ui/useMaterialWebGroups'
 import UIcon from '../ui/UIcon.vue'
 
 const props = withDefaults(defineProps<{
@@ -28,6 +29,7 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{ change: [page: number] }>()
 
 const { t } = useI18n()
+useMaterialWebGroups(['outlined-button'], () => props.totalPages > 0)
 
 const canPrev = computed(() => !props.disabled && props.current > 1)
 const canNext = computed(() => !props.disabled && props.current < props.totalPages)

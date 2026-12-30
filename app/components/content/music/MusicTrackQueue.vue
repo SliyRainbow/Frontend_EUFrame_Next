@@ -4,6 +4,7 @@
  * 并复用公共 `MediaPlayingWave` 组件以纯 CSS 合成层动态音频波形替换选中项序号。
  */
 import type { MusicPlayableItem } from '../../../features/content/model/musicDetail'
+import { useMaterialWebGroups } from '../../../composables/ui/useMaterialWebGroups'
 import MediaPlayingWave from '../../media/MediaPlayingWave.vue'
 
 withDefaults(defineProps<{
@@ -14,6 +15,7 @@ withDefaults(defineProps<{
   size?: 'regular' | 'large'
 }>(), { size: 'regular' })
 const emit = defineEmits<{ (e: 'select', trackId: string): void }>()
+useMaterialWebGroups(['list'])
 </script>
 
 <template>
