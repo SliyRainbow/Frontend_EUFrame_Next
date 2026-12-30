@@ -591,7 +591,7 @@ onMounted(() => {
                   type="button"
                   data-testid="search-empty-recent-remove"
                   :aria-label="t('search.removeHistoryItem', { term })"
-                  class="mr-1 grid size-5 shrink-0 place-items-center rounded-full text-[var(--md-sys-color-on-surface-variant)] transition hover:bg-black/10 hover:text-[var(--md-sys-color-on-surface)] dark:hover:bg-white/10"
+                  class="mr-1 grid size-6 shrink-0 place-items-center rounded-full text-[var(--md-sys-color-on-surface-variant)] transition hover:bg-black/10 hover:text-[var(--md-sys-color-on-surface)] dark:hover:bg-white/10"
                   @click.stop="searchHistory.remove(term)"
                 >
                   <UIcon name="i-lucide-x" class="size-3" />

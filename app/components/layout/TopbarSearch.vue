@@ -9,6 +9,7 @@ import { useSearchHistory } from '../../composables/search/useSearchHistory'
 import { fetchSuggestions } from '../../features/discovery/api/search'
 import { fetchStorefrontSuggestions } from '../../features/commerce/api/storefront'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
+import { useDialogFocusTrap } from '../../composables/ui/useDialogFocusTrap'
 
 const props = defineProps<{
   apiBase?: string
@@ -31,6 +32,7 @@ const keyword = ref('')
 const isOpen = ref(false)
 const activeIndex = ref(-1)
 const inputRef = ref<HTMLInputElement | null>(null)
+const mobilePanelRef = ref<HTMLElement | null>(null)
 const mobileInputRef = ref<HTMLInputElement | null>(null)
 const mobileExpanded = ref(false)
 
@@ -141,6 +143,14 @@ function closeOverlay() {
   mobileExpanded.value = false
 }
 
+const { handleKeydown: handleMobileOverlayKeydown } = useDialogFocusTrap({
+  open: mobileExpanded,
+  container: mobilePanelRef,
+  initialFocus: mobileInputRef,
+  trapTab: true,
+  onClose: closeOverlay
+})
+
 function closeAll() {
   closePanel()
   mobileExpanded.value = false
@@ -201,7 +211,6 @@ function onKeydown(event: KeyboardEvent) {
       break
     case 'Escape':
       closePanel()
-      mobileExpanded.value = false
       break
   }
 }
@@ -328,7 +337,7 @@ defineExpose({ open: openOverlay, close: closeOverlay })
                   type="button"
                   data-testid="topbar-search-recent-remove"
                   :aria-label="t('search.removeHistoryItem', { term })"
-                  class="mr-1 grid size-5 shrink-0 place-items-center rounded-full text-[var(--md-sys-color-on-surface-variant)] transition hover:bg-black/10 hover:text-[var(--md-sys-color-on-surface)] dark:hover:bg-white/10"
+                  class="mr-1 grid size-6 shrink-0 place-items-center rounded-full text-[var(--md-sys-color-on-surface-variant)] transition hover:bg-black/10 hover:text-[var(--md-sys-color-on-surface)] dark:hover:bg-white/10"
                   @mousedown.prevent
                   @click.stop="searchHistory.remove(term)"
                 >
@@ -371,17 +380,21 @@ defineExpose({ open: openOverlay, close: closeOverlay })
       <Transition name="md-search-expand">
         <div
           v-if="mobileExpanded"
+          ref="mobilePanelRef"
           data-testid="topbar-search-mobile-panel"
           class="md-search-overlay fixed inset-0 z-[60] flex flex-col bg-white text-slate-900 sm:hidden dark:bg-slate-900 dark:text-slate-100"
           role="dialog"
+          aria-modal="true"
+          tabindex="-1"
           :aria-label="t('topbar.searchPlaceholder')"
+          @keydown="handleMobileOverlayKeydown"
         >
           <div class="flex h-16 shrink-0 items-center gap-2 border-b border-slate-200 px-3 dark:border-slate-800">
             <md-icon-button
               data-testid="topbar-search-mobile-close"
               type="button"
               class="shrink-0"
-              :aria-label="t('common.menu')"
+              :aria-label="t('common.close')"
               @click="closeOverlay"
             >
               <UIcon name="i-lucide-arrow-left" />
