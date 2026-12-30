@@ -17,6 +17,99 @@ import type { ApiId } from '../../app/utils/id'
 const shopApi = vi.hoisted(() => ({ contact: vi.fn() }))
 vi.mock('../../app/features/commerce/api/shop', () => ({ fetchShopContact: shopApi.contact }))
 
+interface MockUploadTask {
+  id: string
+  file: File
+  status: string
+  progress: number
+  speed: number
+  uploadedBytes: number
+  session: { sessionId: string; assetId?: string } | null
+  completion: { assetId?: string } | null
+  error: Error | null
+  start: () => Promise<void>
+  cancel: () => Promise<void>
+  dispose: () => void
+}
+
+const uploadMock = vi.hoisted(() => ({
+  createTask: vi.fn<(file: File, mediaKind: string, purpose?: string) => MockUploadTask>(),
+  removeTask: vi.fn<(task: MockUploadTask) => void>(),
+  nextAssetId: '7001'
+}))
+
+vi.mock('../../app/composables/media/useMediaUpload', async () => {
+  const { computed, shallowRef } = await import('vue')
+  return {
+    useMediaUpload: () => {
+      const tasks = shallowRef<Array<{
+        task: MockUploadTask
+        id: string
+        fileName: string
+        byteSize: number
+        status: string
+        progress: number
+        speed: number
+        uploadedBytes: number
+        sessionId: string | null
+        assetId: string | null
+        error: Error | null
+      }>>([])
+      const pending = shallowRef([])
+      return {
+        tasks,
+        pending,
+        activeCount: computed(() => tasks.value.filter(t => ['initializing', 'uploading', 'completing'].includes(t.status)).length),
+        createTask(file: File, mediaKind: string, purpose?: string) {
+          const custom = uploadMock.createTask(file, mediaKind, purpose)
+          if (custom) return custom
+          const task: MockUploadTask = {
+            id: 'task-1',
+            file,
+            status: 'idle',
+            progress: 0,
+            speed: 0,
+            uploadedBytes: 0,
+            session: null,
+            completion: null,
+            error: null,
+            async start() {
+              task.status = 'completed'
+              task.progress = 100
+              task.completion = { assetId: uploadMock.nextAssetId }
+            },
+            async cancel() {
+              task.status = 'canceled'
+            },
+            dispose() {}
+          }
+          return task
+        },
+        recover: vi.fn(),
+        findPending: vi.fn(() => []),
+        removeTask(task: MockUploadTask) {
+          uploadMock.removeTask(task)
+          tasks.value = tasks.value.filter(item => item.task !== task)
+        },
+        clearFinished: vi.fn()
+      }
+    }
+  }
+})
+
+const lightboxMock = vi.hoisted(() => ({
+  openImageLightbox: vi.fn()
+}))
+
+vi.mock('../../app/composables/ui/useImageLightbox', () => ({
+  useImageLightbox: () => ({
+    lightbox: { value: { open: false, title: '', images: [], index: 0 } },
+    openImageLightbox: lightboxMock.openImageLightbox,
+    selectLightboxImage: vi.fn(),
+    closeImageLightbox: vi.fn()
+  })
+}))
+
 const global = {
   stubs: {
     NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
@@ -95,6 +188,10 @@ describe('MessagesPage deep link with ?with=', () => {
     setActivePinia(createPinia())
     resetNuxtImportMocks()
     setSession(null)
+    uploadMock.createTask.mockReset()
+    uploadMock.removeTask.mockReset()
+    uploadMock.nextAssetId = '7001'
+    lightboxMock.openImageLightbox.mockReset()
     // 模块级状态清干净
     const sock = createFakeSocket()
     const center = useMessageCenter({ clientOverride: sock })
@@ -636,6 +733,224 @@ describe('MessagesPage deep link with ?with=', () => {
     })
     await flushPromises()
     expect(wrapper.find('[data-testid="notifications-retry"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('uploads a PRIVATE_IMAGE attachment, previews it, sends image+caption with mediaAssetId, and opens lightbox on click', async () => {
+    setSession('tok', '10')
+    setMockRoute({ path: '/messages', query: { with: '42', name: 'Alice' } })
+
+    const fetcher = fetcherForRoutes({
+      '/api/v1/messages/conversations': { data: [] },
+      '/api/v1/messages/unread': { data: { total: 0 } },
+      '/api/v1/messages/history': {
+        data: {
+          list: [
+            {
+              id: '501',
+              senderId: '42',
+              receiverId: '10',
+              content: '实拍图',
+              type: 2,
+              status: 2,
+              mediaAssetId: '888',
+              createdAt: new Date().toISOString()
+            }
+          ],
+          page: 0,
+          size: 30,
+          total: 1,
+          hasMore: false
+        }
+      },
+      '/api/v1/messages/conversations/42/read': { data: { updated: 0 } }
+    })
+    const socket = createFakeSocket()
+    useMessageCenter({ clientOverride: socket, fetcher })
+
+    const wrapper = mount(MessagesPage, { global })
+    await flushPromises()
+    await flushPromises()
+
+    // Inline image thumbnail renders /api/v1/media/888/content and opens lightbox on click
+    const thumbBtn = wrapper.get('[data-testid="messages-image-501"]')
+    expect(thumbBtn.get('img').attributes('src')).toBe('/api/v1/media/888/content')
+    await thumbBtn.trigger('click')
+    expect(lightboxMock.openImageLightbox).toHaveBeenCalledWith(expect.objectContaining({
+      title: 'Alice',
+      index: 0,
+      images: [expect.objectContaining({ id: '501', src: '/api/v1/media/888/content' })]
+    }))
+
+    // Selecting an invalid file (GIF) is rejected without creating an upload task
+    const fileInput = wrapper.get<HTMLInputElement>('[data-testid="messages-image-input"]')
+    const gif = new File(['gif'], 'bad.gif', { type: 'image/gif' })
+    Object.defineProperty(fileInput.element, 'files', { value: [gif], configurable: true })
+    await fileInput.trigger('change')
+    await flushPromises()
+    expect(uploadMock.createTask).not.toHaveBeenCalled()
+
+    // Selecting a valid JPEG uploads as PRIVATE_IMAGE and enables sending image-only or with caption
+    const jpg = new File(['jpeg-bytes'], 'order.jpg', { type: 'image/jpeg' })
+    Object.defineProperty(fileInput.element, 'files', { value: [jpg], configurable: true })
+    await fileInput.trigger('change')
+    await flushPromises()
+
+    expect(uploadMock.createTask).toHaveBeenCalledWith(jpg, 'IMAGE', 'PRIVATE_IMAGE')
+    expect(wrapper.find('[data-testid="messages-image-preview"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="messages-chat-send"]').attributes('disabled')).toBeUndefined()
+
+    await wrapper.get('[data-testid="messages-chat-input"]').setValue('看看细节')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(socket.sent).toHaveLength(1)
+    expect(socket.sent[0]).toMatchObject({
+      receiverId: '42',
+      content: '看看细节',
+      mediaAssetId: '7001'
+    })
+    expect(wrapper.find('[data-testid="messages-image-preview"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('shows recall only for own recent messages, recalls via POST, and handles realtime PRIVATE_MESSAGE_RECALLED', async () => {
+    setSession('tok', '10')
+    setMockRoute({ path: '/messages', query: { with: '42', name: 'Alice' } })
+
+    const now = Date.now()
+    const recentIso = new Date(now - 30_000).toISOString()
+    const expiredIso = new Date(now - 180_000).toISOString()
+    const recalledIso = new Date(now - 1_000).toISOString()
+
+    const fetcher = vi.fn(async (url: string, opts?: { method?: string }) => {
+      if (url === '/api/v1/messages/conversations') return { data: [] }
+      if (url === '/api/v1/messages/unread') return { data: { total: 0 } }
+      if (url === '/api/v1/messages/conversations/42/read') return { data: { updated: 0 } }
+      if (url === '/api/v1/messages/history') {
+        return {
+          data: {
+            list: [
+              { id: '601', senderId: '10', receiverId: '42', content: '太早了', type: 1, status: 2, createdAt: expiredIso },
+              { id: '602', senderId: '42', receiverId: '10', content: '对方发的', type: 1, status: 2, createdAt: recentIso },
+              { id: '603', senderId: '10', receiverId: '42', content: '刚发错图', type: 2, status: 1, mediaAssetId: '999', createdAt: recentIso }
+            ],
+            page: 0,
+            size: 30,
+            total: 3,
+            hasMore: false
+          }
+        }
+      }
+      if (url === '/api/v1/messages/603/recall' && opts?.method === 'POST') {
+        return {
+          data: {
+            id: '603',
+            senderId: '10',
+            receiverId: '42',
+            content: '',
+            type: 2,
+            status: 1,
+            mediaAssetId: null,
+            recalledAt: recalledIso,
+            createdAt: recentIso
+          }
+        }
+      }
+      return { data: undefined }
+    }) as unknown as MessageFetcher
+
+    const socket = createFakeSocket()
+    useMessageCenter({ clientOverride: socket, fetcher })
+
+    const wrapper = mount(MessagesPage, { global })
+    await flushPromises()
+    await flushPromises()
+
+    // Expired own message and peer's message do NOT show recall button; recent own message DOES
+    expect(wrapper.find('[data-testid="messages-recall-601"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="messages-recall-602"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="messages-recall-603"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="messages-image-603"]').exists()).toBe(true)
+
+    // Click recall -> calls POST and replaces bubble with recalled placeholder & removes image preview
+    await wrapper.get('[data-testid="messages-recall-603"]').trigger('click')
+    await flushPromises()
+
+    expect(fetcher).toHaveBeenCalledWith(
+      '/api/v1/messages/603/recall',
+      expect.objectContaining({ method: 'POST' })
+    )
+    expect(wrapper.find('[data-testid="messages-recalled-603"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="messages-image-603"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="messages-recall-603"]').exists()).toBe(false)
+
+    // Realtime PRIVATE_MESSAGE_RECALLED for peer's message 602 replaces bubble immediately
+    socket.emitMessage({
+      id: '602',
+      senderId: '42',
+      receiverId: '10',
+      content: '',
+      type: 1,
+      status: 2,
+      mediaAssetId: null,
+      recalledAt: recalledIso,
+      createdAt: recentIso
+    })
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="messages-recalled-602"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('hides a conversation after confirmation, removes it from the list, and closes the active chat', async () => {
+    setSession('tok', '10')
+    setMockRoute({ path: '/messages', query: {} })
+
+    const fetcher = vi.fn(async (url: string, opts?: { method?: string }) => {
+      if (url === '/api/v1/messages/conversations') {
+        return {
+          data: [
+            { otherUserId: '42', otherUserName: 'Alice', otherUserAvatar: '', lastMessage: 'hello', time: '2026-05-16T10:00:00Z', unreadCount: 1 },
+            { otherUserId: '43', otherUserName: 'Bob', otherUserAvatar: '', lastMessage: 'world', time: '2026-05-16T09:00:00Z', unreadCount: 0 }
+          ]
+        }
+      }
+      if (url === '/api/v1/messages/unread') return { data: { total: 1 } }
+      if (url === '/api/v1/messages/history') return { data: { list: [], page: 0, size: 30, total: 0, hasMore: false } }
+      if (url === '/api/v1/messages/conversations/42/read') return { data: { updated: 0 } }
+      if (url === '/api/v1/messages/conversations/42' && opts?.method === 'DELETE') {
+        return undefined
+      }
+      return { data: undefined }
+    }) as unknown as MessageFetcher
+
+    const socket = createFakeSocket()
+    useMessageCenter({ clientOverride: socket, fetcher })
+
+    const wrapper = mount(MessagesPage, { global: { stubs: { ...global.stubs, Teleport: true } } })
+    await flushPromises()
+    await flushPromises()
+    await wrapper.get('[data-testid="messages-conversation-42"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="messages-chat-header"]').exists()).toBe(true)
+
+    // Click hide button -> opens confirmation dialog
+    await wrapper.get('[data-testid="messages-conversation-hide-42"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="messages-hide-dialog"]').exists()).toBe(true)
+
+    // Confirm -> calls DELETE, removes Alice from sidebar, clears active chat
+    await wrapper.get('[data-testid="messages-hide-confirm"]').trigger('click')
+    await flushPromises()
+
+    expect(fetcher).toHaveBeenCalledWith(
+      '/api/v1/messages/conversations/42',
+      expect.objectContaining({ method: 'DELETE' })
+    )
+    expect(wrapper.find('[data-testid="messages-conversation-42"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="messages-conversation-43"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="messages-chat-header"]').exists()).toBe(false)
     wrapper.unmount()
   })
 })

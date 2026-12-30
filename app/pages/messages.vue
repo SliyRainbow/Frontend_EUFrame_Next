@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import EmptyState from '../components/ui/EmptyState.vue'
 import LoadErrorState from '../components/ui/LoadErrorState.vue'
+import ConfirmDialog from '../components/ui/ConfirmDialog.vue'
 import ShopConversationContext from '../components/commerce/ShopConversationContext.vue'
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { navigateTo, useRuntimeConfig } from '#imports'
 import PageHeader from '../components/ui/PageHeader.vue'
 import SmileyPicker from '../components/shared/SmileyPicker.vue'
@@ -11,12 +12,21 @@ import { useMessagesPage } from '../composables/message/useMessagesPage'
 import { useAuthSession } from '../composables/auth/useAuthSession'
 import { useNotifications } from '../composables/message/useNotifications'
 import { useFeedback } from '../composables/ui/useFeedback'
+import { useImageLightbox } from '../composables/ui/useImageLightbox'
+import { useMediaUpload } from '../composables/media/useMediaUpload'
+import { DM_IMAGE_ALLOWED_MIME_TYPES, DM_IMAGE_MAX_BYTES, type ChatMessageDTO } from '../features/message/api/messages'
 import { blockUser, fetchBlockStatus, unblockUser } from '../features/user/api/userBlocks'
+import { resolveErrorMessage } from '../utils/errorMessage'
+import { mediaAssetContentUrl } from '../utils/mediaAssetUrl'
 import { safeImageUrl } from '../utils/safeUrl'
 import { notificationDestination } from '../features/message/presentation/notificationDestination'
 import { commerceNotificationDetails } from '../features/message/presentation/notificationDetails'
 import { collapseSmilies } from '../utils/smilies'
 import type { NotificationItem, NotificationStreamCategory } from '../features/message/api/notifications'
+
+const DM_IMAGE_ACCEPT = DM_IMAGE_ALLOWED_MIME_TYPES.join(',')
+const DM_IMAGE_ALLOWED_MIME_SET = new Set<string>(DM_IMAGE_ALLOWED_MIME_TYPES)
+const DM_IMAGE_MAX_MB = Math.round(DM_IMAGE_MAX_BYTES / (1024 * 1024))
 
 const {
   t,
@@ -41,6 +51,17 @@ const {
   selectConversation,
   backToList,
   loadEarlierMessages,
+  pendingMediaAssetId,
+  imageUploading,
+  canSend,
+  recallingIds,
+  isRecallable,
+  onRecallMessage,
+  hideTarget,
+  hideSubmitting,
+  requestHideConversation,
+  cancelHideConversation,
+  confirmHideConversation,
   onSubmit
 } = useMessagesPage()
 
@@ -49,6 +70,132 @@ const notifications = useNotifications()
 const feedback = useFeedback()
 const apiBase = useRuntimeConfig().public.apiBase as string | undefined
 const { sessionKey, bootRefreshPending } = useAuthSession()
+
+const { openImageLightbox } = useImageLightbox()
+const uploader = useMediaUpload({ storage: null })
+const imageInput = ref<HTMLInputElement | null>(null)
+const pendingImageObjectUrl = ref<string | null>(null)
+const brokenMediaIds = ref<Record<string, boolean>>({})
+let unmounted = false
+
+const activeUploadTask = computed(() =>
+  uploader.tasks.value.find(task => ['initializing', 'uploading', 'completing'].includes(task.status)) ?? null
+)
+const imageUploadProgress = computed(() => Math.round(activeUploadTask.value?.progress ?? 0))
+const pendingImagePreviewSrc = computed(() => {
+  if (pendingImageObjectUrl.value) return pendingImageObjectUrl.value
+  if (pendingMediaAssetId.value) return mediaAssetContentUrl(pendingMediaAssetId.value)
+  return null
+})
+
+watch(() => uploader.activeCount.value > 0, (uploading) => {
+  imageUploading.value = uploading
+}, { immediate: true })
+
+function revokePendingObjectUrl() {
+  if (pendingImageObjectUrl.value && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+    URL.revokeObjectURL(pendingImageObjectUrl.value)
+  }
+  pendingImageObjectUrl.value = null
+}
+
+function clearPendingImage() {
+  for (const item of uploader.tasks.value) {
+    uploader.removeTask(item.task)
+  }
+  pendingMediaAssetId.value = null
+  revokePendingObjectUrl()
+}
+
+watch(pendingMediaAssetId, (next) => {
+  if (!next && !imageUploading.value) revokePendingObjectUrl()
+})
+
+watch([sessionKey, () => center.activeOtherUserId.value], () => {
+  clearPendingImage()
+}, { flush: 'sync' })
+
+onBeforeUnmount(() => {
+  unmounted = true
+  clearPendingImage()
+})
+
+async function selectImageFile(file: File) {
+  const normalizedMime = file.type.trim().toLowerCase()
+  if (!DM_IMAGE_ALLOWED_MIME_SET.has(normalizedMime)) {
+    feedback.error(t('messages.imageInvalidType'))
+    return
+  }
+  if (file.size <= 0 || file.size > DM_IMAGE_MAX_BYTES) {
+    feedback.error(t('messages.imageTooLarge', { maxMb: DM_IMAGE_MAX_MB }))
+    return
+  }
+  clearPendingImage()
+  const expectedSession = sessionKey.value
+  const expectedPeer = center.activeOtherUserId.value
+  if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+    pendingImageObjectUrl.value = URL.createObjectURL(file)
+  }
+  const task = uploader.createTask(file, 'IMAGE', 'PRIVATE_IMAGE')
+  try {
+    await task.start()
+    if (unmounted || sessionKey.value !== expectedSession || center.activeOtherUserId.value !== expectedPeer) {
+      return
+    }
+    const assetId = task.completion?.assetId
+    if (task.status === 'completed' && assetId) {
+      pendingMediaAssetId.value = assetId
+    } else if (task.status !== 'canceled') {
+      revokePendingObjectUrl()
+      feedback.error(resolveErrorMessage(task.error, t, 'messages.imageUploadFailed'))
+    }
+  } catch (error) {
+    if (task.status !== 'canceled') {
+      revokePendingObjectUrl()
+      feedback.error(resolveErrorMessage(error, t, 'messages.imageUploadFailed'))
+    }
+  } finally {
+    uploader.removeTask(task)
+  }
+}
+
+function messageImageUrl(assetId: string | null | undefined): string {
+  if (!assetId || brokenMediaIds.value[assetId]) return ''
+  return safeImageUrl(mediaAssetContentUrl(assetId))
+}
+
+function markMediaBroken(assetId: string) {
+  brokenMediaIds.value = { ...brokenMediaIds.value, [assetId]: true }
+}
+
+function triggerImagePicker() {
+  if (!center.connected.value || imageUploading.value) return
+  imageInput.value?.click()
+}
+
+function onImageSelected(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (file) void selectImageFile(file)
+}
+
+function openMessageImageLightbox(msg: ChatMessageDTO) {
+  if (!msg.mediaAssetId || msg.recalledAt) return
+  const imageMessages = activeMessages.value.filter(item => Boolean(item.mediaAssetId) && !item.recalledAt)
+  const index = Math.max(0, imageMessages.findIndex(item => item.id === msg.id))
+  const images = imageMessages.map(item => ({
+    id: item.id,
+    src: mediaAssetContentUrl(item.mediaAssetId!),
+    alt: item.content?.trim() || t('messages.imagePreviewAlt'),
+    caption: item.content?.trim() || undefined
+  }))
+  openImageLightbox({
+    title: activeConversation.value?.otherUserName || t('messages.title'),
+    images,
+    index
+  })
+}
 watch([isAuthenticated, sessionKey, activeTab], ([authed, , tab]) => {
   if (!authed) return
   if (tab === 'system' || tab === 'interactions') {
@@ -231,7 +378,7 @@ async function openNotification(item: NotificationItem) {
               :key="conv.otherUserId"
               :data-testid="`messages-conversation-${conv.otherUserId}`"
               :class="[
-                'flex cursor-pointer items-center gap-3 px-3 py-3 transition',
+                'group flex cursor-pointer items-center gap-3 px-3 py-3 transition',
                 center.activeOtherUserId.value === conv.otherUserId
                   ? 'bg-blue-50/60 dark:bg-blue-950/20'
                   : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'
@@ -268,6 +415,16 @@ async function openNotification(item: NotificationItem) {
                   </span>
                 </div>
               </div>
+              <button
+                type="button"
+                :data-testid="`messages-conversation-hide-${conv.otherUserId}`"
+                :aria-label="t('messages.hideConversation')"
+                :title="t('messages.hideConversation')"
+                class="grid size-7 shrink-0 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-200/70 hover:text-slate-600 focus-visible:opacity-100 dark:hover:bg-slate-700 dark:hover:text-slate-200 md:opacity-0 md:group-hover:opacity-100"
+                @click.stop="requestHideConversation(conv)"
+              >
+                <UIcon name="i-lucide-eye-off" class="size-3.5" />
+              </button>
             </li>
             <li v-if="center.hasMoreConversations.value" class="px-4 py-3 text-center">
               <button
@@ -478,9 +635,18 @@ async function openNotification(item: NotificationItem) {
               :data-testid="`messages-bubble-${msg.id}`"
               :data-mine="msg.senderId === myId ? 'true' : 'false'"
               :data-pending="msg.pending ? 'true' : 'false'"
-              :class="['flex', msg.senderId === myId ? 'justify-end' : 'justify-start']"
+              :data-recalled="msg.recalledAt ? 'true' : 'false'"
+              :class="['flex', msg.recalledAt ? 'justify-center' : (msg.senderId === myId ? 'justify-end' : 'justify-start')]"
             >
               <div
+                v-if="msg.recalledAt"
+                :data-testid="`messages-recalled-${msg.id}`"
+                class="rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-500 dark:bg-slate-800 dark:text-slate-400"
+              >
+                {{ msg.senderId === myId ? t('messages.recalledSelf') : t('messages.recalledPeer') }}
+              </div>
+              <div
+                v-else
                 :class="[
                   'max-w-[75%] rounded-2xl px-3.5 py-2.5 text-sm transition-opacity duration-300',
                   msg.senderId === myId
@@ -489,13 +655,48 @@ async function openNotification(item: NotificationItem) {
                   msg.pending ? 'opacity-70' : 'opacity-100'
                 ]"
               >
-                <p class="whitespace-pre-wrap break-words"><SmileyText :text="msg.content" /></p>
+                <button
+                  v-if="msg.mediaAssetId"
+                  type="button"
+                  :data-testid="`messages-image-${msg.id}`"
+                  :aria-label="t('messages.imagePreviewAlt')"
+                  class="block overflow-hidden rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/80"
+                  :class="msg.content ? 'mb-2' : ''"
+                  @click="openMessageImageLightbox(msg)"
+                >
+                  <img
+                    v-if="messageImageUrl(msg.mediaAssetId)"
+                    :src="messageImageUrl(msg.mediaAssetId)"
+                    :alt="msg.content || t('messages.imagePreviewAlt')"
+                    loading="lazy"
+                    decoding="async"
+                    class="max-h-60 max-w-[240px] rounded-xl object-cover transition-transform duration-200 hover:scale-[1.02]"
+                    @error="markMediaBroken(msg.mediaAssetId)"
+                  >
+                  <span
+                    v-else
+                    class="grid h-28 w-40 place-items-center rounded-xl bg-black/15 text-current/70"
+                  >
+                    <UIcon name="i-lucide-image-off" class="size-6" />
+                  </span>
+                </button>
+                <p v-if="msg.content" class="whitespace-pre-wrap break-words"><SmileyText :text="msg.content" /></p>
                 <p
                   :class="[
-                    'mt-1 flex items-center gap-1 text-[10px]',
+                    'mt-1 flex items-center gap-1.5 text-[10px]',
                     msg.senderId === myId ? 'justify-end opacity-75' : 'text-[var(--md-sys-color-on-surface-variant)]'
                   ]"
                 >
+                  <button
+                    v-if="isRecallable(msg)"
+                    type="button"
+                    :data-testid="`messages-recall-${msg.id}`"
+                    :disabled="Boolean(recallingIds[msg.id])"
+                    class="cursor-pointer underline-offset-2 hover:underline disabled:opacity-50"
+                    @click="onRecallMessage(msg)"
+                  >
+                    {{ recallingIds[msg.id] ? t('messages.recalling') : t('messages.recall') }}
+                  </button>
                   <span>{{ formatTime(msg.createdAt) }}</span>
                   <span v-if="msg.senderId === myId" class="inline-flex items-center">
                     <span v-if="msg.errorMessage" data-testid="messages-send-error" class="text-red-200 dark:text-red-300">
@@ -526,12 +727,76 @@ async function openNotification(item: NotificationItem) {
           </TransitionGroup>
         </div>
 
+        <div
+          v-if="activeConversation && (imageUploading || pendingMediaAssetId)"
+          data-testid="messages-image-composer-bar"
+          class="flex shrink-0 items-center gap-3 border-t border-slate-100 bg-slate-50/80 px-4 py-2 dark:border-slate-800 dark:bg-slate-800/60"
+        >
+          <div class="relative size-12 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
+            <img
+              v-if="pendingImagePreviewSrc"
+              :src="pendingImagePreviewSrc"
+              :alt="t('messages.imagePreviewAlt')"
+              class="size-full object-cover"
+              :class="imageUploading ? 'opacity-60' : 'opacity-100'"
+            >
+            <span v-else class="grid size-full place-items-center text-slate-400">
+              <UIcon name="i-lucide-image" class="size-5" />
+            </span>
+          </div>
+          <div class="min-w-0 flex-1">
+            <template v-if="imageUploading">
+              <p data-testid="messages-image-uploading" class="text-xs font-medium text-slate-600 dark:text-slate-300">
+                {{ t('messages.uploadingImage', { progress: imageUploadProgress }) }}
+              </p>
+              <div class="mt-1.5 h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+                <div
+                  class="h-full rounded-full bg-[var(--md-sys-color-primary)] transition-[width] duration-200"
+                  :style="{ width: `${Math.min(100, Math.max(4, imageUploadProgress))}%` }"
+                />
+              </div>
+            </template>
+            <p v-else data-testid="messages-image-preview" class="text-xs text-slate-600 dark:text-slate-300">
+              {{ t('messages.imagePreviewAlt') }}
+            </p>
+          </div>
+          <button
+            type="button"
+            :data-testid="imageUploading ? 'messages-image-cancel' : 'messages-image-remove'"
+            :aria-label="imageUploading ? t('messages.cancelUpload') : t('messages.removeImage')"
+            class="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg px-2 text-xs text-slate-500 transition hover:bg-slate-200/70 hover:text-slate-700 dark:text-slate-300 dark:hover:bg-slate-700"
+            @click="clearPendingImage"
+          >
+            <UIcon name="i-lucide-x" class="size-3.5" />
+            <span>{{ imageUploading ? t('messages.cancelUpload') : t('messages.removeImage') }}</span>
+          </button>
+        </div>
+
         <form
           v-if="activeConversation"
           data-testid="messages-chat-form"
           class="flex shrink-0 items-center gap-2 border-t border-slate-200 bg-white px-3 py-3 dark:border-slate-800 dark:bg-slate-900"
           @submit="onSubmit"
         >
+          <input
+            ref="imageInput"
+            data-testid="messages-image-input"
+            type="file"
+            :accept="DM_IMAGE_ACCEPT"
+            class="hidden"
+            @change="onImageSelected"
+          >
+          <button
+            data-testid="messages-image-picker"
+            type="button"
+            :aria-label="t('messages.pickImage')"
+            :title="t('messages.pickImage')"
+            :disabled="!center.connected.value || imageUploading"
+            class="grid size-10 shrink-0 place-items-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            @click="triggerImagePicker"
+          >
+            <UIcon :name="imageUploading ? 'i-lucide-loader-2' : 'i-lucide-image-plus'" :class="['size-5', imageUploading && 'animate-spin']" />
+          </button>
           <input
             v-model="draft"
             data-testid="messages-chat-input"
@@ -549,7 +814,7 @@ async function openNotification(item: NotificationItem) {
               'ui-surface--primary group inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl px-4 text-sm font-semibold transition-transform duration-150 active:scale-95 disabled:opacity-60 disabled:active:scale-100',
               sendBurst && 'send-burst'
             ]"
-            :disabled="!center.connected.value || !draft.trim()"
+            :disabled="!canSend"
           >
             <UIcon
               name="i-lucide-send"
@@ -560,6 +825,18 @@ async function openNotification(item: NotificationItem) {
         </form>
       </section>
     </div>
+
+    <ConfirmDialog
+      :open="Boolean(hideTarget)"
+      :title="t('messages.hideConversationTitle')"
+      :message="t('messages.hideConversationConfirm', { name: hideTarget?.otherUserName ?? '' })"
+      :confirm-label="t('messages.hideConversationAction')"
+      :submitting="hideSubmitting"
+      test-id="messages-hide-dialog"
+      confirm-test-id="messages-hide-confirm"
+      @close="cancelHideConversation"
+      @confirm="confirmHideConversation"
+    />
   </div>
 </template>
 

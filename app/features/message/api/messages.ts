@@ -3,9 +3,13 @@
  *
  * 历史查询按排他游标加载，复用共享传输和文本映射。
  */
-import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
-import { normalizeId, type ApiId } from '../../../utils/id'
+import { buildOptions, getDefaultFetcher, requestNoContent, unwrap, type Fetcher } from '../../../services/http'
+import { isValidId, normalizeId, type ApiId } from '../../../utils/id'
 import { decodeTransportText } from '../../../utils/htmlEscape'
+
+export const DM_IMAGE_ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const
+export const DM_IMAGE_MAX_BYTES = 15 * 1024 * 1024
+export const MESSAGE_RECALL_WINDOW_MS = 120_000
 
 /** 历史命名保留：消息域的 fetcher 类型其实就是通用 Fetcher，给老调用方一个稳定 import 名。 */
 export type MessageFetcher = Fetcher
@@ -21,7 +25,7 @@ export interface ConversationDTO {
   unreadCount: number
 }
 
-/** 后端 ChatMessage entity 在前端的形态。type=1 为私信，status: 0=未送达 1=已送达 2=已读，-1=本端发送失败（仅前端） */
+/** 后端 ChatMessage entity 在前端的形态。type=1 为文字私信，type=2 为图片私信；status: 0=未送达 1=已送达 2=已读，-1=本端发送失败（仅前端） */
 export interface ChatMessageDTO {
   id: string
   senderId: string
@@ -36,6 +40,10 @@ export interface ChatMessageDTO {
    * 对方收到的副本不会带这个字段。
    */
   clientId?: string
+  /** 私有图片媒体资产 ID（PRIVATE_IMAGE），撤回后置空。 */
+  mediaAssetId?: string | null
+  /** 撤回时间（ISO-8601），非空表示该消息已撤回。 */
+  recalledAt?: string | null
   /** 仅前端字段：本端发出但 echo 还没到的占位消息，UI 显示为"发送中"。 */
   pending?: boolean
   /** Delivery is unconfirmed. Retrying reuses the original client ID. */
@@ -44,24 +52,41 @@ export interface ChatMessageDTO {
   errorMessage?: string
 }
 
+export function canRecallMessage(
+  message: Pick<ChatMessageDTO, 'id' | 'senderId' | 'createdAt' | 'recalledAt' | 'pending' | 'unconfirmed' | 'status'>,
+  currentUserId: string | null | undefined,
+  nowMs = Date.now()
+): boolean {
+  if (!currentUserId || message.senderId !== currentUserId) return false
+  if (!isValidId(message.id)) return false
+  if (message.pending || message.unconfirmed || message.status === -1) return false
+  if (message.recalledAt) return false
+  const createdAtMs = Date.parse(message.createdAt)
+  if (!Number.isFinite(createdAtMs)) return false
+  return nowMs - createdAtMs <= MESSAGE_RECALL_WINDOW_MS
+}
+
 type ApiConversationDTO = Omit<ConversationDTO, 'otherUserId'> & { otherUserId: ApiId }
-type ApiChatMessageDTO = Omit<ChatMessageDTO, 'id' | 'senderId' | 'receiverId'> & {
+type ApiChatMessageDTO = Omit<ChatMessageDTO, 'id' | 'senderId' | 'receiverId' | 'mediaAssetId'> & {
   id: ApiId
   senderId: ApiId
   receiverId: ApiId
+  mediaAssetId?: ApiId | null
 }
 
 function mapConversation(value: ApiConversationDTO): ConversationDTO {
-  return { ...value, lastMessage: decodeTransportText(value.lastMessage), otherUserId: normalizeId(value.otherUserId, 'other user id') }
+  return { ...value, lastMessage: decodeTransportText(value.lastMessage ?? ''), otherUserId: normalizeId(value.otherUserId, 'other user id') }
 }
 
 function mapChatMessage(value: ApiChatMessageDTO): ChatMessageDTO {
   return {
     ...value,
-    content: decodeTransportText(value.content),
+    content: decodeTransportText(value.content ?? ''),
     id: normalizeId(value.id, 'message id'),
     senderId: normalizeId(value.senderId, 'sender id'),
-    receiverId: normalizeId(value.receiverId, 'receiver id')
+    receiverId: normalizeId(value.receiverId, 'receiver id'),
+    mediaAssetId: value.mediaAssetId != null ? normalizeId(value.mediaAssetId, 'media asset id') : null,
+    recalledAt: value.recalledAt ?? null
   }
 }
 
@@ -149,4 +174,30 @@ export async function markConversationAsRead(
     'api.message.markConversationAsRead'
   )
   return Number(data?.updated) || 0
+}
+
+export async function recallMessage(
+  messageId: ApiId,
+  options: MessageServiceOptions
+): Promise<ChatMessageDTO> {
+  const fetcher = options.fetcher ?? getDefaultFetcher()
+  const data = await unwrap(
+    () => fetcher<ApiChatMessageDTO>(
+      `/api/v1/messages/${encodeURIComponent(normalizeId(messageId, 'message id'))}/recall`,
+      buildOptions({ apiBase: options.apiBase, method: 'POST' })
+    ),
+    'api.message.recallMessage'
+  )
+  return mapChatMessage(data)
+}
+
+export async function hideConversation(
+  otherUserId: ApiId,
+  options: MessageServiceOptions
+): Promise<void> {
+  await requestNoContent(
+    `/api/v1/messages/conversations/${encodeURIComponent(normalizeId(otherUserId, 'other user id'))}`,
+    { apiBase: options.apiBase, fetcher: options.fetcher, method: 'DELETE' },
+    'api.message.hideConversation'
+  )
 }

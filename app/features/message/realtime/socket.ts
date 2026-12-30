@@ -13,9 +13,11 @@ import { decodeTransportText } from '../../../utils/htmlEscape'
 
 export interface MessageSocketSendPayload {
   receiverId: ApiId
-  content: string
+  content?: string
   /** 前端乐观 UI 用的临时 id；后端会原样回带在 echo 里给原发送方 */
   clientId?: string
+  /** 私有图片媒体资产 ID（PRIVATE_IMAGE） */
+  mediaAssetId?: ApiId
 }
 
 export interface MessageSocketOptions {
@@ -239,7 +241,9 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
           id: normalizeId(payload.id as ApiId, 'message id'),
           senderId: normalizeId(payload.senderId as ApiId, 'sender id'),
           receiverId: normalizeId(payload.receiverId as ApiId, 'receiver id'),
-          content: decodeTransportText(payload.content)
+          content: decodeTransportText(payload.content ?? ''),
+          mediaAssetId: payload.mediaAssetId != null ? normalizeId(payload.mediaAssetId as ApiId, 'media asset id') : null,
+          recalledAt: payload.recalledAt ?? null
         })
       } catch {
         return
@@ -330,15 +334,18 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
     if (!raw || !raw.connected) {
       throw new Error('MessageSocket 未连接，私信发送失败')
     }
-    if (!payload.content || !payload.content.trim()) return
-    if (payload.content.length > 2000) {
+    const content = payload.content ?? ''
+    const hasMedia = payload.mediaAssetId != null && String(payload.mediaAssetId).trim() !== ''
+    if (!hasMedia && !content.trim()) return
+    if (content.length > 2000) {
       throw new Error('消息内容不能超过 2000 个字符')
     }
-    const body: { receiverId: string; content: string; clientId?: string } = {
+    const body: { receiverId: string; content: string; clientId?: string; mediaAssetId?: string } = {
       receiverId: normalizeId(payload.receiverId, 'receiver id'),
-      content: payload.content
+      content
     }
     if (payload.clientId) body.clientId = payload.clientId
+    if (hasMedia) body.mediaAssetId = normalizeId(payload.mediaAssetId!, 'media asset id')
     raw.publish({
       destination: '/app/private-message',
       body: JSON.stringify(body),

@@ -8,7 +8,12 @@ export function mergeMessageHistory(history: ChatMessageDTO[], current: ChatMess
   for (const message of [...current, ...history]) {
     if (!isValidId(message.id)) continue
     const old = persisted.get(message.id)
-    persisted.set(message.id, old?.status === 2 && message.status !== 2 ? { ...message, status: 2 } : message)
+    const status = old?.status === 2 && message.status !== 2 ? 2 : message.status
+    const recalledAt = message.recalledAt ?? old?.recalledAt ?? null
+    const merged: ChatMessageDTO = recalledAt
+      ? { ...message, status, content: '', mediaAssetId: null, recalledAt }
+      : { ...message, status }
+    persisted.set(message.id, merged)
     if (message.clientId) confirmed.add(message.senderId + '/' + message.clientId)
   }
   const local = current.filter(m => !isValidId(m.id) && !confirmed.has(m.senderId + '/' + m.clientId))

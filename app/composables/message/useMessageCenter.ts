@@ -7,7 +7,9 @@ import {
   CONVERSATION_PAGE_SIZE,
   fetchHistory,
   fetchUnreadTotal,
+  hideConversation as hideConversationApi,
   markConversationAsRead,
+  recallMessage as recallMessageApi,
   type ChatMessageDTO,
   type MessageFetcher
 } from '../../features/message/api/messages'
@@ -44,12 +46,24 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
   const runtime = useMessageCenterClientRuntime()
 
   const formatFallbackUserName = (id: string) => t('user.fallbackName', { id })
+  const formatConversationPreview = (message: ChatMessageDTO, currentId: string): string => {
+    if (message.recalledAt) {
+      return message.senderId === currentId ? t('messages.recalledSelf') : t('messages.recalledPeer')
+    }
+    if (message.mediaAssetId || message.type === 2) {
+      const caption = (message.content ?? '').trim()
+      const tag = t('messages.imagePlaceholder')
+      return caption ? `${tag} ${caption}` : tag
+    }
+    return message.content ?? ''
+  }
 
   const delivery = privateMessageDelivery(store, runtime, currentAccountId, () => runtime.client, {
     noConversationSelected: () => t('common.errors.noConversationSelected'),
     notLoggedIn: () => t('common.errors.notLoggedInCannotSendMessage'),
     disconnected: () => t('common.errors.messageConnectionDisconnected'),
-    fallbackUserName: formatFallbackUserName
+    fallbackUserName: formatFallbackUserName,
+    formatPreview: formatConversationPreview
   })
 
   function currentAccountId(): string | null {
@@ -118,11 +132,29 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
   }
 
   function handleIncomingMessage(incoming: ChatMessageDTO, myId: ApiId, client: MessageSocketClient) {
-    const message = { ...incoming, senderId: normalizeId(incoming.senderId), receiverId: normalizeId(incoming.receiverId), id: normalizeId(incoming.id) }
+    const message: ChatMessageDTO = {
+      ...incoming,
+      content: incoming.content ?? '',
+      senderId: normalizeId(incoming.senderId),
+      receiverId: normalizeId(incoming.receiverId),
+      id: normalizeId(incoming.id),
+      mediaAssetId: incoming.mediaAssetId != null ? normalizeId(incoming.mediaAssetId, 'media asset id') : null,
+      recalledAt: incoming.recalledAt ?? null
+    }
     runtime.inboxRevision++
+    // Realtime PRIVATE_MESSAGE_RECALLED arrives on /exchange/amq.direct/messages with recalledAt set.
+    // Handle it before recentDeliveries deduplication so recently-delivered messages still update immediately.
+    if (message.recalledAt) {
+      const recallKey = `recall:${message.id}`
+      if (runtime.recentDeliveries.has(recallKey)) return
+      runtime.recentDeliveries.add(recallKey)
+      if (runtime.recentDeliveries.size > 2048) runtime.recentDeliveries.delete(runtime.recentDeliveries.values().next().value!)
+      store.applyMessageRecalled(message, myId, formatConversationPreview)
+      return
+    }
     if (message.clientId && message.senderId === String(myId)) {
       delivery.confirm(message.clientId)
-      if (store.replacePendingMessage(message, myId, formatFallbackUserName)) return
+      if (store.replacePendingMessage(message, myId, formatFallbackUserName, formatConversationPreview)) return
     }
     if (runtime.recentDeliveries.has(message.id)) return
     runtime.recentDeliveries.add(message.id)
@@ -138,7 +170,7 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
       return
     }
     runtime.unreadRequest++
-    store.upsertConversationFromMessage(message, myId, reading, formatFallbackUserName)
+    store.upsertConversationFromMessage(message, myId, reading, formatFallbackUserName, formatConversationPreview)
   }
 
   function scheduleInboxRefresh() {
@@ -429,6 +461,29 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
     store.activeError = null
   }
 
+  async function recallMessage(messageId: ApiId): Promise<ChatMessageDTO> {
+    const accountId = currentAccountId()
+    if (!accountId) throw new Error(t('common.errors.notLoggedInCannotSendMessage'))
+    const recalled = await recallMessageApi(messageId, buildServiceOptions())
+    runtime.inboxRevision++
+    store.applyMessageRecalled(recalled, accountId, formatConversationPreview)
+    return recalled
+  }
+
+  async function hideConversation(otherUserId: ApiId): Promise<void> {
+    const accountId = currentAccountId()
+    if (!accountId) throw new Error(t('common.errors.notLoggedInCannotSendMessage'))
+    const normalizedOtherUserId = normalizeId(otherUserId, 'other user id')
+    await hideConversationApi(normalizedOtherUserId, buildServiceOptions())
+    runtime.inboxRevision++
+    runtime.unreadRequest++
+    if (store.activeOtherUserId === normalizedOtherUserId) {
+      runtime.historyLoadToken += 1
+      runtime.earlierLoadToken++
+    }
+    store.removeConversation(normalizedOtherUserId)
+  }
+
   function seedConversation(otherUserId: ApiId, displayName?: string, avatar?: string | null) {
     const normalizedOtherUserId = normalizeId(otherUserId, 'other user id')
     const existing = store.conversations.find(c => c.otherUserId === normalizedOtherUserId)
@@ -508,6 +563,8 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
     seedConversation,
     sendMessage: delivery.sendMessage,
     retryMessage: delivery.retryMessage,
+    recallMessage,
+    hideConversation,
     reconcileVisibleConversation,
     ensureReady,
     clearMessageCenter
