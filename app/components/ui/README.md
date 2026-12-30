@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | 列表搜索 | `components/ui/SearchField` | `v-model` 更新输入；`@search` 提交查询，清空也会提交空查询；输入法组合期间的 Enter 不提交 |
 | 页面分页 | `components/shared/PaginationBar` | 页码从 1 开始；传入 `current`、`totalPages`，通过 `@change` 加载对应页；加载期间传 `disabled` |
-| 图标操作 | `components/ui/IconButton` | 必须传可读的 `label`；支持 `standard`、`tonal`、`filled`，以原生按钮保留键盘与禁用行为 |
+| 图标操作 | `components/ui/IconButton` | 必须传可读的 `label`；支持 `standard`、`tonal`、`filled`、`overlay` 与 `size`（默认 `md` 为 40x40px，密集图标操作如标签删除、缩略图角标、行内复制和搜索清除使用 `compact`，保证不低于 24x24px 最小点击目标，不再手写 `size-5` 按钮）；以原生按钮保留键盘与禁用行为 |
 | 表单字段 | `components/ui/FormField` | 必须传可读的 `label`；通过 `useId()` 生成唯一 `id` 并经默认插槽 `{ id }` 与输入框绑定；支持 `sr-only`、`hint`、`error` |
 | 认证输入框外壳 | `components/auth/AuthFieldShell` | 认证与账号表单的图标前缀输入外壳；必须传 `label` 与 `icon`，支持 `variant`（`auth` / `dialog`）与带无障碍状态的 `password-toggle` |
 | 导航操作 | `components/ui/ActionLink` | 传 `to`；使用原生链接语义；支持 `text`、`tonal`、`filled` |

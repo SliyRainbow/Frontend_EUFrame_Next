@@ -724,15 +724,14 @@ onMounted(() => {
                     <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.orders.numberLabel') }}</dt>
                     <dd class="flex min-w-0 items-center gap-1 text-[var(--md-sys-color-on-surface)]">
                       <span class="min-w-0 truncate font-mono">{{ order.orderNo }}</span>
-                      <button
-                        type="button"
-                        class="inline-flex size-5 shrink-0 items-center justify-center rounded text-[var(--md-sys-color-on-surface-variant)] transition hover:bg-[var(--ef-content-card-surface)] hover:text-[var(--md-sys-color-primary)]"
-                        :aria-label="t('pages.orders.copyNumber')"
+                      <IconButton
+                        size="compact"
+                        variant="standard"
+                        icon="i-lucide-copy"
+                        :label="t('pages.orders.copyNumber')"
                         data-testid="order-detail-copy"
                         @click="copyOrderNo"
-                      >
-                        <UIcon name="i-lucide-copy" class="size-3.5" />
-                      </button>
+                      />
                     </dd>
                   </div>
                   <div class="flex items-center justify-between gap-3">
@@ -793,15 +792,14 @@ onMounted(() => {
                   <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.orders.numberLabel') }}</dt>
                   <dd class="flex min-w-0 items-center gap-1 text-[var(--md-sys-color-on-surface)]">
                     <span class="min-w-0 truncate font-mono">{{ order.orderNo }}</span>
-                    <button
-                      type="button"
-                      class="inline-flex size-5 shrink-0 items-center justify-center rounded text-[var(--md-sys-color-on-surface-variant)] transition hover:bg-[var(--ef-content-card-surface)] hover:text-[var(--md-sys-color-primary)]"
-                      :aria-label="t('pages.orders.copyNumber')"
+                    <IconButton
+                      size="compact"
+                      variant="standard"
+                      icon="i-lucide-copy"
+                      :label="t('pages.orders.copyNumber')"
                       data-testid="order-detail-copy"
                       @click="copyOrderNo"
-                    >
-                      <UIcon name="i-lucide-copy" class="size-3.5" />
-                    </button>
+                    />
                   </dd>
                 </div>
                 <div v-if="order.paymentMethod" class="flex items-center justify-between gap-3">

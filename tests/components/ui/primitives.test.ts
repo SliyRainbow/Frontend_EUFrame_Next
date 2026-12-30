@@ -81,6 +81,48 @@ describe('shared UI interactions', () => {
     expect(icon.emitted('click')).toBeUndefined()
   })
 
+  it('supports default 40px IconButton alongside compact and overlay variants', async () => {
+    const iconStub = { UIcon: { props: ['name'], template: '<span :data-icon="name" />' } }
+
+    const standard = mount(IconButton, {
+      props: { label: '关闭', icon: 'i-lucide-x' },
+      global: { stubs: iconStub }
+    })
+    expect(standard.classes()).toContain('ui-icon-button')
+    expect(standard.classes()).toContain('ui-icon-button--tonal')
+    expect(standard.classes()).not.toContain('ui-icon-button--compact')
+    expect(standard.attributes('type')).toBe('button')
+    expect(standard.attributes('aria-label')).toBe('关闭')
+    expect(standard.get('[data-icon="i-lucide-x"]').classes()).toContain('size-5')
+    expect(standard.get('[data-icon="i-lucide-x"]').attributes('aria-hidden')).toBe('true')
+    expect(standard.find('md-ripple').exists()).toBe(true)
+
+    const compact = mount(IconButton, {
+      props: { label: '清除搜索', icon: 'i-lucide-x', variant: 'standard', size: 'compact' },
+      global: { stubs: iconStub }
+    })
+    expect(compact.classes()).toContain('ui-icon-button')
+    expect(compact.classes()).toContain('ui-icon-button--standard')
+    expect(compact.classes()).toContain('ui-icon-button--compact')
+    expect(compact.get('[data-icon="i-lucide-x"]').classes()).toContain('size-3.5')
+    expect(compact.get('[data-icon="i-lucide-x"]').attributes('aria-hidden')).toBe('true')
+    expect(compact.find('md-ripple').exists()).toBe(true)
+    await compact.trigger('click')
+    expect(compact.emitted('click')).toHaveLength(1)
+
+    const overlay = mount(IconButton, {
+      props: { label: '移除图片', icon: 'i-lucide-x', variant: 'overlay', size: 'compact' },
+      global: { stubs: iconStub }
+    })
+    expect(overlay.classes()).toContain('ui-icon-button')
+    expect(overlay.classes()).toContain('ui-icon-button--overlay')
+    expect(overlay.classes()).toContain('ui-icon-button--compact')
+    expect(overlay.find('md-ripple').exists()).toBe(false)
+    await overlay.setProps({ disabled: true })
+    await overlay.trigger('click')
+    expect(overlay.emitted('click')).toBeUndefined()
+  })
+
   it('renders an accessible pause/resume toggle on CarouselPagination and hides it for single-slide or reduced-motion states', async () => {
     const items = [{ id: 'a', label: '第一项' }, { id: 'b', label: '第二项' }]
     const wrapper = mount(CarouselPagination, {

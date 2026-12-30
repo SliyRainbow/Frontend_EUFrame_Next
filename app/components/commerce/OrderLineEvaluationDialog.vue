@@ -6,6 +6,7 @@
  */
 import { computed, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
+import IconButton from '../ui/IconButton.vue'
 import ModalDialog from '../ui/ModalDialog.vue'
 import EvaluationStars from './EvaluationStars.vue'
 import OrderLineThumbnail from './OrderLineThumbnail.vue'
@@ -183,15 +184,16 @@ async function submit() {
             class="relative size-20 overflow-hidden rounded-xl bg-[var(--ef-content-card-surface)]"
           >
             <img v-if="safeImageUrl(url)" loading="lazy" decoding="async" :src="safeImageUrl(url)" alt="" class="absolute inset-0 size-full object-cover">
-            <button
-              type="button"
+            <IconButton
               :data-testid="`order-evaluation-photo-remove-${index}`"
-              :aria-label="t('pages.orders.evaluation.removePhoto', { index: index + 1 })"
-              class="absolute right-1 top-1 grid size-5 place-items-center rounded-full bg-black/60 text-white transition hover:bg-black/80"
+              size="compact"
+              variant="overlay"
+              :label="t('pages.orders.evaluation.removePhoto', { index: index + 1 })"
+              class="absolute right-1 top-1"
               @click="removeImage(index)"
             >
-              <UIcon name="i-lucide-x" class="size-3" />
-            </button>
+              <UIcon name="i-lucide-x" class="size-3" aria-hidden="true" />
+            </IconButton>
           </div>
           <button
             v-if="remainingSlots > 0"
@@ -300,15 +302,15 @@ async function submit() {
             class="relative size-20 overflow-hidden rounded-[var(--md-sys-shape-small)] bg-[var(--md-sys-color-surface-container)]"
           >
             <img v-if="safeImageUrl(url)" loading="lazy" decoding="async" :src="safeImageUrl(url)" alt="" class="absolute inset-0 size-full object-cover">
-            <button
-              type="button"
+            <IconButton
               :data-testid="`order-evaluation-photo-remove-${index}`"
-              :aria-label="t('pages.orders.evaluation.removePhoto', { index: index + 1 })"
-              class="absolute right-0.5 top-0.5 grid size-6 place-items-center rounded-full bg-black/55 text-white transition hover:bg-black/75"
+              size="compact"
+              variant="overlay"
+              icon="i-lucide-x"
+              :label="t('pages.orders.evaluation.removePhoto', { index: index + 1 })"
+              class="absolute right-0.5 top-0.5"
               @click="removeImage(index)"
-            >
-              <UIcon name="i-lucide-x" class="size-3.5" />
-            </button>
+            />
           </div>
           <button
             v-if="remainingSlots > 0"

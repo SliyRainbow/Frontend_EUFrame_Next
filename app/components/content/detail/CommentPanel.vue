@@ -22,6 +22,7 @@ import type { ArticleCommentSubmitPayload, CommentSubmitResult } from '../../../
 import CommentThreadItem from './CommentThreadItem.vue'
 import { usePublicAppearances } from '../../../composables/decoration/usePublicAppearances'
 import InfiniteScrollSentinel from '../common/InfiniteScrollSentinel.vue'
+import IconButton from '../../ui/IconButton.vue'
 import LoadErrorState from '../../ui/LoadErrorState.vue'
 import MentionPicker from '../editor/MentionPicker.vue'
 import SmileyPicker from '../../shared/SmileyPicker.vue'
@@ -493,19 +494,20 @@ watch(
         >
 
         <!-- 待发送的贴图：缩略图 + 移除，发出后由 commentTextToHtml 拼成 <img loading="lazy" decoding="async"> 块 -->
-        <ul v-if="attachments.length" data-testid="comment-attachments" class="flex flex-wrap gap-2 px-4 pb-1">
+        <ul v-if="attachments.length" data-testid="comment-attachments" class="flex flex-wrap gap-2 px-4 pt-2 pb-1">
           <li v-for="url in attachments" :key="url" class="relative">
             <img loading="lazy" decoding="async" :src="url" alt="" class="size-16 rounded-lg object-cover">
-            <button
-              type="button"
+            <IconButton
               data-testid="comment-attachment-remove"
+              size="compact"
+              variant="overlay"
               :disabled="isSubmitting"
-              :aria-label="t('common.commentEditor.removeImage')"
-              class="absolute -right-1.5 -top-1.5 grid size-5 place-items-center rounded-full bg-slate-900/80 text-white transition hover:bg-slate-900 disabled:cursor-not-allowed disabled:opacity-60"
+              :label="t('common.commentEditor.removeImage')"
+              class="absolute -right-1.5 -top-1.5"
               @click="attachments = attachments.filter(item => item !== url)"
             >
-              <UIcon name="i-lucide-x" class="size-3" />
-            </button>
+              <UIcon name="i-lucide-x" class="size-3" aria-hidden="true" />
+            </IconButton>
           </li>
         </ul>
 
