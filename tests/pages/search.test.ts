@@ -450,7 +450,14 @@ describe('SearchPage', () => {
     expect(wrapper.find('[data-testid="search-empty-trending"]').exists()).toBe(false)
     expect(wrapper.findAll('[data-testid="search-empty-recent-item"]').map(el => el.text())).toEqual(['记录A', '记录B'])
 
-    await wrapper.findAll('[data-testid="search-empty-recent-remove"]')[0]!.trigger('click')
+    const removeButtons = wrapper.findAll('[data-testid="search-empty-recent-remove"]')
+    expect(removeButtons).toHaveLength(2)
+    for (const btn of removeButtons) {
+      expect(btn.classes()).toContain('size-6')
+      expect(btn.classes()).not.toContain('size-5')
+    }
+
+    await removeButtons[0]!.trigger('click')
     await nextTick()
     expect(wrapper.findAll('[data-testid="search-empty-recent-item"]').map(el => el.text())).toEqual(['记录B'])
 

@@ -573,6 +573,10 @@ describe('TopbarSearch', () => {
 
     const removeButtons = wrapper.findAll('[data-testid="topbar-search-recent-remove"]')
     expect(removeButtons).toHaveLength(2)
+    for (const btn of removeButtons) {
+      expect(btn.classes()).toContain('size-6')
+      expect(btn.classes()).not.toContain('size-5')
+    }
     await removeButtons[0]!.trigger('click')
     await nextTick()
 
@@ -584,6 +588,111 @@ describe('TopbarSearch', () => {
 
     expect(wrapper.find('[data-testid="topbar-search-recent"]').exists()).toBe(false)
     expect(window.localStorage.getItem(searchHistoryStorageKey('content'))).toBeNull()
+  })
+
+  it('exposes accessible modal semantics, traps Tab, closes on Escape from any control, and restores opener focus in the mobile search overlay', async () => {
+    vi.useRealTimers()
+    const opener = document.createElement('button')
+    opener.type = 'button'
+    opener.textContent = 'Open mobile search'
+    document.body.appendChild(opener)
+
+    const mobileGlobal = {
+      stubs: {
+        ...global.stubs,
+        Teleport: true
+      }
+    }
+    const wrapper = mount(TopbarSearch, { global: mobileGlobal, attachTo: document.body })
+    try {
+      opener.focus()
+      await (wrapper.vm as unknown as { open: () => Promise<void> }).open()
+      await nextTick()
+      await nextTick()
+
+      const dialog = wrapper.get('[data-testid="topbar-search-mobile-panel"]')
+      expect(dialog.attributes('role')).toBe('dialog')
+      expect(dialog.attributes('aria-modal')).toBe('true')
+      expect(dialog.attributes('tabindex')).toBe('-1')
+
+      const closeBtn = wrapper.get('[data-testid="topbar-search-mobile-close"]')
+      expect(closeBtn.attributes('aria-label')).toBe('关闭')
+      expect(closeBtn.attributes('aria-label')).not.toBe('更多操作')
+
+      const input = wrapper.get<HTMLInputElement>('[data-testid="topbar-search-mobile"]').element
+      expect(document.activeElement).toBe(input)
+
+      // Enter a keyword so the clear button (md-icon-button) is also rendered inside the overlay.
+      await wrapper.get('[data-testid="topbar-search-mobile"]').setValue('rain')
+      await nextTick()
+
+      const closeEl = wrapper.get('[data-testid="topbar-search-mobile-close"]').element as HTMLElement
+      const mobileInput = wrapper.get<HTMLInputElement>('[data-testid="topbar-search-mobile"]').element
+      const clearEl = wrapper.get('[data-testid="topbar-search-mobile-clear"]').element as HTMLElement
+      const rect = { x: 0, y: 0, width: 40, height: 40, top: 0, right: 40, bottom: 40, left: 0, toJSON: () => ({}) } as DOMRect
+      const rectList = Object.assign([rect], { item: (i: number) => (i === 0 ? rect : null) }) as unknown as DOMRectList
+      for (const el of [closeEl, mobileInput, clearEl]) {
+        Object.defineProperty(el, 'getClientRects', { configurable: true, value: () => rectList })
+      }
+
+      const closeFocusSpy = vi.spyOn(closeEl, 'focus').mockImplementation(() => {
+        Object.defineProperty(document, 'activeElement', { configurable: true, value: closeEl })
+      })
+      const clearFocusSpy = vi.spyOn(clearEl, 'focus').mockImplementation(() => {
+        Object.defineProperty(document, 'activeElement', { configurable: true, value: clearEl })
+      })
+
+      // Shift+Tab from first control (close button) wraps to last control (clear button).
+      closeEl.focus()
+      const shiftTab = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true })
+      closeEl.dispatchEvent(shiftTab)
+      expect(shiftTab.defaultPrevented).toBe(true)
+      expect(clearFocusSpy).toHaveBeenCalledTimes(1)
+      expect(document.activeElement).toBe(clearEl)
+
+      // Tab from last control (clear button) wraps back to first control (close button).
+      closeFocusSpy.mockClear()
+      const tabFromLast = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+      clearEl.dispatchEvent(tabFromLast)
+      expect(tabFromLast.defaultPrevented).toBe(true)
+      expect(closeFocusSpy).toHaveBeenCalledTimes(1)
+      expect(document.activeElement).toBe(closeEl)
+
+      // Escape during IME composition does not close the overlay.
+      delete (document as unknown as Record<string, unknown>).activeElement
+      mobileInput.focus()
+      const composingEsc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true, isComposing: true })
+      mobileInput.dispatchEvent(composingEsc)
+      await nextTick()
+      expect(wrapper.find('[data-testid="topbar-search-mobile-panel"]').exists()).toBe(true)
+
+      // Escape from a non-input control (clear button) closes the overlay and restores focus to opener.
+      clearEl.focus()
+      const escFromClear = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+      clearEl.dispatchEvent(escFromClear)
+      delete (document as unknown as Record<string, unknown>).activeElement
+      await nextTick()
+      await nextTick()
+
+      expect(escFromClear.defaultPrevented).toBe(true)
+      expect(wrapper.find('[data-testid="topbar-search-mobile-panel"]').exists()).toBe(false)
+      expect(document.activeElement).toBe(opener)
+
+      // Re-open and close via the close button also restores focus to opener.
+      await (wrapper.vm as unknown as { open: () => Promise<void> }).open()
+      await nextTick()
+      await nextTick()
+      expect(wrapper.find('[data-testid="topbar-search-mobile-panel"]').exists()).toBe(true)
+
+      await wrapper.get('[data-testid="topbar-search-mobile-close"]').trigger('click')
+      await nextTick()
+      await nextTick()
+      expect(wrapper.find('[data-testid="topbar-search-mobile-panel"]').exists()).toBe(false)
+      expect(document.activeElement).toBe(opener)
+    } finally {
+      wrapper.unmount()
+      opener.remove()
+    }
   })
 
   it('degrades gracefully to local recent history only when /api/v1/search/trending fails', async () => {
