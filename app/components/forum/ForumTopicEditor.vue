@@ -18,6 +18,7 @@ import UnsavedChangesGuard from '../ui/UnsavedChangesGuard.vue'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useForumBoards } from '../../composables/forum/useForumBoards'
 import { useForumModeration } from '../../composables/forum/useForumModeration'
+import { useForumQuickPostHandoff } from '../../composables/forum/useForumQuickPostHandoff'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProfile'
 import { useFeedback } from '../../composables/ui/useFeedback'
@@ -36,6 +37,7 @@ import {
 import { useFileUpload } from '../../composables/ui/useFileUpload'
 import { useUploadPolicy } from '../../composables/system/useUploadPolicy'
 import { ApiError } from '../../services/http'
+import { commentTextToHtml } from '../../utils/commentHtml'
 import { resolveErrorMessage } from '../../utils/errorMessage'
 import { forumTitleError, FORUM_TITLE_MAX_LENGTH } from '../../features/forum/model/topicWriting'
 import { forumHiddenRuleLabels } from '../../features/forum/presentation/hiddenContent'
@@ -44,6 +46,7 @@ const props = defineProps<{
   /** 编辑既有帖子；缺省为新建。 */
   topicId?: string
   initialBoard?: string
+  initialPoll?: boolean
 }>()
 
 const { t } = useI18n()
@@ -52,6 +55,7 @@ const apiBase = config.public.apiBase as string | undefined
 const feedback = useFeedback()
 const { boards, load: loadBoards } = useForumBoards()
 const { canModerate } = useForumModeration({ immediate: true })
+const handoff = useForumQuickPostHandoff()
 const siteSettings = useSiteSettings()
 const { profile } = useCurrentUserProfile()
 const { sessionKey, isAuthenticated, isBackoffice } = useAuthSession()
@@ -208,7 +212,11 @@ async function loadTopic() {
   const request = requests.begin(true)
   const target = props.topicId
   resetForm()
-  if (!isAuthenticated.value) { request.finish(); return }
+  if (!isAuthenticated.value) {
+    handoff.clear()
+    request.finish()
+    return
+  }
   loadingTopic.value = true
   try {
     await loadBoards()
@@ -234,6 +242,23 @@ async function loadTopic() {
         pollDuration.value = existingDeadline.value ? 'keep' : 0
         pollOptions.value = detail.poll.options.map(option => option.label)
       }
+    } else {
+      const draft = handoff.consume(sessionKey.value)
+      if (draft) {
+        if (draft.board && boards.value.some(item => item.slug === draft.board)) {
+          board.value = draft.board
+        }
+        type.value = draft.type
+        title.value = draft.title
+        topicName.value = draft.topicName
+        content.value = commentTextToHtml(draft.text, [], draft.images)
+        if (draft.cover && draft.images.includes(draft.cover)) {
+          coverImage.value = draft.cover
+        }
+      }
+      if (props.initialPoll) {
+        pollEnabled.value = true
+      }
     }
     if (!board.value) board.value = boards.value.find(item => item.slug === props.initialBoard)?.slug ?? boards.value[0]?.slug ?? ''
     savedSnapshot.value = computeSnapshot()
@@ -249,6 +274,10 @@ async function loadTopic() {
   }
 }
 
+watch(sessionKey, () => { handoff.clear() }, { flush: 'sync' })
+watch(() => props.initialPoll, (enabled) => {
+  if (!editing.value && enabled) pollEnabled.value = true
+})
 watch(identity, () => { void loadTopic() }, { flush: 'sync' })
 onMounted(() => { void loadTopic() })
 

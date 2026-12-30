@@ -12,6 +12,7 @@ import { createForumTopic, type ForumBoard, type ForumTopicDetail, type ForumTop
 import {
   canPostToForumBoard, forumTitleError, quickPostPayload, QUICK_POST_IMAGE_LIMIT, QUICK_POST_TEXT_LIMIT
 } from '../../features/forum/model/topicWriting'
+import { useForumQuickPostHandoff } from './useForumQuickPostHandoff'
 
 interface QuickPostImage {
   id: number
@@ -36,6 +37,7 @@ export function useForumQuickPost(options: {
   const identity = computed(() => JSON.stringify([sessionKey.value, isAuthenticated.value]))
   const requests = useRequestScope(identity)
   const uploader = useFileUpload()
+  const handoff = useForumQuickPostHandoff()
   const board = ref(options.activeBoard.value ?? '')
   const type = ref<ForumTopicType>('DISCUSSION')
   const title = ref('')
@@ -83,6 +85,7 @@ export function useForumQuickPost(options: {
   }
 
   watch(identity, () => {
+    handoff.clear()
     clear()
     topicName.value = ''
     inheritedSubject.value = ''
@@ -201,6 +204,6 @@ export function useForumQuickPost(options: {
   return {
     board, type, title, topicName, text, images, cover, error, result, dirty, busy, uploading, submitting,
     selectedBoard, postableBoards, boardAllowed, postingRestrictionReason,
-    accept: uploader.accept, addImages, removeImage, retryImage, submit
+    accept: uploader.accept, clear, addImages, removeImage, retryImage, submit
   }
 }

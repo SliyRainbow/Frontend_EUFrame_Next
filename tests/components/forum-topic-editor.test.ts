@@ -2,6 +2,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { nextTick, ref } from 'vue'
 import { navigateTo, resetNuxtImportMocks } from '#imports'
 import ForumTopicEditor from '../../app/components/forum/ForumTopicEditor.vue'
+import { useForumQuickPostHandoff } from '../../app/composables/forum/useForumQuickPostHandoff'
 import type { ForumTopicDetail } from '../../app/features/forum/api/forum'
 
 const api = vi.hoisted(() => ({ createForumTopic: vi.fn(), fetchForumTopic: vi.fn(), publishForumTopic: vi.fn(), updateForumTopic: vi.fn() }))
@@ -11,7 +12,7 @@ vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feed
 const session = { sessionKey: ref('A'), isAuthenticated: ref(true) }
 vi.mock('../../app/composables/auth/useAuthSession', () => ({ useAuthSession: () => session }))
 vi.mock('../../app/composables/forum/useForumBoards', () => ({ useForumBoards: () => ({
-  boards: ref([{ slug: 'general', name: 'General' }]), load: async () => {}
+  boards: ref([{ slug: 'general', name: 'General' }, { slug: 'water', name: 'Water' }]), load: async () => {}
 }) }))
 vi.mock('../../app/composables/ui/useFileUpload', () => ({ useFileUpload: () => ({ uploading: ref(false), accept: ref('.png'), upload: vi.fn() }) }))
 vi.mock('../../app/composables/system/useUploadPolicy', () => ({ useUploadPolicy: () => ({ hint: () => '' }) }))
@@ -26,9 +27,11 @@ function deferred<T>() {
   return { promise, resolve }
 }
 let wrapper: VueWrapper
-function setup(topicId?: string) {
-  wrapper = mount(ForumTopicEditor, { props: { topicId }, global: { stubs: {
-    UIcon: true, UMdSelect: true,
+function setup(topicId?: string, extraProps: { initialBoard?: string; initialPoll?: boolean } = {}) {
+  wrapper = mount(ForumTopicEditor, { props: { topicId, ...extraProps }, global: { stubs: {
+    UIcon: true,
+    UMdSelect: { props: ['modelValue', 'testId'], template: '<div :data-testid="testId" :data-value="modelValue" />' },
+    ForumSubjectPicker: { props: ['modelValue'], template: '<input data-testid="editor-subject" :value="modelValue" />' },
     ClientOnly: { template: '<slot />' },
     ContentRichTextEditor: { props: ['modelValue'], emits: ['update:modelValue'],
       template: '<textarea data-testid="body" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />' }
@@ -42,6 +45,7 @@ async function fill() {
 describe('forum editor request ownership', () => {
   beforeEach(() => {
     resetNuxtImportMocks()
+    useForumQuickPostHandoff().clear()
     session.sessionKey.value = 'A'
     session.isAuthenticated.value = true
     Object.values(api).forEach(mock => mock.mockReset())
@@ -158,5 +162,57 @@ describe('forum editor request ownership', () => {
     await wrapper.get('[data-testid="editor-submit"]').trigger('click')
     await flushPromises()
     expect(navigateTo).toHaveBeenCalledWith('/creator/topics')
+  })
+
+  it('consumes a quick-post handoff draft once, converts text and images to HTML, and toggles poll when initialPoll is true', async () => {
+    useForumQuickPostHandoff().save({
+      board: 'water',
+      type: 'QUESTION',
+      title: '从快捷发帖带来的标题',
+      topicName: '周末创作',
+      text: '第一行 <tag>\n第二行',
+      images: ['/api/v1/media/88/content'],
+      cover: '/api/v1/media/88/content'
+    }, 'A')
+
+    setup(undefined, { initialBoard: 'general', initialPoll: true })
+    await flushPromises()
+
+    expect(wrapper.get<HTMLInputElement>('[data-testid="editor-title"]').element.value).toBe('从快捷发帖带来的标题')
+    expect(wrapper.get<HTMLTextAreaElement>('[data-testid="body"]').element.value).toBe(
+      '<p>第一行 &lt;tag&gt;<br>第二行</p><p><img src="/api/v1/media/88/content" alt="" loading="lazy" decoding="async"></p>'
+    )
+    expect(wrapper.get('[data-testid="editor-board"]').attributes('data-value')).toBe('water')
+    expect(wrapper.get<HTMLInputElement>('[data-testid="editor-subject"]').element.value).toBe('周末创作')
+    expect(wrapper.get<HTMLInputElement>('[data-testid="editor-poll-toggle"]').element.checked).toBe(true)
+    expect(wrapper.find('img[src="/api/v1/media/88/content"]').exists()).toBe(true)
+
+    // Mounting again (simulating a refresh/re-entry) must not re-inject stale handoff data
+    wrapper.unmount()
+    setup(undefined, { initialBoard: 'general' })
+    await flushPromises()
+    expect(wrapper.get<HTMLInputElement>('[data-testid="editor-title"]').element.value).toBe('')
+    expect(wrapper.get<HTMLTextAreaElement>('[data-testid="body"]').element.value).toBe('')
+    expect(wrapper.get<HTMLInputElement>('[data-testid="editor-poll-toggle"]').element.checked).toBe(false)
+  })
+
+  it('drops handoff payload when sessionKey does not match or changes', async () => {
+    useForumQuickPostHandoff().save({
+      board: 'water',
+      type: 'DISCUSSION',
+      title: '账号 A 的私密草稿',
+      topicName: '',
+      text: '私密正文',
+      images: [],
+      cover: ''
+    }, 'A')
+
+    session.sessionKey.value = 'B'
+    setup()
+    await flushPromises()
+
+    expect(wrapper.get<HTMLInputElement>('[data-testid="editor-title"]').element.value).toBe('')
+    expect(wrapper.get<HTMLTextAreaElement>('[data-testid="body"]').element.value).toBe('')
+    expect(useForumQuickPostHandoff().pending.value).toBeNull()
   })
 })
