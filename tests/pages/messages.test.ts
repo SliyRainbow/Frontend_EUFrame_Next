@@ -89,6 +89,8 @@ function fetcherForRoutes(routes: Record<string, unknown>): MessageFetcher {
 }
 
 describe('MessagesPage deep link with ?with=', () => {
+  const originalFetch = (globalThis as { $fetch?: unknown }).$fetch
+
   beforeEach(() => {
     setActivePinia(createPinia())
     resetNuxtImportMocks()
@@ -101,6 +103,7 @@ describe('MessagesPage deep link with ?with=', () => {
 
   afterEach(() => {
     setSession(null)
+    ;(globalThis as { $fetch?: unknown }).$fetch = originalFetch
   })
 
   it('renders the guest hint when not signed in', async () => {
@@ -244,6 +247,395 @@ describe('MessagesPage deep link with ?with=', () => {
     expect(peerBubble.classes()).toContain('bg-[var(--md-sys-color-surface-container-high)]')
     expect(selfBubble.classes()).toContain('bg-[var(--md-sys-color-primary)]')
     expect(selfBubble.classes()).toContain('text-[var(--md-sys-color-on-primary)]')
+    wrapper.unmount()
+  })
+
+  it('separates system and interactions tabs with server-backed badges and scopes mark-all-read per tab', async () => {
+    setSession('tok', '10')
+    setMockRoute({ path: '/messages', query: {} })
+
+    const fetchMock = vi.fn(async (url: string, options?: { method?: string, query?: Record<string, string | number | boolean | undefined> }) => {
+      if (url === '/api/v1/messages/notifications' && options?.query?.category === 'system') {
+        return {
+          data: {
+            list: [{
+              id: 'sys-1',
+              type: 'ORDER_SHIPPED',
+              actorId: null,
+              actorName: null,
+              actorAvatar: null,
+              targetType: 'ORDER',
+              targetId: '1',
+              payload: { title: 'Order #1' },
+              read: false,
+              createdAt: '2026-11-06T00:00:00Z'
+            }],
+            nextCursor: null,
+            hasMore: false,
+            unreadCount: 5,
+            systemUnreadCount: 2,
+            interactionsUnreadCount: 3
+          }
+        }
+      }
+      if (url === '/api/v1/messages/notifications' && options?.query?.category === 'interactions') {
+        return {
+          data: {
+            list: [{
+              id: 'int-1',
+              type: 'FORUM_REPLY',
+              actorId: '42',
+              actorName: 'Alice',
+              actorAvatar: null,
+              targetType: 'TOPIC',
+              targetId: '9',
+              payload: { topicTitle: 'Topic 9' },
+              read: false,
+              createdAt: '2026-11-06T00:01:00Z'
+            }],
+            nextCursor: null,
+            hasMore: false,
+            unreadCount: 5,
+            systemUnreadCount: 2,
+            interactionsUnreadCount: 3
+          }
+        }
+      }
+      if (url === '/api/v1/messages/notifications/read') {
+        return { data: { updated: 2 } }
+      }
+      return { data: undefined }
+    })
+    ;(globalThis as { $fetch?: unknown }).$fetch = fetchMock
+
+    const fetcher = fetcherForRoutes({
+      '/api/v1/messages/conversations': { data: [] },
+      '/api/v1/messages/unread': { data: { total: 0 } }
+    })
+    const socket = createFakeSocket()
+    useMessageCenter({ clientOverride: socket, fetcher })
+
+    const wrapper = mount(MessagesPage, { global })
+    await flushPromises()
+    await flushPromises()
+
+    // Both tab badges reflect server-side category unread counts
+    expect(wrapper.get('[data-testid="messages-tab-system-unread"]').text()).toBe('2')
+    expect(wrapper.get('[data-testid="messages-tab-interactions-unread"]').text()).toBe('3')
+
+    // System tab shows only system items
+    await wrapper.get('[data-testid="messages-tab-system"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="notification-sys-1"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="notification-int-1"]').exists()).toBe(false)
+
+    // Interactions tab shows only interaction items
+    await wrapper.get('[data-testid="messages-tab-interactions"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="notification-int-1"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="notification-sys-1"]').exists()).toBe(false)
+
+    // Mark all read on System tab clears only system unread count and disables only system button
+    await wrapper.get('[data-testid="messages-tab-system"]').trigger('click')
+    await flushPromises()
+    const markAllBtn = wrapper.get('[data-testid="notifications-mark-all"]')
+    expect(markAllBtn.attributes('disabled')).toBeUndefined()
+    await markAllBtn.trigger('click')
+    await flushPromises()
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/messages/notifications/read',
+      expect.objectContaining({ method: 'POST', query: { category: 'system' } })
+    )
+    expect(wrapper.find('[data-testid="messages-tab-system-unread"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="notifications-mark-all"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[data-testid="messages-tab-interactions-unread"]').text()).toBe('3')
+
+    // Switching back to Interactions keeps mark-all enabled since interactions still has 3 unread
+    await wrapper.get('[data-testid="messages-tab-interactions"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="notifications-mark-all"]').attributes('disabled')).toBeUndefined()
+    wrapper.unmount()
+  })
+
+  it('shows inline retryable LoadErrorState on notification loadMore failure while preserving loaded items and blocking duplicate retries', async () => {
+    setSession('tok', '10')
+    setMockRoute({ path: '/messages', query: {} })
+
+    let resolveRetry!: (value: unknown) => void
+    const retryPromise = new Promise(resolve => { resolveRetry = resolve })
+    let systemCalls = 0
+    const fetchMock = vi.fn(async (url: string, options?: { query?: Record<string, string | number | boolean | undefined> }) => {
+      if (url === '/api/v1/messages/notifications' && options?.query?.category === 'system') {
+        systemCalls += 1
+        if (systemCalls === 1) {
+          return {
+            data: {
+              list: [{
+                id: 'sys-1',
+                type: 'ORDER_SHIPPED',
+                actorId: null,
+                actorName: null,
+                actorAvatar: null,
+                targetType: 'ORDER',
+                targetId: '1',
+                payload: {},
+                read: false,
+                createdAt: '2026-11-06T00:00:00Z'
+              }],
+              nextCursor: 'sys-1',
+              hasMore: true,
+              unreadCount: 2,
+              systemUnreadCount: 2,
+              interactionsUnreadCount: 0
+            }
+          }
+        }
+        if (systemCalls === 2) {
+          throw new Error('network error')
+        }
+        return await retryPromise
+      }
+      return { data: undefined }
+    })
+    ;(globalThis as { $fetch?: unknown }).$fetch = fetchMock
+
+    const fetcher = fetcherForRoutes({
+      '/api/v1/messages/conversations': { data: [] },
+      '/api/v1/messages/unread': { data: { total: 0 } }
+    })
+    useMessageCenter({ clientOverride: createFakeSocket(), fetcher })
+
+    const wrapper = mount(MessagesPage, { global })
+    await flushPromises()
+    await wrapper.get('[data-testid="messages-tab-system"]').trigger('click')
+    await flushPromises()
+
+    // Trigger loadMore -> fails
+    await wrapper.get('[data-testid="notifications-load-more"]').trigger('click')
+    await flushPromises()
+
+    // Already-loaded item is preserved and inline retryable error appears
+    expect(wrapper.find('[data-testid="notification-sys-1"]').exists()).toBe(true)
+    const retryBtn = wrapper.get('[data-testid="notifications-load-more-retry"]')
+    expect(retryBtn.attributes('disabled')).toBeUndefined()
+
+    // Click Retry -> pending disables button and blocks duplicate clicks
+    await retryBtn.trigger('click')
+    expect(wrapper.get('[data-testid="notifications-load-more-retry"]').attributes('disabled')).toBeDefined()
+    await wrapper.get('[data-testid="notifications-load-more-retry"]').trigger('click')
+    expect(systemCalls).toBe(3)
+
+    // Resolve retry -> appends page 2 and clears inline error
+    resolveRetry({
+      data: {
+        list: [{
+          id: 'sys-2',
+          type: 'ORDER_SHIPPED',
+          actorId: null,
+          actorName: null,
+          actorAvatar: null,
+          targetType: 'ORDER',
+          targetId: '2',
+          payload: {},
+          read: false,
+          createdAt: '2026-11-05T00:00:00Z'
+        }],
+        nextCursor: null,
+        hasMore: false,
+        unreadCount: 2,
+        systemUnreadCount: 2,
+        interactionsUnreadCount: 0
+      }
+    })
+    await flushPromises()
+    expect(wrapper.find('[data-testid="notifications-load-more-retry"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="notification-sys-1"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="notification-sys-2"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('keeps chat history errors retryable when messages exist, retries loadEarlierMessages, and binds pending on LoadErrorState', async () => {
+    setSession('tok', '10')
+    setMockRoute({ path: '/messages', query: { with: '42', name: 'Alice' } })
+
+    let historyCalls = 0
+    const historyQueries: Array<Record<string, string | number | boolean | undefined> | undefined> = []
+    const fetcher = vi.fn(async (url: string, options?: { query?: Record<string, string | number | boolean | undefined> }) => {
+      if (url === '/api/v1/messages/conversations') return { data: [] }
+      if (url === '/api/v1/messages/unread') return { data: { total: 0 } }
+      if (url === '/api/v1/messages/conversations/42/read') return { data: { updated: 0 } }
+      if (url === '/api/v1/messages/history') {
+        historyCalls += 1
+        historyQueries.push(options?.query)
+        if (historyCalls === 1) {
+          return {
+            data: {
+              list: [
+                { id: '200', senderId: '42', receiverId: '10', content: 'Latest', type: 1, createdAt: '2026-07-21T10:00:00Z', status: 2 }
+              ],
+              page: 0,
+              size: 30,
+              total: 2,
+              hasMore: true
+            }
+          }
+        }
+        if (historyCalls === 2) {
+          throw new Error('history network failure')
+        }
+        return {
+          data: {
+            list: [
+              { id: '150', senderId: '42', receiverId: '10', content: 'Earlier', type: 1, createdAt: '2026-07-21T09:00:00Z', status: 2 }
+            ],
+            page: 0,
+            size: 30,
+            total: 2,
+            hasMore: false
+          }
+        }
+      }
+      return { data: undefined }
+    }) as unknown as MessageFetcher
+
+    useMessageCenter({ clientOverride: createFakeSocket(), fetcher })
+
+    const wrapper = mount(MessagesPage, { global })
+    await flushPromises()
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="messages-bubble-200"]').exists()).toBe(true)
+
+    // Trigger loadEarlierMessages -> fails
+    await wrapper.get('[data-testid="messages-load-earlier"]').trigger('click')
+    await flushPromises()
+
+    // Existing bubble stays visible and messages-history-retry is rendered & retryable
+    expect(wrapper.find('[data-testid="messages-bubble-200"]').exists()).toBe(true)
+    const historyRetry = wrapper.get('[data-testid="messages-history-retry"]')
+    expect(historyRetry.attributes('disabled')).toBeUndefined()
+
+    // Clicking Retry invokes loadEarlierMessages (with beforeId='200'), not initial selectConversation
+    await historyRetry.trigger('click')
+    await flushPromises()
+
+    expect(historyQueries[2]).toMatchObject({ withUserId: '42', beforeId: '200' })
+    expect(wrapper.find('[data-testid="messages-bubble-150"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="messages-bubble-200"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="messages-history-retry"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('routes initial chat history retry to selectConversation when no messages are loaded', async () => {
+    setSession('tok', '10')
+    setMockRoute({ path: '/messages', query: { with: '42', name: 'Alice' } })
+
+    let historyCalls = 0
+    const historyQueries: Array<Record<string, string | number | boolean | undefined> | undefined> = []
+    const fetcher = vi.fn(async (url: string, options?: { query?: Record<string, string | number | boolean | undefined> }) => {
+      if (url === '/api/v1/messages/conversations') return { data: [] }
+      if (url === '/api/v1/messages/unread') return { data: { total: 0 } }
+      if (url === '/api/v1/messages/conversations/42/read') return { data: { updated: 0 } }
+      if (url === '/api/v1/messages/history') {
+        historyCalls += 1
+        historyQueries.push(options?.query)
+        if (historyCalls === 1) throw new Error('initial history failure')
+        return {
+          data: {
+            list: [
+              { id: '300', senderId: '42', receiverId: '10', content: 'Recovered', type: 1, createdAt: '2026-07-21T10:00:00Z', status: 2 }
+            ],
+            page: 0,
+            size: 30,
+            total: 1,
+            hasMore: false
+          }
+        }
+      }
+      return { data: undefined }
+    }) as unknown as MessageFetcher
+
+    useMessageCenter({ clientOverride: createFakeSocket(), fetcher })
+
+    const wrapper = mount(MessagesPage, { global })
+    await flushPromises()
+    await flushPromises()
+
+    const historyRetry = wrapper.get('[data-testid="messages-history-retry"]')
+    await historyRetry.trigger('click')
+    await flushPromises()
+
+    expect(historyQueries[1]?.beforeId).toBeUndefined()
+    expect(wrapper.find('[data-testid="messages-bubble-300"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="messages-history-retry"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('binds :pending on conversation list and initial notification LoadErrorState panels to block duplicate retries', async () => {
+    setSession('tok', '10')
+    setMockRoute({ path: '/messages', query: {} })
+
+    let resolveConversationsRetry!: (value: unknown) => void
+    const conversationsRetryPromise = new Promise(resolve => { resolveConversationsRetry = resolve })
+    let convCalls = 0
+    const fetcher = vi.fn(async (url: string) => {
+      if (url === '/api/v1/messages/conversations') {
+        convCalls += 1
+        if (convCalls === 1) throw new Error('conv offline')
+        return await conversationsRetryPromise
+      }
+      if (url === '/api/v1/messages/unread') return { data: { total: 0 } }
+      return { data: undefined }
+    }) as unknown as MessageFetcher
+
+    let resolveNotificationsRetry!: (value: unknown) => void
+    const notificationsRetryPromise = new Promise(resolve => { resolveNotificationsRetry = resolve })
+    let notifCalls = 0
+    ;(globalThis as { $fetch?: unknown }).$fetch = vi.fn(async (url: string) => {
+      if (url === '/api/v1/messages/notifications') {
+        notifCalls += 1
+        if (notifCalls === 1) throw new Error('notif offline')
+        return await notificationsRetryPromise
+      }
+      return { data: undefined }
+    })
+
+    useMessageCenter({ clientOverride: createFakeSocket(), fetcher })
+    const wrapper = mount(MessagesPage, { global })
+    await flushPromises()
+    await flushPromises()
+
+    // Conversation list retry button disables while pending
+    const listRetry = wrapper.get('[data-testid="messages-list-retry"]')
+    await listRetry.trigger('click')
+    await flushPromises()
+    expect(convCalls).toBe(2)
+    resolveConversationsRetry({ data: [] })
+    await flushPromises()
+
+    // Switch to System tab -> initial notification load failed
+    await wrapper.get('[data-testid="messages-tab-system"]').trigger('click')
+    await flushPromises()
+    // Note: tab switch triggers load('system') retry which is now pending while failed=true
+    const notifRetry = wrapper.get('[data-testid="notifications-retry"]')
+    expect(notifRetry.attributes('disabled')).toBeDefined()
+    const callsBeforeClick = notifCalls
+    await notifRetry.trigger('click')
+    expect(notifCalls).toBe(callsBeforeClick)
+
+    resolveNotificationsRetry({
+      data: {
+        list: [],
+        nextCursor: null,
+        hasMore: false,
+        unreadCount: 0,
+        systemUnreadCount: 0,
+        interactionsUnreadCount: 0
+      }
+    })
+    await flushPromises()
+    expect(wrapper.find('[data-testid="notifications-retry"]').exists()).toBe(false)
     wrapper.unmount()
   })
 })
