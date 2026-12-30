@@ -25,6 +25,7 @@ import {
   type ForumTopicSummary
 } from '../../features/forum/api/forum'
 import { ApiError, type Fetcher } from '../../services/http'
+import { resolveActionErrorMessage } from '../../utils/errorMessage'
 import { isValidId } from '../../utils/id'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useRequestScope } from '../ui/useRequestScope'
@@ -33,6 +34,15 @@ interface TopicSnapshot {
   owner: string
   detail: ForumTopicDetail
   replyPage: ForumReplyPage
+}
+
+export type ForumReplySubmitResult =
+  | { ok: true, reply: ForumReply }
+  | { ok: false, error?: string, aborted?: boolean }
+
+interface ReloadRepliesOptions {
+  sort?: ForumReplySort
+  authorOnly?: boolean
 }
 
 /** 「展开全部」每次续多少条楼中楼 */
@@ -88,6 +98,9 @@ export function useForumTopic(topicId: MaybeRefOrGetter<string>) {
   const related = ref<ForumTopicSummary[]>([])
   const relatedPending = ref(false)
   const repliesPending = ref(false)
+  const repliesError = ref<string | null>(null)
+  const loadMoreError = ref<string | null>(null)
+  let failedReloadOptions: ReloadRepliesOptions | null = null
   const submitting = ref(false)
   /** 正在请求中的互斥互动动作；按 key 记录，避免评分时收藏按钮也进入 busy 态。 */
   const togglingAction = ref<'favorite' | 'poll' | 'score' | null>(null)
@@ -107,6 +120,9 @@ export function useForumTopic(topicId: MaybeRefOrGetter<string>) {
     related.value = []
     relatedPending.value = false
     repliesPending.value = false
+    repliesError.value = null
+    loadMoreError.value = null
+    failedReloadOptions = null
     submitting.value = false
     togglingAction.value = null
     likingReplyIds.value = []
@@ -165,34 +181,47 @@ export function useForumTopic(topicId: MaybeRefOrGetter<string>) {
       : { ...page, items: [...replies.value, ...page.items], highlighted: highlightedReplies.value }
   }
 
-  /** 排序 / 只看楼主变化后从第一页重载楼层 */
-  async function reloadReplies(options?: { sort?: ForumReplySort, authorOnly?: boolean }) {
-    if (options?.sort) replySort.value = options.sort
-    if (options?.authorOnly !== undefined) authorOnly.value = options.authorOnly
+  /** 排序 / 只看楼主变化后从第一页重载楼层；请求成功前保留现有列表、排序与展开状态。 */
+  async function reloadReplies(options?: ReloadRepliesOptions) {
+    const nextSort = options?.sort ?? replySort.value
+    const nextAuthorOnly = options?.authorOnly ?? authorOnly.value
     const request = replyRequests.begin(true)
-    childRequests.invalidate()
-    expandingReplyIds.value = []
-    replyOverride.value = { items: [], highlighted: [], nextCursor: null, hasMore: false }
+    repliesError.value = null
+    loadMoreError.value = null
+    failedReloadOptions = null
     repliesPending.value = true
     try {
       const page = await fetchForumReplies(id.value, {
-        sort: replySort.value,
-        authorOnly: authorOnly.value
+        sort: nextSort,
+        authorOnly: nextAuthorOnly
       }, { apiBase, signal: request.signal })
       if (!request.current()) return
+      replySort.value = nextSort
+      authorOnly.value = nextAuthorOnly
+      childRequests.invalidate()
+      expandingReplyIds.value = []
       applyReplyPage(page, true)
     } catch (failure) {
-      if (failure instanceof ApiError && !request.current()) failure.silent = true
+      if (failure instanceof ApiError) failure.silent = true
+      if (!request.current()) return
+      failedReloadOptions = { sort: nextSort, authorOnly: nextAuthorOnly }
+      repliesError.value = resolveActionErrorMessage(failure, t, 'api.forum.fetchForumReplies')
     } finally {
       if (request.current()) repliesPending.value = false
       request.finish()
     }
   }
 
+  /** 重试上次失败的楼层排序/筛选重载请求。 */
+  async function retryReloadReplies() {
+    return reloadReplies(failedReloadOptions ?? { sort: replySort.value, authorOnly: authorOnly.value })
+  }
+
   async function loadMoreReplies() {
     const cursor = replyPage.value?.nextCursor
     if (!hasMore.value || !cursor || repliesPending.value) return
     const request = replyRequests.begin(true)
+    loadMoreError.value = null
     repliesPending.value = true
     try {
       const page = await fetchForumReplies(id.value, {
@@ -203,24 +232,33 @@ export function useForumTopic(topicId: MaybeRefOrGetter<string>) {
       if (!request.current()) return
       applyReplyPage(page, false)
     } catch (failure) {
-      if (failure instanceof ApiError && !request.current()) failure.silent = true
+      if (failure instanceof ApiError) failure.silent = true
+      if (!request.current()) return
+      loadMoreError.value = resolveActionErrorMessage(failure, t, 'api.forum.fetchForumReplies')
     } finally {
       if (request.current()) repliesPending.value = false
       request.finish()
     }
   }
 
-  async function submitReply(content: string, parent?: { replyId: string, replyToUserId?: string }) {
-    if (submitting.value) return null
+  async function submitReply(content: string, parent?: { replyId: string, replyToUserId?: string }): Promise<ForumReplySubmitResult> {
+    if (submitting.value) return { ok: false }
     submitting.value = true
-    return scopedAction((target, signal) => createForumReply(target, {
+    try {
+      const result = await scopedAction((target, signal) => createForumReply(target, {
         content,
         parentReplyId: parent?.replyId,
         replyToUserId: parent?.replyToUserId
       }, { apiBase, signal }), created => {
-      if (!authorOnly.value || created.author.id === topic.value?.author.id) insertReply(created, parent?.replyId)
-      if (topic.value) patchTopic({ replyCount: topic.value.replyCount + 1 })
-    }, () => { submitting.value = false })
+        if (!authorOnly.value || created.author.id === topic.value?.author.id) insertReply(created, parent?.replyId)
+        if (topic.value) patchTopic({ replyCount: topic.value.replyCount + 1 })
+      }, () => { submitting.value = false })
+      if (!result) return { ok: false, aborted: true }
+      return { ok: true, reply: result.value }
+    } catch (failure) {
+      if (failure instanceof ApiError) failure.silent = true
+      return { ok: false, error: resolveActionErrorMessage(failure, t, 'api.forum.createForumReply') }
+    }
   }
 
   /** 帖子加分 / 扣分；额度、自评这些规则都在后端，这里只负责把结果写回详情。 */
@@ -408,6 +446,8 @@ export function useForumTopic(topicId: MaybeRefOrGetter<string>) {
     hasMore,
     pending,
     repliesPending: computed(() => repliesPending.value),
+    repliesError: computed(() => repliesError.value),
+    loadMoreError: computed(() => loadMoreError.value),
     submitting: computed(() => submitting.value),
     togglingAction: computed(() => togglingAction.value),
     likingReplyIds: computed(() => likingReplyIds.value),
@@ -417,6 +457,7 @@ export function useForumTopic(topicId: MaybeRefOrGetter<string>) {
     authorOnly: computed(() => authorOnly.value),
     refresh,
     reloadReplies,
+    retryReloadReplies,
     loadMoreReplies,
     expandChildren,
     submitReply,

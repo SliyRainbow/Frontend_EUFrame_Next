@@ -74,9 +74,9 @@ watch(topicId, (value) => {
 
 // 首屏加载由 useForumTopic 内部的 useAsyncData 接管：SSR 直出、客户端跳转由骨架屏兜底
 const {
-  topic, replies, highlightedReplies, related, relatedPending, hasMore, pending, repliesPending, submitting, togglingAction,
+  topic, replies, highlightedReplies, related, relatedPending, hasMore, pending, repliesPending, repliesError, loadMoreError, submitting, togglingAction,
   likingReplyIds, expandingReplyIds, error, replySort,
-  refresh, reloadReplies, loadMoreReplies, expandChildren, submitReply, toggleFavorite,
+  refresh, reloadReplies, retryReloadReplies, loadMoreReplies, expandChildren, submitReply, toggleFavorite,
   toggleReplyLike, accept, markAccepted, syncReplyHighlight, votePoll,
   deleteTopic, deleteReply, removeReplyLocally, refreshDetail, rate
 } = useForumTopic(topicId)
@@ -301,20 +301,17 @@ async function handleCommentSubmit(payload: {
   mentions?: DraftMention[]
   images?: string[]
 }) {
-  try {
-    const unlocked = topic.value && (!topic.value.accessible || topic.value.contentHtml.includes('data-hide-locked="reply"'))
-    // 编辑框是纯文本，后端存的是净化后的富文本——这里做一次文本→HTML：
-    // 换行转 <br>、``` 转 pre/code、附件转 <img>，选中的 @ 对象还原成 span[data-mention]。
-    const result = await submitReply(
-      commentTextToHtml(payload.content, payload.mentions, payload.images),
-      payload.parentId ? { replyId: payload.parentId, replyToUserId: payload.replyToUserId } : undefined
-    )
-    if (!result) return
-    feedback.success({ title: t('forum.topic.replySuccess') })
-    if (unlocked) await refreshDetail()
-  } catch {
-    // ApiError 已由全局 http-errors 插件 toast
-  }
+  const unlocked = topic.value && (!topic.value.accessible || topic.value.contentHtml.includes('data-hide-locked="reply"'))
+  // 编辑框是纯文本，后端存的是净化后的富文本——这里做一次文本→HTML：
+  // 换行转 <br>、``` 转 pre/code、附件转 <img>，选中的 @ 对象还原成 span[data-mention]。
+  const result = await submitReply(
+    commentTextToHtml(payload.content, payload.mentions, payload.images),
+    payload.parentId ? { replyId: payload.parentId, replyToUserId: payload.replyToUserId } : undefined
+  )
+  if (!result.ok) return result
+  feedback.success({ title: t('forum.topic.replySuccess') })
+  if (unlocked) await refreshDetail()
+  return { ok: true as const }
 }
 
 /** 版主标记/取消精彩回复。 */
@@ -733,19 +730,21 @@ const typeBadge = computed(() => {
             :submitting="submitting"
             :has-more="hasMore"
             :loading-more="repliesPending"
+            :replies-error="repliesError"
+            :load-more-error="loadMoreError"
             :liking-ids="likingReplyIds"
             :expanding-ids="expandingReplyIds"
             :allow-creation="canReply"
             :acceptable="canAccept"
             :sort="replySort"
             :sort-options="replySortOptions"
+            :on-submit-comment="handleCommentSubmit"
             i18n-prefix="forum.topic"
             deletable
             reportable
             mentionable
             multiline
             :moderating="canModerateTopic"
-            @comment-submit="handleCommentSubmit"
             @comment-like="handleCommentLike"
             @comment-accept="handleCommentAccept"
             @comment-delete="handleCommentDelete"
@@ -753,6 +752,8 @@ const typeBadge = computed(() => {
             @comment-highlight="handleCommentHighlight"
             @comment-expand-children="({ commentId }) => expandChildren(commentId)"
             @load-more="loadMoreReplies"
+            @retry-replies="retryReloadReplies"
+            @retry-load-more="loadMoreReplies"
             @sort-change="handleReplySortChange"
             @view-user="handleViewUser"
           />

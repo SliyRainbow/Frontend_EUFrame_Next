@@ -1,4 +1,5 @@
 import { computed, onMounted, ref, toValue, watch, type MaybeRefOrGetter, type Ref, type WritableComputedRef } from 'vue'
+import { useI18n } from '#imports'
 import {
   deleteArticleComment,
   fetchArticleComments,
@@ -12,6 +13,7 @@ import type { ArticleCommentView } from '../../features/content/api/articleDetai
 import { commentTextToHtml } from '../../utils/commentHtml'
 import { ApiError } from '../../services/http'
 import { ApiProblemCode } from '../../services/apiProblemCode'
+import { resolveActionErrorMessage } from '../../utils/errorMessage'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useRequestScope } from '../ui/useRequestScope'
 
@@ -45,6 +47,10 @@ export interface ArticleCommentSubmitPayload {
   /** 已上传的贴图地址，随正文一起转成 <img> 块 */
   images?: string[]
 }
+
+export type CommentSubmitResult =
+  | { ok: true }
+  | { ok: false, error?: string }
 
 export interface UseArticleCommentsOptions {
   articleId: MaybeRefOrGetter<string>
@@ -93,6 +99,7 @@ const DEFAULT_SERVICES: ArticleCommentServices = {
  */
 export function useArticleComments(options: UseArticleCommentsOptions) {
   const services = { ...DEFAULT_SERVICES, ...options.services }
+  const { t } = useI18n()
   const submitting = ref(false)
   const loadingMore = ref(false)
   const likingIds = ref<string[]>([])
@@ -110,16 +117,16 @@ export function useArticleComments(options: UseArticleCommentsOptions) {
       : options.comments.value.length
   })
 
-  async function submit(payload: ArticleCommentSubmitPayload) {
+  async function submit(payload: ArticleCommentSubmitPayload): Promise<CommentSubmitResult> {
     if (!toValue(options.isAuthenticated)) {
       options.onLoginRequired()
-      return
+      return { ok: false }
     }
     const articleId = toValue(options.articleId)
-    if (!articleId || submitting.value || !toValue(options.allowCreation)) return
+    if (!articleId || submitting.value || !toValue(options.allowCreation)) return { ok: false }
     const text = payload.content.trim()
     const images = payload.images ?? []
-    if (!text && !images.length) return
+    if (!text && !images.length) return { ok: false }
     // 编辑框是纯文本，后端存的是净化后的富文本：换行转 <br>、``` 转 pre/code、附件转 <img>，
     // 点选的 @ 对象还原成 span[data-mention]。与论坛回复走同一个转换。
     const content = commentTextToHtml(text, payload.mentions, images)
@@ -133,19 +140,20 @@ export function useArticleComments(options: UseArticleCommentsOptions) {
         replyToUserId: payload.replyToUserId ?? null,
         mentionUserIds: payload.mentions?.map(mention => mention.id) ?? []
       }, { apiBase: toValue(options.apiBase), signal: request.signal })
-      if (!request.current()) return
+      if (!request.current()) return { ok: false }
       if (comment.pending) {
         options.onSubmitSuccess?.({ pending: true })
-        return
+        return { ok: true }
       }
       options.comments.value = insertComment(options.comments.value, comment, payload.parentId)
       options.onCountChange?.(1)
       options.onSubmitSuccess?.({ pending: false })
+      return { ok: true }
     } catch (error) {
       if (error instanceof ApiError) error.silent = true
-      if (!request.current()) return
-      options.onError?.(error)
+      if (!request.current()) return { ok: false }
       if (isCommentsClosedError(error)) await options.onCommentsClosed?.()
+      return { ok: false, error: resolveActionErrorMessage(error, t, 'feedback.actions.commentFailed') }
     } finally {
       if (request.current()) submitting.value = false
       request.finish()

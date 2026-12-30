@@ -26,8 +26,9 @@ vi.mock('../../app/composables/auth/useAuthSession', () => ({ useAuthSession: ()
 
 function deferred<T>() {
   let resolve!: (value: T) => void
-  const promise = new Promise<T>(done => { resolve = done })
-  return { promise, resolve }
+  let reject!: (reason?: unknown) => void
+  const promise = new Promise<T>((done, fail) => { resolve = done; reject = fail })
+  return { promise, resolve, reject }
 }
 function detail(id: string): ForumTopicDetail {
   return { id, title: id, author: { id: '7', displayName: 'author', avatarUrl: '' }, favoriteCount: 3,
@@ -102,7 +103,7 @@ describe('forum topic response ownership', () => {
     old.resolve(page('obsolete-desc'))
     await first
     expect(topic.repliesPending.value).toBe(true)
-    expect(topic.replies.value).toEqual([])
+    expect(topic.replies.value.map(row => row.id)).toEqual(['initial'])
     current.resolve(page('current-asc'))
     await second
     expect(topic.replySort.value).toBe('asc')
@@ -143,7 +144,7 @@ describe('forum topic response ownership', () => {
     oldDetail.resolve({ ...detail('1'), favoriteCount: 99 })
     oldReply.resolve(reply('old-created'))
     await refreshing
-    expect(await submitting).toBeNull()
+    expect(await submitting).toEqual({ ok: false, aborted: true })
     expect(topic.topic.value?.favoriteCount).toBe(3)
     expect(topic.replies.value.some(row => row.id === 'old-created')).toBe(false)
   })
@@ -160,5 +161,127 @@ describe('forum topic response ownership', () => {
     poll.resolve({ id: 'obsolete-poll' })
     expect(await voting).toBeNull()
     expect(topic.topic.value?.poll?.id).toBe('poll')
+  })
+
+  it('preserves loaded replies, highlighted replies, sort, and child expansions on reload failure and retries failed options', async () => {
+    const initialPage: ForumReplyPage = {
+      items: [reply('initial')],
+      highlighted: [reply('featured-1')],
+      hasMore: true,
+      nextCursor: 'cursor-1'
+    }
+    api.fetchForumReplies.mockResolvedValueOnce(initialPage)
+    const { topic } = setup()
+    await flushPromises()
+
+    const childReq = deferred<{ items: ForumReply[] }>()
+    api.fetchForumReplyChildren.mockReturnValueOnce(childReq.promise)
+    const expanding = topic.expandChildren('initial')
+
+    const failure = new ApiError(500, '服务端繁忙')
+    api.fetchForumReplies.mockRejectedValueOnce(failure)
+    await topic.reloadReplies({ sort: 'hot', authorOnly: true })
+
+    expect(failure.silent).toBe(true)
+    expect(topic.repliesError.value).toBe('服务端繁忙')
+    expect(topic.replySort.value).toBe('asc')
+    expect(topic.authorOnly.value).toBe(false)
+    expect(topic.replies.value.map(row => row.id)).toEqual(['initial'])
+    expect(topic.highlightedReplies.value.map(row => row.id)).toEqual(['featured-1'])
+    expect(topic.expandingReplyIds.value).toEqual(['initial'])
+
+    // 失败的重载不会中断已在进行中的楼中楼展开
+    childReq.resolve({ items: [reply('child-1')] })
+    await expanding
+    expect(topic.replies.value[0]?.children.map(child => child.id)).toEqual(['child-1'])
+
+    // 点击重试会重复上次失败的 sort / authorOnly 参数并替换列表
+    api.fetchForumReplies.mockResolvedValueOnce(page('hot-author'))
+    await topic.retryReloadReplies()
+    expect(api.fetchForumReplies).toHaveBeenLastCalledWith(
+      '1',
+      { sort: 'hot', authorOnly: true },
+      expect.anything()
+    )
+    expect(topic.repliesError.value).toBeNull()
+    expect(topic.replySort.value).toBe('hot')
+    expect(topic.authorOnly.value).toBe(true)
+    expect(topic.replies.value.map(row => row.id)).toEqual(['hot-author'])
+  })
+
+  it('preserves loaded replies and cursor on loadMoreReplies failure and retries the same cursor', async () => {
+    const { topic } = setup()
+    await flushPromises()
+
+    const failure = new ApiError(503, '翻页超时')
+    api.fetchForumReplies.mockRejectedValueOnce(failure)
+    await topic.loadMoreReplies()
+
+    expect(failure.silent).toBe(true)
+    expect(topic.loadMoreError.value).toBe('翻页超时')
+    expect(topic.replies.value.map(row => row.id)).toEqual(['initial'])
+    expect(topic.hasMore.value).toBe(true)
+
+    api.fetchForumReplies.mockResolvedValueOnce(page('second-page', false))
+    await topic.loadMoreReplies()
+
+    expect(api.fetchForumReplies).toHaveBeenLastCalledWith(
+      '1',
+      { cursor: 'next', sort: 'asc', authorOnly: false },
+      expect.anything()
+    )
+    expect(topic.loadMoreError.value).toBeNull()
+    expect(topic.replies.value.map(row => row.id)).toEqual(['initial', 'second-page'])
+    expect(topic.hasMore.value).toBe(false)
+  })
+
+  it('suppresses errors from superseded reload requests and clears errors on topic switch', async () => {
+    const { id, topic } = setup()
+    await flushPromises()
+
+    const abortedReload = deferred<ForumReplyPage>()
+    const activeReload = deferred<ForumReplyPage>()
+    api.fetchForumReplies
+      .mockReturnValueOnce(abortedReload.promise)
+      .mockReturnValueOnce(activeReload.promise)
+
+    const first = topic.reloadReplies({ sort: 'desc' })
+    const second = topic.reloadReplies({ sort: 'hot' })
+
+    const abortError = new ApiError(0, 'Request aborted')
+    abortedReload.reject(abortError)
+    await first
+
+    expect(abortError.silent).toBe(true)
+    expect(topic.repliesError.value).toBeNull()
+
+    const activeError = new ApiError(500, '热点排序失败')
+    activeReload.reject(activeError)
+    await second
+    expect(topic.repliesError.value).toBe('热点排序失败')
+
+    // 切换帖子时立即清空错误态
+    api.fetchForumReplies.mockResolvedValueOnce(page('topic-2-initial'))
+    id.value = '2'
+    expect(topic.repliesError.value).toBeNull()
+    expect(topic.loadMoreError.value).toBeNull()
+    await flushPromises()
+  })
+
+  it('returns explicit submission outcome and silences ApiError when submitReply fails', async () => {
+    const { topic } = setup()
+    await flushPromises()
+
+    const failure = new ApiError(400, '内容不能为空')
+    api.createForumReply.mockRejectedValueOnce(failure)
+    const failed = await topic.submitReply('<p>test</p>')
+    expect(failed).toEqual({ ok: false, error: '内容不能为空' })
+    expect(failure.silent).toBe(true)
+    expect(topic.submitting.value).toBe(false)
+
+    const created = reply('created-1')
+    api.createForumReply.mockResolvedValueOnce(created)
+    const succeeded = await topic.submitReply('<p>retry</p>')
+    expect(succeeded).toEqual({ ok: true, reply: created })
   })
 })

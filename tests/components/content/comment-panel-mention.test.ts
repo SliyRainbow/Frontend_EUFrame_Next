@@ -1,7 +1,8 @@
-import { mount } from '@vue/test-utils'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetNuxtImportMocks } from '#imports'
 import CommentPanel from '../../../app/components/content/detail/CommentPanel.vue'
+import type { ArticleCommentSubmitPayload, CommentSubmitResult } from '../../../app/composables/content/useArticleComments'
 import { useAuthDialog } from '../../../app/composables/auth/useAuthDialog'
 import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
 
@@ -79,8 +80,9 @@ describe('CommentPanel @ mentions', () => {
     expect(wrapper.find('[data-testid="comment-mention"]').exists()).toBe(true)
   })
 
-  it('inserts the readable token and emits the picked user on submit', async () => {
-    const wrapper = mount(CommentPanel, { global, props: { comments, mentionable: true, allowCreation: true } })
+  it('inserts the readable token and submits the picked user via onSubmitComment', async () => {
+    const onSubmitComment = vi.fn<(payload: ArticleCommentSubmitPayload) => Promise<CommentSubmitResult>>(async () => ({ ok: true }))
+    const wrapper = mount(CommentPanel, { global, props: { comments, mentionable: true, allowCreation: true, onSubmitComment } })
 
     await wrapper.get('[data-testid="comment-mention"]').trigger('click')
     await wrapper.get('[data-testid="stub-pick"]').trigger('click')
@@ -90,25 +92,56 @@ describe('CommentPanel @ mentions', () => {
 
     await wrapper.get('[data-testid="comment-input"]').setValue('@圣刃 在吗')
     await wrapper.get('[data-testid="comment-submit"]').trigger('click')
+    await flushPromises()
 
-    const submitted = wrapper.emitted('comment-submit')
-    expect(submitted).toHaveLength(1)
-    expect(submitted?.[0]?.[0]).toEqual({
+    expect(onSubmitComment).toHaveBeenCalledTimes(1)
+    expect(onSubmitComment).toHaveBeenCalledWith({
       content: '@圣刃 在吗',
       mentions: [{ id: '42', label: '圣刃' }]
     })
+    expect(input.value).toBe('')
   })
 
-  it('clears the mention list after submitting so the next reply starts clean', async () => {
-    const wrapper = mount(CommentPanel, { global, props: { comments, mentionable: true, allowCreation: true } })
+  it('clears the mention list after confirmed success so the next reply starts clean', async () => {
+    const onSubmitComment = vi.fn<(payload: ArticleCommentSubmitPayload) => Promise<CommentSubmitResult>>(async () => ({ ok: true }))
+    const wrapper = mount(CommentPanel, { global, props: { comments, mentionable: true, allowCreation: true, onSubmitComment } })
 
     await wrapper.get('[data-testid="comment-mention"]').trigger('click')
     await wrapper.get('[data-testid="stub-pick"]').trigger('click')
     await wrapper.get('[data-testid="comment-submit"]').trigger('click')
+    await flushPromises()
 
     await wrapper.get('[data-testid="comment-input"]').setValue('第二条')
     await wrapper.get('[data-testid="comment-submit"]').trigger('click')
+    await flushPromises()
 
-    expect(wrapper.emitted('comment-submit')?.[1]?.[0]).toEqual({ content: '第二条', mentions: [] })
+    expect(onSubmitComment).toHaveBeenNthCalledWith(2, { content: '第二条', mentions: [] })
+  })
+
+  it('preserves draft and mentions when submission fails and retries cleanly', async () => {
+    const onSubmitComment = vi.fn<(payload: ArticleCommentSubmitPayload) => Promise<CommentSubmitResult>>()
+      .mockResolvedValueOnce({ ok: false, error: '提交失败' })
+      .mockResolvedValueOnce({ ok: true })
+    const wrapper = mount(CommentPanel, { global, props: { comments, mentionable: true, allowCreation: true, onSubmitComment } })
+
+    await wrapper.get('[data-testid="comment-mention"]').trigger('click')
+    await wrapper.get('[data-testid="stub-pick"]').trigger('click')
+    await wrapper.get('[data-testid="comment-input"]').setValue('@圣刃 重试测试')
+    await wrapper.get('[data-testid="comment-submit"]').trigger('click')
+    await flushPromises()
+
+    const input = wrapper.get('[data-testid="comment-input"]').element as HTMLInputElement
+    expect(input.value).toBe('@圣刃 重试测试')
+    expect(wrapper.get('[data-testid="comment-error"]').text()).toBe('提交失败')
+
+    await wrapper.get('[data-testid="comment-submit"]').trigger('click')
+    await flushPromises()
+
+    expect(onSubmitComment).toHaveBeenNthCalledWith(2, {
+      content: '@圣刃 重试测试',
+      mentions: [{ id: '42', label: '圣刃' }]
+    })
+    expect(input.value).toBe('')
+    expect(wrapper.find('[data-testid="comment-error"]').exists()).toBe(false)
   })
 })

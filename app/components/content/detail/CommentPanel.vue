@@ -15,11 +15,14 @@ import { useFileUpload } from '../../../composables/ui/useFileUpload'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { prefersReducedMotion } from '../../../composables/ui/useReducedMotion'
 import { ApiError } from '../../../services/http'
+import { resolveActionErrorMessage } from '../../../utils/errorMessage'
 import { safeImageUrl } from '../../../utils/safeUrl'
 import { vImageFailure } from '../../../utils/imageFailure'
+import type { ArticleCommentSubmitPayload, CommentSubmitResult } from '../../../composables/content/useArticleComments'
 import CommentThreadItem from './CommentThreadItem.vue'
 import { usePublicAppearances } from '../../../composables/decoration/usePublicAppearances'
 import InfiniteScrollSentinel from '../common/InfiniteScrollSentinel.vue'
+import LoadErrorState from '../../ui/LoadErrorState.vue'
 import MentionPicker from '../editor/MentionPicker.vue'
 import SmileyPicker from '../../shared/SmileyPicker.vue'
 
@@ -64,6 +67,12 @@ const props = defineProps<{
   highlightedComments?: ArticleCommentView[]
   /** 正在展开楼中楼的主楼 id 集合 */
   expandingIds?: string[]
+  /** 异步提交回调：仅在返回 `{ ok: true }` 后清空草稿/附件并关闭内联回复框 */
+  onSubmitComment?: (payload: ArticleCommentSubmitPayload) => Promise<CommentSubmitResult>
+  /** 回复列表重载失败提示：传入时在列表上方展示紧凑重试条并隐藏空态 */
+  repliesError?: string | null
+  /** 分页加载更多失败提示：传入时隐藏哨兵并在底部展示紧凑重试条 */
+  loadMoreError?: string | null
 }>()
 
 /** 这一页露脸的所有作者（主楼、楼中楼、精彩回复），老站游客没有账号、不算。 */
@@ -82,9 +91,12 @@ const authorIds = computed(() => {
 const { appearances } = usePublicAppearances(authorIds)
 
 const emit = defineEmits<{
-  (e: 'comment-submit', payload: { content: string; parentId?: string; replyToUserId?: string; mentions?: DraftMention[]; images?: string[] }): void
   (e: 'comment-like', payload: { commentId: string }): void
   (e: 'load-more'): void
+  /** 重试重载评论/回复列表 */
+  (e: 'retry-replies'): void
+  /** 重试分页加载更多 */
+  (e: 'retry-load-more'): void
   /** 点击评论作者头像 / 昵称：跳转到该用户的公开主页 */
   (e: 'view-user', userId: string | number): void
   /** 论坛提问帖：楼主采纳某条根评论 */
@@ -107,6 +119,7 @@ const { openAuthDialog } = useAuthDialog()
 
 const draft = ref('')
 const errorMessage = ref('')
+const localSubmitting = ref(false)
 /** 已上传待随本条评论一起发出的图片地址（仅 multiline 模式）。 */
 const attachments = ref<string[]>([])
 
@@ -140,8 +153,18 @@ const creationAllowed = computed(() => props.allowCreation !== false)
 const placeholder = computed(() => !creationAllowed.value ? t(`${prefix.value}.comments.closed`) : isAuthenticated.value
   ? t(`${prefix.value}.comments.placeholder`)
   : t(`${prefix.value}.comments.placeholderGuest`))
+// ---------- 贴图与代码块（仅论坛的多行编辑框） ----------
+
+const { uploading, upload, accept: imageAccept } = useFileUpload()
+const feedback = useFeedback()
+const fileInputRef = ref<HTMLInputElement | null>(null)
+const { el: draftTextareaRef, resize: resizeDraft } = useAutoGrowTextarea(draft)
+
+const isSubmitting = computed(() => Boolean(props.submitting) || localSubmitting.value)
+const isBusy = computed(() => isSubmitting.value || uploading.value)
+
 // 只贴图不写字也是一条有效回复
-const buttonDisabled = computed(() => !creationAllowed.value || Boolean(props.submitting)
+const buttonDisabled = computed(() => !creationAllowed.value || isBusy.value
   || (draft.value.trim().length === 0 && attachments.value.length === 0))
 const headerCount = computed(() => props.totalCount ?? props.comments.length)
 const likingSet = computed(() => new Set(props.likingIds ?? []))
@@ -159,7 +182,7 @@ function handleInputClick() {
 }
 
 function insertSmiley(code: string) {
-  if (!creationAllowed.value) return
+  if (!creationAllowed.value || isSubmitting.value) return
   if (!isAuthenticated.value) {
     void openAuthDialog('login')
     return
@@ -167,8 +190,8 @@ function insertSmiley(code: string) {
   draft.value += code
 }
 
-function submit() {
-  if (!creationAllowed.value) return
+async function submit() {
+  if (!creationAllowed.value || isBusy.value) return
   errorMessage.value = ''
   if (!isAuthenticated.value) {
     void openAuthDialog('login')
@@ -176,22 +199,28 @@ function submit() {
   }
   const text = draft.value.trim()
   if (!text && !attachments.value.length) return
-  emit('comment-submit', {
-    content: text,
-    mentions: [...mainMention.mentions.value],
-    // 没贴图就不带这个字段：文章评论那条路径的载荷保持原样
-    ...(attachments.value.length ? { images: [...attachments.value] } : {})
-  })
-  mainMention.reset()
-  attachments.value = []
+  if (!props.onSubmitComment) return
+  localSubmitting.value = true
+  try {
+    const result = await props.onSubmitComment({
+      content: text,
+      mentions: [...mainMention.mentions.value],
+      // 没贴图就不带这个字段：文章评论那条路径的载荷保持原样
+      ...(attachments.value.length ? { images: [...attachments.value] } : {})
+    })
+    if (result.ok) {
+      mainMention.reset()
+      attachments.value = []
+      errorMessage.value = ''
+    } else if ('error' in result && result.error) {
+      errorMessage.value = result.error
+    }
+  } catch (error) {
+    errorMessage.value = resolveActionErrorMessage(error, t, 'feedback.actions.commentFailed')
+  } finally {
+    localSubmitting.value = false
+  }
 }
-
-// ---------- 贴图与代码块（仅论坛的多行编辑框） ----------
-
-const { uploading, upload, accept: imageAccept } = useFileUpload()
-const feedback = useFeedback()
-const fileInputRef = ref<HTMLInputElement | null>(null)
-const { el: draftTextareaRef, resize: resizeDraft } = useAutoGrowTextarea(draft)
 
 async function pickImages(event: Event) {
   const input = event.target as HTMLInputElement
@@ -210,6 +239,7 @@ async function pickImages(event: Event) {
 
 /** 插入一对 ``` 围栏并把光标停在中间；提交时由 commentTextToHtml 转成 pre/code。 */
 function insertCodeFence() {
+  if (!creationAllowed.value || isSubmitting.value) return
   const node = draftTextareaRef.value
   const fence = '```\n\n```'
   if (!node) {
@@ -229,7 +259,7 @@ function insertCodeFence() {
 }
 
 function startReply(rootCommentId: string) {
-  if (!creationAllowed.value) return
+  if (!creationAllowed.value || isSubmitting.value) return
   if (!isAuthenticated.value) {
     void openAuthDialog('login')
     return
@@ -237,19 +267,39 @@ function startReply(rootCommentId: string) {
   // 切换：如果已经在回复同一个根评论 → 收起；否则切到新的根评论
   replyingToId.value = replyingToId.value === rootCommentId ? null : rootCommentId
   replyMention.reset()
+  errorMessage.value = ''
 }
 
-function submitReply(rootCommentId: string, replyToUserId: string) {
+async function submitReply(rootCommentId: string, replyToUserId: string) {
+  if (!creationAllowed.value || isBusy.value) return
+  errorMessage.value = ''
+  if (!isAuthenticated.value) {
+    void openAuthDialog('login')
+    return
+  }
   const text = replyDraft.value.trim()
   if (!text) return
-  emit('comment-submit', {
-    content: text,
-    parentId: rootCommentId,
-    replyToUserId,
-    mentions: [...replyMention.mentions.value]
-  })
-  replyingToId.value = null
-  replyMention.reset()
+  if (!props.onSubmitComment) return
+  localSubmitting.value = true
+  try {
+    const result = await props.onSubmitComment({
+      content: text,
+      parentId: rootCommentId,
+      replyToUserId,
+      mentions: [...replyMention.mentions.value]
+    })
+    if (result.ok) {
+      replyingToId.value = null
+      replyMention.reset()
+      errorMessage.value = ''
+    } else if ('error' in result && result.error) {
+      errorMessage.value = result.error
+    }
+  } catch (error) {
+    errorMessage.value = resolveActionErrorMessage(error, t, 'feedback.actions.commentFailed')
+  } finally {
+    localSubmitting.value = false
+  }
 }
 
 function handleLike(comment: ArticleCommentView) {
@@ -299,6 +349,14 @@ async function locateTargetComment() {
 }
 
 // 哨兵节点的 v-if 由 hasMore 控制——hasMore 切换时 ref 可能变 null/重新挂载，所以 watch
+watch([draft, replyDraft, attachments], () => {
+  if (errorMessage.value) errorMessage.value = ''
+})
+
+watch(isSubmitting, (active) => {
+  if (active) mentionPickerOpen.value = false
+})
+
 watch(creationAllowed, (allowed) => {
   if (allowed) return
   replyingToId.value = null
@@ -401,10 +459,10 @@ watch(
           rows="1"
           :placeholder="placeholder"
           :readonly="!isAuthenticated"
-          :disabled="!creationAllowed"
+          :disabled="!creationAllowed || isSubmitting"
           class="w-full resize-none bg-transparent px-4 pt-3 pb-2 text-sm leading-relaxed text-slate-700 outline-none placeholder:text-slate-400 disabled:cursor-not-allowed dark:text-slate-100"
-          @keydown.enter.ctrl.exact.prevent="submit"
-          @keydown.enter.meta.exact.prevent="submit"
+          @keydown.enter.ctrl.exact.prevent="!isBusy && submit()"
+          @keydown.enter.meta.exact.prevent="!isBusy && submit()"
           @click="handleInputClick"
         />
         <input
@@ -414,9 +472,9 @@ watch(
           type="text"
           :placeholder="placeholder"
           :readonly="!isAuthenticated"
-          :disabled="!creationAllowed"
+          :disabled="!creationAllowed || isSubmitting"
           class="w-full bg-transparent px-4 pt-3 pb-2 text-sm text-slate-700 outline-none placeholder:text-slate-400 disabled:cursor-not-allowed dark:text-slate-100"
-          @keyup.enter="submit"
+          @keyup.enter="!isBusy && submit()"
           @click="handleInputClick"
         >
 
@@ -427,8 +485,9 @@ watch(
             <button
               type="button"
               data-testid="comment-attachment-remove"
+              :disabled="isSubmitting"
               :aria-label="t('common.commentEditor.removeImage')"
-              class="absolute -right-1.5 -top-1.5 grid size-5 place-items-center rounded-full bg-slate-900/80 text-white transition hover:bg-slate-900"
+              class="absolute -right-1.5 -top-1.5 grid size-5 place-items-center rounded-full bg-slate-900/80 text-white transition hover:bg-slate-900 disabled:cursor-not-allowed disabled:opacity-60"
               @click="attachments = attachments.filter(item => item !== url)"
             >
               <UIcon name="i-lucide-x" class="size-3" />
@@ -437,13 +496,13 @@ watch(
         </ul>
 
         <div class="flex items-center gap-1 px-2.5 pb-2">
-          <SmileyPicker v-if="creationAllowed" :disabled="!creationAllowed" @select="insertSmiley" />
+          <SmileyPicker v-if="creationAllowed" :disabled="!creationAllowed || isSubmitting" @select="insertSmiley" />
           <!-- 贴图与代码块跟着 multiline 走：论坛回复与文章评论都开，两边能力一致 -->
           <template v-if="multiline && isAuthenticated">
             <button
               type="button"
               data-testid="comment-attach-image"
-              :disabled="!creationAllowed || uploading"
+              :disabled="!creationAllowed || uploading || isSubmitting"
               :title="t('common.commentEditor.attachImage')"
               :aria-label="t('common.commentEditor.attachImage')"
               class="grid size-8 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:bg-slate-800"
@@ -462,7 +521,7 @@ watch(
             <button
               type="button"
               data-testid="comment-insert-code"
-              :disabled="!creationAllowed"
+              :disabled="!creationAllowed || isSubmitting"
               :title="t('common.commentEditor.insertCode')"
               :aria-label="t('common.commentEditor.insertCode')"
               class="grid size-8 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:bg-slate-800"
@@ -477,16 +536,16 @@ watch(
               ref="mentionButton"
               type="button"
               data-testid="comment-mention"
-              :disabled="!creationAllowed"
+              :disabled="!creationAllowed || isSubmitting"
               :title="t('creator.editor.richText.mention')"
               :aria-label="t('creator.editor.richText.mention')"
               :aria-expanded="mentionPickerOpen"
               class="grid size-8 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:bg-slate-800"
-              @click="mentionPickerOpen = !mentionPickerOpen"
+              @click="!isSubmitting && (mentionPickerOpen = !mentionPickerOpen)"
             >
               <UIcon name="i-lucide-at-sign" class="size-5" />
             </button>
-            <MentionPicker :open="mentionPickerOpen" :anchor="mentionButton" @select="pickMention" @close="mentionPickerOpen = false" />
+            <MentionPicker :open="mentionPickerOpen && !isSubmitting" :anchor="mentionButton" @select="pickMention" @close="mentionPickerOpen = false" />
           </template>
           <md-filled-button
             data-testid="comment-submit"
@@ -495,7 +554,7 @@ watch(
             :disabled="buttonDisabled"
             @click="submit"
           >
-            {{ submitting ? t(`${prefix}.comments.submitting`) : t(`${prefix}.comments.submit`) }}
+            {{ isSubmitting ? t(`${prefix}.comments.submitting`) : t(`${prefix}.comments.submit`) }}
           </md-filled-button>
         </div>
       </div>
@@ -531,8 +590,19 @@ watch(
       />
     </section>
 
+    <!-- 回复列表重载失败：保留已加载列表并在上方给出紧凑重试条，同时抑制空态 -->
+    <LoadErrorState
+      v-if="repliesError"
+      class="mb-4"
+      compact
+      :message="repliesError"
+      :pending="loadingMore"
+      retry-test-id="comment-replies-retry"
+      @retry="emit('retry-replies')"
+    />
+
     <!-- 空态 -->
-    <div v-if="!comments.length" data-testid="comment-empty" class="rounded-lg bg-slate-50 px-5 py-8 text-center text-sm text-slate-400 dark:bg-slate-950 dark:text-slate-500">
+    <div v-if="!comments.length && !repliesError" data-testid="comment-empty" class="rounded-lg bg-slate-50 px-5 py-8 text-center text-sm text-slate-400 dark:bg-slate-950 dark:text-slate-500">
       {{ t(`${prefix}.comments.empty`) }}
     </div>
 
@@ -548,6 +618,7 @@ watch(
       :liking-ids="likingIds ?? []"
       :expanding-ids="expandingIds ?? []"
       :replying-to-id="replyingToId"
+      :submitting="isSubmitting"
       :acceptable="acceptable"
       :deletable="deletable"
       :reportable="reportable && isAuthenticated"
@@ -567,10 +638,18 @@ watch(
       @highlight="emit('comment-highlight', { commentId: $event.id, highlighted: !$event.highlighted })"
       @expand-children="emit('comment-expand-children', { commentId: $event.id })"
     />
-    <!-- 滚到底自动加载复用全站同一个哨兵组件：原先这里是一份简化实现，
-         缺少「加载完成后重新装填」的处理，表现为要先往上滚一点才能再触发。 -->
+    <!-- 分页加载失败时暂停哨兵并展示底部紧凑重试条；否则继续自动加载 -->
+    <LoadErrorState
+      v-if="loadMoreError"
+      class="mt-2"
+      compact
+      :message="loadMoreError"
+      :pending="loadingMore"
+      retry-test-id="comment-load-more-retry"
+      @retry="emit('retry-load-more')"
+    />
     <InfiniteScrollSentinel
-      v-if="hasMore"
+      v-else-if="hasMore"
       data-testid="comment-load-sentinel"
       class="mt-2 text-xs"
       :has-more="hasMore"

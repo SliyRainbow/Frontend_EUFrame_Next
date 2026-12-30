@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import { safeImageUrl } from '../../../utils/safeUrl'
 import { vImageFailure } from '../../../utils/imageFailure'
@@ -23,6 +23,8 @@ const props = defineProps<{
   likingIds: string[]
   replyingToId: string | null
   replyDraft: string
+  /** 评论或回复提交中（禁用内联回复框输入、快捷键与提交按钮） */
+  submitting?: boolean
   /** 论坛提问帖模式：楼主可采纳根评论为最佳答案（文章评论不传） */
   acceptable?: boolean
   /** 论坛模式：作者可删除自己的评论/回复（文章评论不传） */
@@ -63,9 +65,19 @@ const emit = defineEmits<{
 const mentionPickerOpen = ref(false)
 const mentionButton = ref<HTMLButtonElement | null>(null)
 
+watch(() => props.submitting, (active) => {
+  if (active) mentionPickerOpen.value = false
+})
+
 function pickMention(user: DraftMention) {
+  if (props.submitting) return
   mentionPickerOpen.value = false
   emit('mention-select', user)
+}
+
+function submitReply() {
+  if (props.submitting || !props.replyDraft.trim() || !props.comment.userId) return
+  emit('reply-submit', props.comment.id, props.comment.userId)
 }
 
 function isMine(target: ArticleCommentView): boolean {
@@ -270,45 +282,48 @@ function appearanceOf(target: ArticleCommentView): Appearance | null {
           v-model="replyDraftModel"
           data-testid="comment-reply-input"
           rows="1"
+          :disabled="Boolean(submitting)"
           :placeholder="t(`${prefix}.comments.replyPlaceholder`, { user: comment.author })"
-          class="w-full resize-none bg-transparent px-3 pt-2.5 pb-1.5 text-xs leading-relaxed text-slate-700 outline-none placeholder:text-slate-400 dark:text-slate-100"
-          @keydown.enter.ctrl.exact.prevent="comment.userId && emit('reply-submit', comment.id, comment.userId)"
-          @keydown.enter.meta.exact.prevent="comment.userId && emit('reply-submit', comment.id, comment.userId)"
+          class="w-full resize-none bg-transparent px-3 pt-2.5 pb-1.5 text-xs leading-relaxed text-slate-700 outline-none placeholder:text-slate-400 disabled:cursor-not-allowed disabled:opacity-60 dark:text-slate-100"
+          @keydown.enter.ctrl.exact.prevent="submitReply"
+          @keydown.enter.meta.exact.prevent="submitReply"
         />
         <input
           v-else
           v-model="replyDraftModel"
           data-testid="comment-reply-input"
           type="text"
+          :disabled="Boolean(submitting)"
           :placeholder="t(`${prefix}.comments.replyPlaceholder`, { user: comment.author })"
-          class="w-full bg-transparent px-3 pt-2.5 pb-1.5 text-xs text-slate-700 outline-none placeholder:text-slate-400 dark:text-slate-100"
-          @keyup.enter="comment.userId && emit('reply-submit', comment.id, comment.userId)"
+          class="w-full bg-transparent px-3 pt-2.5 pb-1.5 text-xs text-slate-700 outline-none placeholder:text-slate-400 disabled:cursor-not-allowed disabled:opacity-60 dark:text-slate-100"
+          @keyup.enter="submitReply"
         >
         <div class="flex items-center gap-1 px-2 pb-1.5">
-          <SmileyPicker @select="replyDraftModel += $event" />
+          <SmileyPicker :disabled="Boolean(submitting)" @select="!submitting && (replyDraftModel += $event)" />
           <template v-if="mentionable">
             <button
               ref="mentionButton"
               type="button"
               data-testid="comment-reply-mention"
+              :disabled="Boolean(submitting)"
               :title="t('creator.editor.richText.mention')"
               :aria-label="t('creator.editor.richText.mention')"
               :aria-expanded="mentionPickerOpen"
-              class="grid size-7 place-items-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800"
-              @click="mentionPickerOpen = !mentionPickerOpen"
+              class="grid size-7 place-items-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:bg-slate-800"
+              @click="!submitting && (mentionPickerOpen = !mentionPickerOpen)"
             >
               <UIcon name="i-lucide-at-sign" class="size-4" />
             </button>
-            <MentionPicker :open="mentionPickerOpen" :anchor="mentionButton" @select="pickMention" @close="mentionPickerOpen = false" />
+            <MentionPicker :open="mentionPickerOpen && !submitting" :anchor="mentionButton" @select="pickMention" @close="mentionPickerOpen = false" />
           </template>
           <button
             type="button"
             data-testid="comment-reply-submit"
-            :disabled="!replyDraft.trim()"
+            :disabled="Boolean(submitting) || !replyDraft.trim()"
             class="ui-surface--primary ml-auto h-7 shrink-0 whitespace-nowrap rounded-full px-4 text-xs font-semibold transition disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 dark:disabled:bg-slate-800"
-            @click="comment.userId && emit('reply-submit', comment.id, comment.userId)"
+            @click="submitReply"
           >
-            {{ t(`${prefix}.comments.submit`) }}
+            {{ submitting ? t(`${prefix}.comments.submitting`) : t(`${prefix}.comments.submit`) }}
           </button>
         </div>
       </div>

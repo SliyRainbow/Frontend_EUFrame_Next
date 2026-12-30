@@ -64,3 +64,30 @@ export function resolveErrorMessage(error: unknown, t: MessageTranslator, fallba
   }
   return t(fallbackKey)
 }
+
+/**
+ * 解析交互动作（提交评论、重载回复等）展示在内联错误条上的用户文案：
+ *   1. 后端下发的 problem.detail
+ *   2. code 对应的 i18n 译文
+ *   3. 非传输诊断且不等于 code 的显式 Error.message
+ *   4. 调用方兜底 key
+ */
+export function resolveActionErrorMessage(error: unknown, t: MessageTranslator, fallbackKey: string): string {
+  const source = error as KeyedError | null
+  const key = source?.code
+  const serverMessage = source?.problem?.detail
+  if (typeof serverMessage === 'string' && serverMessage.trim() && serverMessage.trim() !== key) {
+    return serverMessage.trim()
+  }
+  if (key) {
+    const translated = t(key)
+    if (translated && translated !== key) return translated
+  }
+  const raw = error instanceof Error
+    ? error.message.trim()
+    : error && typeof error === 'object' && typeof (error as { message?: unknown }).message === 'string'
+      ? ((error as { message: string }).message).trim()
+      : ''
+  if (raw && raw !== key && !isTransportError(error, raw)) return raw
+  return resolveErrorMessage(error, t, fallbackKey)
+}
