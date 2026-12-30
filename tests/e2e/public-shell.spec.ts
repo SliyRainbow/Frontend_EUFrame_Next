@@ -5,11 +5,25 @@ async function waitForAppHydration(page: Page) {
 }
 
 test('public shell renders with baseline security headers', async ({ page }) => {
+  const pageErrors: string[] = []
+  const i18nBootErrors: string[] = []
+  page.on('pageerror', (error) => {
+    pageErrors.push(`${error.name}: ${error.message}`)
+  })
+  page.on('console', (msg) => {
+    if (msg.type() === 'error' && /MUST_BE_CALL_SETUP_TOP|SyntaxError:\s*26/.test(msg.text())) {
+      i18nBootErrors.push(msg.text())
+    }
+  })
+
   const response = await page.goto('/')
   expect(response?.ok()).toBeTruthy()
+  await waitForAppHydration(page)
   await expect(page.getByTestId('app-shell')).toBeVisible()
   await expect(page.getByTestId('app-topbar')).toBeVisible()
   await expect(page.getByTestId('home-root')).toBeVisible()
+  expect(pageErrors).toEqual([])
+  expect(i18nBootErrors).toEqual([])
 
   const headers = response?.headers() ?? {}
   expect(headers['x-frame-options']).toBe('DENY')

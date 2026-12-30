@@ -1,7 +1,7 @@
 import { computed, nextTick } from 'vue'
 import { privateMessageDelivery } from '../../runtime/privateMessageDelivery.client'
 import { storeToRefs } from 'pinia'
-import { useI18n, useRuntimeConfig } from '#imports'
+import { useNuxtApp, useRuntimeConfig } from '#imports'
 import {
   fetchConversations,
   CONVERSATION_PAGE_SIZE,
@@ -36,8 +36,18 @@ export interface UseMessageCenterOptions {
   clientFactory?: MessageSocketClientFactory
 }
 
+interface I18nTranslator {
+  t(key: string, values?: Record<string, unknown>): string
+}
+
 export function useMessageCenter(options: UseMessageCenterOptions = {}) {
-  const { t } = useI18n()
+  /** 从 Nuxt 实例读取全局翻译器，支持组件与客户端插件等非 setup 调用上下文。 */
+  const nuxtApp = useNuxtApp() as { $i18n?: I18nTranslator }
+  const t = (key: string, values?: Record<string, unknown>): string => {
+    const i18n = nuxtApp.$i18n
+    if (!i18n) return key
+    return values ? i18n.t(key, values) : i18n.t(key)
+  }
   const store = useMessageCenterStore()
   const state = storeToRefs(store)
   const auth = useAuthSession()

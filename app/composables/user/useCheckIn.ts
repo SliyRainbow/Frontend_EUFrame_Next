@@ -1,6 +1,6 @@
 import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
-import { useI18n, useRuntimeConfig } from '#imports'
+import { useNuxtApp, useRuntimeConfig } from '#imports'
 import {
   fetchSignInCalendar,
   performSignIn
@@ -21,7 +21,9 @@ function currentAccountId(): string | null {
 }
 
 export function useCheckIn(options: UseCheckInOptions = {}) {
-  const { t } = useI18n()
+  /** 从 Nuxt 实例读取全局翻译器，支持组件与客户端插件等非 setup 调用上下文。 */
+  const nuxtApp = useNuxtApp() as { $i18n?: { t(key: string): string } }
+  const t = (key: string): string => nuxtApp.$i18n?.t(key) ?? key
   const store = useCheckInStore()
   const state = storeToRefs(store)
   const auth = useAuthSession()
