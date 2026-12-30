@@ -243,7 +243,7 @@ function openPreview(index: number) {
           type="button"
           :data-testid="`${testIdPrefix}-remove-${index}`"
           :aria-label="t('pages.afterSales.evidence.remove')"
-          class="absolute top-1 right-1 grid size-6 cursor-pointer place-items-center rounded-full bg-black/65 text-white transition-colors hover:bg-[var(--md-sys-color-error)]"
+          class="absolute top-1 right-1 grid size-6 cursor-pointer place-items-center rounded-full bg-black/65 text-white transition-colors hover:bg-[var(--md-sys-color-error)] hover:text-[var(--md-sys-color-on-error)]"
           @click="removeEvidence(index)"
         >
           <UIcon name="i-lucide-x" class="size-3.5" />

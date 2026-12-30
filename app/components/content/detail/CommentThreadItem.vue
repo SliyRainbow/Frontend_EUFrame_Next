@@ -305,7 +305,7 @@ function appearanceOf(target: ArticleCommentView): Appearance | null {
             type="button"
             data-testid="comment-reply-submit"
             :disabled="!replyDraft.trim()"
-            class="ml-auto h-7 shrink-0 whitespace-nowrap rounded-full bg-blue-600 px-4 text-xs font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 dark:disabled:bg-slate-800"
+            class="ui-surface--primary ml-auto h-7 shrink-0 whitespace-nowrap rounded-full px-4 text-xs font-semibold transition disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 dark:disabled:bg-slate-800"
             @click="comment.userId && emit('reply-submit', comment.id, comment.userId)"
           >
             {{ t(`${prefix}.comments.submit`) }}

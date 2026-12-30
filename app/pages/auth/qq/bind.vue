@@ -52,7 +52,7 @@ async function bind() {
       <input v-model="account" data-testid="qq-bind-account" autocomplete="username" maxlength="100" required :aria-label="t('auth.qqBind.account')" class="h-10 w-full rounded border px-3" :placeholder="t('auth.qqBind.account')">
       <input v-model="password" data-testid="qq-bind-password" type="password" autocomplete="current-password" minlength="6" maxlength="100" required :aria-label="t('auth.qqBind.password')" class="h-10 w-full rounded border px-3" :placeholder="t('auth.qqBind.password')">
       <p v-if="error" data-testid="qq-bind-error" role="alert" class="text-sm text-red-500">{{ error }}</p>
-      <button data-testid="qq-bind-submit" :disabled="pending || !ticket" class="h-10 w-full rounded bg-blue-600 font-semibold text-white disabled:opacity-50">{{ pending ? t('auth.qqBind.submitting') : t('auth.qqBind.submit') }}</button>
+      <button data-testid="qq-bind-submit" :disabled="pending || !ticket" class="ui-surface--primary h-10 w-full rounded font-semibold transition-colors disabled:opacity-50">{{ pending ? t('auth.qqBind.submitting') : t('auth.qqBind.submit') }}</button>
     </form>
   </section>
 </template>
