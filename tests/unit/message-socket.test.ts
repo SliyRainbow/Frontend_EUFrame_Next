@@ -232,4 +232,67 @@ describe('createMessageSocketClient', () => {
     await client.disconnect()
     expect(client.isConnected()).toBe(false)
   })
+
+  it('publishes /app/private-message with mediaAssetId for image-only and image+caption messages', async () => {
+    const fake = createFakeStompClient()
+    const client = createMessageSocketClient({ clientFactory: async () => fake.client })
+    await client.connect()
+
+    client.sendMessage({ receiverId: 7, content: '', mediaAssetId: '501', clientId: 'img-1' })
+    client.sendMessage({ receiverId: 7, content: '看看这张图', mediaAssetId: 502, clientId: 'img-2' })
+
+    expect(fake.published).toHaveLength(2)
+    expect(JSON.parse(fake.published[0]!.body)).toEqual({
+      receiverId: '7',
+      content: '',
+      clientId: 'img-1',
+      mediaAssetId: '501'
+    })
+    expect(JSON.parse(fake.published[1]!.body)).toEqual({
+      receiverId: '7',
+      content: '看看这张图',
+      clientId: 'img-2',
+      mediaAssetId: '502'
+    })
+  })
+
+  it('normalizes mediaAssetId and recalledAt on incoming message frames', async () => {
+    const fake = createFakeStompClient()
+    const client = createMessageSocketClient({ clientFactory: async () => fake.client })
+    await client.connect()
+
+    const received: ChatMessageDTO[] = []
+    client.subscribeMessages((msg) => received.push(msg))
+
+    fake.subscriptions[0]!.callback({
+      body: JSON.stringify({
+        id: '101',
+        senderId: '2',
+        receiverId: '3',
+        content: '',
+        type: 2,
+        status: 1,
+        createdAt: '2026-05-16T10:00:00Z',
+        mediaAssetId: 888,
+        recalledAt: null
+      })
+    })
+    fake.subscriptions[0]!.callback({
+      body: JSON.stringify({
+        id: '101',
+        senderId: '2',
+        receiverId: '3',
+        content: '',
+        type: 2,
+        status: 1,
+        createdAt: '2026-05-16T10:00:00Z',
+        mediaAssetId: null,
+        recalledAt: '2026-05-16T10:01:00Z'
+      })
+    })
+
+    expect(received).toHaveLength(2)
+    expect(received[0]).toMatchObject({ id: '101', mediaAssetId: '888', recalledAt: null, type: 2 })
+    expect(received[1]).toMatchObject({ id: '101', mediaAssetId: null, recalledAt: '2026-05-16T10:01:00Z' })
+  })
 })

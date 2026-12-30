@@ -5,8 +5,14 @@ import { useAuthSession } from '../auth/useAuthSession'
 import { useSeo } from '../ui/useSeo'
 import { useRequestScope } from '../ui/useRequestScope'
 import { useMessageCenter } from './useMessageCenter'
+import {
+  canRecallMessage,
+  type ChatMessageDTO,
+  type ConversationDTO
+} from '../../features/message/api/messages'
 import { fetchUserProfile } from '../../features/user/api/profile'
 import { formatMessageTime } from '../../utils/messageTime'
+import { resolveErrorMessage } from '../../utils/errorMessage'
 import { isValidId } from '../../utils/id'
 import { fetchShopContact } from '../../features/commerce/api/shop'
 import type { ShopContact } from '../../features/commerce/model/shop'
@@ -51,6 +57,12 @@ export function useMessagesPage() {
   const messageScroll = ref<HTMLDivElement | null>(null)
   const showChatOnMobile = ref(false)
   const sendBurst = ref(false)
+  const pendingMediaAssetId = ref<string | null>(null)
+  const imageUploading = ref(false)
+  const nowMs = ref(Date.now())
+  const recallingIds = ref<Record<string, boolean>>({})
+  const hideTarget = ref<ConversationDTO | null>(null)
+  const hideSubmitting = ref(false)
   const myId = computed(() => currentUser.value?.id ?? null)
   const activeConversation = computed(() => {
     const id = center.activeOtherUserId.value
@@ -58,6 +70,11 @@ export function useMessagesPage() {
     return center.conversations.value.find(conversation => conversation.otherUserId === id) ?? null
   })
   const activeMessages = computed(() => center.activeMessages.value)
+  const canSend = computed(() =>
+    center.connected.value
+    && !imageUploading.value
+    && (draft.value.trim().length > 0 || Boolean(pendingMediaAssetId.value))
+  )
   const tabs: { key: MessageCenterTab; labelKey: string; icon: string }[] = [
     { key: 'chats', labelKey: 'messages.tabs.chats', icon: 'i-lucide-message-circle' },
     { key: 'system', labelKey: 'messages.tabs.system', icon: 'i-lucide-megaphone' },
@@ -231,23 +248,82 @@ export function useMessagesPage() {
     })
   }
 
+  function isRecallable(msg: ChatMessageDTO): boolean {
+    return canRecallMessage(msg, myId.value, nowMs.value)
+  }
+
+  async function onRecallMessage(msg: ChatMessageDTO) {
+    if (recallingIds.value[msg.id] || !isRecallable(msg)) return
+    recallingIds.value = { ...recallingIds.value, [msg.id]: true }
+    try {
+      await center.recallMessage(msg.id)
+    } catch (error) {
+      if (error instanceof ApiError) error.silent = true
+      feedback.error(resolveErrorMessage(error, t, 'messages.recallFailed'))
+    } finally {
+      const next = { ...recallingIds.value }
+      delete next[msg.id]
+      recallingIds.value = next
+    }
+  }
+
+  function requestHideConversation(conv: ConversationDTO) {
+    hideTarget.value = conv
+  }
+
+  function cancelHideConversation() {
+    if (!hideSubmitting.value) hideTarget.value = null
+  }
+
+  async function confirmHideConversation() {
+    const target = hideTarget.value
+    if (!target || hideSubmitting.value) return
+    const wasActive = center.activeOtherUserId.value === target.otherUserId
+    hideSubmitting.value = true
+    try {
+      await center.hideConversation(target.otherUserId)
+      hideTarget.value = null
+      if (wasActive) {
+        showChatOnMobile.value = false
+        shopContact.value = null
+        contactError.value = null
+        contactPending.value = false
+      }
+      feedback.success(t('messages.hideConversationSuccess'))
+    } catch (error) {
+      if (error instanceof ApiError) error.silent = true
+      feedback.error(resolveErrorMessage(error, t, 'messages.hideConversationFailed'))
+    } finally {
+      hideSubmitting.value = false
+    }
+  }
+
   function onSubmit(event: Event) {
     event.preventDefault()
     const text = draft.value.trim()
-    if (!center.connected.value || !text) return
+    const mediaAssetId = pendingMediaAssetId.value
+    if (!canSend.value) return
     try {
-      center.sendMessage(text)
+      center.sendMessage(text, mediaAssetId ? { mediaAssetId } : undefined)
       draft.value = ''
+      pendingMediaAssetId.value = null
       triggerSendBurst()
     } catch (error) {
       if (typeof console !== 'undefined') console.warn('[Messages] sendMessage failed', error)
     }
   }
 
+  let recallTickTimer: ReturnType<typeof setInterval> | null = null
   const onVisibility = () => { void center.reconcileVisibleConversation() }
-  onMounted(() => document.addEventListener('visibilitychange', onVisibility))
+  onMounted(() => {
+    document.addEventListener('visibilitychange', onVisibility)
+    recallTickTimer = setInterval(() => { nowMs.value = Date.now() }, 5000)
+  })
   onBeforeUnmount(() => {
     document.removeEventListener('visibilitychange', onVisibility)
+    if (recallTickTimer !== null) clearInterval(recallTickTimer)
+    recallTickTimer = null
+    pendingMediaAssetId.value = null
     center.closeConversation()
     disposed = true
     cancelScroll()
@@ -259,6 +335,9 @@ export function useMessagesPage() {
     contactError.value = null
     contactPending.value = false
     draft.value = ''
+    pendingMediaAssetId.value = null
+    hideTarget.value = null
+    recallingIds.value = {}
     showChatOnMobile.value = false
     activeTab.value = 'chats'
     sendBurst.value = false
@@ -270,6 +349,7 @@ export function useMessagesPage() {
   watch(center.activeOtherUserId, () => {
     shopContact.value = null
     draft.value = ''
+    pendingMediaAssetId.value = null
     cancelScroll()
   }, { flush: 'sync' })
 
@@ -312,6 +392,17 @@ export function useMessagesPage() {
     selectConversation,
     backToList,
     loadEarlierMessages,
+    pendingMediaAssetId,
+    imageUploading,
+    canSend,
+    recallingIds,
+    isRecallable,
+    onRecallMessage,
+    hideTarget,
+    hideSubmitting,
+    requestHideConversation,
+    cancelHideConversation,
+    confirmHideConversation,
     onSubmit
   }
 }

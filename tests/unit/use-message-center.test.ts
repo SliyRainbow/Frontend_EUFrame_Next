@@ -12,10 +12,11 @@ import type {
   MessageSocketSendPayload,
   MessageSocketSubscriptionHandle
 } from '../../app/features/message/realtime/socket'
-import type {
-  ChatMessageDTO,
-  ConversationDTO,
-  MessageFetcher
+import {
+  canRecallMessage,
+  type ChatMessageDTO,
+  type ConversationDTO,
+  type MessageFetcher
 } from '../../app/features/message/api/messages'
 import type { ApiId } from '../../app/utils/id'
 
@@ -800,6 +801,201 @@ describe('useMessageCenter', () => {
         center.retryMessage(sent)
         expect(center.activeMessages.value.find(m => m.clientId === sent.clientId)?.pending).toBe(true)
       } finally { view.unmount(); vi.useRealTimers() }
+    })
+  })
+
+  describe('DM images, 2-minute recall, and conversation hiding', () => {
+    it('evaluates canRecallMessage strictly for own persisted non-recalled messages within 120 seconds', () => {
+      const baseMs = Date.parse('2026-05-16T10:01:00Z')
+      const base = makeMessage({
+        id: '500',
+        senderId: '10',
+        receiverId: '7',
+        createdAt: '2026-05-16T10:00:00Z',
+        status: 1
+      })
+      expect(canRecallMessage(base, '10', baseMs)).toBe(true)
+      // Exactly 120 seconds is still eligible; 120.001s is expired
+      expect(canRecallMessage(base, '10', Date.parse('2026-05-16T10:02:00Z'))).toBe(true)
+      expect(canRecallMessage(base, '10', Date.parse('2026-05-16T10:02:00.001Z'))).toBe(false)
+      // Peer's message, pending/tmp, failed, or already recalled are not recallable
+      expect(canRecallMessage(base, '7', baseMs)).toBe(false)
+      expect(canRecallMessage({ ...base, id: 'tmp-abc', pending: true }, '10', baseMs)).toBe(false)
+      expect(canRecallMessage({ ...base, status: -1 }, '10', baseMs)).toBe(false)
+      expect(canRecallMessage({ ...base, recalledAt: '2026-05-16T10:00:30Z' }, '10', baseMs)).toBe(false)
+    })
+
+    it('sends image-only and image+caption messages with mediaAssetId and formats conversation previews', async () => {
+      setSession('tok')
+      const socket = createFakeSocket()
+      const fetcher = fetcherForRoutes({
+        '/api/v1/messages/conversations': { data: [makeConversation({ otherUserId: 7 })] },
+        '/api/v1/messages/unread': { data: { total: 0 } },
+        '/api/v1/messages/history': { data: { list: [], page: 0, size: 30, total: 0, hasMore: false } },
+        '/api/v1/messages/conversations/7/read': { data: { updated: 0 } }
+      })
+      const center = useMessageCenter({ clientOverride: socket, fetcher })
+      await center.ensureReady()
+      await center.openConversation(7)
+
+      center.sendMessage('', { mediaAssetId: '9001' })
+      expect(center.activeMessages.value).toHaveLength(1)
+      expect(center.activeMessages.value[0]).toMatchObject({
+        type: 2,
+        content: '',
+        mediaAssetId: '9001',
+        pending: true
+      })
+      expect(socket.sent[0]).toMatchObject({ receiverId: '7', content: '', mediaAssetId: '9001' })
+      expect(center.conversations.value[0]?.lastMessage).toBe('[图片]')
+
+      center.sendMessage('订单截图', { mediaAssetId: '9002' })
+      expect(socket.sent[1]).toMatchObject({ receiverId: '7', content: '订单截图', mediaAssetId: '9002' })
+      expect(center.conversations.value[0]?.lastMessage).toBe('[图片] 订单截图')
+    })
+
+    it('recalls a message via REST and updates activeMessages and conversation preview immediately', async () => {
+      setSession('tok', '10')
+      const socket = createFakeSocket()
+      const recalledDto = makeMessage({
+        id: '801',
+        senderId: '10',
+        receiverId: '7',
+        content: '',
+        type: 2,
+        mediaAssetId: null,
+        recalledAt: '2026-05-16T10:00:45Z'
+      })
+      const fetcher = vi.fn(async (url: string, opts?: { method?: string }) => {
+        if (url === '/api/v1/messages/conversations') {
+          return { data: [makeConversation({ otherUserId: 7, lastMessage: '[图片]', lastMessageId: '801' })] }
+        }
+        if (url === '/api/v1/messages/unread') return { data: { total: 0 } }
+        if (url === '/api/v1/messages/history') {
+          return {
+            data: {
+              list: [makeMessage({ id: '801', senderId: '10', receiverId: '7', content: '错图', type: 2, mediaAssetId: '777' })],
+              page: 0,
+              size: 30,
+              total: 1,
+              hasMore: false
+            }
+          }
+        }
+        if (url === '/api/v1/messages/801/recall' && opts?.method === 'POST') {
+          return { data: recalledDto }
+        }
+        return { data: { updated: 0 } }
+      }) as unknown as MessageFetcher
+
+      const center = useMessageCenter({ clientOverride: socket, fetcher })
+      await center.ensureReady()
+      await center.openConversation(7)
+
+      await center.recallMessage('801')
+
+      expect(fetcher).toHaveBeenCalledWith(
+        '/api/v1/messages/801/recall',
+        expect.objectContaining({ method: 'POST' })
+      )
+      expect(center.activeMessages.value[0]).toMatchObject({
+        id: '801',
+        content: '',
+        mediaAssetId: null,
+        recalledAt: '2026-05-16T10:00:45Z'
+      })
+      expect(center.conversations.value[0]?.lastMessage).toBe('你撤回了一条消息')
+    })
+
+    it('handles realtime PRIVATE_MESSAGE_RECALLED on /messages even for a freshly delivered message in recentDeliveries', async () => {
+      setSession('tok', '10')
+      const socket = createFakeSocket()
+      const fetcher = fetcherForRoutes({
+        '/api/v1/messages/conversations': { data: [makeConversation({ otherUserId: 7 })] },
+        '/api/v1/messages/unread': { data: { total: 0 } },
+        '/api/v1/messages/history': { data: { list: [], page: 0, size: 30, total: 0, hasMore: false } },
+        '/api/v1/messages/conversations/7/read': { data: { updated: 0 } }
+      })
+      const center = useMessageCenter({ clientOverride: socket, fetcher })
+      await center.ensureReady()
+      await center.openConversation(7)
+
+      // 1) Receiver gets a fresh image message from peer 7
+      socket.emitMessage(makeMessage({
+        id: '950',
+        senderId: '7',
+        receiverId: '10',
+        content: '刚发错了',
+        type: 2,
+        mediaAssetId: '333'
+      }))
+      expect(center.activeMessages.value).toHaveLength(1)
+      expect(center.activeMessages.value[0]?.mediaAssetId).toBe('333')
+      expect(center.conversations.value[0]?.lastMessage).toBe('[图片] 刚发错了')
+
+      const ackCountBefore = socket.acks.length
+
+      // 2) Peer 7 recalls message 950; backend pushes PrivateMessagePayload with recalledAt set
+      socket.emitMessage(makeMessage({
+        id: '950',
+        senderId: '7',
+        receiverId: '10',
+        content: '',
+        type: 2,
+        mediaAssetId: null,
+        recalledAt: '2026-05-16T10:01:00Z'
+      }))
+
+      expect(center.activeMessages.value).toHaveLength(1)
+      expect(center.activeMessages.value[0]).toMatchObject({
+        id: '950',
+        content: '',
+        mediaAssetId: null,
+        recalledAt: '2026-05-16T10:01:00Z'
+      })
+      expect(center.conversations.value[0]?.lastMessage).toBe('对方撤回了一条消息')
+      expect(center.unreadTotal.value).toBe(0)
+      expect(socket.acks).toHaveLength(ackCountBefore)
+    })
+
+    it('hides a conversation via DELETE, removes it from the list, deducts unreadTotal, and clears active selection', async () => {
+      setSession('tok', '10')
+      const socket = createFakeSocket()
+      const fetcher = vi.fn(async (url: string, opts?: { method?: string }) => {
+        if (url === '/api/v1/messages/conversations') {
+          return {
+            data: [
+              makeConversation({ otherUserId: 7, otherUserName: 'Alice', unreadCount: 2 }),
+              makeConversation({ otherUserId: 8, otherUserName: 'Bob', unreadCount: 1 })
+            ]
+          }
+        }
+        if (url === '/api/v1/messages/unread') return { data: { total: 3 } }
+        if (url === '/api/v1/messages/history') {
+          return { data: { list: [makeMessage({ id: '1' })], page: 0, size: 30, total: 1, hasMore: false } }
+        }
+        if (url === '/api/v1/messages/conversations/7/read') return { data: { updated: 0 } }
+        if (url === '/api/v1/messages/conversations/7' && opts?.method === 'DELETE') {
+          return undefined
+        }
+        return { data: undefined }
+      }) as unknown as MessageFetcher
+
+      const center = useMessageCenter({ clientOverride: socket, fetcher })
+      await center.ensureReady()
+      await center.openConversation(7)
+      expect(center.activeOtherUserId.value).toBe('7')
+
+      await center.hideConversation(7)
+
+      expect(fetcher).toHaveBeenCalledWith(
+        '/api/v1/messages/conversations/7',
+        expect.objectContaining({ method: 'DELETE' })
+      )
+      expect(center.conversations.value.map(c => c.otherUserId)).toEqual(['8'])
+      expect(center.unreadTotal.value).toBe(1)
+      expect(center.activeOtherUserId.value).toBeNull()
+      expect(center.activeMessages.value).toEqual([])
     })
   })
 })
