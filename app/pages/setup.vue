@@ -277,10 +277,12 @@ async function handleSubmit() {
                   >
                   <button
                     type="button"
+                    :aria-label="passwordVisible ? t('account.security.hidePassword') : t('account.security.showPassword')"
+                    :aria-pressed="passwordVisible"
                     class="absolute right-2 grid size-7 place-items-center rounded-lg text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container)]"
                     @click="passwordVisible = !passwordVisible"
                   >
-                    <UIcon :name="passwordVisible ? 'i-lucide-eye-off' : 'i-lucide-eye'" class="size-4" />
+                    <UIcon :name="passwordVisible ? 'i-lucide-eye-off' : 'i-lucide-eye'" class="size-4" aria-hidden="true" />
                   </button>
                 </div>
               </label>

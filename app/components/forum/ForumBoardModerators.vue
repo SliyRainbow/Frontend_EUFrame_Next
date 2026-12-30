@@ -100,6 +100,7 @@ async function submitApplication() {
         data-testid="board-moderator-apply-reason"
         rows="3"
         maxlength="500"
+        :aria-label="t('forum.moderation.applyPlaceholder')"
         :placeholder="t('forum.moderation.applyPlaceholder')"
         class="w-full resize-none rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
       />

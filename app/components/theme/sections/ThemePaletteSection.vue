@@ -37,6 +37,7 @@ function update<K extends keyof ThemePalette>(key: K, value: ThemePalette[K]) {
           type="button"
           data-testid="theme-palette-site"
           :aria-pressed="palette === null"
+          :aria-label="t('theme.palette.site')"
           :title="t('theme.palette.site')"
           :class="[
             'grid size-9 place-items-center rounded-full border-2 bg-[linear-gradient(135deg,#6750a4_50%,#d0bcff_50%)] transition',
@@ -44,7 +45,7 @@ function update<K extends keyof ThemePalette>(key: K, value: ThemePalette[K]) {
           ]"
           @click="palette = null"
         >
-          <UIcon v-if="palette === null" name="i-lucide-check" class="size-4 text-white" />
+          <UIcon v-if="palette === null" name="i-lucide-check" class="size-4 text-white" aria-hidden="true" />
         </button>
         <button
           v-for="seed in PALETTE_SEEDS"
@@ -61,7 +62,7 @@ function update<K extends keyof ThemePalette>(key: K, value: ThemePalette[K]) {
           ]"
           @click="pickSeed(seed)"
         >
-          <UIcon v-if="palette?.primary === seed" name="i-lucide-check" class="size-4 text-white" />
+          <UIcon v-if="palette?.primary === seed" name="i-lucide-check" class="size-4 text-white" aria-hidden="true" />
         </button>
       </div>
       <p v-if="palette === null" class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('theme.palette.siteHint') }}</p>

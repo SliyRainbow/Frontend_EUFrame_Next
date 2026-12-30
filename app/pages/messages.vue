@@ -802,6 +802,7 @@ async function openNotification(item: NotificationItem) {
             data-testid="messages-chat-input"
             type="text"
             maxlength="2000"
+            :aria-label="t('messages.inputPlaceholder')"
             :placeholder="t('messages.inputPlaceholder')"
             class="h-10 min-w-0 flex-1 rounded-xl bg-slate-100 px-4 text-sm outline-none ring-blue-500/20 placeholder:text-slate-400 focus:ring-4 dark:bg-slate-800 dark:text-slate-100"
           >

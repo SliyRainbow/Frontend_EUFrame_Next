@@ -377,11 +377,12 @@ defineExpose({
             :aria-expanded="stylePanelOpen"
             aria-haspopup="dialog"
             :title="!danmakuVisible ? t('video.detail.styleToggleTitleOff') : t('video.detail.styleToggleTitle', { mode: DANMAKU_MODES.find((m) => m.value === danmakuMode)?.label ?? t('video.detail.modes.scroll') })"
+            :aria-label="!danmakuVisible ? t('video.detail.styleToggleTitleOff') : t('video.detail.styleToggleTitle', { mode: DANMAKU_MODES.find((m) => m.value === danmakuMode)?.label ?? t('video.detail.modes.scroll') })"
             class="danmaku-style-toggle grid size-11 shrink-0 place-items-center rounded-full transition disabled:pointer-events-none disabled:opacity-50"
             :style="{ color: danmakuColor === '#FFFFFF' ? undefined : danmakuColor }"
             @click="toggleStylePanel"
           >
-            <UIcon name="i-lucide-baseline" class="size-4" />
+            <UIcon name="i-lucide-baseline" class="size-4" aria-hidden="true" />
           </button>
 
           <!-- 输入框：紧跟图标右侧，无独立边框 -->
@@ -443,6 +444,7 @@ defineExpose({
                   :data-testid="`danmaku-color-${hex.toLowerCase()}`"
                   type="button"
                   :aria-pressed="danmakuColor === hex"
+                  :aria-label="hex"
                   :title="hex"
                   class="size-6 rounded-full border transition"
                   :class="danmakuColor === hex

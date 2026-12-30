@@ -7,6 +7,7 @@
  */
 import { computed, ref } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
+import AuthFieldShell from './AuthFieldShell.vue'
 import VerificationCodeField from './VerificationCodeField.vue'
 import { useResendCooldown } from '../../composables/auth/useResendCooldown'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
@@ -101,12 +102,9 @@ function changeEmail() {
     </p>
 
     <form v-else-if="step === 'email'" data-testid="auth-reset-form" class="space-y-4" @submit.prevent="sendCode">
-      <label class="auth-field-shell grid h-12 grid-cols-[3rem_minmax(0,1fr)] items-center rounded-[12px] border border-transparent bg-slate-50 text-slate-500 transition duration-200 focus-within:border-blue-200 focus-within:bg-white focus-within:ring-4 focus-within:ring-blue-500/10 dark:bg-slate-950 dark:text-slate-400 dark:focus-within:border-blue-800 dark:focus-within:bg-slate-900">
-        <span class="grid place-items-center">
-          <UIcon name="i-lucide-mail" class="size-5" />
-        </span>
-        <input v-model="email" data-testid="auth-reset-email" type="email" autocomplete="email" class="auth-field-input h-full w-full bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100" :placeholder="t('auth.reset.emailPlaceholder')">
-      </label>
+      <AuthFieldShell v-slot="{ id }" icon="i-lucide-mail" :label="t('auth.reset.emailPlaceholder')">
+        <input :id="id" v-model="email" data-testid="auth-reset-email" type="email" autocomplete="email" class="auth-field-input h-full w-full bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100" :placeholder="t('auth.reset.emailPlaceholder')">
+      </AuthFieldShell>
       <p v-if="error" class="text-sm text-red-500">{{ error }}</p>
       <button type="submit" data-testid="auth-reset-send" :disabled="busy || cooldown.cooling.value" class="h-12 w-full rounded-[14px] bg-blue-600 text-sm font-black text-white transition duration-200 hover:bg-blue-500 disabled:opacity-60 dark:bg-blue-300 dark:text-[var(--md-sys-color-on-primary)] dark:hover:bg-blue-200 dark:hover:text-[var(--md-sys-color-on-primary-container)]">
         {{ busy ? t('auth.reset.submitting') : cooldown.cooling.value ? t('auth.code.resendIn', { seconds: cooldown.remaining.value }) : t('auth.reset.submit') }}
@@ -119,18 +117,12 @@ function changeEmail() {
         <button type="button" data-testid="auth-reset-change-email" class="ml-1 font-semibold underline" @click="changeEmail">{{ t('auth.reset.changeEmail') }}</button>
       </p>
       <VerificationCodeField v-model="code" test-id="auth-reset-code" :remaining="cooldown.remaining.value" :sending="busy" @send="sendCode" />
-      <label class="auth-field-shell grid h-12 grid-cols-[3rem_minmax(0,1fr)] items-center rounded-[12px] border border-transparent bg-slate-50 text-slate-500 transition duration-200 focus-within:border-blue-200 focus-within:bg-white focus-within:ring-4 focus-within:ring-blue-500/10 dark:bg-slate-950 dark:text-slate-400 dark:focus-within:border-blue-800 dark:focus-within:bg-slate-900">
-        <span class="grid place-items-center">
-          <UIcon name="i-lucide-lock-keyhole" class="size-5" />
-        </span>
-        <input v-model="password" data-testid="auth-reset-password" type="password" autocomplete="new-password" class="auth-field-input h-full w-full bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100" :placeholder="t('auth.reset.passwordPlaceholder')">
-      </label>
-      <label class="auth-field-shell grid h-12 grid-cols-[3rem_minmax(0,1fr)] items-center rounded-[12px] border border-transparent bg-slate-50 text-slate-500 transition duration-200 focus-within:border-blue-200 focus-within:bg-white focus-within:ring-4 focus-within:ring-blue-500/10 dark:bg-slate-950 dark:text-slate-400 dark:focus-within:border-blue-800 dark:focus-within:bg-slate-900">
-        <span class="grid place-items-center">
-          <UIcon name="i-lucide-shield-check" class="size-5" />
-        </span>
-        <input v-model="confirmPassword" data-testid="auth-reset-confirm" type="password" autocomplete="new-password" class="auth-field-input h-full w-full bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100" :placeholder="t('auth.register.confirmPlaceholder')">
-      </label>
+      <AuthFieldShell v-slot="{ id }" icon="i-lucide-lock-keyhole" :label="t('auth.reset.passwordPlaceholder')">
+        <input :id="id" v-model="password" data-testid="auth-reset-password" type="password" autocomplete="new-password" class="auth-field-input h-full w-full bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100" :placeholder="t('auth.reset.passwordPlaceholder')">
+      </AuthFieldShell>
+      <AuthFieldShell v-slot="{ id }" icon="i-lucide-shield-check" :label="t('auth.register.confirmPlaceholder')">
+        <input :id="id" v-model="confirmPassword" data-testid="auth-reset-confirm" type="password" autocomplete="new-password" class="auth-field-input h-full w-full bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100" :placeholder="t('auth.register.confirmPlaceholder')">
+      </AuthFieldShell>
       <p v-if="error" class="text-sm text-red-500">{{ error }}</p>
       <button type="submit" data-testid="auth-reset-submit" :disabled="busy" class="h-12 w-full rounded-[14px] bg-blue-600 text-sm font-black text-white transition duration-200 hover:bg-blue-500 disabled:opacity-60 dark:bg-blue-300 dark:text-[var(--md-sys-color-on-primary)] dark:hover:bg-blue-200 dark:hover:text-[var(--md-sys-color-on-primary-container)]">
         {{ busy ? t('auth.reset.resetting') : t('auth.reset.reset') }}

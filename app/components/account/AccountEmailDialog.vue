@@ -5,6 +5,7 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import ModalDialog from '../ui/ModalDialog.vue'
+import AuthFieldShell from '../auth/AuthFieldShell.vue'
 import VerificationCodeField from '../auth/VerificationCodeField.vue'
 import { useResendCooldown } from '../../composables/auth/useResendCooldown'
 import { useFeedback } from '../../composables/ui/useFeedback'
@@ -98,15 +99,13 @@ async function confirm() {
   >
     <form id="account-email-form" class="ui-dialog-form" @submit.prevent="confirm">
       <p class="ui-dialog-lead">{{ t(`${DIALOG}.hint`) }}</p>
-      <label class="ui-dialog-field ui-dialog-field--with-icon">
-        <span class="ui-dialog-field__icon"><UIcon name="i-lucide-mail" class="size-5" /></span>
-        <input v-model="email" data-testid="account-email-new" type="email" autocomplete="email" :placeholder="t(`${DIALOG}.newEmail`)" class="ui-dialog-field__input">
-      </label>
+      <AuthFieldShell v-slot="{ id }" variant="dialog" icon="i-lucide-mail" :label="t(`${DIALOG}.newEmail`)">
+        <input :id="id" v-model="email" data-testid="account-email-new" type="email" autocomplete="email" :placeholder="t(`${DIALOG}.newEmail`)" class="ui-dialog-field__input">
+      </AuthFieldShell>
       <VerificationCodeField v-model="code" test-id="account-email-code" :remaining="cooldown.remaining.value" :sending="sending" @send="sendCode" />
-      <label class="ui-dialog-field ui-dialog-field--with-icon">
-        <span class="ui-dialog-field__icon"><UIcon name="i-lucide-lock-keyhole" class="size-5" /></span>
-        <input v-model="password" data-testid="account-email-password" type="password" autocomplete="current-password" :placeholder="t(`${DIALOG}.currentPassword`)" class="ui-dialog-field__input">
-      </label>
+      <AuthFieldShell v-slot="{ id }" variant="dialog" icon="i-lucide-lock-keyhole" :label="t(`${DIALOG}.currentPassword`)">
+        <input :id="id" v-model="password" data-testid="account-email-password" type="password" autocomplete="current-password" :placeholder="t(`${DIALOG}.currentPassword`)" class="ui-dialog-field__input">
+      </AuthFieldShell>
       <p v-if="error" data-testid="account-email-error" class="ui-dialog-error">{{ error }}</p>
     </form>
     <template #actions>

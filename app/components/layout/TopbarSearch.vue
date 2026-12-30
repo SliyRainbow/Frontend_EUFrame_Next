@@ -227,7 +227,7 @@ defineExpose({ open: openOverlay, close: closeOverlay })
 
 <template>
   <div data-testid="topbar-search-wrap" class="relative hidden min-w-0 flex-1 sm:block sm:max-w-2xl">
-      <UIcon name="i-lucide-search" class="pointer-events-none absolute left-3.5 top-1/2 z-10 size-4.5 -translate-y-1/2 text-[var(--md-sys-color-on-surface-variant)]" />
+      <UIcon name="i-lucide-search" aria-hidden="true" class="pointer-events-none absolute left-3.5 top-1/2 z-10 size-4.5 -translate-y-1/2 text-[var(--md-sys-color-on-surface-variant)]" />
       <input
         ref="inputRef"
         v-model="keyword"
@@ -235,6 +235,7 @@ defineExpose({ open: openOverlay, close: closeOverlay })
         :maxlength="mallMode ? 100 : 200"
         type="search"
         autocomplete="off"
+        :aria-label="placeholder"
         :placeholder="placeholder"
         :class="[
           'topbar-search-input h-10 w-full border pl-11 pr-12 text-[0.9375rem] text-[var(--md-sys-color-on-surface)] outline-none transition-colors placeholder:text-[var(--md-sys-color-on-surface-variant)]',
@@ -386,7 +387,7 @@ defineExpose({ open: openOverlay, close: closeOverlay })
               <UIcon name="i-lucide-arrow-left" />
             </md-icon-button>
             <div class="relative flex-1">
-              <UIcon name="i-lucide-search" class="absolute left-3.5 top-1/2 size-4.5 -translate-y-1/2 text-slate-400" />
+              <UIcon name="i-lucide-search" aria-hidden="true" class="absolute left-3.5 top-1/2 size-4.5 -translate-y-1/2 text-slate-400" />
               <input
                 ref="mobileInputRef"
                 v-model="keyword"
@@ -394,6 +395,7 @@ defineExpose({ open: openOverlay, close: closeOverlay })
                 :maxlength="mallMode ? 100 : 200"
                 type="search"
                 autocomplete="off"
+                :aria-label="placeholder"
                 :placeholder="placeholder"
                 class="topbar-search-input h-10 w-full rounded-full bg-[var(--md-sys-color-surface-container-high)] pl-11 pr-12 text-[0.9375rem] text-[var(--md-sys-color-on-surface)] outline-none ring-blue-500/20 transition-colors placeholder:text-[var(--md-sys-color-on-surface-variant)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:ring-4 dark:focus:bg-[var(--md-sys-color-surface-container-highest)]"
                 @keydown="onKeydown"

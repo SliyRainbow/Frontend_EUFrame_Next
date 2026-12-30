@@ -5,6 +5,7 @@
  */
 import { computed, ref, watch } from 'vue'
 import { useI18n } from '#imports'
+import FormField from '../ui/FormField.vue'
 import ModalDialog from '../ui/ModalDialog.vue'
 
 const MAX_APPEAL_REASON_LENGTH = 500
@@ -61,17 +62,20 @@ function handleSubmit() {
         {{ sanctionSummary }}
       </p>
 
-      <label class="ui-dialog-field ui-dialog-field--textarea">
-        <textarea
-          v-model="reason"
-          data-testid="sanction-appeal-reason"
-          rows="4"
-          :maxlength="MAX_APPEAL_REASON_LENGTH"
-          :placeholder="t('account.moderation.appeal.placeholder')"
-          :disabled="submitting"
-          class="ui-dialog-field__input"
-        />
-      </label>
+      <FormField v-slot="{ id }" :label="t('account.moderation.appeal.reasonLabel')" sr-only>
+        <div class="ui-dialog-field ui-dialog-field--textarea">
+          <textarea
+            :id="id"
+            v-model="reason"
+            data-testid="sanction-appeal-reason"
+            rows="4"
+            :maxlength="MAX_APPEAL_REASON_LENGTH"
+            :placeholder="t('account.moderation.appeal.placeholder')"
+            :disabled="submitting"
+            class="ui-dialog-field__input"
+          />
+        </div>
+      </FormField>
 
       <div class="flex items-center justify-between gap-2 text-xs">
         <p

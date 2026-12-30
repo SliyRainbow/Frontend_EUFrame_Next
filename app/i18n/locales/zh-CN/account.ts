@@ -307,6 +307,8 @@ export default {
       }
     },
     security: {
+      showPassword: '显示密码',
+      hidePassword: '隐藏密码',
       hero: {
         heading: '账号安全评分',
         title: '为了更好的保障您账号的安全',

@@ -380,6 +380,8 @@ export default {
         addBoard: '添加版块',
         expandAll: '全部展开',
         collapseAll: '全部收起',
+        expandCategory: '展开 {name}',
+        collapseCategory: '收起 {name}',
         boardsCount: '{count} 个版块',
         columns: {
           id: 'ID',
@@ -2262,6 +2264,8 @@ export default {
       addChildTerm: '添加子分类',
       expandAll: '全部展开',
       collapseAll: '全部收起',
+      expandGroup: '展开 {name}',
+      collapseGroup: '收起 {name}',
       deleteTerm: '删除',
       deleteTermTitle: '删除分类',
       deleteTermConfirm: '确定删除分类「{name}」吗？仅无下级且未被任何作品引用的分类支持物理删除。',

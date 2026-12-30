@@ -380,6 +380,8 @@ export default {
         addBoard: 'Add board',
         expandAll: 'Expand all',
         collapseAll: 'Collapse all',
+        expandCategory: 'Expand {name}',
+        collapseCategory: 'Collapse {name}',
         boardsCount: '{count} boards',
         columns: {
           id: 'ID',
@@ -2271,6 +2273,8 @@ export default {
       addChildTerm: 'Add subcategory',
       expandAll: 'Expand all',
       collapseAll: 'Collapse all',
+      expandGroup: 'Expand {name}',
+      collapseGroup: 'Collapse {name}',
       deleteTerm: 'Delete',
       deleteTermTitle: 'Delete category',
       deleteTermConfirm: 'Delete category “{name}”? Only unused leaf categories can be permanently deleted.',

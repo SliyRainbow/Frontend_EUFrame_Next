@@ -357,13 +357,14 @@ defineExpose({ open, close })
           class="admin-cmd-palette__panel relative z-10 flex w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] shadow-2xl dark:bg-[var(--md-sys-color-surface-container)]"
         >
           <div class="flex h-13 shrink-0 items-center gap-3 border-b border-[var(--md-sys-color-outline-variant)] px-4">
-            <UIcon name="i-lucide-search" class="size-4.5 shrink-0 text-[var(--md-sys-color-primary)]" />
+            <UIcon name="i-lucide-search" aria-hidden="true" class="size-4.5 shrink-0 text-[var(--md-sys-color-primary)]" />
             <input
               ref="inputRef"
               v-model="keyword"
               :data-testid="isMerchant ? 'merchant-command-input' : 'admin-command-input'"
               type="search"
               autocomplete="off"
+              :aria-label="t(isMerchant ? 'topbar.merchantCommandInputPlaceholder' : 'topbar.adminCommandInputPlaceholder')"
               :placeholder="t(isMerchant ? 'topbar.merchantCommandInputPlaceholder' : 'topbar.adminCommandInputPlaceholder')"
               class="admin-cmd-palette__input h-full min-w-0 flex-1 bg-transparent text-[0.9375rem] text-[var(--md-sys-color-on-surface)] outline-none placeholder:text-[var(--md-sys-color-on-surface-variant)]"
               @keydown="onKeydown"

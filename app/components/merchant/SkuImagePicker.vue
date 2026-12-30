@@ -109,6 +109,7 @@ function clearImage() {
       :data-testid="testId"
       :disabled="disabled || undefined"
       class="group relative size-11 shrink-0 cursor-pointer overflow-hidden rounded-[var(--md-sys-shape-small)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] transition-colors hover:border-[var(--md-sys-color-primary)] disabled:pointer-events-none disabled:opacity-45"
+      :aria-label="modelValue ? t('merchant.products.editor.skuImage.change') : t('merchant.products.editor.skuImage.add')"
       :title="modelValue ? t('merchant.products.editor.skuImage.change') : t('merchant.products.editor.skuImage.add')"
       @click="openPicker"
     >
@@ -125,7 +126,7 @@ function clearImage() {
         v-else
         class="flex size-full flex-col items-center justify-center gap-0.5 text-[10px] text-[var(--md-sys-color-on-surface-variant)] group-hover:text-[var(--md-sys-color-primary)]"
       >
-        <UIcon name="i-lucide-image-plus" class="size-4" />
+        <UIcon name="i-lucide-image-plus" class="size-4" aria-hidden="true" />
       </span>
     </button>
 
