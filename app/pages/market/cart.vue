@@ -48,6 +48,10 @@ function quantityLimit(item: CartItem): number {
   return item.maxQuantity ?? (item.available ? MAX_PURCHASE_QUANTITY : 0)
 }
 
+function isUnavailableGroupBusy(groupItems: CartItem[]): boolean {
+  return cart.pending.value || groupItems.some(item => cart.busyIds.value.has(item.itemId))
+}
+
 /** 确认订单弹窗的来源；null 即关闭。交的是当前勾选的快照，弹窗打开后再勾选不影响这一单。 */
 const checkoutSource = ref<CheckoutSource | null>(null)
 
@@ -77,7 +81,13 @@ watch(sessionKey, () => {
 
     <LoadErrorState v-else-if="cart.failed.value" data-testid="cart-load-failed" :message="t('pages.cart.loadFailed')" :pending="cart.pending.value" retry-test-id="cart-retry" @retry="cart.refresh" />
 
-    <EmptyState v-else-if="cart.isEmpty.value" plain :message="t('pages.cart.empty')" />
+    <EmptyState v-else-if="cart.isEmpty.value" plain :message="t('pages.cart.empty')">
+      <template #actions>
+        <NuxtLink to="/market" data-testid="cart-empty-browse" class="ui-action ui-action--filled">
+          {{ t('pages.cart.browseMarket') }}
+        </NuxtLink>
+      </template>
+    </EmptyState>
 
     <template v-else>
       <section
@@ -88,11 +98,32 @@ watch(sessionKey, () => {
       >
         <header class="flex items-center gap-2 border-b border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-4 py-2.5">
           <!-- 无关联商户的失效商品分组使用通用店铺图标占位 -->
-          <UIcon v-if="group.merchantId === ''" name="i-lucide-store" class="size-4 text-[var(--md-sys-color-on-surface-variant)]" />
-          <MerchantAvatar v-else :src="group.merchantAvatarUrl" :name="group.merchantName" size="sm" />
-          <span class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">
-            {{ group.merchantId === '' ? t('pages.cart.unavailableGroup') : (group.merchantName ?? t('pages.cart.unknownSeller')) }}
-          </span>
+          <template v-if="group.merchantId === ''">
+            <UIcon name="i-lucide-store" class="size-4 shrink-0 text-[var(--md-sys-color-on-surface-variant)]" />
+            <span class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">
+              {{ t('pages.cart.unavailableGroup') }}
+            </span>
+            <md-text-button
+              data-testid="cart-clear-unavailable"
+              class="ml-auto shrink-0"
+              :disabled="isUnavailableGroupBusy(group.items) || undefined"
+              @click="cart.remove(group.items.map(item => item.itemId))"
+            >
+              {{ t('pages.cart.clearUnavailable') }}
+            </md-text-button>
+          </template>
+          <NuxtLink
+            v-else
+            :to="`/market/shops/${encodeURIComponent(group.merchantId)}`"
+            :data-testid="`cart-merchant-link-${group.merchantId}`"
+            class="flex min-w-0 items-center gap-2 text-sm font-medium text-[var(--md-sys-color-on-surface)] transition hover:text-[var(--md-sys-color-primary)]"
+          >
+            <MerchantAvatar :src="group.merchantAvatarUrl" :name="group.merchantName" size="sm" />
+            <span class="truncate">
+              {{ group.merchantName ?? t('pages.cart.unknownSeller') }}
+            </span>
+            <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-[var(--md-sys-color-on-surface-variant)]" />
+          </NuxtLink>
         </header>
 
         <div
@@ -100,76 +131,106 @@ watch(sessionKey, () => {
           :key="item.itemId"
           :data-testid="`cart-item-${item.itemId}`"
           :class="[
-            'flex items-center gap-3 px-4 py-3',
+            'flex flex-col gap-3 px-4 py-3 md:flex-row md:items-center',
             'border-b border-[var(--md-sys-color-outline-variant)] last:border-b-0',
             item.available ? '' : 'opacity-60'
           ]"
         >
-          <md-checkbox
-            :data-testid="`cart-select-${item.itemId}`"
-            :checked="cart.isSelected(item)"
-            :disabled="!item.available || undefined"
-            :aria-label="t('pages.cart.selectItem')"
-            @change="cart.toggle(item)"
-          />
+          <div class="flex min-w-0 flex-1 items-center gap-3">
+            <md-checkbox
+              :data-testid="`cart-select-${item.itemId}`"
+              :checked="cart.isSelected(item)"
+              :disabled="!item.available || undefined"
+              :aria-label="t('pages.cart.selectItem')"
+              @change="cart.toggle(item)"
+            />
 
-          <div class="size-16 shrink-0 overflow-hidden rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-surface-container)]">
-            <img
-              v-if="safeImageUrl(item.coverUrl)"
-              loading="lazy"
-              decoding="async"
-              :src="safeImageUrl(item.coverUrl)!"
-              :alt="item.productTitle ?? ''"
-              class="size-full object-cover"
+            <NuxtLink
+              v-if="item.productId !== null"
+              :to="`/market/${encodeURIComponent(item.productId)}`"
+              :data-testid="`cart-item-thumb-link-${item.itemId}`"
+              class="size-16 shrink-0 overflow-hidden rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-surface-container)]"
             >
-            <div v-else class="grid size-full place-items-center text-[var(--md-sys-color-on-surface-variant)]">
-              <UIcon name="i-lucide-package" class="size-6" />
+              <img
+                v-if="safeImageUrl(item.coverUrl)"
+                loading="lazy"
+                decoding="async"
+                :src="safeImageUrl(item.coverUrl)!"
+                :alt="item.productTitle ?? ''"
+                class="size-full object-cover"
+              >
+              <div v-else class="grid size-full place-items-center text-[var(--md-sys-color-on-surface-variant)]">
+                <UIcon name="i-lucide-package" class="size-6" />
+              </div>
+            </NuxtLink>
+            <div v-else class="size-16 shrink-0 overflow-hidden rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-surface-container)]">
+              <img
+                v-if="safeImageUrl(item.coverUrl)"
+                loading="lazy"
+                decoding="async"
+                :src="safeImageUrl(item.coverUrl)!"
+                :alt="item.productTitle ?? ''"
+                class="size-full object-cover"
+              >
+              <div v-else class="grid size-full place-items-center text-[var(--md-sys-color-on-surface-variant)]">
+                <UIcon name="i-lucide-package" class="size-6" />
+              </div>
+            </div>
+
+            <div class="min-w-0 flex-1">
+              <NuxtLink
+                v-if="item.productId !== null"
+                :to="`/market/${encodeURIComponent(item.productId)}`"
+                :data-testid="`cart-item-title-link-${item.itemId}`"
+                class="line-clamp-2 text-sm font-medium text-[var(--md-sys-color-on-surface)] transition hover:text-[var(--md-sys-color-primary)] md:block md:truncate"
+              >
+                {{ item.productTitle ?? t('pages.cart.unavailableGroup') }}
+              </NuxtLink>
+              <p v-else class="line-clamp-2 text-sm font-medium text-[var(--md-sys-color-on-surface)] md:truncate">
+                {{ item.productTitle ?? t('pages.cart.unavailableGroup') }}
+              </p>
+              <p v-if="item.skuName" class="mt-0.5 truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                {{ item.skuName }}
+              </p>
+              <p
+                v-if="!item.available"
+                :data-testid="`cart-unavailable-reason-${item.itemId}`"
+                class="mt-0.5 text-xs text-[var(--md-sys-color-error)]"
+              >
+                {{ item.unavailableReason }}
+              </p>
             </div>
           </div>
 
-          <div class="min-w-0 flex-1">
-            <p class="truncate text-sm font-medium text-[var(--md-sys-color-on-surface)]">
-              {{ item.productTitle ?? t('pages.cart.unavailableGroup') }}
-            </p>
-            <p v-if="item.skuName" class="mt-0.5 truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">
-              {{ item.skuName }}
-            </p>
-            <p
-              v-if="!item.available"
-              :data-testid="`cart-unavailable-reason-${item.itemId}`"
-              class="mt-0.5 text-xs text-[var(--md-sys-color-error)]"
+          <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pl-9 md:shrink-0 md:flex-nowrap md:justify-end md:pl-0">
+            <span class="text-sm text-[var(--md-sys-color-on-surface-variant)] md:w-28 md:shrink-0 md:text-right md:text-[var(--md-sys-color-on-surface)]">
+              {{ item.available ? unitPriceLabel(item) : '—' }}
+            </span>
+
+            <QuantityStepper
+              :model-value="item.quantity"
+              :max="quantityLimit(item)"
+              :disabled="quantityLimit(item) === 0 || cart.busyIds.value.has(item.itemId)"
+              :test-id="`cart-quantity-${item.itemId}`"
+              @update:model-value="cart.changeQuantity(item, $event)"
+            />
+
+            <span
+              :data-testid="`cart-subtotal-${item.itemId}`"
+              class="text-sm font-medium text-[var(--md-sys-color-primary)] md:w-28 md:shrink-0 md:text-right"
             >
-              {{ item.unavailableReason }}
-            </p>
+              {{ item.available ? subtotalLabel(item) : '—' }}
+            </span>
+
+            <md-icon-button
+              :data-testid="`cart-remove-${item.itemId}`"
+              :disabled="cart.busyIds.value.has(item.itemId) || undefined"
+              :aria-label="t('pages.cart.remove')"
+              @click="cart.remove([item.itemId])"
+            >
+              <UIcon name="i-lucide-trash-2" class="size-4" />
+            </md-icon-button>
           </div>
-
-          <span class="w-28 shrink-0 text-right text-sm text-[var(--md-sys-color-on-surface)]">
-            {{ item.available ? unitPriceLabel(item) : '—' }}
-          </span>
-
-          <QuantityStepper
-            :model-value="item.quantity"
-            :max="quantityLimit(item)"
-            :disabled="quantityLimit(item) === 0 || cart.busyIds.value.has(item.itemId)"
-            :test-id="`cart-quantity-${item.itemId}`"
-            @update:model-value="cart.changeQuantity(item, $event)"
-          />
-
-          <span
-            :data-testid="`cart-subtotal-${item.itemId}`"
-            class="w-28 shrink-0 text-right text-sm font-medium text-[var(--md-sys-color-primary)]"
-          >
-            {{ item.available ? subtotalLabel(item) : '—' }}
-          </span>
-
-          <md-icon-button
-            :data-testid="`cart-remove-${item.itemId}`"
-            :disabled="cart.busyIds.value.has(item.itemId) || undefined"
-            :aria-label="t('pages.cart.remove')"
-            @click="cart.remove([item.itemId])"
-          >
-            <UIcon name="i-lucide-trash-2" class="size-4" />
-          </md-icon-button>
         </div>
       </section>
 

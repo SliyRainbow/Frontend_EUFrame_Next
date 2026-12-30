@@ -451,12 +451,10 @@ export default {
         points: '积分'
       },
       actions: {
-        withdraw: '提现',
         recharge: '充值余额',
-        buyPoints: '购买积分'
+        earnPoints: '去赚积分'
       },
       pointsHint: '做任务赚积分',
-      comingSoon: '功能即将开放',
       recharge: {
         record: '余额充值',
         title: '充值余额',

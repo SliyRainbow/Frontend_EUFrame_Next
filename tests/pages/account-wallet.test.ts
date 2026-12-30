@@ -43,7 +43,13 @@ vi.mock('../../app/composables/user/useCurrentUserProfile', () => ({
 }))
 
 // ModalDialog 内容是 Teleport 出去的；打桩后才能在 wrapper 里查到
-const global = { stubs: { UIcon: { props: ['name'], template: '<span :name="name" />' }, Teleport: true } }
+const global = {
+  stubs: {
+    UIcon: { props: ['name'], template: '<span :name="name" />' },
+    NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
+    Teleport: true
+  }
+}
 
 function emptyPage() {
   return { content: [], totalElements: 0, totalPages: 0, number: 0, size: WALLET_HISTORY_PAGE_SIZE, first: true, last: true, empty: true }
@@ -415,5 +421,20 @@ describe('AccountWalletPage', () => {
     expect(profileState.refresh).toHaveBeenCalledTimes(2)
     expect(rechargeApi.syncWalletRecharge).toHaveBeenCalledOnce()
     expect(wrapper.find('[data-testid="recharge-receipt-refresh-error"]').exists()).toBe(false)
+  })
+
+  it('omits dead withdraw and buy-points actions and links the points card to growth tasks', async () => {
+    const wrapper = mount(WalletPage, { global })
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="account-wallet-recharge"]').exists()).toBe(true)
+    expect(wrapper.text()).not.toContain('提现')
+    expect(wrapper.text()).not.toContain('购买积分')
+    expect(wrapper.text()).toContain('做任务赚积分')
+
+    const earnPointsLink = wrapper.get('[data-testid="account-wallet-earn-points"]')
+    expect(earnPointsLink.element.tagName).toBe('A')
+    expect(earnPointsLink.attributes('href')).toBe('/account/growth')
+    expect(earnPointsLink.text()).toBe('去赚积分')
   })
 })

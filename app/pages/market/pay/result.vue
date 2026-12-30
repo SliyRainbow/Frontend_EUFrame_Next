@@ -173,7 +173,7 @@ onBeforeUnmount(() => {
         <md-filled-tonal-button
           data-testid="pay-result-refresh"
           :disabled="syncing || undefined"
-          @click="sync"
+          @click="sync(false)"
         >
           {{ syncing ? t('pages.payResult.refreshing') : t('pages.payResult.refresh') }}
         </md-filled-tonal-button>

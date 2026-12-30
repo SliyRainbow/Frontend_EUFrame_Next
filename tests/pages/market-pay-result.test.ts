@@ -164,4 +164,22 @@ describe('MarketPayResultPage', () => {
     expect(orderApi.syncPaymentGroup).toHaveBeenCalledTimes(2)
     expect(wrapper.find('[data-testid="pay-result-failed"]').exists()).toBe(true)
   })
+
+  it('surfaces error feedback when a manual refresh click fails', async () => {
+    orderApi.syncPayment
+      .mockResolvedValueOnce(order({ status: 'PENDING_PAYMENT', paymentMethod: null, paidAt: null }))
+      .mockRejectedValueOnce(new Error('gateway timeout'))
+    const wrapper = mount(PayResultPage, { global })
+    await flushPromises()
+
+    expect(feedback.error).not.toHaveBeenCalled()
+
+    await wrapper.get('[data-testid="pay-result-refresh"]').trigger('click')
+    await flushPromises()
+
+    expect(feedback.error).toHaveBeenCalledOnce()
+    expect(feedback.error).toHaveBeenCalledWith(expect.any(Error))
+    expect(wrapper.find('[data-testid="pay-result-query-error"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
 })
