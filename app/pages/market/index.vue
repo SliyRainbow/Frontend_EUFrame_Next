@@ -3,11 +3,21 @@ import { computed } from 'vue'
 import { useI18n, useRoute } from '#imports'
 import StorefrontCatalog from '../../components/commerce/StorefrontCatalog.vue'
 import { useStorefrontDiscovery } from '../../composables/commerce/useStorefrontDiscovery'
+import { parseStorefrontFilters } from '../../features/commerce/model/storefront'
 import { useSeo } from '../../composables/ui/useSeo'
 
 const { t } = useI18n()
 const route = useRoute()
-const showDiscovery = computed(() => !route.query.category && !route.query.keyword && (!route.query.sort || route.query.sort === 'latest'))
+const showDiscovery = computed(() => {
+  const filters = parseStorefrontFilters(route.query as Record<string, unknown>)
+  return !route.query.category
+    && !route.query.keyword
+    && (!route.query.sort || route.query.sort === 'latest')
+    && filters.currencyType === null
+    && filters.minPrice === null
+    && filters.maxPrice === null
+    && !filters.inStockOnly
+})
 const discovery = useStorefrontDiscovery(showDiscovery)
 useSeo({
   title: () => typeof route.query.keyword === 'string' && route.query.keyword

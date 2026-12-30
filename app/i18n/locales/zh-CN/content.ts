@@ -147,7 +147,25 @@ export default {
       filters: {
         all: '全部',
         // 子分类行的「全部」语义是「该根分类下全部」，与根行的全站「全部」不是一回事
-        allChildren: '全部'
+        allChildren: '全部',
+        currencyLabel: '币种筛选',
+        currencyAll: '全部',
+        currencyCash: '现金',
+        currencyPoints: '积分',
+        inStockOnly: '仅看有货',
+        priceRangeLabel: '价格区间',
+        minPrice: '最低价',
+        maxPrice: '最高价',
+        priceApply: '确定',
+        cashUnit: '¥',
+        pointsUnit: '积分',
+        clear: '清空筛选',
+        empty: '没有符合当前筛选条件的商品',
+        priceError: {
+          invalid: '请输入有效的价格数字',
+          negative: '价格不能为负数',
+          inverted: '最低价不能高于最高价'
+        }
       },
       sort: { latest: '最新', price: '价格' },
       // 搜索入口在顶栏，这里只剩'搜完之后'的提示与出口

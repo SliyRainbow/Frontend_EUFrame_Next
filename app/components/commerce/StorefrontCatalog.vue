@@ -17,7 +17,15 @@ import type { StorefrontDiscoveryHandle } from '../../composables/commerce/useSt
 import { usePageLoadState } from '../../composables/ui/usePageLoadState'
 import { useReducedMotion } from '../../composables/ui/useReducedMotion'
 import { useViewportPinnedBar } from '../../composables/ui/useViewportPinnedBar'
-import { childCategories, rootCategories, type StorefrontSort } from '../../features/commerce/model/storefront'
+import {
+  childCategories,
+  parseStorefrontFilters,
+  rootCategories,
+  validateStorefrontPriceRange,
+  type StorefrontCurrencyType,
+  type StorefrontPriceRangeError,
+  type StorefrontSort
+} from '../../features/commerce/model/storefront'
 import { storefrontCategoryIcon } from '../../features/commerce/presentation/storefrontCategory'
 import { scrollMainToWithCalibration } from '../../utils/scrollCalibration'
 
@@ -43,13 +51,40 @@ const keyword = computed(() => queryValue(route.query.keyword) ?? null)
 const search = ref(keyword.value ?? '')
 watch(keyword, value => { search.value = value ?? '' })
 
-const storefront = useStorefront(categoryId, sort, keyword, props.merchantId ? { merchantId } : {})
+const parsedFilters = computed(() => parseStorefrontFilters(route.query as Record<string, unknown>))
+const currencyType = computed<StorefrontCurrencyType | null>(() => parsedFilters.value.currencyType)
+const minPrice = computed<number | null>(() => parsedFilters.value.minPrice)
+const maxPrice = computed<number | null>(() => parsedFilters.value.maxPrice)
+const inStockOnly = computed<boolean>(() => parsedFilters.value.inStockOnly)
+const hasActiveFilters = computed(() =>
+  currencyType.value !== null || minPrice.value !== null || maxPrice.value !== null || inStockOnly.value
+)
+
+const minPriceInput = ref(minPrice.value === null ? '' : String(minPrice.value))
+const maxPriceInput = ref(maxPrice.value === null ? '' : String(maxPrice.value))
+const priceRangeError = ref<StorefrontPriceRangeError | null>(null)
+watch([minPrice, maxPrice], ([nextMin, nextMax]) => {
+  minPriceInput.value = nextMin === null ? '' : String(nextMin)
+  maxPriceInput.value = nextMax === null ? '' : String(nextMax)
+  priceRangeError.value = null
+})
+const priceUnitHint = computed(() =>
+  currencyType.value === 'POINTS' ? t('pages.market.filters.pointsUnit') : t('pages.market.filters.cashUnit')
+)
+
+const storefront = useStorefront(categoryId, sort, keyword, {
+  ...(props.merchantId ? { merchantId } : {}),
+  currencyType,
+  minPrice,
+  maxPrice,
+  inStockOnly
+})
 const discoveryHasContent = computed(() => {
   const data = props.discovery?.data.value
   return Boolean(data && (data.arrivals.length || data.promotions.length || data.departments.some(department => department.products.length)))
 })
 const pageLoad = usePageLoadState(() => [
-  { key: JSON.stringify([merchantId.value, categoryId.value, sort.value, keyword.value]),
+  { key: JSON.stringify([merchantId.value, categoryId.value, sort.value, keyword.value, currencyType.value, minPrice.value, maxPrice.value, inStockOnly.value]),
     pending: storefront.pending.value, loaded: storefront.loaded.value, error: storefront.error.value,
     hasContent: storefront.items.value.length > 0, refresh: storefront.refresh },
   ...(props.discovery ? [{ key: 'storefront-discovery', pending: props.discovery.pending.value,
@@ -134,6 +169,43 @@ function togglePriceSort() {
   applyQuery({ sort: sort.value === 'price_asc' ? 'price_desc' : 'price_asc' })
 }
 
+function selectCurrency(next: StorefrontCurrencyType | null) {
+  applyQuery({ currencyType: next })
+}
+
+function toggleInStockOnly() {
+  applyQuery({ inStockOnly: inStockOnly.value ? null : 'true' })
+}
+
+function onPriceInput() {
+  if (priceRangeError.value !== null) priceRangeError.value = null
+}
+
+function applyPriceRange() {
+  const result = validateStorefrontPriceRange(minPriceInput.value, maxPriceInput.value)
+  if ('error' in result) {
+    priceRangeError.value = result.error
+    return
+  }
+  priceRangeError.value = null
+  applyQuery({
+    minPrice: result.minPrice === null ? null : String(result.minPrice),
+    maxPrice: result.maxPrice === null ? null : String(result.maxPrice)
+  })
+}
+
+function clearSecondaryFilters() {
+  minPriceInput.value = ''
+  maxPriceInput.value = ''
+  priceRangeError.value = null
+  applyQuery({
+    currencyType: null,
+    minPrice: null,
+    maxPrice: null,
+    inStockOnly: null
+  })
+}
+
 const priceSortLabel = computed(() => {
   const arrow = sort.value === 'price_asc' ? ' ↑' : sort.value === 'price_desc' ? ' ↓' : ''
   return t('pages.market.sort.price') + arrow
@@ -156,7 +228,9 @@ const categoriesFadeRight = ref(false)
 const sortIndicator = ref<PillIndicatorRect | null>(null)
 const sortIndicatorAnimated = ref(false)
 const shelfTransitioned = ref(false)
-const shelfMotionKey = computed(() => `${categoryId.value ?? 'all'}:${sort.value}:${keyword.value ?? ''}`)
+const shelfMotionKey = computed(() =>
+  `${categoryId.value ?? 'all'}:${sort.value}:${keyword.value ?? ''}:${currencyType.value ?? 'all'}:${minPrice.value ?? ''}:${maxPrice.value ?? ''}:${inStockOnly.value}`
+)
 
 function measurePill(container: HTMLElement | null, selector: string): PillIndicatorRect | null {
   const active = container?.querySelector<HTMLElement>(selector)
@@ -436,6 +510,107 @@ watch(shelfMotionKey, () => { shelfTransitioned.value = true })
                 @click="applyQuery({ category: category.id })"
               />
             </div>
+
+            <div
+              data-testid="market-secondary-filters"
+              class="storefront-secondary-filters mt-2"
+            >
+              <div
+                class="storefront-currency-group"
+                role="group"
+                :aria-label="t('pages.market.filters.currencyLabel')"
+              >
+                <button
+                  type="button"
+                  data-testid="market-filter-currency-all"
+                  class="storefront-currency-chip"
+                  :aria-pressed="currencyType === null"
+                  @click="selectCurrency(null)"
+                >{{ t('pages.market.filters.currencyAll') }}<md-ripple /></button>
+                <button
+                  type="button"
+                  data-testid="market-filter-currency-cash"
+                  class="storefront-currency-chip"
+                  :aria-pressed="currencyType === 'CASH'"
+                  @click="selectCurrency('CASH')"
+                >{{ t('pages.market.filters.currencyCash') }}<md-ripple /></button>
+                <button
+                  type="button"
+                  data-testid="market-filter-currency-points"
+                  class="storefront-currency-chip"
+                  :aria-pressed="currencyType === 'POINTS'"
+                  @click="selectCurrency('POINTS')"
+                >{{ t('pages.market.filters.currencyPoints') }}<md-ripple /></button>
+              </div>
+
+              <button
+                type="button"
+                data-testid="market-filter-in-stock"
+                class="storefront-filter-toggle"
+                :class="{ 'storefront-filter-toggle--active': inStockOnly }"
+                :aria-pressed="inStockOnly"
+                @click="toggleInStockOnly"
+              >
+                <UIcon v-if="inStockOnly" name="i-lucide-check" class="size-3.5 shrink-0" aria-hidden="true" />
+                {{ t('pages.market.filters.inStockOnly') }}
+                <md-ripple />
+              </button>
+
+              <form
+                data-testid="market-filter-price-form"
+                class="storefront-price-range"
+                :aria-label="t('pages.market.filters.priceRangeLabel')"
+                novalidate
+                @submit.prevent="applyPriceRange"
+              >
+                <span data-testid="market-filter-price-unit" class="storefront-price-range__unit">{{ priceUnitHint }}</span>
+                <input
+                  v-model="minPriceInput"
+                  type="text"
+                  inputmode="decimal"
+                  data-testid="market-filter-min-price"
+                  class="storefront-price-range__input"
+                  :placeholder="t('pages.market.filters.minPrice')"
+                  :aria-label="t('pages.market.filters.minPrice')"
+                  :aria-invalid="priceRangeError !== null ? 'true' : undefined"
+                  @input="onPriceInput"
+                >
+                <span class="storefront-price-range__sep" aria-hidden="true">–</span>
+                <input
+                  v-model="maxPriceInput"
+                  type="text"
+                  inputmode="decimal"
+                  data-testid="market-filter-max-price"
+                  class="storefront-price-range__input"
+                  :placeholder="t('pages.market.filters.maxPrice')"
+                  :aria-label="t('pages.market.filters.maxPrice')"
+                  :aria-invalid="priceRangeError !== null ? 'true' : undefined"
+                  @input="onPriceInput"
+                >
+                <button
+                  type="submit"
+                  data-testid="market-filter-price-apply"
+                  class="storefront-price-range__apply"
+                >{{ t('pages.market.filters.priceApply') }}<md-ripple /></button>
+              </form>
+
+              <button
+                v-if="hasActiveFilters"
+                type="button"
+                data-testid="market-filter-clear"
+                class="storefront-filter-clear"
+                @click="clearSecondaryFilters"
+              >
+                <UIcon name="i-lucide-x" class="size-3.5 shrink-0" aria-hidden="true" />
+                {{ t('pages.market.filters.clear') }}
+              </button>
+            </div>
+            <p
+              v-if="priceRangeError"
+              data-testid="market-filter-price-error"
+              role="alert"
+              class="mt-1 text-xs text-[var(--md-sys-color-error)]"
+            >{{ t(`pages.market.filters.priceError.${priceRangeError}`) }}</p>
           </div>
         </div>
 
@@ -453,7 +628,7 @@ watch(shelfMotionKey, () => { shelfTransitioned.value = true })
             v-else-if="storefront.isEmpty.value"
             :key="shelfMotionKey"
             plain
-            :message="keyword ? t('pages.market.search.empty', { keyword }) : t('pages.market.empty')"
+            :message="keyword ? t('pages.market.search.empty', { keyword }) : hasActiveFilters ? t('pages.market.filters.empty') : t('pages.market.empty')"
           />
 
           <template v-else-if="storefront.items.value.length">
@@ -593,8 +768,152 @@ watch(shelfMotionKey, () => { shelfTransitioned.value = true })
 .storefront-sort button[aria-pressed='false']:hover { color: var(--md-sys-color-on-surface); }
 .storefront-sort:not(.has-indicator) button[aria-pressed='true'] { background: var(--md-sys-color-secondary-container); }
 .storefront-sort button[aria-pressed='true'] { color: var(--md-sys-color-on-secondary-container); font-weight: 600; }
+.storefront-secondary-filters {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.storefront-currency-group {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2rem;
+  gap: 0.125rem;
+  padding: 0.1875rem;
+  border-radius: var(--md-sys-shape-full);
+  background: var(--md-sys-color-surface-container-low);
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+}
+.storefront-currency-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 1.625rem;
+  overflow: hidden;
+  padding: 0.1875rem 0.6875rem;
+  border-radius: var(--md-sys-shape-full);
+  color: var(--md-sys-color-on-surface-variant);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--ui-duration-fast) var(--md-motion-emphasized), background-color var(--ui-duration-fast) var(--md-motion-emphasized);
+}
+.storefront-currency-chip[aria-pressed='false']:hover { color: var(--md-sys-color-on-surface); }
+.storefront-currency-chip[aria-pressed='true'] {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  font-weight: 600;
+}
+.storefront-filter-toggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 2rem;
+  overflow: hidden;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-full);
+  background: var(--md-sys-color-surface-container-low);
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--ui-duration-fast) var(--md-motion-emphasized), background-color var(--ui-duration-fast) var(--md-motion-emphasized), border-color var(--ui-duration-fast) var(--md-motion-emphasized);
+}
+.storefront-filter-toggle:hover { color: var(--md-sys-color-on-surface); }
+.storefront-filter-toggle--active {
+  border-color: transparent;
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  font-weight: 600;
+}
+.storefront-price-range {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 2rem;
+  padding: 0.1875rem 0.25rem 0.1875rem 0.625rem;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-full);
+  background: var(--md-sys-color-surface-container-low);
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+}
+.storefront-price-range__unit {
+  flex: none;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+.storefront-price-range__input {
+  width: 4.5rem;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  padding: 0.125rem 0.25rem;
+  color: var(--md-sys-color-on-surface);
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  text-align: center;
+}
+.storefront-price-range__input::placeholder { color: var(--md-sys-color-on-surface-variant); opacity: 0.7; }
+.storefront-price-range__input:focus { outline: none; }
+.storefront-price-range:focus-within { border-color: var(--md-sys-color-primary); }
+.storefront-price-range__sep { flex: none; color: var(--md-sys-color-on-surface-variant); }
+.storefront-price-range__apply {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 1.625rem;
+  overflow: hidden;
+  padding: 0.125rem 0.625rem;
+  border-radius: var(--md-sys-shape-full);
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--ui-duration-fast) var(--md-motion-emphasized), color var(--ui-duration-fast) var(--md-motion-emphasized);
+}
+.storefront-price-range__apply:hover {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+.storefront-filter-clear {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 2rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: var(--md-sys-shape-full);
+  color: var(--md-sys-color-primary);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--ui-duration-fast) var(--md-motion-emphasized);
+}
+.storefront-filter-clear:hover { background: var(--md-sys-color-surface-container); }
+.storefront-currency-chip:focus-visible,
+.storefront-filter-toggle:focus-visible,
+.storefront-price-range__apply:focus-visible,
+.storefront-filter-clear:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 2px; }
 .product-grid--animated { animation: storefront-shelf-enter var(--ui-duration-enter) var(--md-motion-emphasized-decelerate); }
 @media (max-width: 479px) {
+  .storefront-price-range__input { width: 3.75rem; font-size: 0.75rem; }
+  .storefront-currency-group,
+  .storefront-filter-toggle,
+  .storefront-filter-clear { font-size: 0.75rem; }
   .storefront-category {
     min-height: 2rem;
     padding: 0.25rem 0.6875rem;

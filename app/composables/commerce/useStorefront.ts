@@ -9,10 +9,31 @@ import {
   type StorefrontProductPage,
   type StorefrontProductQuery
 } from '../../features/commerce/api/storefront'
-import type { ProductCategoryOption, StorefrontProduct, StorefrontSort } from '../../features/commerce/model/storefront'
+import {
+  parseStorefrontFilters,
+  validateStorefrontPriceRange,
+  type ProductCategoryOption,
+  type StorefrontCurrencyType,
+  type StorefrontFilterState,
+  type StorefrontPriceRangeValidation,
+  type StorefrontProduct,
+  type StorefrontSort
+} from '../../features/commerce/model/storefront'
+
+export {
+  parseStorefrontFilters,
+  validateStorefrontPriceRange,
+  type StorefrontCurrencyType,
+  type StorefrontFilterState,
+  type StorefrontPriceRangeValidation
+}
 
 export interface UseStorefrontOptions {
   merchantId?: Ref<string | null>
+  currencyType?: Ref<StorefrontCurrencyType | null>
+  minPrice?: Ref<number | null>
+  maxPrice?: Ref<number | null>
+  inStockOnly?: Ref<boolean>
   pageSize?: number
   /** 测试注入用；生产走默认 fetcher。 */
   loader?: (params: StorefrontProductQuery) => Promise<StorefrontProductPage>
@@ -60,6 +81,10 @@ export function useStorefront(
       categoryId: categoryId.value,
       sort: sort.value,
       keyword: keyword.value,
+      ...(options.currencyType?.value ? { currencyType: options.currencyType.value } : {}),
+      ...(options.minPrice?.value != null ? { minPrice: options.minPrice.value } : {}),
+      ...(options.maxPrice?.value != null ? { maxPrice: options.maxPrice.value } : {}),
+      ...(options.inStockOnly?.value ? { inStockOnly: true } : {}),
       page: targetPage,
       size: pageSize
     }
@@ -76,7 +101,16 @@ export function useStorefront(
   const loadingMore = ref(false)
   const loadMoreError = ref<unknown>(null)
   const autoLoadCeiling = ref(AUTO_LOAD_MAX_ITEMS)
-  const identity = computed(() => JSON.stringify([options.merchantId?.value, categoryId.value, sort.value, keyword.value]))
+  const filterKey = computed(() => JSON.stringify([
+    categoryId.value,
+    sort.value,
+    keyword.value,
+    options.currencyType?.value ?? null,
+    options.minPrice?.value ?? null,
+    options.maxPrice?.value ?? null,
+    options.inStockOnly?.value ?? false
+  ]))
+  const identity = computed(() => JSON.stringify([options.merchantId?.value, filterKey.value]))
   const tailRequests = useRequestScope(identity)
 
   // 第一页快照被替换（换条件/刷新）时丢弃深翻缓存，并把自动翻页配额还原
@@ -87,7 +121,7 @@ export function useStorefront(
     tail.value = null
     autoLoadCeiling.value = AUTO_LOAD_MAX_ITEMS
   }, { flush: 'sync' })
-  watch([categoryId, sort, keyword], () => { void execute({ dedupe: 'cancel' }) })
+  watch(filterKey, () => { void execute({ dedupe: 'cancel' }) })
 
   const items = computed(() => [...(data.value?.content ?? []), ...(tail.value?.items ?? [])])
   const totalElements = computed(() => data.value?.totalElements ?? 0)

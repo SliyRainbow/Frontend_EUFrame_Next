@@ -103,4 +103,72 @@ describe('storefront api id normalization', () => {
     const noImage = await fetchStorefrontProduct('42', { fetcher: fetcherReturning(wire) })
     expect(noImage.skus[0]!.imageUrl).toBeNull()
   })
+
+  it('forwards currencyType, minPrice, maxPrice, and inStockOnly when provided', async () => {
+    const fetcher = vi.fn(async () => ({
+      data: { content: [], totalElements: 0, totalPages: 0, number: 0, size: 20 }
+    }))
+
+    await fetchStorefrontProducts(
+      {
+        merchantId: '11',
+        categoryId: '2',
+        keyword: '徽章',
+        sort: 'price_asc',
+        currencyType: 'POINTS',
+        minPrice: 0,
+        maxPrice: 500,
+        inStockOnly: true,
+        page: 1,
+        size: 20
+      },
+      { fetcher: fetcher as unknown as Fetcher }
+    )
+
+    expect(fetcher).toHaveBeenCalledWith(
+      '/api/v1/commerce/storefront/products',
+      expect.objectContaining({
+        query: {
+          merchantId: '11',
+          categoryId: '2',
+          keyword: '徽章',
+          sort: 'price_asc',
+          currencyType: 'POINTS',
+          minPrice: 0,
+          maxPrice: 500,
+          inStockOnly: true,
+          page: 1,
+          size: 20
+        }
+      })
+    )
+  })
+
+  it('omits optional currency, price, and false inStockOnly params', async () => {
+    const fetcher = vi.fn(async () => ({
+      data: { content: [], totalElements: 0, totalPages: 0, number: 0, size: 20 }
+    }))
+
+    await fetchStorefrontProducts(
+      {
+        currencyType: null,
+        minPrice: null,
+        maxPrice: null,
+        inStockOnly: false,
+        page: 1,
+        size: 20
+      },
+      { fetcher: fetcher as unknown as Fetcher }
+    )
+
+    expect(fetcher).toHaveBeenCalledWith(
+      '/api/v1/commerce/storefront/products',
+      expect.objectContaining({
+        query: {
+          page: 1,
+          size: 20
+        }
+      })
+    )
+  })
 })
