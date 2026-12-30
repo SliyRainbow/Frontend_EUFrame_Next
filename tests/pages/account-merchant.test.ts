@@ -140,4 +140,27 @@ describe('AccountMerchantPage', () => {
     expect(wrapper.find('[data-testid="account-merchant-withdraw"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="account-merchant-form"]').exists()).toBe(false)
   })
+
+  it('shows LoadErrorState with pending guard on load failure and recovers on retry', async () => {
+    let resolveRetry!: (value: MerchantApplication | null) => void
+    workspaceApi.fetchMyShop.mockResolvedValue(null)
+    applicationApi.fetchMyMerchantApplication
+      .mockRejectedValueOnce(new Error('merchant load failed'))
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveRetry = resolve }))
+
+    const wrapper = mount(AccountMerchantPage, { global })
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="account-merchant-error"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="account-merchant-form"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="account-merchant-retry"]').trigger('click')
+    expect(wrapper.get('[data-testid="account-merchant-retry"]').attributes('disabled')).toBeDefined()
+
+    resolveRetry(null)
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="account-merchant-error"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="account-merchant-form"]').exists()).toBe(true)
+  })
 })

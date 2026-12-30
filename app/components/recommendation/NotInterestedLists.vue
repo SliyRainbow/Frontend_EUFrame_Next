@@ -8,6 +8,7 @@
 import { computed } from 'vue'
 import { useI18n } from '#imports'
 import ContentRecommendationCard from '../content/detail/ContentRecommendationCard.vue'
+import LoadErrorState from '../ui/LoadErrorState.vue'
 import { mapContentToRecommendation } from '../../features/content/presentation/feedMappers'
 import type {
   DismissedArticlePage,
@@ -17,12 +18,27 @@ import type {
 } from '../../features/recommendation/model/recommendation'
 import type { NotInterestedKind } from '../../composables/recommendation/useNotInterestedLists'
 import type { ContentRecommendationItem } from '../../types/content'
+import { resolveErrorMessage } from '../../utils/errorMessage'
 import { formatRelativeTime } from '../../utils/relativeTime'
 
-const props = defineProps<{
+const {
+  articles,
+  tagsError = null,
+  tagsPending = false,
+  authorsError = null,
+  authorsPending = false,
+  articlesError = null,
+  articlesPending = false
+} = defineProps<{
   tags: MutedTag[] | null
   authors: MutedAuthor[] | null
   articles: DismissedArticlePage | null
+  tagsError?: unknown
+  tagsPending?: boolean
+  authorsError?: unknown
+  authorsPending?: boolean
+  articlesError?: unknown
+  articlesPending?: boolean
   isRestoring: (kind: NotInterestedKind, id: string) => boolean
   restoringAll: boolean
 }>()
@@ -31,11 +47,14 @@ const emit = defineEmits<{
   restore: [target: NotInterestedTarget]
   restoreAll: []
   page: [page: number]
+  retryTags: []
+  retryAuthors: []
+  retryArticles: []
 }>()
 
 const { t, locale } = useI18n()
 
-const articleRows = computed(() => (props.articles?.items ?? [])
+const articleRows = computed(() => (articles?.items ?? [])
   .map(entry => ({ item: mapContentToRecommendation(entry.content, locale.value), at: entry.dismissedAt }))
   .filter((row): row is { item: ContentRecommendationItem, at: string } => row.item !== null))
 
@@ -50,11 +69,21 @@ function authorName(author: MutedAuthor): string {
       <h3 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
         {{ t('recommendation.muted.tags', { count: tags?.length ?? 0 }) }}
       </h3>
-      <div v-if="tags === null" class="ef-shimmer mt-2 h-8 w-2/3 rounded-full" aria-hidden="true" />
-      <p v-else-if="tags.length === 0" class="mt-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">
+      <LoadErrorState
+        v-if="tagsError != null"
+        compact
+        class="mt-2"
+        data-testid="not-interested-tags-error"
+        retry-test-id="not-interested-tags-retry"
+        :pending="tagsPending"
+        :message="resolveErrorMessage(tagsError, t, 'recommendation.muted.loadFailed')"
+        @retry="emit('retryTags')"
+      />
+      <div v-if="tags === null && tagsError == null" class="ef-shimmer mt-2 h-8 w-2/3 rounded-full" aria-hidden="true" />
+      <p v-else-if="tags && tags.length === 0" class="mt-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">
         {{ t('recommendation.muted.none') }}
       </p>
-      <template v-else>
+      <template v-else-if="tags">
         <p class="mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('recommendation.muted.tagsHint') }}</p>
         <md-chip-set class="mt-2 flex flex-wrap gap-2" :aria-label="t('recommendation.muted.tags', { count: tags.length })">
           <md-input-chip
@@ -75,11 +104,21 @@ function authorName(author: MutedAuthor): string {
       <h3 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
         {{ t('recommendation.muted.authors', { count: authors?.length ?? 0 }) }}
       </h3>
-      <div v-if="authors === null" class="ef-shimmer mt-2 h-12 w-full rounded-[var(--md-sys-shape-large)]" aria-hidden="true" />
-      <p v-else-if="authors.length === 0" class="mt-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">
+      <LoadErrorState
+        v-if="authorsError != null"
+        compact
+        class="mt-2"
+        data-testid="not-interested-authors-error"
+        retry-test-id="not-interested-authors-retry"
+        :pending="authorsPending"
+        :message="resolveErrorMessage(authorsError, t, 'recommendation.muted.loadFailed')"
+        @retry="emit('retryAuthors')"
+      />
+      <div v-if="authors === null && authorsError == null" class="ef-shimmer mt-2 h-12 w-full rounded-[var(--md-sys-shape-large)]" aria-hidden="true" />
+      <p v-else-if="authors && authors.length === 0" class="mt-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">
         {{ t('recommendation.muted.none') }}
       </p>
-      <ul v-else class="mt-1">
+      <ul v-else-if="authors" class="mt-1">
         <li
           v-for="author in authors"
           :key="author.id"
@@ -123,11 +162,21 @@ function authorName(author: MutedAuthor): string {
           {{ t('recommendation.muted.restoreAll') }}
         </md-text-button>
       </div>
-      <div v-if="articles === null" class="ef-shimmer mt-2 h-20 w-full rounded-[var(--md-sys-shape-large)]" aria-hidden="true" />
-      <p v-else-if="articles.totalElements === 0" class="mt-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">
+      <LoadErrorState
+        v-if="articlesError != null"
+        compact
+        class="mt-2"
+        data-testid="not-interested-articles-error"
+        retry-test-id="not-interested-articles-retry"
+        :pending="articlesPending"
+        :message="resolveErrorMessage(articlesError, t, 'recommendation.muted.loadFailed')"
+        @retry="emit('retryArticles')"
+      />
+      <div v-if="articles === null && articlesError == null" class="ef-shimmer mt-2 h-20 w-full rounded-[var(--md-sys-shape-large)]" aria-hidden="true" />
+      <p v-else-if="articles && articles.totalElements === 0" class="mt-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">
         {{ t('recommendation.muted.none') }}
       </p>
-      <template v-else>
+      <template v-else-if="articles">
         <p class="mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('recommendation.muted.articlesHint') }}</p>
         <ul class="mt-1">
           <li
@@ -154,11 +203,11 @@ function authorName(author: MutedAuthor): string {
           class="mt-2 flex items-center justify-end gap-2 text-xs text-[var(--md-sys-color-on-surface-variant)]"
           :aria-label="t('recommendation.muted.pagination')"
         >
-          <md-text-button :disabled="articles.page <= 1 || undefined" @click="emit('page', articles.page - 1)">
+          <md-text-button data-testid="not-interested-articles-prev" :disabled="articlesPending || articles.page <= 1 || undefined" @click="emit('page', articles.page - 1)">
             {{ t('recommendation.muted.previous') }}
           </md-text-button>
           <span>{{ t('recommendation.muted.pageOf', { page: articles.page, total: articles.totalPages }) }}</span>
-          <md-text-button :disabled="articles.page >= articles.totalPages || undefined" @click="emit('page', articles.page + 1)">
+          <md-text-button data-testid="not-interested-articles-next" :disabled="articlesPending || articles.page >= articles.totalPages || undefined" @click="emit('page', articles.page + 1)">
             {{ t('recommendation.muted.next') }}
           </md-text-button>
         </nav>

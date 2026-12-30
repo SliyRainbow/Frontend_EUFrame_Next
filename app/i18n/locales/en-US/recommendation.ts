@@ -20,7 +20,8 @@ export default {
       personalized: 'Personalized recommendations',
       personalizedHint: 'Recommends works based on what you view, like, comment on, favorite and follow. When off, home and section feeds rotate public works without using your personal data.',
       history: 'Record viewing history',
-      historyHint: 'When off, new views are not recorded. Existing records are kept; you can remove them one by one or clear them all.'
+      historyHint: 'When off, new views are not recorded. Existing records are kept; you can remove them one by one or clear them all.',
+      loadFailed: 'Could not load this setting. Please try again.'
     },
     onboarding: {
       title: 'Pick a few things you like',
@@ -45,7 +46,9 @@ export default {
       inferredOff: 'Personalized recommendations are off, so no interests are inferred.',
       inferredEmpty: 'There is not enough activity to infer your interests yet. View, like or favorite works you enjoy.',
       removeInferred: 'Stop recommending by "{name}"',
-      muted: '"{name}" removed. You can restore it under Hidden content.'
+      muted: '"{name}" removed. You can restore it under Hidden content.',
+      loadFailed: 'Could not load your selected interests. Please try again.',
+      profileLoadFailed: 'Could not load inferred interests. Please try again.'
     },
     muted: {
       title: 'Hidden content',
@@ -63,7 +66,8 @@ export default {
       pagination: 'Works pages',
       previous: 'Previous',
       next: 'Next',
-      pageOf: 'Page {page} of {total}'
+      pageOf: 'Page {page} of {total}',
+      loadFailed: 'Could not load hidden content. Please try again.'
     },
     reason: {
       following: 'From a creator you follow',

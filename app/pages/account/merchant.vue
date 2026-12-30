@@ -8,6 +8,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n } from '#imports'
 import MerchantAvatar from '../../components/commerce/MerchantAvatar.vue'
+import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 import { useMerchantApplication } from '../../composables/commerce/useMerchantApplication'
 import { useMerchantWorkspace } from '../../composables/commerce/useMerchantWorkspace'
 import { useSeo } from '../../composables/ui/useSeo'
@@ -15,6 +16,7 @@ import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { SHOP_NAME_MAX_LENGTH, INTENDED_PRODUCTS_MAX_LENGTH } from '../../features/commerce/model/merchantApplication'
 import { formatBusinessDate } from '../../utils/dateTime'
 import { textOf } from '../../utils/controlValue'
+import { resolveErrorMessage } from '../../utils/errorMessage'
 
 definePageMeta({
   middleware: 'auth'
@@ -118,10 +120,14 @@ useSeo({
       </p>
     </header>
 
-    <div v-if="merchant.failed.value && !workspace.isMerchant.value" role="alert" class="space-y-3 text-sm">
-      <p>{{ t('common.loadFailed') }}</p>
-      <md-text-button data-testid="account-merchant-retry" @click="merchant.refresh">{{ t('common.retry') }}</md-text-button>
-    </div>
+    <LoadErrorState
+      v-if="merchant.failed.value && !workspace.isMerchant.value"
+      data-testid="account-merchant-error"
+      retry-test-id="account-merchant-retry"
+      :pending="merchant.loading.value"
+      :message="resolveErrorMessage(merchant.error.value, t, 'common.loadFailed')"
+      @retry="merchant.refresh"
+    />
     <div v-else-if="!merchant.loaded.value && !workspace.loaded.value" data-testid="account-merchant-skeleton" class="space-y-4" aria-hidden="true">
       <div class="ef-shimmer h-24 w-full rounded-[var(--md-sys-shape-large)]" />
       <div class="ef-shimmer h-56 w-full rounded-[var(--md-sys-shape-large)]" />

@@ -238,7 +238,8 @@ export default {
       city: 'City',
       district: 'District (optional)',
       detail: 'Street address',
-      postalCode: 'Postal code'
+      postalCode: 'Postal code',
+      loadFailed: 'Could not load your shipping addresses. Please try again.'
     },
     hero: {
       uidLabel: 'UID: {uid}',

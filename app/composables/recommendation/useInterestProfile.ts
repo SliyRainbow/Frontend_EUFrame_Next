@@ -26,20 +26,26 @@ export function useInterestProfile() {
   const invalidateContentFeeds = useContentFeedInvalidation()
 
   const profile = ref<InterestProfile | null>(null)
+  const pending = ref(false)
   const error = ref<unknown>(null)
   /** 正在去掉的标签 id：同一个连点只发一次 */
   const removing = ref<string[]>([])
   let generation = 0
 
   async function load(): Promise<void> {
-    if (!isAuthenticated.value) return
+    if (!isAuthenticated.value || pending.value) return
     const current = ++generation
-    error.value = null
+    pending.value = true
     try {
       const loaded = await fetchInterestProfile({ apiBase })
-      if (current === generation) profile.value = loaded
+      if (current === generation) {
+        profile.value = loaded
+        error.value = null
+      }
     } catch (caught) {
       if (current === generation) error.value = caught
+    } finally {
+      if (current === generation) pending.value = false
     }
   }
 
@@ -71,6 +77,7 @@ export function useInterestProfile() {
   watch(sessionKey, () => {
     generation++
     profile.value = null
+    pending.value = false
     error.value = null
     removing.value = []
     void load()
@@ -78,6 +85,7 @@ export function useInterestProfile() {
 
   return {
     profile: computed(() => profile.value),
+    pending: computed(() => pending.value),
     error: computed(() => error.value),
     removing: computed(() => removing.value),
     load,

@@ -135,7 +135,10 @@ useSeo({
         privacy-key="historyEnabled"
         :setting="privacy.setting.value"
         :saving="privacy.saving.value"
+        :error="privacy.error.value"
+        :pending="privacy.pending.value"
         @change="privacy.update"
+        @retry="privacy.load()"
       />
     </div>
 

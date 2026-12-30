@@ -9,7 +9,9 @@
  */
 import { computed, onMounted, ref } from 'vue'
 import { definePageMeta, useI18n, useRuntimeConfig } from '#imports'
+import ShippingAddressForm from '../../components/commerce/ShippingAddressForm.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
+import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 import ModalDialog from '../../components/ui/ModalDialog.vue'
 import { useSeo } from '../../composables/ui/useSeo'
 import {
@@ -20,17 +22,14 @@ import {
   updateAddress
 } from '../../features/commerce/api/shippingAddress'
 import {
-  ADDRESS_DETAIL_MAX_LENGTH,
-  POSTAL_CODE_MAX_LENGTH,
-  RECEIVER_NAME_MAX_LENGTH,
-  RECEIVER_PHONE_MAX_LENGTH,
-  REGION_MAX_LENGTH,
+  emptyShippingAddressInput,
   formatAddressLine,
   isAddressInputComplete,
+  normalizeShippingAddressInput,
   type ShippingAddress,
   type ShippingAddressInput
 } from '../../features/commerce/model/shippingAddress'
-import { textOf } from '../../utils/controlValue'
+import { resolveErrorMessage } from '../../utils/errorMessage'
 
 definePageMeta({ middleware: 'auth' })
 
@@ -40,6 +39,8 @@ const apiBase = config.public.apiBase as string | undefined
 
 const addresses = ref<ShippingAddress[]>([])
 const loaded = ref(false)
+const pending = ref(false)
+const error = ref<unknown>(null)
 const saving = ref(false)
 /** 正在处置的地址 id：只禁用那一行的按钮，不让整张列表转成加载态。 */
 const busyId = ref<string | null>(null)
@@ -49,30 +50,26 @@ const dialogOpen = ref(false)
 const editing = ref<ShippingAddress | null>(null)
 const deleting = ref<ShippingAddress | null>(null)
 
-function emptyForm(): ShippingAddressInput {
-  return {
-    receiverName: '',
-    receiverPhone: '',
-    province: '',
-    city: '',
-    district: '',
-    detail: '',
-    postalCode: '',
-    makeDefault: false
-  }
-}
-
-const form = ref<ShippingAddressInput>(emptyForm())
+const form = ref<ShippingAddressInput>(emptyShippingAddressInput(false))
 const formReady = computed(() => isAddressInputComplete(form.value))
 
 async function load() {
-  addresses.value = await fetchMyAddresses({ apiBase })
-  loaded.value = true
+  if (pending.value) return
+  pending.value = true
+  try {
+    addresses.value = await fetchMyAddresses({ apiBase })
+    loaded.value = true
+    error.value = null
+  } catch (caught) {
+    error.value = caught
+  } finally {
+    pending.value = false
+  }
 }
 
 function openCreate() {
   editing.value = null
-  form.value = emptyForm()
+  form.value = emptyShippingAddressInput(false)
   dialogOpen.value = true
 }
 
@@ -97,18 +94,14 @@ async function submitForm() {
   if (!formReady.value || saving.value) return
   saving.value = true
   try {
-    const payload: ShippingAddressInput = {
-      ...form.value,
-      district: form.value.district?.trim() || null,
-      postalCode: form.value.postalCode?.trim() || null
-    }
+    const payload = normalizeShippingAddressInput(form.value)
     if (editing.value) {
       await updateAddress(editing.value.id, payload, { apiBase })
     } else {
       await createAddress(payload, { apiBase })
     }
     dialogOpen.value = false
-    // 重拉而不是就地拼：设默认会同时改动另一条地址的标记
+    // 重拉而不是就地拼：设默认会同时改动另一条地址的标记；重拉失败由 load() 独立兜底
     await load()
   } finally {
     saving.value = false
@@ -160,19 +153,29 @@ useSeo({
       </md-filled-button>
     </header>
 
-    <div v-if="!loaded" data-testid="account-addresses-skeleton" class="space-y-3" aria-hidden="true">
+    <LoadErrorState
+      v-if="error !== null"
+      data-testid="account-addresses-error"
+      :compact="loaded"
+      :pending="pending"
+      :message="resolveErrorMessage(error, t, 'account.addresses.loadFailed')"
+      retry-test-id="account-addresses-retry"
+      @retry="load"
+    />
+
+    <div v-if="!loaded && error === null" data-testid="account-addresses-skeleton" class="space-y-3" aria-hidden="true">
       <div v-for="placeholder in 2" :key="placeholder" class="ef-shimmer h-24 w-full rounded-[var(--md-sys-shape-large)]" />
     </div>
 
     <EmptyState
-      v-else-if="addresses.length === 0"
+      v-else-if="loaded && addresses.length === 0"
       plain
       icon="i-lucide-map-pin"
       data-testid="account-addresses-empty"
       :message="t('account.addresses.empty')"
     />
 
-    <ul v-else class="space-y-3">
+    <ul v-else-if="loaded" class="space-y-3">
       <li
         v-for="address in addresses"
         :key="address.id"
@@ -237,149 +240,14 @@ useSeo({
       max-width="32rem"
       @close="dialogOpen = false"
     >
-      <form id="account-address-form" class="space-y-3.5" @submit.prevent="submitForm">
-        <div class="grid gap-3 sm:grid-cols-2">
-          <div class="ui-dialog-field-group">
-            <label class="ui-dialog-field-label" for="addr-receiver-name">
-              {{ t('account.addresses.receiverName') }}
-            </label>
-            <div class="ui-dialog-field ui-dialog-field--with-icon">
-              <span class="ui-dialog-field__icon"><UIcon name="i-lucide-user" class="size-4.5" /></span>
-              <input
-                id="addr-receiver-name"
-                data-testid="account-address-receiver-name"
-                type="text"
-                autocomplete="name"
-                required
-                :maxlength="RECEIVER_NAME_MAX_LENGTH"
-                :placeholder="t('account.addresses.receiverName')"
-                :value="form.receiverName"
-                class="ui-dialog-field__input"
-                @input="form.receiverName = textOf($event)"
-              >
-            </div>
-          </div>
-
-          <div class="ui-dialog-field-group">
-            <label class="ui-dialog-field-label" for="addr-receiver-phone">
-              {{ t('account.addresses.receiverPhone') }}
-            </label>
-            <div class="ui-dialog-field ui-dialog-field--with-icon">
-              <span class="ui-dialog-field__icon"><UIcon name="i-lucide-phone" class="size-4.5" /></span>
-              <input
-                id="addr-receiver-phone"
-                data-testid="account-address-receiver-phone"
-                type="tel"
-                autocomplete="tel"
-                required
-                :maxlength="RECEIVER_PHONE_MAX_LENGTH"
-                :placeholder="t('account.addresses.receiverPhone')"
-                :value="form.receiverPhone"
-                class="ui-dialog-field__input tabular-nums"
-                @input="form.receiverPhone = textOf($event)"
-              >
-            </div>
-          </div>
-        </div>
-
-        <!-- 省/市/区分三项采集：拆开存才能按省统计、对接快递面单；区级可空（直辖市只有两级） -->
-        <div class="grid gap-3 sm:grid-cols-3">
-          <div class="ui-dialog-field-group">
-            <label class="ui-dialog-field-label" for="addr-province">{{ t('account.addresses.province') }}</label>
-            <div class="ui-dialog-field">
-              <input
-                id="addr-province"
-                data-testid="account-address-province"
-                type="text"
-                required
-                :maxlength="REGION_MAX_LENGTH"
-                :placeholder="t('account.addresses.province')"
-                :value="form.province"
-                class="ui-dialog-field__input"
-                @input="form.province = textOf($event)"
-              >
-            </div>
-          </div>
-
-          <div class="ui-dialog-field-group">
-            <label class="ui-dialog-field-label" for="addr-city">{{ t('account.addresses.city') }}</label>
-            <div class="ui-dialog-field">
-              <input
-                id="addr-city"
-                data-testid="account-address-city"
-                type="text"
-                required
-                :maxlength="REGION_MAX_LENGTH"
-                :placeholder="t('account.addresses.city')"
-                :value="form.city"
-                class="ui-dialog-field__input"
-                @input="form.city = textOf($event)"
-              >
-            </div>
-          </div>
-
-          <div class="ui-dialog-field-group">
-            <label class="ui-dialog-field-label" for="addr-district">{{ t('account.addresses.district') }}</label>
-            <div class="ui-dialog-field">
-              <input
-                id="addr-district"
-                data-testid="account-address-district"
-                type="text"
-                :maxlength="REGION_MAX_LENGTH"
-                :placeholder="t('account.addresses.district')"
-                :value="form.district ?? ''"
-                class="ui-dialog-field__input"
-                @input="form.district = textOf($event)"
-              >
-            </div>
-          </div>
-        </div>
-
-        <div class="ui-dialog-field-group">
-          <label class="ui-dialog-field-label" for="addr-detail">{{ t('account.addresses.detail') }}</label>
-          <div class="ui-dialog-field ui-dialog-field--textarea">
-            <textarea
-              id="addr-detail"
-              data-testid="account-address-detail"
-              rows="2"
-              required
-              :maxlength="ADDRESS_DETAIL_MAX_LENGTH"
-              :placeholder="t('account.addresses.detail')"
-              :value="form.detail"
-              class="ui-dialog-field__input"
-              @input="form.detail = textOf($event)"
-            />
-          </div>
-        </div>
-
-        <div class="ui-dialog-field-group">
-          <label class="ui-dialog-field-label" for="addr-postal-code">{{ t('account.addresses.postalCode') }}</label>
-          <div class="ui-dialog-field ui-dialog-field--with-icon">
-            <span class="ui-dialog-field__icon"><UIcon name="i-lucide-mailbox" class="size-4.5" /></span>
-            <input
-              id="addr-postal-code"
-              data-testid="account-address-postal-code"
-              type="text"
-              inputmode="numeric"
-              autocomplete="postal-code"
-              :maxlength="POSTAL_CODE_MAX_LENGTH"
-              :placeholder="t('account.addresses.postalCode')"
-              :value="form.postalCode ?? ''"
-              class="ui-dialog-field__input tabular-nums"
-              @input="form.postalCode = textOf($event)"
-            >
-          </div>
-        </div>
-
-        <label class="flex cursor-pointer items-center gap-2.5 rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-surface-container-lowest)] px-3.5 py-2.5 text-sm text-[var(--md-sys-color-on-surface)]">
-          <md-checkbox
-            data-testid="account-address-make-default"
-            :checked="form.makeDefault || undefined"
-            @change="form.makeDefault = ($event.target as HTMLInputElement).checked"
-          />
-          <span>{{ t('account.addresses.setAsDefault') }}</span>
-        </label>
-      </form>
+      <ShippingAddressForm
+        v-model="form"
+        form-id="account-address-form"
+        id-prefix="addr"
+        test-id-prefix="account-address"
+        :disabled="saving"
+        @submit="submitForm"
+      />
 
       <template #actions>
         <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="dialogOpen = false">

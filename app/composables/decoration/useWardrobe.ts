@@ -22,35 +22,48 @@ export function useWardrobe() {
 
   const items = ref<WardrobeItem[]>([])
   const loaded = ref(false)
+  const pending = ref(false)
   const failed = ref(false)
+  const error = ref<unknown>(null)
   /** 正在穿戴、卸下的那一件（卸下时是那一种）：只禁用它的按钮。 */
   const busyKey = ref<string | null>(null)
 
   watch(sessionKey, () => {
     items.value = []
-    loaded.value = failed.value = false
+    loaded.value = pending.value = failed.value = false
+    error.value = null
     busyKey.value = null
   }, { flush: 'sync' })
   watch(sessionKey, () => { if (isAuthenticated.value) void load() })
 
   async function load() {
+    if (pending.value) return
     const request = reads.begin(true)
     if (!isAuthenticated.value) {
       items.value = []
       loaded.value = true
+      failed.value = false
+      error.value = null
       request.finish()
       return
     }
-    failed.value = false
+    pending.value = true
     try {
       const result = await fetchWardrobe({ apiBase, signal: request.signal })
       if (!request.current()) return
       items.value = result
       loaded.value = true
-    } catch (error) {
-      if (request.current()) failed.value = true
-      else if (error instanceof ApiError) error.silent = true
+      failed.value = false
+      error.value = null
+    } catch (caught) {
+      if (request.current()) {
+        failed.value = true
+        error.value = caught
+      } else if (caught instanceof ApiError) {
+        caught.silent = true
+      }
     } finally {
+      if (request.current()) pending.value = false
       request.finish()
     }
   }
@@ -98,7 +111,9 @@ export function useWardrobe() {
   return {
     items,
     loaded,
+    pending,
     failed,
+    error,
     busyKey: computed(() => busyKey.value),
     load,
     equip,

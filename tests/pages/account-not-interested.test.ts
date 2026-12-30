@@ -87,4 +87,73 @@ describe('AccountNotInterestedPage', () => {
     expect(feedback.success).toHaveBeenCalledWith({ title: '已恢复 1 部作品' })
     expect(wrapper.find('[data-testid="not-interested-article-42"]').exists()).toBe(false)
   })
+
+  it('shows independent LoadErrorState blocks for failed sections and recovers on retry', async () => {
+    notInterestedApi.fetchMutedTags
+      .mockRejectedValueOnce(new Error('tags failed'))
+      .mockResolvedValueOnce([{ id: '50', name: '冷门', mutedAt: '2026-09-25T01:00:00Z' }])
+    notInterestedApi.fetchMutedAuthors
+      .mockRejectedValueOnce(new Error('authors failed'))
+      .mockResolvedValueOnce([{ id: '9', nickname: '作者甲', avatarUrl: null, mutedAt: '2026-09-25T01:00:00Z' }])
+    notInterestedApi.fetchDismissedArticles
+      .mockRejectedValueOnce(new Error('articles failed'))
+      .mockResolvedValueOnce(DISMISSED)
+
+    const wrapper = mount(NotInterestedPage, { global })
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="not-interested-tags-error"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="not-interested-authors-error"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="not-interested-articles-error"]').exists()).toBe(true)
+
+    await wrapper.get('[data-testid="not-interested-tags-retry"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="not-interested-tags-error"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="not-interested-tag-50"]').exists()).toBe(true)
+
+    await wrapper.get('[data-testid="not-interested-authors-retry"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="not-interested-authors-error"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="not-interested-author-9"]').exists()).toBe(true)
+
+    await wrapper.get('[data-testid="not-interested-articles-retry"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="not-interested-articles-error"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="not-interested-article-42"]').exists()).toBe(true)
+  })
+
+  it('keeps loaded articles visible when loading the next page fails and retries that page', async () => {
+    const page1 = { ...DISMISSED, page: 1, totalPages: 2, totalElements: 2 }
+    const page2 = {
+      ...DISMISSED,
+      items: [{
+        dismissedAt: '2026-09-25T02:00:00Z',
+        content: { ...DISMISSED.items[0]!.content, id: '43', title: '第二页作品' }
+      }],
+      page: 2,
+      totalPages: 2,
+      totalElements: 2
+    }
+    notInterestedApi.fetchDismissedArticles
+      .mockResolvedValueOnce(page1)
+      .mockRejectedValueOnce(new Error('page 2 failed'))
+      .mockResolvedValueOnce(page2)
+
+    const wrapper = mount(NotInterestedPage, { global })
+    await flushPromises()
+
+    await wrapper.get('[data-testid="not-interested-articles-next"]').trigger('click')
+    await flushPromises()
+
+    // Page 1 item remains visible alongside the compact retry banner
+    expect(wrapper.find('[data-testid="not-interested-article-42"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="not-interested-articles-error"]').exists()).toBe(true)
+
+    await wrapper.get('[data-testid="not-interested-articles-retry"]').trigger('click')
+    await flushPromises()
+
+    expect(notInterestedApi.fetchDismissedArticles).toHaveBeenLastCalledWith({ page: 2, size: 20 }, expect.anything())
+    expect(wrapper.find('[data-testid="not-interested-articles-error"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="not-interested-article-43"]').exists()).toBe(true)
+  })
 })

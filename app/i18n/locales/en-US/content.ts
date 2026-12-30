@@ -290,10 +290,14 @@ export default {
       address: {
         title: 'Shipping address',
         empty: 'No address yet. Add one before placing an order.',
+        add: 'Add address',
         manage: 'Manage addresses',
         change: 'Change',
         collapse: 'Done',
-        defaultTag: 'Default'
+        defaultTag: 'Default',
+        saveAndUse: 'Save and use address',
+        returnsToCheckout: 'Returns to Confirm order after saving',
+        backToCheckout: 'Back to Confirm order'
       },
       sku: 'Variant',
       unitPrice: 'Unit price {price}',

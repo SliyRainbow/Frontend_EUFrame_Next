@@ -8,9 +8,11 @@
  *
  * <p>状态与流程都在 useCheckout 里，这里只负责摆放。页面把来源交进来即打开，置为 null 即关闭。</p>
  */
-import { computed, watch } from 'vue'
-import { useI18n } from '#imports'
+import { computed, ref, watch } from 'vue'
+import { useI18n, useRuntimeConfig } from '#imports'
+import IconButton from '../../ui/IconButton.vue'
 import ModalDialog from '../../ui/ModalDialog.vue'
+import ShippingAddressForm from '../ShippingAddressForm.vue'
 import CheckoutAddressPicker from './CheckoutAddressPicker.vue'
 import CheckoutGroupSummary from './CheckoutGroupSummary.vue'
 import CheckoutPayMethods from './CheckoutPayMethods.vue'
@@ -27,6 +29,13 @@ import {
   type OrderQuote,
   type SettlementCurrency
 } from '../../../features/commerce/model/checkout'
+import { createAddress } from '../../../features/commerce/api/shippingAddress'
+import {
+  emptyShippingAddressInput,
+  isAddressInputComplete,
+  normalizeShippingAddressInput,
+  type ShippingAddressInput
+} from '../../../features/commerce/model/shippingAddress'
 import { skuInStock, type ProductSku } from '../../../features/commerce/model/storefront'
 import { priceOptionsLabel } from '../../../features/commerce/presentation/order'
 import { formatMoneyAmount } from '../../../utils/amount'
@@ -39,12 +48,54 @@ const props = defineProps<{
 const emit = defineEmits<{ close: [] }>()
 
 const { t } = useI18n()
+const config = useRuntimeConfig()
+const apiBase = config.public.apiBase as string | undefined
 const checkout = useCheckout()
 
+const activeSubView = ref<'add-address' | null>(null)
+const addressForm = ref<ShippingAddressInput>(emptyShippingAddressInput(false))
+const addressSaving = ref(false)
+const addressFormReady = computed(() => isAddressInputComplete(addressForm.value))
+
 watch(() => props.source, (next) => {
+  activeSubView.value = null
+  addressSaving.value = false
   if (next) checkout.open(next)
   else checkout.close()
 }, { immediate: true })
+
+function openAddAddress() {
+  addressForm.value = emptyShippingAddressInput(checkout.addresses.value.length === 0)
+  activeSubView.value = 'add-address'
+}
+
+function backToCheckout() {
+  if (addressSaving.value) return
+  activeSubView.value = null
+}
+
+function handleBackdropOrEscape() {
+  if (activeSubView.value !== null) {
+    backToCheckout()
+    return
+  }
+  emit('close')
+}
+
+async function submitNewAddress() {
+  if (!addressFormReady.value || addressSaving.value) return
+  addressSaving.value = true
+  try {
+    const created = await createAddress(normalizeShippingAddressInput(addressForm.value), { apiBase })
+    if (!props.source) return
+    checkout.registerAddress(created)
+    activeSubView.value = null
+  } catch {
+    // 全局错误钩子已提示；保留已填表单，方便买家修改后重试
+  } finally {
+    addressSaving.value = false
+  }
+}
 
 const isDirect = computed(() => checkout.product.value !== null)
 
@@ -104,19 +155,42 @@ function blockerMessage(blocker: CheckoutBlocker): string {
 <template>
   <ModalDialog
     :open="source !== null"
-    :title="t('pages.checkout.title')"
-    icon="i-lucide-clipboard-check"
-    max-width="58rem"
+    :title="activeSubView === 'add-address' ? t('account.addresses.createTitle') : t('pages.checkout.title')"
+    :icon="activeSubView === 'add-address' ? 'i-lucide-map-pin' : 'i-lucide-clipboard-check'"
+    :max-width="activeSubView === 'add-address' ? '36rem' : '58rem'"
     data-testid="checkout-dialog"
-    @close="emit('close')"
+    @close="handleBackdropOrEscape"
   >
-    <div class="grid gap-5 md:grid-cols-[minmax(0,1fr)_18rem]">
+    <template v-if="activeSubView === 'add-address'" #headerStart>
+      <IconButton
+        data-testid="checkout-subview-back"
+        :label="t('pages.checkout.address.backToCheckout')"
+        variant="standard"
+        icon="i-lucide-arrow-left"
+        :disabled="addressSaving"
+        @click="backToCheckout"
+      />
+    </template>
+
+    <div v-if="activeSubView === 'add-address'" data-testid="checkout-address-subview">
+      <ShippingAddressForm
+        v-model="addressForm"
+        form-id="checkout-address-form"
+        id-prefix="checkout-addr"
+        test-id-prefix="checkout-address"
+        :disabled="addressSaving"
+        @submit="submitNewAddress"
+      />
+    </div>
+
+    <div v-show="activeSubView === null" class="grid gap-5 md:grid-cols-[minmax(0,1fr)_18rem]">
       <div class="min-w-0 space-y-4">
         <CheckoutAddressPicker
           :addresses="checkout.addresses.value"
           :selected-id="checkout.selectedAddressId.value"
           :loaded="checkout.addressesLoaded.value"
           @select="checkout.selectedAddressId.value = $event"
+          @add="openAddAddress"
         />
 
         <section
@@ -234,23 +308,48 @@ function blockerMessage(blocker: CheckoutBlocker): string {
     </div>
 
     <template #actions>
-      <div class="mr-auto min-w-0 self-center">
-        <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.checkout.itemCount', { count: checkout.totalItems.value }) }}</p>
-        <p class="text-sm text-[var(--md-sys-color-on-surface)]">
-          {{ t('pages.checkout.payable') }}
-          <strong data-testid="checkout-payable" class="ml-1 text-xl font-bold tabular-nums text-[var(--md-sys-color-primary)]">{{ payableLabel }}</strong>
-        </p>
-      </div>
-      <button type="button" data-testid="checkout-cancel" class="ui-dialog-btn ui-dialog-btn--text self-center" @click="emit('close')">{{ t('common.cancel') }}</button>
-      <button
-        type="button"
-        class="ui-dialog-btn ui-dialog-btn--primary self-center"
-        data-testid="checkout-submit"
-        :disabled="!checkout.canSubmit.value"
-        @click="checkout.submit"
-      >
-        {{ checkout.submitting.value ? t('pages.checkout.submitting') : t(checkout.combinedCashCheckout.value ? 'pages.checkout.submitCombined' : 'pages.checkout.submit') }}
-      </button>
+      <template v-if="activeSubView === 'add-address'">
+        <span class="mr-auto self-center text-xs text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t('pages.checkout.address.returnsToCheckout') }}
+        </span>
+        <button
+          type="button"
+          data-testid="checkout-address-cancel"
+          class="ui-dialog-btn ui-dialog-btn--text self-center"
+          :disabled="addressSaving"
+          @click="backToCheckout"
+        >
+          {{ t('common.cancel') }}
+        </button>
+        <button
+          type="submit"
+          form="checkout-address-form"
+          data-testid="checkout-address-submit"
+          class="ui-dialog-btn ui-dialog-btn--primary self-center"
+          :disabled="!addressFormReady || addressSaving"
+        >
+          {{ addressSaving ? t('common.saving') : t('pages.checkout.address.saveAndUse') }}
+        </button>
+      </template>
+      <template v-else>
+        <div class="mr-auto min-w-0 self-center">
+          <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.checkout.itemCount', { count: checkout.totalItems.value }) }}</p>
+          <p class="text-sm text-[var(--md-sys-color-on-surface)]">
+            {{ t('pages.checkout.payable') }}
+            <strong data-testid="checkout-payable" class="ml-1 text-xl font-bold tabular-nums text-[var(--md-sys-color-primary)]">{{ payableLabel }}</strong>
+          </p>
+        </div>
+        <button type="button" data-testid="checkout-cancel" class="ui-dialog-btn ui-dialog-btn--text self-center" @click="emit('close')">{{ t('common.cancel') }}</button>
+        <button
+          type="button"
+          class="ui-dialog-btn ui-dialog-btn--primary self-center"
+          data-testid="checkout-submit"
+          :disabled="!checkout.canSubmit.value"
+          @click="checkout.submit"
+        >
+          {{ checkout.submitting.value ? t('pages.checkout.submitting') : t(checkout.combinedCashCheckout.value ? 'pages.checkout.submitCombined' : 'pages.checkout.submit') }}
+        </button>
+      </template>
     </template>
   </ModalDialog>
 </template>

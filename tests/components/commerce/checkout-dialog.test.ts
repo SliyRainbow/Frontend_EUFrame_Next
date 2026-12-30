@@ -47,7 +47,7 @@ vi.mock('../../../app/features/commerce/api/paymentChannels', () => paymentChann
 const paymentSubmitApi = vi.hoisted(() => ({ submitPaymentForm: vi.fn() }))
 vi.mock('../../../app/features/commerce/api/paymentSubmit', () => paymentSubmitApi)
 
-const addressApi = vi.hoisted(() => ({ fetchMyAddresses: vi.fn() }))
+const addressApi = vi.hoisted(() => ({ fetchMyAddresses: vi.fn(), createAddress: vi.fn() }))
 vi.mock('../../../app/features/commerce/api/shippingAddress', () => addressApi)
 
 const global = {
@@ -134,6 +134,7 @@ describe('CheckoutDialog', () => {
     // 只假 setTimeout：报价的防抖靠它；flushPromises 用的 setImmediate 照常走
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     addressApi.fetchMyAddresses.mockReset().mockResolvedValue([ADDRESS])
+    addressApi.createAddress.mockReset()
     for (const spy of Object.values(feedback)) spy.mockClear()
   })
 
@@ -311,5 +312,119 @@ describe('CheckoutDialog', () => {
 
     expect(orderApi.payOrdersBatch).toHaveBeenCalledWith(['9001', '9002'], expect.objectContaining({ channel: 'WECHAT' }))
     expect(paymentSubmitApi.submitPaymentForm).toHaveBeenCalledWith(paymentForm())
+  })
+
+  async function fillInlineAddress(wrapper: ReturnType<typeof mount>) {
+    const setField = async (testId: string, value: string) => {
+      const field = wrapper.get(`[data-testid="${testId}"]`)
+      ;(field.element as HTMLElement & { value: string }).value = value
+      await field.trigger('input')
+    }
+    await setField('checkout-address-receiver-name', '暮光闪闪')
+    await setField('checkout-address-receiver-phone', '13900001234')
+    await setField('checkout-address-province', '上海市')
+    await setField('checkout-address-city', '上海市')
+    await setField('checkout-address-detail', '南京西路 88 号')
+  }
+
+  it('creates a first shipping address inline from empty state, selects it, and enables submit without re-quoting', async () => {
+    addressApi.fetchMyAddresses.mockResolvedValue([])
+    const created = {
+      id: 'a-new', receiverName: '暮光闪闪', receiverPhone: '13900001234', province: '上海市', city: '上海市',
+      district: null, detail: '南京西路 88 号', postalCode: null, defaultAddress: true
+    }
+    addressApi.createAddress.mockResolvedValue(created)
+    const wrapper = await open({ kind: 'direct', product: product(), skuId: 's1', quantity: 2 })
+    await wrapper.get('[data-testid="checkout-pay-points"] md-radio').trigger('change')
+    expect(orderApi.quoteOrders).toHaveBeenCalledTimes(1)
+
+    await wrapper.get('[data-testid="checkout-address-add"]').trigger('click')
+    expect(wrapper.find('[data-testid="checkout-address-subview"]').exists()).toBe(true)
+    // First address defaults makeDefault to true
+    expect(wrapper.get('[data-testid="checkout-address-make-default"]').attributes('checked')).toBeDefined()
+
+    await fillInlineAddress(wrapper)
+    await wrapper.get('#checkout-address-form').trigger('submit')
+    await flushPromises()
+
+    expect(addressApi.createAddress).toHaveBeenCalledWith(
+      expect.objectContaining({
+        receiverName: '暮光闪闪',
+        receiverPhone: '13900001234',
+        province: '上海市',
+        city: '上海市',
+        detail: '南京西路 88 号',
+        makeDefault: true
+      }),
+      expect.anything()
+    )
+    expect(wrapper.find('[data-testid="checkout-address-subview"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="checkout-address-selected"]').text()).toContain('暮光闪闪 139****1234')
+    expect(wrapper.find('[data-testid="checkout-blockers"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="checkout-submit"]').attributes('disabled')).toBeUndefined()
+    // Preserves Direct Buy quantity and payment method without re-quoting
+    expect(wrapper.get('[data-testid="checkout-quantity"]').text()).toBe('2')
+    expect(wrapper.get('[data-testid="checkout-payable"]').text()).toBe('600 积分')
+    expect(orderApi.quoteOrders).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows Add address in the header with 1 existing address and defaults makeDefault to false', async () => {
+    const wrapper = await open({ kind: 'direct', product: product(), skuId: 's1', quantity: 1 })
+    expect(wrapper.find('[data-testid="checkout-address-toggle"]').exists()).toBe(false)
+    const addBtn = wrapper.get('[data-testid="checkout-address-add"]')
+    expect(addBtn.attributes('disabled')).toBeUndefined()
+
+    await addBtn.trigger('click')
+    expect(wrapper.find('[data-testid="checkout-address-subview"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="checkout-address-make-default"]').attributes('checked')).toBeUndefined()
+  })
+
+  it('disables Add address at the 20-address cap while keeping Manage addresses accessible', async () => {
+    const twenty = Array.from({ length: 20 }, (_, i) => ({
+      ...ADDRESS, id: `a${i + 1}`, defaultAddress: i === 0
+    }))
+    addressApi.fetchMyAddresses.mockResolvedValue(twenty)
+    const wrapper = await open({ kind: 'direct', product: product(), skuId: 's1', quantity: 1 })
+
+    expect(wrapper.get('[data-testid="checkout-address-add"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[data-testid="checkout-address-manage"]').attributes('href')).toBe('/account/addresses')
+  })
+
+  it('returns to checkout summary on Escape or backdrop click in address sub-view instead of closing the dialog', async () => {
+    const wrapper = await open({ kind: 'direct', product: product(), skuId: 's1', quantity: 1 })
+    await wrapper.get('[data-testid="checkout-address-add"]').trigger('click')
+    expect(wrapper.find('[data-testid="checkout-address-subview"]').exists()).toBe(true)
+
+    await wrapper.get('[data-testid="checkout-dialog"]').trigger('keydown', { key: 'Escape' })
+    await flushPromises()
+    expect(wrapper.find('[data-testid="checkout-address-subview"]').exists()).toBe(false)
+    expect(wrapper.emitted('close')).toBeUndefined()
+
+    // Backdrop click in sub-view also returns to summary
+    await wrapper.get('[data-testid="checkout-address-add"]').trigger('click')
+    expect(wrapper.find('[data-testid="checkout-address-subview"]').exists()).toBe(true)
+    await wrapper.get('.modal-dialog__scrim').trigger('click')
+    expect(wrapper.find('[data-testid="checkout-address-subview"]').exists()).toBe(false)
+    expect(wrapper.emitted('close')).toBeUndefined()
+  })
+
+  it('prevents duplicate submissions and preserves form values when createAddress fails', async () => {
+    let rejectCreate!: (err: unknown) => void
+    addressApi.createAddress.mockImplementationOnce(() => new Promise((_, reject) => { rejectCreate = reject }))
+    const wrapper = await open({ kind: 'direct', product: product(), skuId: 's1', quantity: 1 })
+
+    await wrapper.get('[data-testid="checkout-address-add"]').trigger('click')
+    await fillInlineAddress(wrapper)
+
+    await wrapper.get('#checkout-address-form').trigger('submit')
+    await wrapper.get('#checkout-address-form').trigger('submit')
+    expect(addressApi.createAddress).toHaveBeenCalledTimes(1)
+
+    rejectCreate(new Error('network error'))
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="checkout-address-subview"]').exists()).toBe(true)
+    expect((wrapper.get('[data-testid="checkout-address-receiver-name"]').element as HTMLInputElement).value).toBe('暮光闪闪')
+    expect((wrapper.get('[data-testid="checkout-address-detail"]').element as HTMLInputElement).value).toBe('南京西路 88 号')
   })
 })

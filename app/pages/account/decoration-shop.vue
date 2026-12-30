@@ -8,6 +8,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { definePageMeta, useI18n, useRoute, useRouter } from '#imports'
 import EmptyState from '../../components/ui/EmptyState.vue'
+import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 import DecorationCard, { type DecorationCardBadgeTone } from '../../components/decoration/DecorationCard.vue'
 import DecorationPurchaseDialog from '../../components/decoration/DecorationPurchaseDialog.vue'
 import { useDecorationShop } from '../../composables/decoration/useDecorationShop'
@@ -23,6 +24,7 @@ import {
 } from '../../features/decoration/model/decoration'
 import { kindLabel } from '../../features/decoration/presentation/decoration'
 import { durationLabel, priceSummary } from '../../features/wallet-pay/presentation/walletPrice'
+import { resolveErrorMessage } from '../../utils/errorMessage'
 
 definePageMeta({ middleware: 'auth' })
 
@@ -82,15 +84,28 @@ onMounted(() => { void wardrobe.load() })
       </div>
     </header>
 
-    <div v-if="shop.pending.value && !shop.items.value.length" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-hidden="true">
+    <LoadErrorState
+      v-if="shop.failed.value && !shop.items.value.length"
+      data-testid="decoration-shop-error"
+      retry-test-id="decoration-shop-retry"
+      :pending="shop.pending.value"
+      :message="resolveErrorMessage(shop.error.value, t, 'decoration.shop.loadFailed')"
+      @retry="shop.reload()"
+    />
+    <div v-else-if="shop.pending.value && !shop.items.value.length" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-hidden="true">
       <div v-for="index in 6" :key="index" class="ef-shimmer h-56 rounded-[var(--ef-card-radius-xl)]" />
-    </div>
-    <div v-else-if="shop.failed.value" role="alert" class="flex flex-col items-center gap-3 py-12 text-sm text-[var(--md-sys-color-on-surface-variant)]">
-      {{ t('decoration.shop.loadFailed') }}
-      <md-text-button @click="shop.reload()">{{ t('common.retry') }}</md-text-button>
     </div>
     <EmptyState v-else-if="!shop.items.value.length" plain icon="i-lucide-shopping-bag" :message="t('decoration.shop.empty')" />
     <template v-else>
+      <LoadErrorState
+        v-if="shop.failed.value"
+        compact
+        data-testid="decoration-shop-error"
+        retry-test-id="decoration-shop-retry"
+        :pending="shop.pending.value"
+        :message="resolveErrorMessage(shop.error.value, t, 'decoration.shop.loadFailed')"
+        @retry="shop.reload()"
+      />
       <div data-testid="decoration-shop-grid" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <DecorationCard
           v-for="item in shop.items.value"
@@ -110,7 +125,16 @@ onMounted(() => { void wardrobe.load() })
           </md-filled-tonal-button>
         </DecorationCard>
       </div>
-      <div v-if="shop.hasMore.value" class="flex justify-center">
+      <LoadErrorState
+        v-if="shop.loadMoreError.value !== null"
+        compact
+        data-testid="decoration-shop-more-error"
+        retry-test-id="decoration-shop-more-retry"
+        :pending="shop.loadingMore.value"
+        :message="resolveErrorMessage(shop.loadMoreError.value, t, 'decoration.shop.loadFailed')"
+        @retry="shop.loadMore()"
+      />
+      <div v-else-if="shop.hasMore.value" class="flex justify-center">
         <md-outlined-button data-testid="decoration-shop-more" :disabled="shop.loadingMore.value || undefined" @click="shop.loadMore()">
           {{ t('decoration.shop.more') }}
         </md-outlined-button>

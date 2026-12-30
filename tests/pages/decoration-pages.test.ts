@@ -109,6 +109,53 @@ describe('decoration shop page', () => {
     expect(useRouter().replace).toHaveBeenCalledWith({ query: { kind: 'USER_TITLE' } })
     expect(wrapper.find('[data-testid="empty-state"]').exists()).toBe(true)
   })
+
+  it('shows LoadErrorState with pending guard on initial shop load failure and recovers on retry', async () => {
+    let resolveRetry!: (value: ReturnType<typeof shelf>) => void
+    api.fetchShopItems
+      .mockRejectedValueOnce(new Error('shop down'))
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveRetry = resolve }))
+
+    const wrapper = mount(ShopPage, { global })
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="decoration-shop-error"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="empty-state"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="decoration-shop-retry"]').trigger('click')
+    expect(api.fetchShopItems).toHaveBeenCalledTimes(2)
+    expect(wrapper.find('[data-testid="empty-state"]').exists()).toBe(false)
+
+    resolveRetry(shelf([decoration()]))
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="decoration-shop-error"]').exists()).toBe(false)
+    expect(wrapper.findAll('[data-testid="decoration-card"]')).toHaveLength(1)
+  })
+
+  it('preserves loaded shop items when loading more fails and retries pagination via compact LoadErrorState', async () => {
+    const page1 = { content: [decoration({ id: '1' })], totalElements: 2, totalPages: 2, number: 0, size: 24 }
+    const page2 = { content: [decoration({ id: '2', name: '星河' })], totalElements: 2, totalPages: 2, number: 1, size: 24 }
+    api.fetchShopItems
+      .mockResolvedValueOnce(page1)
+      .mockRejectedValueOnce(new Error('page 2 failed'))
+      .mockResolvedValueOnce(page2)
+
+    const wrapper = mount(ShopPage, { global })
+    await flushPromises()
+
+    await wrapper.get('[data-testid="decoration-shop-more"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.findAll('[data-testid="decoration-card"]')).toHaveLength(1)
+    expect(wrapper.find('[data-testid="decoration-shop-more-error"]').exists()).toBe(true)
+
+    await wrapper.get('[data-testid="decoration-shop-more-retry"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="decoration-shop-more-error"]').exists()).toBe(false)
+    expect(wrapper.findAll('[data-testid="decoration-card"]')).toHaveLength(2)
+  })
 })
 
 describe('my decorations page', () => {
@@ -169,5 +216,27 @@ describe('my decorations page', () => {
     await flushPromises()
 
     expect(wrapper.get('[data-testid="account-decorations-empty"]').text()).toContain('去装扮商城看看')
+  })
+
+  it('shows LoadErrorState with pending guard when wardrobe fails to load and recovers on retry', async () => {
+    let resolveRetry!: (value: WardrobeItem[]) => void
+    api.fetchWardrobe
+      .mockRejectedValueOnce(new Error('wardrobe down'))
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveRetry = resolve }))
+
+    const wrapper = mount(WardrobePage, { global })
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="account-decorations-error"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="account-decorations-empty"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="account-decorations-retry"]').trigger('click')
+    expect(wrapper.get('[data-testid="account-decorations-retry"]').attributes('disabled')).toBeDefined()
+
+    resolveRetry([owned(decoration({ id: '1' }))])
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="account-decorations-error"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="account-decorations-avatar_frame"]').exists()).toBe(true)
   })
 })

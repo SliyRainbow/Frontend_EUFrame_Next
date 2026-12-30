@@ -299,10 +299,14 @@ export default {
       address: {
         title: '收货地址',
         empty: '还没有收货地址，添加一个才能下单。',
+        add: '新增地址',
         manage: '管理收货地址',
         change: '更换',
         collapse: '收起',
-        defaultTag: '默认'
+        defaultTag: '默认',
+        saveAndUse: '保存并使用',
+        returnsToCheckout: '保存后返回确认订单',
+        backToCheckout: '返回确认订单'
       },
       sku: '规格',
       unitPrice: '单价 {price}',

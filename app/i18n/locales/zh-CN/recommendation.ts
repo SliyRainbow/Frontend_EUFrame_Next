@@ -19,7 +19,8 @@ export default {
       personalized: '个性化推荐',
       personalizedHint: '根据你的浏览、点赞、评论、收藏和关注推荐作品。关闭后，首页和分区的「推荐」使用公开内容轮换，不再使用你的个人数据。',
       history: '记录浏览历史',
-      historyHint: '关闭后不再记录新的浏览；已有的记录会保留，可以逐条删除或全部清空。'
+      historyHint: '关闭后不再记录新的浏览；已有的记录会保留，可以逐条删除或全部清空。',
+      loadFailed: '隐私设置加载失败，请重试'
     },
     onboarding: {
       title: '选几个你感兴趣的',
@@ -44,7 +45,9 @@ export default {
       inferredOff: '已关闭个性化推荐，不再推断你的兴趣。',
       inferredEmpty: '还没有足够的记录来推断你的兴趣，多看看、点赞或收藏喜欢的作品吧。',
       removeInferred: '不再按「{name}」推荐',
-      muted: '已去掉「{name}」，可以在「不想看的内容」里恢复'
+      muted: '已去掉「{name}」，可以在「不想看的内容」里恢复',
+      loadFailed: '兴趣标签加载失败，请重试',
+      profileLoadFailed: '推断兴趣加载失败，请重试'
     },
     muted: {
       title: '不想看的内容',
@@ -62,7 +65,8 @@ export default {
       pagination: '作品翻页',
       previous: '上一页',
       next: '下一页',
-      pageOf: '第 {page} / {total} 页'
+      pageOf: '第 {page} / {total} 页',
+      loadFailed: '屏蔽列表加载失败，请重试'
     },
     /** 推荐卡片上方的一行：{subject} 是标签名或他看过的那部作品；看不到了就用 …Generic */
     reason: {

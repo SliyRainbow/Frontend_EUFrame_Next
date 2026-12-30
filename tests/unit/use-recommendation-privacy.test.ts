@@ -129,4 +129,31 @@ describe('useRecommendationPrivacy', () => {
     next.resolve({ historyEnabled: false, personalizedEnabled: false })
     await vi.waitFor(() => expect(privacy.setting.value).toEqual({ historyEnabled: false, personalizedEnabled: false }))
   })
+
+  it('tracks pending and error state on initial load failure and clears error on retry success', async () => {
+    const err = new Error('privacy offline')
+    const retry = deferred<RecommendationPrivacySetting>()
+    fetchSetting.mockRejectedValueOnce(err).mockReturnValueOnce(retry.promise)
+
+    scope = effectScope()
+    const privacy = scope.run(() => useRecommendationPrivacy())!
+    await privacy.load()
+
+    expect(privacy.setting.value).toBeNull()
+    expect(privacy.error.value).toBe(err)
+    expect(privacy.pending.value).toBe(false)
+
+    const retrying = privacy.load()
+    expect(privacy.pending.value).toBe(true)
+    // Duplicate load while pending is ignored
+    await privacy.load()
+    expect(fetchSetting).toHaveBeenCalledTimes(2)
+
+    retry.resolve(ALL_ON)
+    await retrying
+
+    expect(privacy.pending.value).toBe(false)
+    expect(privacy.error.value).toBeNull()
+    expect(privacy.setting.value).toEqual(ALL_ON)
+  })
 })

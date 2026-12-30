@@ -570,4 +570,39 @@ describe('useCheckout', () => {
     await flushPromises()
     expect(checkout.canSubmit.value).toBe(true)
   })
+
+  it('registers a newly created address, selects it, clears the address blocker, and preserves checkout state without re-quoting', async () => {
+    const { checkout, deps } = setup({ loadAddresses: vi.fn(async () => []) })
+    checkout.open(DIRECT)
+    await flushPromises()
+
+    expect(checkout.blockers.value).toEqual([{ kind: 'address' }])
+    expect(checkout.canSubmit.value).toBe(false)
+    expect(deps.quote).toHaveBeenCalledTimes(1)
+
+    checkout.choosePayMethod('CASH')
+    checkout.onlineChannel.value = 'ALIPAY'
+    const first = address('a9', true)
+    checkout.registerAddress(first)
+
+    expect(checkout.addresses.value).toEqual([first])
+    expect(checkout.selectedAddressId.value).toBe('a9')
+    expect(checkout.blockers.value).toEqual([])
+    expect(checkout.canSubmit.value).toBe(true)
+    expect(checkout.skuId.value).toBe('s1')
+    expect(checkout.quantity.value).toBe(2)
+    expect(checkout.payMethod.value).toBe('CASH')
+    expect(checkout.onlineChannel.value).toBe('ALIPAY')
+    expect(deps.quote).toHaveBeenCalledTimes(1)
+
+    // Registering a second default address clears the previous default flag and selects the new one
+    const second = address('a10', true)
+    checkout.registerAddress(second)
+    expect(checkout.addresses.value.map(item => [item.id, item.defaultAddress])).toEqual([
+      ['a10', true],
+      ['a9', false]
+    ])
+    expect(checkout.selectedAddressId.value).toBe('a10')
+    expect(deps.quote).toHaveBeenCalledTimes(1)
+  })
 })

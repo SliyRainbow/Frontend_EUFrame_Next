@@ -7,7 +7,7 @@
  */
 import { computed, ref, watch } from 'vue'
 import { useI18n } from '#imports'
-import { formatAddressLine, type ShippingAddress } from '../../../features/commerce/model/shippingAddress'
+import { formatAddressLine, MAX_ADDRESSES_PER_USER, type ShippingAddress } from '../../../features/commerce/model/shippingAddress'
 import { maskPhone } from '../../../features/commerce/presentation/shippingAddress'
 
 const props = defineProps<{
@@ -16,12 +16,16 @@ const props = defineProps<{
   loaded: boolean
 }>()
 
-const emit = defineEmits<{ select: [addressId: string] }>()
+const emit = defineEmits<{
+  select: [addressId: string]
+  add: []
+}>()
 
 const { t } = useI18n()
 
 const expanded = ref(false)
 const selected = computed(() => props.addresses.find((address) => address.id === props.selectedId) ?? null)
+const atLimit = computed(() => props.addresses.length >= MAX_ADDRESSES_PER_USER)
 
 // 地址簿重新取回（例如弹窗再次打开）时回到收起状态
 watch(() => props.addresses, () => { expanded.value = false })
@@ -42,13 +46,22 @@ function choose(addressId: string) {
         <UIcon name="i-lucide-map-pin" class="size-4 text-[var(--md-sys-color-primary)]" />
         {{ t('pages.checkout.address.title') }}
       </span>
-      <md-text-button
-        v-if="loaded && addresses.length > 1"
-        data-testid="checkout-address-toggle"
-        @click="expanded = !expanded"
-      >
-        {{ expanded ? t('pages.checkout.address.collapse') : t('pages.checkout.address.change') }}
-      </md-text-button>
+      <div v-if="loaded && addresses.length > 0" class="flex items-center gap-1">
+        <md-text-button
+          data-testid="checkout-address-add"
+          :disabled="atLimit || undefined"
+          @click="emit('add')"
+        >
+          {{ t('pages.checkout.address.add') }}
+        </md-text-button>
+        <md-text-button
+          v-if="addresses.length > 1"
+          data-testid="checkout-address-toggle"
+          @click="expanded = !expanded"
+        >
+          {{ expanded ? t('pages.checkout.address.collapse') : t('pages.checkout.address.change') }}
+        </md-text-button>
+      </div>
     </header>
 
     <div v-if="!loaded" class="space-y-2 px-4 py-3" aria-hidden="true">
@@ -56,11 +69,16 @@ function choose(addressId: string) {
       <div class="ef-shimmer h-3 w-64 rounded-full" />
     </div>
 
-    <div v-else-if="addresses.length === 0" data-testid="checkout-address-empty" class="space-y-1 px-4 py-3 text-sm">
+    <div v-else-if="addresses.length === 0" data-testid="checkout-address-empty" class="space-y-2.5 px-4 py-3 text-sm">
       <p class="text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.checkout.address.empty') }}</p>
-      <NuxtLink to="/account/addresses" data-testid="checkout-address-manage" class="text-[var(--md-sys-color-primary)] hover:underline">
-        {{ t('pages.checkout.address.manage') }}
-      </NuxtLink>
+      <div class="flex flex-wrap items-center gap-3">
+        <md-filled-tonal-button data-testid="checkout-address-add" @click="emit('add')">
+          {{ t('pages.checkout.address.add') }}
+        </md-filled-tonal-button>
+        <NuxtLink to="/account/addresses" data-testid="checkout-address-manage" class="text-xs text-[var(--md-sys-color-primary)] hover:underline">
+          {{ t('pages.checkout.address.manage') }}
+        </NuxtLink>
+      </div>
     </div>
 
     <!-- 没有选中项时（理论上不会：总会预选默认地址）也摊开地址簿，别让这一块变成空白 -->
@@ -85,9 +103,18 @@ function choose(addressId: string) {
           <span class="block break-words text-[var(--md-sys-color-on-surface-variant)]">{{ formatAddressLine(address) }}</span>
         </span>
       </label>
-      <NuxtLink to="/account/addresses" data-testid="checkout-address-manage" class="block px-2 pt-1 text-xs text-[var(--md-sys-color-primary)] hover:underline">
-        {{ t('pages.checkout.address.manage') }}
-      </NuxtLink>
+      <div class="flex flex-wrap items-center justify-between gap-2 px-2 pt-1">
+        <md-text-button
+          data-testid="checkout-address-list-add"
+          :disabled="atLimit || undefined"
+          @click="emit('add')"
+        >
+          {{ t('pages.checkout.address.add') }}
+        </md-text-button>
+        <NuxtLink to="/account/addresses" data-testid="checkout-address-manage" class="text-xs text-[var(--md-sys-color-primary)] hover:underline">
+          {{ t('pages.checkout.address.manage') }}
+        </NuxtLink>
+      </div>
     </div>
 
     <div v-else data-testid="checkout-address-selected" class="px-4 py-3 text-sm">
@@ -95,6 +122,14 @@ function choose(addressId: string) {
         {{ selected.receiverName }} {{ maskPhone(selected.receiverPhone) }}
       </p>
       <p class="mt-0.5 break-words text-[var(--md-sys-color-on-surface-variant)]">{{ formatAddressLine(selected) }}</p>
+      <NuxtLink
+        v-if="atLimit"
+        to="/account/addresses"
+        data-testid="checkout-address-manage"
+        class="mt-2 inline-block text-xs text-[var(--md-sys-color-primary)] hover:underline"
+      >
+        {{ t('pages.checkout.address.manage') }}
+      </NuxtLink>
     </div>
   </section>
 </template>

@@ -9,6 +9,7 @@
 import { computed, onMounted } from 'vue'
 import { definePageMeta, useI18n, useRouter } from '#imports'
 import EmptyState from '../../components/ui/EmptyState.vue'
+import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 import DecorationCard, { type DecorationCardBadgeTone } from '../../components/decoration/DecorationCard.vue'
 import { useWardrobe } from '../../composables/decoration/useWardrobe'
 import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProfile'
@@ -16,6 +17,7 @@ import { useSeo } from '../../composables/ui/useSeo'
 import { DECORATION_KINDS, wardrobeByKind, type WardrobeItem } from '../../features/decoration/model/decoration'
 import { kindLabel } from '../../features/decoration/presentation/decoration'
 import { expiryLabel } from '../../features/wallet-pay/presentation/walletPrice'
+import { resolveErrorMessage } from '../../utils/errorMessage'
 
 definePageMeta({ middleware: 'auth' })
 
@@ -45,21 +47,26 @@ onMounted(() => { void wardrobe.load() })
   <section data-testid="account-decorations-page" class="ef-account-panel flex flex-col gap-5 p-5 sm:p-6">
     <h1 class="sr-only">{{ t('decoration.wardrobe.title') }}</h1>
 
-    <div v-if="wardrobe.failed.value" role="alert" class="flex flex-col items-center gap-3 py-12 text-sm text-[var(--md-sys-color-on-surface-variant)]">
-      {{ t('decoration.wardrobe.loadFailed') }}
-      <md-text-button @click="wardrobe.load()">{{ t('common.retry') }}</md-text-button>
-    </div>
-    <div v-else-if="!wardrobe.loaded.value" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-hidden="true">
+    <LoadErrorState
+      v-if="wardrobe.failed.value"
+      data-testid="account-decorations-error"
+      retry-test-id="account-decorations-retry"
+      :compact="wardrobe.loaded.value"
+      :pending="wardrobe.pending.value"
+      :message="resolveErrorMessage(wardrobe.error.value, t, 'decoration.wardrobe.loadFailed')"
+      @retry="wardrobe.load()"
+    />
+    <div v-if="!wardrobe.loaded.value && !wardrobe.failed.value" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-hidden="true">
       <div v-for="index in 3" :key="index" class="ef-shimmer h-56 rounded-[var(--ef-card-radius-xl)]" />
     </div>
     <EmptyState
-      v-else-if="!wardrobe.items.value.length"
+      v-else-if="wardrobe.loaded.value && !wardrobe.items.value.length"
       plain
       icon="i-lucide-sparkles"
       data-testid="account-decorations-empty"
       :message="t('decoration.wardrobe.empty')"
     />
-    <template v-else>
+    <template v-else-if="wardrobe.loaded.value">
       <section
         v-for="kind in DECORATION_KINDS"
         v-show="groups[kind].length"
