@@ -131,5 +131,43 @@ describe('AuthResetPasswordForm', () => {
 
     expect(wrapper.text()).toContain('验证码发送太频繁，请一分钟后再试')
     expect(wrapper.find('[data-testid="auth-reset-confirm-form"]').exists()).toBe(false)
+    const alert = wrapper.get('[role="alert"]')
+    expect(alert.text()).toBe('验证码发送太频繁，请一分钟后再试')
+    expect(wrapper.get('[data-testid="auth-reset-email"]').attributes('aria-invalid')).toBe('true')
+    expect(wrapper.get('[data-testid="auth-reset-email"]').attributes('aria-describedby')).toBe(alert.attributes('id'))
+  })
+
+  it('binds aria-invalid and aria-describedby across email and reset confirmation steps', async () => {
+    api.requestPasswordResetCode.mockResolvedValue(undefined)
+    const wrapper = mount(AuthResetPasswordForm, { global })
+
+    // Step 1: invalid email
+    await type(wrapper, 'auth-reset-email', 'not-an-email')
+    await wrapper.get('[data-testid="auth-reset-form"]').trigger('submit')
+    const emailAlert = wrapper.get('[role="alert"]')
+    expect(emailAlert.attributes('aria-atomic')).toBe('true')
+    expect(wrapper.get('[data-testid="auth-reset-email"]').attributes('aria-invalid')).toBe('true')
+    expect(wrapper.get('[data-testid="auth-reset-email"]').attributes('aria-describedby')).toBe(emailAlert.attributes('id'))
+
+    // Valid email transitions to step 2
+    await type(wrapper, 'auth-reset-email', 'reader@example.test')
+    await wrapper.get('[data-testid="auth-reset-form"]').trigger('submit')
+    await flushPromises()
+
+    // Step 2: invalid code -> code input invalid
+    await wrapper.get('[data-testid="auth-reset-confirm-form"]').trigger('submit')
+    const resetAlert = wrapper.get('[role="alert"]')
+    expect(wrapper.get('[data-testid="auth-reset-code-input"]').attributes('aria-invalid')).toBe('true')
+    expect(wrapper.get('[data-testid="auth-reset-code-input"]').attributes('aria-describedby')).toBe(resetAlert.attributes('id'))
+    expect(wrapper.get('[data-testid="auth-reset-confirm"]').attributes('aria-invalid')).toBeUndefined()
+
+    // Step 2: password mismatch -> confirm input invalid, code input cleared
+    await type(wrapper, 'auth-reset-code-input', '123456')
+    await type(wrapper, 'auth-reset-password', 'newPassword1')
+    await type(wrapper, 'auth-reset-confirm', 'newPassword2')
+    await wrapper.get('[data-testid="auth-reset-confirm-form"]').trigger('submit')
+    expect(wrapper.get('[data-testid="auth-reset-code-input"]').attributes('aria-invalid')).toBeUndefined()
+    expect(wrapper.get('[data-testid="auth-reset-confirm"]').attributes('aria-invalid')).toBe('true')
+    expect(wrapper.get('[data-testid="auth-reset-confirm"]').attributes('aria-describedby')).toBe(resetAlert.attributes('id'))
   })
 })

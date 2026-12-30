@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, useId } from 'vue'
 import { definePageMeta } from '#imports'
 import AccountEmailDialog from '../../components/account/AccountEmailDialog.vue'
 import ConfirmDialog from '../../components/ui/ConfirmDialog.vue'
+import FormErrorAlert from '../../components/ui/FormErrorAlert.vue'
 import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 import ModalDialog from '../../components/ui/ModalDialog.vue'
 import { useAccountSecurityPage } from '../../composables/account/useAccountSecurityPage'
@@ -34,7 +35,9 @@ const {
   form,
   submitting,
   errorMsg,
+  errorSequence,
   successMsg,
+  newPasswordError,
   passwordError,
   canSubmit,
   security,
@@ -67,6 +70,18 @@ const {
   revokeSession,
   revokeOtherSessions
 } = useActiveSessions()
+
+const passwordAlertId = `account-password-error-${useId()}`
+const activePasswordError = computed(() => passwordError.value || errorMsg.value || '')
+const passwordErrorTarget = computed<'new' | 'confirm' | 'api' | null>(() => {
+  if (newPasswordError.value) return 'new'
+  if (passwordError.value) return 'confirm'
+  if (errorMsg.value) return 'api'
+  return null
+})
+const oldPasswordInvalid = computed(() => passwordErrorTarget.value === 'api')
+const newPasswordInvalid = computed(() => passwordErrorTarget.value === 'new' || passwordErrorTarget.value === 'api')
+const confirmPasswordInvalid = computed(() => passwordErrorTarget.value === 'confirm' || passwordErrorTarget.value === 'api')
 
 const confirmRevokeOthersOpen = ref(false)
 
@@ -525,6 +540,8 @@ function triggerHeroAction() {
             autocomplete="current-password"
             :placeholder="t('account.security.password.old')"
             :aria-label="t('account.security.password.old')"
+            :aria-invalid="oldPasswordInvalid ? 'true' : undefined"
+            :aria-describedby="oldPasswordInvalid ? passwordAlertId : undefined"
             class="ui-dialog-field__input"
           >
         </label>
@@ -539,6 +556,8 @@ function triggerHeroAction() {
             minlength="6"
             :placeholder="t('account.security.password.new')"
             :aria-label="t('account.security.password.new')"
+            :aria-invalid="newPasswordInvalid ? 'true' : undefined"
+            :aria-describedby="newPasswordInvalid ? passwordAlertId : undefined"
             class="ui-dialog-field__input"
           >
         </label>
@@ -553,12 +572,19 @@ function triggerHeroAction() {
             minlength="6"
             :placeholder="t('account.security.password.confirm')"
             :aria-label="t('account.security.password.confirm')"
+            :aria-invalid="confirmPasswordInvalid ? 'true' : undefined"
+            :aria-describedby="confirmPasswordInvalid ? passwordAlertId : undefined"
             class="ui-dialog-field__input"
           >
         </label>
 
-        <p v-if="passwordError" class="ui-dialog-error">{{ passwordError }}</p>
-        <p v-if="errorMsg" class="ui-dialog-error">{{ errorMsg }}</p>
+        <FormErrorAlert
+          :id="passwordAlertId"
+          :message="activePasswordError"
+          :announcement-key="errorSequence"
+          variant="dialog"
+          test-id="account-password-error"
+        />
       </form>
 
       <template #actions>

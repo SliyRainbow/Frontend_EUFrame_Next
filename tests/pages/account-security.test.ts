@@ -11,6 +11,7 @@ import SecurityPage from '../../app/pages/account/security.vue'
 import type { ActiveSession } from '../../app/features/user/api/authSessions'
 import type { UserProfileVO } from '../../app/features/user/api/profile'
 import { ApiError } from '../../app/services/http'
+import { apiProblem } from '../fixtures/api-problem'
 
 function buildProfile(overrides: Partial<UserProfileVO> = {}): UserProfileVO {
   return {
@@ -88,6 +89,14 @@ const sessionsApi = vi.hoisted(() => ({
 }))
 vi.mock('../../app/features/user/api/authSessions', () => sessionsApi)
 
+const profileApi = vi.hoisted(() => ({
+  changeAccountPassword: vi.fn()
+}))
+vi.mock('../../app/features/user/api/profile', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../app/features/user/api/profile')>()),
+  ...profileApi
+}))
+
 const authState = {
   currentUser: ref<{ id: number } | null>({ id: 42 }),
   isAuthenticated: ref(true),
@@ -118,6 +127,7 @@ describe('AccountSecurityPage', () => {
     sessionsApi.listActiveSessions.mockReset().mockResolvedValue([...sampleSessions])
     sessionsApi.revokeActiveSession.mockReset().mockResolvedValue(undefined)
     sessionsApi.revokeOtherActiveSessions.mockReset().mockResolvedValue(undefined)
+    profileApi.changeAccountPassword.mockReset().mockResolvedValue(undefined)
     feedback.success.mockClear()
     feedback.error.mockClear()
   })
@@ -279,6 +289,60 @@ describe('AccountSecurityPage', () => {
 
     expect(sessionsApi.listActiveSessions).toHaveBeenCalledTimes(2)
     expect(wrapper.findAll('[data-testid="active-session-item"]')).toHaveLength(3)
+
+    wrapper.unmount()
+  })
+
+  it('consolidates password policy and API errors into a single FormErrorAlert with field-level ARIA bindings', async () => {
+    const apiErr = new ApiError(400, '原密码不正确', 'api.request_failed', apiProblem(400, 'api.request_failed', '原密码不正确'))
+    profileApi.changeAccountPassword.mockRejectedValueOnce(apiErr)
+
+    const wrapper = mount(SecurityPage, { global })
+    await flushPromises()
+
+    await wrapper.findAll('button').find(btn => btn.text().includes('修改密码'))!.trigger('click')
+    await flushPromises()
+
+    const dialog = wrapper.get('[data-testid="password-dialog"]')
+    // Only a single role="alert" inside the password form (no duplicate alerts)
+    const alerts = dialog.findAll('[role="alert"]')
+    expect(alerts).toHaveLength(1)
+    const alert = dialog.get('[data-testid="account-password-error"]')
+    const alertId = alert.attributes('id')
+    expect(alert.attributes('role')).toBe('alert')
+    expect(alert.attributes('aria-atomic')).toBe('true')
+    expect(alert.text()).toBe('')
+
+    // Weak new password -> #sec-new invalid
+    await dialog.get('#sec-old').setValue('OldPass123')
+    await dialog.get('#sec-new').setValue('short')
+    expect(alert.text()).toBeTruthy()
+    expect(dialog.get('#sec-new').attributes('aria-invalid')).toBe('true')
+    expect(dialog.get('#sec-new').attributes('aria-describedby')).toBe(alertId)
+    expect(dialog.get('#sec-confirm').attributes('aria-invalid')).toBeUndefined()
+
+    // Valid new password + mismatched confirmation -> #sec-confirm invalid
+    await dialog.get('#sec-new').setValue('NewPass123')
+    await dialog.get('#sec-confirm').setValue('OtherPass123')
+    expect(alert.text()).toBeTruthy()
+    expect(dialog.get('#sec-new').attributes('aria-invalid')).toBeUndefined()
+    expect(dialog.get('#sec-confirm').attributes('aria-invalid')).toBe('true')
+    expect(dialog.get('#sec-confirm').attributes('aria-describedby')).toBe(alertId)
+
+    // Matching valid passwords clear validation error, then API error marks all three password fields invalid
+    await dialog.get('#sec-confirm').setValue('NewPass123')
+    expect(alert.text()).toBe('')
+    expect(dialog.get('#sec-confirm').attributes('aria-invalid')).toBeUndefined()
+
+    await dialog.get('#account-password-form').trigger('submit')
+    await flushPromises()
+
+    expect(apiErr.silent).toBe(true)
+    expect(alert.text()).toBe('原密码不正确')
+    expect(dialog.get('#sec-old').attributes('aria-invalid')).toBe('true')
+    expect(dialog.get('#sec-old').attributes('aria-describedby')).toBe(alertId)
+    expect(dialog.get('#sec-new').attributes('aria-invalid')).toBe('true')
+    expect(dialog.get('#sec-confirm').attributes('aria-invalid')).toBe('true')
 
     wrapper.unmount()
   })

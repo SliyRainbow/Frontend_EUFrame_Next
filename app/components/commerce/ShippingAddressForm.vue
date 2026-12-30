@@ -97,6 +97,7 @@ function update<K extends keyof ShippingAddressInput>(key: K, value: ShippingAdd
             :id="`${idPrefix}-province`"
             :data-testid="`${testIdPrefix}-province`"
             type="text"
+            autocomplete="address-level1"
             required
             :disabled="disabled"
             :maxlength="REGION_MAX_LENGTH"
@@ -115,6 +116,7 @@ function update<K extends keyof ShippingAddressInput>(key: K, value: ShippingAdd
             :id="`${idPrefix}-city`"
             :data-testid="`${testIdPrefix}-city`"
             type="text"
+            autocomplete="address-level2"
             required
             :disabled="disabled"
             :maxlength="REGION_MAX_LENGTH"
@@ -133,6 +135,7 @@ function update<K extends keyof ShippingAddressInput>(key: K, value: ShippingAdd
             :id="`${idPrefix}-district`"
             :data-testid="`${testIdPrefix}-district`"
             type="text"
+            autocomplete="address-level3"
             :disabled="disabled"
             :maxlength="REGION_MAX_LENGTH"
             :placeholder="t('account.addresses.district')"
@@ -151,6 +154,7 @@ function update<K extends keyof ShippingAddressInput>(key: K, value: ShippingAdd
           :id="`${idPrefix}-detail`"
           :data-testid="`${testIdPrefix}-detail`"
           rows="2"
+          autocomplete="street-address"
           required
           :disabled="disabled"
           :maxlength="ADDRESS_DETAIL_MAX_LENGTH"

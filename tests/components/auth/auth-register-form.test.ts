@@ -91,4 +91,36 @@ describe('AuthRegisterForm', () => {
       username: 'pony-fan', nickname: '小马爱好者', email: 'pony@example.test', password: 'Password123', code: '654321'
     })
   })
+
+  it('announces validation errors with role="alert" and binds aria-invalid/aria-describedby to the exact invalid field', async () => {
+    useSiteSettings().settings.value = normalizePublicSettings({ registration: { requireEmailVerification: true, mailAvailable: true } })
+    const wrapper = mount(AuthRegisterForm, { global })
+    const alert = wrapper.get('[role="alert"]')
+    const alertId = alert.attributes('id')
+    expect(alertId).toBeTruthy()
+    expect(alert.attributes('aria-atomic')).toBe('true')
+
+    // Missing email on sendCode -> email input invalid
+    await wrapper.get('[data-testid="auth-register-code-send"]').trigger('click')
+    expect(alert.text()).toContain('请输入邮箱')
+    expect(wrapper.get('[data-testid="auth-register-email"]').attributes('aria-invalid')).toBe('true')
+    expect(wrapper.get('[data-testid="auth-register-email"]').attributes('aria-describedby')).toBe(alertId)
+    expect(wrapper.get('[data-testid="auth-register-username"]').attributes('aria-invalid')).toBeUndefined()
+
+    // Missing verification code on submit -> VerificationCodeField input invalid
+    await fill(wrapper)
+    await wrapper.get('form').trigger('submit')
+    expect(alert.text()).toContain('请输入邮件里的 6 位验证码')
+    expect(wrapper.get('[data-testid="auth-register-code-input"]').attributes('aria-invalid')).toBe('true')
+    expect(wrapper.get('[data-testid="auth-register-code-input"]').attributes('aria-describedby')).toBe(alertId)
+    expect(wrapper.get('[data-testid="auth-register-email"]').attributes('aria-invalid')).toBeUndefined()
+
+    // Valid submit clears alert and ARIA bindings
+    await wrapper.get('[data-testid="auth-register-code-input"]').setValue('654321')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(alert.text()).toBe('')
+    expect(wrapper.get('[data-testid="auth-register-code-input"]').attributes('aria-invalid')).toBeUndefined()
+    expect(wrapper.get('[data-testid="auth-register-code-input"]').attributes('aria-describedby')).toBeUndefined()
+  })
 })

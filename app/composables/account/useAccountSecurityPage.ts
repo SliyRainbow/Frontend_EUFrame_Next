@@ -44,6 +44,7 @@ export function useAccountSecurityPage() {
   const form = reactive<PasswordForm>({ oldPassword: '', newPassword: '', confirmPassword: '' })
   const submitting = ref(false)
   const errorMsg = ref<string | null>(null)
+  const errorSequence = ref(0)
   const successMsg = ref<string | null>(null)
 
   const passwordMinLength = computed(() => siteSettings.settings.value.registration.passwordMinLength)
@@ -170,6 +171,7 @@ export function useAccountSecurityPage() {
         ;(error as { silent: boolean }).silent = true
       }
       errorMsg.value = resolveErrorMessage(error, t, 'account.security.errors.changeFailed')
+      errorSequence.value += 1
     } finally {
       submitting.value = false
     }
@@ -183,7 +185,9 @@ export function useAccountSecurityPage() {
     form,
     submitting,
     errorMsg,
+    errorSequence,
     successMsg,
+    newPasswordError,
     passwordError,
     canSubmit,
     security,
