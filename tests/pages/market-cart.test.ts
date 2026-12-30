@@ -28,6 +28,7 @@ const CheckoutDialogStub = defineComponent({
 const global = {
   stubs: {
     UIcon: { props: ['name'], template: '<span :name="name" />' },
+    NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
     CheckoutDialog: CheckoutDialogStub
   }
 }
@@ -221,12 +222,96 @@ describe('MarketCartPage', () => {
     expect(wrapper.find('[data-testid="cart-item-11"]').exists()).toBe(true)
   })
 
-  it('renders plain empty state without outer bordered container when cart is empty', async () => {
+  it('renders plain empty state without outer bordered container and links back to the market when cart is empty', async () => {
     cartApi.fetchCart.mockResolvedValue([])
     const wrapper = mount(CartPage, { global })
     await flushPromises()
 
     const empty = wrapper.get('[data-testid="empty-state"]')
     expect(empty.classes()).toContain('ui-empty-state--plain')
+    const browseLink = empty.get('[data-testid="cart-empty-browse"]')
+    expect(browseLink.element.tagName).toBe('A')
+    expect(browseLink.attributes('href')).toBe('/market')
+  })
+
+  it('links merchant headers and product thumbnails/titles while falling back to plain text for null IDs', async () => {
+    const wrapper = mount(CartPage, { global })
+    await flushPromises()
+
+    const merchantLink = wrapper.get('[data-testid="cart-merchant-link-41"]')
+    expect(merchantLink.element.tagName).toBe('A')
+    expect(merchantLink.attributes('href')).toBe('/market/shops/41')
+    expect(merchantLink.text()).toContain('周边小铺')
+
+    const thumbLink = wrapper.get('[data-testid="cart-item-thumb-link-11"]')
+    expect(thumbLink.element.tagName).toBe('A')
+    expect(thumbLink.attributes('href')).toBe('/market/31')
+
+    const titleLink = wrapper.get('[data-testid="cart-item-title-link-11"]')
+    expect(titleLink.element.tagName).toBe('A')
+    expect(titleLink.attributes('href')).toBe('/market/31')
+    expect(titleLink.text()).toBe('亚克力立牌')
+
+    // 失效分组与空 productId 条目降级为纯文本，不渲染坏链接
+    const unavailableGroup = wrapper.get('[data-testid="cart-group-unavailable"]')
+    expect(unavailableGroup.find('header a').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="cart-item-thumb-link-13"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="cart-item-title-link-13"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="cart-item-13"]').find('a').exists()).toBe(false)
+  })
+
+  it('clears all unavailable items in one batch request and disables the button while an unavailable item is busy', async () => {
+    const unavailableTwo = item({
+      itemId: '14',
+      skuId: '24',
+      productId: null,
+      productTitle: '已删除商品',
+      skuName: null,
+      priceAmount: null,
+      pricePoints: null,
+      merchantId: null,
+      merchantName: null,
+      available: false,
+      unavailableReason: '商品已删除'
+    })
+    cartApi.fetchCart.mockResolvedValue([...threeItems(), unavailableTwo])
+
+    const singleRemoving = Promise.withResolvers<void>()
+    cartApi.removeCartItems.mockReturnValueOnce(singleRemoving.promise)
+
+    const wrapper = mount(CartPage, { global })
+    await flushPromises()
+
+    const clearButton = wrapper.get('[data-testid="cart-clear-unavailable"]')
+    expect(clearButton.attributes('disabled')).toBeUndefined()
+
+    // 单个失效条目正在删除时，批量清理按钮保持禁用避免重叠请求
+    await wrapper.get('[data-testid="cart-remove-13"]').trigger('click')
+    expect(clearButton.attributes('disabled')).toBeDefined()
+    singleRemoving.resolve(undefined)
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="cart-item-13"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="cart-clear-unavailable"]').attributes('disabled')).toBeUndefined()
+
+    // 重载两条失效商品后一键清理，单次请求传出全部失效 itemId
+    cartApi.fetchCart.mockResolvedValue([
+      item(),
+      item({
+        itemId: '13', skuId: '23', productId: null, productTitle: null, skuName: null,
+        priceAmount: null, pricePoints: null, merchantId: null, merchantName: null,
+        available: false, unavailableReason: '商品已下架'
+      }),
+      unavailableTwo
+    ])
+    const wrapper2 = mount(CartPage, { global })
+    await flushPromises()
+
+    await wrapper2.get('[data-testid="cart-clear-unavailable"]').trigger('click')
+    await flushPromises()
+
+    expect(cartApi.removeCartItems).toHaveBeenLastCalledWith(['13', '14'], expect.anything())
+    expect(wrapper2.find('[data-testid="cart-group-unavailable"]').exists()).toBe(false)
+    expect(wrapper2.find('[data-testid="cart-item-11"]').exists()).toBe(true)
   })
 })

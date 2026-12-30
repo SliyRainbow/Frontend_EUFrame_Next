@@ -447,12 +447,10 @@ export default {
         points: 'Points'
       },
       actions: {
-        withdraw: 'Withdraw',
         recharge: 'Top up',
-        buyPoints: 'Buy points'
+        earnPoints: 'Earn points'
       },
       pointsHint: 'Earn points by doing tasks',
-      comingSoon: 'Coming soon',
       recharge: {
         record: 'Balance top-up',
         title: 'Top up balance',
