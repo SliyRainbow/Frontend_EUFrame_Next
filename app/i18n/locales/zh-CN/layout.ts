@@ -23,7 +23,13 @@ export default {
     toggleSubmenu: '展开或收起 {name} 的子分类',
     /** 侧栏收展按钮：兼作悬停提示与无障碍名称，随当前状态变化。 */
     collapseSidebar: '收起侧边栏',
-    expandSidebar: '展开侧边栏'
+    expandSidebar: '展开侧边栏',
+    /** 键盘焦点到达时显现的跳转链接，用于越过侧栏与顶栏直达主内容区。 */
+    skipToMain: '跳至主要内容',
+    /** 侧栏主导航区域的可区分地标名称。 */
+    primaryNavigation: '主导航',
+    /** 移动端导航抽屉展开时的对话框无障碍名称。 */
+    mobileDrawerLabel: '导航菜单'
   },
   topbar: {
     clearSearch: '清空搜索',
