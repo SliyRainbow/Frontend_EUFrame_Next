@@ -106,3 +106,41 @@ test('messages page is reachable from the topbar notification button on desktop 
   await expect(page.getByTestId('messages-guest')).toBeVisible()
   await expect(page.getByTestId('messages-guest-login')).toBeVisible()
 })
+
+async function selectLocaleFromUserMenu(page: Page, locale: 'zh-CN' | 'en-US') {
+  const desktopSidebar = page.getByTestId('desktop-sidebar-region')
+  const region = (await desktopSidebar.isVisible())
+    ? desktopSidebar
+    : (await page.getByTestId('topbar-mobile-menu').click(), page.getByTestId('mobile-sidebar-drawer'))
+
+  const menuPanel = region.getByTestId('user-menu-panel')
+  if (!(await menuPanel.isVisible())) {
+    await region.getByTestId('user-menu-trigger').click()
+    await expect(menuPanel).toBeVisible()
+  }
+
+  await region.getByTestId(`locale-${locale}`).click()
+}
+
+test('document lang attribute updates on client locale switches and persists across SSR reloads', async ({ page }) => {
+  await page.goto('/')
+  await waitForAppHydration(page)
+
+  await selectLocaleFromUserMenu(page, 'en-US')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en-US')
+
+  const enReload = await page.reload()
+  expect(enReload?.ok()).toBeTruthy()
+  expect(await enReload?.text()).toMatch(/<html\b[^>]*\blang="en-US"/)
+  await waitForAppHydration(page)
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en-US')
+
+  await selectLocaleFromUserMenu(page, 'zh-CN')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN')
+
+  const zhReload = await page.reload()
+  expect(zhReload?.ok()).toBeTruthy()
+  expect(await zhReload?.text()).toMatch(/<html\b[^>]*\blang="zh-CN"/)
+  await waitForAppHydration(page)
+  await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN')
+})
