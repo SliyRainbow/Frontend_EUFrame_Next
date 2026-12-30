@@ -97,6 +97,10 @@ export default {
       next: '下一页',
       info: '第 {page}/{total} 页 · 共 {count} 条'
     },
+    carousel: {
+      pauseAutoplay: '暂停自动轮播',
+      resumeAutoplay: '继续自动轮播'
+    },
     uploader: {
       pickAvatar: '更换头像',
       changeBanner: '更换横幅',

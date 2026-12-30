@@ -1,4 +1,4 @@
-import { onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
+import { onBeforeUnmount, onMounted, readonly, shallowRef, watch } from 'vue'
 
 export interface CarouselAutoplayProgress {
   durationMs: number
@@ -17,6 +17,7 @@ interface CarouselAutoplayOptions {
 /** 轮播与装饰性进度共用时钟，暂停期间保留已经经过的展示时间。 */
 export function useCarouselAutoplay(options: CarouselAutoplayOptions) {
   const progress = shallowRef<CarouselAutoplayProgress>({ durationMs: options.intervalMs, elapsedMs: 0, running: false, revision: 0 })
+  const userPaused = shallowRef(false)
   let timer: ReturnType<typeof setTimeout> | undefined
   let startedAt: number | undefined
   let elapsedMs = 0
@@ -33,7 +34,7 @@ export function useCarouselAutoplay(options: CarouselAutoplayOptions) {
     stop()
     const enabled = options.enabled()
     if (!enabled) elapsedMs = 0
-    const running = mounted && enabled && !options.paused() && !document.hidden
+    const running = mounted && enabled && !options.paused() && !userPaused.value && !document.hidden
     progress.value = { durationMs: options.intervalMs, elapsedMs, running, revision: progress.value.revision + 1 }
     if (!running) return
     startedAt = performance.now()
@@ -52,7 +53,11 @@ export function useCarouselAutoplay(options: CarouselAutoplayOptions) {
     sync()
   }
 
-  watch([options.enabled, options.paused], sync, { flush: 'sync' })
+  function togglePause() {
+    userPaused.value = !userPaused.value
+  }
+
+  watch([options.enabled, options.paused, userPaused], sync, { flush: 'sync' })
   onMounted(() => {
     mounted = true
     document.addEventListener('visibilitychange', sync)
@@ -64,5 +69,5 @@ export function useCarouselAutoplay(options: CarouselAutoplayOptions) {
     document.removeEventListener('visibilitychange', sync)
   })
 
-  return { progress, reset }
+  return { progress, reset, userPaused: readonly(userPaused), togglePause }
 }

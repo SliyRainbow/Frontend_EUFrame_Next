@@ -95,6 +95,10 @@ export default {
       next: 'Next',
       info: 'Page {page}/{total} · {count} items'
     },
+    carousel: {
+      pauseAutoplay: 'Pause automatic slide rotation',
+      resumeAutoplay: 'Resume automatic slide rotation'
+    },
     uploader: {
       pickAvatar: 'Change avatar',
       changeBanner: 'Change banner',

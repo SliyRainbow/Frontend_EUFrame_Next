@@ -92,3 +92,63 @@ it('clears progress when automatic rotation is disabled and starts fresh when en
     expect(autoplay.onAdvance).toHaveBeenCalledTimes(1)
   } finally { autoplay.wrapper.unmount() }
 })
+
+it('pauses persistently via togglePause across transient unpause and visibility changes, and resumes from remaining time', async () => {
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+  const autoplay = mountAutoplay()
+  try {
+    expect(autoplay.userPaused.value).toBe(false)
+    await vi.advanceTimersByTimeAsync(350)
+    autoplay.togglePause()
+    expect(autoplay.userPaused.value).toBe(true)
+    expect(autoplay.progress.value).toMatchObject({ elapsedMs: 350, running: false })
+    expect(vi.getTimerCount()).toBe(0)
+
+    autoplay.paused.value = true
+    autoplay.paused.value = false
+    hidden.mockReturnValue(true)
+    document.dispatchEvent(new Event('visibilitychange'))
+    hidden.mockReturnValue(false)
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(autoplay.onAdvance).not.toHaveBeenCalled()
+    expect(autoplay.progress.value).toMatchObject({ elapsedMs: 350, running: false })
+    expect(vi.getTimerCount()).toBe(0)
+
+    autoplay.togglePause()
+    expect(autoplay.userPaused.value).toBe(false)
+    expect(autoplay.progress.value).toMatchObject({ elapsedMs: 350, running: true })
+    await vi.advanceTimersByTimeAsync(649)
+    expect(autoplay.onAdvance).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(autoplay.onAdvance).toHaveBeenCalledTimes(1)
+  } finally { autoplay.wrapper.unmount() }
+})
+
+it('preserves userPaused across reset and stays inactive when disabled (e.g. reduced motion)', async () => {
+  const autoplay = mountAutoplay()
+  try {
+    await vi.advanceTimersByTimeAsync(450)
+    autoplay.togglePause()
+    expect(autoplay.userPaused.value).toBe(true)
+    autoplay.reset()
+    expect(autoplay.userPaused.value).toBe(true)
+    expect(autoplay.progress.value).toMatchObject({ elapsedMs: 0, running: false })
+    expect(vi.getTimerCount()).toBe(0)
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(autoplay.onAdvance).not.toHaveBeenCalled()
+
+    autoplay.togglePause()
+    expect(autoplay.userPaused.value).toBe(false)
+    await vi.advanceTimersByTimeAsync(999)
+    expect(autoplay.onAdvance).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(autoplay.onAdvance).toHaveBeenCalledTimes(1)
+
+    autoplay.enabled.value = false
+    autoplay.togglePause()
+    autoplay.togglePause()
+    expect(autoplay.progress.value).toMatchObject({ elapsedMs: 0, running: false })
+    expect(vi.getTimerCount()).toBe(0)
+  } finally { autoplay.wrapper.unmount() }
+})
