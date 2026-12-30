@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRoute } from '#imports'
+import { useI18n, useRoute } from '#imports'
 import AppFooter from './AppFooter.vue'
 import AppSidebar from './AppSidebar.vue'
 import AppTopbar from './AppTopbar.vue'
@@ -8,6 +8,7 @@ import GlobalAnnouncement from './GlobalAnnouncement.vue'
 import MiniPlayerBar from './MiniPlayerBar.vue'
 import type { AppShellMode, NavigationGroup } from '../../types/layout'
 import { navigationGroups as defaultGroups } from '../../config/navigation'
+import { useDialogFocusTrap } from '../../composables/ui/useDialogFocusTrap'
 import { useSidebarState } from '../../composables/ui/useSidebarState'
 import { provideFooterDock } from '../../composables/ui/useFooterDock'
 import { prefersReducedMotion } from '../../composables/ui/useReducedMotion'
@@ -34,10 +35,12 @@ const props = defineProps<{
 }>()
 
 const shellMode = computed(() => props.mode ?? 'public')
+const { t } = useI18n()
 const route = useRoute()
 
 const { isCollapsed } = useSidebarState()
 const isMobileSidebarOpen = ref(false)
+const mobileDrawerElement = ref<HTMLElement | null>(null)
 const contentElement = ref<HTMLElement | null>(null)
 const footerDock = ref<HTMLElement | null>(null)
 const footerActions = ref<HTMLElement | null>(null)
@@ -198,8 +201,11 @@ onMounted(() => {
 
 // 从手机侧栏的用户菜单打开主题编辑器：侧栏抽屉一并收起
 const themeEditor = useThemeEditor()
+const { authDialog } = useAuthDialog()
 watch(themeEditor.open, (open) => { if (open) closeMobileSidebar() })
-watch(useAuthDialog().authDialog, ({ open }) => { if (open) closeMobileSidebar() })
+watch(authDialog, ({ open }) => { if (open) closeMobileSidebar() })
+
+const MOBILE_SIDEBAR_DRAWER_ID = 'mobile-sidebar-drawer'
 
 function toggleMobileSidebar() {
   isMobileSidebarOpen.value = !isMobileSidebarOpen.value
@@ -207,6 +213,19 @@ function toggleMobileSidebar() {
 
 function closeMobileSidebar() {
   isMobileSidebarOpen.value = false
+}
+
+const { handleKeydown: handleMobileDrawerKeydown } = useDialogFocusTrap({
+  open: isMobileSidebarOpen,
+  container: mobileDrawerElement,
+  onClose: closeMobileSidebar,
+  shouldRestoreFocus: () => !themeEditor.open.value && !authDialog.value.open
+})
+
+function skipToMainContent(event: MouseEvent) {
+  event.preventDefault()
+  contentElement.value?.focus({ preventScroll: false })
+  contentElement.value?.scrollIntoView?.({ block: 'start' })
 }
 </script>
 
@@ -226,6 +245,14 @@ function closeMobileSidebar() {
     @keydown.tab="revealFooter"
     @transitionend="handleShellTransitionEnd"
   >
+    <a
+      href="#main-content"
+      data-testid="skip-to-main"
+      class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[70] focus:inline-flex focus:items-center focus:rounded-xl focus:bg-[var(--md-sys-color-primary)] focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-[var(--md-sys-color-on-primary)] focus:shadow-lg focus:outline-2 focus:outline-offset-2 focus:outline-[var(--md-sys-color-on-surface)]"
+      @click="skipToMainContent"
+    >
+      {{ t('nav.skipToMain') }}
+    </a>
     <div data-testid="global-announcement-region" class="shrink-0 lg:col-span-2">
       <GlobalAnnouncement v-if="shellMode !== 'admin'" />
     </div>
@@ -246,12 +273,20 @@ function closeMobileSidebar() {
       @click="closeMobileSidebar"
     />
     <div
+      :id="MOBILE_SIDEBAR_DRAWER_ID"
+      ref="mobileDrawerElement"
       data-testid="mobile-sidebar-drawer"
       :data-open="String(isMobileSidebarOpen)"
+      :inert="!isMobileSidebarOpen"
+      :role="isMobileSidebarOpen ? 'dialog' : undefined"
+      :aria-modal="isMobileSidebarOpen ? 'true' : undefined"
+      :aria-label="isMobileSidebarOpen ? t('nav.mobileDrawerLabel') : undefined"
+      tabindex="-1"
       :class="[
-        'fixed inset-y-0 left-0 z-50 h-full min-h-0 w-64 transition-transform duration-200 max-lg:shadow-2xl lg:hidden',
+        'fixed inset-y-0 left-0 z-50 h-full min-h-0 w-64 transition-transform duration-200 focus:outline-none max-lg:shadow-2xl lg:hidden',
         isMobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'
       ]"
+      @keydown="handleMobileDrawerKeydown"
     >
       <AppSidebar
         :collapsed="false"
@@ -264,12 +299,19 @@ function closeMobileSidebar() {
       />
     </div>
     <div data-testid="app-frame" class="app-frame relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden lg:h-full">
-      <AppTopbar :mode="shellMode" @toggle-mobile-sidebar="toggleMobileSidebar" />
+      <AppTopbar
+        :mode="shellMode"
+        :mobile-sidebar-open="isMobileSidebarOpen"
+        :mobile-sidebar-id="MOBILE_SIDEBAR_DRAWER_ID"
+        @toggle-mobile-sidebar="toggleMobileSidebar"
+      />
       <main
+        id="main-content"
         ref="contentElement"
         data-testid="app-content"
+        tabindex="-1"
         :class="[
-          'app-content min-h-0 min-w-0 flex-1 overflow-auto overscroll-y-contain bg-[var(--md-sys-color-surface)] p-4 sm:p-5 lg:rounded-tl-2xl lg:px-8',
+          'app-content min-h-0 min-w-0 flex-1 overflow-auto overscroll-y-contain bg-[var(--md-sys-color-surface)] p-4 focus:outline-none sm:p-5 lg:rounded-tl-2xl lg:px-8',
           shellMode !== 'admin' ? 'lg:rounded-bl-2xl' : ''
         ]"
       >

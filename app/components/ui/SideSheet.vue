@@ -4,8 +4,9 @@
  *
  * 层级设在 z-55（高于侧栏/顶栏 z-50，低于居中 ModalDialog 的 z-60），以便在抽屉内继续弹出二次确认或表单对话框。
  */
-import { nextTick, ref, watch } from 'vue'
+import { ref } from 'vue'
 import IconButton from './IconButton.vue'
+import { useDialogFocusTrap } from '../../composables/ui/useDialogFocusTrap'
 import { useReducedMotion } from '../../composables/ui/useReducedMotion'
 import { UI_TRANSITION_MS } from '../../utils/uiMotion'
 
@@ -39,67 +40,17 @@ const emit = defineEmits<{ close: [] }>()
 const reducedMotion = useReducedMotion()
 const panel = ref<HTMLElement | null>(null)
 const scrolled = ref(false)
-let returnFocusTo: HTMLElement | null = null
-
-const materialControls = [
-  'md-icon-button', 'md-filled-icon-button', 'md-filled-tonal-icon-button', 'md-outlined-icon-button',
-  'md-text-button', 'md-filled-button', 'md-filled-tonal-button', 'md-elevated-button', 'md-outlined-button',
-  'md-filled-text-field', 'md-outlined-text-field', 'md-filled-select', 'md-outlined-select',
-  'md-checkbox', 'md-radio', 'md-switch', 'md-slider', 'md-assist-chip', 'md-filter-chip'
-].join(',')
 
 function handleScroll(event: Event) {
   if (props.appBar) scrolled.value = (event.currentTarget as HTMLElement).scrollTop > 0
 }
 
-function handleKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape') {
-    event.preventDefault()
-    event.stopPropagation()
-    emit('close')
-    return
-  }
-  const element = panel.value
-  if (!element || event.key !== 'Tab') return
-  const controls = [...element.querySelectorAll<HTMLElement>(`a[href], button, input, select, textarea, summary, [tabindex], ${materialControls}`)]
-    .filter(control => (
-      (control.tabIndex >= 0 || (control.matches(materialControls) && !control.hasAttribute('tabindex')))
-      && !control.hasAttribute('disabled') && !control.closest('[inert]') && control.getClientRects().length > 0
-    ))
-  const first = controls[0]
-  const last = controls.at(-1)
-  const active = document.activeElement
-  if (!first || !last) {
-    event.preventDefault()
-    element.focus()
-  } else if (event.shiftKey && (active === first || active === element)) {
-    event.preventDefault()
-    last.focus()
-  } else if (!event.shiftKey && (active === last || active === element)) {
-    event.preventDefault()
-    first.focus()
-  }
-}
-
-watch(() => props.open, async (open) => {
-  if (typeof document === 'undefined') return
-  if (open) {
-    scrolled.value = false
-    const active = document.activeElement
-    returnFocusTo = active instanceof HTMLElement && active !== document.body ? active : null
-    await nextTick()
-    if (!props.open) return
-    if (panel.value && !panel.value.contains(document.activeElement)) {
-      panel.value.focus({ preventScroll: true })
-    }
-    return
-  }
-  const target = returnFocusTo
-  returnFocusTo = null
-  const active = document.activeElement
-  const lost = !active || active === document.body || (panel.value?.contains(active) ?? false)
-  if (target?.isConnected && lost) target.focus({ preventScroll: true })
-}, { immediate: true })
+const { handleKeydown } = useDialogFocusTrap({
+  open: () => props.open,
+  container: panel,
+  onOpen: () => { scrolled.value = false },
+  onClose: () => emit('close')
+})
 </script>
 
 <template>

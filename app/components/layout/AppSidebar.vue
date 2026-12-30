@@ -335,7 +335,7 @@ const isDocumentationActive = computed(() =>
     </div>
 
     <div class="sidebar-scroll flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden px-3 py-4">
-      <nav>
+      <nav :aria-label="t('nav.primaryNavigation')">
         <section v-for="group in resolvedGroups" :key="group.key" class="mb-5">
           <div
             :aria-hidden="collapsed ? 'true' : undefined"

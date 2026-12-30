@@ -22,7 +22,13 @@ export default {
     toggleSubmenu: 'Expand or collapse {name} subcategories',
     /** Sidebar collapse toggle: doubles as tooltip and accessible name, flips with state. */
     collapseSidebar: 'Collapse sidebar',
-    expandSidebar: 'Expand sidebar'
+    expandSidebar: 'Expand sidebar',
+    /** Visually hidden link that lets keyboard users jump directly to main content. */
+    skipToMain: 'Skip to main content',
+    /** Distinguishing landmark label for the primary sidebar navigation region. */
+    primaryNavigation: 'Primary navigation',
+    /** Accessible dialog label for the mobile navigation drawer when open. */
+    mobileDrawerLabel: 'Navigation menu'
   },
   topbar: {
     clearSearch: 'Clear search',

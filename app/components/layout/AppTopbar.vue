@@ -22,9 +22,15 @@ const { isAuthenticated, isAdministrator } = useAuthSession()
 const { totalUnread, hasAnyUnread, refreshUnreadTotal } = useMessageCenter()
 const siteSettings = useSiteSettings()
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   mode?: AppShellMode
-}>()
+  mobileSidebarOpen?: boolean
+  mobileSidebarId?: string
+}>(), {
+  mode: 'public',
+  mobileSidebarOpen: false,
+  mobileSidebarId: 'mobile-sidebar-drawer'
+})
 
 const mode = computed(() => props.mode ?? 'public')
 const isAdmin = computed(() => mode.value === 'admin')
@@ -140,6 +146,8 @@ onBeforeUnmount(() => {
       type="button"
       class="shrink-0 lg:hidden"
       :aria-label="t('common.menu')"
+      :aria-expanded="String(props.mobileSidebarOpen)"
+      :aria-controls="props.mobileSidebarId"
       @click="emit('toggleMobileSidebar')"
     >
       <UIcon name="i-lucide-menu" class="size-5" />

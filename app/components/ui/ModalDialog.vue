@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /** Shared modal with viewport bounds, keyboard containment, and focus restoration. */
-import { nextTick, ref, watch } from 'vue'
+import { ref } from 'vue'
 import IconButton from './IconButton.vue'
+import { useDialogFocusTrap } from '../../composables/ui/useDialogFocusTrap'
 import { useReducedMotion } from '../../composables/ui/useReducedMotion'
 import { UI_TRANSITION_MS } from '../../utils/uiMotion'
 
@@ -40,64 +41,12 @@ const emit = defineEmits<{ close: [] }>()
 const reducedMotion = useReducedMotion()
 
 const card = ref<HTMLElement | null>(null)
-let returnFocusTo: HTMLElement | null = null
 
-// Material hosts delegate focus into Shadow DOM and commonly have tabIndex -1
-// without an explicit tabindex attribute. Include the host as a keyboard stop.
-const materialControls = [
-  'md-icon-button', 'md-filled-icon-button', 'md-filled-tonal-icon-button', 'md-outlined-icon-button',
-  'md-text-button', 'md-filled-button', 'md-filled-tonal-button', 'md-elevated-button', 'md-outlined-button',
-  'md-filled-text-field', 'md-outlined-text-field', 'md-filled-select', 'md-outlined-select',
-  'md-checkbox', 'md-radio', 'md-switch', 'md-slider', 'md-assist-chip', 'md-filter-chip'
-].join(',')
-
-function handleKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape') {
-    event.preventDefault()
-    event.stopPropagation()
-    emit('close')
-    return
-  }
-  const element = card.value
-  if (!element || event.key !== 'Tab') return
-  const controls = [...element.querySelectorAll<HTMLElement>(`a[href], button, input, select, textarea, summary, [tabindex], ${materialControls}`)]
-    .filter(control => (
-      (control.tabIndex >= 0 || (control.matches(materialControls) && !control.hasAttribute('tabindex')))
-      && !control.hasAttribute('disabled') && !control.closest('[inert]') && control.getClientRects().length > 0
-    ))
-  const first = controls[0]
-  const last = controls.at(-1)
-  const active = document.activeElement
-  if (!first || !last) {
-    event.preventDefault()
-    element.focus()
-  } else if (event.shiftKey && (active === first || active === element)) {
-    event.preventDefault()
-    last.focus()
-  } else if (!event.shiftKey && (active === last || active === element)) {
-    event.preventDefault()
-    first.focus()
-  }
-}
-
-watch(() => props.open, async (open) => {
-  if (typeof document === 'undefined') return
-  if (open) {
-    const active = document.activeElement
-    returnFocusTo = active instanceof HTMLElement && active !== document.body ? active : null
-    await nextTick()
-    if (!props.open) return
-    // 若弹窗内部子控件已自动获取焦点，则保留其焦点状态。
-    if (card.value && !card.value.contains(document.activeElement)) card.value.focus({ preventScroll: true })
-    return
-  }
-  const target = returnFocusTo
-  returnFocusTo = null
-  // 仅当关闭时焦点仍滞留在弹窗内部或回落至 body 时恢复触发源焦点，避免覆盖外部主动接管的焦点目标。
-  const active = document.activeElement
-  const lost = !active || active === document.body || (card.value?.contains(active) ?? false)
-  if (target?.isConnected && lost) target.focus({ preventScroll: true })
-}, { immediate: true })
+const { handleKeydown } = useDialogFocusTrap({
+  open: () => props.open,
+  container: card,
+  onClose: () => emit('close')
+})
 </script>
 
 <template>
