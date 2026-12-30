@@ -22,6 +22,7 @@ import IconButton from '../ui/IconButton.vue'
 import LoadErrorState from '../ui/LoadErrorState.vue'
 import ModalDialog from '../ui/ModalDialog.vue'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
+import { useOrderBuyAgain } from '../../composables/commerce/useOrderBuyAgain'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProfile'
@@ -81,6 +82,7 @@ const emit = defineEmits<{
 
 const { t, locale } = useI18n()
 const feedback = useFeedback()
+const buyAgain = useOrderBuyAgain()
 const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
 
@@ -96,6 +98,7 @@ const order = ref<Order | null>(null)
 const events = ref<OrderEvent[]>([])
 const pending = ref(false)
 const busy = ref(false)
+const reordering = ref(false)
 const cancelling = ref(false)
 const loadFailed = ref(false)
 const onlinePaymentOpen = ref(false)
@@ -264,6 +267,27 @@ async function confirmCancel() {
   request.finish()
 }
 
+async function reorderCurrentOrder() {
+  const current = order.value
+  if (!current || busy.value || reordering.value) return
+  const request = writes.begin()
+  busy.value = true
+  reordering.value = true
+  try {
+    const result = await buyAgain.reorder(current, request.signal)
+    if (!request.current()) return
+    buyAgain.notifyResult(result)
+  } catch (error) {
+    if (request.current()) handleError(error)
+  } finally {
+    if (request.current()) {
+      busy.value = false
+      reordering.value = false
+    }
+    request.finish()
+  }
+}
+
 async function loadEvaluations(id: string) {
   const request = evaluationReads.begin(true)
   try {
@@ -349,14 +373,7 @@ const progress = computed(() => {
 const priceAlternatives = computed(() => order.value && isCashPayable(order.value) && isPointsPayable(order.value))
 const hasChargeAdjustment = computed(() => (order.value ? hasOrderChargeAdjustment(order.value) : false))
 const totalItemQuantity = computed(() => order.value?.lines.reduce((sum, line) => sum + line.quantity, 0) ?? 0)
-const hasHeaderActions = computed(() => Boolean(
-  order.value && (
-    canConfirmReceipt(order.value)
-    || canPay(order.value)
-    || canCancel(order.value)
-    || (!shownAfterSale.value && (canRequestAfterSale.value || afterSaleLimitReached.value))
-  )
-))
+const hasHeaderActions = computed(() => Boolean(order.value))
 
 async function copyOrderNo() {
   if (!order.value) return
@@ -378,7 +395,7 @@ watch(identity, () => {
   afterSales.value = null
   requestingAfterSale.value = false
   onlinePaymentOpen.value = false
-  pending.value = busy.value = cancelling.value = syncing.value = loadFailed.value = false
+  pending.value = busy.value = reordering.value = cancelling.value = syncing.value = loadFailed.value = false
 }, { flush: 'sync' })
 
 watch(normalizedId, (id) => {
@@ -507,6 +524,14 @@ onMounted(() => {
                 </div>
 
                 <div v-if="hasHeaderActions" class="flex shrink-0 flex-wrap items-center gap-2">
+                  <md-outlined-button
+                    data-testid="order-detail-buy-again"
+                    :disabled="busy || reordering || undefined"
+                    @click="reorderCurrentOrder"
+                  >
+                    {{ reordering ? t('pages.orders.buyingAgain') : t('pages.orders.buyAgain') }}
+                  </md-outlined-button>
+
                   <md-filled-tonal-button
                     v-if="canConfirmReceipt(order)"
                     data-testid="order-detail-confirm-receipt"

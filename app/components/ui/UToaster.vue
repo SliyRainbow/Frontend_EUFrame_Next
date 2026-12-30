@@ -1,14 +1,36 @@
 <script setup lang="ts">
-import { useToast } from '../../composables/ui/useToast'
+import { navigateTo } from '#imports'
+import { useToast, type Md3Toast } from '../../composables/ui/useToast'
 
 const { toasts, remove } = useToast()
+
+function triggerAction(toast: Md3Toast) {
+  const action = toast.action
+  if (!action) return
+  remove(toast.id)
+  action.onClick?.()
+  if (action.to) void navigateTo(action.to)
+}
 </script>
 
 <template>
   <TransitionGroup tag="section" name="md3-toast" class="md3-toast-region" aria-live="polite">
     <article v-for="toast in toasts" :key="toast.id" class="md3-toast" @click="remove(toast.id)">
-      <div class="md3-toast__title">{{ toast.title }}</div>
-      <div v-if="toast.description" class="md3-toast__description">{{ toast.description }}</div>
+      <div class="md3-toast__content">
+        <div class="md3-toast__text">
+          <div class="md3-toast__title">{{ toast.title }}</div>
+          <div v-if="toast.description" class="md3-toast__description">{{ toast.description }}</div>
+        </div>
+        <button
+          v-if="toast.action"
+          type="button"
+          data-testid="md3-toast-action"
+          class="md3-toast__action"
+          @click.stop="triggerAction(toast)"
+        >
+          {{ toast.action.label }}
+        </button>
+      </div>
     </article>
   </TransitionGroup>
 </template>

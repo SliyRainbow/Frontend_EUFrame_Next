@@ -131,6 +131,22 @@ describe('commerce order api', () => {
     expect(result.content[0]?.id).toBe('42')
   })
 
+  it('fetchOrders forwards trimmed keyword and omits whitespace-only keyword', async () => {
+    const { calls, fetcher } = recordingFetcher({
+      content: [],
+      totalElements: 0,
+      totalPages: 0,
+      number: 0,
+      size: 20
+    })
+
+    await fetchOrders({ page: 1, size: 20, status: 'SHIPPED', keyword: '  EU2026  ' }, { fetcher })
+    await fetchOrders({ page: 1, size: 20, keyword: '   ' }, { fetcher })
+
+    expect(calls[0]?.options).toMatchObject({ query: { page: 1, size: 20, status: 'SHIPPED', keyword: 'EU2026' } })
+    expect(calls[1]?.options).toMatchObject({ query: { page: 1, size: 20 } })
+  })
+
   it('fetchOrderDetail GETs the detail and normalizes event actor ids', async () => {
     const { calls, fetcher } = recordingFetcher({
       order: orderWire(),

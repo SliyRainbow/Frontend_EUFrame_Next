@@ -1108,8 +1108,28 @@ md-select-option {
   color: var(--md-sys-color-surface);
   padding: 14px 16px;
 }
+.md3-toast__content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.md3-toast__text { min-width: 0; flex: 1; }
 .md3-toast__title { font-size: 14px; font-weight: 700; }
 .md3-toast__description { margin-top: 2px; font-size: 13px; opacity: .78; }
+.md3-toast__action {
+  flex-shrink: 0;
+  border: 0;
+  border-radius: var(--md-sys-shape-small);
+  background: transparent;
+  color: var(--md-sys-color-inverse-primary, var(--md-sys-color-primary-container));
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 6px 10px;
+  white-space: nowrap;
+}
+.md3-toast__action:hover { opacity: .88; }
 
 .ef-shimmer {
   position: relative;

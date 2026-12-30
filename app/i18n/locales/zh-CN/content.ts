@@ -388,6 +388,10 @@ export default {
         refunded: '售后退款已原路退回，这张订单已经结束。'
       },
       empty: '还没有订单',
+      emptyFiltered: '没有找到匹配的订单',
+      resetFilters: '重置筛选',
+      searchLabel: '搜索订单',
+      searchPlaceholder: '搜索订单号、商品名称、规格或店铺名',
       filterAll: '全部',
       status: {
         pending_payment: '待支付',
@@ -420,6 +424,12 @@ export default {
       merchant: '商户 {id}',
       linesSummary: '{names} 等 · 共 {count} 件',
       detail: '查看详情',
+      buyAgain: '再次购买',
+      buyingAgain: '加购中…',
+      buyAgainAddedAll: '已将 {added} 件商品加入购物车',
+      buyAgainPartial: '已加入 {added} 件商品，{skipped} 件已失效或不可购买已跳过',
+      buyAgainNoneAdded: '订单中的商品均已下架或暂不可购买',
+      goToCart: '去购物车',
       back: '返回订单列表',
       payWithPoints: '积分支付',
       payWithBalance: '余额支付',

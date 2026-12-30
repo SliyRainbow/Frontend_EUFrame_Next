@@ -379,6 +379,10 @@ export default {
         refunded: 'Your refund went back the way you paid. This order is closed.'
       },
       empty: 'No orders yet',
+      emptyFiltered: 'No matching orders found',
+      resetFilters: 'Reset filters',
+      searchLabel: 'Search orders',
+      searchPlaceholder: 'Search by order number, product, variant, or shop',
       filterAll: 'All',
       status: {
         pending_payment: 'Pending payment',
@@ -411,6 +415,12 @@ export default {
       merchant: 'Seller {id}',
       linesSummary: '{names} · {count} item(s)',
       detail: 'Details',
+      buyAgain: 'Buy again',
+      buyingAgain: 'Adding…',
+      buyAgainAddedAll: 'Added {added} item(s) to your cart',
+      buyAgainPartial: 'Added {added} item(s) to your cart; skipped {skipped} unavailable item(s)',
+      buyAgainNoneAdded: 'None of the items in this order are currently available',
+      goToCart: 'View cart',
       back: 'Back to orders',
       payWithPoints: 'Pay with points',
       payWithBalance: 'Pay with balance',

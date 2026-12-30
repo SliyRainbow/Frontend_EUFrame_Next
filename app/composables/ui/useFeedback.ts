@@ -2,15 +2,16 @@
  * 应用反馈入口，将成功、错误、警告和信息映射到统一 Toast 样式及本地化文案。
  */
 import { useNuxtApp } from '#imports'
-import { useToast } from './useToast'
+import { useToast, type Md3ToastAction } from './useToast'
 import { ApiError } from '../../services/http'
 import { resolveErrorMessage } from '../../utils/errorMessage'
 
-type ToastInput = string | Error | { title?: string; description?: string } | null | undefined
+type ToastInput = string | Error | { title?: string; description?: string; action?: Md3ToastAction } | null | undefined
 
 interface NormalizedToast {
   title: string
   description?: string
+  action?: Md3ToastAction
 }
 
 interface FeedbackApi {
@@ -55,10 +56,12 @@ function normalize(variant: Variant, input: ToastInput, fallbackTitle: string): 
   }
   const title = input.title?.trim()
   const description = input.description?.trim()
-  if (!title && !description) return { title: fallbackTitle }
+  const action = input.action
+  if (!title && !description) return { title: fallbackTitle, ...(action ? { action } : {}) }
   return {
     title: title || fallbackTitle,
-    ...(description ? { description } : {})
+    ...(description ? { description } : {}),
+    ...(action ? { action } : {})
   }
 }
 
@@ -76,10 +79,11 @@ export function useFeedback(): FeedbackApi {
       // 后端具体文案 > messageKey 译文 > 通用兜底，统一走同一套优先级
       input = resolveErrorMessage(input, i18n.t, `feedback.${variant}.default`)
     }
-    const { title, description } = normalize(variant, input, fallback)
+    const { title, description, action } = normalize(variant, input, fallback)
     toast.add({
       title,
       ...(description ? { description } : {}),
+      ...(action ? { action } : {}),
       color: COLORS[variant],
       icon: ICONS[variant]
     })

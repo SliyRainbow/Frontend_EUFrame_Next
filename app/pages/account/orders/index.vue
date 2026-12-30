@@ -12,7 +12,7 @@ import LoadErrorState from '../../../components/ui/LoadErrorState.vue'
  *
  * 支付/取消的可用性判定只在 model/order.ts 的 canPay/canCancel/isPointsPayable 一处。
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRoute, useRouter, useRuntimeConfig } from '#imports'
 import MerchantAvatar from '../../../components/commerce/MerchantAvatar.vue'
 import ContentPassOrderCard from '../../../components/commerce/ContentPassOrderCard.vue'
@@ -21,8 +21,10 @@ import OrderLineThumbnail from '../../../components/commerce/OrderLineThumbnail.
 import OrderPrice from '../../../components/commerce/OrderPrice.vue'
 import { fetchAccountOrders, type AccountOrder } from '../../../features/commerce/api/accountOrders'
 import EmptyState from '../../../components/ui/EmptyState.vue'
+import SearchField from '../../../components/ui/SearchField.vue'
 import PaginationBar from '../../../components/shared/PaginationBar.vue'
 import ModalDialog from '../../../components/ui/ModalDialog.vue'
+import { useOrderBuyAgain } from '../../../composables/commerce/useOrderBuyAgain'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
@@ -32,7 +34,16 @@ import { ApiError } from '../../../services/http'
 import { cancelOrder, isOrderAlreadyPaidError, payOrder, syncPaymentGroup } from '../../../features/commerce/api/order'
 import { compareAmounts, normalizeAmount } from '../../../utils/amount'
 import { formatBusinessTimestamp } from '../../../utils/dateTime'
-import { canCancel, canPay, isCashPayable, isPointsPayable, type Order, type OrderStatus } from '../../../features/commerce/model/order'
+import {
+  canCancel,
+  canPay,
+  isCashPayable,
+  isPointsPayable,
+  normalizeOrderSearchKeyword,
+  ORDER_SEARCH_MAX_KEYWORD_LENGTH,
+  type Order,
+  type OrderStatus
+} from '../../../features/commerce/model/order'
 import { orderAmountLabelKey, orderTotalPrice } from '../../../features/commerce/presentation/order'
 
 definePageMeta({ middleware: 'auth' })
@@ -41,6 +52,7 @@ const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const feedback = useFeedback()
+const buyAgain = useOrderBuyAgain()
 const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
 useSeo({ title: () => t('pages.orders.title'), robots: 'noindex,nofollow' })
@@ -49,8 +61,12 @@ const STATUS_FILTERS: OrderStatus[] = ['PENDING_PAYMENT', 'PAID', 'SHIPPED', 'FU
 /** 已经结束、不会再往下走的单（取消了、退款了）：徽标用中性色。 */
 const CLOSED_STATUSES: ReadonlySet<OrderStatus> = new Set(['CANCELLED', 'REFUNDED'])
 const PAGE_SIZE = 20
+const SEARCH_DEBOUNCE_MS = 300
 
 const status = ref<OrderStatus | null>(null)
+const keywordInput = ref('')
+const keyword = ref('')
+let searchTimer: ReturnType<typeof setTimeout> | null = null
 const orders = ref<AccountOrder[]>([])
 const page = ref(1)
 const totalPages = ref(0)
@@ -60,8 +76,20 @@ const loaded = ref(false)
 const loadFailed = ref(false)
 /** 正在处置的订单 id：只禁用那一张卡片的按钮。 */
 const busyId = ref<string | null>(null)
+const reorderingId = ref<string | null>(null)
 const cancelling = ref<Order | null>(null)
 const activeOrderId = ref<string | null>(null)
+
+const hasActiveFilters = computed(() => status.value !== null || keyword.value.length > 0)
+
+function cancelScheduledSearch() {
+  if (searchTimer !== null) {
+    clearTimeout(searchTimer)
+    searchTimer = null
+  }
+}
+
+onScopeDispose(cancelScheduledSearch)
 
 function readQueryOrderId(): string | null {
   const raw = Array.isArray(route.query?.orderId) ? route.query.orderId[0] : route.query?.orderId
@@ -106,7 +134,7 @@ watch(() => route.query?.orderId, () => {
 }, { immediate: true })
 
 const { sessionKey, isAuthenticated } = useAuthSession()
-const identity = computed(() => JSON.stringify([sessionKey.value, status.value, page.value]))
+const identity = computed(() => JSON.stringify([sessionKey.value, status.value, keyword.value, page.value]))
 const reads = useRequestScope(identity)
 const writes = useRequestScope(sessionKey)
 watch(identity, () => {
@@ -115,8 +143,12 @@ watch(identity, () => {
   pending.value = loaded.value = loadFailed.value = false
 }, { flush: 'sync' })
 watch(sessionKey, () => {
+  cancelScheduledSearch()
+  keywordInput.value = ''
+  keyword.value = ''
   page.value = 1
   busyId.value = null
+  reorderingId.value = null
   cancelling.value = null
   activeOrderId.value = null
 }, { flush: 'sync' })
@@ -127,7 +159,10 @@ async function load() {
   pending.value = true
   loadFailed.value = false
   try {
-    const result = await fetchAccountOrders({ page: page.value, size: PAGE_SIZE, status: status.value }, { apiBase, signal: request.signal })
+    const result = await fetchAccountOrders(
+      { page: page.value, size: PAGE_SIZE, status: status.value, ...(keyword.value ? { keyword: keyword.value } : {}) },
+      { apiBase, signal: request.signal }
+    )
     if (!request.current()) return
     orders.value = result.content
     totalPages.value = result.totalPages
@@ -140,6 +175,41 @@ async function load() {
     if (request.current()) pending.value = false
     request.finish()
   }
+}
+
+function applyKeyword(raw: string) {
+  const next = normalizeOrderSearchKeyword(raw) ?? ''
+  if (keyword.value === next) return
+  keyword.value = next
+  page.value = 1
+  void load()
+}
+
+function onKeywordInput(value: string) {
+  const clamped = value.slice(0, ORDER_SEARCH_MAX_KEYWORD_LENGTH)
+  keywordInput.value = clamped
+  cancelScheduledSearch()
+  searchTimer = setTimeout(() => {
+    searchTimer = null
+    applyKeyword(clamped)
+  }, SEARCH_DEBOUNCE_MS)
+}
+
+function onKeywordSubmit(value: string) {
+  cancelScheduledSearch()
+  const clamped = value.slice(0, ORDER_SEARCH_MAX_KEYWORD_LENGTH)
+  keywordInput.value = clamped
+  applyKeyword(clamped)
+}
+
+function resetFilters() {
+  cancelScheduledSearch()
+  keywordInput.value = ''
+  const changed = status.value !== null || keyword.value.length > 0 || page.value !== 1
+  status.value = null
+  keyword.value = ''
+  page.value = 1
+  if (changed) void load()
 }
 
 function switchStatus(next: OrderStatus | null) {
@@ -239,6 +309,27 @@ async function confirmCancel() {
   request.finish()
 }
 
+/** 商城订单再次购买：逐行将有效 SKU 加入购物车，执行中禁用按钮防重复提交。 */
+async function reorderShopOrder(order: Order) {
+  if (busyId.value !== null) return
+  const request = writes.begin()
+  busyId.value = order.id
+  reorderingId.value = order.id
+  try {
+    const result = await buyAgain.reorder(order, request.signal)
+    if (!request.current()) return
+    buyAgain.notifyResult(result)
+  } catch (error) {
+    if (request.current()) handleError(error)
+  } finally {
+    if (request.current()) {
+      busyId.value = null
+      reorderingId.value = null
+    }
+    request.finish()
+  }
+}
+
 function statusLabel(value: OrderStatus): string {
   return t(`pages.orders.status.${value.toLowerCase()}`)
 }
@@ -285,29 +376,42 @@ onMounted(() => {
     <section class="ef-account-panel px-5 py-3.5">
       <h1 class="sr-only">{{ t('pages.orders.title') }}</h1>
 
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-2">
-          <md-filter-chip
-            data-testid="orders-filter-all"
-            :label="t('pages.orders.filterAll')"
-            :selected="status === null || undefined"
-            @click="switchStatus(null)"
-          />
-          <md-filter-chip
-            v-for="filter in STATUS_FILTERS"
-            :key="filter"
-            :data-testid="`orders-filter-${filter.toLowerCase()}`"
-            :label="statusLabel(filter)"
-            :selected="status === filter || undefined"
-            @click="switchStatus(filter)"
-          />
+      <div class="flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <md-filter-chip
+              data-testid="orders-filter-all"
+              :label="t('pages.orders.filterAll')"
+              :selected="status === null || undefined"
+              @click="switchStatus(null)"
+            />
+            <md-filter-chip
+              v-for="filter in STATUS_FILTERS"
+              :key="filter"
+              :data-testid="`orders-filter-${filter.toLowerCase()}`"
+              :label="statusLabel(filter)"
+              :selected="status === filter || undefined"
+              @click="switchStatus(filter)"
+            />
+          </div>
+          <div class="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
+            <SearchField
+              :model-value="keywordInput"
+              test-id="orders-search"
+              :maxlength="ORDER_SEARCH_MAX_KEYWORD_LENGTH"
+              :placeholder="t('pages.orders.searchPlaceholder')"
+              :aria-label="t('pages.orders.searchLabel')"
+              @update:model-value="onKeywordInput"
+              @search="onKeywordSubmit"
+            />
+            <span
+              v-if="loaded && totalElements > 0"
+              class="shrink-0 rounded-full bg-[var(--ef-content-card-surface)] px-2.5 py-0.5 text-xs font-semibold tabular-nums text-[var(--md-sys-color-on-surface-variant)]"
+            >
+              {{ totalElements }}
+            </span>
+          </div>
         </div>
-        <span
-          v-if="loaded && totalElements > 0"
-          class="ml-auto rounded-full bg-[var(--ef-content-card-surface)] px-2.5 py-0.5 text-xs font-semibold tabular-nums text-[var(--md-sys-color-on-surface-variant)]"
-        >
-          {{ totalElements }}
-        </span>
       </div>
 
       <div v-if="loadFailed" class="mt-3.5 border-t border-slate-100 pt-2 dark:border-slate-800">
@@ -315,6 +419,19 @@ onMounted(() => {
       </div>
       <div v-else-if="!loaded" data-testid="orders-skeleton" class="mt-4 space-y-3 pb-1.5" aria-hidden="true">
         <div v-for="index in 3" :key="index" class="ef-shimmer h-32 w-full rounded-[var(--md-sys-shape-large)]" />
+      </div>
+      <div v-else-if="loaded && !orders.length && hasActiveFilters" class="mt-3.5 border-t border-slate-100 pt-2 dark:border-slate-800">
+        <EmptyState plain icon="i-lucide-search-x" data-testid="orders-empty-filtered" :message="t('pages.orders.emptyFiltered')">
+          <template #actions>
+            <md-outlined-button
+              data-testid="orders-reset-filters"
+              :disabled="pending || undefined"
+              @click="resetFilters"
+            >
+              {{ t('pages.orders.resetFilters') }}
+            </md-outlined-button>
+          </template>
+        </EmptyState>
       </div>
       <div v-else-if="loaded && !orders.length" class="mt-3.5 border-t border-slate-100 pt-2 dark:border-slate-800">
         <EmptyState plain icon="i-lucide-shopping-bag" :message="t('pages.orders.empty')" />
@@ -420,6 +537,13 @@ onMounted(() => {
                 >
                   {{ t('pages.orders.detail') }}
                 </md-text-button>
+                <md-outlined-button
+                  :data-testid="`orders-buy-again-${item.order.id}`"
+                  :disabled="busyId !== null || undefined"
+                  @click="reorderShopOrder(item.order)"
+                >
+                  {{ reorderingId === item.order.id ? t('pages.orders.buyingAgain') : t('pages.orders.buyAgain') }}
+                </md-outlined-button>
                 <md-text-button
                   v-if="canCancel(item.order)"
                   :data-testid="`orders-cancel-${item.order.id}`"

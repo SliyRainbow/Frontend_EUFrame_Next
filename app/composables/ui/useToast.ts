@@ -1,10 +1,17 @@
 import { useState } from '#imports'
 
+export interface Md3ToastAction {
+  label: string
+  to?: string
+  onClick?: () => void
+}
+
 export interface Md3ToastInput {
   title: string
   description?: string
   color?: string
   icon?: string
+  action?: Md3ToastAction
 }
 
 export interface Md3Toast extends Md3ToastInput { id: number }
