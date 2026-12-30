@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, onServerPrefetch, provide, ref, watch } from 'vue'
-import { navigateTo, useHead, useNuxtApp, useRoute, useRouter } from '#imports'
+import { navigateTo, useHead, useI18n, useNuxtApp, useRoute, useRouter } from '#imports'
 import ImageLightboxHost from './components/content/common/ImageLightboxHost.vue'
 import CollectionPickerHost from './components/content/common/CollectionPickerHost.vue'
 import SharePosterHost from './components/shared/SharePosterHost.vue'
@@ -33,6 +33,7 @@ const AuthDialog = defineAsyncComponent(() => import('./components/auth/AuthDial
  */
 
 const nuxtApp = useNuxtApp()
+const { locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const siteSettings = useSiteSettings()
@@ -91,6 +92,7 @@ if (import.meta.client) {
 onServerPrefetch(() => siteSettings.ensureLoaded())
 const favicon = computed(() => siteSettings.site.value.faviconUrl?.trim() || '/favicon.ico')
 useHead({
+  htmlAttrs: { lang: computed(() => locale.value || 'zh-CN') },
   titleTemplate: computed(() => `%s - ${siteSettings.site.value.siteName || 'EUFrame'}`),
   meta: [
     { name: 'description', content: computed(() => siteSettings.site.value.description || '') },

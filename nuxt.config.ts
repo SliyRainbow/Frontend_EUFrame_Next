@@ -115,7 +115,6 @@ export default defineNuxtConfig({
       titleTemplate: '%s - EUFrame NEXT - 下一代小马同人收录与整理平台',
       // 全局默认页面标题（供未显式调用 useSeo 的路由使用；首页已通过 useSeo 指定专属标题）。
       title: '探索',
-      htmlAttrs: { lang: 'zh-CN' },
       link: [
         { rel: 'icon', type: 'image/x-icon', href: '/favicon.ico' }
       ],
