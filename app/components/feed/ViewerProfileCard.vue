@@ -13,7 +13,7 @@ import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProf
 import { formatCount } from '../../features/content/presentation/feedMappers'
 import LevelBadge from '../shared/LevelBadge.vue'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const { currentUser } = useAuthSession()
 const { profile, load } = useCurrentUserProfile()
 
@@ -62,7 +62,7 @@ const viewer = computed(() => {
       <div v-for="stat in viewer.stats" :key="stat.key" :data-testid="`viewer-profile-${stat.key}`" class="flex flex-col-reverse">
         <dt class="text-xs text-slate-500 dark:text-slate-400">{{ t(`feed.following.viewer.${stat.key}`) }}</dt>
         <dd class="mt-0.5 text-base font-bold tabular-nums text-slate-900 dark:text-slate-100">
-          {{ stat.value === undefined ? '–' : formatCount(stat.value) }}
+          {{ stat.value === undefined ? '–' : formatCount(stat.value, locale) }}
         </dd>
       </div>
     </dl>

@@ -40,7 +40,7 @@ import { useReportDialog } from '../../composables/moderation/useReportDialog'
 import { useContentDownload } from '../../composables/content/useContentDownload'
 import ContentDownloadDialog from '../../components/content/detail/ContentDownloadDialog.vue'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const route = useRoute()
 const config = useRuntimeConfig()
 const { isAuthenticated, sessionKey } = useAuthSession()
@@ -61,7 +61,7 @@ async function fetchPageBase(articleId: string, options: FetchArticleDetailOptio
     baseURL: options.apiBase,
     signal: options.signal,
     fetcher: options.fetcher
-  }))
+  }), locale.value)
 }
 
 const { data: initialDetail, error: initialError, refresh: refreshInitialDetail } = useAsyncData(
@@ -162,7 +162,7 @@ const {
 })
 
 const {
-  followBusy, isAuthorSelf, handleFollowToggle, handleDirectMessage, handleComposeArticle,
+  followBusy, isAuthorSelf, composeDisabled, handleFollowToggle, handleDirectMessage, handleComposeArticle,
   handleViewUserCenter, handleViewAuthor, handleViewUser
 } = useContentAuthorActions(detail, apiBase, 'gallery.detail')
 
@@ -217,7 +217,7 @@ const contentDownload = useContentDownload()
           :title="detail.title"
         />
 
-        <AuthorCompactBar v-if="hasAuthor" :author="detail.author" i18n-prefix="gallery.detail" :follow-busy="followBusy" :is-self="isAuthorSelf" @follow-toggle="handleFollowToggle" @direct-message="handleDirectMessage" @compose-article="handleComposeArticle" @view-user-center="handleViewUserCenter" @view-author="handleViewAuthor" />
+        <AuthorCompactBar v-if="hasAuthor" :author="detail.author" i18n-prefix="gallery.detail" :follow-busy="followBusy" :is-self="isAuthorSelf" :compose-disabled="composeDisabled" @follow-toggle="handleFollowToggle" @direct-message="handleDirectMessage" @compose-article="handleComposeArticle" @view-user-center="handleViewUserCenter" @view-author="handleViewAuthor" />
 
         <!-- 图集作品说明与标签卡片 -->
         <section data-testid="gallery-description-surface" class="rounded-[var(--md-sys-shape-extra-large)] bg-white p-5 text-base text-slate-600 dark:bg-slate-900 dark:text-slate-300">
@@ -246,7 +246,7 @@ const contentDownload = useContentDownload()
 
       <template v-if="!isRatingRestricted" #sidebar>
         <!-- 作者信息卡片 -->
-        <AuthorProfileCard v-if="hasAuthor || showSkeleton" :author="detail.author" i18n-prefix="gallery.detail" :follow-busy="followBusy" :is-self="isAuthorSelf" :loading="showSkeleton" @follow-toggle="handleFollowToggle" @direct-message="handleDirectMessage" @compose-article="handleComposeArticle" @view-user-center="handleViewUserCenter" @view-author="handleViewAuthor" />
+        <AuthorProfileCard v-if="hasAuthor || showSkeleton" :author="detail.author" i18n-prefix="gallery.detail" :follow-busy="followBusy" :is-self="isAuthorSelf" :compose-disabled="composeDisabled" :loading="showSkeleton" @follow-toggle="handleFollowToggle" @direct-message="handleDirectMessage" @compose-article="handleComposeArticle" @view-user-center="handleViewUserCenter" @view-author="handleViewAuthor" />
 
         <LoadErrorState v-if="recommendationsError" compact :pending="recommendationsPending" retry-test-id="recommendations-retry" @retry="retrySection('recommendations')" />
         <ContentRecommendationList

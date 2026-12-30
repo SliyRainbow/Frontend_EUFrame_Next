@@ -40,7 +40,7 @@ import { useReportDialog } from '../../../composables/moderation/useReportDialog
 import { useContentDownload } from '../../../composables/content/useContentDownload'
 import ContentDownloadDialog from '../../../components/content/detail/ContentDownloadDialog.vue'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const route = useRoute()
 const config = useRuntimeConfig()
 const { isAuthenticated, sessionKey } = useAuthSession()
@@ -62,7 +62,7 @@ async function fetchPageBase(articleId: string, options: FetchArticleDetailOptio
     baseURL: options.apiBase,
     signal: options.signal,
     fetcher: options.fetcher
-  }))
+  }), locale.value)
 }
 
 const { data: initialDetail, error: initialError, refresh: refreshInitialDetail } = useAsyncData(
@@ -169,7 +169,7 @@ const {
 })
 
 const {
-  followBusy, isAuthorSelf, handleFollowToggle, handleDirectMessage, handleComposeArticle,
+  followBusy, isAuthorSelf, composeDisabled, handleFollowToggle, handleDirectMessage, handleComposeArticle,
   handleViewUserCenter, handleViewAuthor, handleViewUser
 } = useContentAuthorActions(detail, apiBase, 'literature.detail')
 
@@ -216,7 +216,7 @@ const contentDownload = useContentDownload({ identity: id })
           :likes="actionCount('like') ?? detail.likes"
         />
         <LiteratureReadingGuide v-if="showCover || detail.chapters.length" :work="detail" :show-cover="showCover" @cover-error="coverFailed = true" />
-        <AuthorCompactBar v-if="hasAuthor" :author="detail.author" i18n-prefix="literature.detail" :follow-busy="followBusy" :is-self="isAuthorSelf" @follow-toggle="handleFollowToggle" @direct-message="handleDirectMessage" @compose-article="handleComposeArticle" @view-user-center="handleViewUserCenter" @view-author="handleViewAuthor" />
+        <AuthorCompactBar v-if="hasAuthor" :author="detail.author" i18n-prefix="literature.detail" :follow-busy="followBusy" :is-self="isAuthorSelf" :compose-disabled="composeDisabled" @follow-toggle="handleFollowToggle" @direct-message="handleDirectMessage" @compose-article="handleComposeArticle" @view-user-center="handleViewUserCenter" @view-author="handleViewAuthor" />
         <section v-if="hasIntro || detail.taxonomy?.length || detail.tags.length" id="literature-intro" data-testid="literature-intro" class="scroll-mt-24 space-y-5 rounded-[var(--md-sys-shape-extra-large)] bg-white p-5 dark:bg-slate-900">
           <RichTextContent v-if="hasIntro" :html="detail.bodyHtml" variant="reading" />
           <ContentTaxonomyList v-if="detail.taxonomy?.length" data-testid="literature-detail-taxonomy" :terms="detail.taxonomy" section-path="/literature" />
@@ -239,7 +239,7 @@ const contentDownload = useContentDownload({ identity: id })
       <CommentPanel v-if="!isRatingRestricted && !commentsError" deletable reportable mentionable multiline :comments="detail.comments" i18n-prefix="literature.detail" :total-count="commentTotalCount" :submitting="commentSubmitting" :has-more="commentHasMore" :loading-more="commentLoadingMore" :liking-ids="commentLikingIds" :expanding-ids="commentExpandingIds" :target-comment-id="targetCommentId" :loading="showSkeleton || commentsPending" :allow-creation="siteSettings.settings.value.content.allowComments" :sort="commentSort" @comment-expand-children="expandCommentChildren" @comment-submit="submitComment" @comment-like="toggleCommentLike" @comment-delete="deleteComment" @load-more="loadMoreComments" @sort-change="handleCommentSortChange" @view-user="handleViewUser" @comment-report="({ commentId }) => report.open({ targetType: 'COMMENT', targetId: commentId })" />
 
       <template v-if="!isRatingRestricted" #sidebar>
-        <AuthorProfileCard v-if="hasAuthor || showSkeleton" :author="detail.author" i18n-prefix="literature.detail" :follow-busy="followBusy" :is-self="isAuthorSelf" :loading="showSkeleton" @follow-toggle="handleFollowToggle" @direct-message="handleDirectMessage" @compose-article="handleComposeArticle" @view-user-center="handleViewUserCenter" @view-author="handleViewAuthor" />
+        <AuthorProfileCard v-if="hasAuthor || showSkeleton" :author="detail.author" i18n-prefix="literature.detail" :follow-busy="followBusy" :is-self="isAuthorSelf" :compose-disabled="composeDisabled" :loading="showSkeleton" @follow-toggle="handleFollowToggle" @direct-message="handleDirectMessage" @compose-article="handleComposeArticle" @view-user-center="handleViewUserCenter" @view-author="handleViewAuthor" />
         <LoadErrorState v-if="recommendationsError" compact :pending="recommendationsPending" retry-test-id="recommendations-retry" @retry="retrySection('recommendations')" />
         <ContentRecommendationList
           v-if="detail.recommendations.length || showSkeleton || recommendationsPending"

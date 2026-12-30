@@ -1,7 +1,8 @@
 import { defineComponent, ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
-import { resetNuxtImportMocks } from '#imports'
+import { resetNuxtImportMocks, useRouter } from '#imports'
 import { useContentAuthorActions } from '../../app/composables/content/useContentAuthorActions'
+import { defaultPublicSettings, normalizePublicSettings, useSiteSettings } from '../../app/composables/system/useSiteSettings'
 import type { ArticleAuthorView } from '../../app/features/content/api/articleDetail'
 
 const api = vi.hoisted(() => ({ setFollowing: vi.fn(), fetchUserProfile: vi.fn(), success: vi.fn() }))
@@ -59,4 +60,45 @@ it('updates the displayed follower count only after a successful follow change',
   api.setFollowing.mockResolvedValueOnce({ followed: false })
   await actions.handleFollowToggle()
   expect(followers()).toBe('6')
+})
+
+it('navigates to /creator/new with preselected type when enabled, falls back when channel is disabled, and disables when all creator modules are off', async () => {
+  resetNuxtImportMocks()
+  const routerPush = useRouter().push as ReturnType<typeof vi.fn>
+  const siteSettings = useSiteSettings()
+  siteSettings.settings.value = defaultPublicSettings()
+  api.fetchUserProfile.mockResolvedValue({ nickname: 'Self', followed: false })
+
+  const detail = ref({ author: author('1') })
+  let actions!: ReturnType<typeof useContentAuthorActions>
+  mount(defineComponent({
+    setup() {
+      actions = useContentAuthorActions(detail, ref(''), 'video.detail')
+      return () => null
+    }
+  }))
+  await flushPromises()
+  expect(actions.composeDisabled.value).toBe(false)
+  await actions.handleComposeArticle()
+  expect(routerPush).toHaveBeenCalledWith('/creator/new?type=VIDEO')
+
+  // Disable only the video module: button stays enabled and falls back to /creator/new
+  routerPush.mockClear()
+  siteSettings.settings.value = normalizePublicSettings({
+    modules: { video: false, music: true, literature: false, gallery: false, games: false, forum: false }
+  })
+  expect(actions.composeDisabled.value).toBe(false)
+  await actions.handleComposeArticle()
+  expect(routerPush).toHaveBeenCalledWith('/creator/new')
+
+  // Disable all creator publish modules: button disables and does not navigate
+  routerPush.mockClear()
+  siteSettings.settings.value = normalizePublicSettings({
+    modules: { video: false, music: false, literature: false, gallery: false, games: false, community: false }
+  })
+  expect(actions.composeDisabled.value).toBe(true)
+  await actions.handleComposeArticle()
+  expect(routerPush).not.toHaveBeenCalled()
+
+  siteSettings.settings.value = defaultPublicSettings()
 })

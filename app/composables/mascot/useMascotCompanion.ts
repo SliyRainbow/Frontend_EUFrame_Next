@@ -143,7 +143,7 @@ export function useMascotCompanion(hooks: {
     hasVisibleResources.value
   ))
 
-  const signState = computed(() => resolveMascotSign(routeContext.value, mascotName.value))
+  const signState = computed(() => resolveMascotSign(routeContext.value, mascotName.value, locale.value))
 
   function showBubble(text: string, gesture?: MascotGesture, durationMs = 4600) {
     if (!text) return
@@ -378,7 +378,7 @@ export function useMascotCompanion(hooks: {
 
   function handleCharacterTap() {
     assistantOpen.value = false
-    const text = resolveMascotTapDialogue(routeContext.value, tapCounter++, mascotName.value)
+    const text = resolveMascotTapDialogue(routeContext.value, tapCounter++, mascotName.value, locale.value)
     showBubble(text, 'greet')
   }
 
@@ -389,7 +389,7 @@ export function useMascotCompanion(hooks: {
       const picked = pool[Math.floor(Math.random() * pool.length)]!
       assistantOpen.value = false
       await router.push(picked)
-      showBubble('为你从当前列表中拾起了一份作品记忆。', 'nod')
+      showBubble(t('mascot.bubbles.pickedFromList'), 'nod')
       return true
     }
     const allChannels: Array<{ path: string, key: string }> = [
@@ -404,7 +404,7 @@ export function useMascotCompanion(hooks: {
     const nextChannel = fallbackChannels[Math.floor(Math.random() * fallbackChannels.length)]!
     assistantOpen.value = false
     await router.push(nextChannel)
-    showBubble('带你来馆藏分区逛逛，看看有没有心仪的作品吧。', 'greet')
+    showBubble(t('mascot.bubbles.browsingArchive'), 'greet')
     return true
   }
 
@@ -412,18 +412,18 @@ export function useMascotCompanion(hooks: {
     const action = signState.value.action
     if (action === 'top') {
       scrollMainTo()
-      showBubble('已经回到页面顶部啦。', 'nod')
+      showBubble(t('mascot.bubbles.backToTop'), 'nod')
       return
     }
     if (action === 'media') {
       if (scrollMainTo('[data-testid="music-player"], [data-testid="video-player-panel"]')) {
-        showBubble('播放器就在这里。', 'nod')
+        showBubble(t('mascot.bubbles.playerHere'), 'nod')
       }
       return
     }
     if (action === 'content') {
       if (scrollMainTo('[data-testid="game-description-surface"], [data-testid="gallery-description-surface"], [data-testid="literature-reading-surface"], [data-testid="article-rich-text"]')) {
-        showBubble('作品介绍与详情就在这里。', 'nod')
+        showBubble(t('mascot.bubbles.detailsHere'), 'nod')
       }
       return
     }
@@ -446,10 +446,12 @@ export function useMascotCompanion(hooks: {
     try {
       const reply: MascotAssistantReply = await queryMascotAssistant(trimmed, {
         signal: controller.signal,
+        locale: locale.value,
         brand: {
-          mascotName: siteSettings.site.value.mascotName,
+          mascotName: mascotName.value,
           siteName: siteSettings.site.value.siteName,
-          contactEmail: siteSettings.site.value.contactEmail
+          contactEmail: siteSettings.site.value.contactEmail,
+          locale: locale.value
         },
         searchArchive: ({ keyword, type, page, size, signal }) => fetchSearchResult<ContentSummary>(
           { keyword, type, page, size },

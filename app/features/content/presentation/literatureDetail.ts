@@ -8,7 +8,7 @@ import {
 } from './detailPresentation'
 import { buildDownloadManifest } from './downloadManifest'
 
-export function mapContentArticleToLiteratureDetail(article: ContentArticleDetail): LiteratureDetailDTO {
+export function mapContentArticleToLiteratureDetail(article: ContentArticleDetail, locale = 'zh-CN'): LiteratureDetailDTO {
   if (article.type !== 'LITERATURE' || article.content.kind !== 'LITERATURE') {
     throw new Error('内容不是文学作品')
   }
@@ -27,8 +27,8 @@ export function mapContentArticleToLiteratureDetail(article: ContentArticleDetai
     summary: article.summary,
     bodyHtml: article.bodyHtml,
     publishedAt: formatContentDate(article.publishedAt),
-    views: formatContentCount(article.stats.views),
-    likes: formatContentCount(article.stats.likes),
+    views: formatContentCount(article.stats.views, locale),
+    likes: formatContentCount(article.stats.likes, locale),
     commentCount: Math.max(0, article.stats.comments),
     liked: false,
     collected: false,
@@ -43,8 +43,8 @@ export function mapContentArticleToLiteratureDetail(article: ContentArticleDetai
       id: chapter.id, title: chapter.title, wordCount: Math.max(0, chapter.wordCount), publishedAt: formatContentDate(chapter.publishedAt)
     })),
     latestChapterAt: formatContentDate(latestChapterAt),
-    author: mapContentAuthor(article),
-    actions: buildContentActions(article, downloadGroups.length > 0),
+    author: mapContentAuthor(article, locale),
+    actions: buildContentActions(article, downloadGroups.length > 0, locale),
     comments: [],
     recommendations: [],
     downloadGroups

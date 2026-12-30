@@ -10,11 +10,11 @@ import { useContentDiscovery } from '../../composables/content/useContentDiscove
 import { useSeo } from '../../composables/ui/useSeo'
 import { mapContentToVideoCard } from '../../features/content/presentation/feedMappers'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const { category: activeCategory, name: categoryName, description: categoryDescription, section } = useContentDiscovery('VIDEO')
 const popularFeed = useContentHeroFeed('VIDEO', 5)
 const activeHeroIndex = ref(0)
-const heroSlides = computed(() => popularFeed.items.value.slice(0, 5).map(mapContentToVideoCard))
+const heroSlides = computed(() => popularFeed.items.value.slice(0, 5).map(item => mapContentToVideoCard(item, locale.value)))
 const heroVisible = computed(() => !popularFeed.loaded.value || Boolean(heroSlides.value.length) || Boolean(popularFeed.error.value))
 
 useSeo({

@@ -20,6 +20,8 @@ const props = defineProps<{
   followBusy?: boolean
   /** 当前登录用户即作者本人：把"关注/私信"换成"发布文章/用户中心"，避免给自己发私信 */
   isSelf?: boolean
+  /** 站点关闭全部投稿品类时禁用发布按钮 */
+  composeDisabled?: boolean
   /** 详情加载中：保留卡片尺寸但隐藏真实作者与操作 */
   loading?: boolean
 }>()
@@ -35,7 +37,11 @@ const emit = defineEmits<{
 
 const { t, te } = useI18n()
 const prefix = computed(() => props.i18nPrefix ?? 'video.detail')
-const followLabel = computed(() => props.author.followed ? (t(`${prefix.value}.author.followed`) || '已关注') : (t(`${prefix.value}.author.follow`) || '关注'))
+function authorText(key: string): string {
+  const scopedKey = `${prefix.value}.author.${key}`
+  return te(scopedKey) ? t(scopedKey) : t(`video.detail.author.${key}`)
+}
+const followLabel = computed(() => authorText(props.author.followed ? 'followed' : 'follow'))
 const avatarUrl = computed(() => safeImageUrl(props.author.avatarUrl))
 const coverUrl = computed(() => safeImageUrl(props.author.coverUrl))
 const failedImages = ref(new Set<string>())
@@ -87,7 +93,7 @@ function statLabel(stat: ArticleAuthorView['stats'][number]): string {
             'mt-2 line-clamp-2 text-xs leading-relaxed',
             author.bio ? 'text-slate-600 dark:text-slate-300' : 'text-slate-400'
           ]"
-        >{{ author.bio || '这个人很神秘，什么都没写~' }}</p>
+        >{{ author.bio || t('user.emptyBio') }}</p>
 
         <div class="mt-4 grid grid-cols-3 gap-2 border-y border-slate-100 py-3 dark:border-slate-800">
           <div v-for="stat in author.stats" :key="stat.key ?? stat.label">
@@ -102,11 +108,12 @@ function statLabel(stat: ArticleAuthorView['stats'][number]): string {
             data-testid="author-profile-compose"
             type="button"
             class="author-cta"
-            disabled
-            aria-disabled="true"
+            :disabled="composeDisabled || undefined"
+            :aria-disabled="composeDisabled ? 'true' : undefined"
+            @click="!composeDisabled && emit('compose-article')"
           >
             <UIcon slot="icon" name="i-lucide-pen-square" class="size-4" />
-            {{ t(`${prefix}.author.composeArticle`) || '发布文章' }}
+            {{ authorText('composeArticle') }}
           </md-filled-tonal-button>
 
           <!-- 现代精致关注按钮：已关注态为轻柔浅灰背景+勾选图标，未关注态为主色实心 -->
@@ -132,7 +139,7 @@ function statLabel(stat: ArticleAuthorView['stats'][number]): string {
             @click="emit('view-user-center')"
           >
             <UIcon slot="icon" name="i-lucide-settings" class="size-4" />
-            {{ t(`${prefix}.author.userCenter`) || '用户中心' }}
+            {{ authorText('userCenter') }}
           </md-filled-tonal-button>
 
           <md-filled-tonal-button
@@ -143,7 +150,7 @@ function statLabel(stat: ArticleAuthorView['stats'][number]): string {
             @click="emit('direct-message')"
           >
             <UIcon slot="icon" name="i-lucide-mail" class="size-4" />
-            {{ t(`${prefix}.author.directMessage`) || '私信' }}
+            {{ authorText('directMessage') }}
           </md-filled-tonal-button>
         </div>
       </div>

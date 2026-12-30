@@ -10,7 +10,7 @@ import { fetchOpenApiSpecification, type RawJsonFetcher } from '../../features/c
 import { buildOpenApiReferenceCatalog } from '../../features/content/presentation/openApiReference'
 import type { Fetcher } from '../../services/http'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const apiBase = useRuntimeConfig().public.apiBase as string | undefined
 const fetcher = import.meta.server ? useRequestFetch() as Fetcher : undefined
 const rawFetcher = import.meta.server ? useRequestFetch() as RawJsonFetcher : undefined
@@ -26,11 +26,12 @@ const { data, status, error, refresh } = await useAsyncData('documentation:opena
     ? await fetchDocuments({ categoryId: developerCategory.id, size: 50 }, docOptions).catch(() => null)
     : null
   return {
-    catalog: buildOpenApiReferenceCatalog(rawSpec),
+    rawSpec,
     guides: guidesPage?.content ?? []
   }
 }, { lazy: true })
 
+const catalog = computed(() => data.value ? buildOpenApiReferenceCatalog(data.value.rawSpec, locale.value) : null)
 const loading = computed(() => status.value === 'pending' || (status.value === 'idle' && !data.value))
 
 useSeo({
@@ -51,8 +52,8 @@ useSeo({
     @retry="refresh()"
   />
   <OpenApiReferenceExplorer
-    v-else-if="data"
-    :catalog="data.catalog"
+    v-else-if="data && catalog"
+    :catalog="catalog"
     :guides="data.guides"
   />
 </template>
