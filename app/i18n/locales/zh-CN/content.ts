@@ -931,11 +931,29 @@ export default {
     mediaLibrary: {
       title: '我的文件', description: '查看和管理你上传的图片、视频、音频及其他文件。',
       type: '文件类型', allTypes: '全部类型', status: '状态', refresh: '刷新', loadMore: '加载更多',
+      searchPlaceholder: '按文件名搜索…',
       empty: '暂无符合条件的文件', loadFailed: '文件列表加载失败，请重试',
       rename: '重命名', delete: '删除', filename: '文件名', extensionHint: '请保留原文件扩展名。重命名不会改变文件地址。',
       protectedHint: '正在被作品、修订稿、头像或其他站内内容使用的文件，需要先解除引用再删除。', inUse: '使用中',
       deleteConfirm: '确定删除「{name}」？删除后无法恢复，文件将从我的文件中移除并清理。',
       renameFailed: '重命名失败，请重试', deleteFailed: '删除失败，请重试',
+      batchDeleteFailed: '批量删除文件失败，请重试',
+      bulk: {
+        selectAllUnused: '全选未使用文件',
+        deselectAllUnused: '取消全选',
+        selectItem: '选择文件「{name}」',
+        selectedCount: '已选 {count} 项',
+        limitHint: '单次最多选择 {max} 项',
+        deleteSelected: '批量删除',
+        clearSelection: '取消选择',
+        dialogTitle: '批量删除文件',
+        dialogMessage: '确定删除已选的 {count} 个未使用文件？删除后无法恢复，这些文件将从我的文件中移除并清理。',
+        dialogConfirm: '删除 {count} 个文件',
+        allSucceeded: '已删除 {succeeded} 个文件',
+        partialSuccessTitle: '已删除 {succeeded} 个文件，{failed} 个失败',
+        allFailedTitle: '{failed} 个选中文件删除失败',
+        failureReasonItem: '#{id}：{reason}'
+      },
       statuses: { READY: '可用', UPLOADING: '上传中', PROCESSING: '处理中', FAILED: '失败', QUARANTINED: '已隔离' }
     },
     common: { notAvailable: '暂无' },
@@ -952,13 +970,42 @@ export default {
     },
     works: {
       seoTitle: '我的作品', title: '我的作品', description: '按类型、状态和互动表现查看与管理你发布的全部作品', loadFailed: '作品列表加载失败，请稍后重试', emptyTitle: '没有匹配的作品', emptyDescription: '调整筛选条件，或创建一份新作品。',
-      filters: { type: '作品类型', status: '作品状态', sort: '排序方式', allTypes: '全部类型', allStatuses: '全部状态' },
+      filters: { searchPlaceholder: '搜索作品标题或简介…', type: '作品类型', status: '作品状态', sort: '排序方式', allTypes: '全部类型', allStatuses: '全部状态' },
       sort: { UPDATED: '最近更新', VIEWS: '访问最多', LIKES: '点赞最多' },
       columns: { work: '作品', status: '状态', updated: '更新时间', action: '操作' },
       actions: { edit: '编辑', view: '查看', viewUnavailable: '仅已发布作品可查看公开页', delete: '删除' },
       deleteDialog: {
         title: '删除作品', message: '删除「{title}」后，它会从作品页、搜索和你的作品列表里消失，且无法恢复。确定删除吗？',
         confirm: '删除', cancel: '取消', deleted: '已删除「{title}」'
+      },
+      bulk: {
+        selectAllPage: '全选当前页',
+        selectItem: '选择作品「{title}」',
+        selectedCount: '已选 {count} 项',
+        limitHint: '单次最多选择 {max} 项',
+        archive: '批量归档',
+        moveToDraft: '转为草稿',
+        delete: '批量删除',
+        clearSelection: '取消选择',
+        dialog: {
+          deleteTitle: '批量删除作品',
+          deleteMessage: '确定删除已选的 {count} 个作品？删除后它们会从作品页、搜索和你的作品列表中消失，且无法恢复。',
+          deleteConfirm: '删除 {count} 个作品',
+          archiveTitle: '批量归档作品',
+          archiveMessage: '确定归档已选的 {count} 个作品？已发布、草稿或已驳回的作品将被归档，不符合状态条件的作品将跳过。',
+          archiveConfirm: '确认归档',
+          draftTitle: '批量转为草稿',
+          draftMessage: '确定将已选的 {count} 个作品转为草稿？已归档、审核中或已驳回的作品将转为草稿，不符合状态条件的作品将跳过。',
+          draftConfirm: '转为草稿'
+        },
+        result: {
+          deleteSucceeded: '已删除 {succeeded} 个作品',
+          archiveSucceeded: '已归档 {succeeded} 个作品',
+          draftSucceeded: '已将 {succeeded} 个作品转为草稿',
+          partialTitle: '已完成 {succeeded} 个作品，{failed} 个失败',
+          allFailedTitle: '{failed} 个选中作品操作失败',
+          failureReasonItem: '#{id}：{reason}'
+        }
       }
     },
     data: {

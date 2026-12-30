@@ -5,12 +5,15 @@ import {
   unwrap,
   type Fetcher
 } from '../../../services/http'
-import type {
-  MediaAssetAccess,
-  MediaAssetCatalogPage,
-  MediaAssetKind,
-  MediaAssetStatus,
-  MediaAssetSummary
+import {
+  MEDIA_BATCH_DELETE_LIMIT,
+  MEDIA_KEYWORD_MAX_LENGTH,
+  type MediaAssetAccess,
+  type MediaAssetBatchDeleteResult,
+  type MediaAssetCatalogPage,
+  type MediaAssetKind,
+  type MediaAssetStatus,
+  type MediaAssetSummary
 } from '../model/asset'
 
 export interface ContentMediaAssetApiOptions {
@@ -51,7 +54,7 @@ export async function listMediaAssets(
   input: ListMediaAssetsInput,
   request: ContentMediaAssetApiOptions = {}
 ): Promise<MediaAssetCatalogPage> {
-  const trimmedKeyword = input.keyword?.trim()
+  const trimmedKeyword = input.keyword?.trim().slice(0, MEDIA_KEYWORD_MAX_LENGTH)
   const page = await unwrap(() => requestFetcher(request)<MediaAssetCatalogPage>(
     '/api/v1/media',
     requestOptions(request, {
@@ -97,6 +100,44 @@ export async function deleteMediaAsset(assetId: string, request: ContentMediaAss
     { ...request, method: 'DELETE' },
     'creator.mediaLibrary.deleteFailed'
   )
+}
+
+interface ApiMediaAssetBatchFailure {
+  id: string | number
+  status: number
+  reason: string
+}
+
+interface ApiMediaAssetBatchDeleteResult {
+  succeeded?: Array<string | number>
+  failed?: ApiMediaAssetBatchFailure[]
+}
+
+export async function batchDeleteMediaAssets(
+  assetIds: readonly (string | number)[],
+  request: ContentMediaAssetApiOptions = {}
+): Promise<MediaAssetBatchDeleteResult> {
+  const uniqueIds = [...new Set(assetIds.map(id => String(id)).filter(Boolean))].slice(0, MEDIA_BATCH_DELETE_LIMIT)
+  if (!uniqueIds.length) return { succeeded: [], failed: [] }
+
+  const response = await unwrap(() => requestFetcher(request)<ApiMediaAssetBatchDeleteResult>(
+    '/api/v1/media/batch/delete',
+    buildOptions({
+      apiBase: request.apiBase,
+      signal: request.signal,
+      method: 'POST',
+      body: { assetIds: uniqueIds }
+    })
+  ), 'creator.mediaLibrary.batchDeleteFailed', { silent: request.silent })
+
+  return {
+    succeeded: (response.succeeded ?? []).map(id => String(id)),
+    failed: (response.failed ?? []).map(item => ({
+      id: String(item.id),
+      status: item.status,
+      reason: item.reason
+    }))
+  }
 }
 
 export async function getMediaAssetAccess(assetId: string, request: ContentMediaAssetApiOptions = {}): Promise<MediaAssetAccess> {

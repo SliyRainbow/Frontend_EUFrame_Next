@@ -31,6 +31,24 @@ export interface MediaAssetAccess {
   credentials: 'include' | 'omit'
 }
 
+export const MEDIA_BATCH_DELETE_LIMIT = 50
+export const MEDIA_KEYWORD_MAX_LENGTH = 100
+
+export interface MediaAssetBatchFailure {
+  id: string
+  status: number
+  reason: string
+}
+
+export interface MediaAssetBatchDeleteResult {
+  succeeded: string[]
+  failed: MediaAssetBatchFailure[]
+}
+
+export function isMediaAssetProtected(asset: Pick<MediaAssetSummary, 'inUse' | 'status'>): boolean {
+  return Boolean(asset.inUse) || asset.status === 'PROCESSING' || asset.status === 'UPLOADING'
+}
+
 export type MediaAssetFieldKind = 'image' | 'video' | 'audio' | 'subtitle' | 'lyrics' | 'archive' | 'document'
 
 export const MEDIA_ASSET_KIND_BY_FIELD: Record<MediaAssetFieldKind, MediaAssetKind> = {

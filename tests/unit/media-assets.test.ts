@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetNuxtAppMock } from '#imports'
 import type { FetchOptions } from '../../app/services/http'
 import {
+  batchDeleteMediaAssets,
   getMediaAssetAccess,
   listMediaAssets,
   lookupMediaAssets
@@ -72,6 +73,37 @@ describe('content media asset API', () => {
     expect(options.query).toBeUndefined()
     expect(options.method).toBe('POST')
     expect(options.body).toEqual({ purpose: 'PREVIEW' })
+  })
+
+  it('trims and clamps keyword to 100 chars when listing media assets', async () => {
+    const fetcher = vi.fn(async () => ({ data: { items: [asset('1')] } }))
+    await listMediaAssets({ keyword: `  ${'x'.repeat(115)}  ` }, { fetcher: fetcher as never })
+    const [, options] = fetcher.mock.calls[0] as unknown as [string, FetchOptions]
+    expect(options.query).toEqual({ status: 'READY', keyword: 'x'.repeat(100), size: 30 })
+  })
+
+  it('calls POST /api/v1/media/batch/delete with deduplicated IDs capped at 50 and normalizes response IDs', async () => {
+    const fetcher = vi.fn(async () => ({
+      data: {
+        succeeded: [1001],
+        failed: [{ id: 1002, status: 409, reason: 'Asset is in use' }]
+      }
+    }))
+
+    const ids = Array.from({ length: 55 }, (_, i) => String(1001 + i))
+    const result = await batchDeleteMediaAssets(['1001', ...ids], { fetcher: fetcher as never })
+
+    const [path, options] = fetcher.mock.calls[0] as unknown as [string, FetchOptions]
+    expect(path).toBe('/api/v1/media/batch/delete')
+    expect(options.method).toBe('POST')
+    expect((options.body as { assetIds: string[] }).assetIds).toHaveLength(50)
+    expect(result).toEqual({
+      succeeded: ['1001'],
+      failed: [{ id: '1002', status: 409, reason: 'Asset is in use' }]
+    })
+
+    expect(await batchDeleteMediaAssets([], { fetcher: fetcher as never })).toEqual({ succeeded: [], failed: [] })
+    expect(fetcher).toHaveBeenCalledTimes(1)
   })
 })
 
