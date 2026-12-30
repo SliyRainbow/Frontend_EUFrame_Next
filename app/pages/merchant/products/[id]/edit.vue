@@ -7,6 +7,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, navigateTo, useI18n, useRoute, useRuntimeConfig } from '#imports'
 import PageHeader from '../../../../components/ui/PageHeader.vue'
+import UnsavedChangesGuard from '../../../../components/ui/UnsavedChangesGuard.vue'
 import MerchantProductEditorForm from '../../../../components/merchant/MerchantProductEditorForm.vue'
 import MerchantSuspendedNotice from '../../../../components/merchant/MerchantSuspendedNotice.vue'
 import EmptyState from '../../../../components/ui/EmptyState.vue'
@@ -45,10 +46,12 @@ const loaded = ref(false)
 const pending = ref(false)
 const loadFailed = ref(false)
 const submitting = ref(false)
+const isDirty = ref(false)
+const editorFormRef = ref<InstanceType<typeof MerchantProductEditorForm> | null>(null)
 
 watch(identity, () => {
   product.value = null
-  loaded.value = pending.value = loadFailed.value = submitting.value = false
+  loaded.value = pending.value = loadFailed.value = submitting.value = isDirty.value = false
 }, { flush: 'sync' })
 
 watch(identity, () => {
@@ -98,6 +101,8 @@ async function handleSubmit(payload: ProductWorkspaceInput) {
     } else {
       feedback.success(t('merchant.products.editor.actions.changesSaved'))
     }
+    editorFormRef.value?.resetDirty()
+    isDirty.value = false
     await navigateTo('/merchant/products')
   } catch (failure) {
     if (!request.current() && failure instanceof ApiError) failure.silent = true
@@ -159,12 +164,16 @@ useSeo({ title: () => t('merchant.products.editTitle'), robots: 'noindex,nofollo
 
     <MerchantProductEditorForm
       v-else-if="!merchant.suspended.value"
+      ref="editorFormRef"
       mode="edit"
       :initial-product="product"
       :submitting="submitting"
       :require-product-review="merchant.requireProductReview.value"
+      @dirty-change="isDirty = $event"
       @submit="handleSubmit"
       @cancel="goBack"
     />
+
+    <UnsavedChangesGuard :dirty="isDirty && !submitting" />
   </section>
 </template>

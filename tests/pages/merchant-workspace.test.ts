@@ -6,9 +6,11 @@
  * 退货地址属于履约：被暂停的店照样能改，关闭的店只读。
  */
 import { flushPromises, mount } from '@vue/test-utils'
-import { defineComponent, h, ref } from 'vue'
-import { resetNuxtImportMocks } from '#imports'
+import { defineComponent, h, nextTick, ref } from 'vue'
+import { resetNuxtImportMocks, routeLeaveGuards } from '#imports'
 import ShopAvatarField from '../../app/components/commerce/ShopAvatarField.vue'
+import MerchantReturnAddressForm from '../../app/components/merchant/MerchantReturnAddressForm.vue'
+import MerchantShippingForm from '../../app/components/merchant/MerchantShippingForm.vue'
 import MerchantDashboardPage from '../../app/pages/merchant/index.vue'
 import MerchantSettingsPage from '../../app/pages/merchant/settings.vue'
 import { useMerchantWorkspace } from '../../app/composables/commerce/useMerchantWorkspace'
@@ -53,7 +55,8 @@ vi.mock('../../app/composables/user/useCurrentUserProfile', () => ({ useCurrentU
 const global = {
   stubs: {
     UIcon: { props: ['name'], template: '<span :name="name" />' },
-    NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' }
+    NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
+    Teleport: true
   }
 }
 
@@ -319,5 +322,58 @@ describe('MerchantSettingsPage', () => {
     await setFieldValue(wrapper, 'merchant-settings-display-name', '   ')
 
     expect(wrapper.get('[data-testid="merchant-settings-submit"]').attributes('disabled')).toBeDefined()
+  })
+
+  it('guards navigation via UnsavedChangesGuard for shop profile and sub-form edits', async () => {
+    workspaceApi.updateShopProfile.mockResolvedValue(workspace({ displayName: '改名小铺' }))
+    const wrapper = mount(MerchantSettingsPage, { global })
+    await flushPromises()
+
+    const leave = () => routeLeaveGuards.at(-1)?.()
+    expect(leave()).toBe(true)
+
+    // 1. Shop profile edit triggers guard and clears after saving
+    await setFieldValue(wrapper, 'merchant-settings-display-name', '改名小铺')
+    await nextTick()
+    const profileDecision = leave()
+    expect(profileDecision).toBeInstanceOf(Promise)
+    await nextTick()
+    expect(wrapper.find('[data-testid="unsaved-changes-dialog"]').exists()).toBe(true)
+    await wrapper.get('[data-testid="unsaved-changes-stay"]').trigger('click')
+    await expect(profileDecision).resolves.toBe(false)
+
+    await wrapper.get('[data-testid="merchant-settings-form"]').trigger('submit')
+    await flushPromises()
+    expect(leave()).toBe(true)
+
+    // 2. Shipping sub-form dirty-change triggers guard and clears when clean again
+    const shippingForm = wrapper.findComponent(MerchantShippingForm)
+    shippingForm.vm.$emit('dirty-change', true)
+    await nextTick()
+    const shippingDecision = leave()
+    expect(shippingDecision).toBeInstanceOf(Promise)
+    await nextTick()
+    await wrapper.get('[data-testid="unsaved-changes-stay"]').trigger('click')
+    await expect(shippingDecision).resolves.toBe(false)
+
+    shippingForm.vm.$emit('dirty-change', false)
+    await nextTick()
+    expect(leave()).toBe(true)
+
+    // 3. Return address sub-form dirty-change triggers guard and clears when clean again
+    const returnAddressForm = wrapper.findComponent(MerchantReturnAddressForm)
+    returnAddressForm.vm.$emit('dirty-change', true)
+    await nextTick()
+    const returnAddressDecision = leave()
+    expect(returnAddressDecision).toBeInstanceOf(Promise)
+    await nextTick()
+    await wrapper.get('[data-testid="unsaved-changes-stay"]').trigger('click')
+    await expect(returnAddressDecision).resolves.toBe(false)
+
+    returnAddressForm.vm.$emit('dirty-change', false)
+    await nextTick()
+    expect(leave()).toBe(true)
+
+    wrapper.unmount()
   })
 })

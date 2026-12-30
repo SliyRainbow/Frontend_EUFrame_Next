@@ -103,7 +103,7 @@ useSeo({ title: () => t('merchant.evaluations.title'), robots: 'noindex,nofollow
       </span>
     </div>
 
-    <LoadErrorState v-if="evaluations.failed.value" :message="t('common.loadFailed')" retry-test-id="merchant-evaluations-retry" @retry="evaluations.refresh" />
+    <LoadErrorState v-if="evaluations.failed.value" :pending="evaluations.pending.value" :message="t('common.loadFailed')" retry-test-id="merchant-evaluations-retry" @retry="evaluations.refresh" />
     <div v-else-if="!evaluations.loaded.value" data-testid="merchant-evaluations-skeleton" class="space-y-3" aria-hidden="true">
       <div v-for="placeholder in 3" :key="placeholder" class="ef-shimmer h-28 rounded-[var(--md-sys-shape-large)]" />
     </div>

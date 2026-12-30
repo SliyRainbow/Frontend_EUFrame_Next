@@ -116,6 +116,10 @@ function retryImage(source: string) {
   triggerRef(imageStates)
 }
 
+function isImagePending(status: string): boolean {
+  return status === 'loading'
+}
+
 function showMore() { visibleCount.value = Math.min(props.images.length, visibleCount.value + 24) }
 
 watch(() => normalizedImages.value.map(image => `${image.key}::${image.resolvedSourceUrl}`).join('\n'), () => {
@@ -159,7 +163,7 @@ watch(() => normalizedImages.value.map(image => `${image.key}::${image.resolvedS
             @load="imageLoaded"
           >
           <div v-if="image.status === 'loading'" data-testid="gallery-image-skeleton" class="size-full ef-shimmer" role="img" :aria-label="t('gallery.detail.imageLoading', { number: index + 1 })" />
-          <LoadErrorState v-else-if="image.status === 'failed'" compact :message="t('gallery.detail.imageLoadFailed')" :retryable="Boolean(image.displayUrl)" :retry-test-id="`gallery-image-retry-${index}`" @retry="retryImage(image.displayUrl)" />
+          <LoadErrorState v-else-if="image.status === 'failed'" compact :pending="isImagePending(image.status)" :message="t('gallery.detail.imageLoadFailed')" :retryable="Boolean(image.displayUrl)" :retry-test-id="`gallery-image-retry-${index}`" @retry="retryImage(image.displayUrl)" />
 
           <div v-if="image.status === 'loaded'" class="pointer-events-none absolute inset-0 bg-black/0 transition-colors duration-200 group-hover:bg-black/10" />
 

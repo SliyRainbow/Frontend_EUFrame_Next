@@ -105,6 +105,7 @@ function statusTone(status: DocumentStatus): StatusTone {
       <div v-else-if="failed && !documents.length" class="p-4">
         <LoadErrorState
           data-testid="documentation-load-error"
+          :pending="loading"
           :title="t('documentation.loadErrorTitle')"
           :message="t('documentation.loadErrorHint')"
           :retry-label="t('documentation.retry')"

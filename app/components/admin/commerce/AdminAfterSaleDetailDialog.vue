@@ -222,7 +222,7 @@ const confirmLabel = computed(() => (step.value === 'view' ? '' : t(`${PAGE}.${s
   >
     <div v-if="!afterSale" class="grid min-h-40 place-items-center text-sm text-[var(--md-sys-color-on-surface-variant)]">
       <md-circular-progress v-if="loading" indeterminate :aria-label="t('admin.common.loading')" />
-      <LoadErrorState v-else data-testid="admin-after-sale-load-failed" compact :message="t(`${PAGE}.detail.loadFailed`)" :retryable="Boolean(props.afterSaleId)" retry-test-id="admin-after-sale-load-retry" @retry="props.afterSaleId && load(props.afterSaleId)" />
+      <LoadErrorState v-else data-testid="admin-after-sale-load-failed" compact :pending="loading" :message="t(`${PAGE}.detail.loadFailed`)" :retryable="Boolean(props.afterSaleId)" retry-test-id="admin-after-sale-load-retry" @retry="props.afterSaleId && load(props.afterSaleId)" />
     </div>
 
     <!-- 确认这一步：说清会发生什么，驳回还要写理由；摘要只留裁定要看的几样 -->

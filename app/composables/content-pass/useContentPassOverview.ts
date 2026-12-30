@@ -13,9 +13,11 @@ export function useContentPassOverview() {
   const requests = useRequestScope(sessionKey)
 
   const overview = ref<PassOverview | null>(null)
+  const pending = ref(false)
   const failed = ref(false)
   watch(sessionKey, () => {
     overview.value = null
+    pending.value = false
     failed.value = false
   }, { flush: 'sync' })
   watch(sessionKey, () => { if (isAuthenticated.value) void load() })
@@ -23,6 +25,7 @@ export function useContentPassOverview() {
   async function load() {
     const request = requests.begin(true)
     if (!request.current()) return
+    pending.value = true
     failed.value = false
     try {
       const fresh = await fetchPassOverview({ apiBase, signal: request.signal })
@@ -31,9 +34,10 @@ export function useContentPassOverview() {
       if (request.current()) failed.value = true
       else if (error instanceof ApiError) error.silent = true
     } finally {
+      if (request.current()) pending.value = false
       request.finish()
     }
   }
 
-  return { overview, failed, load }
+  return { overview, pending, failed, load }
 }

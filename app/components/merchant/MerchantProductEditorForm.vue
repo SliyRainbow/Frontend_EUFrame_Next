@@ -16,6 +16,7 @@ import type { ProductWorkspaceInput } from '../../features/commerce/api/merchant
 import {
   buildProductWorkspacePayload,
   createProductWorkspaceDraft,
+  serializeProductWorkspaceDraft,
   switchVariantMode,
   validateProductWorkspaceDraft,
   type ProductVariantMode,
@@ -48,6 +49,7 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
   submit: [payload: ProductWorkspaceInput]
   cancel: []
+  'dirty-change': [dirty: boolean]
 }>()
 
 const { t } = useI18n()
@@ -56,6 +58,7 @@ const defaultSkuName = computed(() => t('merchant.products.editor.variants.defau
 const draft = ref<ProductWorkspaceDraft>(
   createProductWorkspaceDraft(props.initialProduct, defaultSkuName.value)
 )
+const baselineSnapshot = ref(serializeProductWorkspaceDraft(draft.value))
 
 const galleryUploading = ref(false)
 const skuImageUploading = ref(false)
@@ -63,6 +66,7 @@ const descriptionImagesPending = ref(false)
 
 watch(() => props.initialProduct, (nextProduct) => {
   draft.value = createProductWorkspaceDraft(nextProduct, defaultSkuName.value)
+  baselineSnapshot.value = serializeProductWorkspaceDraft(draft.value)
   galleryUploading.value = false
   skuImageUploading.value = false
   descriptionImagesPending.value = false
@@ -71,6 +75,17 @@ watch(() => props.initialProduct, (nextProduct) => {
 const anyUploadPending = computed(() =>
   galleryUploading.value || skuImageUploading.value || descriptionImagesPending.value
 )
+
+const isDirty = computed(() =>
+  serializeProductWorkspaceDraft(draft.value) !== baselineSnapshot.value || anyUploadPending.value
+)
+
+function resetDirty() {
+  baselineSnapshot.value = serializeProductWorkspaceDraft(draft.value)
+}
+
+watch(isDirty, value => emit('dirty-change', value), { immediate: true })
+defineExpose({ isDirty, resetDirty })
 
 const validation = computed(() =>
   validateProductWorkspaceDraft(draft.value, anyUploadPending.value)

@@ -197,7 +197,7 @@ onMounted(() => { void reload() })
       <div v-for="index in 5" :key="index" class="ef-shimmer h-20 rounded-2xl" />
     </div>
 
-    <LoadErrorState v-else-if="works.error.value && !works.page.value" data-testid="creator-works-error" :message="t('creator.works.loadFailed')" @retry="reload" />
+    <LoadErrorState v-else-if="works.error.value && !works.page.value" data-testid="creator-works-error" :pending="works.pending.value" :message="t('creator.works.loadFailed')" @retry="reload" />
 
     <section
       v-else-if="works.items.value.length"

@@ -24,6 +24,7 @@ import { shippingOfferLabel } from '../../features/commerce/presentation/promoti
 import { textOf } from '../../utils/controlValue'
 
 const props = withDefaults(defineProps<{ readonly?: boolean }>(), { readonly: false })
+const emit = defineEmits<{ 'dirty-change': [dirty: boolean] }>()
 
 const { t } = useI18n()
 const feedback = useFeedback()
@@ -36,9 +37,26 @@ let mounted = false
 
 const emptyForm = (): ShippingPolicyForm => ({ feeAmount: '0', feePoints: '0', freeOverAmount: '', freeOverPoints: '' })
 const form = ref<ShippingPolicyForm>(emptyForm())
+const initialForm = ref<ShippingPolicyForm>(emptyForm())
 const loaded = ref(false)
+const loading = ref(false)
 const failed = ref(false)
 const saving = ref(false)
+
+const dirty = computed(() =>
+  loaded.value
+  && !props.readonly
+  && !saving.value
+  && (
+    form.value.feeAmount !== initialForm.value.feeAmount
+    || form.value.feePoints !== initialForm.value.feePoints
+    || form.value.freeOverAmount !== initialForm.value.freeOverAmount
+    || form.value.freeOverPoints !== initialForm.value.freeOverPoints
+  )
+)
+
+watch(dirty, value => emit('dirty-change', value), { immediate: true })
+defineExpose({ dirty })
 
 const problem = computed(() => shippingPolicyProblem(form.value))
 /** 买家在商品页看到的那句话：两种付法都写出来，店主好核对。 */
@@ -54,17 +72,23 @@ const FIELDS: ReadonlyArray<{ key: keyof ShippingPolicyForm; inputmode: 'decimal
 
 async function load() {
   const request = reads.begin(true)
+  loading.value = true
   failed.value = false
   try {
     const result = await fetchShippingPolicy({ apiBase, signal: request.signal })
     if (!request.current()) return
-    form.value = shippingPolicyToForm(result)
+    const next = shippingPolicyToForm(result)
+    form.value = next
+    initialForm.value = { ...next }
     loaded.value = true
   } catch (error) {
     // 全局错误钩子已提示；给重试入口，而不是让店主对着一张全 0 的表单以为是包邮
     if (request.current()) failed.value = true
     else if (error instanceof ApiError) error.silent = true
-  } finally { request.finish() }
+  } finally {
+    if (request.current()) loading.value = false
+    request.finish()
+  }
 }
 
 async function submit() {
@@ -75,7 +99,9 @@ async function submit() {
     const result = await saveShippingPolicy(shippingPolicyFromForm(form.value), { apiBase, signal: request.signal })
     if (!request.current()) return
     reads.invalidate()
-    form.value = shippingPolicyToForm(result)
+    const next = shippingPolicyToForm(result)
+    form.value = next
+    initialForm.value = { ...next }
     feedback.success(t('merchant.settings.shipping.saved'))
   } catch (error) {
     if (!request.current() && error instanceof ApiError) error.silent = true
@@ -88,7 +114,9 @@ async function submit() {
 
 watch(sessionKey, () => {
   form.value = emptyForm()
+  initialForm.value = emptyForm()
   loaded.value = false
+  loading.value = false
   failed.value = false
   saving.value = false
   if (mounted && isAuthenticated.value) void load()
@@ -112,7 +140,7 @@ onMounted(() => { mounted = true; void load() })
       </p>
     </header>
 
-    <LoadErrorState v-if="failed" compact :message="t('merchant.settings.shipping.loadFailed')" retry-test-id="merchant-shipping-retry" @retry="load" />
+    <LoadErrorState v-if="failed" compact :pending="loading" :message="t('merchant.settings.shipping.loadFailed')" retry-test-id="merchant-shipping-retry" @retry="load" />
 
     <div v-else-if="!loaded" class="ef-shimmer h-32 w-full rounded-[var(--md-sys-shape-medium)]" aria-hidden="true" />
 

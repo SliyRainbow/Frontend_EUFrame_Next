@@ -11,6 +11,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n } from '#imports'
 import StatusBadge, { type StatusTone } from '../../components/ui/StatusBadge.vue'
 import PageHeader from '../../components/ui/PageHeader.vue'
+import UnsavedChangesGuard from '../../components/ui/UnsavedChangesGuard.vue'
 import ShopAvatarField from '../../components/commerce/ShopAvatarField.vue'
 import MerchantReturnAddressForm from '../../components/merchant/MerchantReturnAddressForm.vue'
 import MerchantShippingForm from '../../components/merchant/MerchantShippingForm.vue'
@@ -33,6 +34,8 @@ const merchant = useMerchantWorkspace()
 const { profile } = useCurrentUserProfile()
 
 const form = ref({ displayName: '', summary: '', logoUrl: '' })
+const shippingDirty = ref(false)
+const returnAddressDirty = ref(false)
 
 /**
  * 没设店铺头像时买家看到的是店主的个人头像。能编辑这张表单的只有店主本人，
@@ -40,6 +43,16 @@ const form = ref({ displayName: '', summary: '', logoUrl: '' })
  */
 const ownerAvatar = computed(() => profile.value?.avatar || null)
 const avatarUnsaved = computed(() => form.value.logoUrl !== (merchant.workspace.value?.logoUrl ?? ''))
+const profileDirty = computed(() => {
+  const workspace = merchant.workspace.value
+  if (!workspace || merchant.suspended.value) return false
+  return form.value.displayName !== (workspace.displayName ?? '')
+    || form.value.summary !== (workspace.summary ?? '')
+    || form.value.logoUrl !== (workspace.logoUrl ?? '')
+})
+const hasUnsavedChanges = computed(() =>
+  (profileDirty.value && !merchant.saving.value) || shippingDirty.value || returnAddressDirty.value
+)
 
 // 与后端 Merchant 的不变量同口径：裁掉空白再判空，粘贴带来的首尾空格不算已填写
 const formReady = computed(() => Boolean(form.value.displayName.trim()))
@@ -52,6 +65,10 @@ function shopStatusTone(status: string | undefined): StatusTone {
 
 /** 载入完成（或保存后）把服务端的值灌进表单，而不是在模板里双向绑 workspace。 */
 watch(() => merchant.workspace.value, (workspace) => {
+  if (!workspace) {
+    shippingDirty.value = false
+    returnAddressDirty.value = false
+  }
   form.value = {
     displayName: workspace?.displayName ?? '',
     summary: workspace?.summary ?? '',
@@ -92,7 +109,7 @@ useSeo({ title: () => t('merchant.settings.title'), robots: 'noindex,nofollow' }
       <div class="ef-shimmer h-40 w-full rounded-[var(--md-sys-shape-large)]" />
     </div>
 
-    <LoadErrorState v-else-if="!merchant.loaded.value" :message="t('common.loadFailed')" retry-test-id="merchant-settings-retry" @retry="merchant.refresh" />
+    <LoadErrorState v-else-if="!merchant.loaded.value" :pending="merchant.pending.value" :message="t('common.loadFailed')" retry-test-id="merchant-settings-retry" @retry="merchant.refresh" />
 
     <template v-else-if="merchant.workspace.value">
       <!-- 只读概览：分级与状态由平台决定，摆在这里是为了让店主知道，而不是让他改 -->
@@ -160,9 +177,11 @@ useSeo({ title: () => t('merchant.settings.title'), robots: 'noindex,nofollow' }
       </form>
 
       <!-- 运费是卖价的一部分：与改商品同一规则，暂停、关闭的店都只读 -->
-      <MerchantShippingForm :readonly="merchant.suspended.value" />
+      <MerchantShippingForm :readonly="merchant.suspended.value" @dirty-change="shippingDirty = $event" />
 
-      <MerchantReturnAddressForm :readonly="!merchant.canFulfilOrders.value" />
+      <MerchantReturnAddressForm :readonly="!merchant.canFulfilOrders.value" @dirty-change="returnAddressDirty = $event" />
     </template>
+
+    <UnsavedChangesGuard :dirty="hasUnsavedChanges" />
   </section>
 </template>

@@ -945,6 +945,7 @@ function onDocumentPointerDown(event: PointerEvent) {
               <LoadErrorState
                 v-else-if="loadError && loadError.id === active.id"
                 compact
+                :pending="loadingId === active.id"
                 :message="loadError.message"
                 retry-test-id="review-chapter-retry"
                 @retry="loadActive"
@@ -1012,6 +1013,7 @@ function onDocumentPointerDown(event: PointerEvent) {
           <LoadErrorState
             v-if="streamError"
             compact
+            :pending="streamLoading"
             :message="streamError"
             retry-test-id="review-chapter-retry"
             @retry="loadStreamBatch"

@@ -143,7 +143,7 @@ onMounted(() => { void load() })
       <p class="m-0 mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.sanctions.description') }}</p>
     </div>
 
-    <LoadErrorState v-if="failed" compact :message="t('admin.common.operationFailed')" retry-test-id="admin-sanctions-retry" @retry="load" />
+    <LoadErrorState v-if="failed" compact :pending="loading" :message="t('admin.common.operationFailed')" retry-test-id="admin-sanctions-retry" @retry="load" />
     <div
       v-else-if="loaded"
       data-testid="admin-user-mute-state"

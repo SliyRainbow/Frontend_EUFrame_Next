@@ -45,6 +45,7 @@ useSeo({
   <LoadErrorState
     v-else-if="error"
     data-testid="openapi-reference-load-error"
+    :pending="loading"
     :title="t('documentation.apiReference.loadErrorTitle')"
     :message="t('documentation.apiReference.loadErrorHint')"
     icon="i-mdi-cloud-off-outline"

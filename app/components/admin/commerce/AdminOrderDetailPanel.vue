@@ -169,6 +169,7 @@ function onMerchantClick(event: MouseEvent, merchantId: string) {
 
     <LoadErrorState
       v-else-if="failed"
+      :pending="pending"
       :message="t('admin.common.operationFailed')"
       retry-test-id="admin-order-detail-retry"
       @retry="load"

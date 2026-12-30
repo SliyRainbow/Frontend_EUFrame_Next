@@ -61,7 +61,7 @@ onMounted(() => { void reload() })
       <div class="h-72 animate-pulse rounded-md bg-slate-200 dark:bg-slate-800" />
     </div>
 
-    <LoadErrorState v-else-if="error && !dashboard" data-testid="creator-data-error" :message="t('creator.data.loadFailed')" @retry="reload" />
+    <LoadErrorState v-else-if="error && !dashboard" data-testid="creator-data-error" :pending="pending" :message="t('creator.data.loadFailed')" @retry="reload" />
 
     <template v-else-if="dashboard">
       <section data-testid="creator-data-totals" class="grid grid-cols-2 gap-px overflow-hidden rounded-md bg-slate-200 dark:bg-slate-800 lg:grid-cols-4">

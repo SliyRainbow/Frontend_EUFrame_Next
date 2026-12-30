@@ -90,7 +90,7 @@ const showSkeleton = computed(() =>
       />
     </div>
 
-    <LoadErrorState v-if="evaluations.failed.value" compact :message="t('common.loadFailed')" retry-test-id="product-evaluations-retry" @retry="evaluations.reload" />
+    <LoadErrorState v-if="evaluations.failed.value" compact :pending="evaluations.loading.value" :message="t('common.loadFailed')" retry-test-id="product-evaluations-retry" @retry="evaluations.reload" />
     <div v-else-if="showSkeleton" data-testid="product-evaluations-skeleton" class="mt-4 space-y-4" aria-hidden="true">
       <div v-for="index in 2" :key="index" class="flex gap-3">
         <div class="ef-shimmer size-9 rounded-full" />

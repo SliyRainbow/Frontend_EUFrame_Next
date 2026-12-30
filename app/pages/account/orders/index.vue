@@ -311,7 +311,7 @@ onMounted(() => {
       </div>
 
       <div v-if="loadFailed" class="mt-3.5 border-t border-slate-100 pt-2 dark:border-slate-800">
-        <LoadErrorState :message="t('pages.orders.loadFailed')" retry-test-id="orders-retry" @retry="load" />
+        <LoadErrorState :pending="pending" :message="t('pages.orders.loadFailed')" retry-test-id="orders-retry" @retry="load" />
       </div>
       <div v-else-if="!loaded" data-testid="orders-skeleton" class="mt-4 space-y-3 pb-1.5" aria-hidden="true">
         <div v-for="index in 3" :key="index" class="ef-shimmer h-32 w-full rounded-[var(--md-sys-shape-large)]" />

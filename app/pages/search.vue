@@ -627,7 +627,7 @@ onMounted(() => {
           </div>
         </div>
       </div>
-      <LoadErrorState v-else-if="search.error.value" data-testid="search-error" :message="t('search.loadFailed')" retry-test-id="search-retry" @retry="reload" />
+      <LoadErrorState v-else-if="search.error.value" data-testid="search-error" :pending="search.pending.value" :message="t('search.loadFailed')" retry-test-id="search-retry" @retry="reload" />
       <div v-else-if="!search.loaded.value" data-testid="search-loading" class="min-h-48">
         <CardList v-if="showLoading && activeTab === 'user'" :items="[1, 2, 3, 4, 5, 6]" variant="grid" grid-gap-class="gap-5" aria-hidden="true">
           <template #default><UserCardSkeleton /></template>

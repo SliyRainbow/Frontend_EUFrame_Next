@@ -4,8 +4,8 @@
  * 覆盖：SSR 水合前原生输入值吸收保护、后台用户重验时不覆盖已编辑草稿，以及可选身份设定字段（enableProfileRace）显隐。
  */
 import { flushPromises, mount } from '@vue/test-utils'
-import { ref } from 'vue'
-import { resetNuxtImportMocks } from '#imports'
+import { nextTick, ref } from 'vue'
+import { resetNuxtImportMocks, routeLeaveGuards } from '#imports'
 import ProfilePage from '../../app/pages/account/profile.vue'
 import type { UserProfileVO, UserUpdatePayload } from '../../app/features/user/api/profile'
 
@@ -88,6 +88,8 @@ vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feed
 
 const global = {
   stubs: {
+    UIcon: { props: ['name'], template: '<span :name="name" />' },
+    Teleport: true,
     UMdSelect: {
       props: ['modelValue', 'options'],
       emits: ['update:modelValue'],
@@ -149,6 +151,31 @@ describe('AccountProfilePage', () => {
     await flushPromises()
 
     expect(wrapper.find('#acc-race').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('guards navigation with UnsavedChangesGuard when dirty and clears after saving', async () => {
+    const wrapper = mount(ProfilePage, { global })
+    await flushPromises()
+
+    const leave = () => routeLeaveGuards.at(-1)?.()
+    expect(leave()).toBe(true)
+
+    await wrapper.get('#acc-bio').setValue('Updated bio draft')
+    await nextTick()
+
+    const decision = leave()
+    expect(decision).toBeInstanceOf(Promise)
+    await nextTick()
+    expect(wrapper.find('[data-testid="unsaved-changes-dialog"]').exists()).toBe(true)
+
+    await wrapper.get('[data-testid="unsaved-changes-stay"]').trigger('click')
+    await expect(decision).resolves.toBe(false)
+
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(leave()).toBe(true)
     wrapper.unmount()
   })
 })

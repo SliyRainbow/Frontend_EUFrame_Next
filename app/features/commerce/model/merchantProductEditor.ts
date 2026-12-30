@@ -289,6 +289,35 @@ function toSkuInput(row: SkuDraftRow, fallbackName: string): WorkspaceSkuInput {
   }
 }
 
+function normalizeSkuRowForSnapshot(row: SkuDraftRow) {
+  return {
+    skuId: row.skuId,
+    skuCode: row.skuCode,
+    displayName: row.displayName,
+    imageUrl: row.imageUrl,
+    priceAmount: row.priceAmount,
+    pricePoints: row.pricePoints,
+    originalAmount: row.originalAmount,
+    stockQuantity: row.stockQuantity,
+    active: row.active
+  }
+}
+
+export function serializeProductWorkspaceDraft(draft: ProductWorkspaceDraft): string {
+  return JSON.stringify({
+    title: draft.title,
+    subtitle: draft.subtitle,
+    categoryId: draft.categoryId,
+    videoUrl: draft.videoUrl,
+    imageUrls: draft.imageUrls,
+    variantMode: draft.variantMode,
+    singleSku: normalizeSkuRowForSnapshot(draft.singleSku),
+    multiSkus: draft.multiSkus.map(normalizeSkuRowForSnapshot),
+    attributes: draft.attributes.map(attr => ({ name: attr.name, value: attr.value })),
+    description: draft.description
+  })
+}
+
 export function buildProductWorkspacePayload(
   draft: ProductWorkspaceDraft,
   defaultSingleSkuName: string,

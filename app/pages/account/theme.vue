@@ -37,19 +37,21 @@ useSeo({ title: () => t('theme.page.title'), robots: 'noindex,nofollow' })
 
 const mine = ref<MyTheme | null>(null)
 const loaded = ref(false)
+const loading = ref(false)
 const failed = ref(false)
 const busy = ref(false)
 const confirmingReset = ref(false)
 const fileInput = ref<HTMLInputElement | null>(null)
 watch(sessionKey, () => {
   mine.value = null
-  loaded.value = failed.value = busy.value = confirmingReset.value = false
+  loaded.value = loading.value = failed.value = busy.value = confirmingReset.value = false
 }, { flush: 'sync' })
 watch(sessionKey, () => { if (isAuthenticated.value) void load() })
 
 async function load() {
   const request = reads.begin(true)
   if (!request.current()) return
+  loading.value = true
   failed.value = false
   try {
     const result = await fetchMyTheme({ apiBase, signal: request.signal })
@@ -60,6 +62,7 @@ async function load() {
     if (request.current()) failed.value = true
     else if (error instanceof ApiError) error.silent = true
   } finally {
+    if (request.current()) loading.value = false
     request.finish()
   }
 }
@@ -153,7 +156,7 @@ watch(editor.open, (open) => { if (!open) void load() })
 
     <input ref="fileInput" data-testid="account-theme-import-file" type="file" accept="application/json,.json" class="hidden" @change="importFile">
 
-    <LoadErrorState v-if="failed && !loaded" :message="t('theme.page.loadFailed')" @retry="load()" />
+    <LoadErrorState v-if="failed && !loaded" :pending="loading" :message="t('theme.page.loadFailed')" @retry="load()" />
     <div v-else-if="!loaded" class="ef-shimmer h-56 rounded-[var(--md-sys-shape-large)]" aria-hidden="true" />
 
     <div
