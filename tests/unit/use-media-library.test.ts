@@ -5,7 +5,12 @@ import { useMediaLibrary } from '../../app/composables/media/useMediaLibrary'
 import { ApiError } from '../../app/services/http'
 import type { MediaAssetCatalogPage, MediaAssetSummary } from '../../app/features/media/model/asset'
 
-const api = vi.hoisted(() => ({ listMediaAssets: vi.fn(), renameMediaAsset: vi.fn(), deleteMediaAsset: vi.fn() }))
+const api = vi.hoisted(() => ({
+  listMediaAssets: vi.fn(),
+  renameMediaAsset: vi.fn(),
+  deleteMediaAsset: vi.fn(),
+  batchDeleteMediaAssets: vi.fn()
+}))
 vi.mock('../../app/features/media/api/assets', () => api)
 const session = { sessionKey: ref('A'), isAuthenticated: ref(true) }
 vi.mock('../../app/composables/auth/useAuthSession', () => ({ useAuthSession: () => session }))
@@ -80,6 +85,56 @@ describe('media library ownership and mutations', () => {
     pending.resolve()
     expect(await saving).toBe(false)
     expect(library.items.value).toEqual([])
+    wrapper.unmount()
+  })
+
+  it('wires keyword into listMediaAssets, blocks protected assets from selection, and removes succeeded items on batchRemove', async () => {
+    const unused1 = item('1')
+    const inUse = { ...item('2'), inUse: true }
+    const processing = { ...item('3'), status: 'PROCESSING' as const }
+    const uploading = { ...item('4'), status: 'UPLOADING' as const }
+    const unused2 = item('5')
+
+    api.listMediaAssets
+      .mockResolvedValueOnce({ items: [unused1, inUse, processing, uploading, unused2] })
+      .mockResolvedValueOnce({ items: [unused1] })
+    api.batchDeleteMediaAssets.mockResolvedValueOnce({
+      succeeded: ['1'],
+      failed: [{ id: '5', status: 409, reason: 'In use' }]
+    })
+
+    const { library, wrapper } = setup()
+    await flushPromises()
+
+    expect(library.toggleSelection(inUse)).toBe(false)
+    expect(library.toggleSelection(processing)).toBe(false)
+    expect(library.toggleSelection(uploading)).toBe(false)
+    expect(library.selectedCount.value).toBe(0)
+
+    library.toggleSelectAllUnused()
+    expect(library.selectedIds.value).toEqual(['1', '5'])
+    expect(library.allUnusedSelected.value).toBe(true)
+
+    const result = await library.batchRemove()
+    expect(api.batchDeleteMediaAssets).toHaveBeenCalledWith(['1', '5'], expect.anything())
+    expect(result).toEqual({
+      succeeded: ['1'],
+      failed: [{ id: '5', status: 409, reason: 'In use' }]
+    })
+    expect(library.items.value.map(asset => asset.id)).toEqual(['2', '3', '4', '5'])
+    expect(library.selectedCount.value).toBe(0)
+
+    library.toggleSelection(unused2)
+    expect(library.selectedCount.value).toBe(1)
+
+    library.keyword.value = 'cover'
+    await flushPromises()
+    expect(library.selectedCount.value).toBe(0)
+    expect(api.listMediaAssets).toHaveBeenLastCalledWith(
+      expect.objectContaining({ keyword: 'cover' }),
+      expect.anything()
+    )
+
     wrapper.unmount()
   })
 })

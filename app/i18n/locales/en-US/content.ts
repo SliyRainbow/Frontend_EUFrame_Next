@@ -938,11 +938,29 @@ export default {
     mediaLibrary: {
       title: 'My files', description: 'View and manage your uploaded images, videos, audio and other files.',
       type: 'File type', allTypes: 'All types', status: 'Status', refresh: 'Refresh', loadMore: 'Load more',
+      searchPlaceholder: 'Search by file name…',
       empty: 'No matching files', loadFailed: 'Could not load your media. Please retry.',
       rename: 'Rename', delete: 'Delete', filename: 'File name', extensionHint: 'Keep the original file extension. Renaming preserves the file address.',
       protectedHint: 'Remove references from works, revisions, avatars or other site content before deleting files in use.', inUse: 'In use',
       deleteConfirm: 'Delete “{name}”? This cannot be undone. The file will be removed from your library and storage.',
       renameFailed: 'Could not rename the file. Please retry.', deleteFailed: 'Could not delete the file. Please retry.',
+      batchDeleteFailed: 'Could not delete the selected files. Please retry.',
+      bulk: {
+        selectAllUnused: 'Select all unused',
+        deselectAllUnused: 'Clear unused selection',
+        selectItem: 'Select file “{name}”',
+        selectedCount: '{count} selected',
+        limitHint: 'Up to {max} items per batch',
+        deleteSelected: 'Delete selected',
+        clearSelection: 'Clear selection',
+        dialogTitle: 'Delete selected files',
+        dialogMessage: 'Delete {count} selected unused files? This cannot be undone. The files will be removed from your library and storage.',
+        dialogConfirm: 'Delete {count} files',
+        allSucceeded: 'Deleted {succeeded} files',
+        partialSuccessTitle: 'Deleted {succeeded} files, {failed} failed',
+        allFailedTitle: 'Could not delete {failed} selected files',
+        failureReasonItem: '#{id}: {reason}'
+      },
       statuses: { READY: 'Ready', UPLOADING: 'Uploading', PROCESSING: 'Processing', FAILED: 'Failed', QUARANTINED: 'Quarantined' }
     },
     common: { notAvailable: 'Not available' },
@@ -959,13 +977,42 @@ export default {
     },
     works: {
       seoTitle: 'My Works', title: 'My works', description: 'View and manage all your works by type, status, and performance', loadFailed: 'Your works could not be loaded. Please try again.', emptyTitle: 'No matching works', emptyDescription: 'Adjust the filters or create a new work.',
-      filters: { type: 'Content type', status: 'Status', sort: 'Sort', allTypes: 'All types', allStatuses: 'All statuses' },
+      filters: { searchPlaceholder: 'Search by title or summary…', type: 'Content type', status: 'Status', sort: 'Sort', allTypes: 'All types', allStatuses: 'All statuses' },
       sort: { UPDATED: 'Recently updated', VIEWS: 'Most viewed', LIKES: 'Most liked' },
       columns: { work: 'Work', status: 'Status', updated: 'Updated', action: 'Action' },
       actions: { edit: 'Edit', view: 'View', viewUnavailable: 'Only published works have a public page', delete: 'Delete' },
       deleteDialog: {
         title: 'Delete work', message: 'After deleting “{title}”, it disappears from its page, search and your works list, and cannot be restored. Delete it?',
         confirm: 'Delete', cancel: 'Cancel', deleted: 'Deleted “{title}”'
+      },
+      bulk: {
+        selectAllPage: 'Select all on this page',
+        selectItem: 'Select work “{title}”',
+        selectedCount: '{count} selected',
+        limitHint: 'Up to {max} items per batch',
+        archive: 'Bulk archive',
+        moveToDraft: 'Move to draft',
+        delete: 'Bulk delete',
+        clearSelection: 'Clear selection',
+        dialog: {
+          deleteTitle: 'Delete selected works',
+          deleteMessage: 'Delete {count} selected works? Deleted works disappear from their pages, search, and your works list, and cannot be restored.',
+          deleteConfirm: 'Delete {count} works',
+          archiveTitle: 'Archive selected works',
+          archiveMessage: 'Archive {count} selected works? Published, draft, or rejected works will be archived; ineligible works will be skipped.',
+          archiveConfirm: 'Archive',
+          draftTitle: 'Move selected works to draft',
+          draftMessage: 'Move {count} selected works to draft? Archived, in-review, or rejected works will become drafts; ineligible works will be skipped.',
+          draftConfirm: 'Move to draft'
+        },
+        result: {
+          deleteSucceeded: 'Deleted {succeeded} works',
+          archiveSucceeded: 'Archived {succeeded} works',
+          draftSucceeded: 'Moved {succeeded} works to draft',
+          partialTitle: 'Completed {succeeded} works, {failed} failed',
+          allFailedTitle: 'Action failed for {failed} selected works',
+          failureReasonItem: '#{id}: {reason}'
+        }
       }
     },
     data: {

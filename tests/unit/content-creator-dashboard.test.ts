@@ -1,11 +1,15 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
 import {
+  CREATOR_WORKS_BATCH_LIMIT,
+  batchDeleteCreatorWorks,
+  batchUpdateCreatorWorksStatus,
   fetchCreatorDashboard,
   fetchCreatorWorks,
   type CreatorDashboard,
   type CreatorWorkItem
 } from '../../app/features/content/api/creatorDashboard'
+import { useToast } from '../../app/composables/ui/useToast'
 import { useCreatorDashboard } from '../../app/composables/content/useCreatorDashboard'
 import { useCreatorWorks } from '../../app/composables/content/useCreatorWorks'
 import { useAuthSession } from '../../app/composables/auth/useAuthSession'
@@ -72,6 +76,53 @@ describe('creator dashboard API', () => {
       query: { type: 'VIDEO', status: 'PUBLISHED', sort: 'VIEWS', page: 3, size: 10 }
     }))
   })
+
+  it('trims and clamps keyword to 100 chars when fetching works', async () => {
+    const fetcher = vi.fn().mockResolvedValue({ data: pageOf() })
+    const longKeyword = `  ${'a'.repeat(120)}  `
+
+    await fetchCreatorWorks({ keyword: longKeyword }, { fetcher })
+
+    expect(fetcher).toHaveBeenCalledWith('/api/v1/content/creator/works', expect.objectContaining({
+      query: expect.objectContaining({ keyword: 'a'.repeat(100) })
+    }))
+  })
+
+  it('calls canonical batch delete and batch status endpoints and normalizes IDs', async () => {
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce({
+        data: {
+          succeeded: [9223372036854775806n.toString()],
+          failed: [{ id: 102, status: 409, reason: 'Version conflict' }]
+        }
+      })
+      .mockResolvedValueOnce({
+        data: {
+          succeeded: ['101'],
+          failed: []
+        }
+      })
+
+    const delResult = await batchDeleteCreatorWorks([{ id: '9223372036854775806', expectedVersion: 4 }], { fetcher })
+    expect(fetcher).toHaveBeenNthCalledWith(1, '/api/v1/content/creator/works/batch/delete', expect.objectContaining({
+      method: 'POST',
+      body: { items: [{ id: '9223372036854775806', expectedVersion: 4 }] }
+    }))
+    expect(delResult).toEqual({
+      succeeded: ['9223372036854775806'],
+      failed: [{ id: '102', status: 409, reason: 'Version conflict' }]
+    })
+
+    const statusResult = await batchUpdateCreatorWorksStatus('ARCHIVED', [{ id: '101', expectedVersion: 2 }], { fetcher })
+    expect(fetcher).toHaveBeenNthCalledWith(2, '/api/v1/content/creator/works/batch/status', expect.objectContaining({
+      method: 'POST',
+      body: { status: 'ARCHIVED', items: [{ id: '101', expectedVersion: 2 }] }
+    }))
+    expect(statusResult).toEqual({ succeeded: ['101'], failed: [] })
+
+    expect(await batchDeleteCreatorWorks([], { fetcher })).toEqual({ succeeded: [], failed: [] })
+    expect(fetcher).toHaveBeenCalledTimes(2)
+  })
 })
 
 describe('creator composables', () => {
@@ -120,6 +171,45 @@ describe('creator composables', () => {
     expect(fetchWorks).toHaveBeenNthCalledWith(2, expect.objectContaining({ type: 'MUSIC', page: 1 }), expect.anything())
     expect(fetchWorks).toHaveBeenNthCalledWith(3, expect.objectContaining({ type: 'MUSIC', status: 'IN_REVIEW', page: 1 }), expect.anything())
     expect(fetchWorks).toHaveBeenNthCalledWith(4, expect.objectContaining({ status: 'IN_REVIEW', sort: 'LIKES', page: 1 }), expect.anything())
+  })
+
+  it('resets page and clears selection on keyword, filter, and page changes and enforces 50-item cap', async () => {
+    const manyWorks = Array.from({ length: 55 }, (_, i) => ({
+      ...work,
+      id: String(i + 1),
+      status: i === 0 ? 'ARCHIVED' as const : 'PUBLISHED' as const,
+      version: i + 1
+    }))
+    const fetchWorks = vi.fn().mockResolvedValue(pageOf(manyWorks))
+    const batchDelete = vi.fn().mockResolvedValue({ succeeded: ['1'], failed: [] })
+    const batchUpdateStatus = vi.fn().mockResolvedValue({ succeeded: ['2'], failed: [] })
+    const state = useCreatorWorks({ fetchWorks, batchDelete, batchUpdateStatus, initialSize: 60 })
+
+    await state.load()
+    state.toggleSelectAll()
+    expect(state.selectedCount.value).toBe(CREATOR_WORKS_BATCH_LIMIT)
+    expect(state.toggleSelection('55')).toBe(false)
+    expect(state.canBulkArchive.value).toBe(true)
+    expect(state.canBulkMoveToDraft.value).toBe(true)
+
+    await state.setKeyword('  draft prefix  ')
+    expect(state.selectedCount.value).toBe(0)
+    expect(state.currentPage.value).toBe(1)
+    expect(fetchWorks).toHaveBeenLastCalledWith(expect.objectContaining({ keyword: 'draft prefix', page: 1 }), expect.anything())
+
+    state.toggleSelection('1')
+    await state.goToPage(2)
+    expect(state.selectedCount.value).toBe(0)
+
+    state.toggleSelection('1')
+    await state.batchDeleteSelected()
+    expect(batchDelete).toHaveBeenCalledWith([{ id: '1', expectedVersion: 1 }], expect.anything())
+    expect(state.selectedCount.value).toBe(0)
+
+    state.toggleSelection('2')
+    await state.batchUpdateSelectedStatus('ARCHIVED')
+    expect(batchUpdateStatus).toHaveBeenCalledWith('ARCHIVED', [{ id: '2', expectedVersion: 2 }], expect.anything())
+    expect(state.selectedCount.value).toBe(0)
   })
 })
 
@@ -195,6 +285,90 @@ describe('creator dashboard page states', () => {
       expect(worksWrapper.find('[data-testid="creator-work-cover-9223372036854775806-fallback"]').exists()).toBe(true)
     } finally {
       naturalWidth.mockRestore()
+    }
+  })
+
+  it('supports debounced search, row/select-all checkboxes, bulk actions modal, and summary toast on /creator/content', async () => {
+    vi.useFakeTimers()
+    useToast().toasts.value = []
+    try {
+      const workA: CreatorWorkItem = { ...work, id: '201', status: 'PUBLISHED', title: 'Alpha Video', version: 2 }
+      const workB: CreatorWorkItem = { ...work, id: '202', status: 'ARCHIVED', title: 'Beta Draft', version: 5 }
+      const fetchMock = vi.fn((url: string, options?: { method?: string; query?: Record<string, unknown>; body?: unknown }) => {
+        if (url === '/api/v1/content/creator/works') {
+          return Promise.resolve({ data: pageOf([workA, workB]) })
+        }
+        if (url === '/api/v1/content/creator/works/batch/status' && options?.method === 'POST') {
+          return Promise.resolve({
+            data: {
+              succeeded: ['201'],
+              failed: [{ id: '202', status: 409, reason: 'Already archived' }]
+            }
+          })
+        }
+        if (url === '/api/v1/content/creator/works/batch/delete' && options?.method === 'POST') {
+          return Promise.resolve({ data: { succeeded: ['201', '202'], failed: [] } })
+        }
+        return Promise.resolve({ data: {} })
+      })
+      ;(globalThis as Record<string, unknown>).$fetch = fetchMock
+
+      const stubs = {
+        NuxtLink: { props: ['to'], template: '<a :href="typeof to === \'string\' ? to : to.path"><slot /></a>' },
+        UIcon: { props: ['name'], template: '<span :data-icon="name" />' },
+        ModalDialog: {
+          props: ['open', 'title'],
+          emits: ['close'],
+          template: '<div v-if="open" v-bind="$attrs"><h2>{{ title }}</h2><slot /><slot name="actions" /></div>'
+        }
+      }
+      const { default: CreatorWorksPage } = await import('../../app/pages/creator/content/index.vue')
+      const wrapper = mount(CreatorWorksPage, { global: { stubs } })
+      await flushPromises()
+
+      expect(wrapper.find('[data-testid="creator-works-bulk-bar"]').exists()).toBe(false)
+
+      // Select all on current page
+      await wrapper.get('[data-testid="creator-works-select-all"]').trigger('change')
+      expect(wrapper.find('[data-testid="creator-works-bulk-bar"]').exists()).toBe(true)
+      expect(wrapper.get('[data-testid="creator-works-selected-count"]').text()).toContain('2')
+      expect(wrapper.find('[data-testid="creator-works-bulk-archive"]').exists()).toBe(true)
+      expect(wrapper.find('[data-testid="creator-works-bulk-draft"]').exists()).toBe(true)
+
+      // Trigger Bulk Archive -> opens single confirmation modal -> confirm
+      await wrapper.get('[data-testid="creator-works-bulk-archive"]').trigger('click')
+      expect(wrapper.find('[data-testid="creator-works-bulk-dialog"]').exists()).toBe(true)
+      await wrapper.get('[data-testid="creator-works-bulk-confirm"]').trigger('click')
+      await flushPromises()
+
+      expect(fetchMock).toHaveBeenCalledWith('/api/v1/content/creator/works/batch/status', expect.objectContaining({
+        method: 'POST',
+        body: {
+          status: 'ARCHIVED',
+          items: [
+            { id: '201', expectedVersion: 2 },
+            { id: '202', expectedVersion: 5 }
+          ]
+        }
+      }))
+      expect(wrapper.find('[data-testid="creator-works-bulk-bar"]').exists()).toBe(false)
+      expect(useToast().toasts.value[0]?.color).toBe('warning')
+      expect(useToast().toasts.value[0]?.description).toContain('Already archived')
+
+      // Debounced keyword search
+      const searchField = wrapper.get('[data-testid="creator-works-search"]')
+      ;(searchField.element as unknown as { value: string }).value = 'Alpha'
+      await searchField.trigger('input')
+      await vi.advanceTimersByTimeAsync(350)
+      await flushPromises()
+
+      expect(fetchMock).toHaveBeenCalledWith('/api/v1/content/creator/works', expect.objectContaining({
+        query: expect.objectContaining({ keyword: 'Alpha', page: 1 })
+      }))
+
+      wrapper.unmount()
+    } finally {
+      vi.useRealTimers()
     }
   })
 })
