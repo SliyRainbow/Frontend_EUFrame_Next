@@ -39,7 +39,7 @@ const activeGame = computed(() => games.value[activeIndex.value] ?? null)
 const { interacting, handlers: swipeHandlers } = useCarouselSwipe({ enabled: () => !props.loading && games.value.length > 1, onSwipe: move })
 const { interacting: tapping, handlers: tapHandlers } = useCarouselTap()
 const detailHref = computed(() => '/games/' + encodeURIComponent(activeGame.value?.id ?? ''))
-const { progress: autoplayProgress, reset: resetAutoplay } = useCarouselAutoplay({
+const { progress: autoplayProgress, reset: resetAutoplay, userPaused: autoplayPaused, togglePause: toggleAutoplayPause } = useCarouselAutoplay({
   intervalMs: 8000,
   enabled: () => !props.loading && games.value.length > 1 && !reducedMotion.value,
   paused: () => interacting.value || tapping.value || hovered.value || focused.value || Boolean(pendingFocus.value) || tagsOpen.value,
@@ -189,7 +189,7 @@ watch(() => games.value.map(item => item.id), (ids, previous) => {
             <NuxtLink :to="detailHref" :aria-label="activeGame.title" data-testid="game-showcase-cover-link" class="game-showcase__cover-link" />
           </div>
           <div class="game-showcase__overlay">
-            <div class="game-showcase__story" :aria-live="hovered || focused || reducedMotion ? 'polite' : 'off'" aria-atomic="true">
+            <div class="game-showcase__story" :aria-live="hovered || focused || reducedMotion || autoplayPaused ? 'polite' : 'off'" aria-atomic="true">
               <h2 :id="featureId + '-title'" data-testid="game-showcase-title" class="game-showcase__title line-clamp-2 text-lg font-semibold leading-6"><NuxtLink :to="detailHref" data-testid="game-showcase-title-link">{{ activeGame.title }}</NuxtLink></h2>
               <div v-if="activeGame.engine?.trim()" data-testid="game-showcase-identity" class="game-showcase__identity text-xs">
                 <span data-testid="game-showcase-engine" class="inline-flex min-w-0 max-w-full items-center gap-1" :title="`${t('game.detail.engine')}：${activeGame.engine?.trim()}`">
@@ -224,7 +224,7 @@ watch(() => games.value.map(item => item.id), (ids, previous) => {
         </template>
         <div v-if="loading || games.length > 1" class="game-showcase__controls ui-carousel-controls" @pointerenter="onControlEnter" @pointerleave="hovered = false">
           <div v-if="loading" class="ef-shimmer h-10 w-20 rounded-full" aria-hidden="true" />
-          <CarouselPagination v-else :show-indicators="false" :label="t('pages.games.shelves.popular.otherSelections')">
+          <CarouselPagination v-else :show-indicators="false" :label="t('pages.games.shelves.popular.otherSelections')" :autoplay-paused="autoplayPaused" :show-pause-toggle="!loading && games.length > 1 && !reducedMotion" @toggle-pause="toggleAutoplayPause">
             <template #previous>
               <IconButton data-testid="game-showcase-previous" :label="t('pages.games.shelves.popular.previous')" icon="i-lucide-chevron-left" @click="move(-1)" />
             </template>

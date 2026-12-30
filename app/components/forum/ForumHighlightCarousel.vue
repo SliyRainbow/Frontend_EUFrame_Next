@@ -24,7 +24,7 @@ const { interacting, handlers } = useCarouselSwipe({
   enabled: () => multiple.value && !props.loading,
   onSwipe: direction => select(active.value + direction)
 })
-const { progress: autoplayProgress, reset: resetAutoplay } = useCarouselAutoplay({
+const { progress: autoplayProgress, reset: resetAutoplay, userPaused: autoplayPaused, togglePause: toggleAutoplayPause } = useCarouselAutoplay({
   intervalMs: 6500,
   enabled: () => !props.loading && multiple.value && !reducedMotion.value,
   paused: () => interacting.value || hovered.value || focused.value,
@@ -97,7 +97,7 @@ function hasCover(item: ForumHighlight) { return Boolean(item.coverImage && !fai
         <button v-else type="button" class="forum-highlights__target" tabindex="-1" :aria-label="item.title" @click="select(index)" />
       </article>
     </div>
-    <CarouselPagination v-if="loading || multiple" :items="indicators" :active-index="active" :progress="autoplayProgress" :label="t('forum.highlight.heading')" :disabled="loading" item-test-id="forum-highlight-dot" indexed-test-ids class="forum-highlights__pagination" @select="select">
+    <CarouselPagination v-if="loading || multiple" :items="indicators" :active-index="active" :progress="autoplayProgress" :label="t('forum.highlight.heading')" :disabled="loading" item-test-id="forum-highlight-dot" indexed-test-ids :autoplay-paused="autoplayPaused" :show-pause-toggle="!loading && multiple && !reducedMotion" class="forum-highlights__pagination" @select="select" @toggle-pause="toggleAutoplayPause">
       <template #previous><button type="button" class="forum-highlights__arrow" :disabled="loading" :aria-label="t('forum.highlight.previous')" data-testid="forum-highlight-previous" @click="select(active - 1)"><UIcon name="i-lucide-chevron-left" class="size-4" /><md-ripple :disabled="loading" /></button></template>
       <template #next><button type="button" class="forum-highlights__arrow" :disabled="loading" :aria-label="t('forum.highlight.next')" data-testid="forum-highlight-next" @click="select(active + 1)"><UIcon name="i-lucide-chevron-right" class="size-4" /><md-ripple :disabled="loading" /></button></template>
     </CarouselPagination>

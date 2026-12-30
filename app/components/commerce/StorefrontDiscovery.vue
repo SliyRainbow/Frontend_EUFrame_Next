@@ -30,7 +30,7 @@ const { interacting, handlers: swipeHandlers } = useCarouselSwipe({
   enabled: () => slides.value.length > 1,
   onSwipe: move
 })
-const { progress: autoplayProgress, reset: resetAutoplay } = useCarouselAutoplay({
+const { progress: autoplayProgress, reset: resetAutoplay, userPaused: autoplayPaused, togglePause: toggleAutoplayPause } = useCarouselAutoplay({
   intervalMs: 6000,
   enabled: () => slides.value.length > 1 && !reducedMotion.value,
   paused: () => interacting.value || hovered.value || focused.value,
@@ -111,7 +111,7 @@ function onFocusOut(event: FocusEvent) {
           </span>
         </NuxtLink>
         <div v-if="slides.length > 1" class="storefront-feature__controls">
-          <CarouselPagination :items="slides" :active-index="activeIndex" :progress="autoplayProgress" :label="t('pages.market.home.arrivals')" item-test-id="storefront-feature-page" indexed-test-ids @select="select" />
+          <CarouselPagination :items="slides" :active-index="activeIndex" :progress="autoplayProgress" :label="t('pages.market.home.arrivals')" item-test-id="storefront-feature-page" indexed-test-ids :autoplay-paused="autoplayPaused" :show-pause-toggle="!reducedMotion && slides.length > 1" @select="select" @toggle-pause="toggleAutoplayPause" />
           <div class="flex gap-1">
             <button type="button" data-testid="storefront-feature-previous" :aria-label="t('pages.market.home.previous')" @click="move(-1)"><UIcon name="i-lucide-chevron-left" class="size-4" aria-hidden="true" /><md-ripple /></button>
             <button type="button" data-testid="storefront-feature-next" :aria-label="t('pages.market.home.next')" @click="move(1)"><UIcon name="i-lucide-chevron-right" class="size-4" aria-hidden="true" /><md-ripple /></button>
@@ -160,9 +160,11 @@ function onFocusOut(event: FocusEvent) {
 .storefront-feature__media--animated { animation: storefront-feature-media-enter var(--ui-duration-enter) var(--md-motion-emphasized-decelerate); }
 .storefront-feature__image img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .storefront-feature__controls { display: flex; grid-column: 1; justify-content: space-between; align-items: center; min-width: 0; padding: 0 0 .375rem 1rem; }
-.storefront-feature__controls > :first-child { width: calc(var(--carousel-item-count, 3) * 1.75rem + 1.25rem); max-width: calc(100% - 4.5rem); margin: 0; }
+.storefront-feature__controls > :first-child { width: calc(var(--carousel-item-count, 3) * 1.75rem + 3.5rem); max-width: calc(100% - 4.5rem); margin: 0; }
 .storefront-feature__controls button { position: relative; display: grid; width: 2rem; height: 2rem; overflow: hidden; place-items: center; border-radius: 50%; cursor: pointer; transition: background-color var(--ui-duration-fast) var(--md-motion-emphasized); }
 .storefront-feature__controls button:hover { background: color-mix(in srgb, var(--md-sys-color-on-primary-container) 10%, transparent); }
+.storefront-feature__controls :deep(.ui-carousel-pagination__toggle) { width: 2rem; height: 2rem; min-height: 2rem; background: transparent; color: inherit; }
+.storefront-feature__controls :deep(.ui-carousel-pagination__toggle:hover:not(:disabled)) { background: color-mix(in srgb, var(--md-sys-color-on-primary-container) 10%, transparent); }
 .storefront-offers {
   display: flex; flex-direction: column; min-width: 0; padding: 1rem; border-radius: var(--md-sys-shape-large);
   background: var(--md-sys-color-surface-container-low);
@@ -203,6 +205,7 @@ function onFocusOut(event: FocusEvent) {
   .storefront-feature__copy { padding: .875rem 0 0 .875rem; }
   .storefront-feature__controls { grid-column: 1; padding-left: .625rem; }
   .storefront-feature__controls button { width: 1.75rem; }
+  .storefront-feature__controls :deep(.ui-carousel-pagination__toggle) { width: 1.75rem; height: 1.75rem; min-height: 1.75rem; }
   .storefront-feature__name { -webkit-line-clamp: 2; font-size: .875rem; font-weight: 600; margin-top: .5rem; }
   .storefront-feature__price { margin-top: .375rem; font-size: 1.125rem; }
   .storefront-feature__visit { margin-top: .375rem; }

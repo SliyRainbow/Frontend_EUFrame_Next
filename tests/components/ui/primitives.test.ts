@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
-import { resetNuxtImportMocks } from '#imports'
+import { resetNuxtImportMocks, useI18n } from '#imports'
 import PaginationBar from '../../../app/components/shared/PaginationBar.vue'
 import ConfirmDialog from '../../../app/components/ui/ConfirmDialog.vue'
 import SearchField from '../../../app/components/ui/SearchField.vue'
@@ -79,6 +79,59 @@ describe('shared UI interactions', () => {
     const icon = mount(IconButton, { props: { label: '下一项', disabled: true }, global })
     await icon.trigger('click')
     expect(icon.emitted('click')).toBeUndefined()
+  })
+
+  it('renders an accessible pause/resume toggle on CarouselPagination and hides it for single-slide or reduced-motion states', async () => {
+    const items = [{ id: 'a', label: '第一项' }, { id: 'b', label: '第二项' }]
+    const wrapper = mount(CarouselPagination, {
+      props: { items, activeIndex: 0, label: '选择作品', showPauseToggle: true, autoplayPaused: false },
+      global
+    })
+    const toggle = wrapper.get('[data-testid="carousel-autoplay-toggle"]')
+    expect(toggle.element.tagName).toBe('BUTTON')
+    expect(toggle.attributes('type')).toBe('button')
+    expect(toggle.attributes('aria-pressed')).toBe('false')
+    expect(toggle.attributes('aria-label')).toBe('暂停自动轮播')
+    await toggle.trigger('click')
+    expect(wrapper.emitted('togglePause')).toHaveLength(1)
+
+    await wrapper.setProps({ autoplayPaused: true })
+    expect(toggle.attributes('aria-pressed')).toBe('true')
+    expect(toggle.attributes('aria-label')).toBe('继续自动轮播')
+
+    useI18n().setLocale('en-US')
+    await nextTick()
+    expect(toggle.attributes('aria-label')).toBe('Resume automatic slide rotation')
+    await wrapper.setProps({ autoplayPaused: false })
+    expect(toggle.attributes('aria-label')).toBe('Pause automatic slide rotation')
+
+    await wrapper.setProps({ disabled: true })
+    await toggle.trigger('click')
+    expect(wrapper.emitted('togglePause')).toHaveLength(1)
+
+    await wrapper.setProps({ disabled: false, showIndicators: false, items: [] })
+    expect(wrapper.find('[data-testid="carousel-autoplay-toggle"]').exists()).toBe(true)
+
+    await wrapper.setProps({ showIndicators: true, items: [items[0]!] })
+    expect(wrapper.find('[data-testid="carousel-autoplay-toggle"]').exists()).toBe(false)
+    wrapper.unmount()
+
+    const matchMediaSpy = vi.spyOn(window, 'matchMedia').mockReturnValue({
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn()
+    } as unknown as MediaQueryList)
+    try {
+      const reducedWrapper = mount(CarouselPagination, {
+        props: { items, activeIndex: 0, label: '选择作品', showPauseToggle: true, autoplayPaused: false },
+        global
+      })
+      await nextTick()
+      expect(reducedWrapper.find('[data-testid="carousel-autoplay-toggle"]').exists()).toBe(false)
+      reducedWrapper.unmount()
+    } finally {
+      matchMediaSpy.mockRestore()
+    }
   })
 
   it('retains table rows during refresh and uses a separate shared empty state', async () => {

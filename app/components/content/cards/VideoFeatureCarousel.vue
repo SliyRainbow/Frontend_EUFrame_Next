@@ -28,7 +28,7 @@ const thumbnails = ref<HTMLElement | null>(null)
 const reducedMotion = useReducedMotion()
 const direction = ref(1)
 const failedCovers = ref(new Set<string>())
-const { progress: autoplayProgress, reset: resetAutoplay } = useCarouselAutoplay({
+const { progress: autoplayProgress, reset: resetAutoplay, userPaused: autoplayPaused, togglePause: toggleAutoplayPause } = useCarouselAutoplay({
   intervalMs: 5000,
   enabled: () => !props.loading && slides.value.length > 1 && !reducedMotion.value,
   paused: () => interacting.value || hovered.value || focused.value || tagsOpen.value,
@@ -113,7 +113,7 @@ watch(() => slides.value.map(item => item.id), (ids, previous) => {
         </template>
         <div class="video-feature-carousel__scrim" aria-hidden="true" />
 
-        <div class="video-feature-carousel__story" :aria-live="hovered || focused || reducedMotion ? 'polite' : 'off'" aria-atomic="true">
+        <div class="video-feature-carousel__story" :aria-live="hovered || focused || reducedMotion || autoplayPaused ? 'polite' : 'off'" aria-atomic="true">
           <template v-if="loading">
             <div class="video-feature-carousel__title-skeleton ef-shimmer rounded" aria-hidden="true" />
             <div class="video-feature-carousel__tags" aria-hidden="true">
@@ -163,7 +163,7 @@ watch(() => slides.value.map(item => item.id), (ids, previous) => {
         </div>
         <div class="video-feature-carousel__controls ui-carousel-controls">
           <div v-if="loading" class="ef-shimmer h-10 w-20 rounded-full" aria-hidden="true" />
-          <CarouselPagination v-else :show-indicators="false" :label="t('videoCarousel.selectLabel')">
+          <CarouselPagination v-else :show-indicators="false" :label="t('videoCarousel.selectLabel')" :autoplay-paused="autoplayPaused" :show-pause-toggle="!loading && slides.length > 1 && !reducedMotion" @toggle-pause="toggleAutoplayPause">
             <template #previous>
               <IconButton data-testid="video-hero-previous" :label="t('videoCarousel.previous')" icon="i-lucide-chevron-left" @click="move(-1)" />
             </template>

@@ -63,7 +63,7 @@ const { interacting, handlers: swipeHandlers } = useCarouselSwipe({
   enabled: () => !props.loading && items.value.length > 1,
   onSwipe: move
 })
-const { progress: autoplayProgress, reset: resetAutoplay } = useCarouselAutoplay({
+const { progress: autoplayProgress, reset: resetAutoplay, userPaused: autoplayPaused, togglePause: toggleAutoplayPause } = useCarouselAutoplay({
   intervalMs: 8000,
   enabled: () => !props.loading && items.value.length > 1 && !reducedMotion.value,
   paused: () => interacting.value || hovered.value || focused.value || tagsOpen.value,
@@ -306,7 +306,10 @@ watch(() => items.value.map(item => item.id), (ids, previous) => {
         :progress="autoplayProgress"
         :label="t('musicCarousel.label')"
         item-test-id="music-carousel-dot"
+        :autoplay-paused="autoplayPaused"
+        :show-pause-toggle="!loading && items.length > 1 && !reducedMotion"
         @select="select"
+        @toggle-pause="toggleAutoplayPause"
       >
         <template #previous>
           <IconButton data-testid="music-carousel-previous" :label="t('musicCarousel.previous')" icon="i-lucide-chevron-left" @click="move(-1)" />

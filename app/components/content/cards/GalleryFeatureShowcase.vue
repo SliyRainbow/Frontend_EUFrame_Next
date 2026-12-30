@@ -96,7 +96,7 @@ const { interacting: swiping, handlers: { onPointerdown: onSwipePointerDown, onC
 const tap = useCarouselTap({ accept: control => indexOfCard(control) === activeIndex.value || Boolean(control.closest('[data-carousel-swipe-ignore]')) })
 const canPrevious = computed(() => items.value.length > 1 && (compact.value || activeIndex.value > 0))
 const canNext = computed(() => items.value.length > 1 && (compact.value || activeIndex.value < items.value.length - 1))
-const { progress: autoplayProgress, reset: resetAutoplay } = useCarouselAutoplay({
+const { progress: autoplayProgress, reset: resetAutoplay, userPaused: autoplayPaused, togglePause: toggleAutoplayPause } = useCarouselAutoplay({
   intervalMs: 8000,
   enabled: () => !props.loading && items.value.length > 1 && !reducedMotion.value,
   paused: () => (!compact.value && hovered.value) || focused.value || interacting.value || swiping.value || tap.interacting.value || tagsOpen.value,
@@ -317,7 +317,7 @@ watch([items, () => props.loading], async ([current], [previous]) => {
     </div>
     <div v-if="loading || items.length > 1" class="gallery-feature__controls ui-carousel-controls">
       <div v-if="loading" class="ef-shimmer mx-auto h-10 w-80 max-w-full rounded-full" aria-hidden="true" />
-      <CarouselPagination v-else :items="items.map(item => ({ id: item.id, label: t('galleryCarousel.select', { title: item.title }) }))" :active-index="activeIndex" :progress="autoplayProgress" :label="t('pages.gallery.shelves.popular.title')" item-test-id="gallery-feature-dot" @select="select">
+      <CarouselPagination v-else :items="items.map(item => ({ id: item.id, label: t('galleryCarousel.select', { title: item.title }) }))" :active-index="activeIndex" :progress="autoplayProgress" :label="t('pages.gallery.shelves.popular.title')" item-test-id="gallery-feature-dot" :autoplay-paused="autoplayPaused" :show-pause-toggle="!loading && items.length > 1 && !reducedMotion" @select="select" @toggle-pause="toggleAutoplayPause">
         <template #previous>
           <IconButton data-testid="gallery-feature-previous" :disabled="!canPrevious" :label="t('galleryCarousel.previous')" icon="i-lucide-chevron-left" @click="scroll(-1)" />
         </template>

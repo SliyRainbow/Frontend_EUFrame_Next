@@ -33,7 +33,7 @@ const books = computed(() => props.items.slice(0, 6))
 const activeBook = computed(() => books.value[activeIndex.value] ?? null)
 const { interacting, handlers: swipeHandlers } = useCarouselSwipe({ enabled: () => !props.loading && books.value.length > 1, onSwipe: move })
 const detailHref = computed(() => `/literature/${encodeURIComponent(activeBook.value?.id ?? '')}`)
-const { progress: autoplayProgress, reset: resetAutoplay } = useCarouselAutoplay({
+const { progress: autoplayProgress, reset: resetAutoplay, userPaused: autoplayPaused, togglePause: toggleAutoplayPause } = useCarouselAutoplay({
   intervalMs: 8000,
   enabled: () => !props.loading && books.value.length > 1 && !reducedMotion.value,
   paused: () => interacting.value || hovered.value || focused.value || tagsOpen.value,
@@ -142,7 +142,7 @@ watch(() => books.value.map(book => book.id), (ids, previous) => {
               <ActionLink :to="detailHref" class="ui-carousel-action" data-testid="literature-carousel-read" icon="i-lucide-book-open-text">{{ t('pages.literature.shelves.popular.viewWork') }}</ActionLink>
               <div v-if="books.length > 1" class="literature-feature__navigation ui-carousel-controls">
                 <span class="literature-feature__compact-progress" aria-hidden="true"><CarouselProgress :progress="autoplayProgress" /></span>
-                <CarouselPagination :show-indicators="false" :label="t('pages.literature.shelves.popular.covers')">
+                <CarouselPagination :show-indicators="false" :label="t('pages.literature.shelves.popular.covers')" :autoplay-paused="autoplayPaused" :show-pause-toggle="!loading && books.length > 1 && !reducedMotion" @toggle-pause="toggleAutoplayPause">
                   <template #previous>
                     <IconButton data-testid="literature-carousel-previous" :label="t('pages.literature.shelves.popular.previous')" icon="i-lucide-chevron-left" @click="move(-1)" />
                   </template>
