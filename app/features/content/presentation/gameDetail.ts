@@ -110,7 +110,7 @@ export function buildGameShowcaseMedia(article: ContentArticleDetail): GameShowc
   return [...videosWithPoster, ...orderedImages]
 }
 
-export function mapContentArticleToGameDetail(article: ContentArticleDetail): GameDetailView {
+export function mapContentArticleToGameDetail(article: ContentArticleDetail, locale = 'zh-CN'): GameDetailView {
   if (article.type !== 'GAME' || article.content.kind !== 'GAME') throw new Error('内容不是游戏资源')
   // 读者视图只展示包含可用下载资源的版本。
   const releases = article.content.releases.map(mapRelease).filter(release => release.packages.length || release.links.length)
@@ -120,13 +120,13 @@ export function mapContentArticleToGameDetail(article: ContentArticleDetail): Ga
     id: article.id, type: 'GAME', title: article.title, summary: article.summary,
     bodyHtml: article.bodyHtml,
     publishedAt: formatContentDate(article.publishedAt),
-    views: formatContentCount(article.stats.views), likes: formatContentCount(article.stats.likes),
+    views: formatContentCount(article.stats.views, locale), likes: formatContentCount(article.stats.likes, locale),
     commentCount: Math.max(0, article.stats.comments), liked: false, collected: false, tags: [...article.tags],
     taxonomy: [...article.taxonomy],
     coverUrl: safeImageUrl(article.cover?.url), coverWidth: article.cover?.width ?? null, coverHeight: article.cover?.height ?? null,
     media,
     developer: article.content.developer, engine: article.content.engine,
-    releaseDate: formatContentDate(article.content.releaseDate), releases, author: mapContentAuthor(article),
-    actions: buildContentActions(article, downloadGroups.length > 0), comments: [], recommendations: [], downloadGroups
+    releaseDate: formatContentDate(article.content.releaseDate), releases, author: mapContentAuthor(article, locale),
+    actions: buildContentActions(article, downloadGroups.length > 0, locale), comments: [], recommendations: [], downloadGroups
   }
 }

@@ -3,10 +3,32 @@ import { useI18n, useRouter } from '#imports'
 import { setFollowing } from '../../features/user/api/follow'
 import type { ArticleAuthorView } from '../../features/content/api/articleDetail'
 import { fetchUserProfile } from '../../features/user/api/profile'
+import { isCreatorPublishTypeEnabled } from '../../features/system/model/sitePolicy'
 import { useAuthDialog } from '../auth/useAuthDialog'
 import { useAuthSession } from '../auth/useAuthSession'
+import { useSiteSettings } from '../system/useSiteSettings'
 import { useFeedback } from '../ui/useFeedback'
 import { useRequestScope } from '../ui/useRequestScope'
+
+export type CreatorPublishType = 'VIDEO' | 'MUSIC' | 'GALLERY' | 'LITERATURE' | 'GAME' | 'FORUM'
+
+const ALL_CREATOR_PUBLISH_TYPES: readonly CreatorPublishType[] = [
+  'VIDEO',
+  'MUSIC',
+  'GALLERY',
+  'LITERATURE',
+  'GAME',
+  'FORUM'
+]
+
+const I18N_PREFIX_TO_PUBLISH_TYPE: Readonly<Record<string, CreatorPublishType>> = {
+  'video.detail': 'VIDEO',
+  'music.detail': 'MUSIC',
+  'gallery.detail': 'GALLERY',
+  'literature.detail': 'LITERATURE',
+  'game.detail': 'GAME',
+  'forum.topic': 'FORUM'
+}
 
 interface DetailWithAuthor {
   author: ArticleAuthorView
@@ -16,13 +38,21 @@ interface DetailWithAuthor {
 export function useContentAuthorActions<T extends DetailWithAuthor>(
   detail: Ref<T>,
   apiBase: Readonly<Ref<string | undefined>>,
-  i18nPrefix = 'video.detail'
+  i18nPrefix = 'video.detail',
+  publishType?: CreatorPublishType
 ) {
   const { t } = useI18n()
   const router = useRouter()
   const { isAuthenticated, currentUser, sessionKey } = useAuthSession()
   const { openAuthDialog } = useAuthDialog()
+  const siteSettings = useSiteSettings()
   const feedback = useFeedback()
+  const resolvedPublishType = publishType ?? I18N_PREFIX_TO_PUBLISH_TYPE[i18nPrefix]
+  const composeDisabled = computed(() => {
+    const modules = siteSettings?.modules?.value
+    if (!modules) return false
+    return !ALL_CREATOR_PUBLISH_TYPES.some(type => isCreatorPublishTypeEnabled(type, modules))
+  })
   const followBusy = ref(false)
   const identity = computed(() => JSON.stringify([detail.value.author.id, sessionKey.value]))
   const actions = useRequestScope(identity)
@@ -101,7 +131,13 @@ export function useContentAuthorActions<T extends DetailWithAuthor>(
   )
 
   function handleComposeArticle() {
-    // Reserved until the formal publishing workflow is enabled.
+    if (composeDisabled.value) return
+    const modules = siteSettings?.modules?.value
+    if (resolvedPublishType && (!modules || isCreatorPublishTypeEnabled(resolvedPublishType, modules))) {
+      void router.push(`/creator/new?type=${resolvedPublishType}`)
+      return
+    }
+    void router.push('/creator/new')
   }
 
   function handleViewUserCenter() {
@@ -120,6 +156,7 @@ export function useContentAuthorActions<T extends DetailWithAuthor>(
   return {
     followBusy,
     isAuthorSelf,
+    composeDisabled,
     handleFollowToggle,
     handleDirectMessage,
     handleComposeArticle,

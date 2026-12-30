@@ -30,6 +30,36 @@
   --md-ripple-hover-color: var(--md-sys-color-on-primary);
   --md-ripple-pressed-color: var(--md-sys-color-on-primary);
 }
+/* Paired MD3 surface-and-foreground primitives: always couple accent fills with their on-* token
+   so light, dark, and custom themes preserve WCAG AA (>= 4.5:1) contrast in rest and hover states. */
+.ui-surface--primary {
+  background-color: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+}
+.ui-surface--success {
+  background-color: var(--md-custom-color-success);
+  color: var(--md-custom-color-on-success);
+}
+.ui-surface--error {
+  background-color: var(--md-sys-color-error);
+  color: var(--md-sys-color-on-error);
+}
+.ui-hover-surface--error:hover:not(:disabled),
+.ui-hover-surface--error:focus-visible:not(:disabled) {
+  background-color: var(--md-sys-color-error);
+  color: var(--md-sys-color-on-error);
+}
+@supports (color: color-mix(in srgb, #000, #fff)) {
+  .ui-surface--primary:is(button, a):hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--md-sys-color-primary) 94%, var(--md-sys-color-on-primary));
+  }
+  .ui-surface--success:is(button, a):hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--md-custom-color-success) 94%, var(--md-custom-color-on-success));
+  }
+  .ui-surface--error:is(button, a):hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--md-sys-color-error) 94%, var(--md-sys-color-on-error));
+  }
+}
 .ui-action--tonal,
 .ui-icon-button--tonal { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); }
 .ui-action--text { color: var(--md-sys-color-primary); }

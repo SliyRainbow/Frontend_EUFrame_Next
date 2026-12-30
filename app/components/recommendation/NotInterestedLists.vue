@@ -52,10 +52,10 @@ const emit = defineEmits<{
   retryArticles: []
 }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 const articleRows = computed(() => (articles?.items ?? [])
-  .map(entry => ({ item: mapContentToRecommendation(entry.content), at: entry.dismissedAt }))
+  .map(entry => ({ item: mapContentToRecommendation(entry.content, locale.value), at: entry.dismissedAt }))
   .filter((row): row is { item: ContentRecommendationItem, at: string } => row.item !== null))
 
 function authorName(author: MutedAuthor): string {

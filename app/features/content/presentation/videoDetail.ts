@@ -43,7 +43,8 @@ export function playerForEpisode(player: VideoPlayerDTO, episode: VideoEpisodeDT
 
 export function mapContentArticleToVideoDetail(
   article: ContentArticleDetail,
-  danmaku: VideoDanmakuDTO[] = []
+  danmaku: VideoDanmakuDTO[] = [],
+  locale = 'zh-CN'
 ): VideoDetailDTO {
   if (article.type !== 'VIDEO' || article.content.kind !== 'VIDEO') {
     throw new Error('内容不是视频文章')
@@ -65,8 +66,8 @@ export function mapContentArticleToVideoDetail(
     type: 'VIDEO',
     title: article.title,
     publishedAt: formatContentDate(article.publishedAt),
-    views: formatContentCount(article.stats.views),
-    likes: formatContentCount(article.stats.likes),
+    views: formatContentCount(article.stats.views, locale),
+    likes: formatContentCount(article.stats.likes, locale),
     liked: false,
     collected: false,
     summary: article.summary,
@@ -81,8 +82,8 @@ export function mapContentArticleToVideoDetail(
       danmakuCount: danmaku.length,
       subtitles: episodes[0]?.subtitles ?? []
     },
-    author: mapContentAuthor(article),
-    actions: buildContentActions(article, downloadGroups.length > 0),
+    author: mapContentAuthor(article, locale),
+    actions: buildContentActions(article, downloadGroups.length > 0, locale),
     episodes,
     recommendations: [],
     comments: [],

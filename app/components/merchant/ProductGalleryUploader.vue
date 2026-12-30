@@ -389,7 +389,7 @@ function markBroken(url: string) {
             type="button"
             data-testid="product-video-remove-btn"
             :aria-label="t('merchant.products.editor.video.remove')"
-            class="grid size-6 cursor-pointer place-items-center rounded text-white transition-colors hover:bg-[var(--md-sys-color-error)]"
+            class="grid size-6 cursor-pointer place-items-center rounded text-white transition-colors hover:bg-[var(--md-sys-color-error)] hover:text-[var(--md-sys-color-on-error)]"
             @click="removeVideo"
           >
             <UIcon name="i-lucide-trash-2" class="size-3.5" />
@@ -478,7 +478,7 @@ function markBroken(url: string) {
               type="button"
               :data-testid="`merchant-product-image-remove-${index}`"
               :aria-label="t('merchant.products.editor.gallery.remove')"
-              class="grid size-6 cursor-pointer place-items-center rounded text-white transition-colors hover:bg-[var(--md-sys-color-error)]"
+              class="grid size-6 cursor-pointer place-items-center rounded text-white transition-colors hover:bg-[var(--md-sys-color-error)] hover:text-[var(--md-sys-color-on-error)]"
               @click="removeImage(index)"
             >
               <UIcon name="i-lucide-trash-2" class="size-3.5" />

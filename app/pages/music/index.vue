@@ -10,10 +10,10 @@ import { useContentHeroFeed } from '../../composables/content/useContentHeroFeed
 import { useSeo } from '../../composables/ui/useSeo'
 import { mapContentToMusicTrack } from '../../features/content/presentation/feedMappers'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const { category, name, description, section } = useContentDiscovery('MUSIC')
 const hero = useContentHeroFeed('MUSIC', 5)
-const items = computed(() => hero.items.value.map(item => mapContentToMusicTrack(item)))
+const items = computed(() => hero.items.value.map(item => mapContentToMusicTrack(item, 1, locale.value)))
 useSeo({
   title: () => name.value ? t('taxonomy.seoTitle', { name: name.value, section: t(section.labelKey) }) : t('seo.music.title'),
   description: () => t('seo.music.description')

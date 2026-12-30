@@ -28,6 +28,16 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const SMILEY_CATEGORY_I18N_KEYS: Record<string, string> = {
+  经典: 'common.smilies.categories.classic',
+  小马: 'common.smilies.categories.pony'
+}
+
+function categoryDisplayLabel(name: string): string {
+  const key = SMILEY_CATEGORY_I18N_KEYS[name]
+  return key ? t(key) : name
+}
+
 const root = ref<HTMLElement | null>(null)
 const open = ref(false)
 const activeCategory = ref(SMILEY_CATEGORIES[0]?.name ?? '')
@@ -117,7 +127,7 @@ onBeforeUnmount(() => {
           ]"
           @click="activeCategory = category.name"
         >
-          {{ category.name }}
+          {{ categoryDisplayLabel(category.name) }}
         </button>
       </div>
       <div class="grid max-h-56 grid-cols-6 gap-0.5 overflow-y-auto p-2 sm:grid-cols-8">

@@ -26,7 +26,7 @@ import { isArticleLoginRequired, isArticleNotFoundError, isArticleRatingRestrict
 import { useViewHistoryRecording } from '../recommendation/useViewHistoryRecording'
 
 export function useVideoDetailPage() {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const route = useRoute()
   const config = useRuntimeConfig()
   const articleId = computed(() => {
@@ -59,7 +59,7 @@ export function useVideoDetailPage() {
       signal: options.signal,
       fetcher: options.fetcher
     })
-    const mapped = mapContentArticleToVideoDetail(article)
+    const mapped = mapContentArticleToVideoDetail(article, [], locale.value)
     return mapped
   }
 
@@ -351,6 +351,7 @@ export function useVideoDetailPage() {
   const {
     followBusy,
     isAuthorSelf,
+    composeDisabled,
     handleFollowToggle,
     handleDirectMessage,
     handleComposeArticle,
@@ -433,6 +434,7 @@ export function useVideoDetailPage() {
     hasAuthor,
     followBusy,
     isAuthorSelf,
+    composeDisabled,
     handleFollowToggle,
     handleDirectMessage,
     handleComposeArticle,

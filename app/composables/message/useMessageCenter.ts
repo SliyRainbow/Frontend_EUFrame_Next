@@ -1,7 +1,7 @@
 import { computed, nextTick } from 'vue'
 import { privateMessageDelivery } from '../../runtime/privateMessageDelivery.client'
 import { storeToRefs } from 'pinia'
-import { useRuntimeConfig } from '#imports'
+import { useI18n, useRuntimeConfig } from '#imports'
 import {
   fetchConversations,
   CONVERSATION_PAGE_SIZE,
@@ -35,6 +35,7 @@ export interface UseMessageCenterOptions {
 }
 
 export function useMessageCenter(options: UseMessageCenterOptions = {}) {
+  const { t } = useI18n()
   const store = useMessageCenterStore()
   const state = storeToRefs(store)
   const auth = useAuthSession()
@@ -42,7 +43,14 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
   const config = useRuntimeConfig()
   const runtime = useMessageCenterClientRuntime()
 
-  const delivery = privateMessageDelivery(store, runtime, currentAccountId, () => runtime.client)
+  const formatFallbackUserName = (id: string) => t('user.fallbackName', { id })
+
+  const delivery = privateMessageDelivery(store, runtime, currentAccountId, () => runtime.client, {
+    noConversationSelected: () => t('common.errors.noConversationSelected'),
+    notLoggedIn: () => t('common.errors.notLoggedInCannotSendMessage'),
+    disconnected: () => t('common.errors.messageConnectionDisconnected'),
+    fallbackUserName: formatFallbackUserName
+  })
 
   function currentAccountId(): string | null {
     const id = auth.currentUser.value?.id
@@ -114,7 +122,7 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
     runtime.inboxRevision++
     if (message.clientId && message.senderId === String(myId)) {
       delivery.confirm(message.clientId)
-      if (store.replacePendingMessage(message, myId)) return
+      if (store.replacePendingMessage(message, myId, formatFallbackUserName)) return
     }
     if (runtime.recentDeliveries.has(message.id)) return
     runtime.recentDeliveries.add(message.id)
@@ -130,7 +138,7 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
       return
     }
     runtime.unreadRequest++
-    store.upsertConversationFromMessage(message, myId, reading)
+    store.upsertConversationFromMessage(message, myId, reading, formatFallbackUserName)
   }
 
   function scheduleInboxRefresh() {
@@ -424,8 +432,13 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
   function seedConversation(otherUserId: ApiId, displayName?: string, avatar?: string | null) {
     const normalizedOtherUserId = normalizeId(otherUserId, 'other user id')
     const existing = store.conversations.find(c => c.otherUserId === normalizedOtherUserId)
+    const fallbackName = formatFallbackUserName(normalizedOtherUserId)
     if (existing) {
-      if ((displayName && (!existing.otherUserName || existing.otherUserName.startsWith('用户 ')))
+      const hasPlaceholderName = !existing.otherUserName
+        || existing.otherUserName === fallbackName
+        || existing.otherUserName === `用户 ${normalizedOtherUserId}`
+        || existing.otherUserName === `User ${normalizedOtherUserId}`
+      if ((displayName && hasPlaceholderName)
           || (avatar && !existing.otherUserAvatar)) {
         store.conversations = store.conversations.map(c => c.otherUserId === normalizedOtherUserId
           ? { ...c, ...(displayName ? { otherUserName: displayName } : {}), ...(avatar ? { otherUserAvatar: avatar } : {}) }
@@ -435,7 +448,7 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
     }
     store.conversations = [{
       otherUserId: normalizedOtherUserId,
-      otherUserName: displayName?.trim() || `用户 ${normalizedOtherUserId}`,
+      otherUserName: displayName?.trim() || fallbackName,
       otherUserAvatar: avatar || '',
       lastMessage: '',
       time: new Date().toISOString(),

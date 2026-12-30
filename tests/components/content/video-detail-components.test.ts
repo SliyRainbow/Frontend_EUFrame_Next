@@ -492,38 +492,74 @@ describe('video detail visual density', () => {
     expect(wrapper.emitted('direct-message')).toHaveLength(1)
   })
 
-  it('shows a disabled compose placeholder and user-center action on the desktop author profile', async () => {
+  it('emits compose-article and view-user-center on the desktop author profile and respects composeDisabled', async () => {
     const wrapper = mount(AuthorProfileCard, { global, props: { author, isSelf: true } })
     expect(wrapper.find('[data-testid="author-profile-follow"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="author-profile-message"]').exists()).toBe(false)
     const compose = wrapper.get('[data-testid="author-profile-compose"]')
     const userCenter = wrapper.get('[data-testid="author-profile-user-center"]')
     expect(compose.text()).toContain('发布文章')
-    expect(compose.attributes('disabled')).toBeDefined()
-    expect(compose.attributes('aria-disabled')).toBe('true')
+    expect(compose.attributes('disabled')).not.toBe('true')
+    expect(compose.attributes('aria-disabled')).toBeUndefined()
     expect(userCenter.text()).toContain('用户中心')
+    await compose.trigger('click')
     await userCenter.trigger('click')
-    expect(wrapper.emitted('compose-article')).toBeUndefined()
+    expect(wrapper.emitted('compose-article')).toHaveLength(1)
     expect(wrapper.emitted('view-user-center')).toHaveLength(1)
     expect(wrapper.emitted('follow-toggle')).toBeUndefined()
     expect(wrapper.emitted('direct-message')).toBeUndefined()
+
+    const disabledWrapper = mount(AuthorProfileCard, { global, props: { author, isSelf: true, composeDisabled: true } })
+    const disabledCompose = disabledWrapper.get('[data-testid="author-profile-compose"]')
+    expect(disabledCompose.attributes('disabled')).toBeDefined()
+    expect(disabledCompose.attributes('aria-disabled')).toBe('true')
+    await disabledCompose.trigger('click')
+    expect(disabledWrapper.emitted('compose-article')).toBeUndefined()
   })
 
-  it('shows a disabled compose placeholder and user-center action on the compact bar', async () => {
+  it('emits compose-article and view-user-center on the compact bar and respects composeDisabled', async () => {
     const wrapper = mount(AuthorCompactBar, { global, props: { author, isSelf: true } })
     expect(wrapper.find('[data-testid="author-compact-follow"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="author-compact-message"]').exists()).toBe(false)
     const compose = wrapper.get('[data-testid="author-compact-compose"]')
     const userCenter = wrapper.get('[data-testid="author-compact-user-center"]')
     expect(compose.text()).toContain('发布文章')
-    expect(compose.attributes('disabled')).toBeDefined()
-    expect(compose.attributes('aria-disabled')).toBe('true')
+    expect(compose.attributes('disabled')).not.toBe('true')
+    expect(compose.attributes('aria-disabled')).toBeUndefined()
     expect(userCenter.attributes('aria-label')).toBe('用户中心')
+    await compose.trigger('click')
     await userCenter.trigger('click')
-    expect(wrapper.emitted('compose-article')).toBeUndefined()
+    expect(wrapper.emitted('compose-article')).toHaveLength(1)
     expect(wrapper.emitted('view-user-center')).toHaveLength(1)
     expect(wrapper.emitted('follow-toggle')).toBeUndefined()
     expect(wrapper.emitted('direct-message')).toBeUndefined()
+
+    const disabledWrapper = mount(AuthorCompactBar, { global, props: { author, isSelf: true, composeDisabled: true } })
+    const disabledCompose = disabledWrapper.get('[data-testid="author-compact-compose"]')
+    expect(disabledCompose.attributes('disabled')).toBeDefined()
+    expect(disabledCompose.attributes('aria-disabled')).toBe('true')
+    await disabledCompose.trigger('click')
+    expect(disabledWrapper.emitted('compose-article')).toBeUndefined()
+  })
+
+  it('renders localized en-US empty bio and self-author labels without Chinese fallbacks', async () => {
+    const { useI18n } = await import('#imports')
+    const i18n = useI18n()
+    i18n.locale.value = 'en-US'
+    try {
+      const noBioAuthor = { ...author, bio: '' }
+      const desktop = mount(AuthorProfileCard, { global, props: { author: noBioAuthor, isSelf: true } })
+      expect(desktop.text()).toContain('This user has not filled in a bio yet')
+      expect(desktop.get('[data-testid="author-profile-compose"]').text()).not.toMatch(/[\u4E00-\u9FFF]/)
+      expect(desktop.get('[data-testid="author-profile-user-center"]').text()).not.toMatch(/[\u4E00-\u9FFF]/)
+
+      const compact = mount(AuthorCompactBar, { global, props: { author: noBioAuthor, isSelf: true } })
+      expect(compact.text()).toContain('This user has not filled in a bio yet')
+      expect(compact.get('[data-testid="author-compact-compose"]').text()).not.toMatch(/[\u4E00-\u9FFF]/)
+      expect(compact.get('[data-testid="author-compact-user-center"]').attributes('aria-label')).not.toMatch(/[\u4E00-\u9FFF]/)
+    } finally {
+      i18n.locale.value = 'zh-CN'
+    }
   })
 
   it('switches episode layouts without losing the active episode or selection events', async () => {

@@ -19,6 +19,7 @@ export interface RelatedContentRequestOptions {
   apiBase?: string
   fetcher?: Fetcher
   signal?: AbortSignal
+  locale?: string
 }
 
 export async function fetchRelatedContent(
@@ -47,5 +48,7 @@ export async function fetchRelatedRecommendations(
   options: RelatedContentRequestOptions = {}
 ): Promise<ContentRecommendationItem[]> {
   const items = await fetchRelatedContent(articleId, { size: DETAIL_PAGE_SIZE }, options)
-  return items.map(mapContentToRecommendation).filter((item): item is ContentRecommendationItem => item !== null)
+  return items
+    .map(item => mapContentToRecommendation(item, options.locale))
+    .filter((item): item is ContentRecommendationItem => item !== null)
 }
