@@ -8,7 +8,7 @@ import {
   type OrderEventApiRecord
 } from './orderMapping'
 import type { OrderQuote } from '../model/checkout'
-import type { Order, OrderEvent, OrderStatus, PaymentMethod } from '../model/order'
+import { normalizeOrderSearchKeyword, type Order, type OrderEvent, type OrderStatus, type PaymentMethod } from '../model/order'
 import { normalizeAmount, type ApiAmount } from '../../../utils/amount'
 import { normalizeId, type ApiId } from '../../../utils/id'
 
@@ -148,15 +148,16 @@ function mapOrderQuote(view: OrderQuoteApiView): OrderQuote {
 }
 
 export async function fetchOrders(
-  params: { page: number; size: number; status?: OrderStatus | null },
+  params: { page: number; size: number; status?: OrderStatus | null; keyword?: string | null },
   options: OrderRequestOptions = {}
 ): Promise<OrderPage> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
+  const keyword = normalizeOrderSearchKeyword(params.keyword)
   const result = await unwrap(
     () => fetcher<Omit<OrderPage, 'content'> & { content: OrderApiView[] }>(BASE_PATH, buildOptions({
       apiBase: options.apiBase,
       signal: options.signal,
-      query: { page: params.page, size: params.size, ...(params.status ? { status: params.status } : {}) }
+      query: { page: params.page, size: params.size, ...(params.status ? { status: params.status } : {}), ...(keyword ? { keyword } : {}) }
     })),
     'api.commerce.fetchOrders'
   )

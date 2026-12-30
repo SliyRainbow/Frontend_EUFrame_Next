@@ -48,3 +48,23 @@ it('preserves refunded recharge status within a single balance record', async ()
   expect(result.content).toHaveLength(1)
   expect(result.content[0]).toMatchObject({ id: 'ENTRY:8', userId: '7', amount: '12.34', recharge: { status: 'REFUNDED' } })
 })
+
+it('forwards trimmed keyword up to 80 chars and omits blank keywords on /api/v1/me/orders', async () => {
+  const fetcher = vi.fn().mockResolvedValue({ data: { content: [], number: 0, size: 20, totalElements: 0, totalPages: 0 } }) as unknown as Fetcher
+
+  await fetchAccountOrders({ page: 1, size: 20, status: 'PAID', keyword: '  亚克力立牌  ' }, { fetcher })
+  expect(fetcher).toHaveBeenNthCalledWith(1, '/api/v1/me/orders', expect.objectContaining({
+    query: { page: 1, size: 20, status: 'PAID', keyword: '亚克力立牌' }
+  }))
+
+  await fetchAccountOrders({ page: 1, size: 20, keyword: '   ' }, { fetcher })
+  expect(fetcher).toHaveBeenNthCalledWith(2, '/api/v1/me/orders', expect.objectContaining({
+    query: { page: 1, size: 20 }
+  }))
+
+  const longKeyword = 'k'.repeat(95)
+  await fetchAccountOrders({ page: 1, size: 20, keyword: longKeyword }, { fetcher })
+  expect(fetcher).toHaveBeenNthCalledWith(3, '/api/v1/me/orders', expect.objectContaining({
+    query: { page: 1, size: 20, keyword: 'k'.repeat(80) }
+  }))
+})

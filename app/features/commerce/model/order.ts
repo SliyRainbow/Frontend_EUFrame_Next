@@ -6,6 +6,16 @@
  */
 export type OrderStatus = 'PENDING_PAYMENT' | 'PAID' | 'SHIPPED' | 'FULFILLED' | 'CANCELLED' | 'REFUNDED'
 
+/** 订单关键词搜索最大长度，与后端校验保持一致。 */
+export const ORDER_SEARCH_MAX_KEYWORD_LENGTH = 80
+
+/** 归一订单搜索关键词：去除首尾空白并截断至最大长度，空串视为未传。 */
+export function normalizeOrderSearchKeyword(keyword?: string | null): string | undefined {
+  if (typeof keyword !== 'string') return undefined
+  const trimmed = keyword.trim().slice(0, ORDER_SEARCH_MAX_KEYWORD_LENGTH)
+  return trimmed.length > 0 ? trimmed : undefined
+}
+
 export type OrderActor = 'BUYER' | 'MERCHANT' | 'ADMIN' | 'SYSTEM'
 
 /** 订单用什么付清的：积分、余额，或现金通道（易支付）。退款按它原路退回。 */
