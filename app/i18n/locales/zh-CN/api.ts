@@ -18,6 +18,12 @@ export default {
     rate_limited: "请求过于频繁，请稍后重试",
     unavailable: "服务暂不可用，请稍后重试",
     invalid_request: "请求无法处理，请检查输入",
+    account: {
+      blockUser: "屏蔽用户失败",
+      fetchBlockedUsers: "黑名单加载失败",
+      fetchBlockStatus: "屏蔽状态加载失败",
+      unblockUser: "取消屏蔽失败"
+    },
     admin: {
       adjustAdminUserGrowth: "用户成长调整失败",
       aliasContentTag: "标签合并失败",

@@ -18,6 +18,12 @@ export default {
     rate_limited: "Too many requests. Please try again later",
     unavailable: "The service is temporarily unavailable. Please try again later",
     invalid_request: "The request could not be processed. Check your input",
+    account: {
+      blockUser: "Could not block this user",
+      fetchBlockedUsers: "Could not load blocked users",
+      fetchBlockStatus: "Could not load block status",
+      unblockUser: "Could not unblock this user"
+    },
     admin: {
       adjustAdminUserGrowth: "Adjusting user growth failed",
       aliasContentTag: "Merging the tags failed",

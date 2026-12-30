@@ -207,31 +207,55 @@ watch([isAuthenticated, sessionKey, activeTab], ([authed, , tab]) => {
 
 const activeBlocked = ref(false)
 const blockBusy = ref(false)
+const blockConfirmOpen = ref(false)
+let blockStatusSeq = 0
+
 watch(() => activeConversation.value?.otherUserId, async (otherId) => {
+  const seq = ++blockStatusSeq
   activeBlocked.value = false
+  blockConfirmOpen.value = false
   if (!otherId || !isAuthenticated.value) return
   try {
     const res = await fetchBlockStatus(String(otherId), { apiBase })
-    if (String(activeConversation.value?.otherUserId) === String(otherId)) {
+    if (seq === blockStatusSeq && String(activeConversation.value?.otherUserId) === String(otherId)) {
       activeBlocked.value = Boolean(res?.blocked)
     }
   } catch {
-    activeBlocked.value = false
+    if (seq === blockStatusSeq && String(activeConversation.value?.otherUserId) === String(otherId)) {
+      activeBlocked.value = false
+    }
   }
 }, { immediate: true })
+
+function onBlockToggleClick() {
+  if (!activeConversation.value?.otherUserId || blockBusy.value) return
+  if (activeBlocked.value) {
+    void toggleBlockActiveUser()
+  } else {
+    blockConfirmOpen.value = true
+  }
+}
 
 async function toggleBlockActiveUser() {
   const otherId = activeConversation.value?.otherUserId
   if (!otherId || blockBusy.value) return
+  const unblocking = activeBlocked.value
   blockBusy.value = true
   try {
-    if (activeBlocked.value) {
+    if (unblocking) {
       await unblockUser(String(otherId), { apiBase })
-      activeBlocked.value = false
+      if (String(activeConversation.value?.otherUserId) === String(otherId)) {
+        blockStatusSeq += 1
+        activeBlocked.value = false
+      }
       feedback.success(t('messages.unblockedSuccess'))
     } else {
       await blockUser(String(otherId), { apiBase })
-      activeBlocked.value = true
+      blockConfirmOpen.value = false
+      if (String(activeConversation.value?.otherUserId) === String(otherId)) {
+        blockStatusSeq += 1
+        activeBlocked.value = true
+      }
       feedback.success(t('messages.blockedSuccess'))
     }
   } catch {
@@ -599,7 +623,7 @@ async function openNotification(item: NotificationItem) {
             type="button"
             :disabled="blockBusy"
             class="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-slate-200 px-3 text-xs font-medium text-slate-600 transition hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-            @click="toggleBlockActiveUser"
+            @click="onBlockToggleClick"
           >
             <UIcon :name="activeBlocked ? 'i-lucide-user-check' : 'i-lucide-ban'" class="size-3.5" />
             <span>{{ activeBlocked ? t('messages.unblockUser') : t('messages.blockUser') }}</span>
@@ -847,6 +871,18 @@ async function openNotification(item: NotificationItem) {
       confirm-test-id="messages-hide-confirm"
       @close="cancelHideConversation"
       @confirm="confirmHideConversation"
+    />
+
+    <ConfirmDialog
+      :open="blockConfirmOpen"
+      :title="t('userHome.block.confirmTitle')"
+      :message="activeConversation ? t('userHome.block.confirmMessage', { name: activeConversation.otherUserName }) : ''"
+      :confirm-label="t('userHome.block.confirmAction')"
+      :submitting="blockBusy"
+      test-id="messages-block-confirm"
+      confirm-test-id="messages-block-confirm-submit"
+      @close="blockConfirmOpen = false"
+      @confirm="toggleBlockActiveUser"
     />
   </div>
 </template>
