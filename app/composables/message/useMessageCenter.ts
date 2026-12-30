@@ -1,4 +1,4 @@
-import { computed, nextTick } from 'vue'
+import { computed, effectScope, nextTick, watch } from 'vue'
 import { privateMessageDelivery } from '../../runtime/privateMessageDelivery.client'
 import { storeToRefs } from 'pinia'
 import { useNuxtApp, useRuntimeConfig } from '#imports'
@@ -27,7 +27,10 @@ import { useMessageCenterStore } from '../../stores/messageCenter'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useFeedback } from '../ui/useFeedback'
 import { mergeMessageHistory } from '../../features/message/model/history'
+import { formatConversationItemPreview, formatMessagePreview } from '../../features/message/model/preview'
 import { isValidId, normalizeId, type ApiId } from '../../utils/id'
+
+const localeSyncedStores = new WeakSet<object>()
 
 export interface UseMessageCenterOptions {
   fetcher?: MessageFetcher
@@ -37,6 +40,7 @@ export interface UseMessageCenterOptions {
 }
 
 interface I18nTranslator {
+  locale?: string | { value: string }
   t(key: string, values?: Record<string, unknown>): string
 }
 
@@ -56,16 +60,28 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
   const runtime = useMessageCenterClientRuntime()
 
   const formatFallbackUserName = (id: string) => t('user.fallbackName', { id })
-  const formatConversationPreview = (message: ChatMessageDTO, currentId: string): string => {
-    if (message.recalledAt) {
-      return message.senderId === currentId ? t('messages.recalledSelf') : t('messages.recalledPeer')
-    }
-    if (message.mediaAssetId || message.type === 2) {
-      const caption = (message.content ?? '').trim()
-      const tag = t('messages.imagePlaceholder')
-      return caption ? `${tag} ${caption}` : tag
-    }
-    return message.content ?? ''
+  const formatConversationPreview = (message: ChatMessageDTO, currentId: string): string =>
+    formatMessagePreview(message, currentId, t)
+  const formatRestConversationPreview = (
+    conversation: Parameters<typeof formatConversationItemPreview>[0],
+    accountId: string | null
+  ): string => formatConversationItemPreview(conversation, accountId, t)
+
+  if (nuxtApp.$i18n?.locale && !localeSyncedStores.has(store)) {
+    localeSyncedStores.add(store)
+    const scope = effectScope(true)
+    scope.run(() => {
+      watch(
+        () => {
+          const currentLocale = nuxtApp.$i18n?.locale
+          return typeof currentLocale === 'string' ? currentLocale : currentLocale?.value
+        },
+        () => {
+          store.refreshConversationPreviews(currentAccountId(), formatRestConversationPreview)
+        },
+        { flush: 'sync' }
+      )
+    })
   }
 
   const delivery = privateMessageDelivery(store, runtime, currentAccountId, () => runtime.client, {
@@ -302,7 +318,10 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
     store.pending = true
     store.error = null
     try {
-      const fresh = await fetchConversations(buildServiceOptions(), page)
+      const fresh = (await fetchConversations(buildServiceOptions(), page)).map(item => ({
+        ...item,
+        lastMessage: formatRestConversationPreview(item, accountId)
+      }))
       if (epoch !== runtime.accountEpoch || accountId !== currentAccountId()
           || requestToken !== runtime.conversationLoadToken) return
       if (inboxRevision !== runtime.inboxRevision) scheduleInboxRefresh()

@@ -20,6 +20,9 @@ export interface ConversationDTO {
   otherUserAvatar: string
   lastMessage: string
   lastMessageId?: string
+  lastMessageType?: string | number | null
+  lastMessageRecalled?: boolean | null
+  lastMessageSenderId?: string | null
   /** ISO LocalDateTime 字符串，如 "2026-05-16T10:23:45" */
   time: string
   unreadCount: number
@@ -66,7 +69,11 @@ export function canRecallMessage(
   return nowMs - createdAtMs <= MESSAGE_RECALL_WINDOW_MS
 }
 
-type ApiConversationDTO = Omit<ConversationDTO, 'otherUserId'> & { otherUserId: ApiId }
+type ApiConversationDTO = Omit<ConversationDTO, 'otherUserId' | 'lastMessageId' | 'lastMessageSenderId'> & {
+  otherUserId: ApiId
+  lastMessageId?: ApiId | null
+  lastMessageSenderId?: ApiId | null
+}
 type ApiChatMessageDTO = Omit<ChatMessageDTO, 'id' | 'senderId' | 'receiverId' | 'mediaAssetId'> & {
   id: ApiId
   senderId: ApiId
@@ -74,8 +81,32 @@ type ApiChatMessageDTO = Omit<ChatMessageDTO, 'id' | 'senderId' | 'receiverId' |
   mediaAssetId?: ApiId | null
 }
 
+function normalizeOptionalId(value: ApiId | null | undefined, field: string): string | null {
+  if (value == null) return null
+  if (typeof value === 'string' && value.trim() === '') return null
+  return normalizeId(value, field)
+}
+
 function mapConversation(value: ApiConversationDTO): ConversationDTO {
-  return { ...value, lastMessage: decodeTransportText(value.lastMessage ?? ''), otherUserId: normalizeId(value.otherUserId, 'other user id') }
+  const mapped: ConversationDTO = {
+    ...value,
+    lastMessage: decodeTransportText(value.lastMessage ?? ''),
+    otherUserId: normalizeId(value.otherUserId, 'other user id'),
+    lastMessageId: undefined,
+    lastMessageSenderId: undefined
+  }
+  if (value.lastMessageId !== undefined) {
+    const normalizedLastMessageId = normalizeOptionalId(value.lastMessageId, 'last message id')
+    mapped.lastMessageId = normalizedLastMessageId ?? undefined
+  } else {
+    delete mapped.lastMessageId
+  }
+  if (value.lastMessageSenderId !== undefined) {
+    mapped.lastMessageSenderId = normalizeOptionalId(value.lastMessageSenderId, 'last message sender id')
+  } else {
+    delete mapped.lastMessageSenderId
+  }
+  return mapped
 }
 
 function mapChatMessage(value: ApiChatMessageDTO): ChatMessageDTO {

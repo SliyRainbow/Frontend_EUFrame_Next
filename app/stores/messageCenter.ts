@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import type { ChatMessageDTO, ConversationDTO } from '../features/message/api/messages'
+import { formatMessagePreview, isImageMessageType } from '../features/message/model/preview'
 import { isValidId, normalizeId, type ApiId } from '../utils/id'
 
 function normalizeMessage(message: ChatMessageDTO): ChatMessageDTO {
@@ -15,16 +16,10 @@ function normalizeMessage(message: ChatMessageDTO): ChatMessageDTO {
 }
 
 export type ConversationPreviewFormatter = (message: ChatMessageDTO, currentUserId: string) => string
+export type ConversationItemPreviewFormatter = (conversation: ConversationDTO, currentUserId: string | null) => string
 
 function defaultConversationPreview(message: ChatMessageDTO, currentUserId: string): string {
-  if (message.recalledAt) {
-    return message.senderId === currentUserId ? '你撤回了一条消息' : '对方撤回了一条消息'
-  }
-  if (message.mediaAssetId || message.type === 2) {
-    const caption = message.content.trim()
-    return caption ? `[图片] ${caption}` : '[图片]'
-  }
-  return message.content
+  return formatMessagePreview(message, currentUserId)
 }
 
 export interface MessageCenterState {
@@ -91,6 +86,8 @@ export const useMessageCenterStore = defineStore('message-center', {
       const isIncoming = normalized.receiverId === currentId
       const shouldBumpUnread = isIncoming && (!reading || this.activeOtherUserId !== otherId)
       const preview = formatPreview(normalized, currentId)
+      const lastMessageType = normalized.mediaAssetId || isImageMessageType(normalized.type) ? 'IMAGE' : 'TEXT'
+      const lastMessageRecalled = Boolean(normalized.recalledAt)
 
       if (idx >= 0) {
         const old = list[idx]
@@ -100,6 +97,9 @@ export const useMessageCenterStore = defineStore('message-center', {
           ...old,
           lastMessageId: isValidId(normalized.id) ? normalized.id : old.lastMessageId,
           lastMessage: preview,
+          lastMessageType,
+          lastMessageRecalled,
+          lastMessageSenderId: normalized.senderId,
           time: normalized.createdAt,
           unreadCount: shouldBumpUnread ? old.unreadCount + 1 : old.unreadCount
         })
@@ -110,6 +110,9 @@ export const useMessageCenterStore = defineStore('message-center', {
           otherUserAvatar: '',
           lastMessageId: isValidId(normalized.id) ? normalized.id : undefined,
           lastMessage: preview,
+          lastMessageType,
+          lastMessageRecalled,
+          lastMessageSenderId: normalized.senderId,
           time: normalized.createdAt,
           unreadCount: shouldBumpUnread ? 1 : 0
         })
@@ -170,11 +173,28 @@ export const useMessageCenterStore = defineStore('message-center', {
           const list = this.conversations.slice()
           list[convIdx] = {
             ...conv,
-            lastMessage: formatPreview(recalledMsg, currentId)
+            lastMessage: formatPreview(recalledMsg, currentId),
+            lastMessageType: recalledMsg.mediaAssetId || isImageMessageType(recalledMsg.type) ? 'IMAGE' : 'TEXT',
+            lastMessageRecalled: true,
+            lastMessageSenderId: recalledMsg.senderId
           }
           this.conversations = list
         }
       }
+    },
+
+    refreshConversationPreviews(
+      currentUserId: string | null,
+      formatItem: ConversationItemPreviewFormatter
+    ) {
+      let changed = false
+      const next = this.conversations.map((conversation) => {
+        const formatted = formatItem(conversation, currentUserId)
+        if (formatted === conversation.lastMessage) return conversation
+        changed = true
+        return { ...conversation, lastMessage: formatted }
+      })
+      if (changed) this.conversations = next
     },
 
     removeConversation(otherUserId: ApiId) {
