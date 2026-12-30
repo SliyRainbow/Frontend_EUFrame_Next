@@ -10,6 +10,7 @@ import {
   createForumReply,
   deleteForumReply,
   deleteForumTopic,
+  editForumReply,
   fetchForumReplies,
   fetchForumReplyChildren,
   fetchForumTopic,
@@ -107,6 +108,8 @@ export function useForumTopic(topicId: MaybeRefOrGetter<string>) {
   const likingReplyIds = ref<string[]>([])
   /** 正在展开楼中楼的主楼 id；按楼记录，多个楼可以同时展开。 */
   const expandingReplyIds = ref<string[]>([])
+  /** 正在保存编辑的回复 id 集合 */
+  const editingReplyIds = ref<string[]>([])
 
   // 首屏快照更新（切换帖子 / 重试成功）时丢弃本地修订并复位楼层筛选。
   // 只在客户端触发；SSR 首帧全部走上面的派生 computed。
@@ -127,6 +130,7 @@ export function useForumTopic(topicId: MaybeRefOrGetter<string>) {
     togglingAction.value = null
     likingReplyIds.value = []
     expandingReplyIds.value = []
+    editingReplyIds.value = []
   }, { flush: 'sync' })
   watch(snapshot, (value) => { if (value) void loadRelated() })
 
@@ -376,6 +380,22 @@ export function useForumTopic(topicId: MaybeRefOrGetter<string>) {
     return scopedAction((target, signal) => deleteForumReply(target, replyId, { apiBase, signal }), () => removeReplyLocally(replyId))
   }
 
+  /** 作者编辑自己的回复：同步更新主列表与精彩回复切面中的正文与编辑时间。 */
+  async function editReply(replyId: string, content: string) {
+    const trimmed = content.trim()
+    if (!trimmed || editingReplyIds.value.includes(replyId)) return null
+    editingReplyIds.value = [...editingReplyIds.value, replyId]
+    return scopedAction(
+      (target, signal) => editForumReply(target, replyId, trimmed, { apiBase, signal }),
+      updated => patchReply(replyId, reply => ({
+        ...reply,
+        contentHtml: updated.contentHtml,
+        editedAt: updated.editedAt ?? reply.editedAt
+      })),
+      () => { editingReplyIds.value = editingReplyIds.value.filter(item => item !== replyId) }
+    )
+  }
+
   /** 删除的本地同步；版主删他人回复走治理端点，结果同样落在这里。 */
   function removeReplyLocally(replyId: string) {
     const page = replyPage.value
@@ -452,6 +472,7 @@ export function useForumTopic(topicId: MaybeRefOrGetter<string>) {
     togglingAction: computed(() => togglingAction.value),
     likingReplyIds: computed(() => likingReplyIds.value),
     expandingReplyIds: computed(() => expandingReplyIds.value),
+    editingReplyIds: computed(() => editingReplyIds.value),
     error,
     replySort: computed(() => replySort.value),
     authorOnly: computed(() => authorOnly.value),
@@ -470,6 +491,7 @@ export function useForumTopic(topicId: MaybeRefOrGetter<string>) {
     votePoll,
     deleteTopic,
     deleteReply,
+    editReply,
     removeReplyLocally,
     refreshDetail
   }

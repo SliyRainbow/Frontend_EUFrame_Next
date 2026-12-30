@@ -155,6 +155,8 @@ export interface ForumReply {
   /** 楼中楼总数；children 只带前几条，超出部分按需展开 */
   childCount: number
   createdAt: string
+  /** 最近一次编辑时间 */
+  editedAt?: string | null
   children: ForumReply[]
   /** 回复者账号已被封禁 */
   authorBanned: boolean
@@ -365,6 +367,23 @@ export async function deleteForumReply(
       buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'DELETE' })
     ),
     'api.forum.deleteForumReply'
+  )
+}
+
+export async function editForumReply(
+  topicId: ApiId,
+  replyId: ApiId,
+  content: string,
+  options: ForumServiceOptions = {}
+): Promise<ForumReply> {
+  const fetcher = options.fetcher ?? getDefaultFetcher()
+  return unwrap(
+    () => fetcher<ForumReply>(
+      `/api/v1/forum/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}`
+        + `/replies/${encodeURIComponent(normalizeId(replyId, 'reply id'))}`,
+      buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'PATCH', body: { content } })
+    ),
+    'api.forum.editForumReply'
   )
 }
 

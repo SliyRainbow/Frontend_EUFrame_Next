@@ -18,7 +18,7 @@ const api = vi.hoisted(() => ({
   fetchForumTopic: vi.fn(), fetchForumReplies: vi.fn(), fetchRelatedForumTopics: vi.fn(),
   setForumTopicFavorite: vi.fn(), rateForumTopic: vi.fn(), createForumReply: vi.fn(),
   voteForumPoll: vi.fn(), fetchForumReplyChildren: vi.fn(), setForumReplyReaction: vi.fn(),
-  acceptForumReply: vi.fn(), deleteForumReply: vi.fn(), deleteForumTopic: vi.fn()
+  acceptForumReply: vi.fn(), deleteForumReply: vi.fn(), editForumReply: vi.fn(), deleteForumTopic: vi.fn()
 }))
 vi.mock('../../app/features/forum/api/forum', () => api)
 const session = { sessionKey: ref('A:1') }
@@ -283,5 +283,35 @@ describe('forum topic response ownership', () => {
     api.createForumReply.mockResolvedValueOnce(created)
     const succeeded = await topic.submitReply('<p>retry</p>')
     expect(succeeded).toEqual({ ok: true, reply: created })
+  })
+
+  it('edits a reply in both main and highlighted lists while tracking editingReplyIds', async () => {
+    const target = reply('r-edit')
+    api.fetchForumReplies.mockResolvedValueOnce({
+      items: [target],
+      highlighted: [target],
+      hasMore: false,
+      nextCursor: null
+    })
+    const { topic } = setup()
+    await flushPromises()
+
+    const pendingEdit = deferred<ForumReply>()
+    api.editForumReply.mockReturnValueOnce(pendingEdit.promise)
+    const editPromise = topic.editReply('r-edit', '<p>Revised</p>')
+    expect(topic.editingReplyIds.value).toEqual(['r-edit'])
+
+    pendingEdit.resolve({
+      ...target,
+      contentHtml: '<p>Revised</p>',
+      editedAt: '2026-07-19T03:00:00Z'
+    })
+    await editPromise
+
+    expect(topic.editingReplyIds.value).toEqual([])
+    expect(topic.replies.value[0]?.contentHtml).toBe('<p>Revised</p>')
+    expect(topic.replies.value[0]?.editedAt).toBe('2026-07-19T03:00:00Z')
+    expect(topic.highlightedReplies.value[0]?.contentHtml).toBe('<p>Revised</p>')
+    expect(topic.highlightedReplies.value[0]?.editedAt).toBe('2026-07-19T03:00:00Z')
   })
 })

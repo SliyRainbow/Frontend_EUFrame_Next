@@ -52,6 +52,10 @@ export interface ArticleCommentView {
   contentMasked?: boolean
   /** 发表后处于待人工审核状态（公开评论列表暂不展示） */
   pending?: boolean
+  /** 作者置顶标记（仅作品根评论使用） */
+  pinned?: boolean
+  /** 最近一次编辑的 ISO 时间；存在时展示"已编辑"提示 */
+  editedAt?: string | null
 }
 
 export interface ArticleAuthorView {

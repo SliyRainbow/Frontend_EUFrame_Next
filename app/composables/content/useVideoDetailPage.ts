@@ -320,6 +320,8 @@ export function useVideoDetailPage() {
     loadingMore: commentLoadingMore,
     likingIds: commentLikingIds,
     expandingIds: commentExpandingIds,
+    pinningIds: commentPinningIds,
+    editingIds: commentEditingIds,
     expandChildren: expandCommentChildren,
     totalCount: commentTotalCount,
     sort: commentSort,
@@ -327,7 +329,9 @@ export function useVideoDetailPage() {
     loadMore: handleLoadMoreComments,
     changeSort: handleCommentSortChange,
     toggleLike: handleCommentLike,
-    removeComment: handleCommentDelete
+    removeComment: handleCommentDelete,
+    editComment: handleCommentEdit,
+    togglePin: handleCommentPin
   } = useArticleComments({
     targetCommentId, commentsReady: () => loaded.value && !commentsPending.value,
     articleId,
@@ -450,12 +454,14 @@ export function useVideoDetailPage() {
     commentHasMore,
     commentLoadingMore,
     targetCommentId,
-    commentLikingIds, commentExpandingIds, expandCommentChildren,
+    commentLikingIds, commentExpandingIds, commentPinningIds, commentEditingIds, expandCommentChildren,
     commentsPending, commentsError, recommendationsError, retrySection,
     commentSort,
     handleCommentSubmit,
     handleCommentLike,
     handleCommentDelete,
+    handleCommentEdit,
+    handleCommentPin,
     handleLoadMoreComments,
     handleCommentSortChange,
     handleViewUser

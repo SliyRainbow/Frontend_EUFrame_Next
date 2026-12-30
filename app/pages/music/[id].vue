@@ -201,6 +201,8 @@ const {
   loadingMore: commentLoadingMore,
   likingIds: commentLikingIds,
   expandingIds: commentExpandingIds,
+  pinningIds: commentPinningIds,
+  editingIds: commentEditingIds,
   expandChildren: expandCommentChildren,
   totalCount: commentTotalCount,
   sort: commentSort,
@@ -208,7 +210,9 @@ const {
   loadMore: loadMoreComments,
   changeSort: handleCommentSortChange,
   toggleLike: handleCommentLike,
-  removeComment: handleCommentDelete
+  removeComment: handleCommentDelete,
+  editComment: handleCommentEdit,
+  togglePin: handleCommentPin
 } = useArticleComments({
     targetCommentId, commentsReady: () => loaded.value && !commentsPending.value,
   articleId: () => detail.value.id,
@@ -317,6 +321,8 @@ const contentDownload = useContentDownload()
         <CommentPanel
           v-if="!commentsError"
           deletable
+          editable
+          :pinnable="isAuthorSelf"
           reportable
           mentionable
           multiline
@@ -325,7 +331,7 @@ const contentDownload = useContentDownload()
           :submitting="commentSubmitting"
           :has-more="commentHasMore"
           :loading-more="commentLoadingMore"
-          :liking-ids="commentLikingIds" :expanding-ids="commentExpandingIds" :total-count="commentTotalCount"
+          :liking-ids="commentLikingIds" :expanding-ids="commentExpandingIds" :pinning-ids="commentPinningIds" :editing-ids="commentEditingIds" :total-count="commentTotalCount"
           :target-comment-id="targetCommentId"
           :loading="showSkeleton || commentsPending"
           :allow-creation="siteSettings.settings.value.content.allowComments"
@@ -334,6 +340,8 @@ const contentDownload = useContentDownload()
           @comment-expand-children="expandCommentChildren"
           @comment-like="handleCommentLike"
           @comment-delete="handleCommentDelete"
+          @comment-edit="handleCommentEdit"
+          @comment-pin="handleCommentPin"
           @load-more="loadMoreComments"
           @sort-change="handleCommentSortChange"
           @comment-report="({ commentId }) => report.open({ targetType: 'COMMENT', targetId: commentId })"

@@ -75,10 +75,10 @@ watch(topicId, (value) => {
 // 首屏加载由 useForumTopic 内部的 useAsyncData 接管：SSR 直出、客户端跳转由骨架屏兜底
 const {
   topic, replies, highlightedReplies, related, relatedPending, hasMore, pending, repliesPending, repliesError, loadMoreError, submitting, togglingAction,
-  likingReplyIds, expandingReplyIds, error, replySort,
+  likingReplyIds, expandingReplyIds, editingReplyIds, error, replySort,
   refresh, reloadReplies, retryReloadReplies, loadMoreReplies, expandChildren, submitReply, toggleFavorite,
   toggleReplyLike, accept, markAccepted, syncReplyHighlight, votePoll,
-  deleteTopic, deleteReply, removeReplyLocally, refreshDetail, rate
+  deleteTopic, deleteReply, editReply, removeReplyLocally, refreshDetail, rate
 } = useForumTopic(topicId)
 
 // 版块目录由共享组合函数预取，客户端跳转时复用当前会话的目录。
@@ -278,6 +278,7 @@ function toCommentView(reply: ForumReply): ArticleCommentView {
     content: commentHtmlToText(reply.contentHtml),
     contentHtml: reply.contentHtml,
     postedAt: formatMessageTime(reply.createdAt),
+    editedAt: reply.editedAt ?? undefined,
     likes: reply.likeCount,
     isLiked: reply.liked,
     replyToUser: reply.replyToUserName ?? undefined,
@@ -329,6 +330,14 @@ async function handleCommentHighlight({ commentId, highlighted }: { commentId: s
 
 function handleCommentLike({ commentId }: { commentId: string }) {
   void toggleReplyLike(commentId)
+}
+
+async function handleCommentEdit({ commentId, content }: { commentId: string, content: string }) {
+  try {
+    await editReply(commentId, commentTextToHtml(content))
+  } catch {
+    // 全局 toast 兜底
+  }
 }
 
 // 楼层排序：正序（楼层）/ 最新 / 最热，切换后整页重拉
@@ -735,6 +744,7 @@ const typeBadge = computed(() => {
             :load-more-error="loadMoreError"
             :liking-ids="likingReplyIds"
             :expanding-ids="expandingReplyIds"
+            :editing-ids="editingReplyIds"
             :allow-creation="canReply"
             :acceptable="canAccept"
             :sort="replySort"
@@ -742,6 +752,7 @@ const typeBadge = computed(() => {
             :on-submit-comment="handleCommentSubmit"
             i18n-prefix="forum.topic"
             deletable
+            editable
             reportable
             mentionable
             multiline
@@ -749,6 +760,7 @@ const typeBadge = computed(() => {
             @comment-like="handleCommentLike"
             @comment-accept="handleCommentAccept"
             @comment-delete="handleCommentDelete"
+            @comment-edit="handleCommentEdit"
             @comment-report="({ commentId }) => openReport(commentId)"
             @comment-highlight="handleCommentHighlight"
             @comment-expand-children="({ commentId }) => expandChildren(commentId)"
