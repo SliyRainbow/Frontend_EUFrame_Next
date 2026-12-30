@@ -321,3 +321,142 @@ describe('HomeFeedPanel', () => {
     wrapper.unmount()
   })
 })
+
+describe('HomeFeedPanel lazy GSAP loading', () => {
+  const MasonryGridCellStub = defineComponent({
+    name: 'MasonryGrid',
+    inheritAttrs: false,
+    props: { items: { type: Array, required: true }, columnBreakpoints: { type: Array, default: () => [] } },
+    emits: ['layout-ready'],
+    setup(_, { expose }) {
+      expose({ relayout })
+    },
+    template: `
+      <div v-bind="$attrs" @click="$emit('layout-ready')">
+        <div v-for="item in items" :key="item.id" data-masonry-cell>
+          <slot :item="item" />
+        </div>
+      </div>
+    `
+  })
+
+  const cellGlobal = {
+    stubs: {
+      ...global.stubs,
+      MasonryGrid: MasonryGridCellStub
+    }
+  }
+
+  afterEach(() => {
+    vi.doUnmock('gsap')
+    vi.unstubAllGlobals()
+  })
+
+  it('skips loading gsap when prefers-reduced-motion is enabled and clears entering state', async () => {
+    vi.resetModules()
+    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true })))
+    const gsapFactory = vi.fn(() => ({
+      gsap: { fromTo: vi.fn(), killTweensOf: vi.fn(), set: vi.fn() }
+    }))
+    vi.doMock('gsap', gsapFactory)
+
+    const { flushPromises } = await import('@vue/test-utils')
+    const { default: LazyHomeFeedPanel } = await import('../../../app/components/content/home/HomeFeedPanel.vue')
+    const feed = createFeed({ items: [content(1), content(2)], loaded: true })
+    const wrapper = mount(LazyHomeFeedPanel, {
+      props: { feed, active: true, channel: 'recommended' },
+      global: cellGlobal
+    })
+
+    await wrapper.get('[data-testid="home-card-waterfall-recommended"]').trigger('click')
+    await flushPromises()
+    await nextTick()
+
+    expect(gsapFactory).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-testid="home-card-waterfall-stage-recommended"]').classes()).not.toContain('feed-stage-entering')
+    wrapper.unmount()
+  })
+
+  it('cancels stale entrance animation if a shuffle begins while gsap is loading', async () => {
+    vi.resetModules()
+    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false })))
+    const gsapMocks = { fromTo: vi.fn(), killTweensOf: vi.fn(), set: vi.fn() }
+    let resolveGsap!: (mod: { gsap: typeof gsapMocks }) => void
+    const gsapFactory = vi.fn(() => new Promise<{ gsap: typeof gsapMocks }>((resolve) => {
+      resolveGsap = resolve
+    }))
+    vi.doMock('gsap', gsapFactory)
+
+    const { flushPromises } = await import('@vue/test-utils')
+    const { default: LazyHomeFeedPanel } = await import('../../../app/components/content/home/HomeFeedPanel.vue')
+    const feed = createFeed({ items: [content(1), content(2)], loaded: true })
+    const wrapper = mount(LazyHomeFeedPanel, {
+      props: { feed, active: true, channel: 'recommended', shuffling: false },
+      global: cellGlobal
+    })
+
+    await wrapper.get('[data-testid="home-card-waterfall-recommended"]').trigger('click')
+    await vi.waitFor(() => expect(gsapFactory).toHaveBeenCalledTimes(1))
+
+    // Rapid update (shuffle starts) while dynamic import is still pending
+    await wrapper.setProps({ shuffling: true })
+    resolveGsap({ gsap: gsapMocks })
+    await flushPromises()
+    await nextTick()
+
+    expect(gsapMocks.fromTo).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-testid="home-card-waterfall-stage-recommended"]').classes()).not.toContain('feed-stage-entering')
+    wrapper.unmount()
+  })
+
+  it('cancels in-flight gsap entrance animation on unmount', async () => {
+    vi.resetModules()
+    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false })))
+    const gsapMocks = { fromTo: vi.fn(), killTweensOf: vi.fn(), set: vi.fn() }
+    let resolveGsap!: (mod: { gsap: typeof gsapMocks }) => void
+    const gsapFactory = vi.fn(() => new Promise<{ gsap: typeof gsapMocks }>((resolve) => {
+      resolveGsap = resolve
+    }))
+    vi.doMock('gsap', gsapFactory)
+
+    const { flushPromises } = await import('@vue/test-utils')
+    const { default: LazyHomeFeedPanel } = await import('../../../app/components/content/home/HomeFeedPanel.vue')
+    const feed = createFeed({ items: [content(1)], loaded: true })
+    const wrapper = mount(LazyHomeFeedPanel, {
+      props: { feed, active: true, channel: 'recommended' },
+      global: cellGlobal
+    })
+
+    await wrapper.get('[data-testid="home-card-waterfall-recommended"]').trigger('click')
+    await vi.waitFor(() => expect(gsapFactory).toHaveBeenCalledTimes(1))
+
+    wrapper.unmount()
+    resolveGsap({ gsap: gsapMocks })
+    await flushPromises()
+
+    expect(gsapMocks.fromTo).not.toHaveBeenCalled()
+  })
+
+  it('resets feedEntering when dynamic gsap import fails so cards never stay hidden', async () => {
+    vi.resetModules()
+    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false })))
+    const gsapFactory = vi.fn(() => Promise.reject(new Error('chunk load failed')))
+    vi.doMock('gsap', gsapFactory)
+
+    const { flushPromises } = await import('@vue/test-utils')
+    const { default: LazyHomeFeedPanel } = await import('../../../app/components/content/home/HomeFeedPanel.vue')
+    const feed = createFeed({ items: [content(1)], loaded: true })
+    const wrapper = mount(LazyHomeFeedPanel, {
+      props: { feed, active: true, channel: 'recommended' },
+      global: cellGlobal
+    })
+
+    await wrapper.get('[data-testid="home-card-waterfall-recommended"]').trigger('click')
+    await flushPromises()
+    await nextTick()
+
+    expect(gsapFactory).toHaveBeenCalledTimes(1)
+    expect(wrapper.get('[data-testid="home-card-waterfall-stage-recommended"]').classes()).not.toContain('feed-stage-entering')
+    wrapper.unmount()
+  })
+})
