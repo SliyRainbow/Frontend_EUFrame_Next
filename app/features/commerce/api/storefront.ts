@@ -2,7 +2,7 @@ import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../
 import { normalizeId, type ApiId } from '../../../utils/id'
 import { normalizeAmount, type ApiAmount } from '../../../utils/amount'
 import type { ShopOffers } from '../model/promotion'
-import type { ProductCategoryOption, StorefrontDiscovery, StorefrontProduct, StorefrontSort } from '../model/storefront'
+import type { ProductCategoryOption, StorefrontCurrencyType, StorefrontDiscovery, StorefrontProduct, StorefrontSort } from '../model/storefront'
 import { mapShippingPolicy, mapSpendDiscount } from './merchantPromotion'
 
 /**
@@ -39,6 +39,14 @@ export interface StorefrontProductQuery {
   sort?: StorefrontSort
   /** 匹配标题/副标题；null/空串表示不筛选。 */
   keyword?: string | null
+  /** 币种筛选：CASH（现金）/ POINTS（积分）；缺省不限。 */
+  currencyType?: StorefrontCurrencyType | null
+  /** 最低价（非负）；缺省不限。 */
+  minPrice?: number | null
+  /** 最高价（非负，且 >= minPrice）；缺省不限。 */
+  maxPrice?: number | null
+  /** 仅看有货；true 时传参，缺省/false 省略。 */
+  inStockOnly?: boolean | null
   page: number
   size: number
 }
@@ -144,6 +152,10 @@ export async function fetchStorefrontProducts(
         categoryId: params.categoryId ?? undefined,
         sort: params.sort,
         keyword: params.keyword ?? undefined,
+        currencyType: params.currencyType ?? undefined,
+        minPrice: params.minPrice ?? undefined,
+        maxPrice: params.maxPrice ?? undefined,
+        inStockOnly: params.inStockOnly ? true : undefined,
         page: params.page,
         size: params.size
       }

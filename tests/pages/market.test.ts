@@ -478,4 +478,90 @@ describe('MarketPage', () => {
     expect(primaryRow.find('[data-testid="market-sort-price"]').exists()).toBe(true)
     expect(filterBar.find('[data-testid="market-subcategories"]').exists()).toBe(true)
   })
+
+  it('restores currency, price range, and in-stock filters from URL and hides discovery', () => {
+    storefront.items.value = [product()]
+    discovery.data.value = { arrivals: [product()], promotions: [], departments: [] }
+    setMockRoute({ query: { currencyType: 'POINTS', minPrice: '10', maxPrice: '500', inStockOnly: 'true' } })
+    const wrapper = mount(MarketPage, { global })
+
+    expect(wrapper.find('storefront-discovery-stub').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="market-filter-currency-points"]').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.get('[data-testid="market-filter-currency-cash"]').attributes('aria-pressed')).toBe('false')
+    expect(wrapper.get('[data-testid="market-filter-in-stock"]').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.get('[data-testid="market-filter-price-unit"]').text()).toBe('积分')
+    expect((wrapper.get('[data-testid="market-filter-min-price"]').element as HTMLInputElement).value).toBe('10')
+    expect((wrapper.get('[data-testid="market-filter-max-price"]').element as HTMLInputElement).value).toBe('500')
+    expect(wrapper.find('[data-testid="market-filter-clear"]').exists()).toBe(true)
+  })
+
+  it('updates URL query when selecting currency chips and toggling in-stock while preserving existing params', async () => {
+    setMockRoute({ query: { category: '1', sort: 'price_asc', keyword: '徽章' } })
+    const wrapper = mount(MarketPage, { global })
+
+    expect(wrapper.get('[data-testid="market-filter-price-unit"]').text()).toBe('¥')
+    expect(wrapper.find('[data-testid="market-filter-clear"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="market-filter-currency-points"]').trigger('click')
+    expect(useRouter().replace).toHaveBeenCalledWith({
+      query: { category: '1', sort: 'price_asc', keyword: '徽章', currencyType: 'POINTS' }
+    })
+
+    await wrapper.get('[data-testid="market-filter-in-stock"]').trigger('click')
+    expect(useRouter().replace).toHaveBeenLastCalledWith({
+      query: { category: '1', sort: 'price_asc', keyword: '徽章', inStockOnly: 'true' }
+    })
+  })
+
+  it('submits valid price bounds and blocks negative or inverted bounds with inline validation', async () => {
+    setMockRoute({ query: { currencyType: 'CASH', category: '2' } })
+    const wrapper = mount(MarketPage, { global })
+
+    await wrapper.get('[data-testid="market-filter-min-price"]').setValue('-5')
+    await wrapper.get('[data-testid="market-filter-price-form"]').trigger('submit')
+    expect(wrapper.get('[data-testid="market-filter-price-error"]').text()).toContain('不能为负数')
+    expect(useRouter().replace).not.toHaveBeenCalled()
+
+    await wrapper.get('[data-testid="market-filter-min-price"]').setValue('100')
+    await wrapper.get('[data-testid="market-filter-max-price"]').setValue('20')
+    await wrapper.get('[data-testid="market-filter-price-form"]').trigger('submit')
+    expect(wrapper.get('[data-testid="market-filter-price-error"]').text()).toContain('最低价不能高于最高价')
+    expect(useRouter().replace).not.toHaveBeenCalled()
+
+    await wrapper.get('[data-testid="market-filter-min-price"]').setValue('20')
+    await wrapper.get('[data-testid="market-filter-max-price"]').setValue('100')
+    await wrapper.get('[data-testid="market-filter-price-form"]').trigger('submit')
+    expect(wrapper.find('[data-testid="market-filter-price-error"]').exists()).toBe(false)
+    expect(useRouter().replace).toHaveBeenCalledWith({
+      query: { currencyType: 'CASH', category: '2', minPrice: '20', maxPrice: '100' }
+    })
+  })
+
+  it('clears currency, price range, and in-stock filters while keeping category, sort, and keyword', async () => {
+    setMockRoute({
+      query: {
+        category: '1',
+        sort: 'price_asc',
+        keyword: '立牌',
+        currencyType: 'POINTS',
+        minPrice: '50',
+        maxPrice: '500',
+        inStockOnly: 'true'
+      }
+    })
+    const wrapper = mount(MarketPage, { global })
+
+    await wrapper.get('[data-testid="market-filter-clear"]').trigger('click')
+    expect(useRouter().replace).toHaveBeenCalledWith({
+      query: { category: '1', sort: 'price_asc', keyword: '立牌' }
+    })
+  })
+
+  it('shows a filter-specific empty message when secondary filters yield no products', () => {
+    setMockRoute({ query: { currencyType: 'POINTS', maxPrice: '10', inStockOnly: 'true' } })
+    storefront.isEmpty.value = true
+    const wrapper = mount(MarketPage, { global })
+
+    expect(wrapper.get('[data-testid="empty-state"]').text()).toContain('没有符合当前筛选条件的商品')
+  })
 })

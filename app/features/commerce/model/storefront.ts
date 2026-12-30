@@ -77,9 +77,94 @@ export interface StorefrontDiscovery {
 
 /**
  * 列表排序。取值与后端的排序枚举一一对应，两处必须同步改：
- * latest 最新上架（默认）；price_* 按现金起价排，纯积分商品沉底。
+ * latest 最新上架（默认）；price_* 在 currencyType=POINTS 时按积分起价排，否则按现金起价排。
  */
 export type StorefrontSort = 'latest' | 'price_asc' | 'price_desc'
+
+/**
+ * 店面币种筛选。严格区隔现金（余额）与积分，不提供任何汇率换算。
+ */
+export type StorefrontCurrencyType = 'CASH' | 'POINTS'
+
+export const STOREFRONT_CURRENCY_TYPES: readonly StorefrontCurrencyType[] = ['CASH', 'POINTS']
+
+export interface StorefrontFilterState {
+  currencyType: StorefrontCurrencyType | null
+  minPrice: number | null
+  maxPrice: number | null
+  inStockOnly: boolean
+}
+
+export type StorefrontPriceRangeError = 'invalid' | 'negative' | 'inverted'
+
+export type StorefrontPriceRangeValidation =
+  | { valid: true; minPrice: number | null; maxPrice: number | null }
+  | { valid: false; error: StorefrontPriceRangeError }
+
+function firstQueryString(raw: unknown): string | undefined {
+  const value = Array.isArray(raw) ? raw[0] : raw
+  if (typeof value !== 'string') return undefined
+  const trimmed = value.trim()
+  return trimmed ? trimmed : undefined
+}
+
+export function parseStorefrontCurrency(raw: unknown): StorefrontCurrencyType | null {
+  const value = firstQueryString(raw)
+  return value && (STOREFRONT_CURRENCY_TYPES as readonly string[]).includes(value)
+    ? (value as StorefrontCurrencyType)
+    : null
+}
+
+export function parseStorefrontPrice(raw: unknown): number | null {
+  const value = firstQueryString(raw)
+  if (!value || value.startsWith('-')) return null
+  const parsed = Number(value)
+  if (!Number.isFinite(parsed) || parsed < 0) return null
+  return parsed
+}
+
+export function parseStorefrontInStock(raw: unknown): boolean {
+  return firstQueryString(raw) === 'true'
+}
+
+/**
+ * 从路由查询串解析店面筛选条件；无效、负数或倒挂的价格区间会被安全忽略，避免透传非法参数触发后端 400。
+ */
+export function parseStorefrontFilters(query: Record<string, unknown>): StorefrontFilterState {
+  const currencyType = parseStorefrontCurrency(query.currencyType)
+  const rawMin = parseStorefrontPrice(query.minPrice)
+  const rawMax = parseStorefrontPrice(query.maxPrice)
+  const inverted = rawMin !== null && rawMax !== null && rawMin > rawMax
+  return {
+    currencyType,
+    minPrice: inverted ? null : rawMin,
+    maxPrice: inverted ? null : rawMax,
+    inStockOnly: parseStorefrontInStock(query.inStockOnly)
+  }
+}
+
+function parsePriceDraft(raw: string): { ok: true; value: number | null } | { ok: false; error: 'invalid' | 'negative' } {
+  const trimmed = raw.trim()
+  if (!trimmed) return { ok: true, value: null }
+  const parsed = Number(trimmed)
+  if (!Number.isFinite(parsed)) return { ok: false, error: 'invalid' }
+  if (parsed < 0 || trimmed.startsWith('-')) return { ok: false, error: 'negative' }
+  return { ok: true, value: parsed }
+}
+
+/**
+ * 提交前校验用户输入的价格区间，阻止负数、非数字或最低价高于最高价的请求发往后端。
+ */
+export function validateStorefrontPriceRange(minRaw: string, maxRaw: string): StorefrontPriceRangeValidation {
+  const minResult = parsePriceDraft(minRaw)
+  if ('error' in minResult) return { valid: false, error: minResult.error }
+  const maxResult = parsePriceDraft(maxRaw)
+  if ('error' in maxResult) return { valid: false, error: maxResult.error }
+  if (minResult.value !== null && maxResult.value !== null && minResult.value > maxResult.value) {
+    return { valid: false, error: 'inverted' }
+  }
+  return { valid: true, minPrice: minResult.value, maxPrice: maxResult.value }
+}
 
 /** 顶层分类：店面把它们摆成一排筛选。 */
 export function rootCategories(all: ProductCategoryOption[]): ProductCategoryOption[] {

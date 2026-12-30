@@ -10,8 +10,13 @@
 import { flushPromises } from '@vue/test-utils'
 import { ref } from 'vue'
 import { resetNuxtImportMocks } from '#imports'
-import { useStorefront } from '../../app/composables/commerce/useStorefront'
-import type { StorefrontProductPage } from '../../app/features/commerce/api/storefront'
+import {
+  parseStorefrontFilters,
+  useStorefront,
+  validateStorefrontPriceRange,
+  type StorefrontCurrencyType
+} from '../../app/composables/commerce/useStorefront'
+import type { StorefrontProductPage, StorefrontProductQuery } from '../../app/features/commerce/api/storefront'
 import type { StorefrontProduct, StorefrontSort } from '../../app/features/commerce/model/storefront'
 
 function product(id: string): StorefrontProduct {
@@ -318,5 +323,122 @@ describe('useStorefront', () => {
     await oldPage
     expect(state.loadMoreError.value).toBeNull()
     expect(state.items.value.map(item => item.id)).toEqual(['new'])
+  })
+
+  it('forwards currency, price range, and in-stock filters and resets to page 1 when they change', async () => {
+    const seen: StorefrontProductQuery[] = []
+    const merchantId = ref<string | null>('11')
+    const currencyType = ref<StorefrontCurrencyType | null>(null)
+    const minPrice = ref<number | null>(null)
+    const maxPrice = ref<number | null>(null)
+    const inStockOnly = ref(false)
+    const { categoryId, sort, keyword, state } = setup({
+      merchantId,
+      currencyType,
+      minPrice,
+      maxPrice,
+      inStockOnly,
+      loader: async (params) => {
+        seen.push(params)
+        return page([product(`${params.currencyType ?? 'ALL'}-${params.page}`)], 3)
+      }
+    })
+    await flushPromises()
+
+    categoryId.value = '7'
+    sort.value = 'price_asc'
+    keyword.value = '徽章'
+    await flushPromises()
+    await state.loadMore()
+    expect(state.items.value).toHaveLength(2)
+
+    currencyType.value = 'POINTS'
+    await flushPromises()
+    expect(state.items.value.map(item => item.id)).toEqual(['POINTS-1'])
+    expect(seen.at(-1)).toMatchObject({
+      merchantId: '11',
+      categoryId: '7',
+      sort: 'price_asc',
+      keyword: '徽章',
+      currencyType: 'POINTS',
+      page: 1
+    })
+
+    minPrice.value = 0
+    maxPrice.value = 500
+    inStockOnly.value = true
+    await flushPromises()
+    expect(seen.at(-1)).toMatchObject({
+      merchantId: '11',
+      categoryId: '7',
+      sort: 'price_asc',
+      keyword: '徽章',
+      currencyType: 'POINTS',
+      minPrice: 0,
+      maxPrice: 500,
+      inStockOnly: true,
+      page: 1
+    })
+
+    await state.loadMore()
+    expect(seen.at(-1)).toMatchObject({
+      merchantId: '11',
+      categoryId: '7',
+      sort: 'price_asc',
+      keyword: '徽章',
+      currencyType: 'POINTS',
+      minPrice: 0,
+      maxPrice: 500,
+      inStockOnly: true,
+      page: 2
+    })
+  })
+
+  it('parses valid URL query filters and safely ignores invalid or inverted values', () => {
+    expect(parseStorefrontFilters({
+      currencyType: 'POINTS',
+      minPrice: '0',
+      maxPrice: '500',
+      inStockOnly: 'true'
+    })).toEqual({
+      currencyType: 'POINTS',
+      minPrice: 0,
+      maxPrice: 500,
+      inStockOnly: true
+    })
+
+    expect(parseStorefrontFilters({
+      currencyType: 'CRYPTO',
+      minPrice: '-10',
+      maxPrice: 'abc',
+      inStockOnly: 'false'
+    })).toEqual({
+      currencyType: null,
+      minPrice: null,
+      maxPrice: null,
+      inStockOnly: false
+    })
+
+    // 倒挂区间不透传给后端，避免刷新分享链接直接 400
+    expect(parseStorefrontFilters({
+      currencyType: 'CASH',
+      minPrice: '100',
+      maxPrice: '20'
+    })).toEqual({
+      currencyType: 'CASH',
+      minPrice: null,
+      maxPrice: null,
+      inStockOnly: false
+    })
+  })
+
+  it('validates price range drafts before submitting queries', () => {
+    expect(validateStorefrontPriceRange('', '')).toEqual({ valid: true, minPrice: null, maxPrice: null })
+    expect(validateStorefrontPriceRange('20', '100')).toEqual({ valid: true, minPrice: 20, maxPrice: 100 })
+    expect(validateStorefrontPriceRange('0', '0')).toEqual({ valid: true, minPrice: 0, maxPrice: 0 })
+    expect(validateStorefrontPriceRange('-5', '100')).toEqual({ valid: false, error: 'negative' })
+    expect(validateStorefrontPriceRange('10', '-1')).toEqual({ valid: false, error: 'negative' })
+    expect(validateStorefrontPriceRange('100', '50')).toEqual({ valid: false, error: 'inverted' })
+    expect(validateStorefrontPriceRange('abc', '50')).toEqual({ valid: false, error: 'invalid' })
   })
 })

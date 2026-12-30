@@ -145,7 +145,25 @@ export default {
       filters: {
         all: 'All',
         // The sub-row "All" means "everything under this root", not the whole storefront
-        allChildren: 'All'
+        allChildren: 'All',
+        currencyLabel: 'Currency filter',
+        currencyAll: 'All',
+        currencyCash: 'Cash',
+        currencyPoints: 'Points',
+        inStockOnly: 'In stock only',
+        priceRangeLabel: 'Price range',
+        minPrice: 'Min',
+        maxPrice: 'Max',
+        priceApply: 'Apply',
+        cashUnit: '¥',
+        pointsUnit: 'pts',
+        clear: 'Clear filters',
+        empty: 'No products match the selected filters',
+        priceError: {
+          invalid: 'Enter a valid price',
+          negative: 'Price cannot be negative',
+          inverted: 'Minimum price cannot exceed maximum price'
+        }
       },
       sort: { latest: 'Latest', price: 'Price' },
       // The search box lives in the topbar; what is left here is the result banner and its exit
