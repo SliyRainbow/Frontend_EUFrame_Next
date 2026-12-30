@@ -176,17 +176,19 @@ describe('ContentPassPurchaseDialog', () => {
     expect(wrapper.emitted('close')).toHaveLength(1)
   })
 
-  it('explains a wallet that just ran short', async () => {
+  it('explains a points shortfall and directs the buyer to /account/growth instead of wallet recharge', async () => {
     const short = new ApiError(400, 'x', 'wallet.balance_insufficient', apiProblem(400, 'wallet.balance_insufficient', 'x'))
     api.purchasePass.mockRejectedValueOnce(short)
-    const wrapper = mountDialog(offer({ shortensCurrent: false }))
+    const wrapper = mountDialog(offer({ priceAmount: null, shortensCurrent: false }))
     await check(wrapper, 'content-pass-age-attested')
 
     await confirmButton(wrapper).trigger('click')
     await flushPromises()
 
     expect(short.silent).toBe(true)
-    expect(wrapper.get('[data-testid="wallet-pay-recharge"]').text()).toContain('这次没有扣款')
+    expect(wrapper.get('[data-testid="wallet-pay-earn-points"]').text()).toContain('这次没有扣款')
+    expect(wrapper.get('[data-testid="wallet-pay-earn-points"] a').attributes('href')).toBe('/account/growth')
+    expect(wrapper.find('[data-testid="wallet-pay-recharge"]').exists()).toBe(false)
     expect(wrapper.emitted('purchased')).toBeUndefined()
   })
 })

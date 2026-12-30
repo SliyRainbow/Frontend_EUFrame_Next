@@ -43,7 +43,7 @@ export function emptyCatalogForm(): CatalogForm {
 
 export function catalogFormOf(item: DecorationItem & { listed: boolean; sortOrder: number }): CatalogForm {
   return {
-    ...listingFormOf(item),
+    ...listingFormOf(item, { pointsOnly: true }),
     imageUrl: item.imageUrl ?? '',
     titleText: item.titleText ?? '',
     color: item.color ?? '#6750a4'
@@ -60,13 +60,13 @@ export function catalogFormProblem(kind: DecorationKind, form: CatalogForm): Cat
     if (!title || title.length > TITLE_MAX_LENGTH) return 'title'
     if (!HEX_COLOR.test(form.color.trim())) return 'color'
   }
-  return listingTermsProblem(form)
+  return listingTermsProblem(form, { pointsOnly: true })
 }
 
 /** 合规的表单 → 草稿。与种类无关的外观字段留空：后端也会忽略，但不发更干净。 */
 export function catalogDraftOf(kind: DecorationKind, form: CatalogForm): CatalogDraft {
   return {
-    ...listingDraftOf(form),
+    ...listingDraftOf(form, { pointsOnly: true }),
     imageUrl: kind === 'AVATAR_FRAME' ? form.imageUrl.trim() : null,
     titleText: kind === 'USER_TITLE' ? form.titleText.trim() : null,
     color: kind === 'USER_TITLE' ? form.color.trim().toLowerCase() : null

@@ -39,6 +39,11 @@ export interface ListingDraft extends WalletPriced {
 export type ListingIdentityProblem = 'name' | 'description'
 export type ListingTermsProblem = 'priceRequired' | 'pricePoints' | 'priceAmount' | 'duration' | 'sortOrder'
 
+export interface ListingPricingOptions {
+  /** 仅允许积分定价（内容通行证、装扮等系统商城）：要求填写积分价，且不提交余额价。 */
+  pointsOnly?: boolean
+}
+
 /** 已经上架过的东西：编辑时据此填回表单。 */
 export type Listed = WalletPriced & {
   name: string
@@ -64,12 +69,12 @@ export function emptyListingForm(): ListingForm {
   }
 }
 
-export function listingFormOf(listed: Listed): ListingForm {
+export function listingFormOf(listed: Listed, options: ListingPricingOptions = {}): ListingForm {
   return {
     name: listed.name,
     description: listed.description ?? '',
     pricePoints: listed.pricePoints === null ? '' : String(listed.pricePoints),
-    priceAmount: listed.priceAmount ?? '',
+    priceAmount: options.pointsOnly ? '' : (listed.priceAmount ?? ''),
     permanent: listed.durationDays === null,
     durationDays: listed.durationDays === null ? '30' : String(listed.durationDays),
     listed: listed.listed,
@@ -86,16 +91,21 @@ export function listingIdentityProblem(form: ListingForm): ListingIdentityProble
 }
 
 /** 标价、时长与排序：最后校验。 */
-export function listingTermsProblem(form: ListingForm): ListingTermsProblem | null {
+export function listingTermsProblem(form: ListingForm, options: ListingPricingOptions = {}): ListingTermsProblem | null {
   const points = form.pricePoints.trim()
-  const amount = form.priceAmount.trim()
-  if (!points && !amount) return 'priceRequired'
-  if (points && !inRange(points, 1, MAX_PRICE_POINTS)) return 'pricePoints'
-  if (amount) {
-    if (!MONEY.test(amount)) return 'priceAmount'
-    const positive = compareAmounts(amount, '0')
-    const capped = compareAmounts(amount, MAX_PRICE_AMOUNT)
-    if (positive === null || positive <= 0 || capped === null || capped > 0) return 'priceAmount'
+  if (options.pointsOnly) {
+    if (!points) return 'priceRequired'
+    if (!inRange(points, 1, MAX_PRICE_POINTS)) return 'pricePoints'
+  } else {
+    const amount = form.priceAmount.trim()
+    if (!points && !amount) return 'priceRequired'
+    if (points && !inRange(points, 1, MAX_PRICE_POINTS)) return 'pricePoints'
+    if (amount) {
+      if (!MONEY.test(amount)) return 'priceAmount'
+      const positive = compareAmounts(amount, '0')
+      const capped = compareAmounts(amount, MAX_PRICE_AMOUNT)
+      if (positive === null || positive <= 0 || capped === null || capped > 0) return 'priceAmount'
+    }
   }
   if (!form.permanent && !inRange(form.durationDays.trim(), 1, MAX_DURATION_DAYS)) return 'duration'
   if (!inRange(form.sortOrder.trim(), 0, MAX_SORT_ORDER)) return 'sortOrder'
@@ -103,9 +113,9 @@ export function listingTermsProblem(form: ListingForm): ListingTermsProblem | nu
 }
 
 /** 合规的表单 → 草稿里共用的那几项。 */
-export function listingDraftOf(form: ListingForm): ListingDraft {
+export function listingDraftOf(form: ListingForm, options: ListingPricingOptions = {}): ListingDraft {
   const points = form.pricePoints.trim()
-  const amount = form.priceAmount.trim()
+  const amount = options.pointsOnly ? '' : form.priceAmount.trim()
   return {
     name: form.name.trim(),
     description: form.description.trim() || null,

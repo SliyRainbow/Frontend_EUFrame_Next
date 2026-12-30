@@ -15,7 +15,7 @@ vi.mock('../../../app/composables/ui/useFeedback', () => ({ useFeedback: () => f
 const global = { stubs: { UIcon: { props: ['name'], template: '<i :data-icon="name" />' }, Teleport: true } }
 
 const YEAR: PassPlan = {
-  id: '9', name: '高级通行证', description: null, rating: 'ADULT', durationDays: 30, pricePoints: null, priceAmount: '60.00',
+  id: '9', name: '高级通行证', description: null, rating: 'ADULT', durationDays: 30, pricePoints: 620, priceAmount: null,
   listed: true, sortOrder: 0, purchaseCount: 3
 }
 
@@ -32,12 +32,14 @@ describe('AdminContentPassPlanDialog', () => {
     api.updatePassPlan.mockReset()
   })
 
-  it('creates an all-ages or adult plan with custom duration once the form is valid', async () => {
+  it('creates an all-ages or adult plan with points-only pricing once the form is valid', async () => {
     api.createPassPlan.mockResolvedValue({ ...YEAR, id: '10', rating: 'TEEN', durationDays: 90 })
     const wrapper = mount(AdminContentPassPlanDialog, { props: { open: true, editing: null }, global })
 
     expect(wrapper.find('[data-testid="admin-content-pass-plan-rating-teen"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="admin-content-pass-plan-price-amount"]').exists()).toBe(false)
     await wrapper.get('[data-testid="admin-content-pass-plan-save"]').trigger('click')
+    expect(wrapper.get('[data-testid="admin-content-pass-plan-price-points"]').attributes('aria-invalid')).toBeDefined()
     expect(api.createPassPlan).not.toHaveBeenCalled()
     await wrapper.get('[data-testid="admin-content-pass-plan-rating-teen"]').trigger('click')
     await type(wrapper, 'admin-content-pass-plan-duration', '90')
@@ -52,16 +54,17 @@ describe('AdminContentPassPlanDialog', () => {
     expect(wrapper.emitted('saved')).toHaveLength(1)
   })
 
-  it('edits an existing plan in place', async () => {
+  it('edits an existing plan in place with points-only pricing and never submits priceAmount', async () => {
     api.updatePassPlan.mockResolvedValue(YEAR)
-    const wrapper = mount(AdminContentPassPlanDialog, { props: { open: true, editing: YEAR }, global })
+    const wrapper = mount(AdminContentPassPlanDialog, { props: { open: true, editing: { ...YEAR, priceAmount: '60.00' } }, global })
 
-    await type(wrapper, 'admin-content-pass-plan-price-amount', '58.80')
+    expect(wrapper.find('[data-testid="admin-content-pass-plan-price-amount"]').exists()).toBe(false)
+    await type(wrapper, 'admin-content-pass-plan-price-points', '580')
     await wrapper.get('[data-testid="admin-content-pass-plan-save"]').trigger('click')
     await flushPromises()
 
     expect(api.updatePassPlan).toHaveBeenCalledWith('9', expect.objectContaining({
-      name: '高级通行证', rating: 'ADULT', priceAmount: '58.80', durationDays: 30, listed: true
+      name: '高级通行证', rating: 'ADULT', pricePoints: 580, priceAmount: null, durationDays: 30, listed: true
     }), expect.anything())
     expect(api.createPassPlan).not.toHaveBeenCalled()
   })

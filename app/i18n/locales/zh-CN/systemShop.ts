@@ -32,6 +32,9 @@ export default {
     rechargeHint: '余额不够可以先充值，充值后回来购买。',
     shortOfFunds: '钱包里的钱刚刚不够了，这次没有扣款。',
     recharge: '去钱包充值',
+    earnPointsHint: '积分不够？可通过每日签到与成长任务赚取积分。',
+    shortOfPoints: '积分刚刚不够了，这次没有扣款。',
+    earnPoints: '去签到赚积分',
     confirm: '确认支付 {price}',
     paying: '支付中…',
     receipt: '{expiry}。购买单号 {purchaseNo}，扣款记录可以在钱包明细里查看。'

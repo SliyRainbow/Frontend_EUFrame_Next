@@ -26,8 +26,28 @@ const { t } = useI18n()
 
 const ICONS: Record<WalletPaymentMethod, string> = { POINTS: 'i-lucide-coins', BALANCE: 'i-lucide-wallet' }
 
-const showRecharge = computed(() => props.shortOfFunds
-  || props.options.some(option => option.method === 'BALANCE' && !option.affordable))
+const hasBalanceOption = computed(() => props.options.some(option => option.method === 'BALANCE'))
+const hasPointsOption = computed(() => props.options.some(option => option.method === 'POINTS'))
+
+/**
+ * 区分当前缺口属于积分还是现金余额：
+ * - 刚被钱包拒（shortOfFunds）时：优先看当前选中的付款方式；未选中时，若仅支持积分则按积分，否则按余额。
+ * - 尚未提交时：余额选项不够 → 引导去钱包充值；仅支持积分且积分不够 → 引导去签到与成长任务赚积分。
+ */
+const shortfallKind = computed<WalletPaymentMethod | null>(() => {
+  if (props.shortOfFunds) {
+    if (props.modelValue === 'POINTS') return 'POINTS'
+    if (props.modelValue === 'BALANCE') return 'BALANCE'
+    return hasPointsOption.value && !hasBalanceOption.value ? 'POINTS' : 'BALANCE'
+  }
+  if (props.options.some(option => option.method === 'BALANCE' && !option.affordable)) {
+    return 'BALANCE'
+  }
+  if (!hasBalanceOption.value && props.options.some(option => option.method === 'POINTS' && !option.affordable)) {
+    return 'POINTS'
+  }
+  return null
+})
 
 function detailOf(option: WalletPaymentOption): string {
   if (!option.affordable) return t(`systemShop.insufficient.${option.method.toLowerCase()}`)
@@ -72,7 +92,13 @@ function detailOf(option: WalletPaymentOption): string {
       </label>
     </div>
 
-    <p v-if="showRecharge" data-testid="wallet-pay-recharge" class="text-sm text-[var(--md-sys-color-on-surface-variant)]">
+    <p v-if="shortfallKind === 'POINTS'" data-testid="wallet-pay-earn-points" class="text-sm text-[var(--md-sys-color-on-surface-variant)]">
+      {{ shortOfFunds ? t('systemShop.shortOfPoints') : t('systemShop.earnPointsHint') }}
+      <NuxtLink to="/account/growth" class="font-medium text-[var(--md-sys-color-primary)] underline underline-offset-2">
+        {{ t('systemShop.earnPoints') }}
+      </NuxtLink>
+    </p>
+    <p v-else-if="shortfallKind === 'BALANCE'" data-testid="wallet-pay-recharge" class="text-sm text-[var(--md-sys-color-on-surface-variant)]">
       {{ shortOfFunds ? t('systemShop.shortOfFunds') : t('systemShop.rechargeHint') }}
       <NuxtLink to="/account/wallet" class="font-medium text-[var(--md-sys-color-primary)] underline underline-offset-2">
         {{ t('systemShop.recharge') }}

@@ -13,7 +13,7 @@ export default {
     },
     shop: {
       title: '装扮商城',
-      description: '头像框与头衔，用积分或余额购买，穿上之后别人在你的主页和评论里都看得到。',
+      description: '头像框与头衔，用积分兑换，穿上之后别人在你的主页和评论里都看得到。',
       buy: '购买',
       renew: '续费',
       owned: '已拥有',
