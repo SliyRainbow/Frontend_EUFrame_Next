@@ -521,7 +521,6 @@ onBeforeUnmount(() => {
             :alt="t('mascot.region', { name: companion.mascotName.value })"
             decoding="async"
             class="mascot-dock__fallback"
-            @click="companion.collapsed.value ? handleExpandFromPeek() : companion.handleCharacterTap()"
           >
         </div>
 
@@ -550,19 +549,19 @@ onBeforeUnmount(() => {
         />
 
         <!-- 完整展开态：分离角色互动与手持木牌快捷动作热区 -->
-        <template v-else-if="!companion.collapsed.value && phase === 'ready'">
+        <template v-else-if="!companion.collapsed.value && (phase === 'ready' || phase === 'fallback')">
           <button
-            v-if="characterStyle"
+            v-if="characterStyle || phase === 'fallback'"
             type="button"
             data-testid="mascot-character-hit"
-            class="mascot-dock__hit"
-            :style="characterStyle"
+            :class="['mascot-dock__hit', phase === 'fallback' && 'mascot-dock__hit--fallback']"
+            :style="phase === 'ready' ? characterStyle : undefined"
             :aria-label="t('mascot.characterLabel', { name: companion.mascotName.value })"
             :title="t('mascot.characterHint')"
             @click="companion.handleCharacterTap"
           />
           <button
-            v-if="signStyle"
+            v-if="phase === 'ready' && signStyle"
             type="button"
             data-testid="mascot-sign-hit"
             class="mascot-dock__hit mascot-dock__hit--sign"
@@ -774,11 +773,8 @@ onBeforeUnmount(() => {
   object-fit: contain;
   transform: scale(1.36);
   transform-origin: 50% 48%;
-  pointer-events: auto;
-  cursor: pointer;
+  pointer-events: none;
 }
-
-.mascot-dock.is-peeking .mascot-dock__fallback { pointer-events: none; }
 
 .mascot-dock__peek-hit {
   position: absolute;
@@ -807,6 +803,9 @@ onBeforeUnmount(() => {
   padding: 0;
   cursor: pointer;
   pointer-events: auto;
+}
+.mascot-dock__hit--fallback {
+  inset: 0;
 }
 .mascot-dock__hit:focus-visible {
   outline: 2px solid var(--md-sys-color-primary);

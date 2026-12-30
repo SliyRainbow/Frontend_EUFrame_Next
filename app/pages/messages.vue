@@ -376,54 +376,60 @@ async function openNotification(item: NotificationItem) {
             <li
               v-for="conv in center.conversations.value"
               :key="conv.otherUserId"
-              :data-testid="`messages-conversation-${conv.otherUserId}`"
               :class="[
-                'group flex cursor-pointer items-center gap-3 px-3 py-3 transition',
+                'group flex items-center gap-1 transition',
                 center.activeOtherUserId.value === conv.otherUserId
                   ? 'bg-blue-50/60 dark:bg-blue-950/20'
                   : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'
               ]"
-              @click="selectConversation(conv.otherUserId)"
             >
-              <img
-                v-if="safeImageUrl(conv.otherUserAvatar)"
-                loading="lazy"
-                decoding="async"
-                :src="safeImageUrl(conv.otherUserAvatar)"
-                :alt="conv.otherUserName"
-                class="size-10 shrink-0 rounded-full object-cover"
+              <button
+                type="button"
+                :data-testid="`messages-conversation-${conv.otherUserId}`"
+                :aria-current="center.activeOtherUserId.value === conv.otherUserId ? 'true' : undefined"
+                class="flex min-w-0 flex-1 cursor-pointer items-center gap-3 px-3 py-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--md-sys-color-primary)]"
+                @click="selectConversation(conv.otherUserId)"
               >
-              <span
-                v-else
-                class="grid size-10 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500"
-              >
-                <UIcon name="i-lucide-user" class="size-5" />
-              </span>
-              <div class="min-w-0 flex-1">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{{ conv.otherUserName }}</span>
-                  <span class="shrink-0 text-[11px] text-slate-400">{{ formatTime(conv.time) }}</span>
-                </div>
-                <div class="flex items-center justify-between gap-2">
-                  <span class="truncate text-xs text-slate-500 dark:text-slate-400">{{ collapseSmilies(conv.lastMessage, t('common.smilies.preview')) }}</span>
-                  <span
-                    v-if="conv.unreadCount > 0"
-                    :data-testid="`messages-conversation-unread-${conv.otherUserId}`"
-                    class="ui-surface--error grid h-4 min-w-4 shrink-0 place-items-center rounded-full px-1 text-[10px] font-bold leading-none"
-                  >
-                    {{ conv.unreadCount > 99 ? '99+' : conv.unreadCount }}
+                <img
+                  v-if="safeImageUrl(conv.otherUserAvatar)"
+                  loading="lazy"
+                  decoding="async"
+                  :src="safeImageUrl(conv.otherUserAvatar)"
+                  :alt="conv.otherUserName"
+                  class="size-10 shrink-0 rounded-full object-cover"
+                >
+                <span
+                  v-else
+                  class="grid size-10 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500"
+                >
+                  <UIcon name="i-lucide-user" class="size-5" aria-hidden="true" />
+                </span>
+                <span class="block min-w-0 flex-1">
+                  <span class="flex items-center justify-between gap-2">
+                    <span class="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{{ conv.otherUserName }}</span>
+                    <span class="shrink-0 text-[11px] text-slate-400">{{ formatTime(conv.time) }}</span>
                   </span>
-                </div>
-              </div>
+                  <span class="flex items-center justify-between gap-2">
+                    <span class="truncate text-xs text-slate-500 dark:text-slate-400">{{ collapseSmilies(conv.lastMessage, t('common.smilies.preview')) }}</span>
+                    <span
+                      v-if="conv.unreadCount > 0"
+                      :data-testid="`messages-conversation-unread-${conv.otherUserId}`"
+                      class="ui-surface--error grid h-4 min-w-4 shrink-0 place-items-center rounded-full px-1 text-[10px] font-bold leading-none"
+                    >
+                      {{ conv.unreadCount > 99 ? '99+' : conv.unreadCount }}
+                    </span>
+                  </span>
+                </span>
+              </button>
               <button
                 type="button"
                 :data-testid="`messages-conversation-hide-${conv.otherUserId}`"
                 :aria-label="t('messages.hideConversation')"
                 :title="t('messages.hideConversation')"
-                class="grid size-7 shrink-0 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-200/70 hover:text-slate-600 focus-visible:opacity-100 dark:hover:bg-slate-700 dark:hover:text-slate-200 md:opacity-0 md:group-hover:opacity-100"
-                @click.stop="requestHideConversation(conv)"
+                class="mr-2 grid size-7 shrink-0 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-200/70 hover:text-slate-600 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-primary)] dark:hover:bg-slate-700 dark:hover:text-slate-200 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
+                @click="requestHideConversation(conv)"
               >
-                <UIcon name="i-lucide-eye-off" class="size-3.5" />
+                <UIcon name="i-lucide-eye-off" class="size-3.5" aria-hidden="true" />
               </button>
             </li>
             <li v-if="center.hasMoreConversations.value" class="px-4 py-3 text-center">
@@ -461,59 +467,63 @@ async function openNotification(item: NotificationItem) {
               <li
                 v-for="item in visibleNotifications"
                 :key="item.id"
-                :data-testid="`notification-${item.id}`"
-                class="flex cursor-pointer items-start gap-3 px-3 py-3 transition hover:bg-slate-50 dark:hover:bg-slate-800/50"
-                @click="openNotification(item)"
               >
-                <img
-                  v-if="safeImageUrl(item.actorAvatar)"
-                  loading="lazy"
-                  decoding="async"
-                  :src="safeImageUrl(item.actorAvatar)"
-                  :alt="item.actorName ?? ''"
-                  class="size-9 shrink-0 rounded-full object-cover"
+                <button
+                  type="button"
+                  :data-testid="`notification-${item.id}`"
+                  class="flex w-full cursor-pointer items-start gap-3 px-3 py-3 text-left transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--md-sys-color-primary)] dark:hover:bg-slate-800/50"
+                  @click="openNotification(item)"
                 >
-                <span
-                  v-else
-                  class="grid size-9 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500"
-                >
-                  <UIcon :name="isSystemNotification(item) ? 'i-lucide-shield-check' : 'i-lucide-user'" class="size-4" />
-                </span>
-                <div class="min-w-0 flex-1">
-                  <p class="text-xs text-slate-700 dark:text-slate-200">
-                    <span v-if="!isSystemNotification(item)" class="font-semibold">{{ item.actorName ?? t('messages.notifications.system') }}</span>
-                    <span v-else class="font-semibold">{{ t('messages.notifications.system') }}</span>
-                    {{ notificationText(item) }}
-                  </p>
-                  <p v-if="item.payload.topicTitle || item.payload.articleTitle || item.payload.title" class="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
-                    《{{ item.payload.topicTitle || item.payload.articleTitle || item.payload.title }}》
-                  </p>
-                  <p v-if="item.payload.excerpt" class="mt-0.5 truncate text-[11px] text-slate-400">
-                    {{ item.payload.excerpt }}
-                  </p>
-                  <p v-if="item.payload.reason && !item.type.startsWith('MODERATION_REPORT_')" class="mt-0.5 text-[11px] text-orange-500">
-                    {{ reasonText(item) }}
-                  </p>
-                  <p v-if="item.payload.handleNote || item.payload.reviewNote" class="mt-0.5 break-words text-[11px] text-slate-500 dark:text-slate-400">
-                    {{ t('messages.notifications.note', { note: item.payload.handleNote || item.payload.reviewNote }) }}
-                  </p>
-                  <!-- 订单与售后：订单号、物流、金额或积分、拒绝原因这些事实，一条一行 -->
-                  <p
-                    v-for="detail in commerceNotificationDetails(item, t)"
-                    :key="detail.key"
-                    :data-testid="`notification-${item.id}-${detail.key}`"
-                    class="mt-0.5 break-words text-[11px]"
-                    :class="detail.emphasis ? 'text-orange-500' : 'text-slate-500 dark:text-slate-400'"
+                  <img
+                    v-if="safeImageUrl(item.actorAvatar)"
+                    loading="lazy"
+                    decoding="async"
+                    :src="safeImageUrl(item.actorAvatar)"
+                    :alt="item.actorName ?? ''"
+                    class="size-9 shrink-0 rounded-full object-cover"
                   >
-                    {{ detail.text }}
-                  </p>
-                  <p class="mt-1 text-[11px] text-slate-400">{{ formatTime(item.createdAt) }}</p>
-                </div>
-                <span
-                  v-if="!item.read"
-                  :data-testid="`notification-unread-${item.id}`"
-                  class="mt-1.5 size-2 shrink-0 rounded-full bg-red-500"
-                />
+                  <span
+                    v-else
+                    class="grid size-9 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500"
+                  >
+                    <UIcon :name="isSystemNotification(item) ? 'i-lucide-shield-check' : 'i-lucide-user'" class="size-4" aria-hidden="true" />
+                  </span>
+                  <span class="block min-w-0 flex-1">
+                    <span class="block text-xs text-slate-700 dark:text-slate-200">
+                      <span v-if="!isSystemNotification(item)" class="font-semibold">{{ item.actorName ?? t('messages.notifications.system') }}</span>
+                      <span v-else class="font-semibold">{{ t('messages.notifications.system') }}</span>
+                      {{ notificationText(item) }}
+                    </span>
+                    <span v-if="item.payload.topicTitle || item.payload.articleTitle || item.payload.title" class="mt-0.5 block truncate text-xs text-slate-500 dark:text-slate-400">
+                      《{{ item.payload.topicTitle || item.payload.articleTitle || item.payload.title }}》
+                    </span>
+                    <span v-if="item.payload.excerpt" class="mt-0.5 block truncate text-[11px] text-slate-400">
+                      {{ item.payload.excerpt }}
+                    </span>
+                    <span v-if="item.payload.reason && !item.type.startsWith('MODERATION_REPORT_')" class="mt-0.5 block text-[11px] text-orange-500">
+                      {{ reasonText(item) }}
+                    </span>
+                    <span v-if="item.payload.handleNote || item.payload.reviewNote" class="mt-0.5 block break-words text-[11px] text-slate-500 dark:text-slate-400">
+                      {{ t('messages.notifications.note', { note: item.payload.handleNote || item.payload.reviewNote }) }}
+                    </span>
+                    <!-- 订单与售后：订单号、物流、金额或积分、拒绝原因这些事实，一条一行 -->
+                    <span
+                      v-for="detail in commerceNotificationDetails(item, t)"
+                      :key="detail.key"
+                      :data-testid="`notification-${item.id}-${detail.key}`"
+                      class="mt-0.5 block break-words text-[11px]"
+                      :class="detail.emphasis ? 'text-orange-500' : 'text-slate-500 dark:text-slate-400'"
+                    >
+                      {{ detail.text }}
+                    </span>
+                    <span class="mt-1 block text-[11px] text-slate-400">{{ formatTime(item.createdAt) }}</span>
+                  </span>
+                  <span
+                    v-if="!item.read"
+                    :data-testid="`notification-unread-${item.id}`"
+                    class="mt-1.5 size-2 shrink-0 rounded-full bg-red-500"
+                  />
+                </button>
               </li>
             </ul>
             <LoadErrorState
