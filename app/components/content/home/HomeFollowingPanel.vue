@@ -14,6 +14,7 @@ import { useFollowingTimeline } from '../../../composables/feed/useFollowingTime
 import { useElementWidth } from '../../../composables/ui/useElementWidth'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { prefersReducedMotion } from '../../../composables/ui/useReducedMotion'
+import { useTablist } from '../../../composables/ui/useTablist'
 import {
   followingEntryKey,
   type FollowingAuthor,
@@ -106,6 +107,19 @@ function selectFilter(filter: FollowingFilter) {
   void timeline.setFilter(filter)
 }
 
+const {
+  tablistRef: filterTablistRef,
+  tablistAttrs: filterTablistAttrs,
+  tabAttrs: filterTabAttrs,
+  panelAttrs: filterPanelAttrs,
+  onKeydown: onFilterTabKeydown
+} = useTablist<FollowingFilter>({
+  keys: FILTERS,
+  activeKey: () => timeline.filter.value,
+  onSelect: selectFilter,
+  isPanelMounted: filter => filter === timeline.filter.value
+})
+
 /** 侧栏是吸顶的，往下翻很远时也能点；换了人就把流的开头带回视野，而不是停在一片空白里。 */
 function selectAuthor(author: FollowingAuthor | null) {
   void timeline.setAuthor(author)
@@ -189,18 +203,19 @@ function react(entry: FollowingEntry) {
 
       <div ref="stream" data-testid="following-stream" class="min-w-0 max-w-2xl flex-1 scroll-mt-20">
         <div
+          ref="filterTablistRef"
+          v-bind="filterTablistAttrs"
           data-testid="following-filters"
-          role="tablist"
           :aria-label="t('feed.following.filter.label')"
           class="mb-3 flex items-center gap-1"
+          @keydown="onFilterTabKeydown"
         >
           <button
             v-for="filter in FILTERS"
             :key="filter"
             type="button"
-            role="tab"
+            v-bind="filterTabAttrs(filter)"
             :data-testid="`following-filter-${filter}`"
-            :aria-selected="timeline.filter.value === filter"
             class="h-8 rounded-full px-3.5 text-sm font-medium transition-colors"
             :class="timeline.filter.value === filter
               ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'
@@ -209,6 +224,7 @@ function react(entry: FollowingEntry) {
           >{{ t(`feed.following.filter.${filter}`) }}</button>
         </div>
 
+        <div v-bind="filterPanelAttrs()">
         <div
           v-if="timeline.author.value"
           data-testid="following-author-scope"
@@ -290,6 +306,7 @@ function react(entry: FollowingEntry) {
             @load-more="timeline.loadMore()"
           />
         </template>
+        </div>
       </div>
 
       <aside

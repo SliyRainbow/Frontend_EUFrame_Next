@@ -528,6 +528,7 @@ export default {
       likes: 'Likes'
     },
     tabs: {
+      label: 'Profile sections',
       works: 'Works',
       posts: 'Updates',
       favorites: 'Favorites',

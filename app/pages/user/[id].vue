@@ -40,6 +40,7 @@ import { usePublicProfile } from '../../composables/user/usePublicProfile'
 import { useUserCollectionFolders } from '../../composables/user/useUserCollectionFolders'
 import { useUserContent, type FavoriteKind, type UserContentTabKey } from '../../composables/user/useUserContent'
 import { useSeo } from '../../composables/ui/useSeo'
+import { useTablist } from '../../composables/ui/useTablist'
 import { totalFavoriteCount } from '../../features/user/api/profile'
 import { blockUser, fetchBlockStatus, unblockUser } from '../../features/user/api/userBlocks'
 import { ApiError } from '../../services/http'
@@ -164,6 +165,19 @@ function selectTab(key: UserContentTabKey) {
   }
   void router.replace({ query })
 }
+
+const {
+  tablistRef: profileTablistRef,
+  tablistAttrs: profileTablistAttrs,
+  tabAttrs: profileTabAttrs,
+  panelAttrs: profilePanelAttrs,
+  onKeydown: onProfileTabKeydown
+} = useTablist<UserContentTabKey>({
+  keys: () => tabs.value.map(tab => tab.key),
+  activeKey: activeTab,
+  onSelect: selectTab,
+  isPanelMounted: key => key === activeTab.value
+})
 
 const content = useUserContent()
 const userFolders = useUserCollectionFolders()
@@ -626,13 +640,18 @@ function onMessage() {
       </ProfileHero>
 
       <section v-if="!restricted" data-testid="user-home-content" class="mt-4 overflow-hidden rounded-[var(--md-sys-shape-extra-large)]">
-        <nav class="flex gap-2 overflow-x-auto px-4 pt-4 pb-1 sm:px-6 sm:pt-5" role="tablist">
+        <nav
+          ref="profileTablistRef"
+          v-bind="profileTablistAttrs"
+          :aria-label="t('userHome.tabs.label')"
+          class="flex gap-2 overflow-x-auto px-4 pt-4 pb-1 sm:px-6 sm:pt-5"
+          @keydown="onProfileTabKeydown"
+        >
           <button
             v-for="tab in tabs"
             :key="tab.key"
             type="button"
-            role="tab"
-            :aria-selected="activeTab === tab.key ? 'true' : 'false'"
+            v-bind="profileTabAttrs(tab.key)"
             :class="[
               'inline-flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors',
               activeTab === tab.key
@@ -662,6 +681,7 @@ function onMessage() {
           收藏分组只在自己主页上出现：收藏的帖子与商品都是私有数据，
           接口也只认登录态，别人来看这里就只有公开的作品收藏，不必多一排空壳按钮。
         -->
+        <div v-bind="profilePanelAttrs()">
         <div
           v-if="activeTab === 'favorites' && isSelf && visibleFavoriteKinds.length > 1"
           data-testid="user-home-favorite-kinds"
@@ -792,6 +812,7 @@ function onMessage() {
               </button>
             </div>
           </template>
+        </div>
         </div>
       </section>
     </template>

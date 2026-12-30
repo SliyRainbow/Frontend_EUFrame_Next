@@ -1108,6 +1108,7 @@ export default {
         confirmCount: { select: '选择（{count}）', insert: '插入（{count}）', add: '添加（{count}）' },
         picked: '已选 {count} 项', pickedOf: '已选 {count} / {max} 项', clear: '清空', full: '已选满，取消一项才能换选', used: '已添加',
         inCurrentWork: '本稿已引用',
+        scopeLabel: '素材范围',
         allKinds: '全部类型',
         searchPlaceholder: '搜索文件名（如 EP01、.ass、cover）…',
         clearSearch: '清除搜索关键词',

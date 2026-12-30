@@ -8,8 +8,9 @@
  * - 游戏：独立「版本与下载资源核验」舞台（含安装包/网盘链接下载权限与展示媒体）
  * - 文学：独立「多章小说审阅台」舞台
  */
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import { useI18n } from '#imports'
+import { createTablistIds } from '../../../composables/ui/useTablist'
 import RichTextContent from '../../shared/RichTextContent.vue'
 import GalleryImageCollection from '../../content/detail/GalleryImageCollection.vue'
 import MusicPlayer from '../../content/music/MusicPlayer.vue'
@@ -43,6 +44,11 @@ const content = computed(() => props.article.content)
 
 const video = computed(() => content.value.kind === 'VIDEO' ? mapContentArticleToVideoDetail(props.article) : null)
 const videoEpisodes = computed(() => video.value?.episodes ?? [])
+const episodeTabsPrefix = `review-video-episodes-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
+const activeEpisodeIds = computed(() => {
+  const safeIdx = Math.min(Math.max(0, episode.value), Math.max(0, videoEpisodes.value.length - 1))
+  return createTablistIds(episodeTabsPrefix, safeIdx)
+})
 const videoEpisode = computed(() => content.value.kind === 'VIDEO' ? content.value.episodes[episode.value] ?? null : null)
 const videoPlayer = computed(() => {
   const shown = video.value?.episodes[episode.value]
@@ -77,17 +83,24 @@ watch(episode, () => {
           v-if="videoPlayer || videoEpisode"
           :class="['review-video-stage', { 'review-video-stage--multi': videoEpisodes.length > 1 }]"
         >
-          <VideoPlayerPanel v-if="videoPlayer" preview :player="videoPlayer" :max-height="PLAYER_MAX_HEIGHT" />
-          <div v-else-if="videoEpisode" class="review-article__screen">
-            <div class="review-unavailable review-unavailable--dark">
-              <UIcon name="i-lucide-file-x" />
-              <span>{{ t(`${PREVIEW}.unavailableFile`, { id: videoEpisode.source.id }) }}</span>
+          <div
+            v-bind="videoEpisodes.length > 1
+              ? { id: activeEpisodeIds.panelId, role: 'tabpanel', 'aria-labelledby': activeEpisodeIds.tabId }
+              : undefined"
+          >
+            <VideoPlayerPanel v-if="videoPlayer" preview :player="videoPlayer" :max-height="PLAYER_MAX_HEIGHT" />
+            <div v-else-if="videoEpisode" class="review-article__screen">
+              <div class="review-unavailable review-unavailable--dark">
+                <UIcon name="i-lucide-file-x" />
+                <span>{{ t(`${PREVIEW}.unavailableFile`, { id: videoEpisode.source.id }) }}</span>
+              </div>
             </div>
           </div>
           <ReviewVideoEpisodes
             v-if="videoEpisodes.length > 1"
             v-model="episode"
             :episodes="videoEpisodes"
+            :id-prefix="episodeTabsPrefix"
           />
         </div>
       </template>

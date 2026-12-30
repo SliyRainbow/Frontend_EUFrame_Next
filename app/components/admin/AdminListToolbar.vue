@@ -11,6 +11,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import SearchField from '../ui/SearchField.vue'
+import { useTablist } from '../../composables/ui/useTablist'
 
 export interface AdminToolbarTab {
   key: string
@@ -24,6 +25,10 @@ const props = withDefaults(defineProps<{
   activeKey?: string
   /** 状态分段栏的无障碍名称 */
   tabsLabel?: string
+  /** 可选自定义 ID 前缀，用于外部将表格区域以 `role="tabpanel"` 关联到当前页签 */
+  idPrefix?: string
+  /** 可选外部受控面板 ID；传入后激活页签将输出 `aria-controls` 指向该面板 */
+  panelId?: string
   pending?: boolean
   /** 是否展示关键字搜索框 */
   searchable?: boolean
@@ -34,6 +39,8 @@ const props = withDefaults(defineProps<{
   tabs: () => [],
   activeKey: 'all',
   tabsLabel: '',
+  idPrefix: undefined,
+  panelId: undefined,
   pending: false,
   searchable: false,
   searchValue: '',
@@ -50,8 +57,8 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 const tabsHost = ref<HTMLElement | null>(null)
-const activeIndex = computed(() => Math.max(0, props.tabs.findIndex(tab => tab.key === props.activeKey)))
 const singleHeading = computed(() => props.tabs[0]?.label || props.tabsLabel)
+const resolvedTabsLabel = computed(() => props.tabsLabel?.trim() || t('admin.common.statusFilterTabs'))
 
 const glider = ref({ ready: false, left: 0, top: 0, width: 0, height: 0 })
 const gliderAnimated = ref(false)
@@ -115,30 +122,31 @@ function selectTab(key: string) {
   }
 }
 
-function onTabsKeydown(event: KeyboardEvent) {
-  const count = props.tabs.length
-  if (count <= 1) return
-  let nextIndex = -1
-  if (event.key === 'ArrowRight') {
-    nextIndex = (activeIndex.value + 1) % count
-  } else if (event.key === 'ArrowLeft') {
-    nextIndex = (activeIndex.value - 1 + count) % count
-  } else if (event.key === 'Home') {
-    nextIndex = 0
-  } else if (event.key === 'End') {
-    nextIndex = count - 1
-  }
-  if (nextIndex < 0) return
-  event.preventDefault()
-  const nextTab = props.tabs[nextIndex]
-  if (!nextTab) return
-  selectTab(nextTab.key)
-  void nextTick(() => {
-    tabsHost.value
-      ?.querySelector<HTMLElement>(`[data-testid="${props.testId}-tab-${nextTab.key}"]`)
-      ?.focus()
-  })
-}
+const {
+  tabId,
+  panelId: resolvePanelId,
+  tablistAttrs,
+  tabAttrs,
+  panelAttrs,
+  onKeydown: onTabsKeydown
+} = useTablist<string>({
+  keys: () => props.tabs.map(tab => tab.key),
+  activeKey: () => props.activeKey,
+  onSelect: selectTab,
+  idPrefix: () => props.idPrefix,
+  tablistRef: tabsHost,
+  panelIdFor: props.panelId ? () => props.panelId : undefined,
+  isPanelMounted: key => Boolean(props.panelId) && key === props.activeKey
+})
+
+const activeTabId = computed(() => tabId(props.activeKey))
+
+defineExpose({
+  tabId,
+  panelId: resolvePanelId,
+  activeTabId,
+  panelAttrs
+})
 
 watch(() => props.activeKey, () => {
   void nextTick(() => syncActiveTabGeometry(true, true))
@@ -178,9 +186,9 @@ onBeforeUnmount(() => {
       <div
         v-if="tabs.length > 1"
         ref="tabsHost"
-        role="tablist"
+        v-bind="tablistAttrs"
         class="admin-list-toolbar__tabs"
-        :aria-label="tabsLabel || undefined"
+        :aria-label="resolvedTabsLabel"
         :data-glider-ready="glider.ready ? 'true' : 'false'"
         @keydown="onTabsKeydown"
       >
@@ -194,9 +202,7 @@ onBeforeUnmount(() => {
           v-for="tab in tabs"
           :key="tab.key"
           type="button"
-          role="tab"
-          :aria-selected="tab.key === activeKey ? 'true' : 'false'"
-          :tabindex="tab.key === activeKey ? 0 : -1"
+          v-bind="tabAttrs(tab.key)"
           :active="tab.key === activeKey ? 'true' : undefined"
           :class="[
             'admin-list-toolbar__tab',

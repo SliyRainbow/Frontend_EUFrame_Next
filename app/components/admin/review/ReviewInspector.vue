@@ -5,8 +5,9 @@
  * - 紧接封面下方为去嵌套盒的「作者与状态一体头」（剔除冗余工程 ID 与乐观锁版本号），再以同心圆角分段胶囊切换「概览 / 素材 / 记录」；
  * - 素材列表统一支持页内灯箱看图与后台授权许可下载，彻底杜绝直连 `/content` 触发网关 `embedding` 或 `403` 拦截。
  */
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import { useI18n } from '#imports'
+import { createTablistIds } from '../../../composables/ui/useTablist'
 import StatusBadge, { type StatusTone } from '../../ui/StatusBadge.vue'
 import InspectorGameDeliverables from './inspector/InspectorGameDeliverables.vue'
 import ReviewEmptyState from './ReviewEmptyState.vue'
@@ -37,6 +38,10 @@ interface InspectorSpecItem {
 type InspectorTab = 'overview' | 'media' | 'history'
 
 const MEDIA_COLLAPSE_LIMIT = 6
+const inspectorTabsPrefix = `review-inspector-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
+const overviewPanelIds = createTablistIds(inspectorTabsPrefix, 'overview')
+const mediaPanelIds = createTablistIds(inspectorTabsPrefix, 'media')
+const historyPanelIds = createTablistIds(inspectorTabsPrefix, 'history')
 
 const props = withDefaults(defineProps<{
   detail: ContentReviewDetail
@@ -489,9 +494,20 @@ function eventReasonCode(event: ReviewEvent): string {
       {{ t(`${WORKBENCH}.queueRemaining`, { count: queueRemaining }) }}
     </div>
 
-    <ReviewInspectorTabs v-model="activeTab" :items="tabItems" :label="t(`${INSPECTOR}.tabs.label`)" />
+    <ReviewInspectorTabs
+      v-model="activeTab"
+      :items="tabItems"
+      :label="t(`${INSPECTOR}.tabs.label`)"
+      :id-prefix="inspectorTabsPrefix"
+    />
 
-    <div v-show="activeTab === 'overview'" role="tabpanel" :aria-label="t(`${INSPECTOR}.tabs.overview`)" class="inspector-pane ui-pane-in">
+    <div
+      v-show="activeTab === 'overview'"
+      :id="overviewPanelIds.panelId"
+      role="tabpanel"
+      :aria-labelledby="overviewPanelIds.tabId"
+      class="inspector-pane ui-pane-in"
+    >
       <section class="inspector-section" data-testid="review-work-info">
         <span class="sr-only" data-testid="review-article-title">{{ article.title }}</span>
         <div v-if="!resolvedCoverUrl" data-testid="review-cover-thumb" class="work-cover__empty">
@@ -645,7 +661,13 @@ function eventReasonCode(event: ReviewEvent): string {
       </section>
     </div>
 
-    <div v-show="activeTab === 'media'" role="tabpanel" :aria-label="t(`${INSPECTOR}.tabs.media`)" class="inspector-pane ui-pane-in">
+    <div
+      v-show="activeTab === 'media'"
+      :id="mediaPanelIds.panelId"
+      role="tabpanel"
+      :aria-labelledby="mediaPanelIds.tabId"
+      class="inspector-pane ui-pane-in"
+    >
       <InspectorGameDeliverables
         v-if="article.content.kind === 'GAME' && gameDeliverableInfo.hasAny"
         :article-id="detail.id"
@@ -733,7 +755,13 @@ function eventReasonCode(event: ReviewEvent): string {
       />
     </div>
 
-    <div v-show="activeTab === 'history'" role="tabpanel" :aria-label="t(`${INSPECTOR}.tabs.history`)" class="inspector-pane ui-pane-in">
+    <div
+      v-show="activeTab === 'history'"
+      :id="historyPanelIds.panelId"
+      role="tabpanel"
+      :aria-labelledby="historyPanelIds.tabId"
+      class="inspector-pane ui-pane-in"
+    >
       <ReviewInspectorTimeline :events="detail.history" test-prefix="review-event-" :empty-message="t(`${INSPECTOR}.history.empty`)">
         <template #action="{ event }">
           <span v-if="event.revision" class="timeline__target">{{ t(`${INSPECTOR}.history.revision`) }}</span>

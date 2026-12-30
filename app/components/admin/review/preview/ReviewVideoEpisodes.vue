@@ -8,11 +8,17 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import MediaPlayingWave from '../../../media/MediaPlayingWave.vue'
+import { useTablist } from '../../../../composables/ui/useTablist'
 import type { VideoEpisodeDTO } from '../../../../features/content/model/videoDetail'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   episodes: VideoEpisodeDTO[]
-}>()
+  idPrefix?: string
+  panelId?: string
+}>(), {
+  idPrefix: undefined,
+  panelId: undefined
+})
 
 const activeIndex = defineModel<number>({ default: 0 })
 
@@ -41,6 +47,30 @@ function selectEpisode(index: number) {
 function stepEpisode(delta: number) {
   selectEpisode(safeIndex.value + delta)
 }
+
+const {
+  tabId,
+  panelId: resolvePanelId,
+  tablistAttrs,
+  tabAttrs,
+  panelAttrs,
+  onKeydown: onEpisodesKeydown
+} = useTablist<number>({
+  keys: () => props.episodes.map((_, index) => index),
+  activeKey: safeIndex,
+  onSelect: selectEpisode,
+  idPrefix: () => props.idPrefix,
+  orientation: () => (expanded.value ? 'grid' : 'horizontal'),
+  tablistRef: stripRef,
+  panelIdFor: props.panelId ? () => props.panelId : undefined,
+  isPanelMounted: index => index === safeIndex.value && Boolean(props.panelId || props.idPrefix)
+})
+
+defineExpose({
+  tabId,
+  panelId: resolvePanelId,
+  panelAttrs
+})
 
 function scrollActiveIntoView() {
   if (expanded.value) return
@@ -125,19 +155,19 @@ watch([safeIndex, expanded], () => {
 
     <div
       ref="stripRef"
-      role="tablist"
+      v-bind="tablistAttrs"
       :aria-label="t(`${VIDEO_PREVIEW}.episodesTitle`)"
       :class="expanded ? 'review-video-episodes__grid' : 'review-video-episodes__strip'"
+      @keydown="onEpisodesKeydown"
     >
       <component
         :is="index === safeIndex ? 'md-filled-tonal-button' : 'md-text-button'"
         v-for="(item, index) in episodes"
         :key="item.id || `ep-${index}`"
         type="button"
-        role="tab"
+        v-bind="tabAttrs(index)"
         data-testid="video-episode-item"
         :data-episode-index="index"
-        :aria-selected="index === safeIndex ? 'true' : 'false'"
         :aria-current="index === safeIndex ? 'true' : undefined"
         :title="`${index + 1}. ${episodeTitle(item, index)}${item.duration ? ` (${item.duration})` : ''}`"
         :class="[

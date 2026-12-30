@@ -6,10 +6,11 @@
  * 2. 新用户首次访问冷启动兴趣引导词条排序与管理（`AdminInterestOptionsEditor`）；
  * 3. 全文检索与同义词引擎（Meilisearch / PostgreSQL）实时健康状态与索引同步（`AdminSearchEngineStatusCard`）。
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, useId, watch } from 'vue'
 import { useI18n, useRoute, useRouter, useRuntimeConfig } from '#imports'
 import PageHeader from '../../ui/PageHeader.vue'
 import AdminSectionSwitch, { type AdminSwitchOption } from '../AdminSectionSwitch.vue'
+import { createTablistIds } from '../../../composables/ui/useTablist'
 import AdminInterestOptionsEditor from '../content/AdminInterestOptionsEditor.vue'
 import AdminSearchEngineStatusCard from '../content/AdminSearchEngineStatusCard.vue'
 import AdminRecommendationMetrics from '../recommendation/AdminRecommendationMetrics.vue'
@@ -25,6 +26,10 @@ import { ApiError } from '../../../services/http'
 type DiscoveryTab = 'metrics' | 'interests' | 'searchEngine'
 
 const { t } = useI18n()
+const sectionTabsPrefix = `admin-discovery-section-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
+const metricsPanelIds = createTablistIds(sectionTabsPrefix, 'metrics')
+const interestsPanelIds = createTablistIds(sectionTabsPrefix, 'interests')
+const searchEnginePanelIds = createTablistIds(sectionTabsPrefix, 'searchEngine')
 const route = useRoute()
 const router = useRouter()
 const feedback = useFeedback()
@@ -175,15 +180,28 @@ onMounted(() => {
       :options="sectionOptions"
       :model-value="activeTab"
       :aria-label="t('admin.recommendationMetrics.workspaceTitle')"
+      :id-prefix="sectionTabsPrefix"
+      panel-mode="multi"
       test-id="admin-discovery-section-switch"
       @update:model-value="switchTab"
     />
 
-    <div v-show="activeTab === 'metrics'">
+    <div
+      v-show="activeTab === 'metrics'"
+      :id="metricsPanelIds.panelId"
+      role="tabpanel"
+      :aria-labelledby="metricsPanelIds.tabId"
+    >
       <AdminRecommendationMetrics :show-header="false" />
     </div>
 
-    <div v-show="activeTab === 'interests'" class="admin-surface-card p-1">
+    <div
+      v-show="activeTab === 'interests'"
+      :id="interestsPanelIds.panelId"
+      role="tabpanel"
+      :aria-labelledby="interestsPanelIds.tabId"
+      class="admin-surface-card p-1"
+    >
       <div v-if="optionsPending && !optionsLoaded" class="space-y-3 p-5">
         <div class="ef-shimmer h-6 w-48 rounded-lg" />
         <div class="ef-shimmer h-16 rounded-xl" />
@@ -204,7 +222,13 @@ onMounted(() => {
       />
     </div>
 
-    <div v-show="activeTab === 'searchEngine'" class="space-y-2.5">
+    <div
+      v-show="activeTab === 'searchEngine'"
+      :id="searchEnginePanelIds.panelId"
+      role="tabpanel"
+      :aria-labelledby="searchEnginePanelIds.tabId"
+      class="space-y-2.5"
+    >
       <AdminSearchEngineStatusCard
         :status="searchStatus"
         :syncing="syncing"

@@ -7,6 +7,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import { useAdminMediaDownload } from '../../../../composables/admin/useAdminMediaDownload'
+import { useTablist } from '../../../../composables/ui/useTablist'
 import type {
   ArticleTypedContent,
   GameDownloadLink,
@@ -44,6 +45,21 @@ const { isDownloading, downloadMediaAsset } = useAdminMediaDownload()
 const activeReleaseIndex = ref(0)
 const copiedKey = ref('')
 let copyTimer: ReturnType<typeof setTimeout> | null = null
+
+const {
+  tablistRef: releaseTablistRef,
+  tablistAttrs: releaseTablistAttrs,
+  tabAttrs: releaseTabAttrs,
+  panelAttrs: releasePanelAttrs,
+  onKeydown: onReleaseTabKeydown
+} = useTablist<number>({
+  keys: () => props.content.releases.map((_, idx) => idx),
+  activeKey: activeReleaseIndex,
+  onSelect: (idx) => {
+    activeReleaseIndex.value = idx
+  },
+  isPanelMounted: idx => props.content.releases.length > 1 && idx === activeReleaseIndex.value
+})
 
 onBeforeUnmount(() => {
   if (copyTimer) clearTimeout(copyTimer)
@@ -234,19 +250,20 @@ async function copyValue(key: string, raw: string | null | undefined) {
     <!-- 多发行版本紧凑胶囊切换栏 -->
     <div
       v-if="content.releases.length > 1"
+      ref="releaseTablistRef"
+      v-bind="releaseTablistAttrs"
       class="deliverables__version-tabs"
-      role="tablist"
       :aria-label="t(`${INSPECTOR}.media.deliverablesHeading`)"
       data-testid="review-game-version-tabs"
+      @keydown="onReleaseTabKeydown"
     >
       <component
         :is="idx === activeReleaseIndex ? 'md-filled-tonal-button' : 'md-text-button'"
         v-for="(rel, idx) in content.releases"
         :key="rel.id || `rel-${idx}`"
         type="button"
-        role="tab"
+        v-bind="releaseTabAttrs(idx)"
         class="deliverables__version-tab"
-        :aria-selected="idx === activeReleaseIndex"
         :data-testid="`review-game-release-tab-${idx}`"
         @click="activeReleaseIndex = idx"
       >
@@ -258,6 +275,7 @@ async function copyValue(key: string, raw: string | null | undefined) {
     <div
       v-if="activeRelease"
       :key="`rel-${activeRelease.id || activeReleaseIndex}`"
+      v-bind="content.releases.length > 1 ? releasePanelAttrs() : undefined"
       class="deliverables__pane ui-pane-in"
     >
       <div

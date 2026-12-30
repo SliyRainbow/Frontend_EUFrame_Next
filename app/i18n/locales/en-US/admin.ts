@@ -1478,6 +1478,8 @@ export default {
       next: 'Next',
       keywordPlaceholder: 'Search keyword',
       clearSearch: 'Clear search',
+      sectionSwitch: 'Section switch',
+      statusFilterTabs: 'Status filter',
       noPermission: 'Current account is not an admin',
       saveSuccess: 'Saved',
       deleteSuccess: 'Deleted',
@@ -2314,6 +2316,7 @@ export default {
       clear: 'Clear',
       searchPlaceholder: 'Search icons by keyword (e.g. film, music, chat)…',
       empty: 'No matching icons found',
+      categoriesLabel: 'Filter icons by category',
       categories: {
         all: 'All',
         media: 'Media',

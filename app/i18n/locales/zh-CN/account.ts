@@ -532,6 +532,7 @@ export default {
       likes: '获赞'
     },
     tabs: {
+      label: '个人主页栏目',
       works: '作品',
       posts: '动态',
       favorites: '收藏',

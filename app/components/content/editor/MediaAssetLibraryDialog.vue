@@ -16,6 +16,7 @@ import {
   type MediaAssetCatalogLoader
 } from '../../../composables/media/useMediaAssetCatalog'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
+import { useTablist } from '../../../composables/ui/useTablist'
 import type { MediaAssetKind, MediaAssetSummary } from '../../../features/media/model/asset'
 import MediaAssetLibraryOption from './MediaAssetLibraryOption.vue'
 
@@ -184,6 +185,21 @@ function switchScope(nextScope: string): void {
   if (props.open) void catalog.reload()
 }
 
+const hasScopeTabs = computed(() => Boolean(props.scopes && props.scopes.length > 1))
+
+const {
+  tablistRef: scopeTablistRef,
+  tablistAttrs: scopeTablistAttrs,
+  tabAttrs: scopeTabAttrs,
+  panelAttrs: scopePanelAttrs,
+  onKeydown: onScopeTabKeydown
+} = useTablist<string>({
+  keys: () => (props.scopes ?? []).map(option => option.value),
+  activeKey: activeScope,
+  onSelect: switchScope,
+  isPanelMounted: key => hasScopeTabs.value && key === activeScope.value
+})
+
 function switchKindFilter(nextKind: MediaAssetKind | ''): void {
   if (activeKindFilter.value === nextKind) return
   activeKindFilter.value = nextKind
@@ -274,17 +290,19 @@ onBeforeUnmount(() => {
       <!-- 作用域分段胶囊（后台修订态区分「原作者作品素材」与「我的工作媒体库」） + 文件名即时检索栏 -->
       <div class="library-toolbar">
         <div
-          v-if="scopes && scopes.length > 1"
+          v-if="hasScopeTabs"
+          ref="scopeTablistRef"
+          v-bind="scopeTablistAttrs"
+          :aria-label="t('creator.mediaAsset.library.scopeLabel')"
           class="library-scope-tabs"
-          role="tablist"
+          @keydown="onScopeTabKeydown"
         >
           <button
             v-for="scopeOption in scopes"
             :key="scopeOption.value"
             type="button"
-            role="tab"
+            v-bind="scopeTabAttrs(scopeOption.value)"
             :data-testid="`media-library-scope-${scopeOption.value}`"
-            :aria-selected="activeScope === scopeOption.value"
             class="library-scope-tab"
             :class="{ 'library-scope-tab--active': activeScope === scopeOption.value }"
             @click="switchScope(scopeOption.value)"
@@ -319,6 +337,7 @@ onBeforeUnmount(() => {
       </div>
 
       <!-- 多类型允许时的类型筛选胶囊（例如游戏展映图片/视频、独立附加下载全类型） -->
+      <div v-bind="hasScopeTabs ? scopePanelAttrs() : undefined" class="flex flex-col gap-3.5">
       <div v-if="showKindFilter" class="library-kind-pills">
         <button
           type="button"
@@ -396,6 +415,7 @@ onBeforeUnmount(() => {
           <UIcon v-else name="i-lucide-chevron-down" class="size-4" />
           {{ catalog.pending.value ? t('creator.mediaAsset.library.loading') : t('creator.mediaAsset.library.loadMore') }}
         </button>
+      </div>
       </div>
     </div>
 

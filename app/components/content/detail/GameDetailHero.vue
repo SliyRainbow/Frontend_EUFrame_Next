@@ -8,6 +8,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import { useReducedMotion } from '../../../composables/ui/useReducedMotion'
+import { useTablist } from '../../../composables/ui/useTablist'
 import { safeImageUrl } from '../../../utils/safeUrl'
 import type { GameShowcaseItemView } from '../../../features/content/model/gameDetail'
 import { hasGameInfo, type GameInfoSummary } from '../../../features/content/presentation/gameInfo'
@@ -113,6 +114,19 @@ function selectSlide(index: number) {
 function stepSlide(delta: -1 | 1) {
   selectSlide(activeIndex.value + delta)
 }
+
+const {
+  tablistAttrs: filmstripTablistAttrs,
+  tabAttrs: filmstripTabAttrs,
+  panelAttrs: filmstripPanelAttrs,
+  onKeydown: onFilmstripKeydown
+} = useTablist<number>({
+  keys: () => items.value.map((_, index) => index),
+  activeKey: activeIndex,
+  onSelect: selectSlide,
+  tablistRef: filmstripRef,
+  isPanelMounted: index => hasCarousel.value && index === activeIndex.value
+})
 
 function openPreview() {
   const current = activeItem.value
@@ -232,10 +246,11 @@ watch(
 
       <div
         v-else
+        v-bind="hasCarousel ? filmstripPanelAttrs() : undefined"
         data-testid="game-detail-cover-frame"
         class="game-detail-hero__frame game-detail-hero__viewer relative isolate overflow-hidden bg-black"
         :tabindex="activeItem.kind === 'image' || hasCarousel ? 0 : -1"
-        :aria-label="hasCarousel ? t('game.detail.showcase.viewer', { title, index: activeIndex + 1 }) : t('game.detail.cover.viewer', { title })"
+        :aria-label="hasCarousel ? undefined : t('game.detail.cover.viewer', { title })"
         @keydown="keydown"
         @touchstart.passive="onTouchStart"
         @touchend.passive="onTouchEnd"
@@ -338,19 +353,19 @@ watch(
       <div
         v-if="hasCarousel"
         ref="filmstripRef"
+        v-bind="filmstripTablistAttrs"
         data-testid="game-showcase-filmstrip"
-        role="tablist"
         :aria-label="t('game.detail.showcase.filmstrip')"
         class="game-detail-hero__filmstrip"
+        @keydown="onFilmstripKeydown"
       >
         <button
           v-for="(item, index) in items"
           :key="item.id"
           type="button"
-          role="tab"
+          v-bind="filmstripTabAttrs(index)"
           :data-showcase-thumb="index"
           :data-testid="`game-showcase-thumb-${index}`"
-          :aria-selected="index === activeIndex"
           :aria-label="thumbLabel(item, index)"
           class="game-detail-hero__thumb"
           :class="{ 'game-detail-hero__thumb--active': index === activeIndex }"

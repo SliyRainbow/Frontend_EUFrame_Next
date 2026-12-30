@@ -1087,6 +1087,7 @@ export default {
         confirmCount: { select: 'Select ({count})', insert: 'Insert ({count})', add: 'Add ({count})' },
         picked: '{count} selected', pickedOf: '{count} of {max} selected', clear: 'Clear', full: 'Limit reached. Deselect one to choose another.', used: 'Added',
         inCurrentWork: 'In this work',
+        scopeLabel: 'Media scope',
         allKinds: 'All types',
         searchPlaceholder: 'Search by filename (e.g. EP01, .ass, cover)…',
         clearSearch: 'Clear search query',
