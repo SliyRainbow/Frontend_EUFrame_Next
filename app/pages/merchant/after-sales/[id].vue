@@ -71,6 +71,7 @@ const reads = useRequestScope(identity)
 const writes = useRequestScope(identity)
 const detail = ref<AfterSaleDetail | null>(null)
 const loaded = ref(false)
+const loading = ref(false)
 const failed = ref(false)
 const busy = ref(false)
 const dialog = ref<'approve' | 'reject' | 'receive' | null>(null)
@@ -85,6 +86,7 @@ const afterSale = computed(() => detail.value?.afterSale ?? null)
 /** Load a current-account snapshot; failed reads retain an explicit retry action. */
 async function load() {
   const request = reads.begin(true)
+  loading.value = true
   failed.value = false
   try {
     const result = await fetchMerchantAfterSale(afterSaleId.value, { apiBase, signal: request.signal })
@@ -94,7 +96,10 @@ async function load() {
   } catch (error) {
     if (request.current()) failed.value = true
     else if (error instanceof ApiError) error.silent = true
-  } finally { request.finish() }
+  } finally {
+    if (request.current()) loading.value = false
+    request.finish()
+  }
 }
 
 /** 做一步，然后整单重拉（状态、期限、时间线、退款记录都以服务端为准），侧栏的待办角标跟着刷新。 */
@@ -193,7 +198,7 @@ const shownNotes = computed(() => {
 
 watch(identity, () => {
   detail.value = null
-  loaded.value = failed.value = busy.value = addressMissing.value = false
+  loaded.value = loading.value = failed.value = busy.value = addressMissing.value = false
   dialog.value = null
   rejectNote.value = ''
   rejectEvidenceIds.value = []
@@ -207,7 +212,7 @@ useSeo({ title: () => t('merchant.afterSales.detailTitle'), robots: 'noindex,nof
 
 <template>
   <section data-testid="merchant-after-sale-detail-page" class="space-y-5">
-    <LoadErrorState v-if="failed" :message="t('common.loadFailed')" retry-test-id="merchant-after-sale-detail-retry" @retry="load" />
+    <LoadErrorState v-if="failed" :message="t('common.loadFailed')" :pending="loading" retry-test-id="merchant-after-sale-detail-retry" @retry="load" />
     <div v-else-if="!loaded || !detail || !afterSale" data-testid="merchant-after-sale-detail-skeleton" class="space-y-4" aria-hidden="true">
       <div class="ef-shimmer h-24 w-full rounded-[var(--md-sys-shape-large)]" />
       <div class="ef-shimmer h-48 w-full rounded-[var(--md-sys-shape-large)]" />

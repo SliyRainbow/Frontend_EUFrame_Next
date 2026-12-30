@@ -7,6 +7,7 @@
 import { ref } from 'vue'
 import { definePageMeta, navigateTo, useI18n, useRuntimeConfig } from '#imports'
 import PageHeader from '../../../components/ui/PageHeader.vue'
+import UnsavedChangesGuard from '../../../components/ui/UnsavedChangesGuard.vue'
 import MerchantProductEditorForm from '../../../components/merchant/MerchantProductEditorForm.vue'
 import MerchantSuspendedNotice from '../../../components/merchant/MerchantSuspendedNotice.vue'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
@@ -28,6 +29,8 @@ const { sessionKey } = useAuthSession()
 const writes = useRequestScope(sessionKey)
 
 const submitting = ref(false)
+const isDirty = ref(false)
+const editorFormRef = ref<InstanceType<typeof MerchantProductEditorForm> | null>(null)
 
 function goBack() {
   void navigateTo('/merchant/products')
@@ -48,6 +51,8 @@ async function handleSubmit(payload: ProductWorkspaceInput) {
     } else {
       feedback.success(t('merchant.products.editor.actions.draftSaved'))
     }
+    editorFormRef.value?.resetDirty()
+    isDirty.value = false
     await navigateTo('/merchant/products')
   } catch (failure) {
     if (!request.current() && failure instanceof ApiError) failure.silent = true
@@ -79,11 +84,15 @@ useSeo({ title: () => t('merchant.products.createTitle'), robots: 'noindex,nofol
 
     <MerchantProductEditorForm
       v-if="!merchant.suspended.value"
+      ref="editorFormRef"
       mode="create"
       :submitting="submitting"
       :require-product-review="merchant.requireProductReview.value"
+      @dirty-change="isDirty = $event"
       @submit="handleSubmit"
       @cancel="goBack"
     />
+
+    <UnsavedChangesGuard :dirty="isDirty && !submitting" />
   </section>
 </template>

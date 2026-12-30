@@ -375,7 +375,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <LoadErrorState v-else-if="catalog.error.value" compact :message="t('creator.mediaAsset.library.failed')" @retry="catalog.reload" />
+      <LoadErrorState v-else-if="catalog.error.value" compact :pending="catalog.pending.value" :message="t('creator.mediaAsset.library.failed')" @retry="catalog.reload" />
 
       <EmptyState
         v-else

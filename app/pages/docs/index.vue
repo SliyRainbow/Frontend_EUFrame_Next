@@ -79,7 +79,7 @@ useSeo({ title: () => t('documentation.title'), description: () => t('documentat
             </li>
           </ul>
         </div>
-        <LoadErrorState v-else-if="error" data-testid="documentation-load-error" :title="t('documentation.loadErrorTitle')" :message="t('documentation.loadErrorHint')" :retry-label="t('documentation.retry')" @retry="refresh()" />
+        <LoadErrorState v-else-if="error" data-testid="documentation-load-error" :pending="loading" :title="t('documentation.loadErrorTitle')" :message="t('documentation.loadErrorHint')" :retry-label="t('documentation.retry')" @retry="refresh()" />
         <EmptyState v-else-if="!data?.documents.content.length && !showApiReferenceEntry" plain icon="i-lucide-file-text" :message="t('documentation.empty')" />
         <ul v-else class="documentation-grid">
           <li v-if="showApiReferenceEntry" class="min-w-0">

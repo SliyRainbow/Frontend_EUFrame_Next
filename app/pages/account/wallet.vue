@@ -329,7 +329,7 @@ function amountTone(amount: string | number) {
       </header>
 
       <div class="px-5 py-3.5">
-        <LoadErrorState v-if="historyError" data-testid="wallet-history-error" compact :message="t('account.wallet.history.loadFailed')" @retry="loadTab(activeTab, currentState.current)" />
+        <LoadErrorState v-if="historyError" data-testid="wallet-history-error" compact :pending="pending" :message="t('account.wallet.history.loadFailed')" @retry="loadTab(activeTab, currentState.current)" />
         <div v-else-if="(!currentState.page || pending) && !items.length" data-testid="wallet-history-skeleton" class="space-y-2.5 py-0.5" aria-hidden="true">
           <div v-for="item in 4" :key="item" class="ef-shimmer h-14 rounded-xl" />
         </div>

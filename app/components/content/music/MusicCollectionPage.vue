@@ -85,7 +85,7 @@ async function loadMore(continueWindow = false) {
         </ContentFeedbackCard>
         <MusicMiniCardSkeleton v-for="index in (feed.loadingMore.value ? 4 : 0)" :key="'loading-' + index" />
       </section>
-      <LoadErrorState v-if="loadMoreError" data-testid="music-collection-load-more-error" compact :message="t('pages.music.collections.loadMoreFailed')" @retry="loadMore" />
+      <LoadErrorState v-if="loadMoreError" data-testid="music-collection-load-more-error" compact :pending="feed.loadingMore.value" :message="t('pages.music.collections.loadMoreFailed')" @retry="loadMore" />
       <InfiniteScrollSentinel
         v-else
         data-testid="music-collection-sentinel"

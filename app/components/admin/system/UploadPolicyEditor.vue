@@ -189,7 +189,7 @@ defineExpose({ reload: load, pending: loading, isDirty })
     <p class="text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.system.upload.intro') }}</p>
 
     <p v-if="loading" data-testid="upload-policy-loading" class="text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.system.upload.loading') }}</p>
-    <LoadErrorState v-else-if="loadFailed" compact :message="t('admin.system.upload.loadFailed')" @retry="load" />
+    <LoadErrorState v-else-if="loadFailed" compact :pending="loading" :message="t('admin.system.upload.loadFailed')" @retry="load" />
 
     <form v-else-if="loaded" class="space-y-5" @submit.prevent="save">
       <fieldset class="min-w-0 space-y-3 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container)] p-4">

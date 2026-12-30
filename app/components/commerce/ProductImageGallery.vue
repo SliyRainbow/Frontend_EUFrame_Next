@@ -172,6 +172,7 @@ watch(displayImage, () => { previewIndex.value = null })
         <LoadErrorState
           v-if="displayImage && failedImages.has(displayImage)"
           compact
+          :pending="Boolean(displayImage) && !loadedImages.has(displayImage) && !failedImages.has(displayImage)"
           class="absolute inset-0 justify-center"
           :message="t('pages.market.detail.imageLoadFailed')"
           retry-test-id="market-detail-image-retry"

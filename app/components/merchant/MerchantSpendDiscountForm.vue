@@ -48,6 +48,7 @@ const tiers = ref<SpendDiscountTier[]>([{ threshold: '', discount: '' }])
 const startsAt = ref('')
 const endsAt = ref('')
 const loaded = ref(false)
+const loading = ref(false)
 const failed = ref(false)
 const busy = ref(false)
 
@@ -77,6 +78,7 @@ function fill(discount: SpendDiscount | null) {
 
 async function load() {
   const request = reads.begin(true)
+  loading.value = true
   failed.value = false
   try {
     const result = await fetchSpendDiscount({ apiBase, signal: request.signal })
@@ -86,7 +88,10 @@ async function load() {
   } catch (error) {
     if (request.current()) failed.value = true
     else if (error instanceof ApiError) error.silent = true
-  } finally { request.finish() }
+  } finally {
+    if (request.current()) loading.value = false
+    request.finish()
+  }
 }
 
 function addTier() {
@@ -137,7 +142,7 @@ async function withdraw() {
 
 watch(sessionKey, () => {
   fill(null)
-  loaded.value = failed.value = busy.value = false
+  loaded.value = loading.value = failed.value = busy.value = false
   if (mounted && isAuthenticated.value) void load()
 }, { flush: 'sync' })
 onMounted(() => { mounted = true; void load() })
@@ -166,7 +171,7 @@ onMounted(() => { mounted = true; void load() })
       />
     </header>
 
-    <LoadErrorState v-if="failed" compact :message="t('merchant.promotions.spendDiscount.loadFailed')" retry-test-id="merchant-spend-discount-retry" @retry="load" />
+    <LoadErrorState v-if="failed" compact :pending="loading" :message="t('merchant.promotions.spendDiscount.loadFailed')" retry-test-id="merchant-spend-discount-retry" @retry="load" />
 
     <div v-else-if="!loaded" class="ef-shimmer h-40 w-full rounded-[var(--md-sys-shape-medium)]" aria-hidden="true" />
 

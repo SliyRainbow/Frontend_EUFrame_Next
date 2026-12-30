@@ -295,8 +295,8 @@ async function loadChapter(id: string, chapter: string) {
 }
 
 const [
-  { data: work, error: workError, refresh: refreshWork },
-  { data: chapter, error: chapterError, refresh: refreshChapter }
+  { data: work, error: workError, pending: workPending, refresh: refreshWork },
+  { data: chapter, error: chapterError, pending: chapterPending, refresh: refreshChapter }
 ] = await Promise.all([
   useAsyncData(
     () => `literature-reader-work:${articleId.value}:${sessionKey.value}`,
@@ -639,6 +639,7 @@ function retry() {
       data-testid="literature-chapter-error"
       :title="notFound ? t('literature.reader.notFound') : t('literature.reader.loadFailed')"
       message=""
+      :pending="workPending || chapterPending"
       :retryable="!notFound"
       :retry-label="t('literature.reader.retry')"
       @retry="retry"

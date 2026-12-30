@@ -280,7 +280,7 @@ defineExpose({ reload: load, pending: loading, isDirty })
       <div v-if="loading" class="grid min-h-32 place-items-center">
         <md-circular-progress indeterminate :aria-label="t('common.loading')" />
       </div>
-      <LoadErrorState v-else-if="loadFailed" compact :message="t('admin.common.operationFailed')" retry-test-id="storage-load-retry" @retry="load" />
+      <LoadErrorState v-else-if="loadFailed" compact :pending="loading" :message="t('admin.common.operationFailed')" retry-test-id="storage-load-retry" @retry="load" />
       <md-list v-else class="storage-list" :aria-label="t('storageAdmin.title')">
         <md-list-item
           v-for="item in locations"

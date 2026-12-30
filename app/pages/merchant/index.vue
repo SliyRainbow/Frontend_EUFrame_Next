@@ -171,7 +171,7 @@ useSeo({
       </div>
     </div>
 
-    <LoadErrorState v-else-if="!summary.loaded.value" :message="t('common.loadFailed')" retry-test-id="merchant-dashboard-retry" @retry="summary.refresh" />
+    <LoadErrorState v-else-if="!summary.loaded.value" :pending="summary.pending.value" :message="t('common.loadFailed')" retry-test-id="merchant-dashboard-retry" @retry="summary.refresh" />
 
     <template v-else>
       <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">

@@ -224,6 +224,7 @@ watch(
       <LoadErrorState
         v-if="activeItem.kind === 'image' && activeFailed && !hasCarousel"
         compact
+        :pending="loading"
         :message="t('game.detail.cover.loadFailed')"
         retry-test-id="game-detail-cover-retry"
         @retry="retryActiveImage"
@@ -255,6 +256,7 @@ watch(
         >
           <LoadErrorState
             compact
+            :pending="loading"
             :message="t('game.detail.cover.loadFailed')"
             retry-test-id="game-detail-cover-retry"
             @retry="retryActiveImage"

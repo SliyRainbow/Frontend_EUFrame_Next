@@ -1156,6 +1156,7 @@ defineExpose({ triggerSave: save, focusNote, status })
           <LoadErrorState
             v-else-if="chapterLoadError"
             compact
+            :pending="chapterLoadingId === selectedChapterId"
             :message="chapterLoadError"
             retry-test-id="review-editor-chapter-retry"
             @retry="ensureChapterLoaded(selectedChapterId)"

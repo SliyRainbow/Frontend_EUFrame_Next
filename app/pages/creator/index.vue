@@ -84,7 +84,7 @@ onMounted(() => { void reload() })
       </div>
     </div>
 
-    <LoadErrorState v-else-if="error && !dashboard" data-testid="creator-dashboard-error" :message="t('creator.dashboard.loadFailed')" @retry="reload" />
+    <LoadErrorState v-else-if="error && !dashboard" data-testid="creator-dashboard-error" :pending="pending" :message="t('creator.dashboard.loadFailed')" @retry="reload" />
 
     <template v-else-if="dashboard">
       <section data-testid="creator-summary" class="grid grid-cols-2 border-y border-slate-200 dark:border-slate-800 sm:grid-cols-5">

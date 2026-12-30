@@ -459,6 +459,7 @@ async function continueMore() {
     <LoadErrorState
       v-else-if="showInitialError"
       :data-testid="`home-feed-error-${channel}`"
+      :pending="feed.pending.value"
       :message="resolveErrorMessage(feed.error.value, t, 'home.loadFailed')"
       :retry-test-id="`home-feed-retry-${channel}`"
       @retry="retryInitial"
@@ -468,6 +469,7 @@ async function continueMore() {
       v-if="showLoadMoreError"
       :data-testid="`home-feed-load-more-error-${channel}`"
       compact
+      :pending="feed.loadingMore.value"
       :message="t('home.loadMoreFailed')"
       :retry-test-id="`home-feed-load-more-retry-${channel}`"
       @retry="requestMore"

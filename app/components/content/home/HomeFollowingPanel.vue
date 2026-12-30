@@ -250,7 +250,7 @@ function react(entry: FollowingEntry) {
           <DynamicCardSkeleton v-for="index in 4" :key="index" />
         </div>
 
-        <LoadErrorState v-else-if="showError" data-testid="home-following-error" :message="resolveErrorMessage(timeline.error.value, t, 'home.loadFailed')" retry-test-id="home-following-retry" @retry="timeline.refresh()" />
+        <LoadErrorState v-else-if="showError" data-testid="home-following-error" :pending="timeline.pending.value" :message="resolveErrorMessage(timeline.error.value, t, 'home.loadFailed')" retry-test-id="home-following-retry" @retry="timeline.refresh()" />
 
         <template v-else-if="showEmpty">
           <EmptyState plain data-testid="home-following-empty" icon="i-lucide-users" :message="emptyMessage" />
@@ -279,7 +279,7 @@ function react(entry: FollowingEntry) {
             <DynamicCardSkeleton v-for="index in 2" :key="index" />
           </div>
 
-          <LoadErrorState v-if="timeline.error.value" data-testid="home-following-load-more-error" compact :message="t('home.loadMoreFailed')" retry-test-id="home-following-load-more-retry" @retry="timeline.loadMore()" />
+          <LoadErrorState v-if="timeline.error.value" data-testid="home-following-load-more-error" compact :pending="timeline.loadingMore.value" :message="t('home.loadMoreFailed')" retry-test-id="home-following-load-more-retry" @retry="timeline.loadMore()" />
 
           <InfiniteScrollSentinel
             v-if="active && !timeline.error.value"

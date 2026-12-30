@@ -51,6 +51,7 @@ const tenths = ref('')
 const startsAt = ref('')
 const endsAt = ref('')
 const loaded = ref(false)
+const loading = ref(false)
 const failed = ref(false)
 const busy = ref(false)
 
@@ -76,6 +77,7 @@ function fill(sale: ProductDiscount | null) {
 
 async function load(productId: string) {
   const request = reads.begin(true)
+  loading.value = true
   loaded.value = false
   failed.value = false
   try {
@@ -86,12 +88,15 @@ async function load(productId: string) {
   } catch (error) {
     if (request.current()) failed.value = true
     else if (error instanceof ApiError) error.silent = true
-  } finally { request.finish() }
+  } finally {
+    if (request.current()) loading.value = false
+    request.finish()
+  }
 }
 
 watch(identity, () => {
   fill(null)
-  loaded.value = failed.value = busy.value = false
+  loaded.value = loading.value = failed.value = busy.value = false
   if (props.product) void load(props.product.id)
 }, { immediate: true, flush: 'sync' })
 watch(sessionKey, close, { flush: 'sync' })
@@ -170,7 +175,7 @@ async function end() {
         {{ t('merchant.promotions.productDiscount.hint', { days: PRODUCT_DISCOUNT_MAX_DAYS }) }}
       </p>
 
-      <LoadErrorState v-if="failed" compact :message="t('merchant.promotions.productDiscount.loadFailed')" :retryable="Boolean(product)" @retry="product && load(product.id)" />
+      <LoadErrorState v-if="failed" compact :pending="loading" :message="t('merchant.promotions.productDiscount.loadFailed')" :retryable="Boolean(product)" @retry="product && load(product.id)" />
       <div v-else-if="!loaded" class="ef-shimmer h-32 w-full rounded-[var(--md-sys-shape-medium)]" aria-hidden="true" />
       <template v-else>
         <div class="ui-dialog-field-group">

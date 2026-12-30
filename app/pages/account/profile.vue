@@ -12,6 +12,7 @@ import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useSeo } from '../../composables/ui/useSeo'
 import UMdSelect from '../../components/ui/UMdSelect.vue'
+import UnsavedChangesGuard from '../../components/ui/UnsavedChangesGuard.vue'
 import type { UserProfileVO, UserUpdatePayload } from '../../features/user/api/profile'
 import { validateUsername } from '../../features/user/model/accountValidation'
 import { resolveErrorMessage } from '../../utils/errorMessage'
@@ -376,5 +377,6 @@ const inputClass = 'block h-11 w-full rounded-md border border-slate-200 bg-whit
       </div>
       </template>
     </form>
+    <UnsavedChangesGuard :dirty="dirty && !saving" />
   </section>
 </template>

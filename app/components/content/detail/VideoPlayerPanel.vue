@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import LoadErrorState from '../../ui/LoadErrorState.vue'
 import type { VideoDanmakuDTO } from '../../../features/content/model/videoDetail'
 import {
@@ -69,6 +70,8 @@ const {
   requestAutoplayNext
 } = useVideoPlayerPanel(props, emit)
 
+const playerPending = computed(() => playerState.value === 'loading')
+
 defineExpose({
   injectRemoteDanmaku,
   getCurrentTime,
@@ -84,6 +87,7 @@ defineExpose({
       <LoadErrorState
         v-if="playerState === 'error'"
         compact
+        :pending="playerPending"
         class="absolute inset-0"
         :message="t('video.detail.loadFailed')"
         retry-test-id="video-player-retry"

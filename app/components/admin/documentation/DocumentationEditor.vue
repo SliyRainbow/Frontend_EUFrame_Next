@@ -38,6 +38,7 @@ const valueOf = (event: Event) => (event.target as HTMLInputElement).value
     <LoadErrorState
       v-else-if="failed"
       data-testid="documentation-load-error"
+      :pending="loading"
       :title="t('documentation.loadErrorTitle')"
       :message="t('documentation.loadErrorHint')"
       :retry-label="t('documentation.retry')"

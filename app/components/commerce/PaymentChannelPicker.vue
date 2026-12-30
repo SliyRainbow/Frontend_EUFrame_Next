@@ -51,7 +51,7 @@ onBeforeUnmount(() => request?.abort())
   <fieldset data-testid="payment-channel-picker" :disabled="disabled || loading" class="min-w-0 space-y-2">
     <legend class="mb-2 text-sm font-medium text-[var(--md-sys-color-on-surface)]">{{ t('pages.paymentChannel.label') }}</legend>
     <p v-if="loading" role="status" class="text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.paymentChannel.loading') }}</p>
-    <LoadErrorState v-else-if="failed" compact @retry="load" />
+    <LoadErrorState v-else-if="failed" compact :pending="loading" @retry="load" />
     <p v-else-if="channels.length === 0" role="status" class="text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.paymentChannel.unavailable') }}</p>
     <p v-else-if="deferred" role="status" class="text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.paymentChannel.choosePerOrder') }}</p>
     <div v-else class="channel-options">

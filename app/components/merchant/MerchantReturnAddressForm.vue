@@ -30,6 +30,7 @@ import {
 import { textOf } from '../../utils/controlValue'
 
 const props = withDefaults(defineProps<{ readonly?: boolean }>(), { readonly: false })
+const emit = defineEmits<{ 'dirty-change': [dirty: boolean] }>()
 
 const { t } = useI18n()
 const feedback = useFeedback()
@@ -51,9 +52,11 @@ function toForm(address: ReturnAddress): AddressForm {
 }
 
 const form = ref<AddressForm>(emptyForm())
+const initialForm = ref<AddressForm>(emptyForm())
 /** 服务端有没有这份地址：没有时提示后果。 */
 const saved = ref(false)
 const loaded = ref(false)
+const loading = ref(false)
 const failed = ref(false)
 const saving = ref(false)
 
@@ -70,20 +73,36 @@ const FIELDS: ReadonlyArray<{ key: keyof AddressForm; max: number; required: boo
   { key: 'detail', max: ADDRESS_DETAIL_MAX_LENGTH, required: true, wide: true }
 ]
 
+const dirty = computed(() =>
+  loaded.value
+  && !props.readonly
+  && !saving.value
+  && FIELDS.some(({ key }) => form.value[key] !== initialForm.value[key])
+)
+
+watch(dirty, value => emit('dirty-change', value), { immediate: true })
+defineExpose({ dirty })
+
 async function load() {
   const request = reads.begin(true)
+  loading.value = true
   failed.value = false
   try {
     const address = await fetchReturnAddress({ apiBase, signal: request.signal })
     if (!request.current()) return
-    form.value = address ? toForm(address) : emptyForm()
+    const next = address ? toForm(address) : emptyForm()
+    form.value = next
+    initialForm.value = { ...next }
     saved.value = address !== null
     loaded.value = true
   } catch (error) {
     // 全局错误钩子已提示；给一个重试入口，而不是让店主对着一张空表单以为还没设
     if (request.current()) failed.value = true
     else if (error instanceof ApiError) error.silent = true
-  } finally { request.finish() }
+  } finally {
+    if (request.current()) loading.value = false
+    request.finish()
+  }
 }
 
 async function submit() {
@@ -94,7 +113,9 @@ async function submit() {
     const stored = await saveReturnAddress(normalizeReturnAddress(form.value), { apiBase, signal: request.signal })
     if (!request.current()) return
     reads.invalidate()
-    form.value = toForm(stored)
+    const next = toForm(stored)
+    form.value = next
+    initialForm.value = { ...next }
     saved.value = true
     feedback.success(t('merchant.settings.returnAddress.saved'))
   } catch (error) {
@@ -108,8 +129,10 @@ async function submit() {
 
 watch(sessionKey, () => {
   form.value = emptyForm()
+  initialForm.value = emptyForm()
   saved.value = false
   loaded.value = false
+  loading.value = false
   failed.value = false
   saving.value = false
   if (mounted && isAuthenticated.value) void load()
@@ -133,7 +156,7 @@ onMounted(() => { mounted = true; void load() })
       </p>
     </header>
 
-    <LoadErrorState v-if="failed" compact :message="t('merchant.settings.returnAddress.loadFailed')" retry-test-id="merchant-return-address-retry" @retry="load" />
+    <LoadErrorState v-if="failed" compact :pending="loading" :message="t('merchant.settings.returnAddress.loadFailed')" retry-test-id="merchant-return-address-retry" @retry="load" />
 
     <div v-else-if="!loaded" class="ef-shimmer h-40 w-full rounded-[var(--md-sys-shape-medium)]" aria-hidden="true" />
 

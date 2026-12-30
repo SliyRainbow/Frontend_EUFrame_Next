@@ -166,7 +166,7 @@ async function onConfirmWallet() {
       <md-circular-progress indeterminate :aria-label="t('admin.common.loading')" />
     </div>
 
-    <LoadErrorState v-else-if="detail.error.value && !detail.user.value" :message="t('common.loadFailed')" retry-test-id="admin-user-retry" @retry="reload" />
+    <LoadErrorState v-else-if="detail.error.value && !detail.user.value" :pending="detail.pending.value" :message="t('common.loadFailed')" retry-test-id="admin-user-retry" @retry="reload" />
     <EmptyState v-else-if="!detail.user.value" icon="i-lucide-user-x" :message="t('admin.common.empty')" />
 
     <div

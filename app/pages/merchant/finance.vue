@@ -68,6 +68,7 @@ const account = ref<PayoutAccount | null>(null)
 const policy = ref<WithdrawalPolicy | null>(null)
 /** 三样都取到过。首屏判据用它而不是 pending（SSR 阶段 onMounted 还没跑，与站内其它列表同一约定）。 */
 const overviewLoaded = ref(false)
+const overviewPending = ref(false)
 /** 首屏没取到：给重试，而不是一直停在骨架上，更不能把「查不到」显示成「还没设收款账户」。 */
 const overviewFailed = ref(false)
 
@@ -75,6 +76,7 @@ async function loadOverview() {
   const request = overviewRequests.begin(true)
   const fundsRequest = fundRequests.begin(true)
   if (!request.current()) return
+  overviewPending.value = true
   overviewFailed.value = false
   try {
     const [nextFunds, nextAccount, nextPolicy] = await Promise.all([
@@ -92,6 +94,7 @@ async function loadOverview() {
     if (request.current()) overviewFailed.value = !overviewLoaded.value
     else if (error instanceof ApiError) error.silent = true
   } finally {
+    if (request.current()) overviewPending.value = false
     request.finish()
     fundsRequest.finish()
   }
@@ -212,7 +215,7 @@ const cancelling = ref<Withdrawal | null>(null)
 const cancelBusy = ref(false)
 watch(sessionKey, () => {
   funds.value = account.value = policy.value = null
-  overviewLoaded.value = overviewFailed.value = accountFormOpen.value = withdrawalOpen.value = cancelBusy.value = false
+  overviewLoaded.value = overviewPending.value = overviewFailed.value = accountFormOpen.value = withdrawalOpen.value = cancelBusy.value = false
   cancelling.value = null
   activeTab.value = 'withdrawals'
 }, { flush: 'sync' })
@@ -291,7 +294,7 @@ useSeo({ title: () => t(`${PAGE}.title`), robots: 'noindex,nofollow' })
       {{ shopNotice }}
     </p>
 
-    <LoadErrorState v-if="!overviewLoaded && overviewFailed" data-testid="merchant-finance-overview-failed" :message="t(`${PAGE}.loadFailed`)" retry-test-id="merchant-finance-overview-retry" @retry="loadOverview" />
+    <LoadErrorState v-if="!overviewLoaded && overviewFailed" data-testid="merchant-finance-overview-failed" :message="t(`${PAGE}.loadFailed`)" :pending="overviewPending" retry-test-id="merchant-finance-overview-retry" @retry="loadOverview" />
 
     <div
       v-else-if="!overviewLoaded || !funds"

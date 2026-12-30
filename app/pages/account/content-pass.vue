@@ -14,7 +14,7 @@ import type { PassPlanOffer } from '../../features/content-pass/model/contentPas
 definePageMeta({ middleware: 'auth' })
 
 const { t } = useI18n()
-const { overview, failed, load } = useContentPassOverview()
+const { overview, pending, failed, load } = useContentPassOverview()
 
 useSeo({ title: () => t('contentPass.title'), robots: 'noindex,nofollow' })
 
@@ -43,7 +43,7 @@ onMounted(() => { void load() })
       </NuxtLink>
     </header>
 
-    <LoadErrorState v-if="failed && !overview" :message="t('contentPass.loadFailed')" @retry="load()" />
+    <LoadErrorState v-if="failed && !overview" :pending="pending" :message="t('contentPass.loadFailed')" @retry="load()" />
     <div v-else-if="!overview" class="space-y-4" aria-hidden="true">
       <div class="ef-shimmer h-24 rounded-[var(--md-sys-shape-large)]" />
       <div class="grid gap-4 sm:grid-cols-2">

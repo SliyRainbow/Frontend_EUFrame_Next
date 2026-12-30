@@ -623,6 +623,7 @@ onBeforeUnmount(() => {
             v-if="logsError"
             data-testid="growth-logs-error"
             compact
+            :pending="logsPending"
             :message="t('account.growth.expLog.loadFailed')"
             @retry="reloadLogs()"
           />

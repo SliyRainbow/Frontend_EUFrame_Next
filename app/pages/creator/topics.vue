@@ -242,7 +242,7 @@ onMounted(() => { void load() })
       <div v-for="index in 6" :key="index" class="ef-shimmer h-20 rounded-2xl" />
     </div>
 
-    <LoadErrorState v-else-if="error" data-testid="creator-topics-error" :message="t('forum.loadFailed')" @retry="load" />
+    <LoadErrorState v-else-if="error" data-testid="creator-topics-error" :pending="pending" :message="t('forum.loadFailed')" @retry="load" />
 
     <section
       v-else-if="items.length"

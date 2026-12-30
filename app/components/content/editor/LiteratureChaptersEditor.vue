@@ -235,7 +235,7 @@ watch(selected, (chapter) => { if (chapter) void loadBody(chapter) }, { immediat
               {{ t('creator.literature.chapters.words', { count: numberFormat.format(literatureChapterWordCount(selected)) }) }}
             </span>
           </span>
-          <LoadErrorState v-if="loadError?.key === selected.key" data-testid="literature-chapter-load-error" compact :message="loadError?.message" @retry="loadBody(selected)" />
+          <LoadErrorState v-if="loadError?.key === selected.key" data-testid="literature-chapter-load-error" compact :pending="loadingKey === selected.key" :message="loadError?.message" @retry="loadBody(selected)" />
           <div v-else-if="selected.bodyHtml === null" data-testid="literature-chapter-loading" class="ef-shimmer min-h-[24rem] rounded-lg" aria-busy="true">
             <span class="sr-only">{{ t('creator.literature.chapters.loading') }}</span>
           </div>

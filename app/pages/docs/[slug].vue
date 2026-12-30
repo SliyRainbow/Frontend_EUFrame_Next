@@ -44,6 +44,6 @@ useSeo({ title: () => data.value?.document?.title ?? t('documentation.title'), d
 
 <template>
   <DocumentationReaderSkeleton v-if="loading" />
-  <LoadErrorState v-else-if="error" data-testid="documentation-load-error" :title="t(error.statusCode === 404 ? 'documentation.empty' : 'documentation.loadErrorTitle')" :message="t(error.statusCode === 404 ? 'documentation.notFoundHint' : 'documentation.loadErrorHint')" :icon="error.statusCode === 404 ? 'i-mdi-file-document-outline' : 'i-mdi-cloud-off-outline'" :retry-label="t('documentation.retry')" @retry="refresh()" />
+  <LoadErrorState v-else-if="error" data-testid="documentation-load-error" :pending="loading" :title="t(error.statusCode === 404 ? 'documentation.empty' : 'documentation.loadErrorTitle')" :message="t(error.statusCode === 404 ? 'documentation.notFoundHint' : 'documentation.loadErrorHint')" :icon="error.statusCode === 404 ? 'i-mdi-file-document-outline' : 'i-mdi-cloud-off-outline'" :retry-label="t('documentation.retry')" @retry="refresh()" />
   <DocumentationReader v-else-if="data?.document" :document="data.document" :related="data.related" />
 </template>

@@ -162,7 +162,7 @@ useSeo({ title: () => t('merchant.afterSales.title'), robots: 'noindex,nofollow'
       </span>
     </div>
 
-    <LoadErrorState v-if="failed" :message="t('common.loadFailed')" retry-test-id="merchant-after-sales-retry" @retry="refresh" />
+    <LoadErrorState v-if="failed" :pending="pending" :message="t('common.loadFailed')" retry-test-id="merchant-after-sales-retry" @retry="refresh" />
     <div v-else-if="!loaded" data-testid="merchant-after-sales-skeleton" class="space-y-3" aria-hidden="true">
       <div v-for="placeholder in 3" :key="placeholder" class="ef-shimmer h-32 rounded-[var(--md-sys-shape-large)]" />
     </div>

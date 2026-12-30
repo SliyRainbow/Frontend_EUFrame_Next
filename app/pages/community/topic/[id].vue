@@ -487,7 +487,7 @@ const typeBadge = computed(() => {
 <template>
   <div class="pb-10">
     <!-- 只有真正加载失败（且不在重试中）才展示错误态；首屏/切换一律走下方骨架 -->
-    <LoadErrorState v-if="error && !pending" data-testid="forum-topic-error" :message="error" retry-test-id="forum-topic-retry" @retry="refresh()">
+    <LoadErrorState v-if="error && !pending" data-testid="forum-topic-error" :pending="pending" :message="error" retry-test-id="forum-topic-retry" @retry="refresh()">
       <template #actions>
         <NuxtLink to="/community" class="text-sm font-medium text-[var(--md-sys-color-primary)] transition-colors hover:underline">{{ t('forum.title') }}</NuxtLink>
       </template>
@@ -570,6 +570,7 @@ const typeBadge = computed(() => {
           v-if="coverFailed"
           data-testid="forum-topic-cover-error"
           compact
+          :pending="pending"
           :message="t('forum.topic.coverLoadFailed')"
           retry-test-id="forum-topic-cover-retry"
           @retry="coverFailed = false"
