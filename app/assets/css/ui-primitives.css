@@ -64,11 +64,25 @@
 .ui-icon-button--tonal { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); }
 .ui-action--text { color: var(--md-sys-color-primary); }
 .ui-icon-button--standard { color: var(--md-sys-color-on-surface-variant); }
+.ui-icon-button--overlay {
+  background: rgb(15 23 42 / 0.76);
+  color: #fff;
+  --md-ripple-hover-color: #fff;
+  --md-ripple-pressed-color: #fff;
+}
 .ui-action--tonal:hover,
 .ui-icon-button--tonal:hover:not(:disabled) { background: var(--md-sys-color-primary-container); }
 .ui-action--text:hover,
 .ui-icon-button--standard:hover:not(:disabled) { background: var(--md-sys-color-surface-container-highest); }
+.ui-icon-button--overlay:hover:not(:disabled) { background: rgb(15 23 42 / 0.92); }
 .ui-icon-button { width: 2.5rem; height: 2.5rem; }
+/* WCAG 2.2 SC 2.5.8 / Technique C42: 24x24 CSS px minimum target size for dense icon actions. */
+.ui-icon-button--compact {
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+  width: 1.5rem;
+  height: 1.5rem;
+}
 .ui-icon-button:disabled,
 .ui-carousel-pagination__button:disabled { cursor: default; opacity: 0.38; }
 .ui-action:focus-visible,

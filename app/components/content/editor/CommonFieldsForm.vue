@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { useI18n } from '#imports'
 import ContentRichTextEditor from './ContentRichTextEditor.vue'
+import IconButton from '../../ui/IconButton.vue'
 import MediaAssetField from './MediaAssetField.vue'
 import TaxonomyPicker from './TaxonomyPicker.vue'
 import type { ContentDraftType, ContentDraftValidationIssue, ContentRating, ContentVisibility } from '../../../features/content/model/draft'
@@ -114,7 +115,12 @@ function removeTag(index: number) {
             <button type="button" class="grid size-11 shrink-0 place-items-center rounded-full bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]" :title="t('creator.editor.addTag')" :aria-label="t('creator.editor.addTag')" @click="addTags"><UIcon name="i-lucide-plus" class="size-4" /></button>
           </div>
           <div v-if="tags.length" data-testid="content-tags" class="flex flex-wrap gap-2">
-            <span v-for="(tag, index) in tags" :key="`${tag}-${index}`" class="inline-flex min-h-8 max-w-full items-center gap-1 rounded-full bg-[var(--md-sys-color-tertiary-container)] px-3 text-xs font-medium text-[var(--md-sys-color-on-tertiary-container)]"><span class="min-w-0 break-all">{{ tag }}</span><button type="button" class="grid size-5 shrink-0 place-items-center rounded-full" :aria-label="t('creator.editor.removeTag', { tag })" @click="removeTag(index)"><UIcon name="i-lucide-x" class="size-3" /></button></span>
+            <span v-for="(tag, index) in tags" :key="`${tag}-${index}`" class="inline-flex min-h-8 max-w-full items-center gap-1 rounded-full bg-[var(--md-sys-color-tertiary-container)] pl-3 pr-1 text-xs font-medium text-[var(--md-sys-color-on-tertiary-container)]">
+              <span class="min-w-0 break-all">{{ tag }}</span>
+              <IconButton size="compact" variant="standard" :label="t('creator.editor.removeTag', { tag })" class="text-current" @click="removeTag(index)">
+                <UIcon name="i-lucide-x" class="size-3" aria-hidden="true" />
+              </IconButton>
+            </span>
           </div>
         </div>
       </aside>

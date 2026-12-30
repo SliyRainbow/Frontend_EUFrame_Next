@@ -14,6 +14,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig, navigateTo } from '#imports'
 import ContentRichTextEditor from '../content/editor/ContentRichTextEditor.vue'
 import ForumSubjectPicker from './ForumSubjectPicker.vue'
+import IconButton from '../ui/IconButton.vue'
 import UnsavedChangesGuard from '../ui/UnsavedChangesGuard.vue'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useForumBoards } from '../../composables/forum/useForumBoards'
@@ -798,12 +799,12 @@ const submitLabel = computed(() => {
                 <span
                   v-for="tag in tags"
                   :key="tag"
-                  class="inline-flex min-h-8 max-w-full items-center gap-1 rounded-full bg-[var(--md-sys-color-tertiary-container)] px-3 text-xs font-medium text-[var(--md-sys-color-on-tertiary-container)]"
+                  class="inline-flex min-h-8 max-w-full items-center gap-1 rounded-full bg-[var(--md-sys-color-tertiary-container)] pl-3 pr-1 text-xs font-medium text-[var(--md-sys-color-on-tertiary-container)]"
                 >
                   <span class="min-w-0 break-all">#{{ tag }}</span>
-                  <button type="button" class="grid size-5 shrink-0 place-items-center rounded-full" :aria-label="t('creator.editor.removeTag', { tag })" @click="removeTag(tag)">
-                    <UIcon name="i-lucide-x" class="size-3" />
-                  </button>
+                  <IconButton size="compact" variant="standard" :label="t('creator.editor.removeTag', { tag })" class="text-current" @click="removeTag(tag)">
+                    <UIcon name="i-lucide-x" class="size-3" aria-hidden="true" />
+                  </IconButton>
                 </span>
               </div>
             </div>

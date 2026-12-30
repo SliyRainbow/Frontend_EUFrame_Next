@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import EmptyState from '../../ui/EmptyState.vue'
+import IconButton from '../../ui/IconButton.vue'
 import LoadErrorState from '../../ui/LoadErrorState.vue'
 import ModalDialog from '../../ui/ModalDialog.vue'
 /**
@@ -305,16 +306,15 @@ onBeforeUnmount(() => {
             @input="onSearchInput"
             @keydown.enter.prevent="commitSearchNow"
           >
-          <button
+          <IconButton
             v-if="searchInput"
-            type="button"
             data-testid="media-library-search-clear"
-            class="library-search__clear"
-            :aria-label="t('creator.mediaAsset.library.clearSearch')"
+            size="compact"
+            variant="standard"
+            icon="i-lucide-x"
+            :label="t('creator.mediaAsset.library.clearSearch')"
             @click="clearSearch"
-          >
-            <UIcon name="i-lucide-x" class="size-3.5" />
-          </button>
+          />
         </label>
       </div>
 
@@ -487,23 +487,6 @@ onBeforeUnmount(() => {
 
 .library-search__input::-webkit-search-cancel-button {
   display: none;
-}
-
-.library-search__clear {
-  display: grid;
-  width: 22px;
-  height: 22px;
-  flex: none;
-  place-items: center;
-  border: 0;
-  border-radius: 9999px;
-  color: var(--md-sys-color-on-surface-variant);
-  background: transparent;
-  cursor: pointer;
-}
-
-.library-search__clear:hover {
-  background: var(--md-sys-color-surface-container-highest);
 }
 
 .library-kind-pills {
