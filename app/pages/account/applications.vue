@@ -9,6 +9,7 @@ import { reactive, ref } from 'vue'
 import { useI18n } from '#imports'
 import { documentationRoutes } from '../../config/documentation'
 import { useSeo } from '../../composables/ui/useSeo'
+import { useTablist } from '../../composables/ui/useTablist'
 import DeveloperAuthorizedAppsPanel from '../../components/account/developer/DeveloperAuthorizedAppsPanel.vue'
 import DeveloperOAuthAppsPanel from '../../components/account/developer/DeveloperOAuthAppsPanel.vue'
 import DeveloperPersonalTokensPanel from '../../components/account/developer/DeveloperPersonalTokensPanel.vue'
@@ -33,6 +34,20 @@ function selectTab(key: CredentialTab) {
   activatedTabs[key] = true
   activeTab.value = key
 }
+
+const {
+  tablistRef,
+  tablistAttrs,
+  tabAttrs,
+  panelAttrs,
+  onKeydown: onTabKeydown
+} = useTablist<CredentialTab>({
+  keys: tabs.map(tab => tab.key),
+  activeKey: activeTab,
+  onSelect: selectTab,
+  idPrefix: 'developer',
+  isPanelMounted: key => activatedTabs[key]
+})
 
 useSeo({ title: () => t('developer.title'), robots: 'noindex,nofollow' })
 </script>
@@ -67,19 +82,18 @@ useSeo({ title: () => t('developer.title'), robots: 'noindex,nofollow' })
     </header>
 
     <div
-      role="tablist"
+      ref="tablistRef"
+      v-bind="tablistAttrs"
       :aria-label="t('developer.title')"
       class="flex flex-wrap gap-1.5 rounded-2xl bg-[var(--md-sys-color-surface-container)] p-1.5"
+      @keydown="onTabKeydown"
     >
       <button
         v-for="tab in tabs"
-        :id="`developer-tab-btn-${tab.key}`"
         :key="tab.key"
         type="button"
-        role="tab"
+        v-bind="tabAttrs(tab.key)"
         :data-testid="`developer-tab-${tab.key}`"
-        :aria-selected="activeTab === tab.key"
-        :aria-controls="`developer-panel-${tab.key}`"
         class="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition sm:flex-initial"
         :class="activeTab === tab.key
           ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] shadow-xs'
@@ -94,9 +108,7 @@ useSeo({ title: () => t('developer.title'), robots: 'noindex,nofollow' })
     <div
       v-if="activatedTabs.applications"
       v-show="activeTab === 'applications'"
-      id="developer-panel-applications"
-      role="tabpanel"
-      aria-labelledby="developer-tab-btn-applications"
+      v-bind="panelAttrs('applications')"
     >
       <DeveloperOAuthAppsPanel />
     </div>
@@ -104,9 +116,7 @@ useSeo({ title: () => t('developer.title'), robots: 'noindex,nofollow' })
     <div
       v-if="activatedTabs.tokens"
       v-show="activeTab === 'tokens'"
-      id="developer-panel-tokens"
-      role="tabpanel"
-      aria-labelledby="developer-tab-btn-tokens"
+      v-bind="panelAttrs('tokens')"
     >
       <DeveloperPersonalTokensPanel />
     </div>
@@ -114,9 +124,7 @@ useSeo({ title: () => t('developer.title'), robots: 'noindex,nofollow' })
     <div
       v-if="activatedTabs.authorized"
       v-show="activeTab === 'authorized'"
-      id="developer-panel-authorized"
-      role="tabpanel"
-      aria-labelledby="developer-tab-btn-authorized"
+      v-bind="panelAttrs('authorized')"
     >
       <DeveloperAuthorizedAppsPanel />
     </div>

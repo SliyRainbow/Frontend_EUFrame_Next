@@ -6,10 +6,11 @@
  * - `forum`：帖子评论（社区主楼与楼中楼跨帖巡检、精彩回复标记与删除审计）；
  * - `commerce`：商品评价（商城星级评价、买家晒图、差评筛查与违规屏蔽处置）。
  */
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import { useI18n, useRoute, useRouter } from '#imports'
 import PageHeader from '../../ui/PageHeader.vue'
 import AdminSectionSwitch, { type AdminSwitchOption } from '../AdminSectionSwitch.vue'
+import { createTablistIds } from '../../../composables/ui/useTablist'
 import AdminCommentsPanel from './AdminCommentsPanel.vue'
 import AdminForumRepliesPanel from './AdminForumRepliesPanel.vue'
 import AdminCommerceEvaluationsPanel from './AdminCommerceEvaluationsPanel.vue'
@@ -21,6 +22,8 @@ const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const navBadges = useAdminNavBadges()
+const scopeTabsPrefix = `admin-comments-scope-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
+const activePanelIds = computed(() => createTablistIds(scopeTabsPrefix, activeScope.value))
 
 function resolveScope(query: Record<string, unknown>): AdminCommentScope {
   const raw = Array.isArray(query.scope) ? query.scope[0] : query.scope
@@ -96,13 +99,20 @@ function switchScope(next: string) {
       :options="scopeOptions"
       :model-value="activeScope"
       :aria-label="t('admin.comments.scopeLabel')"
+      :id-prefix="scopeTabsPrefix"
       test-id="admin-comments-scope-tabs"
       @update:model-value="switchScope"
     />
 
-    <AdminCommentsPanel v-if="activeScope === 'works'" />
-    <AdminForumRepliesPanel v-else-if="activeScope === 'forum'" />
-    <AdminCommerceEvaluationsPanel v-else />
+    <div
+      :id="activePanelIds.panelId"
+      role="tabpanel"
+      :aria-labelledby="activePanelIds.tabId"
+    >
+      <AdminCommentsPanel v-if="activeScope === 'works'" />
+      <AdminForumRepliesPanel v-else-if="activeScope === 'forum'" />
+      <AdminCommerceEvaluationsPanel v-else />
+    </div>
   </section>
 </template>
 

@@ -22,6 +22,7 @@ import {
 } from '../../../features/content/model/review'
 import type { ModeratorRevisionPayload } from '../../../features/content/api/review'
 import { useReducedMotion } from '../../../composables/ui/useReducedMotion'
+import { useTablist } from '../../../composables/ui/useTablist'
 import { UI_TRANSITION_MS } from '../../../utils/uiMotion'
 
 const props = withDefaults(defineProps<{
@@ -83,6 +84,20 @@ function runMenuAction(fn: () => void) {
 function setShowingVersion(version: 'proposed' | 'current') {
   showing.value = version
 }
+
+const VERSION_TABS = ['proposed', 'current'] as const
+const {
+  tablistRef: versionTablistRef,
+  tablistAttrs: versionTablistAttrs,
+  tabAttrs: versionTabAttrs,
+  panelAttrs: versionPanelAttrs,
+  onKeydown: onVersionTabKeydown
+} = useTablist<'proposed' | 'current'>({
+  keys: VERSION_TABS,
+  activeKey: showing,
+  onSelect: setShowingVersion,
+  isPanelMounted: key => comparing.value && key === showing.value
+})
 
 function onReject() {
   if (flaggedChapters.value.length) {
@@ -243,12 +258,17 @@ function onReject() {
         <main class="review-document">
           <div v-if="comparing && detail.proposed" class="review-compare">
             <ReviewRevisionChanges :current="detail.current" :proposed="detail.proposed" />
-            <div class="review-version-switch" role="tablist" :aria-label="t(`${WORKBENCH}.versions.label`)">
+            <div
+              ref="versionTablistRef"
+              v-bind="versionTablistAttrs"
+              class="review-version-switch"
+              :aria-label="t(`${WORKBENCH}.versions.label`)"
+              @keydown="onVersionTabKeydown"
+            >
               <component
                 :is="showing === 'proposed' ? 'md-filled-tonal-button' : 'md-text-button'"
                 class="review-version-switch__btn"
-                role="tab"
-                :aria-selected="showing === 'proposed'"
+                v-bind="versionTabAttrs('proposed')"
                 data-testid="review-version-proposed"
                 @click="setShowingVersion('proposed')"
               >
@@ -259,8 +279,7 @@ function onReject() {
               <component
                 :is="showing === 'current' ? 'md-filled-tonal-button' : 'md-text-button'"
                 class="review-version-switch__btn"
-                role="tab"
-                :aria-selected="showing === 'current'"
+                v-bind="versionTabAttrs('current')"
                 data-testid="review-version-current"
                 @click="setShowingVersion('current')"
               >
@@ -277,6 +296,7 @@ function onReject() {
           <ReviewArticlePreview
             :key="previewKey"
             v-model:episode="activeEpisode"
+            v-bind="comparing && detail.proposed ? versionPanelAttrs() : undefined"
             :article="shownArticle"
             :baseline="comparing && showing === 'proposed' ? detail.current : null"
             @flag-chapters="flaggedChapters = $event"

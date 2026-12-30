@@ -1,12 +1,41 @@
 <script setup lang="ts" generic="T extends string">
 import { computed } from 'vue'
+import { useTablist } from '../../../composables/ui/useTablist'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   label: string
   items: { key: T; label: string; count?: number; testId: string }[]
-}>()
+  idPrefix?: string
+}>(), {
+  idPrefix: undefined
+})
 const activeTab = defineModel<T>({ required: true })
 const activeTabIndex = computed(() => Math.max(0, props.items.findIndex(item => item.key === activeTab.value)))
+
+const {
+  tablistRef,
+  tabId,
+  panelId,
+  tablistAttrs,
+  tabAttrs,
+  panelAttrs,
+  onKeydown: onTablistKeydown
+} = useTablist<T>({
+  keys: () => props.items.map(item => item.key),
+  activeKey: activeTab,
+  onSelect: (key) => {
+    if (key !== activeTab.value) {
+      activeTab.value = key
+    }
+  },
+  idPrefix: () => props.idPrefix
+})
+
+defineExpose({
+  tabId,
+  panelId,
+  panelAttrs
+})
 
 function onTabChange(event: Event) {
   const index = (event.target as EventTarget & { activeTabIndex?: number }).activeTabIndex ?? -1
@@ -22,24 +51,34 @@ function onTabClick(event: MouseEvent, key: T) {
     activeTab.value = key
   }
 }
+
+function onKeydown(event: KeyboardEvent) {
+  const host = event.currentTarget
+  // Upgraded Material Web <md-tabs> handles its own arrow-key roving focus;
+  // fall back to useTablist when unupgraded (SSR / unit tests).
+  if (host instanceof HTMLElement && 'tabs' in host && Array.isArray((host as HTMLElement & { tabs?: unknown[] }).tabs)) {
+    return
+  }
+  onTablistKeydown(event)
+}
 </script>
 
 <template>
   <md-tabs
-    role="tablist"
+    ref="tablistRef"
+    v-bind="tablistAttrs"
     auto-activate
     :aria-label="label"
     :active-tab-index="activeTabIndex"
     class="inspector-tabs"
     @change="onTabChange"
+    @keydown="onKeydown"
   >
     <md-secondary-tab
       v-for="tab in items"
       :key="tab.key"
-      role="tab"
+      v-bind="tabAttrs(tab.key)"
       :active="activeTab === tab.key || undefined"
-      :aria-selected="activeTab === tab.key ? 'true' : 'false'"
-      :tabindex="activeTab === tab.key ? 0 : -1"
       :data-testid="tab.testId"
       class="inspector-tabs__tab"
       @click="onTabClick($event, tab.key)"

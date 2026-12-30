@@ -161,7 +161,11 @@ function clearIcon() {
         @update:model-value="keyword = $event"
       />
 
-      <div v-if="!keyword.trim()" class="admin-icon-picker__categories" role="tablist">
+      <md-chip-set
+        v-if="!keyword.trim()"
+        class="admin-icon-picker__categories"
+        :aria-label="t('admin.iconPicker.categoriesLabel')"
+      >
         <md-filter-chip
           :label="t('admin.iconPicker.categories.all')"
           :selected="activeCategory === 'ALL' || undefined"
@@ -176,7 +180,7 @@ function clearIcon() {
           :data-testid="`${testId}-cat-${cat}`"
           @click="activeCategory = cat"
         />
-      </div>
+      </md-chip-set>
 
       <p
         v-if="!filteredIcons.length"

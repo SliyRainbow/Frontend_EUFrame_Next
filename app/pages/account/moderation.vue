@@ -11,6 +11,7 @@ import AccountModerationSanctionsPanel from '../../components/moderation/Account
 import { useAccountModeration } from '../../composables/moderation/useAccountModeration'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useSeo } from '../../composables/ui/useSeo'
+import { useTablist } from '../../composables/ui/useTablist'
 
 definePageMeta({ middleware: 'auth' })
 
@@ -45,6 +46,20 @@ function selectTab(key: ModerationTab) {
     void moderation.loadSanctions()
   }
 }
+
+const {
+  tablistRef,
+  tablistAttrs,
+  tabAttrs,
+  panelAttrs,
+  onKeydown: onTabKeydown
+} = useTablist<ModerationTab>({
+  keys: tabs.map(tab => tab.key),
+  activeKey: activeTab,
+  onSelect: selectTab,
+  idPrefix: 'moderation',
+  isPanelMounted: key => activatedTabs[key]
+})
 
 watch(() => route.query.tab, (tab) => {
   if (tab === 'reports' || tab === 'sanctions') {
@@ -84,19 +99,18 @@ useSeo({
     </header>
 
     <div
-      role="tablist"
+      ref="tablistRef"
+      v-bind="tablistAttrs"
       :aria-label="t('account.moderation.title')"
       class="flex flex-wrap gap-1.5 rounded-2xl bg-[var(--md-sys-color-surface-container)] p-1.5"
+      @keydown="onTabKeydown"
     >
       <button
         v-for="tab in tabs"
-        :id="`moderation-tab-btn-${tab.key}`"
         :key="tab.key"
         type="button"
-        role="tab"
+        v-bind="tabAttrs(tab.key)"
         :data-testid="`moderation-tab-${tab.key}`"
-        :aria-selected="activeTab === tab.key"
-        :aria-controls="`moderation-panel-${tab.key}`"
         class="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition sm:flex-initial"
         :class="activeTab === tab.key
           ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] shadow-xs'
@@ -111,9 +125,7 @@ useSeo({
     <div
       v-if="activatedTabs.reports"
       v-show="activeTab === 'reports'"
-      id="moderation-panel-reports"
-      role="tabpanel"
-      aria-labelledby="moderation-tab-btn-reports"
+      v-bind="panelAttrs('reports')"
     >
       <AccountModerationReportsPanel
         :reports="moderation.reports.value"
@@ -133,9 +145,7 @@ useSeo({
     <div
       v-if="activatedTabs.sanctions"
       v-show="activeTab === 'sanctions'"
-      id="moderation-panel-sanctions"
-      role="tabpanel"
-      aria-labelledby="moderation-tab-btn-sanctions"
+      v-bind="panelAttrs('sanctions')"
     >
       <AccountModerationSanctionsPanel
         :sanctions="moderation.sanctions.value"

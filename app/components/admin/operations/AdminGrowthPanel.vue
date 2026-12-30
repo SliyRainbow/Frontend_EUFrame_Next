@@ -5,10 +5,11 @@
  * 搭配一体化无边框 `.admin-table-card`（`AdminListToolbar` + `DataTable`）与独立 `ModalDialog` 规则编辑弹窗，
  * 彻底消除原先每行堆叠 6~9 个输入框的拥挤原生硬框表格。
  */
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, useId, watch } from 'vue'
 import { useI18n } from '#imports'
 import PageHeader from '../../ui/PageHeader.vue'
 import AdminSectionSwitch, { type AdminSwitchOption } from '../AdminSectionSwitch.vue'
+import { createTablistIds } from '../../../composables/ui/useTablist'
 import StatusBadge from '../../ui/StatusBadge.vue'
 import DataTable, { type AdminTableColumn } from '../DataTable.vue'
 import ConfirmDialog from '../../ui/ConfirmDialog.vue'
@@ -34,6 +35,8 @@ const { sessionKey } = useAuthSession()
 const operations = useRequestScope(sessionKey)
 
 const activeTab = ref<GrowthTab>('levels')
+const sectionTabsPrefix = `admin-growth-section-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
+const activePanelIds = computed(() => createTablistIds(sectionTabsPrefix, activeTab.value))
 const busy = ref(false)
 
 const editingLevel = ref<{ isNew: boolean } | null>(null)
@@ -300,6 +303,7 @@ onMounted(() => {
       :options="sectionOptions"
       :model-value="activeTab"
       :aria-label="t('admin.growth.title')"
+      :id-prefix="sectionTabsPrefix"
       test-id="admin-growth-section-switch"
       @update:model-value="activeTab = $event as GrowthTab"
     />
@@ -312,7 +316,13 @@ onMounted(() => {
       @retry="reload"
     />
 
-    <div v-else class="admin-table-card">
+    <div
+      v-else
+      :id="activePanelIds.panelId"
+      role="tabpanel"
+      :aria-labelledby="activePanelIds.tabId"
+      class="admin-table-card"
+    >
       <DataTable
         v-if="activeTab === 'levels'"
         :columns="levelColumns"

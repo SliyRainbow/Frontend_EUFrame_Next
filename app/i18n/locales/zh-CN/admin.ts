@@ -1473,6 +1473,8 @@ export default {
       next: '下一页',
       keywordPlaceholder: '输入关键词搜索',
       clearSearch: '清除搜索',
+      sectionSwitch: '功能分区切换',
+      statusFilterTabs: '状态筛选',
       noPermission: '当前账号无管理员权限',
       saveSuccess: '保存成功',
       deleteSuccess: '删除成功',
@@ -2305,6 +2307,7 @@ export default {
       clear: '清除',
       searchPlaceholder: '输入中英文关键词搜索图标（如：动画、音乐、茶馆）…',
       empty: '未找到匹配的图标',
+      categoriesLabel: '图标分类筛选',
       categories: {
         all: '全部',
         media: '影音',

@@ -14,6 +14,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import { useMusicPlayer } from '../../../composables/music/useMusicPlayer'
 import { useDialogFocusTrap } from '../../../composables/ui/useDialogFocusTrap'
+import { useTablist } from '../../../composables/ui/useTablist'
 import { selectedOf } from '../../../utils/controlValue'
 import { vImageFailure } from '../../../utils/imageFailure'
 import { parsePlaybackTime } from '../../../utils/playbackTime'
@@ -32,6 +33,21 @@ const queueScroller = ref<HTMLElement | null>(null)
 const queueOpen = ref(false)
 const mobilePane = ref<'cover' | 'lyrics'>('cover')
 const failedAvatar = ref('')
+
+const MOBILE_PANES = ['cover', 'lyrics'] as const
+const {
+  tablistRef: paneTablistRef,
+  tablistAttrs: paneTablistAttrs,
+  tabAttrs: paneTabAttrs,
+  panelAttrs: panePanelAttrs,
+  onKeydown: onPaneTabKeydown
+} = useTablist<'cover' | 'lyrics'>({
+  keys: MOBILE_PANES,
+  activeKey: mobilePane,
+  onSelect: (pane) => {
+    mobilePane.value = pane
+  }
+})
 
 const open = computed(() => runtime.immersiveOpen.value && Boolean(runtime.meta.value))
 const meta = computed(() => runtime.meta.value)
@@ -137,20 +153,21 @@ watch(isQueueOpen, value => {
         <div class="music-full__bar-center">
           <div
             v-if="hasLyrics"
+            ref="paneTablistRef"
+            v-bind="paneTablistAttrs"
             data-testid="music-immersive-pane-tabs"
             class="music-full__tabs"
             :class="{ 'is-lyrics': mobilePane === 'lyrics' }"
-            role="tablist"
             :aria-label="t('musicPlayer.nowPlaying')"
+            @keydown="onPaneTabKeydown"
           >
             <span class="music-full__tab-indicator" aria-hidden="true" />
             <button
               type="button"
-              role="tab"
+              v-bind="paneTabAttrs('cover')"
               data-testid="music-immersive-tab-cover"
               class="music-full__tab"
               :class="{ 'is-active': mobilePane === 'cover' }"
-              :aria-selected="mobilePane === 'cover' ? 'true' : 'false'"
               @click="mobilePane = 'cover'"
             >
               <span>{{ t('musicPlayer.coverTab') }}</span>
@@ -158,11 +175,10 @@ watch(isQueueOpen, value => {
             </button>
             <button
               type="button"
-              role="tab"
+              v-bind="paneTabAttrs('lyrics')"
               data-testid="music-immersive-tab-lyrics"
               class="music-full__tab"
               :class="{ 'is-active': mobilePane === 'lyrics' }"
-              :aria-selected="mobilePane === 'lyrics' ? 'true' : 'false'"
               @click="mobilePane = 'lyrics'"
             >
               <span>{{ t('musicPlayer.lyricsTab') }}</span>
@@ -210,7 +226,7 @@ watch(isQueueOpen, value => {
             'is-lyrics-pane': hasLyrics && mobilePane === 'lyrics'
           }"
         >
-          <div class="music-full__now">
+          <div class="music-full__now" v-bind="hasLyrics ? panePanelAttrs('cover') : undefined">
             <button
               v-if="hasLyrics"
               type="button"
@@ -232,7 +248,7 @@ watch(isQueueOpen, value => {
             </div>
           </div>
 
-          <div class="music-full__lyrics-stage">
+          <div class="music-full__lyrics-stage" v-bind="hasLyrics ? panePanelAttrs('lyrics') : undefined">
             <button
               v-if="hasLyrics"
               type="button"

@@ -204,4 +204,33 @@ describe('AccountApplicationsPage', () => {
     expect(developerApi.deleteApplication).toHaveBeenCalledWith('euf_client_01', expect.anything())
     expect(wrapper.find('[data-testid="empty-state"]').exists()).toBe(true)
   })
+
+  it('supports arrow-key navigation, roving tabindex, and avoids dangling aria-controls on lazily mounted panels', async () => {
+    const wrapper = mount(ApplicationsPage, { global, attachTo: document.body })
+    await flushPromises()
+
+    const tablist = wrapper.get('[role="tablist"]')
+    const appTab = wrapper.get('[data-testid="developer-tab-applications"]')
+    const tokensTab = wrapper.get('[data-testid="developer-tab-tokens"]')
+    const authTab = wrapper.get('[data-testid="developer-tab-authorized"]')
+
+    expect(appTab.attributes('tabindex')).toBe('0')
+    expect(tokensTab.attributes('tabindex')).toBe('-1')
+    expect(authTab.attributes('tabindex')).toBe('-1')
+    expect(appTab.attributes('aria-controls')).toBe('developer-panel-applications')
+    expect(tokensTab.attributes('aria-controls')).toBeUndefined()
+    expect(authTab.attributes('aria-controls')).toBeUndefined()
+
+    await tablist.trigger('keydown', { key: 'ArrowRight' })
+    await flushPromises()
+
+    expect(tokensTab.attributes('aria-selected')).toBe('true')
+    expect(tokensTab.attributes('tabindex')).toBe('0')
+    expect(appTab.attributes('tabindex')).toBe('-1')
+    expect(tokensTab.attributes('aria-controls')).toBe('developer-panel-tokens')
+    expect(wrapper.get('#developer-panel-tokens').attributes('aria-labelledby')).toBe('developer-tab-tokens')
+    expect(document.activeElement).toBe(tokensTab.element)
+
+    wrapper.unmount()
+  })
 })
