@@ -302,6 +302,7 @@ export default {
       createForumTopic: "发帖失败",
       deleteForumReply: "删除失败",
       deleteForumTopic: "删除失败",
+      editForumReply: "编辑失败",
       fetchBoardModerators: "版主名单加载失败",
       fetchForumBoards: "版块加载失败",
       fetchForumReplies: "回复加载失败",

@@ -134,6 +134,8 @@ const {
   loadingMore: commentLoadingMore,
   likingIds: commentLikingIds,
   expandingIds: commentExpandingIds,
+  pinningIds: commentPinningIds,
+  editingIds: commentEditingIds,
   expandChildren: expandCommentChildren,
   totalCount: commentTotalCount,
   sort: commentSort,
@@ -141,7 +143,9 @@ const {
   loadMore: loadMoreComments,
   changeSort: handleCommentSortChange,
   toggleLike: toggleCommentLike,
-  removeComment: deleteComment
+  removeComment: deleteComment,
+  editComment: handleCommentEdit,
+  togglePin: handleCommentPin
 } = useArticleComments({
     targetCommentId, commentsReady: () => loaded.value && !commentsPending.value,
   articleId: () => detail.value.id,
@@ -232,7 +236,7 @@ const gameInfo = computed(() => summarizeGameInfo(detail.value))
       </div>
 
       <LoadErrorState v-if="commentsError" compact :pending="commentsPending" retry-test-id="comments-retry" @retry="retrySection('comments')" />
-      <CommentPanel v-if="!isRatingRestricted && !commentsError" deletable reportable mentionable multiline :comments="detail.comments" i18n-prefix="game.detail" :total-count="commentTotalCount" :submitting="commentSubmitting" :has-more="commentHasMore" :loading-more="commentLoadingMore" :liking-ids="commentLikingIds" :expanding-ids="commentExpandingIds" :target-comment-id="targetCommentId" :loading="showSkeleton || commentsPending" :allow-creation="siteSettings.settings.value.content.allowComments" :sort="commentSort" :on-submit-comment="submitComment" @comment-expand-children="expandCommentChildren" @comment-like="toggleCommentLike" @comment-delete="deleteComment" @load-more="loadMoreComments" @sort-change="handleCommentSortChange" @view-user="handleViewUser" @comment-report="({ commentId }) => report.open({ targetType: 'COMMENT', targetId: commentId })" />
+      <CommentPanel v-if="!isRatingRestricted && !commentsError" deletable editable :pinnable="isAuthorSelf" reportable mentionable multiline :comments="detail.comments" i18n-prefix="game.detail" :total-count="commentTotalCount" :submitting="commentSubmitting" :has-more="commentHasMore" :loading-more="commentLoadingMore" :liking-ids="commentLikingIds" :expanding-ids="commentExpandingIds" :pinning-ids="commentPinningIds" :editing-ids="commentEditingIds" :target-comment-id="targetCommentId" :loading="showSkeleton || commentsPending" :allow-creation="siteSettings.settings.value.content.allowComments" :sort="commentSort" :on-submit-comment="submitComment" @comment-expand-children="expandCommentChildren" @comment-like="toggleCommentLike" @comment-delete="deleteComment" @comment-edit="handleCommentEdit" @comment-pin="handleCommentPin" @load-more="loadMoreComments" @sort-change="handleCommentSortChange" @view-user="handleViewUser" @comment-report="({ commentId }) => report.open({ targetType: 'COMMENT', targetId: commentId })" />
 
       <template v-if="!isRatingRestricted" #sidebar>
         <AuthorProfileCard v-if="hasAuthor || showSkeleton" :author="detail.author" i18n-prefix="game.detail" :follow-busy="followBusy" :is-self="isAuthorSelf" :compose-disabled="composeDisabled" :loading="showSkeleton" @follow-toggle="handleFollowToggle" @direct-message="handleDirectMessage" @compose-article="handleComposeArticle" @view-user-center="handleViewUserCenter" @view-author="handleViewAuthor" />

@@ -67,6 +67,14 @@ const props = defineProps<{
   highlightedComments?: ArticleCommentView[]
   /** 正在展开楼中楼的主楼 id 集合 */
   expandingIds?: string[]
+  /** 作品作者视角：根评论可置顶/取消置顶（论坛回复不传） */
+  pinnable?: boolean
+  /** 评论/回复作者可内联编辑自己的内容 */
+  editable?: boolean
+  /** 正在置顶/取消置顶中的评论 id 集合 */
+  pinningIds?: string[]
+  /** 正在保存编辑中的评论 id 集合 */
+  editingIds?: string[]
   /** 异步提交回调：仅在返回 `{ ok: true }` 后清空草稿/附件并关闭内联回复框 */
   onSubmitComment?: (payload: ArticleCommentSubmitPayload) => Promise<CommentSubmitResult>
   /** 回复列表重载失败提示：传入时在列表上方展示紧凑重试条并隐藏空态 */
@@ -111,6 +119,10 @@ const emit = defineEmits<{
   (e: 'comment-highlight', payload: { commentId: string, highlighted: boolean }): void
   /** 论坛：展开某条主楼下剩余的楼中楼 */
   (e: 'comment-expand-children', payload: { commentId: string }): void
+  /** 作品作者：置顶或取消置顶根评论 */
+  (e: 'comment-pin', payload: { commentId: string, pinned: boolean }): void
+  /** 评论/回复作者：提交编辑后的正文 */
+  (e: 'comment-edit', payload: { commentId: string, content: string }): void
 }>()
 
 const { t } = useI18n()
@@ -617,6 +629,10 @@ watch(
       :creation-allowed="creationAllowed"
       :liking-ids="likingIds ?? []"
       :expanding-ids="expandingIds ?? []"
+      :pinnable="pinnable"
+      :editable="editable"
+      :pinning-ids="pinningIds"
+      :editing-ids="editingIds"
       :replying-to-id="replyingToId"
       :submitting="isSubmitting"
       :acceptable="acceptable"
@@ -637,6 +653,8 @@ watch(
       @report="emit('comment-report', { commentId: $event.id })"
       @highlight="emit('comment-highlight', { commentId: $event.id, highlighted: !$event.highlighted })"
       @expand-children="emit('comment-expand-children', { commentId: $event.id })"
+      @comment-pin="emit('comment-pin', $event)"
+      @comment-edit="emit('comment-edit', $event)"
     />
     <!-- 分页加载失败时暂停哨兵并展示底部紧凑重试条；否则继续自动加载 -->
     <LoadErrorState

@@ -36,6 +36,13 @@ export default {
       guestLogin: 'sign in',
       guestSuffix: 'to leave a comment'
     },
+    commentActions: {
+      pinnedBadge: 'Pinned',
+      pin: 'Pin',
+      unpin: 'Unpin',
+      edit: 'Edit',
+      edited: 'Edited'
+    },
     // 作者账号被封禁后，其帖子、楼层与作品评论原地换成屏蔽提示：论坛与各类作品评论区共用
     bannedAuthor: {
       title: 'Content hidden',

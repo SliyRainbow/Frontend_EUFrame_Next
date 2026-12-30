@@ -1,11 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
+  editArticleComment,
   fetchArticleActionStatus,
   fetchArticleComments,
+  pinArticleComment,
   postArticleComment,
   setArticleCollected,
   setArticleLike,
-  setCommentLike
+  setCommentLike,
+  unpinArticleComment
 } from '../../app/features/content/api/articleActions'
 
 describe('article actions API', () => {
@@ -116,5 +119,73 @@ describe('article actions API', () => {
       parentId: '9007199254740997',
       replyToUserId: '9007199254740998'
     })
+  })
+
+  it('edits an article comment via PATCH and maps pinned and editedAt fields', async () => {
+    const fetcher = vi.fn(async () => ({
+      data: {
+        id: '9007199254740999',
+        userId: '2',
+        author: 'Alice',
+        avatarUrl: null,
+        content: 'Updated comment',
+        contentHtml: '<p>Updated comment</p>',
+        createdAt: '2026-07-19T01:02:03Z',
+        editedAt: '2026-07-19T02:03:04Z',
+        pinned: true,
+        likes: 5,
+        liked: false,
+        replyToUserId: null,
+        replyToUser: null,
+        children: []
+      }
+    }))
+
+    const updated = await editArticleComment('7', '9007199254740999', '<p>Updated comment</p>', {
+      fetcher: fetcher as never
+    })
+
+    expect(fetcher).toHaveBeenCalledWith(
+      '/api/v1/interaction/articles/7/comments/9007199254740999',
+      expect.objectContaining({ method: 'PATCH', body: { content: '<p>Updated comment</p>' } })
+    )
+    expect(updated).toMatchObject({
+      id: '9007199254740999',
+      content: 'Updated comment',
+      contentHtml: '<p>Updated comment</p>',
+      pinned: true,
+      editedAt: '2026-07-19T02:03:04Z'
+    })
+  })
+
+  it('pins and unpins an article comment via PUT and DELETE /pin', async () => {
+    const fetcher = vi.fn(async (_url: string, options?: { method?: string }) => ({
+      data: {
+        id: '15',
+        userId: '2',
+        author: 'Alice',
+        avatarUrl: null,
+        content: 'Root comment',
+        createdAt: '2026-07-19T01:02:03Z',
+        pinned: options?.method === 'PUT',
+        editedAt: null,
+        likes: 1,
+        liked: false,
+        replyToUserId: null,
+        replyToUser: null,
+        children: []
+      }
+    }))
+
+    const pinned = await pinArticleComment('7', '15', { fetcher: fetcher as never })
+    const unpinned = await unpinArticleComment('7', '15', { fetcher: fetcher as never })
+
+    expect(fetcher.mock.calls[0]?.[0]).toBe('/api/v1/interaction/articles/7/comments/15/pin')
+    expect(fetcher.mock.calls[0]?.[1]?.method).toBe('PUT')
+    expect(pinned.pinned).toBe(true)
+
+    expect(fetcher.mock.calls[1]?.[0]).toBe('/api/v1/interaction/articles/7/comments/15/pin')
+    expect(fetcher.mock.calls[1]?.[1]?.method).toBe('DELETE')
+    expect(unpinned.pinned).toBeUndefined()
   })
 })

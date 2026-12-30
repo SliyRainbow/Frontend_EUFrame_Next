@@ -2,11 +2,14 @@ import { computed, onMounted, ref, toValue, watch, type MaybeRefOrGetter, type R
 import { useI18n } from '#imports'
 import {
   deleteArticleComment,
+  editArticleComment,
   fetchArticleComments,
   fetchArticleCommentReplies,
   fetchArticleCommentThread,
+  pinArticleComment,
   postArticleComment,
   setCommentLike,
+  unpinArticleComment,
   type ArticleCommentSort
 } from '../../features/content/api/articleActions'
 import type { ArticleCommentView } from '../../features/content/api/articleDetail'
@@ -79,6 +82,9 @@ interface ArticleCommentServices {
   post: typeof postArticleComment
   setLike: typeof setCommentLike
   remove: typeof deleteArticleComment
+  edit: typeof editArticleComment
+  pin: typeof pinArticleComment
+  unpin: typeof unpinArticleComment
 }
 
 const DEFAULT_SERVICES: ArticleCommentServices = {
@@ -87,7 +93,10 @@ const DEFAULT_SERVICES: ArticleCommentServices = {
   fetchThread: fetchArticleCommentThread,
   post: postArticleComment,
   setLike: setCommentLike,
-  remove: deleteArticleComment
+  remove: deleteArticleComment,
+  edit: (...args) => editArticleComment(...args),
+  pin: (...args) => pinArticleComment(...args),
+  unpin: (...args) => unpinArticleComment(...args)
 }
 
 /**
@@ -104,6 +113,8 @@ export function useArticleComments(options: UseArticleCommentsOptions) {
   const loadingMore = ref(false)
   const likingIds = ref<string[]>([])
   const expandingIds = ref<string[]>([])
+  const pinningIds = ref<string[]>([])
+  const editingIds = ref<string[]>([])
   /** 详情接口内嵌的首屏评论就是最新序，所以默认 latest；切到 hot 时整页重拉。 */
   const sort = ref<ArticleCommentSort>('latest')
   const { sessionKey } = useAuthSession()
@@ -292,6 +303,8 @@ export function useArticleComments(options: UseArticleCommentsOptions) {
     loadingMore.value = false
     likingIds.value = []
     expandingIds.value = []
+    pinningIds.value = []
+    editingIds.value = []
     // 换文章后首屏评论重新来自详情内嵌数据（最新序）
     sort.value = 'latest'
   }
@@ -352,11 +365,96 @@ export function useArticleComments(options: UseArticleCommentsOptions) {
     }
   }
 
+  async function editComment({ commentId, content }: { commentId: string, content: string }) {
+    if (!toValue(options.isAuthenticated)) {
+      options.onLoginRequired()
+      return
+    }
+    const articleId = toValue(options.articleId)
+    const text = content.trim()
+    if (!articleId || !text || !findComment(options.comments.value, commentId) || editingIds.value.includes(commentId)) return
+    const request = actions.begin()
+    editingIds.value = [...editingIds.value, commentId]
+    try {
+      const updated = await services.edit(articleId, commentId, commentTextToHtml(text), {
+        apiBase: toValue(options.apiBase),
+        signal: request.signal
+      })
+      if (!request.current()) return
+      options.comments.value = replaceComment(options.comments.value, commentId, existing => ({
+        ...existing,
+        ...updated,
+        children: existing.children,
+        childCount: existing.childCount,
+        childCursor: existing.childCursor
+      }))
+    } catch (error) {
+      if (request.current()) options.onError?.(error)
+    } finally {
+      if (request.current()) editingIds.value = editingIds.value.filter(id => id !== commentId)
+      request.finish()
+    }
+  }
+
+  async function togglePin({ commentId, pinned }: { commentId: string, pinned: boolean }) {
+    if (!toValue(options.isAuthenticated)) {
+      options.onLoginRequired()
+      return
+    }
+    const articleId = toValue(options.articleId)
+    if (!articleId || !options.comments.value.some(root => root.id === commentId) || pinningIds.value.includes(commentId)) return
+    const request = actions.begin()
+    pinningIds.value = [...pinningIds.value, commentId]
+    try {
+      const updated = pinned
+        ? await services.pin(articleId, commentId, { apiBase: toValue(options.apiBase), signal: request.signal })
+        : await services.unpin(articleId, commentId, { apiBase: toValue(options.apiBase), signal: request.signal })
+      if (!request.current()) return
+      if (pinned) {
+        let pinnedRoot: ArticleCommentView | null = null
+        const rest: ArticleCommentView[] = []
+        for (const root of options.comments.value) {
+          if (root.id === commentId) {
+            pinnedRoot = {
+              ...root,
+              ...updated,
+              pinned: true,
+              children: root.children,
+              childCount: root.childCount,
+              childCursor: root.childCursor
+            }
+          } else {
+            rest.push(root.pinned ? { ...root, pinned: false } : root)
+          }
+        }
+        if (pinnedRoot) options.comments.value = [pinnedRoot, ...rest]
+      } else {
+        options.comments.value = options.comments.value.map(root => root.id === commentId
+          ? {
+              ...root,
+              ...updated,
+              pinned: false,
+              children: root.children,
+              childCount: root.childCount,
+              childCursor: root.childCursor
+            }
+          : root)
+      }
+    } catch (error) {
+      if (request.current()) options.onError?.(error)
+    } finally {
+      if (request.current()) pinningIds.value = pinningIds.value.filter(id => id !== commentId)
+      request.finish()
+    }
+  }
+
   return {
     submitting,
     loadingMore,
     likingIds,
     expandingIds,
+    pinningIds,
+    editingIds,
     expandChildren,
     totalCount,
     sort,
@@ -365,6 +463,8 @@ export function useArticleComments(options: UseArticleCommentsOptions) {
     changeSort,
     toggleLike,
     removeComment,
+    editComment,
+    togglePin,
     resetPagination
   }
 }

@@ -321,4 +321,75 @@ describe('useArticleComments', () => {
     expect(values.value.map(item => item.id)).toEqual(['retry-ok'])
     scope.stop()
   })
+
+  it('edits an existing comment in place while preserving its children', async () => {
+    const child = comment('c1-1')
+    const values = ref<ArticleCommentView[]>([comment('c1', { children: [child], childCount: 1, childCursor: 'c1-1' })])
+    const comments = computed({ get: () => values.value, set: value => { values.value = value } })
+    const edit = vi.fn(async () => comment('c1', {
+      content: 'Edited text',
+      contentHtml: '<p>Edited text</p>',
+      editedAt: '2026-07-19T04:00:00Z',
+      children: []
+    }))
+    const scope = effectScope()
+    const state = scope.run(() => useArticleComments({
+      articleId: 'article-1',
+      comments,
+      cursor: ref(null),
+      hasMore: ref(false),
+      apiBase: '',
+      isAuthenticated: true,
+      allowCreation: true,
+      onLoginRequired: vi.fn(),
+      services: { edit }
+    }))!
+
+    await state.editComment({ commentId: 'c1', content: 'Edited text' })
+
+    expect(edit).toHaveBeenCalledWith('article-1', 'c1', '<p>Edited text</p>', expect.any(Object))
+    expect(values.value[0]?.content).toBe('Edited text')
+    expect(values.value[0]?.editedAt).toBe('2026-07-19T04:00:00Z')
+    expect(values.value[0]?.children?.map(item => item.id)).toEqual(['c1-1'])
+    expect(values.value[0]?.childCount).toBe(1)
+    expect(state.editingIds.value).toEqual([])
+    scope.stop()
+  })
+
+  it('replaces any previously pinned root comment and supports unpinning', async () => {
+    const values = ref<ArticleCommentView[]>([
+      comment('c1', { pinned: true }),
+      comment('c2', { pinned: false, children: [comment('c2-1')], childCount: 1 })
+    ])
+    const comments = computed({ get: () => values.value, set: value => { values.value = value } })
+    const pin = vi.fn(async () => comment('c2', { pinned: true }))
+    const unpin = vi.fn(async () => comment('c2', { pinned: false }))
+    const scope = effectScope()
+    const state = scope.run(() => useArticleComments({
+      articleId: 'article-1',
+      comments,
+      cursor: ref(null),
+      hasMore: ref(false),
+      apiBase: '',
+      isAuthenticated: true,
+      allowCreation: true,
+      onLoginRequired: vi.fn(),
+      services: { pin, unpin }
+    }))!
+
+    await state.togglePin({ commentId: 'c2', pinned: true })
+
+    expect(pin).toHaveBeenCalledWith('article-1', 'c2', expect.any(Object))
+    expect(values.value.map(item => item.id)).toEqual(['c2', 'c1'])
+    expect(values.value[0]?.pinned).toBe(true)
+    expect(values.value[0]?.children?.map(item => item.id)).toEqual(['c2-1'])
+    expect(values.value[1]?.pinned).toBe(false)
+
+    await state.togglePin({ commentId: 'c2', pinned: false })
+
+    expect(unpin).toHaveBeenCalledWith('article-1', 'c2', expect.any(Object))
+    expect(values.value[0]?.pinned).toBe(false)
+    expect(state.pinningIds.value).toEqual([])
+    scope.stop()
+  })
 })

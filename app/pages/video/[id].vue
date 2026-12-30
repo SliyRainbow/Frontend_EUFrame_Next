@@ -69,12 +69,14 @@ const {
   commentHasMore,
   commentLoadingMore,
   targetCommentId,
-  commentLikingIds, commentExpandingIds, expandCommentChildren,
+  commentLikingIds, commentExpandingIds, commentPinningIds, commentEditingIds, expandCommentChildren,
   commentsPending, commentsError, recommendationsError, retrySection,
   commentSort,
   handleCommentSubmit,
   handleCommentLike,
   handleCommentDelete,
+  handleCommentEdit,
+  handleCommentPin,
   handleLoadMoreComments,
   handleCommentSortChange,
   handleViewUser
@@ -211,6 +213,8 @@ const reportArticleId = computed(() => {
         <CommentPanel
           v-if="!commentsError"
           deletable
+          editable
+          :pinnable="isAuthorSelf"
           reportable
           mentionable
           multiline
@@ -221,13 +225,18 @@ const reportArticleId = computed(() => {
           :loading-more="commentLoadingMore"
           :target-comment-id="targetCommentId"
           :liking-ids="commentLikingIds"
-          :expanding-ids="commentExpandingIds" :loading="showSkeleton || commentsPending"
+          :expanding-ids="commentExpandingIds"
+          :pinning-ids="commentPinningIds"
+          :editing-ids="commentEditingIds"
+          :loading="showSkeleton || commentsPending"
           :allow-creation="siteSettings.settings.value.content.allowComments"
           :sort="commentSort"
           :on-submit-comment="handleCommentSubmit"
           @comment-expand-children="expandCommentChildren"
           @comment-like="handleCommentLike"
           @comment-delete="handleCommentDelete"
+          @comment-edit="handleCommentEdit"
+          @comment-pin="handleCommentPin"
           @load-more="handleLoadMoreComments"
           @sort-change="handleCommentSortChange"
           @comment-report="({ commentId }) => report.open({ targetType: 'COMMENT', targetId: commentId })"

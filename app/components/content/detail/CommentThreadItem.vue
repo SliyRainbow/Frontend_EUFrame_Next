@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import { safeImageUrl } from '../../../utils/safeUrl'
 import { vImageFailure } from '../../../utils/imageFailure'
+import { commentHtmlToText } from '../../../utils/commentHtml'
 import { useAutoGrowTextarea } from '../../../composables/ui/useAutoGrowTextarea'
 import type { DraftMention } from '../../../composables/content/useMentionDraft'
 import MentionPicker from '../editor/MentionPicker.vue'
@@ -39,6 +40,14 @@ const props = defineProps<{
   multiline?: boolean
   /** 正在展开楼中楼的主楼 id 集合，展开期间按钮进入 busy 态 */
   expandingIds?: string[]
+  /** 作品作者视角：根评论可置顶/取消置顶（论坛回复不传，子评论不显示） */
+  pinnable?: boolean
+  /** 评论/回复作者可内联编辑自己的内容 */
+  editable?: boolean
+  /** 正在置顶/取消置顶中的评论 id 集合 */
+  pinningIds?: string[]
+  /** 正在保存编辑中的评论 id 集合 */
+  editingIds?: string[]
   /** 当前登录用户 id，用于判定"自己的评论"（删除/举报按钮互斥） */
   currentUserId?: string
   /** 作者们穿着的装扮（userId → 头像框、头衔），由评论区按页批量取好传下来 */
@@ -60,6 +69,10 @@ const emit = defineEmits<{
   (event: 'expand-children', comment: ArticleCommentView): void
   /** 回复框选了一个 @ 对象；文本插入与名单登记都由 CommentPanel 统一处理 */
   (event: 'mention-select', user: DraftMention): void
+  /** 作品作者：置顶或取消置顶根评论 */
+  (event: 'comment-pin', payload: { commentId: string, pinned: boolean }): void
+  /** 评论/回复作者：提交编辑后的正文 */
+  (event: 'comment-edit', payload: { commentId: string, content: string }): void
 }>()
 
 const mentionPickerOpen = ref(false)
@@ -88,6 +101,100 @@ function isMine(target: ArticleCommentView): boolean {
 function canDelete(target: ArticleCommentView): boolean {
   return !!props.deletable && (isMine(target) || !!props.moderating)
 }
+
+const editingId = ref<string | null>(null)
+const editDraft = ref('')
+const editSnapshot = ref<{ content: string, contentHtml?: string, editedAt?: string | null } | null>(null)
+const editPendingSave = ref(false)
+const { el: editTextareaRef } = useAutoGrowTextarea(editDraft)
+
+function bindEditTextarea(node: unknown) {
+  editTextareaRef.value = typeof HTMLTextAreaElement !== 'undefined' && node instanceof HTMLTextAreaElement ? node : null
+}
+
+function isEditingBusy(id: string): boolean {
+  return (props.editingIds ?? []).includes(id)
+}
+
+const isPinning = computed(() => (props.pinningIds ?? []).includes(props.comment.id))
+
+const canPin = computed(() =>
+  Boolean(props.pinnable) && !props.comment.authorBanned && !props.comment.contentMasked && !props.comment.pending
+)
+
+function canEdit(target: ArticleCommentView): boolean {
+  return Boolean(props.editable) && isMine(target) && !target.authorGuest && !target.authorBanned && !target.contentMasked && !target.pending
+}
+
+function findTargetInThread(id: string): ArticleCommentView | undefined {
+  if (props.comment.id === id) return props.comment
+  return props.comment.children?.find(child => child.id === id)
+}
+
+function startEdit(target: ArticleCommentView) {
+  if (isEditingBusy(target.id)) return
+  if (editingId.value === target.id) {
+    cancelEdit()
+    return
+  }
+  editingId.value = target.id
+  editDraft.value = target.content || (target.contentHtml ? commentHtmlToText(target.contentHtml) : '')
+  editSnapshot.value = { content: target.content, contentHtml: target.contentHtml, editedAt: target.editedAt }
+  editPendingSave.value = false
+}
+
+function cancelEdit() {
+  if (editingId.value && isEditingBusy(editingId.value)) return
+  editingId.value = null
+  editDraft.value = ''
+  editSnapshot.value = null
+  editPendingSave.value = false
+}
+
+function saveEdit(target: ArticleCommentView) {
+  if (isEditingBusy(target.id)) return
+  const text = editDraft.value.trim()
+  if (!text) return
+  editSnapshot.value = { content: target.content, contentHtml: target.contentHtml, editedAt: target.editedAt }
+  editPendingSave.value = true
+  emit('comment-edit', { commentId: target.id, content: text })
+  if (props.editingIds === undefined) {
+    editingId.value = null
+    editDraft.value = ''
+    editSnapshot.value = null
+    editPendingSave.value = false
+  }
+}
+
+watch(() => props.editable, (allowed) => {
+  if (!allowed) {
+    editingId.value = null
+    editDraft.value = ''
+    editSnapshot.value = null
+    editPendingSave.value = false
+  }
+})
+
+watch(
+  [() => props.editingIds, () => props.comment],
+  () => {
+    const id = editingId.value
+    if (!id || !editPendingSave.value) return
+    if (isEditingBusy(id)) return
+    const target = findTargetInThread(id)
+    const snapshot = editSnapshot.value
+    if (!target || !snapshot
+      || target.content !== snapshot.content
+      || target.contentHtml !== snapshot.contentHtml
+      || target.editedAt !== snapshot.editedAt) {
+      editingId.value = null
+      editDraft.value = ''
+      editSnapshot.value = null
+    }
+    editPendingSave.value = false
+  },
+  { deep: true }
+)
 
 const { t } = useI18n()
 const likingSet = computed(() => new Set(props.likingIds))
@@ -171,6 +278,14 @@ function appearanceOf(target: ArticleCommentView): Appearance | null {
           {{ t(`${prefix}.commentItem.floorBadge`, { no: comment.floorNo }) }}
         </span>
         <span
+          v-if="comment.pinned"
+          data-testid="comment-pinned-badge"
+          class="inline-flex items-center gap-0.5 rounded bg-blue-100 px-1 text-[0.625rem] font-medium text-blue-600 dark:bg-blue-900/50 dark:text-blue-300"
+        >
+          <UIcon name="i-lucide-pin" class="size-2.5" />
+          {{ t('common.commentActions.pinnedBadge') }}
+        </span>
+        <span
           v-if="comment.accepted"
           data-testid="comment-accepted-badge"
           class="inline-flex items-center gap-0.5 rounded bg-emerald-100 px-1 text-[0.625rem] font-medium text-emerald-600 dark:bg-emerald-900/50 dark:text-emerald-300"
@@ -198,6 +313,43 @@ function appearanceOf(target: ArticleCommentView): Appearance | null {
       <p v-if="comment.contentMasked" data-testid="comment-masked" class="mt-1 flex items-center gap-1 text-sm text-slate-400 dark:text-slate-500">
         <UIcon name="i-lucide-ban" class="size-3.5" />{{ t('common.bannedAuthor.masked') }}
       </p>
+      <div
+        v-else-if="editingId === comment.id"
+        data-testid="comment-edit-composer"
+        class="mt-2 rounded-xl border border-slate-200 bg-white transition-colors dark:border-slate-700 dark:bg-slate-950"
+      >
+        <textarea
+          :ref="bindEditTextarea"
+          v-model="editDraft"
+          data-testid="comment-edit-input"
+          rows="2"
+          :disabled="isEditingBusy(comment.id)"
+          class="w-full resize-none bg-transparent px-3 pt-2.5 pb-1.5 text-sm leading-relaxed text-slate-700 outline-none placeholder:text-slate-400 disabled:cursor-not-allowed disabled:opacity-60 dark:text-slate-100"
+          @keydown.enter.ctrl.exact.prevent="saveEdit(comment)"
+          @keydown.enter.meta.exact.prevent="saveEdit(comment)"
+          @keydown.escape.prevent="cancelEdit"
+        />
+        <div class="flex items-center justify-end gap-2 px-2.5 pb-2">
+          <button
+            type="button"
+            data-testid="comment-edit-cancel"
+            :disabled="isEditingBusy(comment.id)"
+            class="h-7 shrink-0 whitespace-nowrap rounded-full px-3 text-xs font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-60 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            @click="cancelEdit"
+          >
+            {{ t('common.cancel') }}
+          </button>
+          <button
+            type="button"
+            data-testid="comment-edit-save"
+            :disabled="isEditingBusy(comment.id) || !editDraft.trim()"
+            class="ui-surface--primary h-7 shrink-0 whitespace-nowrap rounded-full px-4 text-xs font-semibold transition disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 dark:disabled:bg-slate-800"
+            @click="saveEdit(comment)"
+          >
+            {{ isEditingBusy(comment.id) ? t('common.saving') : t('common.save') }}
+          </button>
+        </div>
+      </div>
       <RichTextContent
         v-else-if="comment.contentHtml"
         data-testid="comment-rich-content"
@@ -208,6 +360,12 @@ function appearanceOf(target: ArticleCommentView): Appearance | null {
       <p v-else class="mt-1 text-sm text-slate-700 dark:text-slate-200"><SmileyText :text="comment.content" :mentions="comment.mentions" /></p>
       <div data-testid="comment-meta-bar" class="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs sm:gap-x-4">
         <span data-testid="comment-posted-at" class="shrink-0 whitespace-nowrap tabular-nums text-slate-400">{{ comment.postedAt }}</span>
+        <span
+          v-if="comment.editedAt && !comment.contentMasked"
+          data-testid="comment-edited-indicator"
+          :title="comment.editedAt"
+          class="shrink-0 whitespace-nowrap text-slate-400"
+        >{{ t('common.commentActions.edited') }}</span>
         <!-- 被屏蔽的楼层不再提供点赞、回复等操作：点赞后端会 403，其余对看不到的内容也没有意义 -->
         <div v-if="!comment.contentMasked" class="flex flex-wrap items-center gap-x-2.5 gap-y-1 sm:gap-x-4">
           <button
@@ -247,6 +405,27 @@ function appearanceOf(target: ArticleCommentView): Appearance | null {
             @click="emit('highlight', comment)"
           >
             {{ comment.highlighted ? t(`${prefix}.commentItem.unhighlight`) : t(`${prefix}.commentItem.highlight`) }}
+          </button>
+          <!-- 作品作者：置顶/取消置顶根评论（子评论不提供） -->
+          <button
+            v-if="canPin"
+            type="button"
+            data-testid="comment-pin-button"
+            :disabled="isPinning"
+            :class="['shrink-0 whitespace-nowrap transition disabled:opacity-60', comment.pinned ? 'text-blue-600 hover:text-blue-700 dark:text-blue-400' : 'text-slate-400 hover:text-blue-600 dark:hover:text-blue-400']"
+            @click="emit('comment-pin', { commentId: comment.id, pinned: !comment.pinned })"
+          >
+            {{ comment.pinned ? t('common.commentActions.unpin') : t('common.commentActions.pin') }}
+          </button>
+          <button
+            v-if="canEdit(comment)"
+            type="button"
+            data-testid="comment-edit-button"
+            :disabled="isEditingBusy(comment.id)"
+            class="shrink-0 whitespace-nowrap text-slate-400 transition hover:text-blue-600 disabled:opacity-60 dark:hover:text-blue-400"
+            @click="startEdit(comment)"
+          >
+            {{ editingId === comment.id ? t('common.cancel') : t('common.commentActions.edit') }}
           </button>
           <button
             v-if="canDelete(comment)"
@@ -380,6 +559,43 @@ function appearanceOf(target: ArticleCommentView): Appearance | null {
             <p v-if="child.contentMasked" data-testid="comment-masked" class="mt-0.5 flex items-center gap-1 text-sm text-slate-400 dark:text-slate-500">
               <UIcon name="i-lucide-ban" class="size-3.5" />{{ t('common.bannedAuthor.masked') }}
             </p>
+            <div
+              v-else-if="editingId === child.id"
+              data-testid="comment-edit-composer"
+              class="mt-1.5 rounded-xl border border-slate-200 bg-white transition-colors dark:border-slate-700 dark:bg-slate-950"
+            >
+              <textarea
+                :ref="bindEditTextarea"
+                v-model="editDraft"
+                data-testid="comment-edit-input"
+                rows="2"
+                :disabled="isEditingBusy(child.id)"
+                class="w-full resize-none bg-transparent px-3 pt-2 pb-1.5 text-xs leading-relaxed text-slate-700 outline-none placeholder:text-slate-400 disabled:cursor-not-allowed disabled:opacity-60 dark:text-slate-100"
+                @keydown.enter.ctrl.exact.prevent="saveEdit(child)"
+                @keydown.enter.meta.exact.prevent="saveEdit(child)"
+                @keydown.escape.prevent="cancelEdit"
+              />
+              <div class="flex items-center justify-end gap-2 px-2 pb-1.5">
+                <button
+                  type="button"
+                  data-testid="comment-edit-cancel"
+                  :disabled="isEditingBusy(child.id)"
+                  class="h-7 shrink-0 whitespace-nowrap rounded-full px-3 text-xs font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-60 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                  @click="cancelEdit"
+                >
+                  {{ t('common.cancel') }}
+                </button>
+                <button
+                  type="button"
+                  data-testid="comment-edit-save"
+                  :disabled="isEditingBusy(child.id) || !editDraft.trim()"
+                  class="ui-surface--primary h-7 shrink-0 whitespace-nowrap rounded-full px-4 text-xs font-semibold transition disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 dark:disabled:bg-slate-800"
+                  @click="saveEdit(child)"
+                >
+                  {{ isEditingBusy(child.id) ? t('common.saving') : t('common.save') }}
+                </button>
+              </div>
+            </div>
             <RichTextContent
               v-else-if="child.contentHtml"
               class="mt-0.5 text-sm text-slate-700 dark:text-slate-200"
@@ -389,10 +605,26 @@ function appearanceOf(target: ArticleCommentView): Appearance | null {
             <p v-else class="mt-0.5 text-sm text-slate-700 dark:text-slate-200"><SmileyText :text="child.content" :mentions="child.mentions" /></p>
             <div class="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:gap-x-3">
               <span class="shrink-0 whitespace-nowrap tabular-nums text-slate-400">{{ child.postedAt }}</span>
+              <span
+                v-if="child.editedAt && !child.contentMasked"
+                data-testid="comment-edited-indicator"
+                :title="child.editedAt"
+                class="shrink-0 whitespace-nowrap text-slate-400"
+              >{{ t('common.commentActions.edited') }}</span>
               <div v-if="!child.contentMasked" class="flex flex-wrap items-center gap-x-2.5 gap-y-1 sm:gap-x-3">
                 <button type="button" :disabled="likingSet.has(child.id)" :class="['inline-flex shrink-0 items-center gap-1 whitespace-nowrap transition disabled:opacity-60', child.isLiked ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 hover:text-blue-600 dark:hover:text-blue-400']" @click="emit('like', child)">
                   <UIcon name="i-lucide-thumbs-up" class="size-3 shrink-0" />
                   <span>{{ child.likes || t(`${prefix}.comments.like`) }}</span>
+                </button>
+                <button
+                  v-if="canEdit(child)"
+                  type="button"
+                  data-testid="comment-edit-button"
+                  :disabled="isEditingBusy(child.id)"
+                  class="shrink-0 whitespace-nowrap text-slate-400 transition hover:text-blue-600 disabled:opacity-60 dark:hover:text-blue-400"
+                  @click="startEdit(child)"
+                >
+                  {{ editingId === child.id ? t('common.cancel') : t('common.commentActions.edit') }}
                 </button>
                 <button
                   v-if="canDelete(child)"
@@ -438,17 +670,20 @@ function appearanceOf(target: ArticleCommentView): Appearance | null {
 <style scoped>
 /* 回复输入要透出编辑框容器的底色；main.css 的 :where(input,…) 未分层，
    Tailwind 的 bg-transparent 抢不过它（详见 CommentPanel 里的同款说明）。 */
-[data-testid="comment-reply-input"] {
+[data-testid="comment-reply-input"],
+[data-testid="comment-edit-input"] {
   background-color: transparent;
 }
 
 /* 焦点环同样画在外层，避免容器边框 + input 自带 outline 的双层选框
    （详见 CommentPanel 里的同款说明）。 */
-[data-testid="comment-reply-input"]:focus-visible {
+[data-testid="comment-reply-input"]:focus-visible,
+[data-testid="comment-edit-input"]:focus-visible {
   outline: none;
 }
 
-[data-testid="comment-reply-composer"]:focus-within {
+[data-testid="comment-reply-composer"]:focus-within,
+[data-testid="comment-edit-composer"]:focus-within {
   outline: 2px solid var(--md-sys-color-primary);
   outline-offset: -1px;
 }

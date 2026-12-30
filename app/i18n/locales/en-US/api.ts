@@ -302,6 +302,7 @@ export default {
       createForumTopic: "Creating the topic failed",
       deleteForumReply: "Deleting failed",
       deleteForumTopic: "Deleting failed",
+      editForumReply: "Editing the reply failed",
       fetchBoardModerators: "Could not load the moderator list",
       fetchForumBoards: "Could not load boards",
       fetchForumReplies: "Could not load replies",

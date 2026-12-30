@@ -30,6 +30,10 @@ interface ApiCommentView {
   replyToGuest?: boolean
   /** 是否进入待人工审核状态 */
   pending?: boolean
+  /** 是否被作品作者置顶（仅根评论） */
+  pinned?: boolean
+  /** 最近一次编辑时间 */
+  editedAt?: string | null
   children: ApiCommentView[]
   childCount?: number
 }
@@ -68,6 +72,8 @@ function mapComment(comment: ApiCommentView): ArticleCommentView {
     ...(comment.authorGuest ? { authorGuest: true } : {}),
     ...(comment.replyToGuest ? { replyToGuest: true } : {}),
     ...(comment.pending ? { pending: true } : {}),
+    ...(comment.pinned ? { pinned: true } : {}),
+    ...(comment.editedAt ? { editedAt: comment.editedAt } : {}),
     children: (comment.children ?? []).map(mapComment),
     childCount: Math.max(0, comment.childCount ?? comment.children?.length ?? 0),
     childCursor: comment.children?.at(-1)?.id == null ? null : String(comment.children.at(-1)!.id)
@@ -216,4 +222,44 @@ export async function deleteArticleComment(
     requestOptions(input, 'DELETE')
   ), '删除评论失败')
   return Math.max(0, Number(result?.deleted ?? 0) || 0)
+}
+
+export async function editArticleComment(
+  articleId: string,
+  commentId: string,
+  content: string,
+  input: ArticleInteractionOptions = {}
+): Promise<ArticleCommentView> {
+  const fetcher = input.fetcher ?? getDefaultFetcher()
+  const comment = await unwrap(() => fetcher<ApiCommentView>(
+    `/api/v1/interaction/articles/${encodeURIComponent(articleId)}/comments/${encodeURIComponent(commentId)}`,
+    requestOptions(input, 'PATCH', { content })
+  ), '编辑评论失败')
+  return mapComment(comment)
+}
+
+export async function pinArticleComment(
+  articleId: string,
+  commentId: string,
+  input: ArticleInteractionOptions = {}
+): Promise<ArticleCommentView> {
+  const fetcher = input.fetcher ?? getDefaultFetcher()
+  const comment = await unwrap(() => fetcher<ApiCommentView>(
+    `/api/v1/interaction/articles/${encodeURIComponent(articleId)}/comments/${encodeURIComponent(commentId)}/pin`,
+    requestOptions(input, 'PUT')
+  ), '置顶评论失败')
+  return mapComment(comment)
+}
+
+export async function unpinArticleComment(
+  articleId: string,
+  commentId: string,
+  input: ArticleInteractionOptions = {}
+): Promise<ArticleCommentView> {
+  const fetcher = input.fetcher ?? getDefaultFetcher()
+  const comment = await unwrap(() => fetcher<ApiCommentView>(
+    `/api/v1/interaction/articles/${encodeURIComponent(articleId)}/comments/${encodeURIComponent(commentId)}/pin`,
+    requestOptions(input, 'DELETE')
+  ), '取消置顶失败')
+  return mapComment(comment)
 }

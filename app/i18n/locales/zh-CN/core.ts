@@ -37,6 +37,13 @@ export default {
       guestLogin: '登录',
       guestSuffix: '后发表评论'
     },
+    commentActions: {
+      pinnedBadge: '置顶',
+      pin: '置顶',
+      unpin: '取消置顶',
+      edit: '编辑',
+      edited: '已编辑'
+    },
     // 作者账号被封禁后，其帖子、楼层与作品评论原地换成屏蔽提示：论坛与各类作品评论区共用
     bannedAuthor: {
       title: '内容已屏蔽',
