@@ -5,6 +5,7 @@
  */
 import { ref, watch } from 'vue'
 import { useI18n } from '#imports'
+import FormField from '../ui/FormField.vue'
 import ModalDialog from '../ui/ModalDialog.vue'
 import { REPORT_REASONS, type ReportReason } from '../../features/moderation/api/reports'
 
@@ -67,16 +68,19 @@ watch(() => props.open, (open) => {
         </div>
       </div>
 
-      <label class="ui-dialog-field ui-dialog-field--textarea">
-        <textarea
-          v-model="detail"
-          data-testid="report-detail"
-          rows="3"
-          maxlength="500"
-          :placeholder="t('report.detailPlaceholder')"
-          class="ui-dialog-field__input"
-        />
-      </label>
+      <FormField v-slot="{ id }" :label="t('report.detailPlaceholder')" sr-only>
+        <div class="ui-dialog-field ui-dialog-field--textarea">
+          <textarea
+            :id="id"
+            v-model="detail"
+            data-testid="report-detail"
+            rows="3"
+            maxlength="500"
+            :placeholder="t('report.detailPlaceholder')"
+            class="ui-dialog-field__input"
+          />
+        </div>
+      </FormField>
     </div>
 
     <template #actions>

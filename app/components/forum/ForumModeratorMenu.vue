@@ -200,6 +200,7 @@ async function confirmReason() {
         data-testid="moderator-reason-input"
         rows="3"
         maxlength="500"
+        :aria-label="t('forum.moderation.reasonPlaceholder')"
         :placeholder="t('forum.moderation.reasonPlaceholder')"
         class="w-full resize-none rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
       />

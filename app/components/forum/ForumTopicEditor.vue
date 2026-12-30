@@ -632,6 +632,7 @@ const submitLabel = computed(() => {
                       v-model="pollOptions[index]"
                       type="text"
                       maxlength="64"
+                      :aria-label="t('forum.editor.pollOptionPlaceholder', { no: index + 1 })"
                       :placeholder="t('forum.editor.pollOptionPlaceholder', { no: index + 1 })"
                       class="h-full min-w-0 flex-1 bg-transparent text-sm outline-none"
                     >
@@ -643,7 +644,7 @@ const submitLabel = computed(() => {
                       :aria-label="t('forum.editor.pollRemoveOption', { no: index + 1 })"
                       @click="removePollOption(index)"
                     >
-                      <UIcon name="i-lucide-x" class="size-3.5" />
+                      <UIcon name="i-lucide-x" class="size-3.5" aria-hidden="true" />
                     </button>
                   </div>
                 </div>

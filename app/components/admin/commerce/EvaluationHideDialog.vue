@@ -7,6 +7,7 @@ import { ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import SmileyText from '../../shared/SmileyText.vue'
 import EvaluationStars from '../../commerce/EvaluationStars.vue'
+import FormField from '../../ui/FormField.vue'
 import ModalDialog from '../../ui/ModalDialog.vue'
 import {
   EVALUATION_HIDE_REASON_MAX_LENGTH,
@@ -97,10 +98,14 @@ function submit() {
         </md-chip-set>
       </div>
 
-      <div class="ui-dialog-field-group">
-        <span class="ui-dialog-field-label">{{ t(`${NS}.reason`) }}</span>
-        <label class="ui-dialog-field ui-dialog-field--textarea">
+      <FormField
+        v-slot="{ id }"
+        :label="t(`${NS}.reason`)"
+        :hint="t(`${NS}.reasonHint`)"
+      >
+        <div class="ui-dialog-field ui-dialog-field--textarea">
           <textarea
+            :id="id"
             v-model="reason"
             data-testid="admin-evaluations-reason"
             rows="3"
@@ -109,9 +114,8 @@ function submit() {
             :placeholder="t(`${NS}.reason`)"
             class="ui-dialog-field__input"
           />
-        </label>
-        <p class="ui-dialog-field__hint m-0">{{ t(`${NS}.reasonHint`) }}</p>
-      </div>
+        </div>
+      </FormField>
     </div>
 
     <template #actions>

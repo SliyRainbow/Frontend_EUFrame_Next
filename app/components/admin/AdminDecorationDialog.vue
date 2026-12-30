@@ -9,6 +9,7 @@
  */
 import { computed, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
+import FormField from '../ui/FormField.vue'
 import ModalDialog from '../ui/ModalDialog.vue'
 import ListingFields from './wallet-pay/ListingFields.vue'
 import DecorationPreview from '../decoration/DecorationPreview.vue'
@@ -167,10 +168,15 @@ async function save() {
             <p v-else-if="shownProblem === 'image'" class="ui-dialog-error">{{ t('admin.decorations.errors.image') }}</p>
           </div>
 
-          <div v-if="kind === 'USER_TITLE'" class="ui-dialog-field-group">
-            <span class="ui-dialog-field-label">{{ t('admin.decorations.form.titleText') }}</span>
-            <label class="ui-dialog-field">
+          <FormField
+            v-if="kind === 'USER_TITLE'"
+            v-slot="{ id }"
+            :label="t('admin.decorations.form.titleText')"
+            :error="shownProblem === 'title' ? t('admin.decorations.errors.title', { max: TITLE_MAX_LENGTH }) : ''"
+          >
+            <div class="ui-dialog-field">
               <input
+                :id="id"
                 type="text"
                 data-testid="admin-decoration-title-text"
                 :value="form.titleText"
@@ -180,12 +186,15 @@ async function save() {
                 class="ui-dialog-field__input"
                 @input="look('titleText', textOf($event))"
               >
-            </label>
-            <p v-if="shownProblem === 'title'" class="ui-dialog-error">{{ t('admin.decorations.errors.title', { max: TITLE_MAX_LENGTH }) }}</p>
-          </div>
+            </div>
+          </FormField>
 
-          <div v-if="kind === 'USER_TITLE'" class="ui-dialog-field-group">
-            <span class="ui-dialog-field-label">{{ t('admin.decorations.form.titleColor') }}</span>
+          <FormField
+            v-if="kind === 'USER_TITLE'"
+            v-slot="{ id }"
+            :label="t('admin.decorations.form.titleColor')"
+            :error="shownProblem === 'color' ? t('admin.decorations.errors.color') : ''"
+          >
             <div class="flex items-center gap-3">
               <span
                 data-testid="admin-decoration-color-swatch"
@@ -193,8 +202,9 @@ async function save() {
                 class="size-12 shrink-0 rounded-[var(--md-sys-shape-medium)] border border-[var(--md-sys-color-outline-variant)]"
                 :style="{ backgroundColor: preview.color ?? 'transparent' }"
               />
-              <label class="ui-dialog-field min-w-0 flex-1">
+              <div class="ui-dialog-field min-w-0 flex-1">
                 <input
+                  :id="id"
                   type="text"
                   data-testid="admin-decoration-color"
                   :value="form.color"
@@ -203,10 +213,9 @@ async function save() {
                   class="ui-dialog-field__input"
                   @input="look('color', textOf($event))"
                 >
-              </label>
+              </div>
             </div>
-            <p v-if="shownProblem === 'color'" class="ui-dialog-error">{{ t('admin.decorations.errors.color') }}</p>
-          </div>
+          </FormField>
         </ListingFields>
       </div>
 

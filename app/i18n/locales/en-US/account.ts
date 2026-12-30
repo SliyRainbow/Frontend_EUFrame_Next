@@ -303,6 +303,8 @@ export default {
       }
     },
     security: {
+      showPassword: 'Show password',
+      hidePassword: 'Hide password',
       hero: {
         heading: 'Security score',
         title: 'Improve your account security',

@@ -497,10 +497,12 @@ onMounted(() => {
               class="taxonomy-tree-toggle"
               :data-testid="`admin-taxonomy-toggle-partition-${row.articleType}`"
               :aria-expanded="row.expanded"
+              :aria-label="t(row.expanded ? 'admin.taxonomy.collapseGroup' : 'admin.taxonomy.expandGroup', { name: t(`admin.taxonomy.types.${row.articleType}`) })"
               @click="togglePartition(row.articleType)"
             >
               <UIcon
                 name="i-lucide-chevron-right"
+                aria-hidden="true"
                 :class="['size-4 transition-transform duration-150', row.expanded ? 'rotate-90' : '']"
               />
             </md-icon-button>
@@ -528,10 +530,12 @@ onMounted(() => {
               class="taxonomy-tree-toggle taxonomy-tree-toggle--sm"
               :data-testid="`admin-taxonomy-toggle-term-${row.term.id}`"
               :aria-expanded="row.expanded"
+              :aria-label="t(row.expanded ? 'admin.taxonomy.collapseGroup' : 'admin.taxonomy.expandGroup', { name: row.term.nameZh || row.term.nameEn })"
               @click="toggleParentTerm(row.term.id)"
             >
               <UIcon
                 name="i-lucide-chevron-right"
+                aria-hidden="true"
                 :class="['size-3.5 transition-transform duration-150', row.expanded ? 'rotate-90' : '']"
               />
             </md-icon-button>

@@ -161,6 +161,7 @@ watch(() => props.open, (isOpen) => {
           data-testid="mascot-assistant-input"
           type="text"
           maxlength="120"
+          :aria-label="t('mascot.askPlaceholder')"
           :placeholder="t('mascot.askPlaceholder')"
           class="mascot-popover__input"
         >
@@ -171,7 +172,7 @@ watch(() => props.open, (isOpen) => {
           :disabled="!draft.trim() || busy"
           :aria-label="t('mascot.askSend')"
         >
-          <UIcon name="i-lucide-arrow-up" class="size-4" />
+          <UIcon name="i-lucide-arrow-up" class="size-4" aria-hidden="true" />
         </button>
       </form>
     </section>

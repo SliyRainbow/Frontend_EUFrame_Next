@@ -101,6 +101,110 @@ function resolveInternalDomainTarget(importerFile, sourceSpec) {
   return null
 }
 
+const DECORATIVE_CHILD_TAGS = new Set(['uicon', 'u-icon', 'svg', 'md-ripple', 'input', 'textarea', 'select'])
+const LABELED_FIELD_WRAPPERS = new Set(['formfield', 'form-field', 'authfieldshell', 'auth-field-shell'])
+
+function getStaticAttr(el, attrName) {
+  for (const attr of el.startTag?.attributes ?? []) {
+    if (!attr.directive && attr.key?.name?.toLowerCase() === attrName) {
+      return attr.value?.type === 'VLiteral' ? attr.value.value : ''
+    }
+  }
+  return null
+}
+
+function getBoundAttr(el, attrName) {
+  for (const attr of el.startTag?.attributes ?? []) {
+    if (
+      attr.directive
+      && attr.key?.name?.name === 'bind'
+      && attr.key?.argument?.name?.toLowerCase() === attrName
+    ) {
+      return attr
+    }
+  }
+  return null
+}
+
+function hasNonEmptyAttr(el, attrName) {
+  const staticVal = getStaticAttr(el, attrName)
+  if (staticVal !== null) return staticVal.trim().length > 0
+  const bound = getBoundAttr(el, attrName)
+  if (!bound) return false
+  const expr = bound.value?.expression
+  if (!expr) return false
+  if (expr.type === 'Literal') return typeof expr.value === 'string' ? expr.value.trim().length > 0 : Boolean(expr.value)
+  return true
+}
+
+function isAriaHidden(el) {
+  return getStaticAttr(el, 'aria-hidden') === 'true'
+}
+
+function hasAccessibleNameAttr(el) {
+  return hasNonEmptyAttr(el, 'aria-label') || hasNonEmptyAttr(el, 'aria-labelledby')
+}
+
+function isHiddenInput(el) {
+  const type = getStaticAttr(el, 'type')?.toLowerCase()
+  if (type === 'hidden') return true
+  if (type === 'file') {
+    const cls = splitClassTokens(getStaticAttr(el, 'class') ?? '')
+    if (cls.includes('hidden') || cls.includes('sr-only') || getStaticAttr(el, 'hidden') !== null) {
+      return true
+    }
+  }
+  return false
+}
+
+function hasVisibleTextOrAlt(el) {
+  for (const child of el.children ?? []) {
+    if (child.type === 'VText') {
+      if (child.value.trim().length > 0) return true
+    } else if (child.type === 'VExpressionContainer') {
+      if (child.expression) return true
+    } else if (child.type === 'VElement') {
+      if (isAriaHidden(child)) continue
+      const tag = child.name.toLowerCase()
+      if (tag === 'slot') return true
+      if (tag === 'img') {
+        if (hasNonEmptyAttr(child, 'alt')) return true
+        continue
+      }
+      if (DECORATIVE_CHILD_TAGS.has(tag)) continue
+      if (hasVisibleTextOrAlt(child)) return true
+    }
+  }
+  return false
+}
+
+function findAncestor(el, predicate) {
+  let cur = el.parent
+  while (cur) {
+    if (cur.type === 'VElement' && predicate(cur)) return cur
+    cur = cur.parent
+  }
+  return null
+}
+
+function collectLabelForValues(root) {
+  const staticFors = new Set()
+  let hasDynamicFor = false
+  function walk(node) {
+    if (!node) return
+    if (node.type === 'VElement') {
+      if (node.name.toLowerCase() === 'label' && hasVisibleTextOrAlt(node)) {
+        const staticFor = getStaticAttr(node, 'for')
+        if (staticFor && staticFor.trim()) staticFors.add(staticFor.trim())
+        if (getBoundAttr(node, 'for')) hasDynamicFor = true
+      }
+      for (const child of node.children ?? []) walk(child)
+    }
+  }
+  walk(root)
+  return { staticFors, hasDynamicFor }
+}
+
 const euframeArchitecturePlugin = {
   rules: {
     'filename-case': {
@@ -235,6 +339,84 @@ const euframeArchitecturePlugin = {
                 node: reportNode,
                 messageId: violation.messageId,
                 data: violation.data
+              })
+            }
+          }
+        })
+      }
+    },
+    'a11y-control-name': {
+      meta: {
+        type: 'problem',
+        docs: {
+          description: 'Require programmatic accessible names on form controls (<input>, <textarea>) and icon-only buttons (<button>, <md-icon-button>).'
+        },
+        schema: [],
+        messages: {
+          missingFormControlName: 'Form control <{{tag}}> must have a programmatic accessible name via <label>, FormField/AuthFieldShell, aria-label, or aria-labelledby (WCAG 4.1.2 / 1.3.1 / 3.3.2).',
+          missingIconButtonName: 'Icon-only <{{tag}}> must have a programmatic accessible name via aria-label or aria-labelledby (WCAG 4.1.2).'
+        }
+      },
+      create(context) {
+        const parserServices = context.sourceCode?.parserServices ?? context.parserServices
+        if (!parserServices?.defineTemplateBodyVisitor) return {}
+
+        let labelInfo = null
+        function getLabelInfo(node) {
+          if (labelInfo) return labelInfo
+          let root = node
+          while (root.parent && root.parent.type === 'VElement') root = root.parent
+          labelInfo = collectLabelForValues(root)
+          return labelInfo
+        }
+
+        return parserServices.defineTemplateBodyVisitor({
+          VElement(node) {
+            const tag = node.name.toLowerCase()
+            if (isAriaHidden(node)) return
+
+            if (tag === 'input' || tag === 'textarea') {
+              if (tag === 'input' && isHiddenInput(node)) return
+              if (hasAccessibleNameAttr(node)) return
+
+              const wrappingLabel = findAncestor(node, el => el.name.toLowerCase() === 'label')
+              if (wrappingLabel && hasVisibleTextOrAlt(wrappingLabel)) return
+
+              const hasId = hasNonEmptyAttr(node, 'id')
+              if (hasId) {
+                const insideWrapper = findAncestor(node, el => LABELED_FIELD_WRAPPERS.has(el.name.toLowerCase()))
+                if (insideWrapper) return
+                const { staticFors, hasDynamicFor } = getLabelInfo(node)
+                const staticId = getStaticAttr(node, 'id')?.trim()
+                if (staticId && staticFors.has(staticId)) return
+                if (hasDynamicFor) return
+              }
+
+              context.report({
+                node: node.startTag,
+                messageId: 'missingFormControlName',
+                data: { tag }
+              })
+              return
+            }
+
+            if (tag === 'md-icon-button') {
+              if (hasAccessibleNameAttr(node)) return
+              context.report({
+                node: node.startTag,
+                messageId: 'missingIconButtonName',
+                data: { tag }
+              })
+              return
+            }
+
+            if (tag === 'button') {
+              if (hasAccessibleNameAttr(node)) return
+              if (hasVisibleTextOrAlt(node)) return
+              context.report({
+                node: node.startTag,
+                messageId: 'missingIconButtonName',
+                data: { tag }
               })
             }
           }
@@ -454,7 +636,8 @@ export default withNuxt({
   files: ['app/**/*.vue'],
   plugins: { euframe: euframeArchitecturePlugin },
   rules: {
-    'euframe/dark-accent-contrast': 'error'
+    'euframe/dark-accent-contrast': 'error',
+    'euframe/a11y-control-name': 'error'
   }
 }, {
   files: ['app/components/**/*.vue'],

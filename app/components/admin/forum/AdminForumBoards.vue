@@ -537,10 +537,12 @@ onMounted(() => { void load() })
               class="board-tree-toggle"
               :data-testid="`admin-forum-toggle-category-${row.category.id}`"
               :aria-expanded="row.expanded"
+              :aria-label="t(row.expanded ? 'admin.forum.boards.collapseCategory' : 'admin.forum.boards.expandCategory', { name: row.category.name })"
               @click="toggleGroup(row.category.id)"
             >
               <UIcon
                 name="i-lucide-chevron-right"
+                aria-hidden="true"
                 :class="['size-4 transition-transform duration-150', row.expanded ? 'rotate-90' : '']"
               />
             </md-icon-button>
@@ -566,10 +568,12 @@ onMounted(() => { void load() })
               class="board-tree-toggle"
               data-testid="admin-forum-toggle-category-uncategorized"
               :aria-expanded="row.expanded"
+              :aria-label="t(row.expanded ? 'admin.forum.boards.collapseCategory' : 'admin.forum.boards.expandCategory', { name: t('admin.forum.boards.uncategorized') })"
               @click="toggleGroup(UNCATEGORIZED_KEY)"
             >
               <UIcon
                 name="i-lucide-chevron-right"
+                aria-hidden="true"
                 :class="['size-4 transition-transform duration-150', row.expanded ? 'rotate-90' : '']"
               />
             </md-icon-button>

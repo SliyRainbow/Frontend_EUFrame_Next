@@ -37,7 +37,7 @@ function onInput(event: Event) {
   <div class="flex gap-2">
     <label class="auth-field-shell grid h-12 min-w-0 flex-1 grid-cols-[3rem_minmax(0,1fr)] items-center rounded-[12px] border border-transparent bg-slate-50 text-slate-500 transition duration-200 focus-within:border-blue-200 focus-within:bg-white focus-within:ring-4 focus-within:ring-blue-500/10 dark:bg-slate-950 dark:text-slate-400 dark:focus-within:border-blue-800 dark:focus-within:bg-slate-900">
       <span class="grid place-items-center">
-        <UIcon name="i-lucide-key-round" class="size-5" />
+        <UIcon name="i-lucide-key-round" class="size-5" aria-hidden="true" />
       </span>
       <input
         :value="modelValue" :data-testid="`${testId}-input`" type="text" inputmode="numeric" autocomplete="one-time-code"
