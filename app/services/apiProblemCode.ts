@@ -10,8 +10,10 @@ export const ApiProblemCode = {
   COMMENTS_CLOSED: 'interaction.comments_closed',
   /** 功能模块或内容分区已关闭。 */
   MODULE_DISABLED: 'system.module_disabled',
-  /** 站点处于全站维护模式（超级管理员豁免）。 */
-  MAINTENANCE_MODE: 'system.maintenance_mode'
+  /** 全站维护模式（超级管理员豁免）。 */
+  MAINTENANCE_MODE: 'system.maintenance_mode',
+  /** 双方存在屏蔽关系，无法建立关注。 */
+  FOLLOW_BLOCKED: 'user.follow_blocked'
 } as const
 
 /**

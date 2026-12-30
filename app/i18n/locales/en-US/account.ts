@@ -506,7 +506,19 @@ export default {
       follow: 'Follow',
       following: 'Following',
       message: 'Message',
-      editAccount: 'Account center'
+      editAccount: 'Account center',
+      block: 'Block',
+      unblock: 'Unblock'
+    },
+    block: {
+      confirmTitle: 'Block user',
+      confirmMessage: 'Blocking "{name}" prevents follows, comments, mentions, and direct messages between you, and removes any existing follow relationships in both directions.',
+      confirmAction: 'Block',
+      blockedSuccess: 'User blocked',
+      unblockedSuccess: 'User unblocked',
+      blockFailed: 'Could not block this user. Please try again.',
+      unblockFailed: 'Could not unblock this user. Please try again.',
+      followBlocked: 'Unable to follow this user due to a block'
     },
     stats: {
       followers: 'Followers',

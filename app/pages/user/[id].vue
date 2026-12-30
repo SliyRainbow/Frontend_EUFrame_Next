@@ -9,7 +9,7 @@
  * 作品、收藏、评论与关注数据均由正式 API 加载。
  */
 import { computed, ref, watch } from 'vue'
-import { definePageMeta, useI18n, useRoute, useRouter } from '#imports'
+import { definePageMeta, useI18n, useRoute, useRouter, useRuntimeConfig } from '#imports'
 import ProfileHero from '../../components/user/ProfileHero.vue'
 import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 import ConfirmDialog from '../../components/ui/ConfirmDialog.vue'
@@ -41,6 +41,10 @@ import { useUserCollectionFolders } from '../../composables/user/useUserCollecti
 import { useUserContent, type FavoriteKind, type UserContentTabKey } from '../../composables/user/useUserContent'
 import { useSeo } from '../../composables/ui/useSeo'
 import { totalFavoriteCount } from '../../features/user/api/profile'
+import { blockUser, fetchBlockStatus, unblockUser } from '../../features/user/api/userBlocks'
+import { ApiError } from '../../services/http'
+import { ApiProblemCode } from '../../services/apiProblemCode'
+import { resolveErrorMessage } from '../../utils/errorMessage'
 import { CONTENT_CARD_COLUMNS, useContentCardGap } from '../../features/content/presentation/cardLayout'
 import type { CollectionFolder, CollectionVisibility } from '../../features/content/api/collectionFolders'
 import type { UserCommentVO, UserContentItem } from '../../features/content/api/userContent'
@@ -60,6 +64,7 @@ const { currentUser, isAuthenticated, sessionKey } = useAuthSession()
 const { openAuthDialog } = useAuthDialog()
 const siteSettings = useSiteSettings()
 const feedback = useFeedback()
+const apiBase = useRuntimeConfig().public.apiBase as string | undefined
 
 const userId = computed(() => Array.isArray(route.params.id) ? route.params.id[0] : route.params.id)
 const { profile, pending, error, refresh, setFollowed } = usePublicProfile(userId)
@@ -73,6 +78,29 @@ const isSelf = computed(() => Boolean(currentUser.value && profile.value && Stri
  */
 const standing = computed(() => profile.value?.standing ?? 'ACTIVE')
 const restricted = computed(() => standing.value !== 'ACTIVE')
+const canBlock = computed(() =>
+  isAuthenticated.value && Boolean(currentUser.value) && Boolean(profile.value) && !isSelf.value && !restricted.value
+)
+
+const isBlocked = ref(false)
+const blockBusy = ref(false)
+const blockConfirmOpen = ref(false)
+let blockStatusSeq = 0
+
+watch([canBlock, () => profile.value?.id, () => sessionKey.value], async ([allowed, targetId]) => {
+  const seq = ++blockStatusSeq
+  isBlocked.value = false
+  blockConfirmOpen.value = false
+  if (!allowed || targetId == null || targetId === '') return
+  try {
+    const status = await fetchBlockStatus(String(targetId), { apiBase })
+    if (seq === blockStatusSeq && String(profile.value?.id) === String(targetId)) {
+      isBlocked.value = Boolean(status?.blocked)
+    }
+  } catch {
+    if (seq === blockStatusSeq) isBlocked.value = false
+  }
+}, { immediate: true })
 
 useSeo({
   title: () => profile.value?.nickname ?? '',
@@ -417,7 +445,7 @@ function hasMoreFavoriteKind(): boolean {
 
 /** 按按钮上显示的状态说要哪一种；先改过去，失败改回（提示由全局 http 钩子负责） */
 async function onFollowToggle() {
-  if (!profile.value || followBusy.value) return
+  if (!profile.value || followBusy.value || isBlocked.value) return
   if (!isAuthenticated.value) {
     void openAuthDialog('login')
     return
@@ -428,8 +456,56 @@ async function onFollowToggle() {
     const result = await setFollowing(profile.value.id, !before)
     setFollowed(result.followed)
     feedback.success(result.followed ? t('feedback.actions.followed') : t('feedback.actions.unfollowed'))
-  } catch {
+  } catch (err) {
     setFollowed(before)
+    const errorCode = err instanceof ApiError
+      ? err.code
+      : (err && typeof err === 'object' && 'code' in err ? (err as { code?: unknown }).code : undefined)
+    if (errorCode === ApiProblemCode.FOLLOW_BLOCKED) {
+      if (err instanceof ApiError) err.silent = true
+      feedback.error(resolveErrorMessage(err, t, 'userHome.block.followBlocked'))
+    }
+  }
+}
+
+function onBlockToggleClick() {
+  if (!canBlock.value || blockBusy.value) return
+  if (isBlocked.value) {
+    void onUnblock()
+  } else {
+    blockConfirmOpen.value = true
+  }
+}
+
+async function confirmBlock() {
+  const targetId = profile.value?.id
+  if (!targetId || !canBlock.value || blockBusy.value) return
+  blockBusy.value = true
+  try {
+    await blockUser(String(targetId), { apiBase })
+    isBlocked.value = true
+    blockConfirmOpen.value = false
+    setFollowed(false)
+    feedback.success(t('userHome.block.blockedSuccess'))
+  } catch (err) {
+    feedback.error(resolveErrorMessage(err, t, 'userHome.block.blockFailed'))
+  } finally {
+    blockBusy.value = false
+  }
+}
+
+async function onUnblock() {
+  const targetId = profile.value?.id
+  if (!targetId || !canBlock.value || blockBusy.value) return
+  blockBusy.value = true
+  try {
+    await unblockUser(String(targetId), { apiBase })
+    isBlocked.value = false
+    feedback.success(t('userHome.block.unblockedSuccess'))
+  } catch (err) {
+    feedback.error(resolveErrorMessage(err, t, 'userHome.block.unblockFailed'))
+  } finally {
+    blockBusy.value = false
   }
 }
 
@@ -496,6 +572,7 @@ function onMessage() {
             </button>
             <template v-else>
               <button
+                v-if="!isBlocked"
                 type="button"
                 data-testid="user-home-follow"
                 :disabled="followBusy"
@@ -517,6 +594,21 @@ function onMessage() {
               >
                 <UIcon name="i-lucide-mail" class="size-3.5" />
                 {{ t('userHome.actions.message') }}
+              </button>
+              <button
+                v-if="canBlock"
+                type="button"
+                data-testid="user-home-block"
+                :disabled="blockBusy"
+                :aria-pressed="isBlocked ? 'true' : 'false'"
+                class="inline-flex h-9 items-center gap-1.5 rounded-full border px-4 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60"
+                :class="isBlocked
+                  ? 'border-[var(--md-sys-color-error)]/40 bg-[var(--md-sys-color-error-container)] text-[var(--md-sys-color-on-error-container)] hover:opacity-90'
+                  : 'border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container)] hover:text-[var(--md-sys-color-on-surface)]'"
+                @click="onBlockToggleClick"
+              >
+                <UIcon :name="isBlocked ? 'i-lucide-user-check' : 'i-lucide-ban'" class="size-3.5" />
+                {{ isBlocked ? t('userHome.actions.unblock') : t('userHome.actions.block') }}
               </button>
               <button
                 type="button"
@@ -724,6 +816,18 @@ function onMessage() {
       confirm-test-id="collection-folder-delete-confirm-submit"
       @confirm="confirmDeleteFolder"
       @close="deletingFolder = null"
+    />
+
+    <ConfirmDialog
+      :open="blockConfirmOpen"
+      :title="t('userHome.block.confirmTitle')"
+      :message="profile ? t('userHome.block.confirmMessage', { name: profile.nickname }) : ''"
+      :confirm-label="t('userHome.block.confirmAction')"
+      :submitting="blockBusy"
+      test-id="user-home-block-confirm"
+      confirm-test-id="user-home-block-confirm-submit"
+      @confirm="confirmBlock"
+      @close="blockConfirmOpen = false"
     />
 
     <ReportDialog

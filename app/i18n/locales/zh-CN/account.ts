@@ -510,7 +510,19 @@ export default {
       follow: '关注',
       following: '已关注',
       message: '私信',
-      editAccount: '用户中心'
+      editAccount: '用户中心',
+      block: '屏蔽',
+      unblock: '解除屏蔽'
+    },
+    block: {
+      confirmTitle: '屏蔽该用户',
+      confirmMessage: '屏蔽「{name}」后，双方将无法互相关注、发表回复评论、互相提及或发送私信，已有的关注关系也会自动解除。',
+      confirmAction: '确认屏蔽',
+      blockedSuccess: '已屏蔽该用户',
+      unblockedSuccess: '已解除屏蔽',
+      blockFailed: '屏蔽失败，请稍后重试',
+      unblockFailed: '解除屏蔽失败，请稍后重试',
+      followBlocked: '由于屏蔽关系，无法关注该用户'
     },
     stats: {
       followers: '粉丝',

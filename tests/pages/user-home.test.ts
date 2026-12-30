@@ -14,12 +14,14 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, ref } from 'vue'
 import { resetNuxtImportMocks, setMockRoute, useRouter } from '#imports'
 import UserHomePage from '../../app/pages/user/[id].vue'
+import { useToast } from '../../app/composables/ui/useToast'
 
+const IS_AUTHENTICATED = ref(true)
 const VIEWER = ref<{ id: string } | null>(null)
 const SESSION_KEY = ref('guest')
 
 vi.mock('../../app/composables/auth/useAuthSession', () => ({
-  useAuthSession: () => ({ isAuthenticated: ref(true), currentUser: VIEWER, sessionKey: SESSION_KEY })
+  useAuthSession: () => ({ isAuthenticated: IS_AUTHENTICATED, currentUser: VIEWER, sessionKey: SESSION_KEY })
 }))
 
 const global = {
@@ -40,6 +42,7 @@ const global = {
       template: '<div data-testid="profile-hero-stub" :data-empty-bio-key="emptyBioKey"><slot name="aside-actions" /></div>'
     },
     ReportDialog: true,
+    Teleport: true,
     // happy-dom 量不出 offsetHeight，真 MasonryGrid 会一直等测量；与首页面板测试同款的直出桩
     MasonryGrid: defineComponent({
       name: 'MasonryGrid',
@@ -72,6 +75,10 @@ let collectionMutations: Array<{ url: string; method: string; body?: unknown }>
 /** 关注接口收到的请求方法，按顺序；failFollow 为真时关注接口报错 */
 let followRequests: string[]
 let failFollow: boolean
+let followError: unknown
+let initialFollowed: boolean
+let initialBlocked: boolean
+let blockRequests: string[]
 /** 资料接口带的账号状态；缺省是正常账号（接口不带这个字段时同样按正常处理） */
 let standing: string | undefined
 let socialListsVisible = true
@@ -90,6 +97,10 @@ function stubFetch() {
   collectionMutations = []
   followRequests = []
   failFollow = false
+  followError = null
+  initialFollowed = false
+  initialBlocked = false
+  blockRequests = []
   standing = undefined
   socialListsVisible = true
   const page = (content: unknown[]) => ({ content, totalElements: content.length, totalPages: 1, number: 0, size: 20 })
@@ -100,8 +111,23 @@ function stubFetch() {
     if (url === '/api/v1/users/7/follow') {
       const method = options?.method ?? 'GET'
       followRequests.push(method)
+      if (followError) throw followError
       if (failFollow) throw new Error('offline')
       return { data: { followed: method === 'PUT' } }
+    }
+
+    if (url === '/api/v1/me/blocks/7') {
+      const method = options?.method ?? 'GET'
+      blockRequests.push(method)
+      if (method === 'GET') return { data: { blocked: initialBlocked } }
+      if (method === 'PUT') {
+        initialBlocked = true
+        return undefined
+      }
+      if (method === 'DELETE') {
+        initialBlocked = false
+        return undefined
+      }
     }
 
     if (url === '/api/v1/users/7') {
@@ -110,7 +136,7 @@ function stubFetch() {
           role: 'USER', createdAt: '2026-01-01T00:00:00Z', level: 3, experience: 120,
           contentCount: 4, postCount: 2, commentCount: 1, likeCount: 9, followerCount: 5,
           favoriteCount: 3, favoriteTopicCount: 4, favoriteProductCount: 2,
-          followingCount: 12, followerListVisible: socialListsVisible, followingListVisible: socialListsVisible,
+          followingCount: 12, followed: initialFollowed, followerListVisible: socialListsVisible, followingListVisible: socialListsVisible,
           ...(standing ? { standing } : {})
         } }
     }
@@ -538,6 +564,107 @@ describe('user home follow button', () => {
     await flushPromises()
 
     expect(followRequests).toEqual(['PUT'])
+    expect(wrapper.get('[data-testid="user-home-follow"]').attributes('aria-pressed')).toBe('false')
+  })
+
+  it('handles HTTP 403 user.follow_blocked cleanly and rolls back follow state', async () => {
+    const wrapper = await renderHome()
+    followError = {
+      status: 403,
+      data: {
+        type: 'about:blank',
+        title: 'Forbidden',
+        status: 403,
+        code: 'user.follow_blocked',
+        detail: '已屏蔽或被对方屏蔽，无法关注'
+      }
+    }
+
+    await wrapper.get('[data-testid="user-home-follow"]').trigger('click')
+    await flushPromises()
+
+    expect(followRequests).toEqual(['PUT'])
+    expect(wrapper.get('[data-testid="user-home-follow"]').attributes('aria-pressed')).toBe('false')
+    expect(useToast().toasts.value.some(toast => toast.color === 'error' && toast.title.includes('已屏蔽或被对方屏蔽'))).toBe(true)
+  })
+})
+
+describe('user home block and unblock', () => {
+  beforeEach(() => {
+    resetNuxtImportMocks()
+    IS_AUTHENTICATED.value = true
+    VIEWER.value = { id: '99' }
+    SESSION_KEY.value = 'user-99'
+    stubFetch()
+  })
+
+  it('hides the block button on own profile and skips block status lookup', async () => {
+    VIEWER.value = { id: '7' }
+    SESSION_KEY.value = 'user-7'
+    const wrapper = await renderHome()
+
+    expect(wrapper.find('[data-testid="user-home-block"]').exists()).toBe(false)
+    expect(blockRequests).toEqual([])
+  })
+
+  it('hides the block button when logged out and skips block status lookup', async () => {
+    IS_AUTHENTICATED.value = false
+    VIEWER.value = null
+    SESSION_KEY.value = 'guest'
+    const wrapper = await renderHome()
+
+    expect(wrapper.find('[data-testid="user-home-block"]').exists()).toBe(false)
+    expect(blockRequests).toEqual([])
+  })
+
+  it('loads initial blocked state and hides the follow button when already blocked', async () => {
+    initialBlocked = true
+    const wrapper = await renderHome()
+
+    expect(blockRequests).toEqual(['GET'])
+    expect(wrapper.get('[data-testid="user-home-block"]').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.get('[data-testid="user-home-block"]').text()).toContain('解除屏蔽')
+    expect(wrapper.find('[data-testid="user-home-follow"]').exists()).toBe(false)
+  })
+
+  it('confirms before blocking, clears local follow state and follower count on confirm, and supports unblocking', async () => {
+    initialFollowed = true
+    const wrapper = await renderHome()
+
+    expect(blockRequests).toEqual(['GET'])
+    expect(wrapper.get('[data-testid="user-home-follow"]').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.get('[data-testid="user-home-tab-followers"]').text()).toContain('5')
+    expect(wrapper.get('[data-testid="user-home-block"]').attributes('aria-pressed')).toBe('false')
+
+    // Click block -> opens confirmation dialog without sending PUT yet
+    await wrapper.get('[data-testid="user-home-block"]').trigger('click')
+    await flushPromises()
+    const dialog = wrapper.get('[data-testid="user-home-block-confirm"]')
+    expect(dialog.text()).toContain('阿绫')
+    expect(dialog.text()).toContain('关注')
+    expect(dialog.text()).toContain('评论')
+    expect(dialog.text()).toContain('提及')
+    expect(dialog.text()).toContain('私信')
+    expect(blockRequests).toEqual(['GET'])
+
+    // Confirm block -> sends PUT, clears follow state & decrements follower count, hides Follow button
+    await wrapper.get('[data-testid="user-home-block-confirm-submit"]').trigger('click')
+    await flushPromises()
+
+    expect(blockRequests).toEqual(['GET', 'PUT'])
+    expect(wrapper.get('[data-testid="user-home-block"]').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.get('[data-testid="user-home-block"]').text()).toContain('解除屏蔽')
+    expect(wrapper.find('[data-testid="user-home-follow"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="user-home-tab-followers"]').text()).toContain('4')
+    expect(wrapper.find('[data-testid="user-home-block-confirm"]').exists()).toBe(false)
+
+    // Unblock -> sends DELETE, restores Follow button in unfollowed state
+    await wrapper.get('[data-testid="user-home-block"]').trigger('click')
+    await flushPromises()
+
+    expect(blockRequests).toEqual(['GET', 'PUT', 'DELETE'])
+    expect(wrapper.get('[data-testid="user-home-block"]').attributes('aria-pressed')).toBe('false')
+    expect(wrapper.find('[data-testid="user-home-follow"]').exists()).toBe(true)
     expect(wrapper.get('[data-testid="user-home-follow"]').attributes('aria-pressed')).toBe('false')
   })
 })
