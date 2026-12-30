@@ -21,7 +21,11 @@ export default {
     commentSort: 'Comment order',
     smilies: {
       picker: 'Smilies',
-      preview: '[smiley]'
+      preview: '[smiley]',
+      categories: {
+        classic: 'Classic',
+        pony: 'Pony'
+      }
     },
     // 评论/回复编辑框的通用工具按钮与未登录引导：论坛与各类作品评论区共用一套，不按内容类型分文案
     commentEditor: {
@@ -105,6 +109,16 @@ export default {
       fullscreen: 'Toggle fullscreen',
       loadFailed: 'Unable to load video',
       retry: 'Retry'
+    },
+    errors: {
+      notLoggedIn: 'Please sign in first',
+      requestInProgress: 'Request in progress',
+      profileLoadFailed: 'Failed to load user profile',
+      profileUpdateFailed: 'Failed to update user profile',
+      imageUploadFailed: 'Image upload failed',
+      noConversationSelected: 'No conversation selected',
+      notLoggedInCannotSendMessage: 'Please sign in to send private messages',
+      messageConnectionDisconnected: 'Message connection disconnected'
     }
   },
   auth: {

@@ -3,7 +3,89 @@ import withNuxt from './.nuxt/eslint.config.mjs'
 
 const PASCAL_VUE_RE = /^[A-Z][a-zA-Z0-9]*(\.(client|server))?\.vue$/
 const CAMEL_TS_RE = /^[a-z][a-zA-Z0-9]*(\.(client|server))?\.ts$/
+const DARK_PASTEL_BG_RE = /^(?:bg-(?:blue|red|green|amber)-[3-7]00|bg-emerald-[56]00)(?:\/\d+)?$/
+const DARK_VARIANT_PASTEL_BG_RE = /^dark:(?:bg-(?:blue|red|green|amber)-[3-7]00|bg-emerald-[56]00)(?:\/\d+)?$/
+const HOVER_ERROR_BG_RE = /^hover:bg-\[var\(--md-sys-color-error\)\]$/
+const DARK_TEXT_OVERRIDE_RE = /^(?:dark:text-|text-\[var\(--md-(?:sys|custom)-color-on-)/
+const HOVER_TEXT_OVERRIDE_RE = /^(?:dark:hover:text-|hover:text-\[var\(--md-(?:sys|custom)-color-on-)/
 const PROJECT_ROOT = path.resolve(import.meta.dirname).replaceAll('\\', '/')
+
+function splitClassTokens(value) {
+  return typeof value === 'string' ? value.trim().split(/\s+/).filter(Boolean) : []
+}
+
+function extractDynamicClassBranches(expr) {
+  if (!expr) return []
+  switch (expr.type) {
+    case 'Literal':
+      return typeof expr.value === 'string' ? [splitClassTokens(expr.value)] : []
+    case 'TemplateLiteral':
+      return [expr.quasis.flatMap(quasi => splitClassTokens(quasi.value.cooked ?? quasi.value.raw))]
+    case 'ConditionalExpression':
+      return [
+        ...extractDynamicClassBranches(expr.consequent),
+        ...extractDynamicClassBranches(expr.alternate)
+      ]
+    case 'LogicalExpression':
+      if (expr.operator === '&&') {
+        return extractDynamicClassBranches(expr.right)
+      }
+      return [
+        ...extractDynamicClassBranches(expr.left),
+        ...extractDynamicClassBranches(expr.right)
+      ]
+    case 'ObjectExpression': {
+      const branches = []
+      for (const prop of expr.properties) {
+        if (prop.type !== 'Property' || prop.computed) continue
+        const keyText = prop.key.type === 'Literal'
+          ? String(prop.key.value)
+          : prop.key.type === 'Identifier'
+            ? prop.key.name
+            : null
+        if (keyText) branches.push(splitClassTokens(keyText))
+      }
+      return branches
+    }
+    case 'ArrayExpression': {
+      const shared = []
+      const conditionalBranches = []
+      for (const item of expr.elements) {
+        if (!item || item.type === 'SpreadElement') continue
+        if (item.type === 'Literal' && typeof item.value === 'string') {
+          shared.push(...splitClassTokens(item.value))
+        } else if (item.type === 'TemplateLiteral') {
+          shared.push(...item.quasis.flatMap(quasi => splitClassTokens(quasi.value.cooked ?? quasi.value.raw)))
+        } else {
+          conditionalBranches.push(...extractDynamicClassBranches(item))
+        }
+      }
+      if (!conditionalBranches.length) return [shared]
+      return [shared, ...conditionalBranches.map(branch => [...shared, ...branch])]
+    }
+    default:
+      return []
+  }
+}
+
+function findDarkContrastViolation(tokens) {
+  if (!tokens.includes('text-white')) return null
+  const pastelBg = tokens.find(token => DARK_PASTEL_BG_RE.test(token))
+  if (pastelBg) {
+    const hasDarkText = tokens.some(token => DARK_TEXT_OVERRIDE_RE.test(token))
+    const hasSafeDarkBg = tokens.some(token => token.startsWith('dark:bg-') && !DARK_VARIANT_PASTEL_BG_RE.test(token))
+    if (!hasDarkText && !hasSafeDarkBg) {
+      return { messageId: 'unguardedAccentTextWhite', data: { bg: pastelBg } }
+    }
+  }
+  if (tokens.some(token => HOVER_ERROR_BG_RE.test(token))) {
+    const hasHoverText = tokens.some(token => HOVER_TEXT_OVERRIDE_RE.test(token))
+    if (!hasHoverText) {
+      return { messageId: 'unguardedHoverErrorTextWhite', data: {} }
+    }
+  }
+  return null
+}
 
 function resolveInternalDomainTarget(importerFile, sourceSpec) {
   if (!sourceSpec) return null
@@ -99,6 +181,64 @@ const euframeArchitecturePlugin = {
             if (typeof node.source?.value === 'string') checkSource(node, node.source.value)
           }
         }
+      }
+    },
+    'dark-accent-contrast': {
+      meta: {
+        type: 'problem',
+        docs: {
+          description: 'Disallow pairing literal text-white with dark-mode pastel MD3 accent backgrounds without a paired on-* or dark override.'
+        },
+        schema: [],
+        messages: {
+          unguardedAccentTextWhite: 'Avoid pairing "{{bg}}" with "text-white" without a dark-mode foreground/background override; use a paired MD3 primitive (.ui-surface--primary, .ui-surface--success, .ui-surface--error) or explicit dark:text-[var(--md-sys-color-on-*)] token.',
+          unguardedHoverErrorTextWhite: 'Pair "hover:bg-[var(--md-sys-color-error)]" on a "text-white" element with "hover:text-[var(--md-sys-color-on-error)]" so dark-mode hover contrast stays >= 4.5:1.'
+        }
+      },
+      create(context) {
+        const parserServices = context.sourceCode?.parserServices ?? context.parserServices
+        if (!parserServices?.defineTemplateBodyVisitor) return {}
+
+        return parserServices.defineTemplateBodyVisitor({
+          VStartTag(node) {
+            const staticTokens = []
+            const dynamicBranches = []
+            let reportNode = node
+
+            for (const attr of node.attributes) {
+              if (!attr.directive && attr.key?.name === 'class' && attr.value?.type === 'VLiteral') {
+                staticTokens.push(...splitClassTokens(attr.value.value))
+                reportNode = attr
+              } else if (
+                attr.directive
+                && attr.key?.name?.name === 'bind'
+                && attr.key?.argument?.name === 'class'
+                && attr.value?.expression
+              ) {
+                dynamicBranches.push(...extractDynamicClassBranches(attr.value.expression))
+                reportNode = attr
+              }
+            }
+
+            const candidateSets = dynamicBranches.length
+              ? [staticTokens, ...dynamicBranches.map(branch => [...staticTokens, ...branch])]
+              : [staticTokens]
+
+            const reported = new Set()
+            for (const tokens of candidateSets) {
+              const violation = findDarkContrastViolation(tokens)
+              if (!violation) continue
+              const key = `${violation.messageId}:${violation.data.bg ?? ''}`
+              if (reported.has(key)) continue
+              reported.add(key)
+              context.report({
+                node: reportNode,
+                messageId: violation.messageId,
+                data: violation.data
+              })
+            }
+          }
+        })
       }
     }
   }
@@ -309,6 +449,12 @@ export default withNuxt({
       forbidDomains: ['commerce', 'moderation', 'user', 'decoration', 'content-pass', 'wallet-pay', 'forum', 'discovery'],
       reason: 'Shared components must remain cross-domain and never couple to vertical business slices; place domain-specific components in their owning folder.'
     }]
+  }
+}, {
+  files: ['app/**/*.vue'],
+  plugins: { euframe: euframeArchitecturePlugin },
+  rules: {
+    'euframe/dark-accent-contrast': 'error'
   }
 }, {
   files: ['app/components/**/*.vue'],

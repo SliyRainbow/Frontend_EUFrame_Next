@@ -34,6 +34,8 @@ import { useFollow } from '../../../composables/user/useFollow'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useSharePoster } from '../../../composables/ui/useSharePoster'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
+import { useSiteSettings } from '../../../composables/system/useSiteSettings'
+import { isCreatorPublishTypeEnabled } from '../../../features/system/model/sitePolicy'
 import { useSeo } from '../../../composables/ui/useSeo'
 import { useStickySidebar } from '../../../composables/ui/useStickySidebar'
 import type { DraftMention } from '../../../composables/content/useMentionDraft'
@@ -53,6 +55,11 @@ const feedback = useFeedback()
 const { openSharePoster } = useSharePoster()
 const { isAuthenticated, currentUser, sessionKey } = useAuthSession()
 const { openAuthDialog } = useAuthDialog()
+const siteSettings = useSiteSettings()
+const composeDisabled = computed(() =>
+  !(['VIDEO', 'MUSIC', 'GALLERY', 'LITERATURE', 'GAME', 'FORUM'] as const)
+    .some(type => isCreatorPublishTypeEnabled(type, siteSettings.modules.value))
+)
 
 // 页面实例在帖子间复用（相关帖子跳转只换路由参数），id 必须保持响应式
 const topicId = computed(() => routeParamId(route.params.id))
@@ -221,9 +228,9 @@ const authorView = computed<ArticleAuthorView>(() => {
     coverUrl: profile?.banner ?? '',
     followed: profile?.followed ?? false,
     stats: [
-      { key: 'contents', label: '作品', value: String((profile?.contentCount ?? 0) + (profile?.postCount ?? 0)) },
-      { key: 'following', label: '关注', value: String(profile?.followingCount ?? 0) },
-      { key: 'followers', label: '粉丝', value: String(profile?.followerCount ?? 0) }
+      { key: 'contents', label: t('forum.topic.author.stats.contents'), value: String((profile?.contentCount ?? 0) + (profile?.postCount ?? 0)) },
+      { key: 'following', label: t('forum.topic.author.stats.following'), value: String(profile?.followingCount ?? 0) },
+      { key: 'followers', label: t('forum.topic.author.stats.followers'), value: String(profile?.followerCount ?? 0) }
     ]
   }
 })
@@ -249,6 +256,15 @@ async function handleFollowToggle() {
 
 function handleViewAuthor() {
   if (authorId.value) void router.push(`/user/${authorId.value}`)
+}
+
+function handleComposeArticle() {
+  if (composeDisabled.value) return
+  if (isCreatorPublishTypeEnabled('FORUM', siteSettings.modules.value)) {
+    void router.push('/creator/new?type=FORUM')
+    return
+  }
+  void router.push('/creator/new')
 }
 
 // ---------- 回复区（复用 CommentPanel；服务端净化 HTML 富文本渲染，纯文本兜底） ----------
@@ -671,11 +687,12 @@ const typeBadge = computed(() => {
               :author="authorView"
               :follow-busy="followBusy"
               :is-self="isTopicAuthor"
+              :compose-disabled="composeDisabled"
               :loading="pending"
               i18n-prefix="forum.topic"
               @follow-toggle="handleFollowToggle"
               @direct-message="router.push('/messages')"
-              @compose-article="router.push('/creator/new?type=FORUM')"
+              @compose-article="handleComposeArticle"
               @view-user-center="router.push('/account')"
               @view-author="handleViewAuthor"
             />

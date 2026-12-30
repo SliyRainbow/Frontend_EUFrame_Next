@@ -369,7 +369,7 @@ const inputClass = 'block h-11 w-full rounded-md border border-slate-200 bg-whit
         <button
           type="submit"
           :disabled="!canSave"
-          class="h-10 rounded-md bg-blue-600 px-5 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-60"
+          class="ui-surface--primary h-10 rounded-md px-5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60"
         >
           {{ saving ? t('common.saving') : t('common.save') }}
         </button>

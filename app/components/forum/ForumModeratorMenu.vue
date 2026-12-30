@@ -145,7 +145,7 @@ async function confirmReason() {
         type="button"
         data-testid="moderator-approve"
         :disabled="submitting"
-        class="inline-flex h-7 items-center gap-1 rounded-full bg-emerald-600 px-2.5 text-xs font-medium text-white transition-colors hover:bg-emerald-700 disabled:opacity-60"
+        class="ui-surface--success inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-xs font-medium transition-colors disabled:opacity-60"
         @click="run({ kind: 'review', approve: true })"
       >
         <UIcon name="i-lucide-check" class="size-3.5" />{{ t('forum.moderation.approve') }}
@@ -166,7 +166,7 @@ async function confirmReason() {
       type="button"
       data-testid="moderator-restore"
       :disabled="submitting"
-      class="inline-flex h-7 items-center gap-1 rounded-full bg-emerald-600 px-2.5 text-xs font-medium text-white transition-colors hover:bg-emerald-700 disabled:opacity-60"
+      class="ui-surface--success inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-xs font-medium transition-colors disabled:opacity-60"
       @click="run({ kind: 'restore' })"
     >
       <UIcon name="i-lucide-eye" class="size-3.5" />{{ t('forum.moderation.restore') }}

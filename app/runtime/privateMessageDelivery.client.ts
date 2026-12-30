@@ -4,20 +4,28 @@ import type { useMessageCenterStore } from '../stores/messageCenter'
 import { createUuid } from '../utils/uuid'
 import type { MessageCenterClientRuntime } from './messageCenter.client'
 
+export interface PrivateMessageDeliveryMessages {
+  noConversationSelected?: () => string
+  notLoggedIn?: () => string
+  disconnected?: () => string
+  fallbackUserName?: (userId: string) => string
+}
+
 /** Keeps local messages available for an idempotent retry until their database IDs are known. */
 export function privateMessageDelivery(
   store: ReturnType<typeof useMessageCenterStore>, runtime: MessageCenterClientRuntime,
-  currentAccountId: () => string | null, getClient: () => MessageSocketClient | null
+  currentAccountId: () => string | null, getClient: () => MessageSocketClient | null,
+  messages: PrivateMessageDeliveryMessages = {}
 ) {
   function sendMessage(content: string) {
     const otherId = store.activeOtherUserId
-    if (otherId === null) throw new Error('未选中会话')
+    if (otherId === null) throw new Error(messages.noConversationSelected?.() ?? '未选中会话')
     const trimmed = content.trim()
     if (!trimmed) return
     const myId = currentAccountId()
-    if (!myId) throw new Error('未登录，无法发送私信')
+    if (!myId) throw new Error(messages.notLoggedIn?.() ?? '未登录，无法发送私信')
 
-    if (!store.connected || !getClient()?.isConnected()) throw new Error('消息连接已断开')
+    if (!store.connected || !getClient()?.isConnected()) throw new Error(messages.disconnected?.() ?? '消息连接已断开')
     const clientId = createUuid()
     const placeholder: ChatMessageDTO = {
       id: 'tmp-' + clientId,
@@ -31,7 +39,7 @@ export function privateMessageDelivery(
       pending: true
     }
     store.activeMessages = [...store.activeMessages, placeholder]
-    store.upsertConversationFromMessage(placeholder, myId)
+    store.upsertConversationFromMessage(placeholder, myId, true, messages.fallbackUserName)
     publishLocal(placeholder)
   }
 

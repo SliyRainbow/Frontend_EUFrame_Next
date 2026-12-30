@@ -41,7 +41,7 @@ import { useContentDownload } from '../../composables/content/useContentDownload
 import { useGameDownloadLinks } from '../../composables/content/useGameDownloadLinks'
 import ContentDownloadDialog from '../../components/content/detail/ContentDownloadDialog.vue'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const route = useRoute()
 const config = useRuntimeConfig()
 const { isAuthenticated, sessionKey } = useAuthSession()
@@ -62,7 +62,7 @@ async function fetchPageBase(articleId: string, options: FetchArticleDetailOptio
     baseURL: options.apiBase,
     signal: options.signal,
     fetcher: options.fetcher
-  }))
+  }), locale.value)
 }
 
 const { data: initialDetail, error: initialError, refresh: refreshInitialDetail } = useAsyncData(
@@ -163,7 +163,7 @@ const {
 })
 
 const {
-  followBusy, isAuthorSelf, handleFollowToggle, handleDirectMessage, handleComposeArticle,
+  followBusy, isAuthorSelf, composeDisabled, handleFollowToggle, handleDirectMessage, handleComposeArticle,
   handleViewUserCenter, handleViewAuthor, handleViewUser
 } = useContentAuthorActions(detail, apiBase, 'game.detail')
 
@@ -212,7 +212,7 @@ const gameInfo = computed(() => summarizeGameInfo(detail.value))
           :likes="actionCount('like') ?? detail.likes"
         />
         <GameDetailHero :url="detail.coverUrl" :media="detail.media" :title="detail.title" :info="gameInfo" />
-        <AuthorCompactBar v-if="hasAuthor" :author="detail.author" i18n-prefix="game.detail" :follow-busy="followBusy" :is-self="isAuthorSelf" @follow-toggle="handleFollowToggle" @direct-message="handleDirectMessage" @compose-article="handleComposeArticle" @view-user-center="handleViewUserCenter" @view-author="handleViewAuthor" />
+        <AuthorCompactBar v-if="hasAuthor" :author="detail.author" i18n-prefix="game.detail" :follow-busy="followBusy" :is-self="isAuthorSelf" :compose-disabled="composeDisabled" @follow-toggle="handleFollowToggle" @direct-message="handleDirectMessage" @compose-article="handleComposeArticle" @view-user-center="handleViewUserCenter" @view-author="handleViewAuthor" />
         <!-- 与视频、音乐详情页同一种白色区块，分类与标签同样放在区块末尾；老站正文自带「介绍」之类的标题，这里的标题只给读屏 -->
         <article data-testid="game-description-surface" class="rounded-[var(--md-sys-shape-extra-large)] bg-white p-5 dark:bg-slate-900">
           <h2 class="sr-only">{{ t('game.detail.descriptionTitle') }}</h2>
@@ -235,7 +235,7 @@ const gameInfo = computed(() => summarizeGameInfo(detail.value))
       <CommentPanel v-if="!isRatingRestricted && !commentsError" deletable reportable mentionable multiline :comments="detail.comments" i18n-prefix="game.detail" :total-count="commentTotalCount" :submitting="commentSubmitting" :has-more="commentHasMore" :loading-more="commentLoadingMore" :liking-ids="commentLikingIds" :expanding-ids="commentExpandingIds" :target-comment-id="targetCommentId" :loading="showSkeleton || commentsPending" :allow-creation="siteSettings.settings.value.content.allowComments" :sort="commentSort" :on-submit-comment="submitComment" @comment-expand-children="expandCommentChildren" @comment-like="toggleCommentLike" @comment-delete="deleteComment" @load-more="loadMoreComments" @sort-change="handleCommentSortChange" @view-user="handleViewUser" @comment-report="({ commentId }) => report.open({ targetType: 'COMMENT', targetId: commentId })" />
 
       <template v-if="!isRatingRestricted" #sidebar>
-        <AuthorProfileCard v-if="hasAuthor || showSkeleton" :author="detail.author" i18n-prefix="game.detail" :follow-busy="followBusy" :is-self="isAuthorSelf" :loading="showSkeleton" @follow-toggle="handleFollowToggle" @direct-message="handleDirectMessage" @compose-article="handleComposeArticle" @view-user-center="handleViewUserCenter" @view-author="handleViewAuthor" />
+        <AuthorProfileCard v-if="hasAuthor || showSkeleton" :author="detail.author" i18n-prefix="game.detail" :follow-busy="followBusy" :is-self="isAuthorSelf" :compose-disabled="composeDisabled" :loading="showSkeleton" @follow-toggle="handleFollowToggle" @direct-message="handleDirectMessage" @compose-article="handleComposeArticle" @view-user-center="handleViewUserCenter" @view-author="handleViewAuthor" />
 
         <LoadErrorState v-if="recommendationsError" compact :pending="recommendationsPending" retry-test-id="recommendations-retry" @retry="retrySection('recommendations')" />
         <ContentRecommendationList

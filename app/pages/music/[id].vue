@@ -41,7 +41,7 @@ import ContentTaxonomyList from '../../components/content/detail/ContentTaxonomy
 import ContentRatingGate from '../../components/content/detail/ContentRatingGate.vue'
 import { useViewHistoryRecording } from '../../composables/recommendation/useViewHistoryRecording'
 
-const { t } = useI18n(), route = useRoute(), config = useRuntimeConfig()
+const { t, locale } = useI18n(), route = useRoute(), config = useRuntimeConfig()
 const { isAuthenticated, sessionKey } = useAuthSession()
 const { openAuthDialog } = useAuthDialog()
 const feedback = useFeedback()
@@ -61,7 +61,7 @@ async function fetchPageBase(articleId: string, options: FetchArticleDetailOptio
     baseURL: options.apiBase,
     signal: options.signal,
     fetcher: options.fetcher
-  }))
+  }), locale.value)
 }
 const asyncDataKey = computed(() => `music-detail:${id.value}:${sessionKey.value}`)
 const { data: initialDetail, error: initialError, refresh: refreshInitialDetail } = useAsyncData(
@@ -93,6 +93,7 @@ const { detail, loaded, commentsPending, recommendationsPending, commentsError, 
 const {
   followBusy,
   isAuthorSelf,
+  composeDisabled,
   handleFollowToggle,
   handleDirectMessage,
   handleComposeArticle,
@@ -295,6 +296,7 @@ const contentDownload = useContentDownload()
           i18n-prefix="music.detail"
           :follow-busy="followBusy"
           :is-self="isAuthorSelf"
+          :compose-disabled="composeDisabled"
           :loading="showSkeleton"
           @follow-toggle="handleFollowToggle"
           @direct-message="handleDirectMessage"
@@ -345,6 +347,7 @@ const contentDownload = useContentDownload()
           i18n-prefix="music.detail"
           :follow-busy="followBusy"
           :is-self="isAuthorSelf"
+          :compose-disabled="composeDisabled"
           :loading="showSkeleton"
           @follow-toggle="handleFollowToggle"
           @direct-message="handleDirectMessage"

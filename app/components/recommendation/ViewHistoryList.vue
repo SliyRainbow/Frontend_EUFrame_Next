@@ -23,7 +23,7 @@ const emit = defineEmits<{
   remove: [articleId: string]
 }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 interface HistoryRow {
   item: ContentRecommendationItem
@@ -42,7 +42,7 @@ const days = computed<HistoryDay[]>(() => {
   const now = new Date()
   const groups: HistoryDay[] = []
   for (const entry of props.entries) {
-    const item = mapContentToRecommendation(entry.content)
+    const item = mapContentToRecommendation(entry.content, locale.value)
     const day = describeCalendarDay(entry.viewedAt, t, now)
     if (!item || !day) continue
     let group = groups.at(-1)

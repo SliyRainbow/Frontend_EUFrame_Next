@@ -17,7 +17,7 @@ export function mapGalleryImages(article: ContentArticleDetail): GalleryImageVie
   })
 }
 
-export function mapContentArticleToGalleryDetail(article: ContentArticleDetail): GalleryDetailDTO {
+export function mapContentArticleToGalleryDetail(article: ContentArticleDetail, locale = 'zh-CN'): GalleryDetailDTO {
   if (article.type !== 'GALLERY' || article.content.kind !== 'GALLERY') throw new Error('内容不是图集作品')
   const images = mapGalleryImages(article)
   if (!images.length && article.cover?.url) {
@@ -31,10 +31,10 @@ export function mapContentArticleToGalleryDetail(article: ContentArticleDetail):
   return {
     id: article.id, type: 'GALLERY', title: article.title, summary: article.summary, bodyHtml: article.bodyHtml,
     publishedAt: formatContentDate(article.publishedAt),
-    views: formatContentCount(article.stats.views), likes: formatContentCount(article.stats.likes),
+    views: formatContentCount(article.stats.views, locale), likes: formatContentCount(article.stats.likes, locale),
     commentCount: Math.max(0, article.stats.comments), liked: false, collected: false, tags: [...article.tags],
     taxonomy: [...article.taxonomy],
     coverUrl: article.cover?.url ?? images[0]?.sourceUrl ?? '', layoutStyle: article.content.layoutStyle, images,
-    author: mapContentAuthor(article), actions: buildContentActions(article, downloadGroups.length > 0), comments: [], recommendations: [], downloadGroups
+    author: mapContentAuthor(article, locale), actions: buildContentActions(article, downloadGroups.length > 0, locale), comments: [], recommendations: [], downloadGroups
   }
 }

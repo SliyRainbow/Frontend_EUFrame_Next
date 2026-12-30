@@ -278,6 +278,13 @@ export default {
       upload: '如何投稿',
       market: '周边商城',
       feedback: '反馈与建议'
+    },
+    bubbles: {
+      pickedFromList: '为你从当前列表中拾起了一份作品记忆。',
+      browsingArchive: '带你来馆藏分区逛逛，看看有没有心仪的作品吧。',
+      backToTop: '已经回到页面顶部啦。',
+      playerHere: '播放器就在这里。',
+      detailsHere: '作品介绍与详情就在这里。'
     }
   }
 }

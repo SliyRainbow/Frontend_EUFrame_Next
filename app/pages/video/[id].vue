@@ -53,6 +53,7 @@ const {
   hasAuthor,
   followBusy,
   isAuthorSelf,
+  composeDisabled,
   handleFollowToggle,
   handleDirectMessage,
   handleComposeArticle,
@@ -177,6 +178,7 @@ const reportArticleId = computed(() => {
           :author="detail.author"
           :follow-busy="followBusy"
           :is-self="isAuthorSelf"
+          :compose-disabled="composeDisabled"
           :loading="showSkeleton"
           @follow-toggle="handleFollowToggle"
           @direct-message="handleDirectMessage"
@@ -238,6 +240,7 @@ const reportArticleId = computed(() => {
             :author="detail.author"
             :follow-busy="followBusy"
             :is-self="isAuthorSelf"
+            :compose-disabled="composeDisabled"
             :loading="showSkeleton"
             @follow-toggle="handleFollowToggle"
             @direct-message="handleDirectMessage"

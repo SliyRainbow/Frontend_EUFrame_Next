@@ -20,7 +20,7 @@ const props = withDefaults(defineProps<{
   loading: false
 })
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const brokenCovers = ref<Record<string, boolean>>({})
 
 watch(() => props.items.map(item => `${item.id}:${item.coverImage}`).join('|'), () => {
@@ -186,20 +186,20 @@ function activityAt(item: ForumTopicSummary): string {
               <span
                 data-testid="forum-related-views"
                 class="inline-flex items-center gap-1"
-                :title="t('forum.feed.views', { count: formatContentCount(item.viewCount) })"
-                :aria-label="t('forum.feed.views', { count: formatContentCount(item.viewCount) })"
+                :title="t('forum.feed.views', { count: formatContentCount(item.viewCount, locale) })"
+                :aria-label="t('forum.feed.views', { count: formatContentCount(item.viewCount, locale) })"
               >
                 <UIcon name="i-lucide-eye" class="size-3" aria-hidden="true" />
-                {{ formatContentCount(item.viewCount) }}
+                {{ formatContentCount(item.viewCount, locale) }}
               </span>
               <span
                 data-testid="forum-related-replies"
                 class="inline-flex items-center gap-1"
-                :title="t('forum.stats.replies', { count: formatContentCount(item.replyCount) })"
-                :aria-label="t('forum.stats.replies', { count: formatContentCount(item.replyCount) })"
+                :title="t('forum.stats.replies', { count: formatContentCount(item.replyCount, locale) })"
+                :aria-label="t('forum.stats.replies', { count: formatContentCount(item.replyCount, locale) })"
               >
                 <UIcon name="i-lucide-message-circle" class="size-3" aria-hidden="true" />
-                {{ formatContentCount(item.replyCount) }}
+                {{ formatContentCount(item.replyCount, locale) }}
               </span>
             </div>
           </div>

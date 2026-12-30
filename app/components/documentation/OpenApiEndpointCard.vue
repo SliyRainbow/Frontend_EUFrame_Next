@@ -10,12 +10,12 @@ const props = defineProps<{
   schemas: Record<string, RawOpenApiSchema>
 }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const feedback = useFeedback()
 const expanded = ref(false)
 
 /** 仅在卡片展开后惰性计算参数与嵌套 Schema 字段树，避免数百个接口同时挂载深层节点。 */
-const detail = computed(() => expanded.value ? resolveOpenApiEndpointDetail(props.endpoint, props.schemas) : null)
+const detail = computed(() => expanded.value ? resolveOpenApiEndpointDetail(props.endpoint, props.schemas, locale.value) : null)
 
 const pathSegments = computed(() => {
   const parts: Array<{ text: string; param: boolean }> = []

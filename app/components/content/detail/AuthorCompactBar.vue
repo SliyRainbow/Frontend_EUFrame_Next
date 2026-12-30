@@ -13,6 +13,8 @@ const props = defineProps<{
   followBusy?: boolean
   /** 当前登录用户即作者本人：图标按钮换"用户中心"，主按钮换"发布文章" */
   isSelf?: boolean
+  /** 站点关闭全部投稿品类时禁用发布按钮 */
+  composeDisabled?: boolean
   /** 详情加载中：仅显示结构占位，不暴露真实操作按钮 */
   loading?: boolean
 }>()
@@ -26,9 +28,13 @@ const emit = defineEmits<{
   (e: 'view-author'): void
 }>()
 
-const { t } = useI18n()
+const { t, te } = useI18n()
 const prefix = computed(() => props.i18nPrefix ?? 'video.detail')
-const followLabel = computed(() => props.author.followed ? (t(`${prefix.value}.author.followed`) || '已关注') : (t(`${prefix.value}.author.follow`) || '关注'))
+function authorText(key: string): string {
+  const scopedKey = `${prefix.value}.author.${key}`
+  return te(scopedKey) ? t(scopedKey) : t(`video.detail.author.${key}`)
+}
+const followLabel = computed(() => authorText(props.author.followed ? 'followed' : 'follow'))
 const avatarUrl = computed(() => safeImageUrl(props.author.avatarUrl))
 const failedImage = ref('')
 watch(avatarUrl, () => { failedImage.value = '' })
@@ -61,7 +67,7 @@ function markImageFailed(source: string) {
             <h2 class="truncate text-sm font-bold text-slate-900 transition-colors group-hover:text-blue-600 dark:text-slate-100 dark:group-hover:text-blue-400">{{ author.nickname }}</h2>
             <LevelBadge :level="author.level" size="sm" />
           </div>
-          <p class="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">{{ author.bio || '暂无个人签名' }}</p>
+          <p class="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">{{ author.bio || t('user.emptyBio') }}</p>
         </div>
       </button>
 
@@ -70,8 +76,8 @@ function markImageFailed(source: string) {
         data-testid="author-compact-user-center"
         type="button"
         class="author-compact__icon shrink-0"
-        :aria-label="t(`${prefix}.author.userCenter`)"
-        :title="t(`${prefix}.author.userCenter`)"
+        :aria-label="authorText('userCenter')"
+        :title="authorText('userCenter')"
         @click="emit('view-user-center')"
       >
         <UIcon name="i-lucide-settings" class="size-4" />
@@ -82,8 +88,8 @@ function markImageFailed(source: string) {
         data-testid="author-compact-message"
         type="button"
         class="author-compact__icon shrink-0"
-        :aria-label="t(`${prefix}.author.directMessage`)"
-        :title="t(`${prefix}.author.directMessage`)"
+        :aria-label="authorText('directMessage')"
+        :title="authorText('directMessage')"
         @click="emit('direct-message')"
       >
         <UIcon name="i-lucide-mail" class="size-4" />
@@ -94,10 +100,11 @@ function markImageFailed(source: string) {
         data-testid="author-compact-compose"
         type="button"
         class="author-compact__cta shrink-0"
-        disabled
-        aria-disabled="true"
+        :disabled="composeDisabled || undefined"
+        :aria-disabled="composeDisabled ? 'true' : undefined"
+        @click="!composeDisabled && emit('compose-article')"
       >
-        {{ t(`${prefix}.author.composeArticle`) || '发布文章' }}
+        {{ authorText('composeArticle') }}
       </md-filled-tonal-button>
 
       <md-filled-button

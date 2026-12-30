@@ -277,7 +277,7 @@ function readerError(caught: unknown): unknown {
 async function loadWork(id: string) {
   if (!isValidId(id)) throw notFoundError()
   try {
-    const work = mapContentArticleToLiteratureDetail(await fetchContentArticle(id, { baseURL: apiBase, fetcher: requestFetch }))
+    const work = mapContentArticleToLiteratureDetail(await fetchContentArticle(id, { baseURL: apiBase, fetcher: requestFetch }), locale.value)
     return { id: work.id, title: work.title, coverUrl: work.coverUrl, chapters: work.chapters }
   } catch (caught) {
     throw readerError(caught)

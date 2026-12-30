@@ -19,8 +19,9 @@ const api = vi.hoisted(() => ({
 
 // Like Nuxt, each useState call returns a new toRef wrapper over the same payload property.
 vi.mock('#imports', async () => {
-  const { toRef } = await import('vue')
+  const { ref, toRef } = await import('vue')
   return {
+    useI18n: () => ({ t: (key: string) => key, locale: ref('zh-CN') }),
     useNuxtApp: () => runtime.app,
     useRuntimeConfig: () => ({ public: { apiBase: '/backend' } }),
     useState: <T>(key: string, init?: () => T) => {

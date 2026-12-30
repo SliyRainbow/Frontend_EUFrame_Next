@@ -106,4 +106,56 @@ describe('mascot assistant knowledge and archive search', () => {
     ])
     expect(reply.links[0]?.to).toBe('/search?q=CODE%20PHANTOM')
   })
+
+  it('produces English signs, tap dialogues, quick-chip answers, and search replies in en-US without CJK characters', async () => {
+    const CJK = /[\u4E00-\u9FFF]/
+
+    const homeSign = resolveMascotSign(resolveMascotRouteContext('/', 0, true), undefined, 'en-US')
+    expect(homeSign).toEqual({
+      title: 'Random pick',
+      subtitle: 'Pick a random work',
+      action: 'random',
+      progress: null
+    })
+    const scrollSign = resolveMascotSign(resolveMascotRouteContext('/literature/18', 0.68, false), undefined, 'en-US')
+    expect(scrollSign).toEqual({
+      title: 'Read 68%',
+      subtitle: 'Back to top ↑',
+      action: 'top',
+      progress: 0.68
+    })
+    const tap = resolveMascotTapDialogue(resolveMascotRouteContext('/creator'), 0, undefined, 'en-US')
+    expect(tap).toContain('creator workspace')
+    expect(tap).not.toMatch(CJK)
+
+    // Verify all en-US quick chips match knowledge rules and reply in English
+    const upload = matchMascotKnowledge('How to submit', { mascotName: 'SuGuang' }, 'en-US')
+    expect(upload?.links).toEqual([{ label: 'Go to Creator Workspace', to: '/creator' }])
+    expect(upload?.text).not.toMatch(CJK)
+
+    const market = matchMascotKnowledge('Merch market', { mascotName: 'SuGuang' }, 'en-US')
+    expect(market?.links[0]?.to).toBe('/market')
+    expect(market?.text).not.toMatch(CJK)
+
+    const feedback = matchMascotKnowledge('Feedback', { mascotName: 'SuGuang' }, 'en-US')
+    expect(feedback?.links[0]?.to).toBe('/community')
+    expect(feedback?.text).not.toMatch(CJK)
+
+    const searchArchive = vi.fn(async () => ({
+      content: [
+        { id: '424', type: 'MUSIC' as const, title: 'CODE PHANTOM' }
+      ],
+      totalElements: 1
+    }))
+    const searchReply = await queryMascotAssistant('Find CODE PHANTOM music', {
+      locale: 'en-US',
+      brand: { mascotName: 'SuGuang', locale: 'en-US' },
+      searchArchive
+    })
+    expect(searchReply.text).not.toMatch(CJK)
+    expect(searchReply.resources).toEqual([
+      { id: '424', title: 'CODE PHANTOM', typeLabel: 'Music', to: '/music/424' }
+    ])
+    expect(searchReply.links[0]?.label).not.toMatch(CJK)
+  })
 })

@@ -23,7 +23,7 @@ type MusicCollection = 'popular' | 'latest'
 const COLLECTION_SORT: Record<MusicCollection, ContentFeedSort> = { popular: 'trending', latest: 'latest' }
 
 const props = defineProps<{ collection: MusicCollection }>()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const config = useRuntimeConfig()
 
 // 子分类筛选统一由 /music 首页 + 全局侧栏承担；本「查看全部」页只按榜单无差别列出。
@@ -40,7 +40,7 @@ watch(sessionKey, () => { void feed.loadInitial() }, { flush: 'post' })
 const grid = ref<HTMLElement | null>(null)
 const loadMoreError = ref(false)
 useWaterfallGrid(grid)
-const tracks = computed(() => feed.items.value.map((content, index) => mapContentToMusicTrack(content, index + 1)))
+const tracks = computed(() => feed.items.value.map((content, index) => mapContentToMusicTrack(content, index + 1, locale.value)))
 const title = computed(() => t(`pages.music.collections.${props.collection}.title`))
 const description = computed(() => t(`pages.music.collections.${props.collection}.description`))
 const ranked = computed(() => props.collection === 'popular')
