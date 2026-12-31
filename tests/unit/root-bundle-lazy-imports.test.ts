@@ -5,8 +5,8 @@ import { defineComponent, h, nextTick, ref } from 'vue'
 import { navigateTo, resetNuxtImportMocks, setMockRoute } from '#imports'
 import { useAuthDialog } from '../../app/composables/auth/useAuthDialog'
 import { useAuthDialogSync } from '../../app/composables/auth/useAuthDialogSync'
-import { extendedLucideIconNames } from '../../app/utils/lucideIcons'
-import { extendedMdiIconNames } from '../../app/utils/mdiIcons'
+import { extendedLucideIconNames, lucideIcons } from '../../app/utils/lucideIcons'
+import { extendedMdiIconNames, mdiIcons } from '../../app/utils/mdiIcons'
 
 const sessionState = {
   currentUser: ref<{ id: string, role: string } | null>(null),
@@ -80,10 +80,37 @@ describe('root entry lazy-loading regression guards', () => {
     expect(source).toContain("import('./mdiIconsExtended')")
   })
 
-  it('keeps static core icon collections within the root bundle byte budget', () => {
+  it('keeps static core icon collections within the 25 KB root bundle byte budget', () => {
     const lucideBytes = Buffer.byteLength(readAppFile('app/utils/lucideIcons.ts'), 'utf8')
     const mdiBytes = Buffer.byteLength(readAppFile('app/utils/mdiIcons.ts'), 'utf8')
-    expect(lucideBytes + mdiBytes).toBeLessThan(45_000)
+    expect(lucideBytes + mdiBytes).toBeLessThanOrEqual(25 * 1024)
+  })
+
+  it('keeps extended icon name sets in sync with extended collections and disjoint from eager icons', async () => {
+    const { lucideIconsExtended } = await import('../../app/utils/lucideIconsExtended')
+    const { mdiIconsExtended } = await import('../../app/utils/mdiIconsExtended')
+
+    const eagerLucideNames = new Set([
+      ...Object.keys(lucideIcons.icons),
+      ...Object.keys(lucideIcons.aliases ?? {})
+    ])
+    const actualExtendedLucideNames = new Set([
+      ...Object.keys(lucideIconsExtended.icons),
+      ...Object.keys(lucideIconsExtended.aliases ?? {})
+    ])
+
+    expect([...extendedLucideIconNames].sort()).toEqual([...actualExtendedLucideNames].sort())
+    for (const name of extendedLucideIconNames) {
+      expect(eagerLucideNames.has(name), `Duplicate Lucide icon ${name}`).toBe(false)
+    }
+
+    const eagerMdiNames = new Set(Object.keys(mdiIcons.icons))
+    const actualExtendedMdiNames = new Set(Object.keys(mdiIconsExtended.icons))
+
+    expect([...extendedMdiIconNames].sort()).toEqual([...actualExtendedMdiNames].sort())
+    for (const name of extendedMdiIconNames) {
+      expect(eagerMdiNames.has(name), `Duplicate MDI icon ${name}`).toBe(false)
+    }
   })
 })
 
@@ -135,20 +162,32 @@ describe('lazy extended Lucide icon loading', () => {
     const { default: UIcon } = await import('../../app/components/ui/UIcon.vue')
     const { resolveLocalIconName } = await import('../../app/utils/iconRegistry')
 
-    expect(resolveLocalIconName(`i-lucide-${sampleExtended}`)).toBe(`lucide:${sampleExtended}`)
+    const movedSamples = [
+      `i-lucide-${sampleExtended}`,
+      'i-lucide-arrow-right',
+      'i-lucide-loader-2',
+      'i-lucide-check-circle-2',
+      'i-lucide-more-horizontal'
+    ]
 
-    const wrapper = mount(UIcon, {
-      props: { name: `i-lucide-${sampleExtended}` }
-    })
+    for (const iconName of movedSamples) {
+      expect(resolveLocalIconName(iconName)).toBe(`lucide:${iconName.replace(/^i-lucide-/, '')}`)
+    }
+
+    const wrappers = movedSamples.map(iconName => mount(UIcon, {
+      props: { name: iconName }
+    }))
     await vi.dynamicImportSettled()
     await flushPromises()
 
-    const svg = wrapper.get('svg')
-    expect(svg.element.children.length).toBeGreaterThan(0)
-    expect(svg.html()).toContain('currentColor')
+    for (const wrapper of wrappers) {
+      const svg = wrapper.get('svg')
+      expect(svg.element.children.length).toBeGreaterThan(0)
+      expect(svg.html()).toContain('currentColor')
+    }
     expect(fetchSpy).not.toHaveBeenCalled()
 
-    wrapper.unmount()
+    for (const wrapper of wrappers) wrapper.unmount()
     fetchSpy.mockRestore()
   })
 })
@@ -163,10 +202,15 @@ describe('lazy extended MDI icon loading', () => {
     const { resolveLocalIconName } = await import('../../app/utils/iconRegistry')
 
     expect(resolveLocalIconName(`i-mdi-${sampleExtendedMdi}`)).toBe(`mdi:${sampleExtendedMdi}`)
+    expect(resolveLocalIconName('i-mdi-android')).toBe('mdi:android')
+    expect(resolveLocalIconName('i-mdi-play')).toBe('mdi:play')
     expect(resolveLocalIconName('i-lucide-layout-dashboard-filled')).toBe('mdi:view-dashboard')
 
     const directWrapper = mount(UIcon, {
       props: { name: `i-mdi-${sampleExtendedMdi}` }
+    })
+    const movedPlatformWrapper = mount(UIcon, {
+      props: { name: 'i-mdi-android' }
     })
     const aliasWrapper = mount(UIcon, {
       props: { name: 'i-lucide-layout-dashboard-filled' }
@@ -174,7 +218,7 @@ describe('lazy extended MDI icon loading', () => {
     await vi.dynamicImportSettled()
     await flushPromises()
 
-    for (const wrapper of [directWrapper, aliasWrapper]) {
+    for (const wrapper of [directWrapper, movedPlatformWrapper, aliasWrapper]) {
       const svg = wrapper.get('svg')
       expect(svg.element.children.length).toBeGreaterThan(0)
       expect(svg.html()).toContain('currentColor')
@@ -182,6 +226,7 @@ describe('lazy extended MDI icon loading', () => {
     expect(fetchSpy).not.toHaveBeenCalled()
 
     directWrapper.unmount()
+    movedPlatformWrapper.unmount()
     aliasWrapper.unmount()
     fetchSpy.mockRestore()
   })
