@@ -52,7 +52,7 @@ function mapComment(comment: ApiCommentView): ArticleCommentView {
   return {
     id: String(comment.id),
     userId: String(comment.userId),
-    author: comment.author?.trim() || `用户${comment.userId}`,
+    author: comment.author?.trim() || '',
     avatarUrl: comment.avatarUrl ?? '',
     ...(typeof comment.authorLevel === 'number' ? { authorLevel: comment.authorLevel } : {}),
     content: comment.content ?? '',
@@ -89,11 +89,11 @@ export async function fetchArticleActionStatus(
     unwrap(() => fetcher<{ liked?: boolean }>(
       `/api/v1/interaction/articles/${encodeURIComponent(articleId)}/status`,
       requestOptions(input)
-    ), '获取点赞状态失败'),
+    ), 'api.interaction.fetchLikeStatus'),
     unwrap(() => fetcher<{ collected?: boolean }>(
       `/api/v1/collections/articles/${encodeURIComponent(articleId)}/status`,
       requestOptions(input)
-    ), '获取收藏状态失败')
+    ), 'api.interaction.fetchCollectionStatus')
   ])
   return { liked: Boolean(interaction?.liked), collected: Boolean(collection?.collected) }
 }
@@ -107,7 +107,7 @@ export async function setArticleLike(
   return unwrap(() => fetcher<boolean>(
     `/api/v1/interaction/articles/${encodeURIComponent(articleId)}/reactions/like`,
     requestOptions(input, active ? 'PUT' : 'DELETE')
-  ), active ? '点赞失败' : '取消点赞失败')
+  ), active ? 'api.interaction.likeArticle' : 'api.interaction.unlikeArticle')
 }
 
 export async function setArticleCollected(
@@ -119,7 +119,7 @@ export async function setArticleCollected(
   return unwrap(() => fetcher<boolean>(
     `/api/v1/collections/default/articles/${encodeURIComponent(articleId)}`,
     requestOptions(input, active ? 'PUT' : 'DELETE')
-  ), active ? '收藏失败' : '取消收藏失败')
+  ), active ? 'api.interaction.collectArticle' : 'api.interaction.uncollectArticle')
 }
 
 export type ArticleCommentSort = 'hot' | 'latest'
@@ -135,7 +135,7 @@ export async function fetchArticleComments(
   const page = await unwrap(() => fetcher<ApiCommentPage>(
     `/api/v1/interaction/articles/${encodeURIComponent(articleId)}/comments?${query}`,
     requestOptions(input)
-  ), '评论加载失败')
+  ), 'api.interaction.comments')
   return {
     items: (page?.items ?? []).map(mapComment),
     nextCursor: page?.nextCursor ?? null,
@@ -194,7 +194,7 @@ export async function postArticleComment(
       ...(payload.replyToUserId ? { replyToUserId: payload.replyToUserId } : {}),
       ...(payload.mentionUserIds?.length ? { mentionUserIds: payload.mentionUserIds } : {})
     })
-  ), '评论发布失败')
+  ), 'api.interaction.postComment')
   return mapComment(comment)
 }
 
@@ -208,7 +208,7 @@ export async function setCommentLike(
   return unwrap(() => fetcher<boolean>(
     `/api/v1/interaction/articles/${encodeURIComponent(articleId)}/comments/${encodeURIComponent(commentId)}/reactions/like`,
     requestOptions(input, active ? 'PUT' : 'DELETE')
-  ), active ? '评论点赞失败' : '取消评论点赞失败')
+  ), active ? 'api.interaction.likeComment' : 'api.interaction.unlikeComment')
 }
 
 export async function deleteArticleComment(
@@ -220,7 +220,7 @@ export async function deleteArticleComment(
   const result = await unwrap(() => fetcher<{ deleted?: number }>(
     `/api/v1/interaction/articles/${encodeURIComponent(articleId)}/comments/${encodeURIComponent(commentId)}`,
     requestOptions(input, 'DELETE')
-  ), '删除评论失败')
+  ), 'api.interaction.deleteComment')
   return Math.max(0, Number(result?.deleted ?? 0) || 0)
 }
 
@@ -234,7 +234,7 @@ export async function editArticleComment(
   const comment = await unwrap(() => fetcher<ApiCommentView>(
     `/api/v1/interaction/articles/${encodeURIComponent(articleId)}/comments/${encodeURIComponent(commentId)}`,
     requestOptions(input, 'PATCH', { content })
-  ), '编辑评论失败')
+  ), 'api.interaction.editComment')
   return mapComment(comment)
 }
 
@@ -247,7 +247,7 @@ export async function pinArticleComment(
   const comment = await unwrap(() => fetcher<ApiCommentView>(
     `/api/v1/interaction/articles/${encodeURIComponent(articleId)}/comments/${encodeURIComponent(commentId)}/pin`,
     requestOptions(input, 'PUT')
-  ), '置顶评论失败')
+  ), 'api.interaction.pinComment')
   return mapComment(comment)
 }
 
@@ -260,6 +260,6 @@ export async function unpinArticleComment(
   const comment = await unwrap(() => fetcher<ApiCommentView>(
     `/api/v1/interaction/articles/${encodeURIComponent(articleId)}/comments/${encodeURIComponent(commentId)}/pin`,
     requestOptions(input, 'DELETE')
-  ), '取消置顶失败')
+  ), 'api.interaction.unpinComment')
   return mapComment(comment)
 }

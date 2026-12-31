@@ -243,8 +243,12 @@ export default {
       withdrawMerchantApplication: "Withdrawing the application failed"
     },
     content: {
+      abortMediaUploadSession: "Canceling the upload failed",
       authorizeMediaUploadPart: "Could not authorize the part upload",
+      completeMediaUploadSession: "Completing the upload failed",
       createMediaUploadSession: "Creating the upload session failed",
+      getMediaUploadSession: "Could not load the upload session",
+      listMediaUploadParts: "Could not load uploaded parts",
       fetchContentArticle: "Could not load content details",
       fetchContentFeed: "Could not load the content list",
       fetchContentTaxonomy: "Could not load the content category catalog",
@@ -336,6 +340,22 @@ export default {
     },
     identity: {
       toggleUserFollow: "The follow action failed"
+    },
+    interaction: {
+      collectArticle: "Could not save this work",
+      comments: "Could not load comments",
+      deleteComment: "Could not delete the comment",
+      editComment: "Could not edit the comment",
+      fetchCollectionStatus: "Could not load favorite status",
+      fetchLikeStatus: "Could not load like status",
+      likeArticle: "Could not like this work",
+      likeComment: "Could not like the comment",
+      pinComment: "Could not pin the comment",
+      postComment: "Could not post the comment",
+      uncollectArticle: "Could not remove from favorites",
+      unlikeArticle: "Could not remove like",
+      unlikeComment: "Could not remove comment like",
+      unpinComment: "Could not unpin the comment"
     },
     message: {
       fetchConversations: "Could not load conversations",

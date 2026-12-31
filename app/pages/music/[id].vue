@@ -75,7 +75,7 @@ const { data: initialDetail, error: initialError, refresh: refreshInitialDetail 
       })
     } catch (err) {
       if (isArticleLoginRequired(err)) throw createError({ statusCode: 401, message: t('contentAccess.membersOnly') })
-      if (isArticleNotFoundError(err)) throw createError({ statusCode: 404, message: '音乐资源不存在' })
+      if (isArticleNotFoundError(err)) throw createError({ statusCode: 404, message: t('music.detail.notFound') })
       if (isArticleRatingRestrictedError(err)) throw createError(ratingRestrictedErrorPayload('music.detail.ratingRestricted'))
       throw err
     }
@@ -105,7 +105,7 @@ if (import.meta.server) {
   onServerPrefetch(async () => {
     if (!initialDetail.value && !initialError.value) await refreshInitialDetail()
     if (isArticleNotFoundError(initialError.value)) {
-      throw createError({ statusCode: 404, message: '音乐资源不存在' })
+      throw createError({ statusCode: 404, message: t('music.detail.notFound') })
     }
   })
 }
@@ -179,7 +179,7 @@ const { activeKeys: activeActionKeys, busyKeys, actionCount, bumpActionCount, in
     coverUrl: detail.value.coverUrl || null,
     authorName: detail.value.artist || detail.value.author.nickname,
     authorAvatarUrl: detail.value.author.avatarUrl,
-    metaBadge: detail.value.album || (detail.value.audioSources.length > 1 ? `${detail.value.audioSources.length} 首` : null),
+    metaBadge: detail.value.album || (detail.value.audioSources.length > 1 ? t('music.detail.posterTrackCount', { count: detail.value.audioSources.length }) : null),
     summary: detail.value.summary || richTextToPlainText(detail.value.description),
     tags: detail.value.tags,
     publishedAt: detail.value.publishedAt

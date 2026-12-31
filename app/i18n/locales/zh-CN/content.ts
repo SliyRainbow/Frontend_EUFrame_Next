@@ -723,7 +723,7 @@ export default {
       words: '{count} 字', minutes: '约 {count} 分钟',
       readingGuide: '阅读导读', collapseToc: '收起目录',
       notFound: '文学作品不存在', loadFailed: '文学作品加载失败', retry: '重新加载', emptyBody: '作者暂未发布正文内容。',
-      intro: '作品介绍', toc: '目录', chapterCount: '共 {count} 章', chapterWords: '{count} 字',
+      intro: '作品介绍', toc: '目录', chapterCount: '共 {count} 章', posterChapterCount: '{count} 章', chapterWords: '{count} 字',
       startReading: '开始阅读', continueReading: '继续阅读 · 第 {chapter} 章',
       latestChapter: '最近更新 {date}', updated: '最近更新', updatedTo: '更新至', latest: '最新章节', noChapters: '暂无在线章节。',
       author: { followed: '已关注', follow: '关注', directMessage: '私信', userCenter: '用户中心', composeArticle: '发布文章', stats: { contents: '作品', following: '关注', followers: '粉丝' } },
@@ -806,6 +806,7 @@ export default {
     lyrics: { instrumental: '纯音乐，请欣赏', loading: '歌词加载中…', loadFailed: '歌词加载失败', tooLarge: '歌词超过 256 KiB，无法在播放器中预览。请使用较小的歌词文件。', retry: '重试', backToCurrent: '回到当前歌词' },
     detail: {
       notFound: '音乐作品不存在',
+      posterTrackCount: '{count} 首',
       loadFailed: '音乐详情加载失败', retry: '重新加载', emptyDescription: '暂无简介',
       author: { followed: '已关注', follow: '关注', directMessage: '私信', userCenter: '用户中心', composeArticle: '发布文章', stats: { contents: '作品', following: '关注', followers: '粉丝' } },
       comments: { closed: '评论发布功能当前已关闭', title: '评论', sortHot: '最热', sortLatest: '最新', placeholder: '一吐为快…', placeholderGuest: '请先登录后发表评论', submit: '发布', submitting: '发布中…', empty: '还没有评论，来抢沙发吧～', like: '点赞', reply: '回复', cancelReply: '取消', replyingTo: '回复', replyPlaceholder: '回复 {user}：', loadMore: '加载更多评论' },

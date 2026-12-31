@@ -161,4 +161,49 @@ describe('i18n locale structures stay mirrored', () => {
     const knowledge = matchMascotKnowledge('How to submit', undefined, 'en-US')
     expect(knowledge?.text ?? '').not.toMatch(CJK)
   })
+
+  it('newly localized security, share poster, user fallback, and API fallback keys emit zero CJK in en-US', () => {
+    const CJK_OR_FULLWIDTH = /[\u4E00-\u9FFF，：]/
+    const enMessages = enUS as Record<string, unknown>
+    const zhMessages = zhCN as Record<string, unknown>
+    const resolve = (tree: Record<string, unknown>, path: string): unknown =>
+      path.split('.').reduce<unknown>((node, key) =>
+        node && typeof node === 'object' ? (node as Record<string, unknown>)[key] : undefined, tree)
+
+    const keys = [
+      'account.security.hero.prompt',
+      'account.security.hero.checklistLabel',
+      'literature.detail.posterChapterCount',
+      'music.detail.posterTrackCount',
+      'music.detail.notFound',
+      'sharePoster.attributeTag',
+      'common.userFallback',
+      'api.content.abortMediaUploadSession',
+      'api.content.completeMediaUploadSession',
+      'api.content.getMediaUploadSession',
+      'api.content.listMediaUploadParts',
+      'api.interaction.collectArticle',
+      'api.interaction.comments',
+      'api.interaction.deleteComment',
+      'api.interaction.editComment',
+      'api.interaction.fetchCollectionStatus',
+      'api.interaction.fetchLikeStatus',
+      'api.interaction.likeArticle',
+      'api.interaction.likeComment',
+      'api.interaction.pinComment',
+      'api.interaction.postComment',
+      'api.interaction.uncollectArticle',
+      'api.interaction.unlikeArticle',
+      'api.interaction.unlikeComment',
+      'api.interaction.unpinComment'
+    ]
+
+    for (const key of keys) {
+      const zhVal = resolve(zhMessages, key)
+      const enVal = resolve(enMessages, key)
+      expect(typeof zhVal, `zh-CN missing ${key}`).toBe('string')
+      expect(typeof enVal, `en-US missing ${key}`).toBe('string')
+      expect(enVal as string, `en-US CJK/full-width leak in ${key}`).not.toMatch(CJK_OR_FULLWIDTH)
+    }
+  })
 })

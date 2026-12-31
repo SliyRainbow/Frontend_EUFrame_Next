@@ -126,7 +126,7 @@ const { activeKeys, busyKeys, actionCount, bumpActionCount, initialize, refresh,
     coverUrl: detail.value.coverUrl || null,
     authorName: detail.value.author.nickname,
     authorAvatarUrl: detail.value.author.avatarUrl,
-    metaBadge: detail.value.chapters.length > 1 ? `${detail.value.chapters.length} 章` : null,
+    metaBadge: detail.value.chapters.length > 1 ? t('literature.detail.posterChapterCount', { count: detail.value.chapters.length }) : null,
     summary: detail.value.summary || richTextToPlainText(detail.value.bodyHtml),
     tags: detail.value.tags,
     publishedAt: detail.value.publishedAt

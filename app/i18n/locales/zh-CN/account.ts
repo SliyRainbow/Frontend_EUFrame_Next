@@ -326,6 +326,8 @@ export default {
         heading: '账号安全评分',
         title: '为了更好的保障您账号的安全',
         action: '建议继续完善：',
+        prompt: '为了更好的保障您账号的安全，建议继续完善：',
+        checklistLabel: '安全项清单',
         bindPhone: '绑定手机',
         bindEmail: '绑定邮箱',
         setPassword: '设置密码',

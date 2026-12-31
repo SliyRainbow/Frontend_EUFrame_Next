@@ -19,6 +19,7 @@ export default {
     loadErrorTitle: 'Unable to load',
     loadErrorHint: 'Please try again shortly.',
     commentSort: 'Comment order',
+    userFallback: 'User {id}',
     smilies: {
       picker: 'Smilies',
       preview: '[smiley]',
@@ -365,6 +366,7 @@ export default {
     nativeShare: 'Share…',
     scanHint: 'Scan QR code to view details',
     anonymousAuthor: 'Creator',
+    attributeTag: '{name}: {value}',
     emptyExcerpt: 'Scan the QR code to view the full content.',
     copiedImage: 'Poster copied to clipboard',
     copyImageUnsupported: 'Clipboard image copy is unavailable; saving poster instead',

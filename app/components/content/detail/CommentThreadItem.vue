@@ -226,6 +226,10 @@ function appearanceOf(target: ArticleCommentView): Appearance | null {
   if (target.authorGuest || !target.userId) return null
   return props.appearances?.[target.userId] ?? null
 }
+
+function authorName(target: ArticleCommentView): string {
+  return target.author?.trim() || t('common.userFallback', { id: target.userId })
+}
 </script>
 
 <template>
@@ -248,10 +252,10 @@ function appearanceOf(target: ArticleCommentView): Appearance | null {
       v-else
       type="button"
       class="relative size-11 shrink-0 rounded-full transition hover:ring-2 hover:ring-blue-200 dark:hover:ring-blue-900"
-      :aria-label="comment.author"
+      :aria-label="authorName(comment)"
       @click="comment.userId && emit('view-user', comment.userId)"
     >
-      <img v-if="avatarUrl(comment.avatarUrl)" v-image-failure="markAvatarFailed" loading="lazy" decoding="async" data-testid="comment-avatar-image" class="size-11 rounded-full object-cover" :src="avatarUrl(comment.avatarUrl)" :alt="comment.author">
+      <img v-if="avatarUrl(comment.avatarUrl)" v-image-failure="markAvatarFailed" loading="lazy" decoding="async" data-testid="comment-avatar-image" class="size-11 rounded-full object-cover" :src="avatarUrl(comment.avatarUrl)" :alt="authorName(comment)">
       <div v-else data-testid="comment-avatar-fallback" class="grid size-11 place-items-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500">
         <UIcon name="i-lucide-user" class="size-5" />
       </div>
@@ -260,7 +264,7 @@ function appearanceOf(target: ArticleCommentView): Appearance | null {
     <div class="min-w-0 flex-1">
       <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
         <template v-if="comment.authorGuest">
-          <span data-testid="comment-guest-author" class="font-bold text-slate-800 dark:text-slate-100">{{ comment.author }}</span>
+          <span data-testid="comment-guest-author" class="font-bold text-slate-800 dark:text-slate-100">{{ authorName(comment) }}</span>
           <span
             data-testid="comment-guest-badge"
             class="rounded bg-slate-100 px-1 text-[0.625rem] text-slate-400 dark:bg-slate-800"
@@ -269,7 +273,7 @@ function appearanceOf(target: ArticleCommentView): Appearance | null {
         </template>
         <template v-else>
           <button type="button" class="font-bold text-slate-800 transition hover:text-blue-600 dark:text-slate-100 dark:hover:text-blue-300" @click="comment.userId && emit('view-user', comment.userId)">
-            {{ comment.author }}
+            {{ authorName(comment) }}
           </button>
           <UserTitleBadge :title="appearanceOf(comment)?.title" />
           <LevelBadge :level="comment.authorLevel ?? 1" size="xs" />
@@ -463,8 +467,8 @@ function appearanceOf(target: ArticleCommentView): Appearance | null {
           data-testid="comment-reply-input"
           rows="1"
           :disabled="Boolean(submitting)"
-          :aria-label="t(`${prefix}.comments.replyPlaceholder`, { user: comment.author })"
-          :placeholder="t(`${prefix}.comments.replyPlaceholder`, { user: comment.author })"
+          :aria-label="t(`${prefix}.comments.replyPlaceholder`, { user: authorName(comment) })"
+          :placeholder="t(`${prefix}.comments.replyPlaceholder`, { user: authorName(comment) })"
           class="w-full resize-none bg-transparent px-3 pt-2.5 pb-1.5 text-xs leading-relaxed text-slate-700 outline-none placeholder:text-slate-400 disabled:cursor-not-allowed disabled:opacity-60 dark:text-slate-100"
           @keydown.enter.ctrl.exact.prevent="submitReply"
           @keydown.enter.meta.exact.prevent="submitReply"
@@ -475,8 +479,8 @@ function appearanceOf(target: ArticleCommentView): Appearance | null {
           data-testid="comment-reply-input"
           type="text"
           :disabled="Boolean(submitting)"
-          :aria-label="t(`${prefix}.comments.replyPlaceholder`, { user: comment.author })"
-          :placeholder="t(`${prefix}.comments.replyPlaceholder`, { user: comment.author })"
+          :aria-label="t(`${prefix}.comments.replyPlaceholder`, { user: authorName(comment) })"
+          :placeholder="t(`${prefix}.comments.replyPlaceholder`, { user: authorName(comment) })"
           class="w-full bg-transparent px-3 pt-2.5 pb-1.5 text-xs text-slate-700 outline-none placeholder:text-slate-400 disabled:cursor-not-allowed disabled:opacity-60 dark:text-slate-100"
           @keyup.enter="submitReply"
         >
@@ -527,15 +531,15 @@ function appearanceOf(target: ArticleCommentView): Appearance | null {
           >
             <UIcon name="i-lucide-user" class="size-4" />
           </div>
-          <button v-else type="button" class="relative size-8 shrink-0 rounded-full transition hover:ring-2 hover:ring-blue-200 dark:hover:ring-blue-900" :aria-label="child.author" @click="child.userId && emit('view-user', child.userId)">
-            <img v-if="avatarUrl(child.avatarUrl)" v-image-failure="markAvatarFailed" loading="lazy" decoding="async" class="size-8 rounded-full object-cover" :src="avatarUrl(child.avatarUrl)" :alt="child.author">
+          <button v-else type="button" class="relative size-8 shrink-0 rounded-full transition hover:ring-2 hover:ring-blue-200 dark:hover:ring-blue-900" :aria-label="authorName(child)" @click="child.userId && emit('view-user', child.userId)">
+            <img v-if="avatarUrl(child.avatarUrl)" v-image-failure="markAvatarFailed" loading="lazy" decoding="async" class="size-8 rounded-full object-cover" :src="avatarUrl(child.avatarUrl)" :alt="authorName(child)">
             <div v-else class="grid size-8 place-items-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500"><UIcon name="i-lucide-user" class="size-4" /></div>
             <AvatarFrameOverlay :src="appearanceOf(child)?.avatarFrame?.imageUrl" />
           </button>
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-1.5 text-xs">
               <template v-if="child.authorGuest">
-                <span data-testid="comment-guest-author" class="font-semibold text-slate-700 dark:text-slate-200">{{ child.author }}</span>
+                <span data-testid="comment-guest-author" class="font-semibold text-slate-700 dark:text-slate-200">{{ authorName(child) }}</span>
                 <span
                   data-testid="comment-guest-badge"
                   class="rounded bg-slate-100 px-1 text-[0.625rem] text-slate-400 dark:bg-slate-800"
@@ -543,7 +547,7 @@ function appearanceOf(target: ArticleCommentView): Appearance | null {
                 >{{ t('common.legacyGuest.badge') }}</span>
               </template>
               <template v-else>
-                <button type="button" class="font-semibold text-slate-700 hover:text-blue-600 dark:text-slate-200 dark:hover:text-blue-300" @click="child.userId && emit('view-user', child.userId)">{{ child.author }}</button>
+                <button type="button" class="font-semibold text-slate-700 hover:text-blue-600 dark:text-slate-200 dark:hover:text-blue-300" @click="child.userId && emit('view-user', child.userId)">{{ authorName(child) }}</button>
                 <UserTitleBadge :title="appearanceOf(child)?.title" />
               </template>
               <template v-if="child.replyToUser">

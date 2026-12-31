@@ -59,14 +59,14 @@ export function getMediaUploadSession(
   sessionId: string,
   options: MediaUploadApiOptions = {}
 ): Promise<UploadSession> {
-  return request(sessionPath(sessionId), '获取上传会话失败', options)
+  return request(sessionPath(sessionId), 'api.content.getMediaUploadSession', options)
 }
 
 export function listMediaUploadParts(
   sessionId: string,
   options: MediaUploadApiOptions = {}
 ): Promise<UploadedPart[]> {
-  return request(`${sessionPath(sessionId)}/parts`, '获取已上传分片失败', options)
+  return request(`${sessionPath(sessionId)}/parts`, 'api.content.listMediaUploadParts', options)
 }
 
 export function authorizeMediaUploadPart(
@@ -102,12 +102,12 @@ export function completeMediaUploadSession(
   sessionId: string,
   options: MediaUploadApiOptions = {}
 ): Promise<CompletionResult> {
-  return request(`${sessionPath(sessionId)}/complete`, '完成上传失败', options, 'POST')
+  return request(`${sessionPath(sessionId)}/complete`, 'api.content.completeMediaUploadSession', options, 'POST')
 }
 
 export function abortMediaUploadSession(
   sessionId: string,
   options: MediaUploadApiOptions = {}
 ): Promise<UploadSession> {
-  return request(sessionPath(sessionId), '取消上传失败', options, 'DELETE')
+  return request(sessionPath(sessionId), 'api.content.abortMediaUploadSession', options, 'DELETE')
 }

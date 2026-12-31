@@ -20,6 +20,7 @@ export default {
     loadErrorHint: '请稍后重试。',
     commentSort: '评论排序',
     commentRepliesMore: '加载更多回复（剩余 {count} 条）',
+    userFallback: '用户{id}',
     smilies: {
       picker: '表情',
       preview: '[表情]',
@@ -371,6 +372,7 @@ export default {
     nativeShare: '系统分享',
     scanHint: '扫码或长按识别二维码查看详情',
     anonymousAuthor: '匿名创作者',
+    attributeTag: '{name}：{value}',
     emptyExcerpt: '点击或扫码前往站内阅读完整内容。',
     copiedImage: '海报图片已复制，可直接粘贴发送',
     copyImageUnsupported: '当前浏览器不支持直接复制图片，已为您触发保存海报',

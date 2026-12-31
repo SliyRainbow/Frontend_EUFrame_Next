@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
+import { resetNuxtImportMocks, useI18n } from '#imports'
 import MentionPicker from '../../../app/components/content/editor/MentionPicker.vue'
 import type { SearchUser } from '../../../app/features/discovery/api/search'
 
@@ -29,6 +30,7 @@ describe('MentionPicker', () => {
   })
 
   afterEach(() => {
+    resetNuxtImportMocks()
     vi.useRealTimers()
     anchor.remove()
   })
@@ -137,5 +139,31 @@ describe('MentionPicker', () => {
     document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
     expect(wrapper.emitted('close')).toHaveLength(1)
     wrapper.unmount()
+  })
+
+  it('localizes the fallback user display name when nickname and username are empty', async () => {
+    const CJK = /[\u4E00-\u9FFF]/
+    const { setLocale } = useI18n()
+    search.fetchSearchResult.mockResolvedValue({ content: [user('42', '')] })
+
+    setLocale('zh-CN')
+    const zhWrapper = await openPicker()
+    await type('42')
+    await vi.advanceTimersByTimeAsync(250)
+    expect(panel()?.textContent).toContain('用户42')
+    await press('Enter')
+    expect(zhWrapper.emitted('select')).toEqual([[{ id: '42', label: '用户42' }]])
+    zhWrapper.unmount()
+
+    setLocale('en-US')
+    const enWrapper = await openPicker()
+    await type('42')
+    await vi.advanceTimersByTimeAsync(250)
+    const optionText = document.body.querySelector('[data-testid="mention-picker-option"]')?.textContent?.trim() ?? ''
+    expect(optionText).toBe('User 42')
+    expect(optionText).not.toMatch(CJK)
+    await press('Enter')
+    expect(enWrapper.emitted('select')).toEqual([[{ id: '42', label: 'User 42' }]])
+    enWrapper.unmount()
   })
 })
