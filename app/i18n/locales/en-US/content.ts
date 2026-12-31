@@ -776,7 +776,14 @@ export default {
       commentItem: { levelBadge: 'LV1' }
     }
   },
-  imageViewer: { zoomIn: 'Zoom in', resetZoom: 'Reset zoom', choose: 'Choose image', preview: 'Image preview' },
+  imageViewer: {
+    zoomIn: 'Zoom in',
+    resetZoom: 'Reset zoom',
+    download: 'Download image',
+    downloading: 'Downloading image…',
+    choose: 'Choose image',
+    preview: 'Image preview'
+  },
   gallery: {
     detail: {
       type: 'Gallery work', images: 'Images', views: 'Views', likes: 'Likes',

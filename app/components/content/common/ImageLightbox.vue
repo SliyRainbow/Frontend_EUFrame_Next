@@ -10,6 +10,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, trigge
 import { useI18n } from '#imports'
 import type { LightboxImageItem } from '../../../composables/ui/useImageLightbox'
 import { useReducedMotion } from '../../../composables/ui/useReducedMotion'
+import { downloadImageFile } from '../../../utils/imageDownload'
 import UIcon from '../../ui/UIcon.vue'
 
 const THUMB_SIZE = 52
@@ -20,7 +21,14 @@ const VIRTUAL_OVERSCAN = 6
 const LARGE_GALLERY_THRESHOLD = 12
 const ACTIVE_PRIORITY_TIMEOUT_MS = 360
 
-const props = defineProps<{ images: LightboxImageItem[]; index: number; title: string }>()
+const props = withDefaults(defineProps<{
+  images: LightboxImageItem[]
+  index: number
+  title: string
+  allowDownload?: boolean
+}>(), {
+  allowDownload: true
+})
 const emit = defineEmits<{ close: []; select: [index: number] }>()
 const { t } = useI18n()
 const reducedMotion = useReducedMotion()
@@ -36,6 +44,9 @@ const offset = ref({ x: 0, y: 0 })
 const fingers = new Map<number, { x: number; y: number }>()
 const failed = ref(false)
 const activeReady = ref(false)
+const downloading = ref(false)
+const canDownload = computed(() => Boolean(props.allowDownload && active.value?.src && !failed.value))
+const blobRevokeTimers = new Map<string, ReturnType<typeof setTimeout>>()
 const warmThumbnails = shallowRef(new Set<string>())
 const stripScrollLeft = ref(0)
 const stripViewportWidth = ref(672)
@@ -217,6 +228,37 @@ function imageFailed() {
   clearPriorityTimer()
 }
 
+function revokePendingBlobUrls() {
+  for (const [objectUrl, timer] of blobRevokeTimers) {
+    clearTimeout(timer)
+    URL.revokeObjectURL(objectUrl)
+  }
+  blobRevokeTimers.clear()
+}
+
+async function downloadActiveImage() {
+  const current = active.value
+  if (!canDownload.value || !current?.src || downloading.value) return
+  downloading.value = true
+  try {
+    await downloadImageFile(current.src, {
+      alt: current.alt,
+      title: props.title,
+      index: props.index,
+      total: props.images.length,
+      onBlobUrlCreated(objectUrl) {
+        const timer = setTimeout(() => {
+          URL.revokeObjectURL(objectUrl)
+          blobRevokeTimers.delete(objectUrl)
+        }, 60_000)
+        blobRevokeTimers.set(objectUrl, timer)
+      }
+    })
+  } finally {
+    downloading.value = false
+  }
+}
+
 function syncStripMetrics() {
   const element = strip.value
   if (!element) return
@@ -264,6 +306,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   clearPriorityTimer()
+  revokePendingBlobUrls()
   dialog.value?.close()
   if (opener?.isConnected) opener.focus({ preventScroll: true })
 })
@@ -298,10 +341,22 @@ onBeforeUnmount(() => {
         >
         <span v-else role="status">{{ t('common.loadFailed') }}</span>
         <div class="image-lightbox__tools" :class="{ 'is-attached': !multiple && scale === 1 && !failed }">
-          <button v-if="active?.src && !failed" type="button" class="image-lightbox__control" :aria-label="t(scale === 1 ? 'imageViewer.zoomIn' : 'imageViewer.resetZoom')" @click="zoom(scale === 1 ? 2 : 1)">
-            <UIcon :name="scale === 1 ? 'i-lucide-zoom-in' : 'i-lucide-zoom-out'" />
+          <button
+            v-if="canDownload"
+            type="button"
+            data-testid="image-lightbox-download"
+            class="image-lightbox__control"
+            :aria-label="t(downloading ? 'imageViewer.downloading' : 'imageViewer.download')"
+            :title="t(downloading ? 'imageViewer.downloading' : 'imageViewer.download')"
+            :disabled="downloading"
+            @click="downloadActiveImage"
+          >
+            <UIcon :name="downloading ? 'i-lucide-loader-circle' : 'i-lucide-download'" :class="{ 'motion-safe:animate-spin': downloading }" aria-hidden="true" />
           </button>
-          <button type="button" autofocus class="image-lightbox__control" :aria-label="t('gallery.detail.close')" @click="emit('close')"><UIcon name="i-lucide-x" /></button>
+          <button v-if="active?.src && !failed" type="button" class="image-lightbox__control" :aria-label="t(scale === 1 ? 'imageViewer.zoomIn' : 'imageViewer.resetZoom')" :title="t(scale === 1 ? 'imageViewer.zoomIn' : 'imageViewer.resetZoom')" @click="zoom(scale === 1 ? 2 : 1)">
+            <UIcon :name="scale === 1 ? 'i-lucide-zoom-in' : 'i-lucide-zoom-out'" aria-hidden="true" />
+          </button>
+          <button type="button" autofocus class="image-lightbox__control" :aria-label="t('gallery.detail.close')" :title="t('gallery.detail.close')" @click="emit('close')"><UIcon name="i-lucide-x" aria-hidden="true" /></button>
         </div>
       </div>
     </div>
@@ -449,9 +504,13 @@ onBeforeUnmount(() => {
   cursor: pointer;
   transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
 }
-.image-lightbox__control:hover {
+.image-lightbox__control:hover:not(:disabled) {
   background: rgb(44 46 56 / 88%);
   border-color: rgb(255 255 255 / 24%);
+}
+.image-lightbox__control:disabled {
+  cursor: wait;
+  opacity: 0.72;
 }
 .image-lightbox__control:focus-visible,
 .image-lightbox__thumb:focus-visible {

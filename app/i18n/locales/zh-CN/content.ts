@@ -785,7 +785,14 @@ export default {
       commentItem: { levelBadge: 'LV1' }
     }
   },
-  imageViewer: { zoomIn: '放大图片', resetZoom: '还原缩放', choose: '选择图片', preview: '查看图片' },
+  imageViewer: {
+    zoomIn: '放大图片',
+    resetZoom: '还原缩放',
+    download: '保存图片',
+    downloading: '正在保存图片…',
+    choose: '选择图片',
+    preview: '查看图片'
+  },
   gallery: {
     detail: {
       type: '图集作品', images: '图片', views: '浏览', likes: '喜欢',
