@@ -77,9 +77,18 @@ export interface StorefrontDiscovery {
 
 /**
  * 列表排序。取值与后端的排序枚举一一对应，两处必须同步改：
- * latest 最新上架（默认）；price_* 在 currencyType=POINTS 时按积分起价排，否则按现金起价排。
+ * latest 最新上架（默认）；sales_desc 销量最高；rating_desc 评分最高；
+ * price_* 在 currencyType=POINTS 时按积分起价排，否则按现金起价排。
  */
-export type StorefrontSort = 'latest' | 'price_asc' | 'price_desc'
+export type StorefrontSort = 'latest' | 'sales_desc' | 'rating_desc' | 'price_asc' | 'price_desc'
+
+export const STOREFRONT_SORTS: readonly StorefrontSort[] = [
+  'latest',
+  'sales_desc',
+  'rating_desc',
+  'price_asc',
+  'price_desc'
+]
 
 /**
  * 店面币种筛选。严格区隔现金（余额）与积分，不提供任何汇率换算。

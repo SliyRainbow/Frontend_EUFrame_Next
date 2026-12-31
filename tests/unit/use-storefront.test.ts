@@ -232,6 +232,14 @@ describe('useStorefront', () => {
 
     expect(state.items.value.map((item) => item.id)).toEqual(['price_desc-all'])
     expect(state.loaded.value).toBe(true)
+
+    sort.value = 'sales_desc'
+    await flushPromises()
+    expect(state.items.value.map((item) => item.id)).toEqual(['sales_desc-all'])
+
+    sort.value = 'rating_desc'
+    await flushPromises()
+    expect(state.items.value.map((item) => item.id)).toEqual(['rating_desc-all'])
   })
 
   it('hands control back to the user once the auto-load window is full', async () => {

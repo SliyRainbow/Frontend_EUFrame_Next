@@ -165,7 +165,7 @@ export default {
           inverted: 'Minimum price cannot exceed maximum price'
         }
       },
-      sort: { latest: 'Latest', price: 'Price' },
+      sort: { latest: 'Latest', sales: 'Best Selling', rating: 'Highest Rated', price: 'Price' },
       // The search box lives in the topbar; what is left here is the result banner and its exit
       search: {
         resultsFor: 'Results for “{keyword}”',
