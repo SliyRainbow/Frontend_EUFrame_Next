@@ -427,7 +427,7 @@ onMounted(() => { void load() })
             >
               <SmileyText :text="(row as ModerationEvaluation).content!" />
             </p>
-            <p v-else class="m-0 text-xs italic text-[var(--md-sys-color-outline)]">
+            <p v-else class="m-0 text-xs italic text-[var(--ef-text-muted)]">
               {{ (row as ModerationEvaluation).systemDefault ? t(`${NS}.systemDefaultPlaceholder`) : t(`${NS}.noContent`) }}
             </p>
 

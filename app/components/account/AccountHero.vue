@@ -200,7 +200,7 @@ function viewProfile() {
 
       <template #avatar-overlay>
         <div
-          class="absolute inset-0 flex items-center justify-center bg-slate-950/0 text-white opacity-0 transition group-hover:bg-slate-950/40 group-hover:opacity-100 group-focus-visible:bg-slate-950/40 group-focus-visible:opacity-100"
+          class="absolute inset-0 flex items-center justify-center bg-transparent text-[var(--ef-on-scrim)] opacity-0 transition group-hover:bg-[var(--ef-scrim-hover)] group-hover:opacity-100 group-focus-visible:bg-[var(--ef-scrim-hover)] group-focus-visible:opacity-100"
         >
           <UIcon
             :name="uploadingMode === 'avatar' ? 'i-lucide-loader-2' : 'i-lucide-camera'"

@@ -105,7 +105,7 @@ function startQqLogin() {
           <AuthLoginForm @success="emit('success')" />
 
           <template v-if="qqEnabled">
-            <div class="mt-5 flex items-center gap-3 text-xs text-[var(--md-sys-color-outline)]">
+            <div class="mt-5 flex items-center gap-3 text-xs text-[var(--ef-text-muted)]">
               <span class="h-px flex-1 bg-[var(--md-sys-color-outline-variant)]" />
               <span>{{ t('auth.login.socialDivider') }}</span>
               <span class="h-px flex-1 bg-[var(--md-sys-color-outline-variant)]" />
@@ -155,7 +155,7 @@ function startQqLogin() {
       <button v-if="mode === 'forgot-password' && registrationAllowed" data-testid="auth-link-register" type="button" class="font-semibold text-[var(--md-sys-color-primary)] hover:underline" @click="emit('modeChange', 'register')">
         {{ t('auth.switches.register') }}
       </button>
-      <button v-if="mode !== 'forgot-password'" data-testid="auth-link-forgot-password" type="button" class="font-semibold text-[var(--md-sys-color-outline)] hover:text-[var(--md-sys-color-primary)]" @click="emit('modeChange', 'forgot-password')">
+      <button v-if="mode !== 'forgot-password'" data-testid="auth-link-forgot-password" type="button" class="font-semibold text-[var(--ef-text-muted)] hover:text-[var(--md-sys-color-primary)]" @click="emit('modeChange', 'forgot-password')">
         {{ t('auth.login.forgotPassword') }}
       </button>
     </nav>
@@ -191,7 +191,7 @@ function startQqLogin() {
   text-align: center;
   font-size: 0.6875rem;
   line-height: 1.25rem;
-  color: var(--md-sys-color-outline);
+  color: var(--ef-text-muted);
 }
 .auth-panel__policy-link {
   border-radius: 0.25rem;

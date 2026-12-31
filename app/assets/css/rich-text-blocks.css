@@ -532,9 +532,9 @@
 }
 
 .rich-text-editor__content .rich-text-details-title::placeholder {
-  color: var(--md-sys-color-on-surface-variant);
+  color: var(--ef-text-placeholder);
   font-weight: 500;
-  opacity: 0.62;
+  opacity: 1;
 }
 
 .rich-text-editor__content summary:hover .rich-text-details-title:not(:focus):not(:disabled) {

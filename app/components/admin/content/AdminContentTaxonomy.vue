@@ -544,7 +544,7 @@ onMounted(() => {
             <span
               v-else
               aria-hidden="true"
-              class="shrink-0 font-mono text-xs text-[var(--md-sys-color-outline)]"
+              class="shrink-0 font-mono text-xs text-[var(--ef-text-muted)]"
             >└─</span>
 
             <span
@@ -571,7 +571,7 @@ onMounted(() => {
         </template>
 
         <template #cell-key="{ row }">
-          <span v-if="row.kind === 'partition'" class="font-mono text-xs uppercase text-[var(--md-sys-color-outline)]">
+          <span v-if="row.kind === 'partition'" class="font-mono text-xs uppercase text-[var(--ef-text-muted)]">
             {{ row.articleType }}
           </span>
           <code v-else class="rounded-md bg-[var(--md-sys-color-surface-container)] px-2 py-0.5 font-mono text-xs text-[var(--md-sys-color-on-surface)]">
@@ -580,14 +580,14 @@ onMounted(() => {
         </template>
 
         <template #cell-position="{ row }">
-          <span v-if="row.kind === 'partition'" class="text-xs text-[var(--md-sys-color-outline)]">—</span>
+          <span v-if="row.kind === 'partition'" class="text-xs text-[var(--ef-text-muted)]">—</span>
           <span v-else class="font-mono text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
             {{ row.term.position }}
           </span>
         </template>
 
         <template #cell-status="{ row }">
-          <span v-if="row.kind === 'partition'" class="text-xs text-[var(--md-sys-color-outline)]">—</span>
+          <span v-if="row.kind === 'partition'" class="text-xs text-[var(--ef-text-muted)]">—</span>
           <StatusBadge
             v-else
             size="sm"

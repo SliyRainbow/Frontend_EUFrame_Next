@@ -366,7 +366,7 @@ onMounted(() => { void load(1) })
                 <span class="reply-thread__quote">
                   <span
                     v-if="(row as AdminForumReplyItem).parentFloorNo != null"
-                    class="shrink-0 font-mono text-[11px] text-[var(--md-sys-color-outline)]"
+                    class="shrink-0 font-mono text-[11px] text-[var(--ef-text-muted)]"
                   >{{ t(`${NS}.parentFloorRef`, { floor: (row as AdminForumReplyItem).parentFloorNo }) }}</span>
                   <span
                     v-if="(row as AdminForumReplyItem).parentAuthorName"
@@ -374,19 +374,19 @@ onMounted(() => { void load(1) })
                   >@{{ (row as AdminForumReplyItem).parentAuthorName }}</span>
                   <span
                     v-if="(row as AdminForumReplyItem).parentExcerpt"
-                    class="min-w-0 truncate text-[var(--md-sys-color-outline)]"
+                    class="min-w-0 truncate text-[var(--ef-text-muted)]"
                   >
                     <SmileyText :text="(row as AdminForumReplyItem).parentExcerpt!" />
                   </span>
                   <span
                     v-else-if="(row as AdminForumReplyItem).parentDeleted"
-                    class="italic text-[var(--md-sys-color-outline)]"
+                    class="italic text-[var(--ef-text-muted)]"
                   >
                     {{ t(`${NS}.parentDeleted`) }}
                   </span>
                   <span
                     v-else
-                    class="truncate text-[var(--md-sys-color-outline)]"
+                    class="truncate text-[var(--ef-text-muted)]"
                   >
                     {{ t(`${NS}.parentFallback`, { id: (row as AdminForumReplyItem).parentReplyId }) }}
                   </span>

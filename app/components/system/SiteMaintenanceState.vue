@@ -103,7 +103,7 @@ onBeforeUnmount(() => {
       </div>
     </section>
 
-    <footer class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs text-[var(--md-sys-color-outline)]">
+    <footer class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs text-[var(--ef-text-muted)]">
       <span>{{ siteName }}</span>
       <template v-if="contactEmail">
         <span aria-hidden="true">·</span>

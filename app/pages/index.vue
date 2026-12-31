@@ -338,7 +338,7 @@ onBeforeUnmount(() => {
         :data-display="hero.display"
         :data-custom-image="hero.image ? 'true' : undefined"
         :class="[
-          'relative flex flex-col justify-end overflow-hidden bg-slate-900 px-4 text-white sm:px-5 lg:px-8',
+          'relative flex flex-col justify-end overflow-hidden bg-[var(--ef-scrim-surface)] px-4 text-[var(--ef-on-scrim)] sm:px-5 lg:px-8',
           hero.display === 'COMPACT' ? 'h-36 pb-6 sm:h-44 sm:pb-8' : 'h-52 pb-8 sm:h-64 sm:pb-10'
         ]"
       >

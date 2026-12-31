@@ -881,7 +881,7 @@ watch(shelfMotionKey, () => { shelfTransitioned.value = true })
   line-height: 1.25rem;
   text-align: center;
 }
-.storefront-price-range__input::placeholder { color: var(--md-sys-color-on-surface-variant); opacity: 0.7; }
+.storefront-price-range__input::placeholder { color: var(--ef-text-placeholder); opacity: 1; }
 .storefront-price-range__input:focus { outline: none; }
 .storefront-price-range:focus-within { border-color: var(--md-sys-color-primary); }
 .storefront-price-range__sep { flex: none; color: var(--md-sys-color-on-surface-variant); }

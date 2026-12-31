@@ -316,10 +316,10 @@ onMounted(() => { void load(1) })
                       v-if="(row as ModerationComment).replyContext?.parentAuthorName"
                       class="shrink-0 font-medium text-[var(--md-sys-color-on-surface-variant)]"
                     >@{{ (row as ModerationComment).replyContext!.parentAuthorName }}</span>
-                    <span v-if="(row as ModerationComment).replyContext?.parentExcerpt" class="min-w-0 truncate text-[var(--md-sys-color-outline)]">
+                    <span v-if="(row as ModerationComment).replyContext?.parentExcerpt" class="min-w-0 truncate text-[var(--ef-text-muted)]">
                       <SmileyText :text="(row as ModerationComment).replyContext!.parentExcerpt" />
                     </span>
-                    <span v-else-if="(row as ModerationComment).replyContext?.parentDeleted" class="italic text-[var(--md-sys-color-outline)]">
+                    <span v-else-if="(row as ModerationComment).replyContext?.parentDeleted" class="italic text-[var(--ef-text-muted)]">
                       {{ t(`${PAGE}.parentDeleted`) }}
                     </span>
                     <StatusBadge
@@ -329,7 +329,7 @@ onMounted(() => { void load(1) })
                       :label="t(`${PAGE}.tabs.deleted`)"
                     />
                   </template>
-                  <span v-else class="truncate text-[var(--md-sys-color-outline)]">
+                  <span v-else class="truncate text-[var(--ef-text-muted)]">
                     {{ t(`${PAGE}.parentFallback`, { id: (row as ModerationComment).parentId }) }}
                   </span>
                 </component>

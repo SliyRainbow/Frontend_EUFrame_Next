@@ -114,7 +114,7 @@ defineExpose({
 
 <template>
   <section data-testid="video-player-panel" class="video-player-panel overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)]">
-    <div data-testid="artplayer-container" class="relative isolate aspect-video w-full overflow-hidden bg-slate-950 text-white" :style="maxHeight ? { maxHeight } : undefined">
+    <div data-testid="artplayer-container" class="relative isolate aspect-video w-full overflow-hidden bg-[var(--ef-scrim-surface)] text-[var(--ef-on-scrim)]" :style="maxHeight ? { maxHeight } : undefined">
       <div ref="artplayerHost" data-testid="artplayer-host" class="absolute inset-0 h-full w-full" :class="playerState === 'ready' ? '' : 'pointer-events-none opacity-0'" />
       <LoadErrorState
         v-if="playerState === 'error'"
@@ -137,7 +137,7 @@ defineExpose({
           data-testid="video-resume-banner"
           role="status"
           aria-live="polite"
-          class="resume-pill absolute bottom-14 left-3 z-20 inline-flex max-w-[calc(100%-1.5rem)] items-center gap-2 rounded-full border border-white/15 bg-slate-950/85 px-3 py-1.5 text-xs text-white shadow-lg backdrop-blur-md"
+          class="resume-pill absolute bottom-14 left-3 z-20 inline-flex max-w-[calc(100%-1.5rem)] items-center gap-2 rounded-full border border-white/15 bg-[var(--ef-scrim-overlay)] px-3 py-1.5 text-xs text-[var(--ef-on-scrim)] shadow-lg backdrop-blur-md"
         >
           <span data-testid="video-resume-notice-text" class="truncate tabular-nums">
             {{ t('video.detail.resume.notice', { time: resumeNotice.formattedTime }) }}
@@ -154,7 +154,7 @@ defineExpose({
             data-testid="video-resume-dismiss"
             type="button"
             :aria-label="t('video.detail.resume.dismiss')"
-            class="resume-pill-dismiss inline-flex size-5 shrink-0 items-center justify-center rounded-full text-white/70 transition hover:bg-white/10 hover:text-white"
+            class="resume-pill-dismiss inline-flex size-5 shrink-0 items-center justify-center rounded-full text-[var(--ef-on-scrim-muted)] transition hover:bg-white/10 hover:text-[var(--ef-on-scrim)]"
             @click="dismissResumeNotice"
           >
             &times;
