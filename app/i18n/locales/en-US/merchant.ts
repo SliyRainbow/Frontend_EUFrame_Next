@@ -427,6 +427,8 @@ export default {
         preview: 'Buyers see: {label}',
         save: 'Save offer',
         withdraw: 'Withdraw offer',
+        withdrawConfirmTitle: 'Withdraw spend-and-save offer?',
+        withdrawConfirmMessage: 'Buyers will immediately stop seeing or receiving this spend-and-save discount on new orders.',
         saved: 'Spend-and-save saved',
         withdrawn: 'Spend-and-save withdrawn',
         loadFailed: 'Could not load the spend-and-save offer',

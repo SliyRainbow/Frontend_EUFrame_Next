@@ -470,6 +470,8 @@ export default {
         empty: 'No moderators for this board yet',
         grant: 'Appoint',
         revoke: 'Remove',
+        revokeConfirmTitle: 'Remove moderator?',
+        revokeConfirmMessage: 'Remove {user} as a moderator of "{board}"? They will immediately lose moderation permissions for this board.',
         searchLabel: 'Search users',
         searchHint: 'Type a nickname or username, then appoint from the results'
       },

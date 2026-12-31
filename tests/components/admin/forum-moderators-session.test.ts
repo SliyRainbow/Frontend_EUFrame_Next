@@ -22,7 +22,7 @@ function deferred<T>() {
 }
 function mountDialog() {
   return mount(Dialog, { props: { board: board('1') }, global: { stubs: {
-    ModalDialog: { template: '<section><slot /><slot name="actions" /></section>' }, UIcon: true
+    ModalDialog: { props: ['open'], template: '<section v-if="open"><slot /><slot name="actions" /></section>' }, UIcon: true
   } } })
 }
 async function search(wrapper: ReturnType<typeof mountDialog>, text: string) {
@@ -70,6 +70,48 @@ it('does not restore candidates after the search field is cleared', async () => 
   wrapper.unmount()
 })
 
+it('requires confirmation before revoking a moderator and resets on board or session change', async () => {
+  api.fetchAdminForumModerators.mockResolvedValue([person('Alice')])
+  api.revokeAdminForumModerator.mockResolvedValue('removed')
+  const wrapper = mountDialog()
+  await flushPromises()
+
+  await wrapper.get('[data-testid="admin-forum-moderator-list"] button').trigger('click')
+  expect(wrapper.find('[data-testid="admin-forum-moderator-revoke-dialog"]').exists()).toBe(true)
+  expect(wrapper.get('[data-testid="admin-forum-moderator-revoke-dialog"]').text()).toContain('Alice')
+  expect(api.revokeAdminForumModerator).not.toHaveBeenCalled()
+
+  await wrapper.get('[data-testid="admin-forum-moderator-revoke-dialog"] md-text-button').trigger('click')
+  expect(wrapper.find('[data-testid="admin-forum-moderator-revoke-dialog"]').exists()).toBe(false)
+  expect(api.revokeAdminForumModerator).not.toHaveBeenCalled()
+
+  await wrapper.get('[data-testid="admin-forum-moderator-list"] button').trigger('click')
+  expect(wrapper.find('[data-testid="admin-forum-moderator-revoke-dialog"]').exists()).toBe(true)
+  await wrapper.setProps({ board: board('2') })
+  await flushPromises()
+  expect(wrapper.find('[data-testid="admin-forum-moderator-revoke-dialog"]').exists()).toBe(false)
+  expect(api.revokeAdminForumModerator).not.toHaveBeenCalled()
+
+  await wrapper.get('[data-testid="admin-forum-moderator-list"] button').trigger('click')
+  expect(wrapper.find('[data-testid="admin-forum-moderator-revoke-dialog"]').exists()).toBe(true)
+  session.isAuthenticated.value = false
+  session.sessionKey.value = 'guest'
+  await flushPromises()
+  expect(wrapper.find('[data-testid="admin-forum-moderator-revoke-dialog"]').exists()).toBe(false)
+  expect(api.revokeAdminForumModerator).not.toHaveBeenCalled()
+
+  session.isAuthenticated.value = true
+  session.sessionKey.value = 'B'
+  await flushPromises()
+  await wrapper.get('[data-testid="admin-forum-moderator-list"] button').trigger('click')
+  await wrapper.get('[data-testid="admin-forum-moderator-revoke-confirm"]').trigger('click')
+  await flushPromises()
+  expect(api.revokeAdminForumModerator).toHaveBeenCalledWith('2', '7', expect.anything())
+  expect(feedback.success).toHaveBeenCalledWith('removed')
+  expect(wrapper.find('[data-testid="admin-forum-moderator-revoke-dialog"]').exists()).toBe(false)
+  wrapper.unmount()
+})
+
 it('does not reload another board or report success for an outdated revocation', async () => {
   const old = deferred<string>()
   api.fetchAdminForumModerators.mockResolvedValueOnce([person('first')]).mockResolvedValueOnce([person('second')])
@@ -77,11 +119,13 @@ it('does not reload another board or report success for an outdated revocation',
   const wrapper = mountDialog()
   await flushPromises()
   await wrapper.get('[data-testid="admin-forum-moderator-list"] button').trigger('click')
+  await wrapper.get('[data-testid="admin-forum-moderator-revoke-confirm"]').trigger('click')
   await wrapper.setProps({ board: board('2') })
   old.resolve('removed')
   await flushPromises()
   expect(api.fetchAdminForumModerators).toHaveBeenCalledTimes(2)
   expect(feedback.success).not.toHaveBeenCalled()
+  expect(wrapper.find('[data-testid="admin-forum-moderator-revoke-dialog"]').exists()).toBe(false)
   expect(wrapper.text()).toContain('second')
   wrapper.unmount()
 })

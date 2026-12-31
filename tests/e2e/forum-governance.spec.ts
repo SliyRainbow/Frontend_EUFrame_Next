@@ -187,9 +187,11 @@ test('board appointment, review, voting, moderation and revocation respect role 
     await admin.getByTestId('admin-forum-boards-table').getByRole('row').filter({ hasText: boardName })
       .getByTestId('admin-forum-board-moderators').click()
 
+    await admin.getByTestId('admin-forum-moderator-list').locator('li').filter({ hasText: `forum_moderator_${device}` })
+      .getByRole('button', { name: '移除', exact: true }).click()
+    await expect(admin.getByTestId('admin-forum-moderator-revoke-dialog')).toBeVisible()
     await action(admin, `/api/v1/admin/forum/boards/${boardId}/moderators/remove`, () =>
-      admin.getByTestId('admin-forum-moderator-list').locator('li').filter({ hasText: `forum_moderator_${device}` })
-        .getByRole('button', { name: '移除', exact: true }).click())
+      admin.getByTestId('admin-forum-moderator-revoke-confirm').click())
     const revoked = await moderator.request.post(`/api/v1/forum/moderation/topics/${topicId}/feature`, {
       headers: { 'X-EUFrame-CSRF': '1' }, data: { value: false }
     })

@@ -8,6 +8,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import ModalDialog from '../../ui/ModalDialog.vue'
+import ConfirmDialog from '../../ui/ConfirmDialog.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
@@ -38,6 +39,7 @@ const writes = useRequestScope(identity)
 const moderators = ref<AdminForumModerator[]>([])
 const loading = ref(false)
 const saving = ref(false)
+const pendingRevoke = ref<AdminForumModerator | null>(null)
 
 const keyword = ref('')
 const candidates = ref<SearchUser[]>([])
@@ -63,6 +65,7 @@ watch(identity, () => {
   loading.value = false
   searching.value = false
   saving.value = false
+  pendingRevoke.value = null
   if (props.board && isAuthenticated.value) void load(props.board.id)
 }, { immediate: true, flush: 'sync' })
 
@@ -137,13 +140,21 @@ async function revoke(person: AdminForumModerator) {
   } catch (error) {
     if (request.current()) report(error)
   } finally {
-    if (request.current()) saving.value = false
+    if (request.current()) {
+      saving.value = false
+      pendingRevoke.value = null
+    }
     request.finish()
   }
 }
 
+function confirmRevoke() {
+  if (pendingRevoke.value) void revoke(pendingRevoke.value)
+}
+
 function close() {
   clearTimer()
+  pendingRevoke.value = null
   reads.invalidate()
   searches.invalidate()
   writes.invalidate()
@@ -182,7 +193,7 @@ function report(error: unknown) {
           >
             <img loading="lazy" decoding="async" :src="person.avatarUrl" :alt="person.displayName" class="size-7 rounded-full object-cover">
             <span class="min-w-0 flex-1 truncate text-sm">{{ person.displayName }}</span>
-            <button type="button" :disabled="saving" class="ui-dialog-btn ui-dialog-btn--text !h-8 !px-3 !text-xs" @click="revoke(person)">
+            <button type="button" :disabled="saving" class="ui-dialog-btn ui-dialog-btn--text !h-8 !px-3 !text-xs" @click="pendingRevoke = person">
               {{ t('admin.forum.moderators.revoke') }}
             </button>
           </li>
@@ -230,4 +241,17 @@ function report(error: unknown) {
       </button>
     </template>
   </ModalDialog>
+
+  <ConfirmDialog
+    :open="pendingRevoke !== null"
+    test-id="admin-forum-moderator-revoke-dialog"
+    confirm-test-id="admin-forum-moderator-revoke-confirm"
+    tone="danger"
+    :title="t('admin.forum.moderators.revokeConfirmTitle')"
+    :message="pendingRevoke ? t('admin.forum.moderators.revokeConfirmMessage', { user: pendingRevoke.displayName, board: board?.name ?? '' }) : ''"
+    :confirm-label="t('admin.forum.moderators.revoke')"
+    :submitting="saving"
+    @close="!saving && (pendingRevoke = null)"
+    @confirm="confirmRevoke"
+  />
 </template>
