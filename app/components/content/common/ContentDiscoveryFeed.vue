@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import type { ContentType } from '../../../features/content/api/taxonomy'
 import { CONTENT_CARD_GRID_CLASSES } from '../../../features/content/presentation/cardLayout'
@@ -8,6 +8,7 @@ import { useContentDiscoveryFeed } from '../../../composables/content/useContent
 import type { ContentFeedHandle } from '../../../composables/content/useContentFeed'
 import { useWaterfallGrid } from '../../../composables/ui/useWaterfallGrid'
 import { useReducedMotion } from '../../../composables/ui/useReducedMotion'
+import { useStickySentinel } from '../../../composables/ui/useStickySentinel'
 import { useRequestScope, type ScopedRequest } from '../../../composables/ui/useRequestScope'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRecommendationImpressions } from '../../../composables/recommendation/useRecommendationImpressions'
@@ -37,36 +38,7 @@ useRecommendationImpressions(root, () => feed.items.value)
 const resultsElement = ref<HTMLElement | null>(null)
 const headerAnchor = ref<HTMLElement | null>(null)
 const stickySentinel = ref<HTMLElement | null>(null)
-const headerStuck = ref(false)
-let stickyContainer: HTMLElement | null = null
-let stickyResizeObserver: ResizeObserver | null = null
-
-function syncHeaderStuck() {
-  const sentinel = stickySentinel.value
-  const container = stickyContainer
-  if (!sentinel || !container) return
-  headerStuck.value = sentinel.getBoundingClientRect().bottom <= container.getBoundingClientRect().top + 0.5
-}
-
-onMounted(() => {
-  const sentinel = stickySentinel.value
-  if (!sentinel) return
-  stickyContainer = sentinel.closest<HTMLElement>('[data-testid="app-content"]')
-  if (!stickyContainer) return
-  stickyContainer.addEventListener('scroll', syncHeaderStuck, { passive: true })
-  if (typeof ResizeObserver !== 'undefined') {
-    stickyResizeObserver = new ResizeObserver(syncHeaderStuck)
-    stickyResizeObserver.observe(stickyContainer)
-  }
-  syncHeaderStuck()
-})
-
-onBeforeUnmount(() => {
-  stickyContainer?.removeEventListener('scroll', syncHeaderStuck)
-  stickyContainer = null
-  stickyResizeObserver?.disconnect()
-  stickyResizeObserver = null
-})
+const headerStuck = useStickySentinel(stickySentinel)
 const grid = ref<HTMLElement | null>(null)
 const refreshing = ref(false)
 const { sessionKey } = useAuthSession()
