@@ -194,7 +194,7 @@ describe('AccountHero', () => {
     expect(avatarButton.classes()).toContain('focus-visible:ring-blue-400')
 
     const overlay = avatarButton.get('div.absolute.inset-0')
-    expect(overlay.classes()).toContain('group-focus-visible:bg-slate-950/40')
+    expect(overlay.classes()).toContain('group-focus-visible:bg-[var(--ef-scrim-hover)]')
     expect(overlay.classes()).toContain('group-focus-visible:opacity-100')
 
     // Non-clickable ProfileHero (e.g. public profile) does not apply clickable focus-visible ring

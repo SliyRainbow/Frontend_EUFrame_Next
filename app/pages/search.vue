@@ -474,7 +474,7 @@ onMounted(() => {
             data-testid="search-tag-input"
             :placeholder="t('search.tags.placeholder')"
             :aria-label="t('search.tags.placeholder')"
-            class="h-8 min-w-44 flex-1 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] px-3.5 text-xs text-[var(--md-sys-color-on-surface)] ring-1 ring-[var(--md-sys-color-outline-variant)] placeholder:text-[var(--md-sys-color-on-surface-variant)]/70 focus:outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)] sm:max-w-64"
+            class="h-8 min-w-44 flex-1 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] px-3.5 text-xs text-[var(--md-sys-color-on-surface)] ring-1 ring-[var(--md-sys-color-outline-variant)] placeholder:text-[var(--ef-text-placeholder)] focus:outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)] sm:max-w-64"
             @input="tagError = ''"
           >
           <button

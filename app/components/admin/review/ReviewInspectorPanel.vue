@@ -291,7 +291,7 @@ const emit = defineEmits<{ previewCover: [] }>()
 }
 
 .inspector-body :deep(.prop-row .prop-row__muted) {
-  color: var(--md-sys-color-outline);
+  color: var(--ef-text-muted);
   font-weight: 500;
 }
 </style>

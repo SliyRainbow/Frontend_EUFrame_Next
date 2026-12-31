@@ -108,7 +108,7 @@ const boardTooltip = computed(() => {
 .forum-breadcrumb__separator {
   display: inline-flex;
   align-items: center;
-  color: var(--md-sys-color-outline);
+  color: var(--ef-text-muted);
 }
 
 .forum-breadcrumb__root {

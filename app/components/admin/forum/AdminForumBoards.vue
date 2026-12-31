@@ -598,7 +598,7 @@ onMounted(() => { void load() })
             <span
               v-if="row.indented"
               aria-hidden="true"
-              class="shrink-0 font-mono text-xs text-[var(--md-sys-color-outline)]"
+              class="shrink-0 font-mono text-xs text-[var(--ef-text-muted)]"
             >└─</span>
             <span class="grid size-7 shrink-0 place-items-center rounded-lg bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-primary)]">
               <UIcon :name="row.board.icon || 'i-lucide-message-square'" class="size-3.5" />
@@ -615,7 +615,7 @@ onMounted(() => { void load() })
             v-if="row.kind === 'category'"
             class="font-mono text-xs text-[var(--md-sys-color-on-surface-variant)]"
           >{{ row.category.slug }}</code>
-          <span v-else-if="row.kind === 'uncategorized'" class="text-xs text-[var(--md-sys-color-outline)]">—</span>
+          <span v-else-if="row.kind === 'uncategorized'" class="text-xs text-[var(--ef-text-muted)]">—</span>
           <code
             v-else
             class="rounded-md bg-[var(--md-sys-color-surface-container)] px-2 py-0.5 font-mono text-xs text-[var(--md-sys-color-on-surface)]"
@@ -626,14 +626,14 @@ onMounted(() => { void load() })
           <span v-if="row.kind === 'category'" class="font-mono text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
             {{ row.category.sort }}
           </span>
-          <span v-else-if="row.kind === 'uncategorized'" class="text-xs text-[var(--md-sys-color-outline)]">—</span>
+          <span v-else-if="row.kind === 'uncategorized'" class="text-xs text-[var(--ef-text-muted)]">—</span>
           <span v-else class="font-mono text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
             {{ row.board.sort }}
           </span>
         </template>
 
         <template #cell-status="{ row }">
-          <span v-if="row.kind !== 'board'" class="text-xs text-[var(--md-sys-color-outline)]">—</span>
+          <span v-if="row.kind !== 'board'" class="text-xs text-[var(--ef-text-muted)]">—</span>
           <div v-else class="flex flex-wrap items-center gap-1">
             <StatusBadge
               size="sm"
@@ -656,7 +656,7 @@ onMounted(() => { void load() })
         </template>
 
         <template #cell-stats="{ row }">
-          <span v-if="row.kind !== 'board'" class="text-xs text-[var(--md-sys-color-outline)]">—</span>
+          <span v-if="row.kind !== 'board'" class="text-xs text-[var(--ef-text-muted)]">—</span>
           <span v-else class="whitespace-nowrap text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
             {{ t('admin.forum.boards.statsCell', {
               topics: row.board.topicCount,

@@ -363,7 +363,7 @@
   resize: none;
 }
 .ui-dialog-field__input::placeholder {
-  color: color-mix(in srgb, var(--md-sys-color-on-surface-variant) 68%, transparent);
+  color: var(--ef-text-placeholder);
 }
 .ui-dialog-field__input:disabled {
   cursor: not-allowed;

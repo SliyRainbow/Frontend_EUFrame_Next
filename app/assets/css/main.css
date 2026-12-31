@@ -204,6 +204,15 @@ md-ripple {
   --ef-scrollbar-thumb: color-mix(in srgb, var(--md-sys-color-primary) 82%, transparent);
   --ef-scrollbar-thumb-hover: var(--md-sys-color-primary);
   --ef-scrollbar-thumb-active: color-mix(in srgb, var(--md-sys-color-primary) 86%, var(--md-sys-color-on-surface));
+  /* 主题无关的暗色遮罩与媒体容器令牌：深浅模式下始终保持深底白字，避免 slate 语义反转。 */
+  --ef-scrim-surface: #0f0d13;
+  --ef-scrim-overlay: rgb(15 13 19 / 0.85);
+  --ef-scrim-hover: rgb(15 13 19 / 0.60);
+  --ef-on-scrim: #ffffff;
+  --ef-on-scrim-muted: rgb(255 255 255 / 0.85);
+  /* 无障碍弱化正文与占位符令牌：派生自 MD3 on-surface-variant，满足浅色/深色表面 >= 4.5:1 对比度。 */
+  --ef-text-muted: var(--md-sys-color-on-surface-variant);
+  --ef-text-placeholder: color-mix(in srgb, var(--md-sys-color-on-surface-variant) 85%, transparent);
 }
 
 .dark {
@@ -253,6 +262,13 @@ md-ripple {
   --ef-menu-shadow-color: rgba(0, 0, 0, 0.56);
   --ef-menu-surface: var(--md-sys-color-surface-container-high);
   --ef-menu-outline: rgba(147, 143, 153, 0.24);
+  --ef-scrim-surface: #0f0d13;
+  --ef-scrim-overlay: rgb(15 13 19 / 0.85);
+  --ef-scrim-hover: rgb(15 13 19 / 0.60);
+  --ef-on-scrim: #ffffff;
+  --ef-on-scrim-muted: rgb(255 255 255 / 0.85);
+  --ef-text-muted: var(--md-sys-color-on-surface-variant);
+  --ef-text-placeholder: color-mix(in srgb, var(--md-sys-color-on-surface-variant) 85%, transparent);
 }
 
 html {
@@ -264,7 +280,9 @@ html {
 /* Tailwind numeric palettes are ambiguous: the same slate token is used for
    both foreground and container utilities. Split those roles explicitly when
    the class-based dark theme is active. */
+.dark .bg-slate-950,
 .dark .dark\:bg-slate-950 { background-color: var(--md-sys-color-surface-container-lowest) !important; }
+.dark .bg-slate-900,
 .dark .dark\:bg-slate-900 { background-color: var(--md-sys-color-surface-container-low) !important; }
 .dark .dark\:bg-slate-800,
 .dark .dark\:bg-slate-800\/50,
