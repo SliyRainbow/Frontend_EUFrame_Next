@@ -429,6 +429,7 @@ defineExpose({
               data-origin="bottom-start"
               role="dialog"
               tabindex="-1"
+              :aria-label="t('video.detail.stylePanelTitle')"
               class="absolute bottom-full left-0 z-20 mb-2 w-64 space-y-3 rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] p-3 focus:outline-none"
               @keydown="handleStylePanelKeydown"
             >
