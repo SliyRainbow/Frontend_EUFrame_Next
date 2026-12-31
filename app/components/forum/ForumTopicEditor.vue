@@ -23,6 +23,7 @@ import { useForumQuickPostHandoff } from '../../composables/forum/useForumQuickP
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProfile'
 import { useFeedback } from '../../composables/ui/useFeedback'
+import { useRadiogroup } from '../../composables/ui/useRadiogroup'
 import { useRequestScope } from '../../composables/ui/useRequestScope'
 import {
   createForumTopic,
@@ -142,6 +143,16 @@ const viewAccessOptions = computed(() => VIEW_ACCESS_OPTIONS.map(option => ({
   label: t(`forum.editor.viewAccessOptions.${option}`)
 })))
 const POLL_KINDS: ForumPollKind[] = ['SINGLE', 'MULTIPLE', 'PK']
+const {
+  radiogroupRef: pollKindRadiogroupRef,
+  radiogroupAttrs: pollKindRadiogroupAttrs,
+  optionAttrs: pollKindOptionAttrs,
+  onKeydown: onPollKindKeydown
+} = useRadiogroup<ForumPollKind>({
+  keys: POLL_KINDS,
+  activeKey: pollKind,
+  onSelect: (kind) => { pollKind.value = kind }
+})
 const POLL_KIND_ICONS: Record<ForumPollKind, string> = {
   SINGLE: 'i-lucide-circle-dot',
   MULTIPLE: 'i-lucide-check-check',
@@ -577,16 +588,17 @@ const submitLabel = computed(() => {
                   <div class="space-y-1">
                     <span class="block text-xs font-medium leading-4 text-[var(--md-sys-color-on-surface-variant)]">{{ t('forum.editor.pollModeLabel') }}</span>
                     <div
-                      role="radiogroup"
+                      ref="pollKindRadiogroupRef"
+                      v-bind="pollKindRadiogroupAttrs"
                       :aria-label="t('forum.editor.pollModeLabel')"
                       class="inline-flex h-10 items-center rounded-lg bg-[var(--md-sys-color-surface-container-high)] p-1"
+                      @keydown="onPollKindKeydown"
                     >
                       <button
                         v-for="kind in POLL_KINDS"
                         :key="kind"
                         type="button"
-                        role="radio"
-                        :aria-checked="pollKind === kind"
+                        v-bind="pollKindOptionAttrs(kind)"
                         :data-testid="`editor-poll-kind-${kind.toLowerCase()}`"
                         class="inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors"
                         :class="pollKind === kind

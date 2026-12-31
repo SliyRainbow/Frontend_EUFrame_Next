@@ -23,6 +23,7 @@ import type { MediaAssetSummary } from '../../../features/media/model/asset'
 import { useUploadPolicy } from '../../../composables/system/useUploadPolicy'
 import { siteImageSrc, transferFiles } from '../../../features/content/editor/richTextImage'
 import { useGalleryImageUploads } from '../../../composables/content/useGalleryImageUploads'
+import { useRadiogroup } from '../../../composables/ui/useRadiogroup'
 
 const props = defineProps<{
   images: GalleryImageDraft[]
@@ -41,6 +42,16 @@ const emit = defineEmits<{
 }>()
 
 const { t, locale } = useI18n()
+const {
+  radiogroupRef: layoutRadiogroupRef,
+  radiogroupAttrs: layoutRadiogroupAttrs,
+  optionAttrs: layoutOptionAttrs,
+  onKeydown: onLayoutKeydown
+} = useRadiogroup<GalleryLayout>({
+  keys: GALLERY_LAYOUTS,
+  activeKey: () => props.layout,
+  onSelect: option => emit('update:layout', option)
+})
 const fileInput = ref<HTMLInputElement | null>(null)
 const libraryOpen = ref(false)
 const selectedIndex = ref<number | null>(null)
@@ -231,8 +242,8 @@ function inputValue(event: Event): string {
     </header>
 
     <div class="flex flex-wrap items-center justify-between gap-3">
-      <div role="radiogroup" :aria-label="t('creator.gallery.layout')" class="inline-flex rounded-full bg-[var(--md-sys-color-surface-container-high)] p-1">
-        <button v-for="option in GALLERY_LAYOUTS" :key="option" :data-testid="`gallery-layout-${option.toLowerCase()}`" type="button" role="radio" :aria-checked="layout === option" class="h-8 rounded-full px-3 text-sm font-medium" :class="layout === option ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]' : 'text-[var(--md-sys-color-on-surface-variant)]'" @click="emit('update:layout', option)">
+      <div ref="layoutRadiogroupRef" v-bind="layoutRadiogroupAttrs" :aria-label="t('creator.gallery.layout')" class="inline-flex rounded-full bg-[var(--md-sys-color-surface-container-high)] p-1" @keydown="onLayoutKeydown">
+        <button v-for="option in GALLERY_LAYOUTS" :key="option" :data-testid="`gallery-layout-${option.toLowerCase()}`" type="button" v-bind="layoutOptionAttrs(option)" class="h-8 rounded-full px-3 text-sm font-medium" :class="layout === option ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]' : 'text-[var(--md-sys-color-on-surface-variant)]'" @click="emit('update:layout', option)">
           {{ t(`creator.gallery.layouts.${option}`) }}
         </button>
       </div>
