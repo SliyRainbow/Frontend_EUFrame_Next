@@ -229,8 +229,11 @@ describe('AppShell', () => {
       expect(wrapper.find('[data-testid="mobile-footer-host"] [data-testid="app-footer"]').exists()).toBe(true)
       expect(wrapper.find('[data-testid="app-footer-dock"] [data-testid="app-footer"]').exists()).toBe(false)
       expect(wrapper.get('[data-testid="app-footer-dock"]').attributes('data-has-actions')).toBe('false')
-      expect(wrapper.find('[data-testid="mobile-sidebar-drawer"] [data-testid="sidebar-docs"]').exists()).toBe(true)
+      expect(wrapper.find('[data-testid="mobile-sidebar-drawer"] [data-testid="sidebar-docs"]').exists()).toBe(false)
       expect(wrapper.find('[data-testid="desktop-sidebar-region"] [data-testid="sidebar-docs"]').exists()).toBe(true)
+
+      await wrapper.get('[data-testid="topbar-mobile-menu"]').trigger('click')
+      expect(wrapper.find('[data-testid="mobile-sidebar-drawer"] [data-testid="sidebar-docs"]').exists()).toBe(true)
 
       isMobile = false
       for (const listener of listeners) listener()
@@ -238,6 +241,117 @@ describe('AppShell', () => {
 
       expect(wrapper.find('[data-testid="mobile-footer-host"] [data-testid="app-footer"]').exists()).toBe(false)
       expect(wrapper.find('[data-testid="app-footer-dock"] [data-testid="app-footer"]').exists()).toBe(true)
+
+      wrapper.unmount()
+    } finally {
+      window.matchMedia = originalMatchMedia
+    }
+  })
+
+  it('mounts only the desktop AppSidebar on initial render across all modes and keeps the closed mobile drawer empty', () => {
+    for (const mode of ['public', 'creator', 'admin', 'merchant'] as const) {
+      const wrapper = mount(AppShell, { props: { mode }, global })
+
+      expect(wrapper.findAll('[data-testid="app-sidebar"]')).toHaveLength(1)
+      expect(wrapper.find('[data-testid="desktop-sidebar-region"] [data-testid="app-sidebar"]').exists()).toBe(true)
+
+      const drawer = wrapper.get('[data-testid="mobile-sidebar-drawer"]')
+      expect(drawer.attributes('id')).toBe('mobile-sidebar-drawer')
+      expect(drawer.attributes('data-open')).toBe('false')
+      expect(drawer.attributes('inert')).toBeDefined()
+      expect(drawer.find('[data-testid="app-sidebar"]').exists()).toBe(false)
+
+      wrapper.unmount()
+    }
+  })
+
+  it('mounts mobile AppSidebar on open, keeps it during the close transition, and unmounts it on transform transitionend or fallback timer', async () => {
+    vi.useFakeTimers()
+    try {
+      const wrapper = mount(AppShell, { global })
+      const drawer = wrapper.get('[data-testid="mobile-sidebar-drawer"]')
+
+      expect(wrapper.findAll('[data-testid="app-sidebar"]')).toHaveLength(1)
+
+      // Open drawer -> mounts second AppSidebar inside #mobile-sidebar-drawer.
+      await wrapper.get('[data-testid="topbar-mobile-menu"]').trigger('click')
+      expect(wrapper.findAll('[data-testid="app-sidebar"]')).toHaveLength(2)
+      expect(drawer.find('[data-testid="app-sidebar"]').exists()).toBe(true)
+
+      // Close via backdrop -> stays mounted during slide-out transition.
+      await wrapper.get('[data-testid="mobile-sidebar-backdrop"]').trigger('click')
+      expect(drawer.attributes('data-open')).toBe('false')
+      expect(drawer.find('[data-testid="app-sidebar"]').exists()).toBe(true)
+
+      // Non-transform transitionend does not unmount prematurely.
+      const opacityEvent = new Event('transitionend')
+      Object.defineProperty(opacityEvent, 'propertyName', { value: 'opacity' })
+      drawer.element.dispatchEvent(opacityEvent)
+      await wrapper.vm.$nextTick()
+      expect(drawer.find('[data-testid="app-sidebar"]').exists()).toBe(true)
+
+      // Transform transitionend on the drawer unmounts the mobile AppSidebar.
+      const transformEvent = new Event('transitionend')
+      Object.defineProperty(transformEvent, 'propertyName', { value: 'transform' })
+      drawer.element.dispatchEvent(transformEvent)
+      await wrapper.vm.$nextTick()
+      expect(drawer.find('[data-testid="app-sidebar"]').exists()).toBe(false)
+      expect(wrapper.findAll('[data-testid="app-sidebar"]')).toHaveLength(1)
+
+      // Re-open, close via sidebar collapse button, then re-open before fallback expires -> stays mounted.
+      await wrapper.get('[data-testid="topbar-mobile-menu"]').trigger('click')
+      expect(drawer.find('[data-testid="app-sidebar"]').exists()).toBe(true)
+      await wrapper.get('[data-testid="mobile-sidebar-drawer"] [data-testid="sidebar-toggle"]').trigger('click')
+      expect(drawer.attributes('data-open')).toBe('false')
+      expect(drawer.find('[data-testid="app-sidebar"]').exists()).toBe(true)
+
+      vi.advanceTimersByTime(100)
+      await wrapper.get('[data-testid="topbar-mobile-menu"]').trigger('click')
+      vi.advanceTimersByTime(300)
+      await wrapper.vm.$nextTick()
+      expect(drawer.attributes('data-open')).toBe('true')
+      expect(drawer.find('[data-testid="app-sidebar"]').exists()).toBe(true)
+
+      // Close via navigation link without transitionend -> fallback timer unmounts mobile AppSidebar.
+      await wrapper.get('[data-testid="mobile-sidebar-drawer"] [data-nav-key="video"]').trigger('click')
+      expect(drawer.attributes('data-open')).toBe('false')
+      expect(drawer.find('[data-testid="app-sidebar"]').exists()).toBe(true)
+
+      vi.advanceTimersByTime(260)
+      await wrapper.vm.$nextTick()
+      expect(drawer.find('[data-testid="app-sidebar"]').exists()).toBe(false)
+      expect(wrapper.findAll('[data-testid="app-sidebar"]')).toHaveLength(1)
+
+      wrapper.unmount()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('unmounts the mobile AppSidebar immediately on close when prefers-reduced-motion is enabled', async () => {
+    const originalMatchMedia = window.matchMedia
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query === '(prefers-reduced-motion: reduce)',
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn()
+    }))
+
+    try {
+      const wrapper = mount(AppShell, { global })
+      const drawer = wrapper.get('[data-testid="mobile-sidebar-drawer"]')
+
+      await wrapper.get('[data-testid="topbar-mobile-menu"]').trigger('click')
+      expect(drawer.find('[data-testid="app-sidebar"]').exists()).toBe(true)
+
+      await wrapper.get('[data-testid="mobile-sidebar-backdrop"]').trigger('click')
+      expect(drawer.attributes('data-open')).toBe('false')
+      expect(drawer.find('[data-testid="app-sidebar"]').exists()).toBe(false)
+      expect(wrapper.findAll('[data-testid="app-sidebar"]')).toHaveLength(1)
 
       wrapper.unmount()
     } finally {
