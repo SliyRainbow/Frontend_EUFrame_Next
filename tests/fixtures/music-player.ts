@@ -29,6 +29,7 @@ export function fakeAudioPlayer(queue: MusicPlayableItem[] = []): FakeAudioPlaye
     volume: ref(1),
     muted: ref(false),
     repeat: ref<'off' | 'all' | 'one'>('off'),
+    shuffle: ref(false),
     error: ref(''),
     loading: ref(false),
     toggle: vi.fn(async () => {}),
@@ -38,6 +39,7 @@ export function fakeAudioPlayer(queue: MusicPlayableItem[] = []): FakeAudioPlaye
     setVolume: vi.fn(),
     toggleMute: vi.fn(),
     cycleRepeat: vi.fn(),
+    toggleShuffle: vi.fn(),
     previous: vi.fn(),
     next: vi.fn(),
     pause: vi.fn()

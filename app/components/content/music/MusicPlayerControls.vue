@@ -33,6 +33,7 @@ useMaterialWebGroups(['slider'])
 const scrubbing = ref<number | null>(null)
 const position = computed(() => scrubbing.value ?? Math.min(props.currentTime, props.duration || props.currentTime))
 const repeatLabel = computed(() => t('music.player.repeat', { mode: t(`music.player.repeatModes.${props.player.repeat.value}`) }))
+const shuffleLabel = computed(() => t(props.player.shuffle.value ? 'music.player.shuffleOn' : 'music.player.shuffleOff'))
 const volumePercent = computed(() => (props.player.muted.value ? 0 : Math.round(props.player.volume.value * 100)))
 const seekText = computed(() => `${formatPlaybackTime(position.value)} / ${formatPlaybackTime(props.duration)}`)
 
@@ -84,6 +85,18 @@ function changeMute(event: Event) {
           @click="player.cycleRepeat()"
         >
           <UIcon :name="player.repeat.value === 'one' ? 'i-mdi-repeat-once' : 'i-mdi-repeat'" />
+        </md-icon-button>
+        <md-icon-button
+          data-testid="music-shuffle"
+          class="music-controls__toggle"
+          :class="{ 'is-on': player.shuffle.value }"
+          :disabled="trackCount < 2"
+          :aria-label="shuffleLabel"
+          :aria-pressed="player.shuffle.value"
+          :title="shuffleLabel"
+          @click="player.toggleShuffle()"
+        >
+          <UIcon name="i-mdi-shuffle" />
         </md-icon-button>
         <slot name="start" />
       </div>
@@ -206,6 +219,7 @@ function changeMute(event: Event) {
 }
 
 .music-controls__toggle {
+  flex: 0 0 auto;
   border-radius: var(--md-sys-shape-full);
   transition: background-color 160ms var(--md-motion-emphasized);
 }
@@ -282,6 +296,25 @@ function changeMute(event: Event) {
   width: 6.5rem;
   min-inline-size: 0;
   margin-inline-end: -0.625rem;
+}
+
+@container (max-width: 24rem) {
+  .music-controls__buttons {
+    gap: 0.25rem;
+  }
+
+  .music-controls__side {
+    gap: 0;
+  }
+
+  .music-controls__transport {
+    gap: 0.25rem;
+  }
+
+  .music-controls__toggle {
+    --md-icon-button-state-layer-width: 36px;
+    --md-icon-button-state-layer-height: 36px;
+  }
 }
 
 @container (min-width: 31rem) {

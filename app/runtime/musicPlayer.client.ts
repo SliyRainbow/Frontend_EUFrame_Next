@@ -58,6 +58,7 @@ interface MusicPlayerPrefs {
   volume: number
   muted: boolean
   repeat: 'off' | 'all' | 'one'
+  shuffle: boolean
 }
 
 function readPrefs(): MusicPlayerPrefs | null {
@@ -68,7 +69,8 @@ function readPrefs(): MusicPlayerPrefs | null {
     const parsed = JSON.parse(raw) as Partial<MusicPlayerPrefs>
     if (typeof parsed.volume !== 'number' || typeof parsed.muted !== 'boolean') return null
     if (parsed.repeat !== 'off' && parsed.repeat !== 'all' && parsed.repeat !== 'one') return null
-    return { volume: parsed.volume, muted: parsed.muted, repeat: parsed.repeat }
+    const shuffle = typeof parsed.shuffle === 'boolean' ? parsed.shuffle : false
+    return { volume: parsed.volume, muted: parsed.muted, repeat: parsed.repeat, shuffle }
   } catch {
     return null
   }
@@ -140,6 +142,7 @@ export function createMusicPlayerRuntime(
       if (saved.repeat !== 'off') {
         for (let steps = 0; steps < 3 && player.repeat.value !== saved.repeat; steps += 1) player.cycleRepeat()
       }
+      if (player.shuffle.value !== saved.shuffle) player.toggleShuffle()
     } finally {
       syncingPrefs = false
     }
@@ -149,10 +152,10 @@ export function createMusicPlayerRuntime(
     hydratePrefs()
   }
 
-  watch([player.volume, player.muted, player.repeat], () => {
+  watch([player.volume, player.muted, player.repeat, player.shuffle], () => {
     if (syncingPrefs) return
     if (!prefsHydrated) dirtyBeforeHydrate = true
-    writePrefs({ volume: player.volume.value, muted: player.muted.value, repeat: player.repeat.value })
+    writePrefs({ volume: player.volume.value, muted: player.muted.value, repeat: player.repeat.value, shuffle: player.shuffle.value })
   }, { deep: false })
 
   function syncMediaSessionMetadata() {

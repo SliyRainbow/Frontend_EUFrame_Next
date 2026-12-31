@@ -147,12 +147,36 @@ describe('MusicPlayer', () => {
     expect(repeat.attributes('aria-label')).toBe('循环模式：单曲循环')
     expect(repeat.find('[data-icon="i-mdi-repeat-once"]').exists()).toBe(true)
 
+    const singleShuffle = wrapper.get('[data-testid="music-shuffle"]')
+    expect(isDisabled(singleShuffle)).toBe(true)
+    expect(singleShuffle.attributes('aria-label')).toBe('随机播放：关闭')
+
     await setControl(wrapper.get('[data-testid="music-mute"]'), 'change', { selected: true })
     expect(player.toggleMute).toHaveBeenCalledTimes(1)
     player.muted.value = true
     await setControl(wrapper.get('[data-testid="music-volume"]'), 'input', { value: 40 })
     expect(player.setVolume).toHaveBeenCalledWith(0.4)
     expect(player.toggleMute).toHaveBeenCalledTimes(2)
+  })
+
+  it('renders the shuffle toggle beside repeat, enables it for multi-track queues, and reflects active state', async () => {
+    const player = fakeAudioPlayer(TRACKS)
+    const wrapper = mountPlayer(player, { tracks: TRACKS })
+    const shuffle = wrapper.get('[data-testid="music-shuffle"]')
+
+    expect(isDisabled(shuffle)).toBe(false)
+    expect(shuffle.classes()).not.toContain('is-on')
+    expect(shuffle.attributes('aria-label')).toBe('随机播放：关闭')
+    expect(shuffle.find('[data-icon="i-mdi-shuffle"]').exists()).toBe(true)
+
+    await shuffle.trigger('click')
+    expect(player.toggleShuffle).toHaveBeenCalledTimes(1)
+
+    player.shuffle.value = true
+    await wrapper.vm.$nextTick()
+    expect(shuffle.classes()).toContain('is-on')
+    expect(shuffle.attributes('aria-label')).toBe('随机播放：开启')
+    expect(shuffle.attributes('aria-pressed')).toBe('true')
   })
 
   it('opens the playlist of an album and plays the chosen track', async () => {
