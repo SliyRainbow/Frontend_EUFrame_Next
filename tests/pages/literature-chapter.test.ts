@@ -485,7 +485,7 @@ describe('literature chapter reader page', () => {
     const wrapper = await mountPage()
     const toggle = wrapper.get('[data-testid="literature-chapter-comments-toggle"]')
     expect(toggle.attributes('aria-expanded')).toBe('false')
-    expect(toggle.attributes('aria-controls')).toBe('literature-chapter-comments-panel')
+    expect(toggle.attributes('aria-controls')).toBeUndefined()
     expect(wrapper.get('[data-testid="literature-chapter-comments-count"]').text()).toBe('2')
     expect(wrapper.find('[data-testid="literature-chapter-comments-panel"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="comment-panel"]').exists()).toBe(false)
@@ -495,23 +495,27 @@ describe('literature chapter reader page', () => {
     await toggle.trigger('click')
     await flushPromises()
     expect(toggle.attributes('aria-expanded')).toBe('true')
+    expect(toggle.attributes('aria-controls')).toBe('literature-chapter-comments-panel')
+    expect(wrapper.get('[data-testid="literature-chapter-comments-panel"]').attributes('id')).toBe('literature-chapter-comments-panel')
     expect(commentFetchCount).toBe(1)
     expect(fetch.mock.calls.some(call => String(call[0]).startsWith('/api/v1/interaction/articles/9/comments?'))).toBe(true)
     const panel = wrapper.get('[data-testid="comment-panel"]')
     expect(panel.text()).toContain('紫悦读者')
     expect(panel.text()).toContain('这一章的收尾很有力量！')
 
-    // Collapse comments -> unmounts CommentPanel
+    // Collapse comments -> unmounts CommentPanel and clears aria-controls
     await toggle.trigger('click')
     await flushPromises()
     expect(toggle.attributes('aria-expanded')).toBe('false')
+    expect(toggle.attributes('aria-controls')).toBeUndefined()
     expect(wrapper.find('[data-testid="literature-chapter-comments-panel"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="comment-panel"]').exists()).toBe(false)
 
-    // Re-expand -> reuses already-loaded comments without refetching
+    // Re-expand -> reuses already-loaded comments without refetching and restores aria-controls
     await toggle.trigger('click')
     await flushPromises()
     expect(toggle.attributes('aria-expanded')).toBe('true')
+    expect(toggle.attributes('aria-controls')).toBe('literature-chapter-comments-panel')
     expect(commentFetchCount).toBe(1)
     expect(wrapper.get('[data-testid="comment-panel"]').text()).toContain('这一章的收尾很有力量！')
     wrapper.unmount()

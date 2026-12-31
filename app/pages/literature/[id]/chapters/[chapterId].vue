@@ -811,7 +811,7 @@ function retry() {
             type="button"
             data-testid="literature-chapter-comments-toggle"
             :aria-expanded="commentsOpen"
-            aria-controls="literature-chapter-comments-panel"
+            :aria-controls="commentsOpen ? 'literature-chapter-comments-panel' : undefined"
             class="chapter-comments-toggle"
             @click="toggleComments"
           >

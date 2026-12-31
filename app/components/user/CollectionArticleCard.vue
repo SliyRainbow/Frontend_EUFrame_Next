@@ -26,6 +26,13 @@ const { t } = useI18n()
 
 const articleId = computed(() => String(props.item.id))
 
+const menuAriaLabel = computed(() => {
+  const title = props.item.title?.trim()
+  return title
+    ? t('collections.cardActions.menuLabelWithTitle', { title })
+    : t('collections.cardActions.menuLabel')
+})
+
 const menuItems = computed<UMdMenuItem[]>(() => [
   {
     key: 'move',
@@ -64,7 +71,7 @@ function handleSelect(menuItem: UMdMenuItem) {
       <UMdMenu
         :items="menuItems"
         :disabled="busy"
-        :aria-label="t('collections.cardActions.menuLabel')"
+        :aria-label="menuAriaLabel"
         :test-id="`collection-card-menu-${articleId}`"
         trigger-class="size-8 rounded-full bg-black/55 text-white backdrop-blur transition-colors hover:bg-black/75"
         @select="handleSelect"

@@ -1363,6 +1363,7 @@ export default {
     },
     cardActions: {
       menuLabel: '作品收藏操作',
+      menuLabelWithTitle: '「{title}」的收藏操作',
       removeFromFolder: '移出收藏夹',
       removeFromAll: '取消收藏',
       moveToFolder: '移动到其他收藏夹',

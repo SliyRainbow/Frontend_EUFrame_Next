@@ -433,7 +433,7 @@ onBeforeUnmount(() => {
             :aria-label="t(downloading ? 'imageViewer.downloading' : 'imageViewer.download')"
             :title="t(downloading ? 'imageViewer.downloading' : 'imageViewer.download')"
             :aria-busy="downloading || undefined"
-            :disabled="downloading"
+            :aria-disabled="downloading ? 'true' : undefined"
             @click="downloadActiveImage"
           >
             <UIcon :name="downloading ? 'i-lucide-loader-circle' : 'i-lucide-download'" :class="{ 'motion-safe:animate-spin': downloading }" aria-hidden="true" />
@@ -670,15 +670,17 @@ onBeforeUnmount(() => {
   cursor: pointer;
   transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
 }
-.image-lightbox__control:hover:not(:disabled) {
+.image-lightbox__control:hover:not(:disabled):not([aria-disabled="true"]) {
   background: rgb(44 46 56 / 88%);
   border-color: rgb(255 255 255 / 24%);
 }
-.image-lightbox__control:disabled {
+.image-lightbox__control:disabled,
+.image-lightbox__control[aria-disabled="true"] {
   cursor: not-allowed;
   opacity: 0.48;
 }
-.image-lightbox__control[aria-busy="true"]:disabled {
+.image-lightbox__control[aria-busy="true"]:disabled,
+.image-lightbox__control[aria-busy="true"][aria-disabled="true"] {
   cursor: wait;
   opacity: 0.72;
 }
