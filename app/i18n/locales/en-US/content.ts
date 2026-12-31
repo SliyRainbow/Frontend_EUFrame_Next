@@ -830,6 +830,7 @@ export default {
       send: 'Send',
       sendGuest: 'Send',
       sendGuestNotice: 'Please sign in or register first',
+      stylePanelTitle: 'Danmaku style',
       styleModeLabel: 'Mode',
       styleColorLabel: 'Color',
       styleToggleTitle: 'Danmaku style ({mode})',

@@ -844,6 +844,7 @@ export default {
       sendGuest: '发送',
       sendGuestNotice: '请先登录或注册',
       // 弹幕样式面板
+      stylePanelTitle: '弹幕样式',
       styleModeLabel: '模式',
       styleColorLabel: '颜色',
       styleToggleTitle: '弹幕样式（{mode}）',

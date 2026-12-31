@@ -1070,5 +1070,22 @@ describe('autoplay toggle, player ended/seek, and danmaku shield/display setting
       wrapper.unmount()
     }
   })
+
+  it('exposes a non-empty aria-label on danmaku-style-panel dialog when opened', async () => {
+    const wrapper = mount(VideoPlayerPanel, {
+      global: { stubs: { ...global.stubs, Transition: true } },
+      props: { player, canSendDanmaku: true }
+    })
+    await flushPromises()
+
+    await wrapper.get('[data-testid="danmaku-style-toggle"]').trigger('click')
+    await flushPromises()
+
+    const stylePanel = wrapper.get('[data-testid="danmaku-style-panel"]')
+    expect(stylePanel.attributes('role')).toBe('dialog')
+    const ariaLabel = stylePanel.attributes('aria-label')
+    expect(ariaLabel).toBeTruthy()
+    expect(ariaLabel?.trim().length).toBeGreaterThan(0)
+  })
 })
 
