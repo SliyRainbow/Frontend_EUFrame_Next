@@ -13,6 +13,7 @@ import { useToast } from '../../app/composables/ui/useToast'
 import { useCreatorDashboard } from '../../app/composables/content/useCreatorDashboard'
 import { useCreatorWorks } from '../../app/composables/content/useCreatorWorks'
 import { useAuthSession } from '../../app/composables/auth/useAuthSession'
+import { ApiError, type SpringPage } from '../../app/services/http'
 import { effectScope } from 'vue'
 
 const work: CreatorWorkItem = {
@@ -211,6 +212,101 @@ describe('creator composables', () => {
     expect(batchUpdateStatus).toHaveBeenCalledWith('ARCHIVED', [{ id: '2', expectedVersion: 2 }], expect.anything())
     expect(state.selectedCount.value).toBe(0)
   })
+
+  it('ignores stale out-of-order responses and keeps pending until the latest works request settles', async () => {
+    const workA: CreatorWorkItem = { ...work, id: '301', type: 'VIDEO', title: 'Stale video' }
+    const workB: CreatorWorkItem = { ...work, id: '302', type: 'MUSIC', title: 'Latest music' }
+    const resolvers: Array<(value: SpringPage<CreatorWorkItem>) => void> = []
+    const signals: Array<AbortSignal | undefined> = []
+    const fetchWorks = vi.fn((_query, options) => {
+      signals.push(options?.signal)
+      return new Promise<SpringPage<CreatorWorkItem>>(resolve => {
+        resolvers.push(resolve)
+      })
+    })
+    const scope = effectScope()
+    const state = scope.run(() => useCreatorWorks({ fetchWorks }))!
+
+    const first = state.setType('VIDEO')
+    const second = state.setType('MUSIC')
+
+    expect(signals[0]?.aborted).toBe(true)
+    expect(signals[1]?.aborted).toBe(false)
+    expect(state.pending.value).toBe(true)
+
+    resolvers[0]!(pageOf([workA]))
+    expect(await first).toBeNull()
+    expect(state.page.value).toBeNull()
+    expect(state.pending.value).toBe(true)
+
+    resolvers[1]!(pageOf([workB]))
+    await second
+    expect(state.items.value.map(item => item.id)).toEqual(['302'])
+    expect(state.pending.value).toBe(false)
+    expect(state.error.value).toBeNull()
+    scope.stop()
+  })
+
+  it('silences superseded ApiError rejections without setting error or clearing pending', async () => {
+    const workLatest: CreatorWorkItem = { ...work, id: '303', status: 'PUBLISHED', title: 'Published item' }
+    const handlers: Array<{
+      resolve: (value: SpringPage<CreatorWorkItem>) => void
+      reject: (reason: unknown) => void
+    }> = []
+    const fetchWorks = vi.fn(() => new Promise<SpringPage<CreatorWorkItem>>((resolve, reject) => {
+      handlers.push({ resolve, reject })
+    }))
+    const scope = effectScope()
+    const state = scope.run(() => useCreatorWorks({ fetchWorks }))!
+
+    const first = state.setStatus('DRAFT')
+    const second = state.setStatus('PUBLISHED')
+
+    const staleError = new ApiError(0, 'Aborted')
+    handlers[0]!.reject(staleError)
+    expect(await first).toBeNull()
+    expect(staleError.silent).toBe(true)
+    expect(state.error.value).toBeNull()
+    expect(state.pending.value).toBe(true)
+
+    handlers[1]!.resolve(pageOf([workLatest]))
+    await second
+    expect(state.items.value.map(item => item.id)).toEqual(['303'])
+    expect(state.error.value).toBeNull()
+    expect(state.pending.value).toBe(false)
+    scope.stop()
+  })
+
+  it('discards works responses and resets state when session changes while in flight', async () => {
+    const workInitial: CreatorWorkItem = { ...work, id: '304', title: 'Session A item' }
+    let resolveSecond!: (value: SpringPage<CreatorWorkItem>) => void
+    const fetchWorks = vi.fn()
+      .mockResolvedValueOnce(pageOf([workInitial]))
+      .mockImplementationOnce(() => new Promise<SpringPage<CreatorWorkItem>>(resolve => {
+        resolveSecond = resolve
+      }))
+    const scope = effectScope()
+    const state = scope.run(() => useCreatorWorks({ fetchWorks }))!
+
+    await state.load()
+    state.toggleSelection('304')
+    expect(state.selectedCount.value).toBe(1)
+
+    const inFlight = state.goToPage(2)
+    expect(state.pending.value).toBe(true)
+
+    useAuthSession().invalidateSession()
+    expect(state.page.value).toBeNull()
+    expect(state.selectedIds.value).toEqual([])
+    expect(state.pending.value).toBe(false)
+    expect(state.error.value).toBeNull()
+
+    resolveSecond(pageOf([work]))
+    expect(await inFlight).toBeNull()
+    expect(state.page.value).toBeNull()
+    expect(state.pending.value).toBe(false)
+    scope.stop()
+  })
 })
 
 describe('creator dashboard page states', () => {
@@ -370,5 +466,93 @@ describe('creator dashboard page states', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('shows compact inline LoadErrorState above cached works on post-initial filter failure and retries cleanly', async () => {
+    const cachedWork: CreatorWorkItem = { ...work, id: '401', type: 'VIDEO', title: 'Cached video' }
+    const retriedWork: CreatorWorkItem = { ...work, id: '402', type: 'MUSIC', title: 'Retried music' }
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ data: pageOf([cachedWork]) })
+      .mockRejectedValueOnce(new Error('Network error'))
+      .mockResolvedValueOnce({ data: pageOf([retriedWork]) })
+    ;(globalThis as Record<string, unknown>).$fetch = fetchMock
+
+    const stubs = {
+      NuxtLink: { props: ['to'], template: '<a :href="typeof to === \'string\' ? to : to.path"><slot /></a>' },
+      UIcon: { props: ['name'], template: '<span :data-icon="name" />' },
+      UMdSelect: {
+        props: ['modelValue', 'options', 'testId', 'disabled'],
+        emits: ['update:model-value'],
+        template: '<select :data-testid="testId" :value="modelValue" :disabled="disabled" @change="$emit(\'update:model-value\', $event.target.value)"><option v-for="opt in options" :key="opt.value" :value="opt.value">{{ opt.label }}</option></select>'
+      }
+    }
+    const { default: CreatorWorksPage } = await import('../../app/pages/creator/content/index.vue')
+    const wrapper = mount(CreatorWorksPage, { global: { stubs } })
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="creator-works-list"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="creator-work-401"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="creator-works-error"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="creator-works-inline-error"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="creator-works-type"]').setValue('MUSIC')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="creator-works-inline-error"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="creator-works-error"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="creator-works-list"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="creator-work-401"]').exists()).toBe(true)
+
+    await wrapper.get('[data-testid="creator-works-inline-error"] md-text-button').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="creator-works-inline-error"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="creator-work-402"]').exists()).toBe(true)
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/v1/content/creator/works', expect.objectContaining({
+      query: expect.objectContaining({ type: 'MUSIC', page: 1 })
+    }))
+
+    wrapper.unmount()
+  })
+
+  it('shows compact inline LoadErrorState above EmptyState when a post-initial filter fails on an empty page', async () => {
+    const recoveredWork: CreatorWorkItem = { ...work, id: '403', type: 'MUSIC', title: 'Recovered music' }
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ data: pageOf([]) })
+      .mockRejectedValueOnce(new Error('Temporary failure'))
+      .mockResolvedValueOnce({ data: pageOf([recoveredWork]) })
+    ;(globalThis as Record<string, unknown>).$fetch = fetchMock
+
+    const stubs = {
+      NuxtLink: { props: ['to'], template: '<a :href="typeof to === \'string\' ? to : to.path"><slot /></a>' },
+      UIcon: { props: ['name'], template: '<span :data-icon="name" />' },
+      UMdSelect: {
+        props: ['modelValue', 'options', 'testId', 'disabled'],
+        emits: ['update:model-value'],
+        template: '<select :data-testid="testId" :value="modelValue" :disabled="disabled" @change="$emit(\'update:model-value\', $event.target.value)"><option v-for="opt in options" :key="opt.value" :value="opt.value">{{ opt.label }}</option></select>'
+      }
+    }
+    const { default: CreatorWorksPage } = await import('../../app/pages/creator/content/index.vue')
+    const wrapper = mount(CreatorWorksPage, { global: { stubs } })
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="creator-works-empty"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="creator-works-inline-error"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="creator-works-type"]').setValue('MUSIC')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="creator-works-inline-error"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="creator-works-error"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="creator-works-empty"]').exists()).toBe(true)
+
+    await wrapper.get('[data-testid="creator-works-inline-error"] md-text-button').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="creator-works-inline-error"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="creator-work-403"]').exists()).toBe(true)
+
+    wrapper.unmount()
   })
 })

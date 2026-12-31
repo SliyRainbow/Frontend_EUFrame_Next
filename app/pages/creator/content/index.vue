@@ -328,9 +328,19 @@ onBeforeUnmount(() => { clearSearchTimer() })
 
     <LoadErrorState v-else-if="works.error.value && !works.page.value" data-testid="creator-works-error" :pending="works.pending.value" :message="t('creator.works.loadFailed')" @retry="reload" />
 
-    <section
-      v-else-if="works.items.value.length"
-      data-testid="creator-works-list"
+    <template v-else-if="works.page.value">
+      <LoadErrorState
+        v-if="works.error.value"
+        compact
+        data-testid="creator-works-inline-error"
+        :pending="works.pending.value"
+        :message="t('creator.works.loadFailed')"
+        @retry="reload"
+      />
+
+      <section
+        v-if="works.items.value.length"
+        data-testid="creator-works-list"
       class="divide-y divide-[var(--md-sys-color-outline-variant)]/50 overflow-hidden rounded-2xl border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)]"
     >
       <div class="flex flex-wrap items-center justify-between gap-2 bg-[var(--md-sys-color-surface-container-low)]/60 px-4 py-2.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">
@@ -475,7 +485,8 @@ onBeforeUnmount(() => { clearSearchTimer() })
       </article>
     </section>
 
-    <EmptyState v-else-if="works.page.value" plain data-testid="creator-works-empty" icon="i-lucide-files" :title="t('creator.works.emptyTitle')" :message="t('creator.works.emptyDescription')" />
+      <EmptyState v-else plain data-testid="creator-works-empty" icon="i-lucide-files" :title="t('creator.works.emptyTitle')" :message="t('creator.works.emptyDescription')" />
+    </template>
 
     <div
       v-if="works.selectedCount.value > 0"
