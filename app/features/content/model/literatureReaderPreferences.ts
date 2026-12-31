@@ -139,7 +139,7 @@ export function resolveReaderTypographyVars(prefs: LiteratureReaderPreferences):
     sepia: {
       '--reader-surface': '#f4ecd8',
       '--reader-on-surface': '#3b2f1e',
-      '--reader-on-surface-muted': '#6b5b43',
+      '--reader-on-surface-muted': '#62523b',
       '--reader-surface-container': '#ebe0c6',
       '--reader-surface-container-hover': '#e2d4b4'
     },

@@ -166,17 +166,33 @@ describe('MusicPlayer', () => {
 
     expect(isDisabled(shuffle)).toBe(false)
     expect(shuffle.classes()).not.toContain('is-on')
+    expect(shuffle.attributes('toggle')).toBeDefined()
+    expect(shuffle.attributes('selected')).toBe('false')
     expect(shuffle.attributes('aria-label')).toBe('随机播放：关闭')
+    expect(shuffle.attributes('aria-label-selected')).toBe('随机播放：开启')
+    expect(shuffle.attributes('aria-pressed')).toBeUndefined()
     expect(shuffle.find('[data-icon="i-mdi-shuffle"]').exists()).toBe(true)
 
-    await shuffle.trigger('click')
+    await setControl(shuffle, 'change', { selected: true })
     expect(player.toggleShuffle).toHaveBeenCalledTimes(1)
 
     player.shuffle.value = true
     await wrapper.vm.$nextTick()
     expect(shuffle.classes()).toContain('is-on')
-    expect(shuffle.attributes('aria-label')).toBe('随机播放：开启')
-    expect(shuffle.attributes('aria-pressed')).toBe('true')
+    expect((shuffle.element as unknown as { selected?: boolean }).selected).toBe(true)
+    expect(shuffle.attributes('aria-label')).toBe('随机播放：关闭')
+    expect(shuffle.attributes('aria-label-selected')).toBe('随机播放：开启')
+    expect(shuffle.attributes('aria-pressed')).toBeUndefined()
+
+    // Duplicate change matching current shuffle state must not double-toggle
+    await setControl(shuffle, 'change', { selected: true })
+    expect(player.toggleShuffle).toHaveBeenCalledTimes(1)
+
+    await setControl(shuffle, 'change', { selected: false })
+    expect(player.toggleShuffle).toHaveBeenCalledTimes(2)
+    player.shuffle.value = false
+    await wrapper.vm.$nextTick()
+    expect((shuffle.element as unknown as { selected?: boolean }).selected).toBe(false)
   })
 
   it('opens the playlist of an album and plays the chosen track', async () => {
