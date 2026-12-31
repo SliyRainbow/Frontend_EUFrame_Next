@@ -23,6 +23,7 @@ import { isValidId } from '../../utils/id'
 
 export const READER_PREFERENCES_STORAGE_KEY = 'euframe_literature_reader_prefs_v1'
 export const READING_PROGRESS_STORAGE_KEY = 'euframe_literature_reading_progress_v1'
+export const READING_PROGRESS_LOCAL_DEBOUNCE_MS = 500
 export const READING_PROGRESS_SYNC_THROTTLE_MS = 3_000
 
 export interface SaveReadingProgressOptions {
@@ -118,6 +119,8 @@ export function useLiteratureReadingProgress() {
   )
 
   let lastSentAt = 0
+  let localWriteTimer: ReturnType<typeof setTimeout> | undefined
+  const pendingLocalWrites = new Map<string, LiteratureReadingProgressEntry>()
   let syncTimer: ReturnType<typeof setTimeout> | undefined
   let pendingSync: { articleId: string; entry: LiteratureReadingProgressEntry; userId: string } | null = null
 
@@ -150,10 +153,46 @@ export function useLiteratureReadingProgress() {
   }
 
   function writeLocalEntry(articleId: string, entry: LiteratureReadingProgressEntry) {
+    pendingLocalWrites.delete(articleId)
     const base = normalizeReadingProgressMap(readLocalJson(READING_PROGRESS_STORAGE_KEY) ?? progressMap.value)
     const next = recordWorkChapterProgress(base, articleId, entry.chapterId, entry.updatedAt, entry.scrollRatio)
     progressMap.value = next
     writeLocalJson(READING_PROGRESS_STORAGE_KEY, next)
+  }
+
+  function flushLocalWrites() {
+    if (localWriteTimer !== undefined) {
+      clearTimeout(localWriteTimer)
+      localWriteTimer = undefined
+    }
+    if (pendingLocalWrites.size === 0) return
+    const queued = Array.from(pendingLocalWrites.entries())
+    pendingLocalWrites.clear()
+    let next = normalizeReadingProgressMap(readLocalJson(READING_PROGRESS_STORAGE_KEY) ?? progressMap.value)
+    for (const [articleId, entry] of queued) {
+      next = recordWorkChapterProgress(next, articleId, entry.chapterId, entry.updatedAt, entry.scrollRatio)
+    }
+    progressMap.value = next
+    writeLocalJson(READING_PROGRESS_STORAGE_KEY, next)
+  }
+
+  function scheduleLocalWrite(articleId: string, entry: LiteratureReadingProgressEntry, immediate?: boolean) {
+    progressMap.value = {
+      ...progressMap.value,
+      [articleId]: entry
+    }
+    pendingLocalWrites.set(articleId, entry)
+    if (immediate) {
+      flushLocalWrites()
+      return
+    }
+    if (localWriteTimer !== undefined) {
+      clearTimeout(localWriteTimer)
+    }
+    localWriteTimer = setTimeout(() => {
+      localWriteTimer = undefined
+      flushLocalWrites()
+    }, READING_PROGRESS_LOCAL_DEBOUNCE_MS)
   }
 
   async function pushToServer(
@@ -194,7 +233,7 @@ export function useLiteratureReadingProgress() {
     }
   }
 
-  function flushProgress() {
+  function flushServerSync() {
     if (syncTimer !== undefined) {
       clearTimeout(syncTimer)
       syncTimer = undefined
@@ -207,6 +246,11 @@ export function useLiteratureReadingProgress() {
     if (lastSyncedKeys.value[pending.articleId] === key) return
     lastSentAt = Date.now()
     void pushToServer(pending.articleId, pending.entry, pending.userId)
+  }
+
+  function flushProgress() {
+    flushLocalWrites()
+    flushServerSync()
   }
 
   if (getCurrentInstance()) {
@@ -229,6 +273,7 @@ export function useLiteratureReadingProgress() {
   async function loadProgress(articleId: string): Promise<LiteratureReadingProgressEntry | null> {
     if (typeof window === 'undefined' || !isValidId(articleId)) return null
     ensureAccountScope()
+    flushLocalWrites()
     syncFromStorage()
     const local = progressMap.value[articleId] ?? null
     const userId = currentUser.value?.id ?? null
@@ -284,7 +329,7 @@ export function useLiteratureReadingProgress() {
     const now = options.updatedAt !== undefined ? parseProgressTimestamp(options.updatedAt) : Date.now()
     const entry: LiteratureReadingProgressEntry = { chapterId, scrollRatio, updatedAt: now }
 
-    writeLocalEntry(articleId, entry)
+    scheduleLocalWrite(articleId, entry, options.immediate)
 
     const userId = currentUser.value?.id ?? null
     if (!userId) return
@@ -294,7 +339,7 @@ export function useLiteratureReadingProgress() {
     const key = payloadKey(chapterId, scrollRatio)
     if (options.immediate) {
       if (pendingSync && pendingSync.articleId !== articleId) {
-        flushProgress()
+        flushServerSync()
       } else {
         clearPendingSync()
       }
@@ -305,7 +350,7 @@ export function useLiteratureReadingProgress() {
     }
 
     if (pendingSync && pendingSync.articleId !== articleId) {
-      flushProgress()
+      flushServerSync()
     }
     if (lastSyncedKeys.value[articleId] === key && !pendingSync) return
 
@@ -319,7 +364,7 @@ export function useLiteratureReadingProgress() {
       if (syncTimer === undefined) {
         syncTimer = setTimeout(() => {
           syncTimer = undefined
-          flushProgress()
+          flushServerSync()
         }, Math.max(0, READING_PROGRESS_SYNC_THROTTLE_MS - elapsed))
       }
     }
