@@ -99,6 +99,47 @@ describe('ContentRichTextEditor', () => {
     expect(wrapper.emitted('update:modelValue')?.at(-1)?.[0]).toContain('href="https://example.com"')
   })
 
+  it('toggles underline via the toolbar and keeps StarterKit link openOnClick disabled', async () => {
+    const wrapper = await mountEditor('<p>Example</p>')
+    const editor = exposedEditor(wrapper) as unknown as {
+      extensionManager: { extensions: Array<{ name: string; options: Record<string, unknown> }> }
+    }
+
+    const underlineButton = wrapper.get('[data-testid="body-editor-underline"]')
+    selectAll(wrapper)
+    await underlineButton.trigger('click')
+    expect(wrapper.emitted('update:modelValue')?.at(-1)?.[0]).toBe('<p><u>Example</u></p>')
+    expect(underlineButton.attributes('aria-pressed')).toBe('true')
+
+    selectAll(wrapper)
+    await underlineButton.trigger('click')
+    expect(wrapper.emitted('update:modelValue')?.at(-1)?.[0]).toBe('<p>Example</p>')
+    expect(underlineButton.attributes('aria-pressed')).toBe('false')
+
+    const linkExtension = editor.extensionManager.extensions.find(ext => ext.name === 'link')
+    expect(linkExtension?.options).toMatchObject({
+      autolink: true,
+      linkOnPaste: true,
+      openOnClick: false
+    })
+
+    selectAll(wrapper)
+    await wrapper.get('[data-testid="body-editor-link"]').trigger('click')
+    await wrapper.get('[data-testid="body-editor-link-url"]').setValue('https://example.com')
+    await wrapper.get('[data-testid="body-editor-link-apply"]').trigger('submit')
+    await nextTick()
+
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
+    try {
+      await wrapper.get('a[href="https://example.com"]').trigger('click')
+      expect(openSpy).not.toHaveBeenCalled()
+    } finally {
+      openSpy.mockRestore()
+    }
+
+    wrapper.unmount()
+  })
+
   it('filters transactions over maxLength without emitting an invalid value', async () => {
     const wrapper = await mountEditor('<p>12345</p>', 5)
     const editor = exposedEditor(wrapper)
