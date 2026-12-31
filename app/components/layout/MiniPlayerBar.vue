@@ -7,6 +7,7 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import { useMusicPlayer } from '../../composables/music/useMusicPlayer'
+import { useMaterialWebGroups } from '../../composables/ui/useMaterialWebGroups'
 import MusicCoverArt from '../content/music/MusicCoverArt.vue'
 
 const { t } = useI18n()
@@ -20,6 +21,7 @@ const coverUrl = computed(() => player.activeTrack.value?.coverUrl?.trim() || ru
 const progress = computed(() => (player.duration.value > 0 ? Math.min(1, player.currentTime.value / player.duration.value) : 0))
 
 watch(visible, value => { if (!value) expanded.value = false })
+useMaterialWebGroups(['progress'], visible)
 
 function openFullPlayer() {
   runtime.immersiveOpen.value = true

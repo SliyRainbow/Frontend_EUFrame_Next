@@ -1,10 +1,10 @@
 /**
  * Material Web 按需注册调度器（仅客户端运行）。
  *
- * 首屏壳层高频用到的 7 个基础元素由插件直接静态注册；其余 19 个表单、筛选、选项卡、
+ * 首屏壳层高频用到的 7 个基础元素由插件直接静态注册；其余 21 个表单、筛选、选项卡、
  * 进度条与后台控件拆分为独立异步 chunk，通过两条路径触发加载：
  * 1. 路由预加载：进入表单/后台/商户/创作/商城等路由族时与页面 chunk 并行拉取；
- * 2. DOM 兜底观测：监听新增节点中的未注册 `md-*` 元素，按需触发升级，全部加载完毕后自动断开观察器。
+ * 2. 组件声明：跨路由壳层、抽屉与弹窗组件通过 `useMaterialWebGroups` 按需声明依赖分组。
  */
 
 export type MaterialWebGroupKey =
@@ -51,7 +51,7 @@ interface RoutePreloadRule {
 const ROUTE_PRELOAD_RULES: readonly RoutePreloadRule[] = [
   {
     prefix: '/admin',
-    groups: ['outlined-button', 'outlined-text-field', 'select', 'menu', 'chips', 'checkbox', 'switch', 'radio', 'tabs', 'list', 'progress', 'divider']
+    groups: ['outlined-button', 'outlined-text-field', 'select', 'menu', 'chips', 'checkbox', 'switch', 'radio', 'tabs', 'list', 'progress', 'slider', 'divider']
   },
   {
     prefix: '/merchant',
@@ -67,7 +67,7 @@ const ROUTE_PRELOAD_RULES: readonly RoutePreloadRule[] = [
   },
   {
     prefix: '/market',
-    groups: ['outlined-button', 'outlined-text-field', 'chips', 'radio', 'progress']
+    groups: ['outlined-button', 'outlined-text-field', 'chips', 'checkbox', 'radio', 'progress']
   },
   {
     prefix: '/community',
@@ -75,11 +75,19 @@ const ROUTE_PRELOAD_RULES: readonly RoutePreloadRule[] = [
   },
   {
     prefix: '/music',
-    groups: ['slider', 'progress', 'outlined-button']
+    groups: ['slider', 'list', 'progress', 'outlined-button']
   },
   {
     prefix: '/search',
     groups: ['chips', 'list', 'progress']
+  },
+  {
+    prefix: '/docs',
+    groups: ['outlined-button']
+  },
+  {
+    prefix: '/oauth',
+    groups: ['outlined-button']
   }
 ]
 
@@ -236,4 +244,32 @@ export function createMaterialWebLoader(options: MaterialWebLoaderOptions): Mate
     observe,
     remainingTags
   }
+}
+
+let activeMaterialWebLoader: MaterialWebLoader | null = null
+const bufferedGroups = new Set<MaterialWebGroupKey>()
+
+/**
+ * 绑定当前客户端活跃的 Material Web 调度器实例；若此前已有组件提前声明过分组，会立即补发加载。
+ * 测试中可传入 `null` 复位模块状态。
+ */
+export function registerMaterialWebLoader(loader: MaterialWebLoader | null): void {
+  activeMaterialWebLoader = loader
+  if (!loader) {
+    bufferedGroups.clear()
+    return
+  }
+  if (bufferedGroups.size === 0) return
+  const pending = [...bufferedGroups]
+  bufferedGroups.clear()
+  void loader.ensureGroups(pending)
+}
+
+/** 请求确保一组 Material Web 懒加载分组已完成注册；在调度器尚未就绪前暂存并在绑定后补发。 */
+export function ensureMaterialWebGroups(groups: Iterable<MaterialWebGroupKey>): Promise<void> {
+  if (!activeMaterialWebLoader) {
+    for (const group of groups) bufferedGroups.add(group)
+    return Promise.resolve()
+  }
+  return activeMaterialWebLoader.ensureGroups(groups)
 }

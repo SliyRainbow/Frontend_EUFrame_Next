@@ -20,6 +20,7 @@ import PaymentChannelPicker from '../PaymentChannelPicker.vue'
 import MerchantAvatar from '../MerchantAvatar.vue'
 import QuantityStepper from '../QuantityStepper.vue'
 import { useCheckout, type CheckoutBlocker, type CheckoutSource } from '../../../composables/commerce/useCheckout'
+import { useMaterialWebGroups } from '../../../composables/ui/useMaterialWebGroups'
 import { safeImageUrl } from '../../../utils/safeUrl'
 import {
   lineAmount,
@@ -51,6 +52,7 @@ const { t } = useI18n()
 const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
 const checkout = useCheckout()
+useMaterialWebGroups(['chips', 'radio', 'checkbox'], () => Boolean(props.source))
 
 const activeSubView = ref<'add-address' | null>(null)
 const addressForm = ref<ShippingAddressInput>(emptyShippingAddressInput(false))

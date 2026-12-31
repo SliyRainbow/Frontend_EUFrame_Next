@@ -24,6 +24,7 @@ import ModalDialog from '../ui/ModalDialog.vue'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useOrderBuyAgain } from '../../composables/commerce/useOrderBuyAgain'
 import { useFeedback } from '../../composables/ui/useFeedback'
+import { useMaterialWebGroups } from '../../composables/ui/useMaterialWebGroups'
 import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProfile'
 import { ApiError } from '../../services/http'
@@ -81,6 +82,7 @@ const emit = defineEmits<{
 }>()
 
 const { t, locale } = useI18n()
+useMaterialWebGroups(['outlined-button', 'radio', 'checkbox'], () => props.open)
 const feedback = useFeedback()
 const buyAgain = useOrderBuyAgain()
 const config = useRuntimeConfig()
