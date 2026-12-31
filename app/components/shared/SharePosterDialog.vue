@@ -4,8 +4,9 @@
  * - 无全屏暗色遮罩、无顶部切换栏与关闭按钮，邮票自动跟随当前站点主题配色悬浮于页面中央，点击空白处或按 Esc 即刻收起；
  * - 底部采用跟随主题色阶的纯图标悬浮胶囊栏（复制链接 / 系统分享 / 复制图片 / 保存海报）。
  */
-import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useColorMode, useI18n, useRuntimeConfig } from '#imports'
+import { useDialogFocusTrap } from '../../composables/ui/useDialogFocusTrap'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import type { SharePosterPayload, SharePosterTheme } from '../../composables/ui/useSharePoster'
@@ -27,7 +28,12 @@ const feedback = useFeedback()
 const { site } = useSiteSettings()
 
 const overlayRef = ref<HTMLElement | null>(null)
-let previousActiveElement: HTMLElement | null = null
+
+const { handleKeydown } = useDialogFocusTrap({
+  open: () => props.open,
+  container: overlayRef,
+  onClose: () => emit('close')
+})
 
 const posterTheme = computed<SharePosterTheme>(() => (colorMode.value === 'dark' ? 'dark' : 'light'))
 const rendering = ref(false)
@@ -148,48 +154,16 @@ async function generatePoster(force = false) {
   }
 }
 
-function handleKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape') {
-    event.preventDefault()
-    event.stopPropagation()
-    emit('close')
-    return
-  }
-  if (event.key !== 'Tab') return
-  const overlay = overlayRef.value
-  if (!overlay) return
-  const controls = [...overlay.querySelectorAll<HTMLElement>('a[href], button, [tabindex]:not([tabindex="-1"])')]
-    .filter(control => !control.hasAttribute('disabled') && control.getClientRects().length > 0)
-  const first = controls[0]
-  const last = controls.at(-1)
-  if (!first || !last) {
-    event.preventDefault()
-    overlay.focus()
-  } else if (event.shiftKey && (document.activeElement === first || document.activeElement === overlay)) {
-    event.preventDefault()
-    last.focus()
-  } else if (!event.shiftKey && (document.activeElement === last || document.activeElement === overlay)) {
-    event.preventDefault()
-    first.focus()
-  }
-}
-
 watch(
   () => props.open,
   (isOpen) => {
     if (typeof document === 'undefined') return
     if (isOpen) {
-      previousActiveElement = document.activeElement instanceof HTMLElement ? document.activeElement : null
       void generatePoster()
-      void nextTick(() => {
-        overlayRef.value?.focus()
-      })
     } else {
       cancelActiveRender()
       revokeCurrentPoster()
       renderFailed.value = false
-      previousActiveElement?.focus?.()
-      previousActiveElement = null
     }
   },
   { immediate: true }
