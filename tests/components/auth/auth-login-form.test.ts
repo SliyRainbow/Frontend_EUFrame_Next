@@ -76,4 +76,86 @@ describe('AuthLoginForm', () => {
     expect(passwordInput.attributes('aria-describedby')).toBeUndefined()
     expect(wrapper.emitted('success')).toHaveLength(1)
   })
+
+  it('disables the submit button while pending and ignores duplicate submissions including Enter key', async () => {
+    let resolveLogin!: () => void
+    session.login.mockImplementationOnce(() => new Promise<void>((resolve) => {
+      resolveLogin = resolve
+    }))
+
+    const wrapper = mount(AuthLoginForm, { global })
+    const accountInput = wrapper.get('[data-testid="auth-login-account"]')
+    const passwordInput = wrapper.get('[data-testid="auth-login-password"]')
+    const submitButton = wrapper.get('[data-testid="auth-login-submit"]')
+
+    await accountInput.setValue('reader')
+    await passwordInput.setValue('secret-pass')
+    expect(submitButton.attributes('disabled')).toBeUndefined()
+
+    await wrapper.get('form').trigger('submit')
+    expect(session.login).toHaveBeenCalledTimes(1)
+    expect(submitButton.attributes('disabled')).toBeDefined()
+    expect(submitButton.classes()).toContain('disabled:opacity-60')
+
+    // Repeated submit attempts while pending (button click, Enter key, and form submit) are ignored
+    await submitButton.trigger('click')
+    await passwordInput.trigger('keydown', { key: 'Enter' })
+    await wrapper.get('form').trigger('submit')
+    expect(session.login).toHaveBeenCalledTimes(1)
+
+    resolveLogin()
+    await flushPromises()
+
+    expect(submitButton.attributes('disabled')).toBeUndefined()
+    expect(wrapper.emitted('success')).toHaveLength(1)
+  })
+
+  it('shows localized fallback inline error and resets busy state on non-ApiError transport rejection', async () => {
+    session.login.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+
+    const wrapper = mount(AuthLoginForm, { global })
+    const alert = wrapper.get('[role="alert"]')
+    const alertId = alert.attributes('id')
+    const accountInput = wrapper.get('[data-testid="auth-login-account"]')
+    const passwordInput = wrapper.get('[data-testid="auth-login-password"]')
+    const submitButton = wrapper.get('[data-testid="auth-login-submit"]')
+
+    await accountInput.setValue('reader')
+    await passwordInput.setValue('secret-pass')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(alert.text()).toBe('操作失败，请稍后重试')
+    expect(alert.text()).not.toContain('Failed to fetch')
+    expect(accountInput.attributes('aria-invalid')).toBe('true')
+    expect(accountInput.attributes('aria-describedby')).toBe(alertId)
+    expect(passwordInput.attributes('aria-invalid')).toBe('true')
+    expect(passwordInput.attributes('aria-describedby')).toBe(alertId)
+    expect(submitButton.attributes('disabled')).toBeUndefined()
+    expect(wrapper.emitted('success')).toBeUndefined()
+  })
+
+  it('shows inline error message and resets busy state on plain Error rejection', async () => {
+    session.login.mockRejectedValueOnce(new Error('登录状态已变化，请重试'))
+
+    const wrapper = mount(AuthLoginForm, { global })
+    const alert = wrapper.get('[role="alert"]')
+    const alertId = alert.attributes('id')
+    const accountInput = wrapper.get('[data-testid="auth-login-account"]')
+    const passwordInput = wrapper.get('[data-testid="auth-login-password"]')
+    const submitButton = wrapper.get('[data-testid="auth-login-submit"]')
+
+    await accountInput.setValue('reader')
+    await passwordInput.setValue('secret-pass')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(alert.text()).toBe('登录状态已变化，请重试')
+    expect(accountInput.attributes('aria-invalid')).toBe('true')
+    expect(accountInput.attributes('aria-describedby')).toBe(alertId)
+    expect(passwordInput.attributes('aria-invalid')).toBe('true')
+    expect(passwordInput.attributes('aria-describedby')).toBe(alertId)
+    expect(submitButton.attributes('disabled')).toBeUndefined()
+    expect(wrapper.emitted('success')).toBeUndefined()
+  })
 })
