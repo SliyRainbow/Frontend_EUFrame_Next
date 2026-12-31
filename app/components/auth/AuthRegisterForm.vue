@@ -11,7 +11,7 @@ import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useResendCooldown } from '../../composables/auth/useResendCooldown'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { useFeedback } from '../../composables/ui/useFeedback'
-import { ApiError } from '../../services/http'
+import { useFormErrorState } from '../../composables/ui/useFormErrorState'
 import { requestRegistrationCode } from '../../services/auth/authService'
 import {
   validateEmail,
@@ -20,7 +20,6 @@ import {
   validateUsername,
   validateVerificationCode
 } from '../../features/user/model/accountValidation'
-import { resolveErrorMessage } from '../../utils/errorMessage'
 
 type RegisterField = 'username' | 'nickname' | 'email' | 'code' | 'password' | 'confirmPassword'
 
@@ -30,9 +29,7 @@ const email = ref('')
 const password = ref('')
 const confirmPassword = ref('')
 const code = ref('')
-const error = ref('')
-const errorSequence = ref(0)
-const invalidFields = ref<Set<RegisterField>>(new Set())
+const { error, errorSequence, clearFormError, setFormError, isFieldInvalid, showApiError } = useFormErrorState<RegisterField>()
 const busy = ref(false)
 const sendingCode = ref(false)
 const emit = defineEmits<{ success: [] }>()
@@ -56,28 +53,6 @@ const usernamePlaceholder = computed(() =>
 // 倒计时只管刚发过的那个邮箱：改了邮箱可以马上给新地址发
 watch(email, () => cooldown.reset())
 
-function clearFormError() {
-  error.value = ''
-  invalidFields.value = new Set()
-}
-
-function setFormError(message: string, fields: RegisterField[]) {
-  error.value = message
-  invalidFields.value = new Set(fields)
-  errorSequence.value += 1
-}
-
-function isFieldInvalid(field: RegisterField) {
-  return Boolean(error.value) && invalidFields.value.has(field)
-}
-
-/** 表单内 FormErrorAlert 已展示后端 message；标 silent 让全局钩子跳过 toast，避免重复。 */
-function showError(err: unknown, fields: RegisterField[]) {
-  if (!(err instanceof ApiError)) throw err
-  err.silent = true
-  setFormError(resolveErrorMessage(err, t, 'feedback.error.default'), fields)
-}
-
 async function sendCode() {
   clearFormError()
   const emailError = validateEmail(email.value, t)
@@ -92,7 +67,7 @@ async function sendCode() {
     cooldown.start()
     feedback.success(t('auth.code.sent'))
   } catch (err) {
-    showError(err, ['email'])
+    showApiError(err, ['email'], t)
   } finally {
     sendingCode.value = false
   }
@@ -149,7 +124,7 @@ async function submitRegister() {
     const fields: RegisterField[] = needsCode.value
       ? ['username', 'nickname', 'email', 'code', 'password', 'confirmPassword']
       : ['username', 'nickname', 'email', 'password', 'confirmPassword']
-    showError(err, fields)
+    showApiError(err, fields, t)
   } finally {
     busy.value = false
   }

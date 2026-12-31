@@ -12,7 +12,7 @@ import { fetchSiteBootstrapStatus, initializeSiteBootstrap } from '../features/s
 import { useAuthSession } from '../composables/auth/useAuthSession'
 import { broadcastSiteSettingsChanged, useSiteSettings } from '../composables/system/useSiteSettings'
 import { useFeedback } from '../composables/ui/useFeedback'
-import { ApiError } from '../services/http'
+import { useFormErrorState } from '../composables/ui/useFormErrorState'
 import { resolveErrorMessage } from '../utils/errorMessage'
 
 definePageMeta({ layout: false })
@@ -33,28 +33,11 @@ type SetupField = 'siteName' | 'username' | 'email' | 'password' | 'confirmPassw
 const loading = ref(true)
 const initialized = ref(false)
 const submitting = ref(false)
-const errorMessage = ref('')
-const errorSequence = ref(0)
-const invalidFields = ref<Set<SetupField>>(new Set())
+const { error: errorMessage, errorSequence, clearFormError, setFormError, isFieldInvalid, showApiError } = useFormErrorState<SetupField>()
 const passwordVisible = ref(false)
 const usernameMinLength = ref(3)
 const passwordMinLength = ref(8)
 const errorId = `setup-error-${useId()}`
-
-function clearFormError() {
-  errorMessage.value = ''
-  invalidFields.value = new Set()
-}
-
-function setFormError(message: string, fields: SetupField[]) {
-  errorMessage.value = message
-  invalidFields.value = new Set(fields)
-  errorSequence.value += 1
-}
-
-function isFieldInvalid(field: SetupField) {
-  return Boolean(errorMessage.value) && invalidFields.value.has(field)
-}
 
 const form = reactive({
   siteName: 'EUFrame',
@@ -126,13 +109,7 @@ async function handleSubmit() {
       initialized.value = true
     }
   } catch (err) {
-    if (err instanceof ApiError) {
-      err.silent = true
-    }
-    setFormError(
-      resolveErrorMessage(err, t, 'feedback.error.default'),
-      ['siteName', 'username', 'email', 'password', 'confirmPassword']
-    )
+    showApiError(err, ['siteName', 'username', 'email', 'password', 'confirmPassword'], t, { rethrowNonApiError: false })
   } finally {
     submitting.value = false
   }

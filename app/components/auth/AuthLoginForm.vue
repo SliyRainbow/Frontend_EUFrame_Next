@@ -5,38 +5,20 @@ import AuthFieldShell from './AuthFieldShell.vue'
 import FormErrorAlert from '../ui/FormErrorAlert.vue'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useFeedback } from '../../composables/ui/useFeedback'
-import { ApiError } from '../../services/http'
+import { useFormErrorState } from '../../composables/ui/useFormErrorState'
 import { validateLogin } from '../../features/user/model/accountValidation'
-import { resolveErrorMessage } from '../../utils/errorMessage'
 
 type LoginField = 'account' | 'password'
 
 const account = ref('')
 const password = ref('')
-const error = ref('')
-const errorSequence = ref(0)
-const invalidFields = ref<Set<LoginField>>(new Set())
+const { error, errorSequence, clearFormError, setFormError, isFieldInvalid, showApiError } = useFormErrorState<LoginField>()
 const busy = ref(false)
 const emit = defineEmits<{ success: [] }>()
 const { t } = useI18n()
 const { login } = useAuthSession()
 const feedback = useFeedback()
 const errorId = `auth-login-error-${useId()}`
-
-function clearFormError() {
-  error.value = ''
-  invalidFields.value = new Set()
-}
-
-function setFormError(message: string, fields: LoginField[]) {
-  error.value = message
-  invalidFields.value = new Set(fields)
-  errorSequence.value += 1
-}
-
-function isFieldInvalid(field: LoginField) {
-  return Boolean(error.value) && invalidFields.value.has(field)
-}
 
 async function submitLogin() {
   if (busy.value) return
@@ -55,10 +37,7 @@ async function submitLogin() {
     feedback.success(t('feedback.actions.loggedIn'))
     emit('success')
   } catch (err) {
-    if (err instanceof ApiError) {
-      err.silent = true
-    }
-    setFormError(resolveErrorMessage(err, t, 'feedback.error.default'), ['account', 'password'])
+    showApiError(err, ['account', 'password'], t, { rethrowNonApiError: false })
   } finally {
     busy.value = false
   }
