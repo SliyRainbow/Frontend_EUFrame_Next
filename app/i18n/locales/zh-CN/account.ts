@@ -444,6 +444,7 @@ export default {
         recommended: '推荐任务',
         once: '一次性任务',
         done: '已完成',
+        loadFailed: '成长任务加载失败，请重试',
         empty: '暂无任务'
       },
       expLog: {

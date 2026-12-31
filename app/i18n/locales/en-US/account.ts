@@ -440,6 +440,7 @@ export default {
         recommended: 'Recommended',
         once: 'One-time',
         done: 'Done',
+        loadFailed: 'Could not load growth tasks. Please retry.',
         empty: 'No tasks yet'
       },
       expLog: {

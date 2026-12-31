@@ -94,6 +94,7 @@ export interface ExperienceLogsRequest {
 export interface PublicGrowthServiceOptions {
   apiBase?: string
   fetcher?: Fetcher
+  signal?: AbortSignal
   token?: string
 }
 
@@ -136,7 +137,7 @@ export async function fetchGrowthStats(options: GrowthServiceOptions): Promise<G
   return unwrap(
     () => fetcher<GrowthStatsVO>(
       '/api/v1/growth/stats',
-      buildOptions({ apiBase: options.apiBase, token: options.token })
+      buildOptions({ apiBase: options.apiBase, token: options.token, signal: options.signal })
     ),
     'api.user.fetchGrowthStats'
   )
@@ -147,7 +148,7 @@ export async function fetchLevelRules(options: PublicGrowthServiceOptions = {}):
   return unwrap(
     () => fetcher<LevelRuleVO[]>(
       '/api/v1/growth/levels',
-      buildOptions({ apiBase: options.apiBase, token: options.token })
+      buildOptions({ apiBase: options.apiBase, token: options.token, signal: options.signal })
     ),
     'api.user.fetchLevelRules'
   )
