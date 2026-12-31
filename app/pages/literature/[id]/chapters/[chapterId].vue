@@ -9,7 +9,7 @@ import LoadErrorState from '../../../../components/ui/LoadErrorState.vue'
  * - 窄屏手机（< 640px）：从内容区底部上滑出半屏 Bottom Sheet。
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { createError, useAsyncData, useI18n, useRequestFetch, useRoute, useRuntimeConfig } from '#imports'
+import { createError, navigateTo, useAsyncData, useI18n, useRequestFetch, useRoute, useRuntimeConfig } from '#imports'
 import RichTextContent from '../../../../components/shared/RichTextContent.vue'
 import ContentRatingGate from '../../../../components/content/detail/ContentRatingGate.vue'
 import LiteratureReaderSettings from '../../../../components/content/detail/LiteratureReaderSettings.vue'
@@ -224,6 +224,17 @@ function flushCurrentReadingProgress() {
   })
 }
 
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false
+  if (target instanceof HTMLElement && target.isContentEditable) return true
+  return Boolean(target.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]'))
+}
+
+function hasOpenModalDialog(): boolean {
+  if (typeof document === 'undefined') return false
+  return Boolean(document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]'))
+}
+
 let cleanupScrollListener: (() => void) | null = null
 onMounted(() => {
   if (typeof window === 'undefined') return
@@ -245,13 +256,27 @@ onMounted(() => {
       flushCurrentReadingProgress()
     }
   }
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+    if (!ready.value || event.defaultPrevented || event.isComposing) return
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    if (tocOpen.value || settingsOpen.value) return
+    if (isEditableTarget(event.target) || isEditableTarget(typeof document !== 'undefined' ? document.activeElement : null)) return
+    if (hasOpenModalDialog()) return
+    const targetPath = event.key === 'ArrowLeft' ? previousPath.value : nextPath.value
+    if (!targetPath) return
+    event.preventDefault()
+    void navigateTo(targetPath)
+  }
   const target = scroller ?? window
   target.addEventListener('scroll', onScroll, { passive: true })
   window.addEventListener('pagehide', onPageHide)
+  window.addEventListener('keydown', onKeyDown)
   document.addEventListener('visibilitychange', onVisibilityChange)
   cleanupScrollListener = () => {
     target.removeEventListener('scroll', onScroll)
     window.removeEventListener('pagehide', onPageHide)
+    window.removeEventListener('keydown', onKeyDown)
     document.removeEventListener('visibilitychange', onVisibilityChange)
   }
   isScrolled.value = readScrollMetrics().scrollTop > 6
@@ -407,6 +432,7 @@ function retry() {
   <div
     ref="readerRoot"
     data-testid="literature-chapter-page"
+    :data-reader-theme="preferences.theme"
     :style="typographyVars"
     class="literature-chapter-reader mx-auto w-full max-w-[78rem] pb-28 lg:pb-14"
     :class="{ 'is-toc-open': tocOpen, 'is-scrolled': isScrolled }"
@@ -570,12 +596,12 @@ function retry() {
           <header class="mb-8 text-center sm:mb-10">
             <h1
               data-testid="literature-chapter-title"
-              class="literature-chapter-header__title text-balance text-2xl font-bold leading-snug tracking-tight text-[var(--md-sys-color-on-surface)] sm:text-3xl sm:leading-[1.35]"
+              class="literature-chapter-header__title text-balance text-2xl font-bold leading-snug tracking-tight sm:text-3xl sm:leading-[1.35]"
             >
               {{ ready.chapter.title }}
             </h1>
 
-            <p class="mt-3 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+            <p class="literature-chapter-header__meta mt-3 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs">
               <template v-if="chapterNumber">
                 <span>{{ t('literature.reader.position', { current: chapterNumber, total: ready.work.chapters.length }) }}</span>
                 <span aria-hidden="true">·</span>
@@ -625,7 +651,7 @@ function retry() {
           <span
             v-else
             data-testid="literature-chapter-end"
-            class="flex min-h-12 items-center px-2 text-sm text-[var(--md-sys-color-on-surface-variant)]"
+            class="chapter-pager-end flex min-h-12 items-center px-2 text-sm"
             :class="previousPath ? 'sm:justify-end' : 'justify-center sm:col-span-2'"
           >
             {{ t('literature.reader.end') }}
@@ -792,8 +818,43 @@ function retry() {
   }
 }
 
+.literature-chapter-surface {
+  background-color: var(--reader-surface, transparent);
+  color: var(--reader-on-surface, var(--md-sys-color-on-surface));
+  transition:
+    background-color var(--ui-duration-fast, 160ms) var(--md-motion-emphasized),
+    color var(--ui-duration-fast, 160ms) var(--md-motion-emphasized);
+}
+
+.literature-chapter-reader[data-reader-theme]:not([data-reader-theme='default']) .literature-chapter-surface {
+  --md-sys-color-on-surface: var(--reader-on-surface);
+  --md-sys-color-on-surface-variant: var(--reader-on-surface-muted);
+  border-radius: var(--md-sys-shape-extra-large);
+  padding-inline: 1.25rem;
+}
+
+@media (min-width: 640px) {
+  .literature-chapter-reader[data-reader-theme]:not([data-reader-theme='default']) .literature-chapter-surface {
+    padding-inline: 2.5rem;
+  }
+}
+
+.literature-chapter-reader[data-reader-theme='dark'] .literature-chapter-surface {
+  --rich-code-bg: rgba(208, 188, 255, 0.125);
+  --rich-pre-bg: rgba(208, 188, 255, 0.08);
+  --rich-hr-bg: rgba(156, 163, 175, 0.28);
+  --quote-bg: rgba(208, 188, 255, 0.085);
+  --quote-fg: #e4e6eb;
+  --quote-strong: #f3f4f6;
+}
+
 .literature-chapter-header__title {
   font-family: var(--reader-font-family, inherit);
+  color: var(--reader-on-surface, var(--md-sys-color-on-surface));
+}
+
+.literature-chapter-header__meta {
+  color: var(--reader-on-surface-muted, var(--md-sys-color-on-surface-variant));
 }
 
 /* 章末同色阶轻巧翻页块 */
@@ -805,13 +866,13 @@ function retry() {
   justify-content: center;
   gap: 0.2rem;
   border-radius: var(--md-sys-shape-large);
-  background: var(--md-sys-color-surface-container-low);
+  background: var(--reader-surface-container, var(--md-sys-color-surface-container-low));
   padding: 0.75rem 1rem;
   transition: background-color var(--ui-duration-fast, 160ms) var(--md-motion-emphasized);
 }
 
 .chapter-pager-card:hover {
-  background: var(--md-sys-color-surface-container-high);
+  background: var(--reader-surface-container-hover, var(--md-sys-color-surface-container-high));
 }
 
 @media (min-width: 640px) {
@@ -827,7 +888,7 @@ function retry() {
   gap: 0.25rem;
   font-size: 0.75rem;
   font-weight: 500;
-  color: var(--md-sys-color-on-surface-variant);
+  color: var(--reader-on-surface-muted, var(--md-sys-color-on-surface-variant));
 }
 
 .chapter-pager-card__title {
@@ -838,8 +899,12 @@ function retry() {
   font-size: 0.875rem;
   font-weight: 600;
   line-height: 1.45;
-  color: var(--md-sys-color-on-surface);
+  color: var(--reader-on-surface, var(--md-sys-color-on-surface));
   overflow-wrap: anywhere;
+}
+
+.chapter-pager-end {
+  color: var(--reader-on-surface-muted, var(--md-sys-color-on-surface-variant));
 }
 
 .reader-popover-enter-active {
