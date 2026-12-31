@@ -250,19 +250,19 @@ describe('WCAG 2.2 SC 1.3.1 table semantics & SC 4.1.2 flattened link buttons', 
     const catalog = buildOpenApiReferenceCatalog({
       openapi: '3.0.1',
       info: { title: 'Test OpenAPI', version: '1.0.0' },
-      tags: [{ name: '测试模块', description: '测试', 'x-domain': 'content' }],
+      tags: [{ 'name': '测试模块', 'description': '测试', 'x-domain': 'content' }],
       paths: {
         '/api/v1/items/{itemId}': {
           post: {
-            tags: ['测试模块'],
-            summary: '更新条目',
-            operationId: 'Items_update',
+            'tags': ['测试模块'],
+            'summary': '更新条目',
+            'operationId': 'Items_update',
             'x-domain': 'content',
             'x-url-access': 'USER',
-            parameters: [
+            'parameters': [
               { name: 'itemId', in: 'path', required: true, schema: { type: 'string' } }
             ],
-            requestBody: {
+            'requestBody': {
               required: true,
               content: {
                 'application/json': {
@@ -276,8 +276,8 @@ describe('WCAG 2.2 SC 1.3.1 table semantics & SC 4.1.2 flattened link buttons', 
                 }
               }
             },
-            responses: {
-              '200': {
+            'responses': {
+              200: {
                 description: 'OK',
                 content: {
                   'application/json': {
@@ -295,7 +295,7 @@ describe('WCAG 2.2 SC 1.3.1 table semantics & SC 4.1.2 flattened link buttons', 
                   }
                 }
               },
-              '400': {
+              400: {
                 description: 'Bad Request',
                 content: {
                   'application/problem+json': {

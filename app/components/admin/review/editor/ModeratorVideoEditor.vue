@@ -33,7 +33,7 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
   'update:episodes': [episodes: VideoEpisodeDraft[]]
   'update:policy': [assetId: string, policy: DownloadPolicy]
-  'asset-uploaded': [asset: { assetId: string; filename: string; previewUrl?: string }]
+  'asset-uploaded': [asset: { assetId: string, filename: string, previewUrl?: string }]
 }>()
 
 const SECTION = 'admin.content.review.moderatorEditor.videoEpisodes'
@@ -53,8 +53,8 @@ function defaultLabelForLanguage(languageTag: string): string {
   return t(`creator.video.subtitles.languages.${matched}`)
 }
 
-function languageOptionsFor(currentTag: string): Array<{ value: string; label: string }> {
-  const options: Array<{ value: string; label: string }> = SUBTITLE_LANGUAGE_CODES.map(code => ({
+function languageOptionsFor(currentTag: string): Array<{ value: string, label: string }> {
+  const options: Array<{ value: string, label: string }> = SUBTITLE_LANGUAGE_CODES.map(code => ({
     value: code,
     label: t(`creator.video.subtitles.languages.${code}`)
   }))
@@ -412,7 +412,9 @@ function removeSubtitle(episodeIndex: number, subtitleIndex: number) {
                 @change="setPolicy(episode.videoAssetId, $event)"
               >
                 <md-select-option v-for="opt in policyOptions" :key="opt.value" :value="opt.value" :display-text="opt.label">
-                  <div slot="headline">{{ opt.label }}</div>
+                  <div slot="headline">
+                    {{ opt.label }}
+                  </div>
                 </md-select-option>
               </md-outlined-select>
               <md-icon-button
@@ -463,7 +465,9 @@ function removeSubtitle(episodeIndex: number, subtitleIndex: number) {
                 @change="setPolicy(episode.posterAssetId, $event)"
               >
                 <md-select-option v-for="opt in policyOptions" :key="opt.value" :value="opt.value" :display-text="opt.label">
-                  <div slot="headline">{{ opt.label }}</div>
+                  <div slot="headline">
+                    {{ opt.label }}
+                  </div>
                 </md-select-option>
               </md-outlined-select>
               <md-text-button
@@ -590,7 +594,9 @@ function removeSubtitle(episodeIndex: number, subtitleIndex: number) {
                       :value="lang.value"
                       :display-text="lang.label"
                     >
-                      <div slot="headline">{{ lang.label }}</div>
+                      <div slot="headline">
+                        {{ lang.label }}
+                      </div>
                     </md-select-option>
                   </md-outlined-select>
 
@@ -609,7 +615,9 @@ function removeSubtitle(episodeIndex: number, subtitleIndex: number) {
                     @change="patchSubtitle(epIdx, subIdx, { format: textOf($event) as SubtitleFormat })"
                   >
                     <md-select-option v-for="fmt in SUBTITLE_FORMATS" :key="fmt" :value="fmt" :display-text="fmt">
-                      <div slot="headline">{{ fmt }}</div>
+                      <div slot="headline">
+                        {{ fmt }}
+                      </div>
                     </md-select-option>
                   </md-outlined-select>
 
@@ -621,7 +629,9 @@ function removeSubtitle(episodeIndex: number, subtitleIndex: number) {
                     @change="setPolicy(sub.assetId, $event)"
                   >
                     <md-select-option v-for="opt in policyOptions" :key="opt.value" :value="opt.value" :display-text="opt.label">
-                      <div slot="headline">{{ opt.label }}</div>
+                      <div slot="headline">
+                        {{ opt.label }}
+                      </div>
                     </md-select-option>
                   </md-outlined-select>
                 </div>
@@ -632,7 +642,9 @@ function removeSubtitle(episodeIndex: number, subtitleIndex: number) {
       </article>
     </div>
 
-    <p v-if="uploadMessage" class="upload-status" aria-live="polite">{{ uploadMessage }}</p>
+    <p v-if="uploadMessage" class="upload-status" aria-live="polite">
+      {{ uploadMessage }}
+    </p>
   </section>
 </template>
 

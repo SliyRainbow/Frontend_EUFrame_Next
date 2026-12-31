@@ -12,7 +12,6 @@ import { resolveCreatorWorkRoute } from '../../features/content/presentation/art
 import type { CreatorWorkItem, CreatorWorkStatus } from '../../features/content/api/creatorDashboard'
 import { formatBusinessTimestamp } from '../../utils/dateTime'
 
-
 definePageMeta({ layout: 'default', layoutProps: { mode: 'creator' }, middleware: 'auth' })
 
 const { t, locale, n } = useI18n()
@@ -69,7 +68,9 @@ onMounted(() => { void reload() })
 
     <header class="border-b border-slate-200 pb-4 dark:border-slate-800">
       <div class="min-w-0">
-        <h1 class="text-xl font-bold text-slate-900 dark:text-slate-100">{{ t('creator.dashboard.title') }}</h1>
+        <h1 class="text-xl font-bold text-slate-900 dark:text-slate-100">
+          {{ t('creator.dashboard.title') }}
+        </h1>
         <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
           {{ t('creator.dashboard.updatedAt', { date: updatedAt }) }}
         </p>
@@ -89,8 +90,12 @@ onMounted(() => { void reload() })
     <template v-else-if="dashboard">
       <section data-testid="creator-summary" class="grid grid-cols-2 border-y border-slate-200 dark:border-slate-800 sm:grid-cols-5">
         <div v-for="(metric, index) in summaryMetrics" :key="metric.key" class="min-w-0 px-3 py-3 sm:px-4" :class="index ? 'border-l border-slate-200 dark:border-slate-800' : ''">
-          <p class="truncate text-xs text-slate-500 dark:text-slate-400">{{ metric.label }}</p>
-          <p class="mt-1 text-xl font-bold tabular-nums text-slate-900 dark:text-slate-100">{{ n(metric.value) }}</p>
+          <p class="truncate text-xs text-slate-500 dark:text-slate-400">
+            {{ metric.label }}
+          </p>
+          <p class="mt-1 text-xl font-bold tabular-nums text-slate-900 dark:text-slate-100">
+            {{ n(metric.value) }}
+          </p>
         </div>
       </section>
 
@@ -102,8 +107,12 @@ onMounted(() => { void reload() })
         <div class="min-w-0 space-y-5">
           <section data-testid="creator-recent-items" class="overflow-hidden rounded-md bg-white dark:bg-slate-900">
             <div class="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-800">
-              <h2 class="text-sm font-bold text-slate-900 dark:text-slate-100">{{ t('creator.dashboard.recent.title') }}</h2>
-              <button type="button" class="text-xs font-semibold text-blue-600 dark:text-blue-300" @click="router.push('/creator/content')">{{ t('creator.dashboard.viewAll') }}</button>
+              <h2 class="text-sm font-bold text-slate-900 dark:text-slate-100">
+                {{ t('creator.dashboard.recent.title') }}
+              </h2>
+              <button type="button" class="text-xs font-semibold text-blue-600 dark:text-blue-300" @click="router.push('/creator/content')">
+                {{ t('creator.dashboard.viewAll') }}
+              </button>
             </div>
             <div class="divide-y divide-slate-100 dark:divide-slate-800">
               <button v-for="item in dashboard.recentItems" :key="item.id" type="button" class="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/70" @click="openWork(item)">
@@ -120,18 +129,26 @@ onMounted(() => { void reload() })
 
           <section data-testid="creator-top-items" class="overflow-hidden rounded-md bg-white dark:bg-slate-900">
             <div class="border-b border-slate-200 px-4 py-3 dark:border-slate-800">
-              <h2 class="text-sm font-bold text-slate-900 dark:text-slate-100">{{ t('creator.dashboard.top.title') }}</h2>
+              <h2 class="text-sm font-bold text-slate-900 dark:text-slate-100">
+                {{ t('creator.dashboard.top.title') }}
+              </h2>
             </div>
             <div class="divide-y divide-slate-100 dark:divide-slate-800">
               <button v-for="(item, index) in dashboard.topItems" :key="item.id" type="button" class="grid w-full grid-cols-[1.5rem_auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/70" @click="openWork(item)">
                 <span class="text-center text-sm font-bold tabular-nums text-slate-400">{{ index + 1 }}</span>
                 <CreatorWorkCover :cover-url="item.coverUrl" :type="item.type" size="sm" :test-id="`creator-top-cover-${item.id}`" />
                 <div class="min-w-0">
-                  <p class="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{{ item.title }}</p>
-                  <p class="mt-0.5 text-xs text-slate-500">{{ t(`creator.types.${item.type}.label`) }}</p>
+                  <p class="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">
+                    {{ item.title }}
+                  </p>
+                  <p class="mt-0.5 text-xs text-slate-500">
+                    {{ t(`creator.types.${item.type}.label`) }}
+                  </p>
                 </div>
                 <div class="text-right text-xs text-slate-500 dark:text-slate-400">
-                  <p class="font-semibold tabular-nums text-slate-700 dark:text-slate-200">{{ n(item.views) }} {{ t('creator.metrics.views') }}</p>
+                  <p class="font-semibold tabular-nums text-slate-700 dark:text-slate-200">
+                    {{ n(item.views) }} {{ t('creator.metrics.views') }}
+                  </p>
                   <p>{{ n(item.likes) }} {{ t('creator.metrics.likes') }}</p>
                 </div>
               </button>
@@ -143,7 +160,9 @@ onMounted(() => { void reload() })
         <aside :aria-label="t('creator.dashboard.pending.title')" class="min-w-0 space-y-5">
           <section data-testid="creator-pending-items" class="overflow-hidden rounded-md bg-white dark:bg-slate-900">
             <div class="border-b border-slate-200 px-4 py-3 dark:border-slate-800">
-              <h2 class="text-sm font-bold text-slate-900 dark:text-slate-100">{{ t('creator.dashboard.pending.title') }}</h2>
+              <h2 class="text-sm font-bold text-slate-900 dark:text-slate-100">
+                {{ t('creator.dashboard.pending.title') }}
+              </h2>
             </div>
             <div class="divide-y divide-slate-100 dark:divide-slate-800">
               <button v-for="item in dashboard.pendingItems" :key="item.id" type="button" class="w-full px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/70" @click="openWork(item)">
@@ -162,7 +181,9 @@ onMounted(() => { void reload() })
             </div>
           </section>
 
-          <p class="px-1 text-xs leading-5 text-slate-500 dark:text-slate-400">{{ t('creator.dashboard.workCount', { count: totalWorks }) }}</p>
+          <p class="px-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
+            {{ t('creator.dashboard.workCount', { count: totalWorks }) }}
+          </p>
         </aside>
       </div>
     </template>

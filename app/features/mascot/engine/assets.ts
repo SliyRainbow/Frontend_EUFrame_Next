@@ -116,7 +116,7 @@ async function decodeTextureImage(bytes: ArrayBuffer, signal: AbortSignal): Prom
 
 export async function loadMascotAssets(
   manifestUrl: string,
-  options: { signal: AbortSignal; quality: MascotQuality }
+  options: { signal: AbortSignal, quality: MascotQuality }
 ): Promise<LoadedMascotAssets> {
   const manifestBytes = await fetchVerifiedBytes(manifestUrl, options.signal)
   const manifest = validateMascotManifest(JSON.parse(new TextDecoder().decode(manifestBytes)))

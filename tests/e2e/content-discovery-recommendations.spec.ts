@@ -5,7 +5,7 @@ test.use({ locale: 'zh-CN' })
 const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data }) })
 const firstBatch = '11111111-1111-4111-8111-111111111111'
 const secondBatch = '22222222-2222-4222-8222-222222222222'
-type Exposure = { batchId: string; type: string; category?: string; articleIds: string[]; clicked: boolean }
+type Exposure = { batchId: string, type: string, category?: string, articleIds: string[], clicked: boolean }
 const kinds = [
   { type: 'VIDEO', path: 'video' }, { type: 'MUSIC', path: 'music' }, { type: 'GALLERY', path: 'gallery' },
   { type: 'LITERATURE', path: 'literature' }, { type: 'GAME', path: 'games' }
@@ -16,22 +16,27 @@ function items(type: string, from: number, count: number) {
     id: String(990000 + from + index), authorId: '42', type, title: `星光作品 ${from + index + 1}`, summary: '关于友情与探索的故事。',
     cover: { id: '1', url: '/discovery-review.svg', width: 800, height: 450 }, tags: ['友情'], publishedAt: '2026-11-19T00:00:00Z',
     author: { id: '42', displayName: '创作者', avatarUrl: null }, stats: { views: 100, likes: 3, comments: 0, favorites: 1 },
-    preview: type === 'GAME' ? { kind: type, engine: 'Godot' } : type === 'VIDEO' ? { kind: type, durationMs: 60000 }
-      : type === 'MUSIC' ? { kind: type, artist: '音乐人', album: '星光', durationMs: 60000 }
-        : type === 'LITERATURE' ? { kind: type, wordCount: 3000, readingMinutes: 8 }
-          : { kind: type, layoutStyle: 'MASONRY', aspectRatio: '16:9' }
+    preview: type === 'GAME'
+      ? { kind: type, engine: 'Godot' }
+      : type === 'VIDEO'
+        ? { kind: type, durationMs: 60000 }
+        : type === 'MUSIC'
+          ? { kind: type, artist: '音乐人', album: '星光', durationMs: 60000 }
+          : type === 'LITERATURE'
+            ? { kind: type, wordCount: 3000, readingMinutes: 8 }
+            : { kind: type, layoutStyle: 'MASONRY', aspectRatio: '16:9' }
   }))
 }
 
-async function mocks(page: Page, type: string, options: { paginated?: boolean; empty?: boolean } = {}) {
-  const requests: Array<{ category: string | null; order: string; cursor: string | null }> = []
+async function mocks(page: Page, type: string, options: { paginated?: boolean, empty?: boolean } = {}) {
+  const requests: Array<{ category: string | null, order: string, cursor: string | null }> = []
   const exposures: Exposure[] = []
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, {
     terms: [{ id: '2', articleType: type, key: 'adventure', nameZh: '冒险', nameEn: 'Adventure', description: null, active: true, position: 0, parentId: null }]
   }))
   await page.route('**/discovery-review.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450"><rect width="800" height="450" fill="#40545e"/><circle cx="600" cy="120" r="80" fill="#eddaa7"/></svg>' }))
-  await page.route(/\/api\/v1\/(?:content\/feed|recommendations)(?:\?.*)?$/, route => {
+  await page.route(/\/api\/v1\/(?:content\/feed|recommendations)(?:\?.*)?$/, (route) => {
     const query = new URL(route.request().url()).searchParams
     const recommended = new URL(route.request().url()).pathname === '/api/v1/recommendations'
     const cursor = query.get('cursor')
@@ -47,7 +52,7 @@ async function mocks(page: Page, type: string, options: { paginated?: boolean; e
       personalized: recommended, seed: Number(seed ?? 10), batchId: recommended ? rebuilding || shuffled ? secondBatch : firstBatch : null,
       reasons: recommended ? rows.map(row => ({ articleId: row.id, channel: 'DISCOVERY', subject: null })) : [] })
   })
-  await page.route('**/api/v1/recommendations/exposures', async route => {
+  await page.route('**/api/v1/recommendations/exposures', async (route) => {
     exposures.push(route.request().postDataJSON() as Exposure)
     await route.fulfill({ status: 204 })
   })

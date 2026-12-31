@@ -100,7 +100,7 @@ watch(sessionKey, () => {
   keywordInput.value = ''
 }, { flush: 'sync' })
 
-watch(deleting, target => {
+watch(deleting, (target) => {
   if (!target) return
   shownDeleting.value = target
   deleteReason.value = ''
@@ -623,7 +623,9 @@ onMounted(() => { void load(1) })
               :aria-label="t(`${NS}.deleteDialog.reason`)"
             />
           </label>
-          <p class="ui-dialog-field__hint m-0">{{ t(`${NS}.deleteDialog.reasonHint`) }}</p>
+          <p class="ui-dialog-field__hint m-0">
+            {{ t(`${NS}.deleteDialog.reasonHint`) }}
+          </p>
         </div>
       </div>
 

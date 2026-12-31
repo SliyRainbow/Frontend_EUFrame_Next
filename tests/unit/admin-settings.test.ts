@@ -8,7 +8,7 @@ import { systemSettingsSchema } from '../../app/config/systemSettingsSchema'
 
 describe('admin settings visibility', () => {
   it('编辑只能改公告，与后端 AdminSystemController 放行的一致', () => {
-    expect(adminSettingsFor(false).map((entry) => entry.id)).toEqual(['announcement'])
+    expect(adminSettingsFor(false).map(entry => entry.id)).toEqual(['announcement'])
     expect(adminSettingsFor(true)).toEqual(adminSettingsCatalog)
   })
 })
@@ -16,8 +16,8 @@ describe('admin settings visibility', () => {
 describe('admin settings catalog', () => {
   it('is independent from schema ordering and preserves backend config keys', () => {
     expect(adminSettingsCatalog).toHaveLength(15)
-    expect(adminSettingsCatalog.map((entry) => entry.configKey)).toEqual(expect.arrayContaining(
-      systemSettingsSchema.map((section) => section.key)
+    expect(adminSettingsCatalog.map(entry => entry.configKey)).toEqual(expect.arrayContaining(
+      systemSettingsSchema.map(section => section.key)
     ))
   })
 
@@ -32,7 +32,7 @@ describe('admin settings catalog', () => {
 
     expect(oauth.configKey).toBe('oauth_config')
     expect(oauth.route).toBe('/admin/system/third-party-login')
-    expect(fieldsForAdminSettingsEntry(oauth).map((field) => field.key)).toEqual([
+    expect(fieldsForAdminSettingsEntry(oauth).map(field => field.key)).toEqual([
       'qqEnabled',
       'qqAppId',
       'qqAppKey',
@@ -46,12 +46,12 @@ describe('admin settings catalog', () => {
 
     expect(announcement.configKey).toBe('announcement')
     expect(maintenance.configKey).toBe('announcement')
-    expect(fieldsForAdminSettingsEntry(announcement).map((field) => field.key)).toEqual([
+    expect(fieldsForAdminSettingsEntry(announcement).map(field => field.key)).toEqual([
       'announcementEnabled',
       'announcementText',
       'announcementLevel'
     ])
-    expect(fieldsForAdminSettingsEntry(maintenance).map((field) => field.key)).toEqual([
+    expect(fieldsForAdminSettingsEntry(maintenance).map(field => field.key)).toEqual([
       'maintenanceMode',
       'maintenanceNotice'
     ])
@@ -63,9 +63,9 @@ describe('admin settings catalog', () => {
     expect(payment.configKey).toBe('mall_payment')
     expect(payment.route).toBe('/admin/system/mall-payment')
     const fields = fieldsForAdminSettingsEntry(payment)
-    expect(fields.map((field) => field.key)).toEqual(['epayEnabled', 'epayAlipayEnabled', 'epayWechatEnabled', 'rechargePresetAmounts', 'rechargeNotice', 'epayGateway', 'epayPid', 'epayMerchantPrivateKey', 'epayPlatformPublicKey'])
+    expect(fields.map(field => field.key)).toEqual(['epayEnabled', 'epayAlipayEnabled', 'epayWechatEnabled', 'rechargePresetAmounts', 'rechargeNotice', 'epayGateway', 'epayPid', 'epayMerchantPrivateKey', 'epayPlatformPublicKey'])
     // 商户密钥只写不读：与邮件密码同一套 sensitive 语义
-    expect(fields.find((field) => field.key === 'epayMerchantPrivateKey')?.sensitive).toBe(true)
+    expect(fields.find(field => field.key === 'epayMerchantPrivateKey')?.sensitive).toBe(true)
   })
 
   it('exposes both file download and online media preview rate limits under download-policy', () => {
@@ -73,7 +73,7 @@ describe('admin settings catalog', () => {
 
     expect(downloadPolicy.configKey).toBe('download_policy')
     expect(downloadPolicy.route).toBe('/admin/system/download-policy')
-    expect(fieldsForAdminSettingsEntry(downloadPolicy).map((field) => field.key)).toEqual([
+    expect(fieldsForAdminSettingsEntry(downloadPolicy).map(field => field.key)).toEqual([
       'requireLogin',
       'userPerMinute',
       'userPerHour',

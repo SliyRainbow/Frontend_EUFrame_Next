@@ -113,13 +113,13 @@ watch(open, () => {
   queueOpen.value = false
   mobilePane.value = 'cover'
 }, { immediate: true })
-watch(hasLyrics, value => {
+watch(hasLyrics, (value) => {
   if (!value) mobilePane.value = 'cover'
 })
-watch(() => runtime.queue.value.length, length => {
+watch(() => runtime.queue.value.length, (length) => {
   if (length < 2) queueOpen.value = false
 })
-watch(isQueueOpen, value => {
+watch(isQueueOpen, (value) => {
   if (!value) return
   void nextTick(() => {
     const activeItem = queueScroller.value?.querySelector<HTMLElement>('[aria-current="true"]')
@@ -242,9 +242,15 @@ watch(isQueueOpen, value => {
 
             <div class="music-full__text">
               <span v-if="position" class="music-full__badge tabular-nums">{{ position }}</span>
-              <h2 data-testid="music-immersive-title" class="line-clamp-2 break-words [overflow-wrap:anywhere] text-xl font-bold leading-snug sm:text-3xl sm:leading-tight">{{ trackTitle }}</h2>
-              <p v-if="subtitle" class="mt-1.5 max-w-full truncate text-sm text-[var(--md-sys-color-on-surface-variant)] sm:text-base">{{ subtitle }}</p>
-              <p v-if="player.error.value" role="alert" class="mt-2 text-sm text-[var(--md-sys-color-error)]">{{ t('music.player.error') }}</p>
+              <h2 data-testid="music-immersive-title" class="line-clamp-2 break-words [overflow-wrap:anywhere] text-xl font-bold leading-snug sm:text-3xl sm:leading-tight">
+                {{ trackTitle }}
+              </h2>
+              <p v-if="subtitle" class="mt-1.5 max-w-full truncate text-sm text-[var(--md-sys-color-on-surface-variant)] sm:text-base">
+                {{ subtitle }}
+              </p>
+              <p v-if="player.error.value" role="alert" class="mt-2 text-sm text-[var(--md-sys-color-error)]">
+                {{ t('music.player.error') }}
+              </p>
             </div>
           </div>
 
@@ -259,8 +265,12 @@ watch(isQueueOpen, value => {
             >
               <MusicCoverArt :url="activeCoverUrl" :alt="trackTitle" class="music-full__mini-cover" />
               <div class="min-w-0 flex-1 text-start">
-                <p class="truncate text-sm font-bold leading-snug">{{ trackTitle }}</p>
-                <p v-if="subtitle" class="mt-0.5 truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ subtitle }}</p>
+                <p class="truncate text-sm font-bold leading-snug">
+                  {{ trackTitle }}
+                </p>
+                <p v-if="subtitle" class="mt-0.5 truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                  {{ subtitle }}
+                </p>
               </div>
               <md-ripple />
             </button>
@@ -323,7 +333,9 @@ watch(isQueueOpen, value => {
           <header class="music-full__queue-head">
             <div class="music-full__queue-title-group">
               <UIcon name="i-mdi-playlist-music-outline" class="size-5 shrink-0 text-[var(--md-sys-color-primary)]" />
-              <h3 class="truncate text-lg font-bold leading-snug">{{ t('music.player.queue') }}</h3>
+              <h3 class="truncate text-lg font-bold leading-snug">
+                {{ t('music.player.queue') }}
+              </h3>
               <span v-if="position" class="music-full__queue-count tabular-nums">{{ position }}</span>
             </div>
             <md-icon-button

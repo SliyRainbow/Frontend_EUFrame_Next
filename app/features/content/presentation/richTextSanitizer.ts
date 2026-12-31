@@ -114,7 +114,7 @@ function serializeNodes(nodes: RichTextNode[], plainText: boolean, options: Rich
 /** 表情只在正文文本节点中展开；代码、链接地址与属性不会作为表情输入。 */
 function serializeSmileyText(text: string): string {
   return splitSmileyText(text).map(segment => segment.type === 'smiley'
-    ? `<img${serializeAttributes({ src: segment.url!, 'data-smiley': segment.category!, alt: segment.text, referrerpolicy: 'no-referrer', loading: 'lazy', decoding: 'async' })}>`
+    ? `<img${serializeAttributes({ 'src': segment.url!, 'data-smiley': segment.category!, 'alt': segment.text, 'referrerpolicy': 'no-referrer', 'loading': 'lazy', 'decoding': 'async' })}>`
     : escapeHtmlText(segment.text)).join('')
 }
 
@@ -135,7 +135,7 @@ function elementWrapper(element: RichTextElement, options: RichTextSanitizerOpti
     }
     return null
   }
-  if (tag === 'span' && 'data-spoiler' in element.attribs) return { tag, attributes: { 'data-spoiler': '', tabindex: '0', role: 'button', 'aria-expanded': 'false' } }
+  if (tag === 'span' && 'data-spoiler' in element.attribs) return { tag, attributes: { 'data-spoiler': '', 'tabindex': '0', 'role': 'button', 'aria-expanded': 'false' } }
   if (tag === 'blockquote') {
     const tone = element.attribs['data-tone'] ?? ''
     return { tag, attributes: isQuoteTone(tone) ? { 'data-tone': tone } : {} }
@@ -145,7 +145,7 @@ function elementWrapper(element: RichTextElement, options: RichTextSanitizerOpti
     if (MENTION_ID.test(mentionId)) {
       return {
         tag: 'a',
-        attributes: { href: `/user/${mentionId}`, class: 'rich-text-mention', 'data-mention': mentionId }
+        attributes: { 'href': `/user/${mentionId}`, 'class': 'rich-text-mention', 'data-mention': mentionId }
       }
     }
   }

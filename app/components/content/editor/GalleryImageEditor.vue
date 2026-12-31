@@ -226,8 +226,12 @@ function inputValue(event: Event): string {
   <section data-testid="gallery-image-editor" class="space-y-4" @dragover.prevent="dragOver($event, null)" @drop.prevent="drop($event, null)">
     <header class="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h2 class="text-base font-semibold">{{ t('creator.gallery.section') }}</h2>
-        <p class="mt-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('creator.gallery.description') }}</p>
+        <h2 class="text-base font-semibold">
+          {{ t('creator.gallery.section') }}
+        </h2>
+        <p class="mt-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t('creator.gallery.description') }}
+        </p>
       </div>
       <div class="flex flex-wrap gap-2">
         <button data-testid="gallery-add-images" type="button" class="inline-flex h-10 items-center gap-2 rounded-full bg-[var(--md-sys-color-secondary-container)] px-4 text-sm font-semibold text-[var(--md-sys-color-on-secondary-container)] disabled:opacity-40" :disabled="images.length >= GALLERY_MAX_IMAGES" @click="fileInput?.click()">
@@ -264,11 +268,15 @@ function inputValue(event: Event): string {
       </div>
     </div>
 
-    <p v-if="listIssue" data-testid="gallery-images-issue" role="alert" class="text-sm text-[var(--md-sys-color-error)]">{{ t(`creator.gallery.issues.${listIssue.code}`, { max: GALLERY_MAX_IMAGES }) }}</p>
+    <p v-if="listIssue" data-testid="gallery-images-issue" role="alert" class="text-sm text-[var(--md-sys-color-error)]">
+      {{ t(`creator.gallery.issues.${listIssue.code}`, { max: GALLERY_MAX_IMAGES }) }}
+    </p>
     <p v-if="notice || rejectionMessage" data-testid="gallery-notice" role="status" class="flex items-start gap-2 rounded-lg bg-[var(--md-sys-color-surface-container-high)] px-3 py-2 text-sm">
       <UIcon name="i-lucide-info" class="mt-0.5 size-4 shrink-0" />
       <span class="min-w-0 flex-1">{{ [notice, rejectionMessage].filter(Boolean).join(' ') }}</span>
-      <button type="button" class="grid size-6 shrink-0 place-items-center rounded-full hover:bg-[var(--md-sys-color-surface-container-highest)]" :aria-label="t('creator.gallery.dismiss')" @click="notice = ''; uploads.clearRejection()"><UIcon name="i-lucide-x" class="size-3.5" /></button>
+      <button type="button" class="grid size-6 shrink-0 place-items-center rounded-full hover:bg-[var(--md-sys-color-surface-container-highest)]" :aria-label="t('creator.gallery.dismiss')" @click="notice = ''; uploads.clearRejection()">
+        <UIcon name="i-lucide-x" class="size-3.5" />
+      </button>
     </p>
 
     <button v-if="!images.length && !uploads.pending.value.length" data-testid="gallery-drop-zone" type="button" class="flex min-h-40 w-full flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-4 text-center text-sm text-[var(--md-sys-color-on-surface-variant)]" @click="fileInput?.click()">
@@ -306,7 +314,9 @@ function inputValue(event: Event): string {
       <li v-for="item in uploads.pending.value" :key="item.id" :data-testid="`gallery-upload-${item.status}`" class="relative overflow-hidden rounded-lg bg-[var(--md-sys-color-surface-container-high)]">
         <img loading="lazy" decoding="async" :src="item.previewUrl" alt="" class="aspect-square w-full object-cover opacity-60">
         <div class="absolute inset-x-0 bottom-0 space-y-1 bg-[color-mix(in_srgb,var(--md-sys-color-surface-container-highest)_92%,transparent)] p-2 text-xs">
-          <p class="truncate font-medium">{{ item.fileName }}</p>
+          <p class="truncate font-medium">
+            {{ item.fileName }}
+          </p>
           <div v-if="item.status !== 'failed'" class="h-1 overflow-hidden rounded-full bg-[var(--md-sys-color-surface-container-low)]">
             <div class="h-full bg-[var(--md-sys-color-primary)]" :style="{ width: `${Math.round(item.progress * 100)}%` }" />
           </div>
@@ -322,7 +332,9 @@ function inputValue(event: Event): string {
     </ul>
 
     <section v-if="selected && selectedIndex !== null" data-testid="gallery-image-details" class="grid gap-4 rounded-lg bg-[var(--md-sys-color-surface-container-low)] p-4 md:grid-cols-3">
-      <h3 class="text-sm font-semibold md:col-span-3">{{ t('creator.gallery.details', { number: selectedIndex + 1 }) }}</h3>
+      <h3 class="text-sm font-semibold md:col-span-3">
+        {{ t('creator.gallery.details', { number: selectedIndex + 1 }) }}
+      </h3>
       <label class="block space-y-1.5">
         <span class="block text-sm font-medium leading-5">{{ t('creator.gallery.imageTitle') }}</span>
         <input data-testid="gallery-image-title" :value="selected.title" maxlength="200" class="h-11 w-full rounded-lg bg-[var(--md-sys-color-surface-container-high)] px-3 text-sm outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]" @input="updateSelected({ title: inputValue($event) })">

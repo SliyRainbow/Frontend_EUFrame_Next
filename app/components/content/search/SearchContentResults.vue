@@ -26,7 +26,9 @@ const content = computed(() => props.items
     :gap="gap"
     :column-breakpoints="CONTENT_CARD_COLUMNS"
   >
-    <template #default="{ item }"><MixedContentCard :item="item" /></template>
+    <template #default="{ item }">
+      <MixedContentCard :item="item" />
+    </template>
   </MasonryGrid>
   <div v-else ref="grid" :data-testid="`search-${type.toLowerCase()}-list`" :class="CONTENT_CARD_GRID_CLASSES[type]">
     <MixedContentCard v-for="item in content" :key="item.id" :item="item" flush />

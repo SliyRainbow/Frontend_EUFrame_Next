@@ -64,7 +64,7 @@ function refundWire(overrides: Record<string, unknown> = {}) {
 }
 
 function recordingFetcher<T>(data: T) {
-  const calls: Array<{ url: string; options: Record<string, unknown> }> = []
+  const calls: Array<{ url: string, options: Record<string, unknown> }> = []
   const fetcher = vi.fn(async (url: string, options: Record<string, unknown>) => {
     calls.push({ url, options })
     return { data }
@@ -170,7 +170,7 @@ describe('admin after-sale api', () => {
   })
 
   it('surfaces the 409 for a refund that is still unknown, with its stable problem code', async () => {
-    const fetcher = vi.fn(async () => (Promise.reject(httpFailure(409, "api.conflict", '')))) as unknown as Fetcher
+    const fetcher = vi.fn(async () => (Promise.reject(httpFailure(409, 'api.conflict', '')))) as unknown as Fetcher
 
     const error = await retryAfterSaleRefund('501', { fetcher }).catch((reason: unknown) => reason)
 

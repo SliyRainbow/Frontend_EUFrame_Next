@@ -70,9 +70,11 @@ export function useStorefront(
     throw reason
   }
   const load = (params: StorefrontProductQuery, signal?: AbortSignal) => (options.loader
-    ? options.loader(params) : fetchStorefrontProducts(params, { apiBase, signal })).catch(pageError)
+    ? options.loader(params)
+    : fetchStorefrontProducts(params, { apiBase, signal })).catch(pageError)
   const loadCategories = (signal?: AbortSignal) => (options.categoryLoader
-    ? options.categoryLoader() : fetchStorefrontCategories({ apiBase, signal })).catch(pageError)
+    ? options.categoryLoader()
+    : fetchStorefrontCategories({ apiBase, signal })).catch(pageError)
 
   /** 当前条件的完整查询参数；首屏与续页只差页码。 */
   function queryFor(targetPage: number): StorefrontProductQuery {

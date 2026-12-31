@@ -10,7 +10,8 @@ export function productPricing(sku: ProductSku | null, quantity: number, discoun
   const markedAmount = sku?.acceptsMoney && sku.originalAmount !== null ? multiplyAmount(sku.originalAmount, quantity) : null
   const comparisonAmount = discounted ? regularAmount : markedAmount
   const originalAmount = amount !== null && comparisonAmount !== null && (compareAmounts(comparisonAmount, amount) ?? 0) > 0
-    ? comparisonAmount : null
+    ? comparisonAmount
+    : null
   const originalPoints = discounted && points !== null && regularPoints !== null && regularPoints > points ? regularPoints : null
   return {
     amount, points, regularAmount, regularPoints, originalAmount, originalPoints,

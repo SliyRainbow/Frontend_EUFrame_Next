@@ -48,7 +48,7 @@ describe('search service', () => {
     })
 
     it('requests /api/v1/search/suggest with trimmed keyword and unwraps Result', async () => {
-      const calls: Array<{ url: string; options: unknown }> = []
+      const calls: Array<{ url: string, options: unknown }> = []
       const fetcher = vi.fn(async (url: string, options: unknown) => {
         calls.push({ url, options })
         return { data: ['一', '二'] }
@@ -64,14 +64,14 @@ describe('search service', () => {
     })
 
     it('throws when backend Result is not successful', async () => {
-      const fetcher = vi.fn(async () => (Promise.reject(httpFailure(500, "api.unavailable", 'boom'))))
+      const fetcher = vi.fn(async () => (Promise.reject(httpFailure(500, 'api.unavailable', 'boom'))))
       await expect(fetchSuggestions('hi', { fetcher: fetcher as unknown as SearchFetcher })).rejects.toThrow('boom')
     })
   })
 
   describe('fetchTrendingTerms', () => {
     it('requests /api/v1/search/trending with bounded limit and normalizes tagId and blank items', async () => {
-      const calls: Array<{ url: string; options: unknown }> = []
+      const calls: Array<{ url: string, options: unknown }> = []
       const fetcher = vi.fn(async (url: string, options: unknown) => {
         calls.push({ url, options })
         return {
@@ -115,14 +115,14 @@ describe('search service', () => {
   describe('fetchSearchResult', () => {
     it('forwards keyword/type/page/size and unwraps Page payload', async () => {
       const fetcher = vi.fn(async () => ({ data: {
-          content: [content(1)],
-          totalElements: 30,
-          totalPages: 2,
-          number: 1,
-          size: 20,
-          first: false,
-          last: true
-        } as SearchPage<ContentSummary> }))
+        content: [content(1)],
+        totalElements: 30,
+        totalPages: 2,
+        number: 1,
+        size: 20,
+        first: false,
+        last: true
+      } as SearchPage<ContentSummary> }))
 
       const page = await fetchSearchResult<ContentSummary>(
         { keyword: 'star', type: 'VIDEO', page: 2, size: 20 },

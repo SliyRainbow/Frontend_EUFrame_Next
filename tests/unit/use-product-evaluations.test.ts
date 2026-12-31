@@ -33,7 +33,7 @@ function evaluation(id: string, score = 5): PublicEvaluation {
 }
 
 function pageOf(ids: string[], totalPages = 1): EvaluationPage<PublicEvaluation> {
-  return { content: ids.map((id) => evaluation(id)), totalElements: ids.length, totalPages, number: 1, size: 2 }
+  return { content: ids.map(id => evaluation(id)), totalElements: ids.length, totalPages, number: 1, size: 2 }
 }
 
 const SUMMARY: EvaluationSummary = {
@@ -59,13 +59,13 @@ describe('useProductEvaluations', () => {
     await evaluations.load('113')
 
     expect(evaluations.summary.value).toEqual(SUMMARY)
-    expect(evaluations.items.value.map((item) => item.id)).toEqual(['1', '2'])
+    expect(evaluations.items.value.map(item => item.id)).toEqual(['1', '2'])
     expect(evaluations.hasMore.value).toBe(true)
     expect(pageLoader).toHaveBeenCalledWith('113', 'all', 1, 2)
 
     await evaluations.loadMore()
 
-    expect(evaluations.items.value.map((item) => item.id)).toEqual(['1', '2', '3'])
+    expect(evaluations.items.value.map(item => item.id)).toEqual(['1', '2', '3'])
     expect(evaluations.hasMore.value).toBe(false)
     expect(pageLoader).toHaveBeenLastCalledWith('113', 'all', 2, 2)
   })
@@ -83,7 +83,7 @@ describe('useProductEvaluations', () => {
     await slow
 
     expect(evaluations.filter.value).toBe('with_images')
-    expect(evaluations.items.value.map((item) => item.id)).toEqual(['img'])
+    expect(evaluations.items.value.map(item => item.id)).toEqual(['img'])
     expect(evaluations.loading.value).toBe(false)
   })
 
@@ -101,7 +101,7 @@ describe('useProductEvaluations', () => {
     second.resolve(pageOf(['3'], 2))
     await more
 
-    expect(evaluations.items.value.map((item) => item.id)).toEqual(['p'])
+    expect(evaluations.items.value.map(item => item.id)).toEqual(['p'])
   })
 
   it('keeps the list usable when the summary fails, and the summary when the list fails', async () => {
@@ -136,7 +136,7 @@ describe('useProductEvaluations', () => {
 
     await evaluations.loadMore()
 
-    expect(evaluations.items.value.map((item) => item.id)).toEqual(['1', '2'])
+    expect(evaluations.items.value.map(item => item.id)).toEqual(['1', '2'])
     expect(evaluations.hasMore.value).toBe(true)
     expect(evaluations.loadingMore.value).toBe(false)
   })

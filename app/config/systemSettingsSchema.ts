@@ -8,16 +8,16 @@
 import { DEFAULT_LINK_HOSTS } from '../features/content/model/game'
 import type { SiteQuote } from '../features/system/model/siteQuotes'
 
-export type SettingsFieldType =
-  | 'text'
-  | 'textarea'
-  | 'number'
-  | 'boolean'
-  | 'select'
-  | 'url'
-  | 'image'
-  | 'password'
-  | 'quote-list'
+export type SettingsFieldType
+  = | 'text'
+    | 'textarea'
+    | 'number'
+    | 'boolean'
+    | 'select'
+    | 'url'
+    | 'image'
+    | 'password'
+    | 'quote-list'
 
 export interface SettingsSelectOption {
   value: string

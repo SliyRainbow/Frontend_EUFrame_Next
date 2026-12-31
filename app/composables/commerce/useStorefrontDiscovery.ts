@@ -15,7 +15,7 @@ export function useStorefrontDiscovery(enabled: MaybeRefOrGetter<boolean> = true
       throw error
     }
   }, { default: () => null, lazy: true, immediate: toValue(enabled), dedupe: 'cancel' })
-  watch(() => toValue(enabled), active => {
+  watch(() => toValue(enabled), (active) => {
     if (active && !state.pending.value && (!state.data.value || state.error.value)) void state.refresh()
   })
   return state

@@ -46,8 +46,6 @@ function chapter(next: number | null = null) {
   }
 }
 
-
-
 function stubFetch(routes: Record<string, () => unknown>) {
   const fetch = vi.fn(async (url: string) => {
     const handler = routes[url]
@@ -392,13 +390,13 @@ describe('literature chapter reader page', () => {
     try {
       useState<{ id: string } | null>('auth-session-user', () => null).value = { id: '7' }
       const putCalls: Array<{ body: unknown }> = []
-      const fetch = vi.fn(async (url: string, options?: { method?: string; body?: unknown }) => {
+      const fetch = vi.fn(async (url: string, options?: { method?: string, body?: unknown }) => {
         if (url === '/api/v1/content/articles/9') return { data: article() }
         if (url === '/api/v1/content/articles/9/chapters/12') return { data: chapter() }
         if (url === '/api/v1/content/articles/9/reading/progress') {
           if (options?.method === 'PUT') {
             putCalls.push({ body: options.body })
-            const body = options.body as { chapterId: string; scrollRatio: number; updatedAt?: string }
+            const body = options.body as { chapterId: string, scrollRatio: number, updatedAt?: string }
             return {
               data: {
                 articleId: '9',

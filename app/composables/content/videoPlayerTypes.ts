@@ -23,14 +23,14 @@ export interface VideoResumeNotice {
 
 export interface VideoPlayerPanelEmit {
   (event: 'time-change', seconds: number): void
-  (event: 'danmaku-send', payload: { text: string; color: string; mode: 0 | 1 | 2 }): void
+  (event: 'danmaku-send', payload: { text: string, color: string, mode: 0 | 1 | 2 }): void
   (event: 'request-auth', mode: 'login' | 'register'): void
   (event: 'ended'): void
 }
 
 export interface DanmukuPluginInstance {
-  emit?: (item: { text: string; color?: string; mode?: 0 | 1 | 2; time?: number }) => void
-  load?: (danmuku?: Array<{ text: string; color?: string; mode?: 0 | 1 | 2; time?: number }>) => Promise<unknown>
+  emit?: (item: { text: string, color?: string, mode?: 0 | 1 | 2, time?: number }) => void
+  load?: (danmuku?: Array<{ text: string, color?: string, mode?: 0 | 1 | 2, time?: number }>) => Promise<unknown>
   config?: (option: Record<string, unknown>) => unknown
 }
 

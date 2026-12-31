@@ -25,7 +25,7 @@ describe('useArticleComments', () => {
       nextCursor: null, hasMore: false }))
     const scope = effectScope()
     const state = scope.run(() => useArticleComments({
-      articleId: '1', comments: computed({ get: () => values.value, set: value => { values.value = value } }),
+      articleId: '1', comments: computed({ get: () => values.value, set: (value) => { values.value = value } }),
       cursor: ref(null), hasMore: ref(false), apiBase: '', isAuthenticated: true, allowCreation: true,
       onLoginRequired: vi.fn(), services: { post: async () => comment('9'), fetchReplies }
     }))!
@@ -46,10 +46,10 @@ describe('useArticleComments', () => {
     let finishPage!: (page: { items: ArticleCommentView[], nextCursor: string | null, hasMore: boolean }) => void
     const scope = effectScope()
     const state = scope.run(() => useArticleComments({ articleId,
-      comments: computed({ get: () => values.value, set: value => { values.value = value } }),
+      comments: computed({ get: () => values.value, set: (value) => { values.value = value } }),
       cursor, hasMore, apiBase: '', isAuthenticated: true, allowCreation: true, onLoginRequired: vi.fn(), onSubmitSuccess: success,
-      services: { post: () => new Promise(resolve => { completed.push(resolve) }),
-        fetchPage: () => new Promise(resolve => { finishPage = resolve }) }
+      services: { post: () => new Promise((resolve) => { completed.push(resolve) }),
+        fetchPage: () => new Promise((resolve) => { finishPage = resolve }) }
     }))!
     const old = state.submit({ content: 'old' })
     const oldPage = state.loadMore()
@@ -73,7 +73,7 @@ describe('useArticleComments', () => {
 
   it('shares root/reply insertion and comment count behavior across detail pages', async () => {
     const values = ref<ArticleCommentView[]>([comment('root')])
-    const comments = computed({ get: () => values.value, set: value => { values.value = value } })
+    const comments = computed({ get: () => values.value, set: (value) => { values.value = value } })
     const onCountChange = vi.fn()
     const onSubmitSuccess = vi.fn()
     const post = vi.fn()
@@ -104,7 +104,7 @@ describe('useArticleComments', () => {
 
   it('keeps comments list and public count unchanged when comment enters pending review', async () => {
     const values = ref<ArticleCommentView[]>([comment('root')])
-    const comments = computed({ get: () => values.value, set: value => { values.value = value } })
+    const comments = computed({ get: () => values.value, set: (value) => { values.value = value } })
     const onCountChange = vi.fn()
     const onSubmitSuccess = vi.fn()
     const post = vi.fn().mockResolvedValue(comment('pending-1', { pending: true }))
@@ -131,7 +131,7 @@ describe('useArticleComments', () => {
 
   it('forwards picked @ mentions as ids so the backend can notify them', async () => {
     const values = ref<ArticleCommentView[]>([])
-    const comments = computed({ get: () => values.value, set: value => { values.value = value } })
+    const comments = computed({ get: () => values.value, set: (value) => { values.value = value } })
     const post = vi.fn().mockResolvedValue(comment('posted'))
     const state = useArticleComments({
       articleId: 'article-1',
@@ -161,7 +161,7 @@ describe('useArticleComments', () => {
 
   it('submits code fences and attached images as rich content, matching the forum reply area', async () => {
     const values = ref<ArticleCommentView[]>([])
-    const comments = computed({ get: () => values.value, set: value => { values.value = value } })
+    const comments = computed({ get: () => values.value, set: (value) => { values.value = value } })
     const post = vi.fn().mockResolvedValue(comment('posted'))
     const state = useArticleComments({
       articleId: 'article-1',
@@ -199,7 +199,7 @@ describe('useArticleComments', () => {
       untouched
     ])
     const untouchedReference = values.value[1]
-    const comments = computed({ get: () => values.value, set: value => { values.value = value } })
+    const comments = computed({ get: () => values.value, set: (value) => { values.value = value } })
     const error = new Error('like failed')
     const onError = vi.fn()
     const setLike = vi.fn(() => new Promise<boolean>((_resolve, reject) => { rejectLike = reject }))
@@ -238,7 +238,7 @@ describe('useArticleComments', () => {
     })
     const scope = effectScope()
     const state = scope.run(() => useArticleComments({
-      articleId: 'one', comments: computed({ get: () => values.value, set: next => { values.value = next } }),
+      articleId: 'one', comments: computed({ get: () => values.value, set: (next) => { values.value = next } }),
       cursor, hasMore, apiBase: '', isAuthenticated: false, allowCreation: false,
       onLoginRequired: vi.fn(), services: { fetchPage }
     }))!
@@ -252,7 +252,7 @@ describe('useArticleComments', () => {
   it('loads cursor pages and resets pagination when the article changes', async () => {
     const articleId = ref('article-1')
     const values = ref<ArticleCommentView[]>([comment('first')])
-    const comments = computed({ get: () => values.value, set: value => { values.value = value } })
+    const comments = computed({ get: () => values.value, set: (value) => { values.value = value } })
     const cursor = ref<string | null>('cursor-1')
     const hasMore = ref(true)
     const fetchPage = vi.fn(async () => ({
@@ -290,7 +290,7 @@ describe('useArticleComments', () => {
 
   it('returns explicit submission outcome on success and failure without firing duplicate error toasts', async () => {
     const values = ref<ArticleCommentView[]>([])
-    const comments = computed({ get: () => values.value, set: value => { values.value = value } })
+    const comments = computed({ get: () => values.value, set: (value) => { values.value = value } })
     const onError = vi.fn()
     const failure = new ApiError(400, '评论包含违规内容')
     const post = vi.fn()
@@ -325,7 +325,7 @@ describe('useArticleComments', () => {
   it('edits an existing comment in place while preserving its children', async () => {
     const child = comment('c1-1')
     const values = ref<ArticleCommentView[]>([comment('c1', { children: [child], childCount: 1, childCursor: 'c1-1' })])
-    const comments = computed({ get: () => values.value, set: value => { values.value = value } })
+    const comments = computed({ get: () => values.value, set: (value) => { values.value = value } })
     const edit = vi.fn(async () => comment('c1', {
       content: 'Edited text',
       contentHtml: '<p>Edited text</p>',
@@ -361,7 +361,7 @@ describe('useArticleComments', () => {
       comment('c1', { pinned: true }),
       comment('c2', { pinned: false, children: [comment('c2-1')], childCount: 1 })
     ])
-    const comments = computed({ get: () => values.value, set: value => { values.value = value } })
+    const comments = computed({ get: () => values.value, set: (value) => { values.value = value } })
     const pin = vi.fn(async () => comment('c2', { pinned: true }))
     const unpin = vi.fn(async () => comment('c2', { pinned: false }))
     const scope = effectScope()

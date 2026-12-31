@@ -177,7 +177,7 @@ function resolveScrollContainer(): HTMLElement | null {
   return readerRoot.value?.closest<HTMLElement>('[data-testid="app-content"]') ?? null
 }
 
-function readScrollMetrics(): { scrollTop: number; scrollHeight: number; clientHeight: number } {
+function readScrollMetrics(): { scrollTop: number, scrollHeight: number, clientHeight: number } {
   const scroller = resolveScrollContainer()
   if (scroller) {
     return {
@@ -405,7 +405,7 @@ const commentsOpen = ref(false)
 const commentList = ref<ArticleCommentView[]>([])
 const comments = computed({
   get: () => commentList.value,
-  set: value => { commentList.value = value }
+  set: (value) => { commentList.value = value }
 })
 const commentCursor = ref<string | null>(null)
 const commentHasMore = ref(true)
@@ -450,7 +450,7 @@ const {
   allowCreation: () => siteSettings.settings.value.content.allowComments,
   count: workCommentCount,
   onLoginRequired: () => { void openAuthDialog('login') },
-  onCountChange: delta => { commentCountDelta.value += delta },
+  onCountChange: (delta) => { commentCountDelta.value += delta },
   onSubmitSuccess: ({ pending }) => {
     feedback.success(t(pending ? 'feedback.actions.commentPendingReview' : 'feedback.actions.commentPosted'))
   },

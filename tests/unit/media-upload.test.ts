@@ -274,8 +274,8 @@ describe('UploadTask', () => {
         throw new ApiError(410, 'upload expired')
       })
     })
-    const harness = xhrHarness(({xhr}) => queueMicrotask(() => xhr.succeed()))
-    const task = new UploadTask(file(), { mediaKind:'VIDEO', api, xhrFactory: harness.factory, storage: null })
+    const harness = xhrHarness(({ xhr }) => queueMicrotask(() => xhr.succeed()))
+    const task = new UploadTask(file(), { mediaKind: 'VIDEO', api, xhrFactory: harness.factory, storage: null })
     await expect(task.start()).rejects.toThrow('temporarily unavailable')
     await expect(task.start()).resolves.toBeUndefined()
     expect(task.status).toBe('completed')
@@ -395,7 +395,7 @@ describe('UploadTask', () => {
       xhrFactory: harness.factory,
       storage: null,
       random: () => 0,
-      sleep: async milliseconds => { waits.push(milliseconds) }
+      sleep: async (milliseconds) => { waits.push(milliseconds) }
     })
 
     await expect(task.start()).rejects.toThrow('Part 1 failed to upload')
@@ -460,8 +460,8 @@ describe('UploadTask', () => {
       authorizePart: vi.fn(async () => ({
         ...authorization(1, 4),
         headers: {
-          Authorization: 'must-not-forward',
-          Cookie: 'must-not-forward',
+          'Authorization': 'must-not-forward',
+          'Cookie': 'must-not-forward',
           'Content-Length': '4',
           'x-provider-token': 'allowed'
         }
@@ -531,7 +531,7 @@ describe('UploadTask', () => {
     expect(activeTask.status).toBe('canceled')
 
     let resolveCreate!: (value: UploadSession) => void
-    const createPromise = new Promise<UploadSession>(resolve => { resolveCreate = resolve })
+    const createPromise = new Promise<UploadSession>((resolve) => { resolveCreate = resolve })
     const initializingApi = mockApi({ create: vi.fn(() => createPromise) })
     const initializingTask = new UploadTask(file(), {
       mediaKind: 'VIDEO', api: initializingApi, xhrFactory: activeHarness.factory, storage: null

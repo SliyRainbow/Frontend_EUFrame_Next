@@ -8,7 +8,7 @@ import { useReducedMotion } from '../../composables/ui/useReducedMotion'
 import { vImageFailure } from '../../utils/imageFailure'
 import type { ForumHighlight } from '../../features/forum/model/highlight'
 
-const props = withDefaults(defineProps<{ items: ForumHighlight[]; loading?: boolean }>(), { loading: false })
+const props = withDefaults(defineProps<{ items: ForumHighlight[], loading?: boolean }>(), { loading: false })
 const { t } = useI18n()
 const active = ref(0)
 const hovered = ref(false)
@@ -86,20 +86,34 @@ function hasCover(item: ForumHighlight) { return Boolean(item.coverImage && !fai
         data-testid="forum-highlight-card"
       >
         <img v-if="hasCover(item)" v-image-failure="() => imageFailed(item.topicId)" :src="item.coverImage" alt="" width="1200" height="400" :loading="index === 0 ? 'eager' : 'lazy'" draggable="false">
-        <div v-else class="forum-highlights__placeholder" aria-hidden="true"><UIcon name="i-lucide-messages-square" /></div>
+        <div v-else class="forum-highlights__placeholder" aria-hidden="true">
+          <UIcon name="i-lucide-messages-square" />
+        </div>
         <div v-if="hasCover(item)" class="forum-highlights__scrim" />
         <div class="forum-highlights__copy">
-          <p class="forum-highlights__eyebrow"><UIcon name="i-lucide-sparkles" class="size-3.5 shrink-0" aria-hidden="true" />{{ item.boardName || t('forum.highlight.heading') }}</p>
+          <p class="forum-highlights__eyebrow">
+            <UIcon name="i-lucide-sparkles" class="size-3.5 shrink-0" aria-hidden="true" />{{ item.boardName || t('forum.highlight.heading') }}
+          </p>
           <h2>{{ item.title }}</h2>
-          <p v-if="item.recommendation" class="forum-highlights__recommendation">{{ item.recommendation }}</p>
+          <p v-if="item.recommendation" class="forum-highlights__recommendation">
+            {{ item.recommendation }}
+          </p>
         </div>
         <NuxtLink v-if="index === active" :to="`/community/topic/${item.topicId}`" class="forum-highlights__target" :aria-label="item.title" data-testid="forum-highlight-link" />
         <button v-else type="button" class="forum-highlights__target" tabindex="-1" :aria-label="item.title" @click="select(index)" />
       </article>
     </div>
     <CarouselPagination v-if="loading || multiple" :items="indicators" :active-index="active" :progress="autoplayProgress" :label="t('forum.highlight.heading')" :disabled="loading" item-test-id="forum-highlight-dot" indexed-test-ids :autoplay-paused="autoplayPaused" :show-pause-toggle="!loading && multiple && !reducedMotion" class="forum-highlights__pagination" @select="select" @toggle-pause="toggleAutoplayPause">
-      <template #previous><button type="button" class="forum-highlights__arrow" :disabled="loading" :aria-label="t('forum.highlight.previous')" data-testid="forum-highlight-previous" @click="select(active - 1)"><UIcon name="i-lucide-chevron-left" class="size-4" /><md-ripple :disabled="loading" /></button></template>
-      <template #next><button type="button" class="forum-highlights__arrow" :disabled="loading" :aria-label="t('forum.highlight.next')" data-testid="forum-highlight-next" @click="select(active + 1)"><UIcon name="i-lucide-chevron-right" class="size-4" /><md-ripple :disabled="loading" /></button></template>
+      <template #previous>
+        <button type="button" class="forum-highlights__arrow" :disabled="loading" :aria-label="t('forum.highlight.previous')" data-testid="forum-highlight-previous" @click="select(active - 1)">
+          <UIcon name="i-lucide-chevron-left" class="size-4" /><md-ripple :disabled="loading" />
+        </button>
+      </template>
+      <template #next>
+        <button type="button" class="forum-highlights__arrow" :disabled="loading" :aria-label="t('forum.highlight.next')" data-testid="forum-highlight-next" @click="select(active + 1)">
+          <UIcon name="i-lucide-chevron-right" class="size-4" /><md-ripple :disabled="loading" />
+        </button>
+      </template>
     </CarouselPagination>
     <span v-if="current" class="sr-only" aria-live="polite" aria-atomic="true">{{ current.title }}</span>
   </section>

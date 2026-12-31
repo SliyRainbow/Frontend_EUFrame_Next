@@ -34,7 +34,9 @@ watch(() => props.previewUrl, () => { failed.value = false })
   <header class="cover-head">
     <div class="flex min-w-0 items-center gap-2">
       <span class="cover-icon"><UIcon name="i-lucide-image" class="size-4" /></span>
-      <h3 class="cover-title">{{ heading }}</h3>
+      <h3 class="cover-title">
+        {{ heading }}
+      </h3>
     </div>
     <md-text-button
       v-if="hasCover"

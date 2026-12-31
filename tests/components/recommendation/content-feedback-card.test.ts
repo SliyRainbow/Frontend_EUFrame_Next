@@ -25,8 +25,8 @@ const MenuStub = defineComponent({
     return () => h('div', { 'data-testid': 'menu', 'data-disabled': String(Boolean(props.disabled)) },
       (props.items as Array<{ key: string, label: string, disabled?: boolean }>).map(item => h('button', {
         'data-menu-key': item.key,
-        disabled: item.disabled,
-        onClick: () => emit('select', item)
+        'disabled': item.disabled,
+        'onClick': () => emit('select', item)
       }, item.label)))
   }
 })
@@ -35,7 +35,7 @@ const global = {
   stubs: {
     UIcon: { props: ['name'], template: '<i :data-icon="name" />' },
     NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
-    UMdMenu: MenuStub,
+    UMdMenu: MenuStub
 
   }
 }

@@ -15,6 +15,7 @@ import { normalizeId, type ApiId } from '../../../utils/id'
 import { decodeTransportText } from '../../../utils/htmlEscape'
 import { createUuid } from '../../../utils/uuid'
 import type { VideoEpisodeWatching } from '../model/videoEpisodeStats'
+
 interface BackendDanmakuDTO {
   text: string
   time: number

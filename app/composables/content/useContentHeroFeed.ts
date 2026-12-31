@@ -18,7 +18,7 @@ export function useContentHeroFeed(type: ContentType, size: number) {
     cacheKey: `${type.toLowerCase()}-hero`,
     immediate: !category.value
   })
-  watch(category, value => { if (!value) void feed.ensureLoaded() })
+  watch(category, (value) => { if (!value) void feed.ensureLoaded() })
   const { sessionKey } = useAuthSession()
   watch(sessionKey, () => { if (!category.value) void feed.loadInitial() }, { flush: 'post' })
   return feed

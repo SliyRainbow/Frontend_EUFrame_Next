@@ -240,7 +240,7 @@ describe('AdminCommerceRefundsPage', () => {
 
   it('clears a refund decision on logout and ignores its late completion', async () => {
     let resolve!: (value: Refund) => void
-    refundApi.resolveRefund.mockReturnValue(new Promise(res => { resolve = res }))
+    refundApi.resolveRefund.mockReturnValue(new Promise((res) => { resolve = res }))
     const wrapper = mount(RefundsPage, { global })
     await flushPromises()
     await wrapper.get('[data-testid="admin-refunds-resolve-9001"]').trigger('click')

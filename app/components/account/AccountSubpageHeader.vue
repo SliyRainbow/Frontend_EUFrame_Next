@@ -26,8 +26,12 @@ defineProps<{
       >
         <UIcon name="i-lucide-arrow-left" class="size-5" />
       </NuxtLink>
-      <h1 class="min-w-0 truncate text-xl font-bold text-[var(--md-sys-color-on-surface)]">{{ title }}</h1>
+      <h1 class="min-w-0 truncate text-xl font-bold text-[var(--md-sys-color-on-surface)]">
+        {{ title }}
+      </h1>
     </div>
-    <p v-if="description" class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{{ description }}</p>
+    <p v-if="description" class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+      {{ description }}
+    </p>
   </header>
 </template>

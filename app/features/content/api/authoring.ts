@@ -218,8 +218,10 @@ export function mapEditableArticle(envelope: ApiEditableEnvelope): ContentDraft 
     title: payload.title,
     summary: payload.summary ?? '',
     bodyHtml: payload.bodyHtml ?? '',
-    downloads: payload.downloads ? { resources: payload.downloads.resources.map(({ assetId, policy, filename }) =>
-      ({ assetId: String(assetId), policy, filename })), ebookPolicy: payload.downloads.ebookPolicy } : undefined,
+    downloads: payload.downloads
+      ? { resources: payload.downloads.resources.map(({ assetId, policy, filename }) =>
+          ({ assetId: String(assetId), policy, filename })), ebookPolicy: payload.downloads.ebookPolicy }
+      : undefined,
     coverAssetId: payload.cover ? normalizeId(payload.cover.id, 'cover asset id') : '',
     tags: [...(payload.tags ?? [])],
     taxonomyTermIds: (payload.taxonomy ?? []).map(term => normalizeId(term.termId, 'taxonomy term id')),

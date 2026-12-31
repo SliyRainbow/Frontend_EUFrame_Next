@@ -55,7 +55,7 @@ test('QQ binding rejects a copied ticket and accepts its originating browser onc
   expect((await context.cookies()).some(cookie => cookie.name === 'euframe_qq_state')).toBe(false)
 
   const replay = await context.request.post('/api/v1/auth/qq/bind', {
-    headers: { 'X-EUFrame-CSRF': '1', Cookie: `euframe_qq_state=${state}` },
+    headers: { 'X-EUFrame-CSRF': '1', 'Cookie': `euframe_qq_state=${state}` },
     data: { ticket, account: username, password: 'FixturePassword1234' }
   })
   expect(replay.status()).toBe(400)

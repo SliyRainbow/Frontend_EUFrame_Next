@@ -45,4 +45,3 @@ function markCoverFailed() {
     >
   </div>
 </template>
-

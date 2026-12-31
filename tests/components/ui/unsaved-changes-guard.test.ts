@@ -8,7 +8,7 @@ import UnsavedChangesGuard from '../../../app/components/ui/UnsavedChangesGuard.
 
 const global = {
   stubs: {
-    ModalDialog: {
+    'ModalDialog': {
       props: ['open', 'title'],
       emits: ['close'],
       template: '<div v-if="open"><p>{{ title }}</p><slot /><slot name="actions" /></div>'
@@ -23,7 +23,6 @@ function leave(): unknown {
   if (!guard) throw new Error('no route leave guard registered')
   return guard()
 }
-
 
 describe('UnsavedChangesGuard', () => {
   beforeEach(() => resetNuxtImportMocks())

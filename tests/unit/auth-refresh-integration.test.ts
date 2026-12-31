@@ -26,7 +26,8 @@ describe('HTTP and refresh coordinator together', () => {
     const refresh = vi.fn(async () => { renewed = true; return 'refreshed' as const })
     const { errors } = wire(refresh)
     const request = vi.fn(async () => renewed
-      ? { data: 'ok' } : Promise.reject(httpFailure(401, "auth.access_expired")))
+      ? { data: 'ok' }
+      : Promise.reject(httpFailure(401, 'auth.access_expired')))
 
     await expect(unwrap(request, 'failure')).resolves.toBe('ok')
     expect(refresh).toHaveBeenCalledTimes(1)
@@ -37,7 +38,7 @@ describe('HTTP and refresh coordinator together', () => {
 
   it('reports only the final failure if retry fails', async () => {
     const { errors } = wire(async () => 'refreshed')
-    const request = vi.fn(async () => (Promise.reject(httpFailure(401, "auth.access_expired"))))
+    const request = vi.fn(async () => (Promise.reject(httpFailure(401, 'auth.access_expired'))))
     await expect(unwrap(request, 'failure')).rejects.toMatchObject({ code: 'auth.access_expired' })
     expect(request).toHaveBeenCalledTimes(2)
     await flushErrorHooks()
@@ -52,12 +53,12 @@ describe('HTTP and refresh coordinator together', () => {
       logout: () => { isAuthenticated.value = false }
     }
     const coordinator = createRefreshCoordinator({}, {
-      refresh: async () => { throw new ApiError(401, '登录状态已失效，请重新登录', "auth.refresh_rejected") },
+      refresh: async () => { throw new ApiError(401, '登录状态已失效，请重新登录', 'auth.refresh_rejected') },
       onSessionInvalid: () => announceSessionEnded(deps)
     })
     cleanup.push(() => coordinator.close(), registerRequestReplayer(coordinator.withRefresh),
       registerHttpErrorHook(error => dispatchHttpError(error, deps)))
-    const expired = () => Promise.reject(httpFailure(401, "auth.access_expired"))
+    const expired = () => Promise.reject(httpFailure(401, 'auth.access_expired'))
 
     // 页面同时发出的几个请求，加上切回标签页时的会话核对，都在等同一次刷新
     await Promise.allSettled([unwrap(expired, 'a'), unwrap(expired, 'b'), unwrap(expired, 'c', { silent: true })])
@@ -71,7 +72,7 @@ describe('HTTP and refresh coordinator together', () => {
 
   it('reports a failed refresh once to the waiting user actions, and not at all to a silent check', async () => {
     const { errors } = wire(async () => { throw new ApiError(503, 'unavailable') })
-    const expired = () => Promise.reject(httpFailure(401, "auth.access_expired"))
+    const expired = () => Promise.reject(httpFailure(401, 'auth.access_expired'))
 
     const settled = await Promise.allSettled([unwrap(expired, 'a'), unwrap(expired, 'b'), unwrap(expired, 'c', { silent: true })])
     await flushErrorHooks()
@@ -84,7 +85,7 @@ describe('HTTP and refresh coordinator together', () => {
 
   it('does not misreport a refresh infrastructure failure as an expired session', async () => {
     const { invalid, errors } = wire(async () => { throw new ApiError(503, 'unavailable') })
-    const request = vi.fn(async () => (Promise.reject(httpFailure(401, "auth.access_expired"))))
+    const request = vi.fn(async () => (Promise.reject(httpFailure(401, 'auth.access_expired'))))
     await expect(unwrap(request, 'failure')).rejects.toMatchObject({ status: 503 })
     expect(request).toHaveBeenCalledTimes(1)
     expect(invalid).not.toHaveBeenCalled()

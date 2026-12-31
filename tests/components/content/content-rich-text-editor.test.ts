@@ -19,7 +19,7 @@ async function mountEditor(modelValue: string, maxLength = 500_000) {
 }
 
 function exposedEditor(wrapper: Awaited<ReturnType<typeof mountEditor>>) {
-  return (wrapper.vm as unknown as { $: { exposed: { editor: { value: { commands: Record<string, (...args: unknown[]) => boolean>; getHTML: () => string } } } } }).$.exposed.editor.value
+  return (wrapper.vm as unknown as { $: { exposed: { editor: { value: { commands: Record<string, (...args: unknown[]) => boolean>, getHTML: () => string } } } } }).$.exposed.editor.value
 }
 
 function selectAll(wrapper: Awaited<ReturnType<typeof mountEditor>>) {
@@ -35,7 +35,7 @@ describe('ContentRichTextEditor', () => {
     })
     await nextTick()
     const editor = exposedEditor(wrapper) as unknown as {
-      commands: { setTextSelection: (pos: number | { from: number; to: number }) => boolean }
+      commands: { setTextSelection: (pos: number | { from: number, to: number }) => boolean }
       getHTML: () => string
     }
     editor.commands.setTextSelection({ from: 8, to: 21 })
@@ -102,7 +102,7 @@ describe('ContentRichTextEditor', () => {
   it('toggles underline via the toolbar and keeps StarterKit link openOnClick disabled', async () => {
     const wrapper = await mountEditor('<p>Example</p>')
     const editor = exposedEditor(wrapper) as unknown as {
-      extensionManager: { extensions: Array<{ name: string; options: Record<string, unknown> }> }
+      extensionManager: { extensions: Array<{ name: string, options: Record<string, unknown> }> }
     }
 
     const underlineButton = wrapper.get('[data-testid="body-editor-underline"]')
@@ -156,7 +156,7 @@ describe('ContentRichTextEditor', () => {
     const editor = exposedEditor(wrapper) as unknown as {
       commands: {
         insertContent: (content: string) => boolean
-        deleteRange: (range: { from: number; to: number }) => boolean
+        deleteRange: (range: { from: number, to: number }) => boolean
       }
     }
 
@@ -180,7 +180,7 @@ describe('ContentRichTextEditor', () => {
   it('does not rescan document text for characterCount on cursor or selection moves', async () => {
     const wrapper = await mountEditor('<p>Hello world</p>')
     const editor = exposedEditor(wrapper) as unknown as {
-      commands: { setTextSelection: (pos: number | { from: number; to: number }) => boolean }
+      commands: { setTextSelection: (pos: number | { from: number, to: number }) => boolean }
       state: { doc: { textBetween: (...args: unknown[]) => string } }
     }
     expect(wrapper.get('[data-testid="body-editor-count"]').text()).toContain('11')
@@ -410,10 +410,15 @@ describe('ContentRichTextEditor', () => {
       global
     })
     await nextTick()
-    const view = (exposedEditor(wrapper) as unknown as { view: { props: {
-      handlePaste: (view: unknown, event: unknown) => boolean
-      transformPastedHTML: (html: string) => string
-    }, state: unknown } }).view
+    const view = (exposedEditor(wrapper) as unknown as {
+      view: {
+        props: {
+          handlePaste: (view: unknown, event: unknown) => boolean
+          transformPastedHTML: (html: string) => string
+        }
+        state: unknown
+      }
+    }).view
     const file = new File(['x'], 'a.png', { type: 'image/png' })
 
     const handled = view.props.handlePaste(view, { clipboardData: { files: [file] } })

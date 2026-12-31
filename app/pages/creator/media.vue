@@ -143,8 +143,12 @@ onBeforeUnmount(() => { clearSearchTimer() })
     <CreatorMobileTabs />
     <header class="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h1 class="text-xl font-bold">{{ t('creator.mediaLibrary.title') }}</h1>
-        <p class="mt-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('creator.mediaLibrary.description') }}</p>
+        <h1 class="text-xl font-bold">
+          {{ t('creator.mediaLibrary.title') }}
+        </h1>
+        <p class="mt-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t('creator.mediaLibrary.description') }}
+        </p>
       </div>
       <md-outlined-button :disabled="pending || mutating" @click="library.load()">
         {{ t('creator.mediaLibrary.refresh') }}
@@ -166,7 +170,9 @@ onBeforeUnmount(() => { clearSearchTimer() })
       <UMdSelect :model-value="status" :options="statusOptions" :label="t('creator.mediaLibrary.status')" :disabled="mutating" test-id="media-status-filter" @update:model-value="changeStatus" />
     </div>
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <p class="text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]">{{ t('creator.mediaLibrary.protectedHint') }}</p>
+      <p class="text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]">
+        {{ t('creator.mediaLibrary.protectedHint') }}
+      </p>
       <div v-if="items.length" class="flex items-center gap-2">
         <md-outlined-button
           data-testid="media-select-all-unused"
@@ -194,16 +200,24 @@ onBeforeUnmount(() => { clearSearchTimer() })
             <span v-if="asset.inUse" class="ml-1">{{ t('creator.mediaLibrary.inUse') }}</span>
           </div>
           <div class="flex items-center">
-            <md-text-button data-testid="media-rename" :disabled="pending || mutating" @click="open(asset, 'rename')">{{ t('creator.mediaLibrary.rename') }}</md-text-button>
-            <md-text-button data-testid="media-delete" :disabled="pending || mutating || isMediaAssetProtected(asset)" @click="open(asset, 'delete')">{{ t('creator.mediaLibrary.delete') }}</md-text-button>
+            <md-text-button data-testid="media-rename" :disabled="pending || mutating" @click="open(asset, 'rename')">
+              {{ t('creator.mediaLibrary.rename') }}
+            </md-text-button>
+            <md-text-button data-testid="media-delete" :disabled="pending || mutating || isMediaAssetProtected(asset)" @click="open(asset, 'delete')">
+              {{ t('creator.mediaLibrary.delete') }}
+            </md-text-button>
           </div>
         </div>
       </article>
     </div>
-    <p v-if="pending" role="status" class="py-8 text-center text-sm">{{ t('common.loading') }}</p>
+    <p v-if="pending" role="status" class="py-8 text-center text-sm">
+      {{ t('common.loading') }}
+    </p>
     <EmptyState v-else-if="!error && !items.length" plain data-testid="media-library-empty" icon="i-lucide-images" :message="t('creator.mediaLibrary.empty')" />
     <div v-if="nextCursor" class="text-center">
-      <md-outlined-button data-testid="media-load-more" :disabled="pending || mutating" @click="library.load(true)">{{ t('creator.mediaLibrary.loadMore') }}</md-outlined-button>
+      <md-outlined-button data-testid="media-load-more" :disabled="pending || mutating" @click="library.load(true)">
+        {{ t('creator.mediaLibrary.loadMore') }}
+      </md-outlined-button>
     </div>
     <div
       v-if="library.selectedCount.value > 0"
@@ -257,33 +271,49 @@ onBeforeUnmount(() => { clearSearchTimer() })
               :aria-label="t('creator.mediaLibrary.filename')"
             >
           </label>
-          <p class="ui-dialog-field__hint m-0">{{ t('creator.mediaLibrary.extensionHint') }}</p>
+          <p class="ui-dialog-field__hint m-0">
+            {{ t('creator.mediaLibrary.extensionHint') }}
+          </p>
         </div>
-        <p v-else class="ui-dialog-lead break-words">{{ t('creator.mediaLibrary.deleteConfirm', { name: selected?.originalFilename }) }}</p>
-        <p v-if="actionError" role="alert" class="ui-dialog-error">{{ actionError }}</p>
+        <p v-else class="ui-dialog-lead break-words">
+          {{ t('creator.mediaLibrary.deleteConfirm', { name: selected?.originalFilename }) }}
+        </p>
+        <p v-if="actionError" role="alert" class="ui-dialog-error">
+          {{ actionError }}
+        </p>
       </form>
       <template #actions>
-        <button type="button" :disabled="mutating" class="ui-dialog-btn ui-dialog-btn--text" @click="close">{{ t('common.cancel') }}</button>
+        <button type="button" :disabled="mutating" class="ui-dialog-btn ui-dialog-btn--text" @click="close">
+          {{ t('common.cancel') }}
+        </button>
         <button
           type="button"
           data-testid="media-manage-confirm"
           :disabled="mutating || (action === 'rename' && !filename.trim())"
           :class="['ui-dialog-btn', action === 'delete' ? 'ui-dialog-btn--danger' : 'ui-dialog-btn--primary']"
           @click="confirm"
-        >{{ mutating ? t('common.loading') : t(`creator.mediaLibrary.${action}`) }}</button>
+        >
+          {{ mutating ? t('common.loading') : t(`creator.mediaLibrary.${action}`) }}
+        </button>
       </template>
     </ModalDialog>
     <ModalDialog :open="bulkDeleteOpen" icon="i-lucide-trash-2" :title="t('creator.mediaLibrary.bulk.dialogTitle')" data-testid="media-bulk-delete-dialog" @close="closeBulkDelete">
-      <p class="ui-dialog-lead">{{ t('creator.mediaLibrary.bulk.dialogMessage', { count: library.selectedCount.value }) }}</p>
+      <p class="ui-dialog-lead">
+        {{ t('creator.mediaLibrary.bulk.dialogMessage', { count: library.selectedCount.value }) }}
+      </p>
       <template #actions>
-        <button type="button" :disabled="mutating" class="ui-dialog-btn ui-dialog-btn--text" @click="closeBulkDelete">{{ t('common.cancel') }}</button>
+        <button type="button" :disabled="mutating" class="ui-dialog-btn ui-dialog-btn--text" @click="closeBulkDelete">
+          {{ t('common.cancel') }}
+        </button>
         <button
           type="button"
           data-testid="media-bulk-delete-confirm"
           :disabled="mutating"
           class="ui-dialog-btn ui-dialog-btn--danger"
           @click="confirmBulkDelete"
-        >{{ mutating ? t('common.loading') : t('creator.mediaLibrary.bulk.dialogConfirm', { count: library.selectedCount.value }) }}</button>
+        >
+          {{ mutating ? t('common.loading') : t('creator.mediaLibrary.bulk.dialogConfirm', { count: library.selectedCount.value }) }}
+        </button>
       </template>
     </ModalDialog>
   </div>

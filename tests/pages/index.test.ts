@@ -249,7 +249,7 @@ describe('IndexPage home channels', () => {
   })
 
   it('reloads after login completes the viewer role and after the same account session changes', async () => {
-    const viewer = useState<{ id: string; role: string } | null>('auth-session-user', () => null)
+    const viewer = useState<{ id: string, role: string } | null>('auth-session-user', () => null)
     const revision = useState<number>('auth-session-revision', () => 0)
     viewer.value = null
     const wrapper = mount(IndexPage, { global })

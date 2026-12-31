@@ -54,7 +54,7 @@ function ownership(item: DecorationItem): Ownership {
   return ownershipOf(item.id, wardrobe.items.value)
 }
 
-function badgeOf(item: DecorationItem): { text: string; tone: DecorationCardBadgeTone } | null {
+function badgeOf(item: DecorationItem): { text: string, tone: DecorationCardBadgeTone } | null {
   const owned = ownership(item)
   if (owned === 'permanent') return { text: t('decoration.shop.owned'), tone: 'muted' }
   if (owned === 'timed') return { text: t('decoration.shop.ownedTimed'), tone: 'primary' }
@@ -71,7 +71,9 @@ onMounted(() => { void wardrobe.load() })
 <template>
   <section data-testid="decoration-shop-page" class="ef-account-panel space-y-5 p-5 sm:p-6">
     <header class="flex flex-wrap items-center gap-3">
-      <h1 class="sr-only">{{ t('decoration.shop.title') }}</h1>
+      <h1 class="sr-only">
+        {{ t('decoration.shop.title') }}
+      </h1>
       <div data-testid="decoration-shop-kinds" class="flex flex-wrap gap-2">
         <md-filter-chip
           v-for="value in DECORATION_KINDS"

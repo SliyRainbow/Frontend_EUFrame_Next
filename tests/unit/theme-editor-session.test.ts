@@ -11,7 +11,7 @@ vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => ({ s
 
 function deferred<T>() {
   let resolve!: (value: T) => void
-  const promise = new Promise<T>(res => { resolve = res })
+  const promise = new Promise<T>((res) => { resolve = res })
   return { promise, resolve }
 }
 
@@ -40,7 +40,7 @@ it('discard in another editor consumer invalidates a save without applying its t
   const scope = effectScope()
   const editor = scope.run(() => useThemeEditor())!
   const other = scope.run(() => useThemeEditor())!
-  const delayed = deferred<{ enabled: boolean; settings: ReturnType<typeof defaultThemeSettings> }>()
+  const delayed = deferred<{ enabled: boolean, settings: ReturnType<typeof defaultThemeSettings> }>()
   api.fetchMyTheme.mockResolvedValue(null)
   api.saveMyTheme.mockReturnValue(delayed.promise)
   try {

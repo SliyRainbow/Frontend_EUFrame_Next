@@ -33,7 +33,7 @@ describe('minimatch 11 import rule compatibility', () => {
     expect(require('eslint-plugin-import-x').rules['no-internal-modules']).toBeDefined()
   })
 
-  it.each(['lib/rules/no-internal-modules.js', 'lib/index.cjs'])('verifies the native install-time integrity check for %s', filename => {
+  it.each(['lib/rules/no-internal-modules.js', 'lib/index.cjs'])('verifies the native install-time integrity check for %s', (filename) => {
     const script = `
       import assert from 'node:assert/strict';
       import { readFile } from 'node:fs/promises';

@@ -20,7 +20,7 @@ async function openGallery(page: Page) {
   await page.route('**/api/v1/content/feed**', route => route.fulfill(fulfill(feed)))
   await page.route(/\/api\/v1\/recommendations(?:\?.*)?$/, route => route.fulfill(fulfill(feed)))
   await page.route('**/api/v1/content/taxonomy**', route => route.fulfill(fulfill({ terms: [] })))
-  await page.route('**/gallery-description-*.svg', route => {
+  await page.route('**/gallery-description-*.svg', (route) => {
     const index = Number(route.request().url().match(/-(\d+)\.svg/)![1])
     const cover = items[index]!.cover
     return route.fulfill({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="${cover.width}" height="${cover.height}" viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice"><rect width="800" height="600" fill="#746186"/><circle cx="560" cy="160" r="100" fill="#eee0f6"/><path d="M0 500L230 240 420 470 610 310 800 540V600H0Z" fill="#b797ce"/></svg>` })
@@ -59,14 +59,14 @@ test('gallery details are visible on mobile and tags wrap without a nested scrol
         await more.click()
         await expect(card.getByTestId('content-card-tags')).toHaveAttribute('data-expanded', 'true')
         await expect(card.getByTestId('content-card-tags').locator('a')).toHaveCount(tags.length)
-        const geometry = await card.evaluate(element => {
+        const geometry = await card.evaluate((element) => {
           const box = element.getBoundingClientRect()
           const media = element.querySelector('[data-testid="gallery-card-media"]')!.getBoundingClientRect()
           const panel = element.querySelector('[data-testid="gallery-card-description"]')!
           const row = element.querySelector('[data-testid="content-card-tags"]')!
           return {
             imageFillsCard: Math.abs(media.height - box.height) < 1,
-            fits: [...row.querySelectorAll('a, button')].every(node => {
+            fits: [...row.querySelectorAll('a, button')].every((node) => {
               const bounds = node.getBoundingClientRect()
               return bounds.left >= box.left && bounds.right <= box.right + 1 && bounds.top >= box.top && bounds.bottom <= box.bottom + 1
                 && node.scrollWidth <= node.clientWidth + 1

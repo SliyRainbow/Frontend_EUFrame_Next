@@ -82,9 +82,13 @@ function toggleTopbar(event: Event, action: TopbarAction) {
 <template>
   <section data-testid="theme-layout-section" class="space-y-6">
     <div class="space-y-3">
-      <p class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">{{ t('theme.sidebar.entries') }}</p>
+      <p class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">
+        {{ t('theme.sidebar.entries') }}
+      </p>
       <div v-for="group in groups" :key="group.key" class="space-y-1.5">
-        <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ group.label }}</p>
+        <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+          {{ group.label }}
+        </p>
         <ThemeOrderList
           :entries="group.entries"
           :order="sidebar.order"
@@ -106,8 +110,12 @@ function toggleTopbar(event: Event, action: TopbarAction) {
 
     <div class="space-y-3">
       <div class="space-y-1">
-        <p class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">{{ t('theme.sidebar.shortcuts') }}</p>
-        <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('theme.sidebar.shortcutsHint', { max: MAX_SHORTCUTS }) }}</p>
+        <p class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">
+          {{ t('theme.sidebar.shortcuts') }}
+        </p>
+        <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t('theme.sidebar.shortcutsHint', { max: MAX_SHORTCUTS }) }}
+        </p>
       </div>
       <div
         v-for="(shortcut, index) in sidebar.shortcuts"
@@ -153,7 +161,9 @@ function toggleTopbar(event: Event, action: TopbarAction) {
           @change="updateShortcut(index, { icon: textOf($event) })"
         >
           <md-select-option v-for="option in iconOptions" :key="option.value" :value="option.value">
-            <div slot="headline">{{ option.label }}</div>
+            <div slot="headline">
+              {{ option.label }}
+            </div>
           </md-select-option>
         </md-outlined-select>
       </div>
@@ -176,7 +186,9 @@ function toggleTopbar(event: Event, action: TopbarAction) {
     </div>
 
     <div class="space-y-2">
-      <p class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">{{ t('theme.topbar.title') }}</p>
+      <p class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">
+        {{ t('theme.topbar.title') }}
+      </p>
       <label
         v-for="action in TOPBAR_ACTIONS"
         :key="action"

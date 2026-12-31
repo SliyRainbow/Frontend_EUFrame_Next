@@ -139,7 +139,7 @@ test('footer shortcuts and authentication notices open readable handbook pages',
 
 test('hero cover and title open the current video while indicators only change slides', async ({ page }, info) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.route('**/api/v1/content/articles/*', route => {
+  await page.route('**/api/v1/content/articles/*', (route) => {
     const id = new URL(route.request().url()).pathname.split('/').at(-1)!
     return fulfill(route, { id, authorId: '42', type: 'VIDEO', status: 'PUBLISHED', visibility: 'PUBLIC', rating: 'GENERAL',
       title: titles[ids.indexOf(id)], summary: '', bodyHtml: '', version: 1, tags: [], taxonomy: [], cover: null,
@@ -201,7 +201,7 @@ test('video progress outline follows thumbnail corners at desktop and narrow wid
     await page.setViewportSize({ width, height: 1000 })
     const thumbnail = hero.getByTestId('video-hero-thumbnail-0')
     await expect(thumbnail).toBeVisible()
-    const geometry = await thumbnail.evaluate(element => {
+    const geometry = await thumbnail.evaluate((element) => {
       const svg = element.querySelector('svg')!
       const rect = element.querySelector<SVGRectElement>('.carousel-progress__stroke')!
       const host = element.getBoundingClientRect()

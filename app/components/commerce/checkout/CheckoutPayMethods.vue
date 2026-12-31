@@ -55,7 +55,9 @@ function detailOf(option: PayMethodOption, wallet: CheckoutWallet): string {
 
 <template>
   <section data-testid="checkout-pay-methods" class="space-y-2">
-    <h3 class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">{{ t('pages.checkout.payment') }}</h3>
+    <h3 class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">
+      {{ t('pages.checkout.payment') }}
+    </h3>
 
     <div v-if="loading" class="space-y-2" aria-hidden="true">
       <div v-for="index in 3" :key="index" class="ef-shimmer h-12 rounded-[var(--md-sys-shape-medium)]" />

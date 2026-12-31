@@ -21,7 +21,7 @@ export interface WalletTransactionVO {
   /** 金额。BALANCE 用 BigDecimal 字符串，POINTS 用整数；前端按 type 做格式化 */
   amount: string | number | null
   balanceAfter?: string | null
-  recharge?: { payNo: string; status: WalletRechargeStatus; channel: string; amount: string } | null
+  recharge?: { payNo: string, status: WalletRechargeStatus, channel: string, amount: string } | null
   description: string | null
   createTime: string
 }

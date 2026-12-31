@@ -31,7 +31,7 @@ const BASE_PATH = '/api/v1/admin/commerce/withdrawals'
 
 /** 某一状态的提现，先申请的在前。排队等打款的是 REQUESTED；page 从 1 起，size 不超过 100。 */
 export async function fetchAdminWithdrawals(
-  params: { status: WithdrawalStatus; page: number; size: number },
+  params: { status: WithdrawalStatus, page: number, size: number },
   options: AdminWithdrawalRequestOptions = {}
 ): Promise<AdminWithdrawalPage> {
   const fetcher = options.fetcher ?? getDefaultFetcher()

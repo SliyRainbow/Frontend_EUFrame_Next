@@ -133,8 +133,12 @@ onMounted(() => { void load() })
         data-testid="admin-content-pass-plans-table"
       >
         <template #cell-name="{ row }">
-          <p class="font-medium text-[var(--md-sys-color-on-surface)]">{{ row.name }}</p>
-          <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ durationLabel(row.durationDays, t) }}</p>
+          <p class="font-medium text-[var(--md-sys-color-on-surface)]">
+            {{ row.name }}
+          </p>
+          <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+            {{ durationLabel(row.durationDays, t) }}
+          </p>
         </template>
 
         <template #cell-price="{ row }">
@@ -184,7 +188,9 @@ onMounted(() => { void load() })
         {{ t('admin.contentPassPlans.deleteConfirm', { name: deleting?.name ?? '' }) }}
       </p>
       <template #actions>
-        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="deleting = null">{{ t('common.cancel') }}</button>
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="deleting = null">
+          {{ t('common.cancel') }}
+        </button>
         <button type="button" data-testid="admin-content-pass-plans-delete-confirm" :disabled="deletingBusy" class="ui-dialog-btn ui-dialog-btn--danger" @click="confirmDelete">
           {{ t('admin.contentPassPlans.delete') }}
         </button>

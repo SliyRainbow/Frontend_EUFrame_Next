@@ -63,7 +63,7 @@ const problem = computed(() => shippingPolicyProblem(form.value))
 const preview = computed(() =>
   (problem.value ? null : shippingOfferLabel(shippingPolicyFromForm(form.value), { cash: true, points: true }, t)))
 
-const FIELDS: ReadonlyArray<{ key: keyof ShippingPolicyForm; inputmode: 'decimal' | 'numeric' }> = [
+const FIELDS: ReadonlyArray<{ key: keyof ShippingPolicyForm, inputmode: 'decimal' | 'numeric' }> = [
   { key: 'feeAmount', inputmode: 'decimal' },
   { key: 'feePoints', inputmode: 'numeric' },
   { key: 'freeOverAmount', inputmode: 'decimal' },

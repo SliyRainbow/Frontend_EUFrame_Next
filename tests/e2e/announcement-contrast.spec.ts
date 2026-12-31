@@ -14,7 +14,7 @@ for (const level of ['info', 'warning', 'critical']) {
     await page.route('**/api/v1/system/settings', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data: {
       announcement: { announcementEnabled: true, announcementText: text, announcementLevel: level }
     } }) }))
-    await page.route('**/api/v1/content/taxonomy**', route => route.fulfill({ contentType: 'application/json', body: "{\"data\":{\"dimensions\":[]}}" }))
+    await page.route('**/api/v1/content/taxonomy**', route => route.fulfill({ contentType: 'application/json', body: '{"data":{"dimensions":[]}}' }))
     await page.goto('/docs')
     await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
     await page.evaluate(() => window.dispatchEvent(new Event('focus')))
@@ -27,7 +27,7 @@ for (const level of ['info', 'warning', 'critical']) {
       for (const colorScheme of ['light', 'dark'] as const) {
         await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
         await expect(page.locator('html')).toHaveClass(colorScheme === 'dark' ? /dark/ : /light/)
-        const actual = await announcement.evaluate(element => {
+        const actual = await announcement.evaluate((element) => {
           const style = getComputedStyle(element)
           const canvas = document.createElement('canvas')
           canvas.width = canvas.height = 1
@@ -39,7 +39,7 @@ for (const level of ['info', 'warning', 'critical']) {
             return Array.from(context.getImageData(0, 0, 1, 1).data)
           }
           function luminance(channels: number[]) {
-            const [r, g, b] = channels.slice(0, 3).map(channel => {
+            const [r, g, b] = channels.slice(0, 3).map((channel) => {
               const value = channel / 255
               return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
             })

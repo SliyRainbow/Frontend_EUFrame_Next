@@ -1,6 +1,7 @@
 import { buildOptions, getDefaultFetcher, unwrap } from '../../../services/http'
 import type { FetchArticleDetailOptions } from './articleDetail'
 import type { ArticleCommentView } from '../model/articleView'
+
 export interface ArticleActionStatus {
   liked: boolean
   collected: boolean
@@ -126,8 +127,8 @@ export type ArticleCommentSort = 'hot' | 'latest'
 
 export async function fetchArticleComments(
   articleId: string,
-  input: ArticleInteractionOptions & { cursor?: string | null; size?: number; sort?: ArticleCommentSort } = {}
-): Promise<{ items: ArticleCommentView[]; nextCursor: string | null; hasMore: boolean }> {
+  input: ArticleInteractionOptions & { cursor?: string | null, size?: number, sort?: ArticleCommentSort } = {}
+): Promise<{ items: ArticleCommentView[], nextCursor: string | null, hasMore: boolean }> {
   const fetcher = input.fetcher ?? getDefaultFetcher()
   const query = new URLSearchParams({ size: String(Math.max(1, Math.min(input.size ?? 20, 50))) })
   if (input.cursor) query.set('cursor', input.cursor)
@@ -159,8 +160,8 @@ export async function fetchArticleCommentThread(articleId: string, commentId: st
 export async function fetchArticleCommentReplies(
   articleId: string,
   rootId: string,
-  input: ArticleInteractionOptions & { cursor?: string | null; size?: number } = {}
-): Promise<{ items: ArticleCommentView[]; nextCursor: string | null; hasMore: boolean }> {
+  input: ArticleInteractionOptions & { cursor?: string | null, size?: number } = {}
+): Promise<{ items: ArticleCommentView[], nextCursor: string | null, hasMore: boolean }> {
   const fetcher = input.fetcher ?? getDefaultFetcher()
   const query = new URLSearchParams({ size: String(Math.max(1, Math.min(input.size ?? 20, 50))) })
   if (input.cursor) query.set('cursor', input.cursor)

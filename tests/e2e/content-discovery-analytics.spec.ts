@@ -14,10 +14,14 @@ const source = (id: number, durationMs: number | null = null) => ({ id: String(i
 type ArticleType = 'VIDEO' | 'MUSIC' | 'LITERATURE' | 'GALLERY' | 'GAME'
 
 function article(type: ArticleType, title = `${type} metadata example`) {
-  const content = type === 'VIDEO' ? { kind: type, episodes: [10_000, 20_000].map((durationMs, i) => ({ id: String(i + 1), title: `Episode ${i + 1}`, position: i, source: source(i + 1, durationMs), poster: null, subtitles: [{ id: String(i + 20), languageTag: 'zh-CN', label: '中文', format: 'VTT', defaultSubtitle: true, position: 0, source: { ...source(i + 20), mimeType: 'text/vtt' } }] })) }
-    : type === 'MUSIC' ? { kind: type, albumTitle: 'Album', albumArtist: 'Artist name', releaseDate: null, tracks: [45_000, 15_000].map((durationMs, i) => ({ id: String(i + 1), title: `Track ${i + 1}`, artist: 'Artist name', position: i, discNumber: 1, trackNumber: i + 1, source: { ...source(i + 1, durationMs), mimeType: 'audio/mpeg' }, cover: null, lyrics: [] })) }
-      : type === 'GALLERY' ? { kind: type, layoutStyle: 'GRID', images: [1, 2, 3].map(id => ({ id: String(id), position: id, title: '', caption: '', altText: 'Image', source: { ...source(id), mimeType: 'image/png' }, thumbnail: null })) }
-        : type === 'LITERATURE' ? { kind: type, wordCount: 2400, readingMinutes: 8, chapters: [] }
+  const content = type === 'VIDEO'
+    ? { kind: type, episodes: [10_000, 20_000].map((durationMs, i) => ({ id: String(i + 1), title: `Episode ${i + 1}`, position: i, source: source(i + 1, durationMs), poster: null, subtitles: [{ id: String(i + 20), languageTag: 'zh-CN', label: '中文', format: 'VTT', defaultSubtitle: true, position: 0, source: { ...source(i + 20), mimeType: 'text/vtt' } }] })) }
+    : type === 'MUSIC'
+      ? { kind: type, albumTitle: 'Album', albumArtist: 'Artist name', releaseDate: null, tracks: [45_000, 15_000].map((durationMs, i) => ({ id: String(i + 1), title: `Track ${i + 1}`, artist: 'Artist name', position: i, discNumber: 1, trackNumber: i + 1, source: { ...source(i + 1, durationMs), mimeType: 'audio/mpeg' }, cover: null, lyrics: [] })) }
+      : type === 'GALLERY'
+        ? { kind: type, layoutStyle: 'GRID', images: [1, 2, 3].map(id => ({ id: String(id), position: id, title: '', caption: '', altText: 'Image', source: { ...source(id), mimeType: 'image/png' }, thumbnail: null })) }
+        : type === 'LITERATURE'
+          ? { kind: type, wordCount: 2400, readingMinutes: 8, chapters: [] }
           : { kind: type, developer: 'Studio', engine: 'Godot', releaseDate: null, releases: [{ id: '1', versionName: '1.5', position: 0, releaseDate: null, notes: '', links: [], packages: ['WINDOWS', 'ANDROID'].map((platform, i) => ({ id: String(i + 1), label: 'Game', fileName: 'game.zip', position: i, platform, architecture: 'ANY', source: { ...source(i + 1), mimeType: 'application/zip' } })) }] }
   return { id: '678', authorId: '42', type, status: 'PUBLISHED', visibility: 'PUBLIC', rating: 'GENERAL', title, summary: '', bodyHtml: '<p>About this work.</p>',
     version: 1, tags: [tag], taxonomy: [{ termId: '9', termKey: 'fan-work', termNameZh: '同人创作', termNameEn: 'Fan work' }], cover: null, publishedAt: '2026-11-08T00:00:00Z', updatedAt: '2026-11-08T00:00:00Z',
@@ -30,9 +34,10 @@ async function mockDetail(page: Page, type: ArticleType, title?: string, bodyHtm
   await page.route('**/api/v1/collections/articles/678/status', route => fulfill(route, { collected: false }))
   await page.route('**/api/v1/interaction/articles/678/comments?**', route => fulfill(route, { items: [], nextCursor: null, hasMore: false }))
   await page.route('**/api/v1/recommendations/related/678?**', route => fulfill(route, []))
-  await page.route('**/api/v1/media/*/content', route => {
+  await page.route('**/api/v1/media/*/content', (route) => {
     const id = Number(new URL(route.request().url()).pathname.split('/').at(-2))
-    return id >= 20 ? route.fulfill({ contentType: 'text/vtt', body: 'WEBVTT\n\n00:00.000 --> 00:01.000\nTest' })
+    return id >= 20
+      ? route.fulfill({ contentType: 'text/vtt', body: 'WEBVTT\n\n00:00.000 --> 00:01.000\nTest' })
       : route.fulfill({ contentType: 'video/mp4', body: video })
   })
 }
@@ -40,11 +45,11 @@ async function mockDetail(page: Page, type: ArticleType, title?: string, bodyHtm
 async function login(page: Page, context: BrowserContext, target: string) {
   await mockAuthenticatedBackground(context)
   let signedIn = false
-  await context.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, profile) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
+  await context.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, profile) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, 'api.authentication_required') }))
   await context.route('**/api/v1/messages/unread', route => fulfill(route, { total: 0 }))
   await context.route('**/api/v1/messages/notifications/unread', route => fulfill(route, { total: 0 }))
   await context.route('**/api/v1/me/history/**', route => fulfill(route, { recorded: true }))
-  await context.route('**/api/v1/auth/login', async route => {
+  await context.route('**/api/v1/auth/login', async (route) => {
     signedIn = true
     await context.addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     await fulfill(route, profile)
@@ -61,7 +66,7 @@ for (const type of ['VIDEO', 'MUSIC', 'GALLERY', 'GAME'] as const) {
     if (!info.project.name.includes('mobile')) await page.setViewportSize({ width: 1600, height: 960 })
     await mockDetail(page, type)
     const queries: URLSearchParams[] = []
-    await page.route('**/api/v1/search/result?**', route => {
+    await page.route('**/api/v1/search/result?**', (route) => {
       const query = new URL(route.request().url()).searchParams
       queries.push(query)
       const pageNumber = Number(query.get('page') ?? '1')
@@ -118,8 +123,10 @@ for (const type of ['GALLERY', 'VIDEO', 'MUSIC'] as const) {
     const errors: string[] = []
     page.on('pageerror', error => errors.push(error.message))
     await mockDetail(page, type)
-    const content = type === 'GALLERY' ? { kind: type, layoutStyle: 'GRID', images: [] }
-      : type === 'VIDEO' ? { kind: type, episodes: [] }
+    const content = type === 'GALLERY'
+      ? { kind: type, layoutStyle: 'GRID', images: [] }
+      : type === 'VIDEO'
+        ? { kind: type, episodes: [] }
         : { kind: type, albumTitle: '', albumArtist: '', releaseDate: null, tracks: [] }
     await page.route('**/api/v1/content/articles/678', route => fulfill(route, {
       ...article(type, `${type} 空内容预览`), content, bodyHtml: '', tags: [], taxonomy: []
@@ -175,8 +182,10 @@ for (const type of ['VIDEO', 'MUSIC', 'LITERATURE', 'GALLERY', 'GAME'] as const)
     await page.route('**/api/v1/content/articles/678', route => fulfill(route, {
       ...value,
       cover: { id: '999', url: '/detail-author-cover.svg', width: 640, height: 400 },
-      ...(type === 'LITERATURE' ? { content: { kind: type, wordCount: 2400, readingMinutes: 8,
-        chapters: [1, 2].map(id => ({ id: String(id), title: `第 ${id} 章`, position: id - 1, wordCount: 1200, publishedAt: '2026-11-08T00:00:00Z' })) } } : {})
+      ...(type === 'LITERATURE'
+        ? { content: { kind: type, wordCount: 2400, readingMinutes: 8,
+            chapters: [1, 2].map(id => ({ id: String(id), title: `第 ${id} 章`, position: id - 1, wordCount: 1200, publishedAt: '2026-11-08T00:00:00Z' })) } }
+        : {})
     }))
     await page.route('**/detail-author-cover.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400"><rect width="640" height="400" fill="#75678d"/><circle cx="470" cy="100" r="65" fill="#ecd8ad"/><path d="M0 400L230 110L500 400Z" fill="#afa3c1"/></svg>' }))
     await page.route('**/api/v1/users/42', route => fulfill(route, { ...profile, bio: '作者资料' }))
@@ -216,7 +225,8 @@ for (const type of ['VIDEO', 'MUSIC', 'LITERATURE', 'GALLERY', 'GAME'] as const)
     const errors: string[] = []
     page.on('pageerror', error => errors.push(error.message))
     if (!info.project.name.includes('mobile')) await page.setViewportSize({ width: 1600, height: 960 })
-    const fullTitle = type === 'GAME' ? 'LongTitleWithoutWordBreaks'.repeat(6)
+    const fullTitle = type === 'GAME'
+      ? 'LongTitleWithoutWordBreaks'.repeat(6)
       : '【熟肉】MLP：不良影响（MY LITTLE PONY: Bad Influence）——一段关于友谊、选择与成长的故事'
     await mockDetail(page, type, fullTitle)
     const routeName = { VIDEO: 'video', MUSIC: 'music', LITERATURE: 'literature', GALLERY: 'gallery', GAME: 'games' }[type]
@@ -305,7 +315,7 @@ test('literature reading guide contains a collapsible directory alongside its re
     for (const width of info.project.name.includes('mobile') ? [412, 320] : [1920, 1440, 1024, 768]) {
       await page.setViewportSize({ width, height: 1000 })
       await surface.scrollIntoViewIfNeeded()
-      await expect.poll(() => surface.evaluate(element => {
+      await expect.poll(() => surface.evaluate((element) => {
         const frame = element.getBoundingClientRect()
         const facts = [...element.querySelectorAll('[data-testid^="literature-reading-metric-"]')]
         const body = getComputedStyle(element).backgroundColor
@@ -316,14 +326,14 @@ test('literature reading guide contains a collapsible directory alongside its re
         return Math.abs(cover.width / cover.height - 0.75) < 0.01
           && latest.left >= cover.right && latest.bottom > cover.top && latest.top < cover.bottom
           && Math.abs(start.top - contents.top) < 1 && contents.left >= start.right
-          && facts.every(fact => {
+          && facts.every((fact) => {
             const bounds = fact.getBoundingClientRect()
             const style = getComputedStyle(fact)
             return style.backgroundColor !== body && style.backgroundColor !== 'rgba(0, 0, 0, 0)'
               && Number.parseFloat(style.borderRadius) > 0 && bounds.left >= frame.left && bounds.right <= frame.right + 1
               && fact.scrollWidth <= fact.clientWidth + 1
           })
-          && [...element.querySelectorAll('a')].filter(link => !link.closest('[inert]')).every(link => {
+          && [...element.querySelectorAll('a')].filter(link => !link.closest('[inert]')).every((link) => {
             const bounds = link.getBoundingClientRect()
             return bounds.left >= frame.left && bounds.right <= frame.right + 1 && bounds.top >= frame.top && bounds.bottom <= frame.bottom + 1
           })
@@ -348,7 +358,7 @@ test('literature reading guide contains a collapsible directory alongside its re
   await expect(page).toHaveURL(url => url.hash === '')
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await Promise.all([
-    contents.evaluate(element => new Promise<void>(resolve => {
+    contents.evaluate(element => new Promise<void>((resolve) => {
       function onStart(event: Event) {
         if (event.target === element && (event as TransitionEvent).propertyName === 'grid-template-rows') {
           element.removeEventListener('transitionstart', onStart)
@@ -390,7 +400,7 @@ test('literature guide keeps a long chapter directory inside the card and scroll
   expect(await list.getByTestId('literature-toc').evaluate(element => getComputedStyle(element).gridTemplateColumns.split(' ').length)).toBe(info.project.name.includes('mobile') ? 1 : 2)
   const scrollTop = () => page.getByTestId('app-content').evaluate(element => element.scrollTop)
   const before = await scrollTop()
-  await list.evaluate(element => { element.scrollTop = element.scrollHeight })
+  await list.evaluate((element) => { element.scrollTop = element.scrollHeight })
   expect(await scrollTop()).toBe(before)
   await expect(list.getByTestId('literature-toc-36')).toHaveAttribute('href', '/literature/678/chapters/36')
   await expect(list.getByTestId('literature-toc-36')).toBeInViewport()
@@ -497,7 +507,7 @@ test('video with no body keeps tags without an empty description notice', async 
 })
 
 async function canvasContainsThemePrimary(chart: Locator): Promise<boolean> {
-  return chart.locator('canvas').first().evaluate(element => {
+  return chart.locator('canvas').first().evaluate((element) => {
     const canvas = element as HTMLCanvasElement
     const probe = document.createElement('canvas').getContext('2d')!
     probe.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--md-sys-color-primary').trim()

@@ -39,8 +39,8 @@ const VIEW_ACCESS: readonly AdminForumViewAccess[] = ['PUBLIC', 'SIGNIN', 'VIP']
 const POST_ACCESS: readonly AdminForumPostAccess[] = ['ALL', 'SIGNIN', 'VIP', 'MODERATOR']
 const UNCATEGORIZED_KEY = '__UNCATEGORIZED__'
 
-type ForumTreeRow =
-  | {
+type ForumTreeRow
+  = | {
     rowId: string
     kind: 'category'
     category: AdminForumBoardCategory
@@ -223,9 +223,9 @@ const treeRows = computed<ForumTreeRow[]>(() => {
     }
   }
 
-  const showUncategorized =
-    uncategorized.length > 0
-    && (activeCategoryTab.value === 'ALL' || activeCategoryTab.value === UNCATEGORIZED_KEY)
+  const showUncategorized
+    = uncategorized.length > 0
+      && (activeCategoryTab.value === 'ALL' || activeCategoryTab.value === UNCATEGORIZED_KEY)
 
   if (showUncategorized) {
     const expanded = !collapsedKeys.has(UNCATEGORIZED_KEY)
@@ -604,8 +604,12 @@ onMounted(() => { void load() })
               <UIcon :name="row.board.icon || 'i-lucide-message-square'" class="size-3.5" />
             </span>
             <div class="min-w-0">
-              <p class="truncate font-semibold text-[var(--md-sys-color-on-surface)]">{{ row.board.name }}</p>
-              <p v-if="row.board.description" class="truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ row.board.description }}</p>
+              <p class="truncate font-semibold text-[var(--md-sys-color-on-surface)]">
+                {{ row.board.name }}
+              </p>
+              <p v-if="row.board.description" class="truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                {{ row.board.description }}
+              </p>
             </div>
           </div>
         </template>
@@ -807,10 +811,14 @@ onMounted(() => { void load() })
             @change="boardForm.categoryId = selectValue($event)"
           >
             <md-select-option value="">
-              <div slot="headline">{{ t('admin.forum.boards.uncategorized') }}</div>
+              <div slot="headline">
+                {{ t('admin.forum.boards.uncategorized') }}
+              </div>
             </md-select-option>
             <md-select-option v-for="option in sortedCategories" :key="option.id" :value="option.id">
-              <div slot="headline">{{ option.name }}</div>
+              <div slot="headline">
+                {{ option.name }}
+              </div>
             </md-select-option>
           </md-outlined-select>
 
@@ -824,7 +832,9 @@ onMounted(() => { void load() })
             @change="boardForm.status = selectValue($event) as 'ACTIVE' | 'HIDDEN'"
           >
             <md-select-option v-for="option in (['ACTIVE', 'HIDDEN'] as const)" :key="option" :value="option">
-              <div slot="headline">{{ t(`admin.forum.boards.status.${option}`) }}</div>
+              <div slot="headline">
+                {{ t(`admin.forum.boards.status.${option}`) }}
+              </div>
             </md-select-option>
           </md-outlined-select>
         </div>
@@ -840,7 +850,9 @@ onMounted(() => { void load() })
             @change="boardForm.viewAccess = selectValue($event) as AdminForumViewAccess"
           >
             <md-select-option v-for="option in VIEW_ACCESS" :key="option" :value="option">
-              <div slot="headline">{{ t(`admin.forum.boards.viewAccess.${option}`) }}</div>
+              <div slot="headline">
+                {{ t(`admin.forum.boards.viewAccess.${option}`) }}
+              </div>
             </md-select-option>
           </md-outlined-select>
 
@@ -854,7 +866,9 @@ onMounted(() => { void load() })
             @change="boardForm.postAccess = selectValue($event) as AdminForumPostAccess"
           >
             <md-select-option v-for="option in POST_ACCESS" :key="option" :value="option">
-              <div slot="headline">{{ t(`admin.forum.boards.postAccess.${option}`) }}</div>
+              <div slot="headline">
+                {{ t(`admin.forum.boards.postAccess.${option}`) }}
+              </div>
             </md-select-option>
           </md-outlined-select>
         </div>

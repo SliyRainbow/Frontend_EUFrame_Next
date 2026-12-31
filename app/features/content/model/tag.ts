@@ -23,11 +23,11 @@ export interface ContentTagAliasResult {
   movedArticles: number
 }
 
-export type TagAliasCandidateReason =
-  | 'LEXICAL_NORMALIZED'
-  | 'DOMAIN_LEXICON'
-  | 'NAME_SIMILARITY'
-  | 'BILINGUAL_CO_OCCURRENCE'
+export type TagAliasCandidateReason
+  = | 'LEXICAL_NORMALIZED'
+    | 'DOMAIN_LEXICON'
+    | 'NAME_SIMILARITY'
+    | 'BILINGUAL_CO_OCCURRENCE'
 
 /** 算法挖掘出的潜在同义标签候选对，供编辑或管理员人工审核采纳或排除。 */
 export interface ContentTagAliasCandidate {

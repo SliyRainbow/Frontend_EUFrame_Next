@@ -22,7 +22,7 @@ defineProps<{
   saveTestId?: string
 }>()
 
-const emit = defineEmits<{ back: []; focusNote: []; save: [] }>()
+const emit = defineEmits<{ back: [], focusNote: [], save: [] }>()
 const { t } = useI18n()
 const EDITOR = 'admin.content.review.moderatorEditor'
 const toolbar = ref<HTMLElement | null>(null)
@@ -75,7 +75,9 @@ onBeforeUnmount(() => viewport?.removeEventListener('change', syncActions))
       >
         <UIcon name="i-lucide-arrow-left" class="size-5" />
       </md-icon-button>
-      <h2 class="review-toolbar__title" :data-testid="titleTestId" :title="title">{{ title }}</h2>
+      <h2 class="review-toolbar__title" :data-testid="titleTestId" :title="title">
+        {{ title }}
+      </h2>
     </div>
     <template v-if="editing">
       <md-text-button
@@ -88,7 +90,9 @@ onBeforeUnmount(() => viewport?.removeEventListener('change', syncActions))
         @click="emit('focusNote')"
       >
         <UIcon slot="icon" name="i-lucide-notebook-pen" class="size-4" />
-        <template v-if="compactActions">{{ t(`${EDITOR}.inspector.fillNoteShort`) }}</template>
+        <template v-if="compactActions">
+          {{ t(`${EDITOR}.inspector.fillNoteShort`) }}
+        </template>
         <template v-else>
           {{ t(`${EDITOR}.inspector.changedSummary`, { count: editorStatus.changedCount }) }} · {{ t(`${EDITOR}.inspector.fillNotePrompt`) }}
         </template>

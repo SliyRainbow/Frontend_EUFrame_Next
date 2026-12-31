@@ -91,8 +91,12 @@ function saved(articleId: string) {
             {{ t('creator.actions.back') }}
           </button>
           <header class="mb-6">
-            <h1 class="text-2xl font-bold">{{ t('creator.new.title') }}</h1>
-            <p class="mt-2 text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('creator.new.description') }}</p>
+            <h1 class="text-2xl font-bold">
+              {{ t('creator.new.title') }}
+            </h1>
+            <p class="mt-2 text-sm text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t('creator.new.description') }}
+            </p>
           </header>
           <div class="grid gap-4 sm:grid-cols-2">
             <button v-for="type in pickerTypes" :key="type" :data-testid="`creator-type-${type.toLowerCase()}`" type="button" class="group flex min-h-40 flex-col items-start justify-between rounded-lg bg-[var(--md-sys-color-surface-container-lowest)] p-5 text-left transition-colors motion-reduce:transition-none hover:bg-[var(--md-sys-color-surface-container-low)]" @click="choose(type)">

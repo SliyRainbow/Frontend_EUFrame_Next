@@ -38,7 +38,7 @@ function parseJsonCreditLine(rawLine: string, order: number, offset: number): (M
   const trimmed = rawLine.trim()
   if (!trimmed.startsWith('{') || !trimmed.endsWith('}')) return null
   try {
-    const parsed = JSON.parse(trimmed) as { t?: unknown; c?: unknown }
+    const parsed = JSON.parse(trimmed) as { t?: unknown, c?: unknown }
     if (typeof parsed.t !== 'number' || !Number.isFinite(parsed.t) || parsed.t < 0 || !Array.isArray(parsed.c)) return null
     const text = parsed.c
       .map(part => (part && typeof part === 'object' && typeof (part as { tx?: unknown }).tx === 'string' ? (part as { tx: string }).tx : ''))

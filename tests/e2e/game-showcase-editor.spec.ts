@@ -69,22 +69,22 @@ test('creator game showcase editor manages trailers, screenshots, captions and c
   await context.route('**/api/v1/me/profile', route => signedIn
     ? fulfill(route, profile)
     : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, 'api.authentication_required') }))
-  await context.route('**/api/v1/auth/login', async route => {
+  await context.route('**/api/v1/auth/login', async (route) => {
     signedIn = true
     await context.addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     await fulfill(route, profile)
   })
   await page.route('**/api/v1/content/articles/880/edit', route => fulfill(route, { article, rejectionReason: null, revision: null }))
   await page.route('**/api/v1/content/taxonomy?**', route => fulfill(route, { terms: [] }))
-  await page.route('**/api/v1/media/lookup?**', route => {
+  await page.route('**/api/v1/media/lookup?**', (route) => {
     const ids = new URL(route.request().url()).searchParams.get('ids')!.split(',')
     return fulfill(route, assets.filter(asset => ids.includes(asset.id)))
   })
-  await page.route('**/api/v1/media/*/grants', route => {
+  await page.route('**/api/v1/media/*/grants', (route) => {
     const id = new URL(route.request().url()).pathname.split('/').at(-2)!
     return fulfill(route, { url: `/api/v1/media/${id}/content`, expiresAt: '2099-01-01T00:00:00Z' })
   })
-  await page.route('**/api/v1/media/*/content', route => {
+  await page.route('**/api/v1/media/*/content', (route) => {
     const id = new URL(route.request().url()).pathname.split('/').at(-2)
     if (id === '811') return route.fulfill({ contentType: 'video/mp4', body: trailerMp4 })
     if (id === '812') return route.fulfill({ contentType: 'image/svg+xml', body: shotOneSvg })
@@ -92,7 +92,7 @@ test('creator game showcase editor manages trailers, screenshots, captions and c
   })
 
   let savedPayload: ContentArticleWriteRequest | undefined
-  await page.route('**/api/v1/content/articles/880', async route => {
+  await page.route('**/api/v1/content/articles/880', async (route) => {
     savedPayload = route.request().postDataJSON()
     article.version++
     await fulfill(route, { articleId: article.id, version: article.version })

@@ -56,7 +56,7 @@ function profile(id = '42'): UserProfileVO {
 }
 function deferred<T>() {
   let resolve!: (value: T) => void
-  const promise = new Promise<T>(done => { resolve = done })
+  const promise = new Promise<T>((done) => { resolve = done })
   return { promise, resolve }
 }
 const access = (label: string): MediaAssetAccess => ({

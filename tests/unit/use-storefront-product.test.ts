@@ -16,7 +16,8 @@ describe('storefront detail request ownership', () => {
     let finish!: (value: StorefrontProduct) => void
     const scope = effectScope()
     const state = scope.run(() => useStorefrontProduct({ loader: async id => id === 'old'
-      ? new Promise(resolve => { finish = resolve }) : product(id) }))!
+      ? new Promise((resolve) => { finish = resolve })
+      : product(id) }))!
     const old = state.fetchProduct('old')
     await state.fetchProduct('new')
     finish(product('old'))
@@ -28,7 +29,7 @@ describe('storefront detail request ownership', () => {
   it('supports retry after failure and prevents a disposed read from restoring content', async () => {
     let finish!: (value: StorefrontProduct) => void
     const loader = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(product('retry'))
-      .mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+      .mockReturnValueOnce(new Promise((resolve) => { finish = resolve }))
     const scope = effectScope()
     const state = scope.run(() => useStorefrontProduct({ loader }))!
     await state.fetchProduct('retry')

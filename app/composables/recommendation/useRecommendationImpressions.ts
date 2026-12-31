@@ -34,7 +34,7 @@ export function useRecommendationImpressions(root: Ref<HTMLElement | null>, item
   const intersecting = new Set<Element>()
   const observed = new Set<Element>()
   const reported = new Set<string>()
-  const queue = new Map<string, { tracking: RecommendationTracking; ids: Set<string> }>()
+  const queue = new Map<string, { tracking: RecommendationTracking, ids: Set<string> }>()
   const trackingById = new Map<string, RecommendationTracking | undefined>()
   let trackedItems: TrackedItemSnapshot[] = []
   let observer: IntersectionObserver | undefined
@@ -162,7 +162,7 @@ export function useRecommendationImpressions(root: Ref<HTMLElement | null>, item
     const container = root.value
     if (!mounted || !container || typeof IntersectionObserver === 'undefined') return
     observedRoot = container
-    observer = new IntersectionObserver(entries => {
+    observer = new IntersectionObserver((entries) => {
       for (const entry of entries) {
         if (entry.isIntersecting && entry.intersectionRatio >= 0.5) {
           intersecting.add(entry.target)
@@ -232,7 +232,7 @@ export function useRecommendationImpressions(root: Ref<HTMLElement | null>, item
     }
 
     trackingById.clear()
-    trackedItems = nextItems.map(item => {
+    trackedItems = nextItems.map((item) => {
       const id = String(item.id)
       trackingById.set(id, item.recommendationTracking)
       return { id, tracking: item.recommendationTracking }
@@ -272,7 +272,7 @@ export function useRecommendationImpressions(root: Ref<HTMLElement | null>, item
   watch(root, () => {
     if (mounted && root.value !== observedRoot) rebindObservers()
   }, { flush: 'post' })
-  watch(() => toValue(items), nextItems => {
+  watch(() => toValue(items), (nextItems) => {
     if (mounted) syncItems(nextItems)
   }, { flush: 'post' })
   watch(sessionKey, () => {

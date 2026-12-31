@@ -9,12 +9,12 @@ export type ContentFeedType = 'video' | 'music' | 'literature' | 'gallery' | 'ga
  */
 export type ContentFeedSort = 'latest' | 'trending' | 'curated'
 
-export type ContentFeedPreview =
-  | { kind: 'VIDEO'; durationMs: number | null }
-  | { kind: 'MUSIC'; artist: string; album: string; durationMs: number | null }
-  | { kind: 'LITERATURE'; wordCount: number; readingMinutes: number }
-  | { kind: 'GALLERY'; layoutStyle: string; aspectRatio: '1:1' | '4:5' | '16:9' }
-  | { kind: 'GAME'; engine: string; platforms?: string[]; screenshots?: string[] }
+export type ContentFeedPreview
+  = | { kind: 'VIDEO', durationMs: number | null }
+    | { kind: 'MUSIC', artist: string, album: string, durationMs: number | null }
+    | { kind: 'LITERATURE', wordCount: number, readingMinutes: number }
+    | { kind: 'GALLERY', layoutStyle: string, aspectRatio: '1:1' | '4:5' | '16:9' }
+    | { kind: 'GAME', engine: string, platforms?: string[], screenshots?: string[] }
 export type { ApiData }
 
 export interface ContentFeedItem {

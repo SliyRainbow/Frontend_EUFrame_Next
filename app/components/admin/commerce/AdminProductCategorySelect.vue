@@ -23,8 +23,8 @@ const { t } = useI18n()
 
 const options = computed(() => {
   const rows = assignableCategories(props.categories)
-  const names = new Map(rows.map((row) => [row.id, row.displayName]))
-  return rows.map((row) => ({
+  const names = new Map(rows.map(row => [row.id, row.displayName]))
+  return rows.map(row => ({
     id: row.id,
     child: row.depth > 0,
     name: row.displayName,
@@ -47,7 +47,9 @@ const options = computed(() => {
     @change="emit('update:modelValue', textOf($event))"
   >
     <md-select-option value="" :data-testid="testId ? `${testId}-none` : undefined">
-      <div slot="headline">{{ t('admin.products.category.none') }}</div>
+      <div slot="headline">
+        {{ t('admin.products.category.none') }}
+      </div>
     </md-select-option>
     <md-select-option
       v-for="option in options"
@@ -56,7 +58,9 @@ const options = computed(() => {
       :display-text="option.display"
       :data-testid="testId ? `${testId}-option-${option.id}` : undefined"
     >
-      <div slot="headline" :class="option.child ? 'pl-5' : 'font-medium'">{{ option.name }}</div>
+      <div slot="headline" :class="option.child ? 'pl-5' : 'font-medium'">
+        {{ option.name }}
+      </div>
     </md-select-option>
   </md-outlined-select>
 </template>

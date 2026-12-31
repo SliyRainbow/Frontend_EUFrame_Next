@@ -18,7 +18,7 @@ const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'a
 const expectedColumns = (width: number) => CONTENT_CARD_COLUMNS.find(({ minWidth }) => width >= minWidth)!.columns
 
 async function mocks(page: Page, gate = Promise.resolve(), requests: URLSearchParams[] = [], tags?: string[]) {
-  await page.route(/\/api\/v1\/(?:content\/feed|recommendations)(?:\?.*)?$/, async route => {
+  await page.route(/\/api\/v1\/(?:content\/feed|recommendations)(?:\?.*)?$/, async (route) => {
     const url = new URL(route.request().url())
     const query = url.searchParams
     if (url.pathname === '/api/v1/recommendations') query.set('sort', 'recommended')
@@ -29,7 +29,7 @@ async function mocks(page: Page, gate = Promise.resolve(), requests: URLSearchPa
   await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { terms: [] }))
   await page.route('**/music-publisher.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48"><rect width="48" height="48" fill="#e4d6f5"/><circle cx="24" cy="18" r="8" fill="#65577d"/><path d="M8 48V40a16 16 0 0 1 32 0V48" fill="#65577d"/></svg>' }))
   await page.route('**/missing-music-publisher.svg', route => route.fulfill({ status: 404, body: '' }))
-  await page.route('**/music-carousel-*.svg', route => {
+  await page.route('**/music-carousel-*.svg', (route) => {
     const index = Number(route.request().url().match(/music-carousel-(\d)/)![1])
     return route.fulfill({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"><rect width="400" height="400" fill="${['#486c81', '#81648c', '#42675f', '#a55c6b', '#87722f', '#6f6f88'][index]}"/><circle cx="200" cy="180" r="100" fill="#ecdcf1"/><text x="200" y="215" text-anchor="middle" font-size="100" fill="#403245">${index + 1}</text></svg>` })
   })
@@ -50,7 +50,7 @@ for (const theme of ['light', 'dark'] as const) {
   test(`music carousel preserves centered previews and keyboard controls (${theme})`, async ({ page }, info) => {
     await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: theme })
     let release!: () => void
-    const gate = new Promise<void>(resolve => { release = resolve })
+    const gate = new Promise<void>((resolve) => { release = resolve })
     const requests: URLSearchParams[] = []
     await mocks(page, gate, requests)
     const widths = info.project.name.includes('mobile') ? [412, 320] : [1920, 1440, 1024]
@@ -96,7 +96,7 @@ for (const theme of ['light', 'dark'] as const) {
         const section = page.getByTestId('content-discovery-feed')
         await expect(section.getByTestId('music-mini-card')).toHaveCount(12)
         const grid = section.getByTestId('content-discovery-grid')
-        const layout = await grid.evaluate(element => {
+        const layout = await grid.evaluate((element) => {
           const cards = [...element.children].map(child => child.getBoundingClientRect())
           const bounds = element.getBoundingClientRect()
           return {
@@ -124,7 +124,7 @@ for (const theme of ['light', 'dark'] as const) {
         expect((await summary.boundingBox())!.height).toBe(40)
         expect(await summary.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true)
       }
-      const bounds = await carousel.evaluate(element => {
+      const bounds = await carousel.evaluate((element) => {
         const stage = element.querySelector('[data-testid="music-carousel-stage"]')!.getBoundingClientRect()
         const active = element.querySelector('[data-position="active"]')!.getBoundingClientRect()
         const listenEl = element.querySelector<HTMLElement>('[data-testid="music-carousel-listen"]')!
@@ -140,7 +140,7 @@ for (const theme of ['light', 'dark'] as const) {
             || (action.left >= active.left && action.right <= active.right && action.top >= active.top && action.bottom <= active.bottom),
           paginationCentered: mobileControlsClipped
             || Math.abs(pagination.left + pagination.width / 2 - stage.left - stage.width / 2) <= 1,
-          visibleCovers: [...element.querySelectorAll('[data-testid="music-carousel-slide"]')].filter(slide => {
+          visibleCovers: [...element.querySelectorAll('[data-testid="music-carousel-slide"]')].filter((slide) => {
             const slideBounds = slide.getBoundingClientRect()
             return getComputedStyle(slide).visibility === 'visible' && slideBounds.right > stage.left && slideBounds.left < stage.right
           }).length,
@@ -290,7 +290,7 @@ test('music cover description rises with continuous backdrop blur and envelops t
   await jacket.hover()
 
   // Verify mid-transition backdrop-filter continuity so the scrim never rises unblurred and snaps darker at the end.
-  const midFlight = await active.evaluate(element => {
+  const midFlight = await active.evaluate((element) => {
     const scrimEl = element.querySelector<HTMLElement>('.content-cover-scrim')!
     const summaryEl = element.querySelector<HTMLElement>('[data-testid="music-carousel-cover-summary"]')!
     const animations = scrimEl.getAnimations()
@@ -452,14 +452,14 @@ test('latest music loads in place, retains cards after a failed page and retries
   const cursors: string[] = []
   let failNextPage = true
   const additionalItems = items.slice(0, 3).map((item, index) => ({ ...item, id: String(986000 + index), title: `下一页音乐 ${index + 1}` }))
-  await page.route('**/api/v1/content/feed**', async route => {
+  await page.route('**/api/v1/content/feed**', async (route) => {
     const query = new URL(route.request().url()).searchParams
     if (query.get('sort') === 'curated') return fulfill(route, { items: items.slice(0, 5), nextCursor: null, hasMore: false, size: 5 })
     const cursor = query.get('cursor')
     if (!cursor) return fulfill(route, { items, nextCursor: 'music-next-page', hasMore: true, size: 12 })
     cursors.push(cursor)
     if (failNextPage) {
-      return route.fulfill({ status: 503, contentType: 'application/problem+json', body: JSON.stringify(apiProblem(503, "api.unavailable", 'Temporarily unavailable')) })
+      return route.fulfill({ status: 503, contentType: 'application/problem+json', body: JSON.stringify(apiProblem(503, 'api.unavailable', 'Temporarily unavailable')) })
     }
     return fulfill(route, { items: [items.at(-1), ...additionalItems], nextCursor: null, hasMore: false, size: 12 })
   })
@@ -503,9 +503,9 @@ test('large music tag lists expand naturally without clipping the square artwork
   if (!info.project.name.includes('mobile')) {
     await expect(hero.getByTestId('music-carousel-listen')).toBeVisible()
   }
-  expect(await tags.evaluate(element => {
+  expect(await tags.evaluate((element) => {
     const bounds = element.closest('.music-feature-carousel')!.getBoundingClientRect()
-    return [...element.querySelectorAll('a, button')].every(link => {
+    return [...element.querySelectorAll('a, button')].every((link) => {
       const box = link.getBoundingClientRect()
       return box.left >= bounds.left && box.right <= bounds.right + 1 && box.top >= bounds.top && box.bottom <= bounds.bottom + 1
     })

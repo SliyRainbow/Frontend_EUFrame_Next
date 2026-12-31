@@ -151,7 +151,7 @@ async function openMusicDetail(page: Page, withLyrics: boolean, discoveryShotPat
 test('music player keeps desktop volume slider visible without lyrics and renders spacious lyrics and immersive queue', async ({ page }, info) => {
   const isMobile = info.project.name.includes('mobile')
   const hydrationWarnings: string[] = []
-  page.on('console', msg => {
+  page.on('console', (msg) => {
     const text = msg.text()
     if (text.includes('Hydration') && text.includes('mismatch')) hydrationWarnings.push(text)
   })

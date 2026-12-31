@@ -256,7 +256,9 @@ function endDrag(): void {
     <header class="flex flex-wrap items-start justify-between gap-3">
       <div class="min-w-0">
         <div class="flex flex-wrap items-center gap-2">
-          <h2 class="text-base font-semibold">{{ t('creator.game.showcase.section') }}</h2>
+          <h2 class="text-base font-semibold">
+            {{ t('creator.game.showcase.section') }}
+          </h2>
           <span
             data-testid="game-showcase-count"
             class="rounded-full bg-[var(--md-sys-color-surface-container-high)] px-2.5 py-0.5 text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]"
@@ -394,7 +396,9 @@ function endDrag(): void {
           >
         </div>
         <div class="space-y-1.5 p-2.5 text-xs">
-          <p class="truncate font-medium">{{ pendingItem.fileName }}</p>
+          <p class="truncate font-medium">
+            {{ pendingItem.fileName }}
+          </p>
           <div v-if="pendingItem.status !== 'failed'" class="h-1 overflow-hidden rounded-full bg-[var(--md-sys-color-surface-container-low)]">
             <div class="h-full bg-[var(--md-sys-color-primary)]" :style="{ width: `${Math.round(pendingItem.progress * 100)}%` }" />
           </div>

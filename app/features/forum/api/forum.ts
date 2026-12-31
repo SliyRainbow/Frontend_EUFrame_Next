@@ -363,7 +363,7 @@ export async function deleteForumReply(
   await unwrap(
     () => fetcher<boolean>(
       `/api/v1/forum/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}`
-        + `/replies/${encodeURIComponent(normalizeId(replyId, 'reply id'))}`,
+      + `/replies/${encodeURIComponent(normalizeId(replyId, 'reply id'))}`,
       buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'DELETE' })
     ),
     'api.forum.deleteForumReply'
@@ -380,7 +380,7 @@ export async function editForumReply(
   return unwrap(
     () => fetcher<ForumReply>(
       `/api/v1/forum/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}`
-        + `/replies/${encodeURIComponent(normalizeId(replyId, 'reply id'))}`,
+      + `/replies/${encodeURIComponent(normalizeId(replyId, 'reply id'))}`,
       buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'PATCH', body: { content } })
     ),
     'api.forum.editForumReply'
@@ -464,7 +464,7 @@ export async function rateForumTopic(
   )
 }
 
-export function setForumTopicFavorite(topicId: ApiId, active: boolean, options: ResourceRequest = {}): Promise<{ active: boolean; count: number }> {
+export function setForumTopicFavorite(topicId: ApiId, active: boolean, options: ResourceRequest = {}): Promise<{ active: boolean, count: number }> {
   return requestResource(`/api/v1/me/favorites/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}`,
     { ...options, method: active ? 'PUT' : 'DELETE' }, 'api.forum.toggleForumTopicFavorite')
 }
@@ -478,7 +478,7 @@ export async function acceptForumReply(
   await unwrap(
     () => fetcher<boolean>(
       `/api/v1/forum/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}`
-        + `/accept/${encodeURIComponent(normalizeId(replyId, 'reply id'))}`,
+      + `/accept/${encodeURIComponent(normalizeId(replyId, 'reply id'))}`,
       buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'POST' })
     ),
     'api.forum.acceptForumReply'
@@ -550,7 +550,7 @@ export async function fetchForumReplyChildren(
   return unwrap(
     () => fetcher<ForumReplyChildPage>(
       `/api/v1/forum/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}`
-        + `/replies/${encodeURIComponent(normalizeId(replyId, 'reply id'))}/children`,
+      + `/replies/${encodeURIComponent(normalizeId(replyId, 'reply id'))}/children`,
       buildOptions({
         apiBase: options.apiBase, signal: options.signal,
         query: { cursor: request.cursor, size: request.size }
@@ -585,7 +585,7 @@ export async function setForumReplyReaction(
   return unwrap(
     () => fetcher<ForumToggleStatus>(
       `/api/v1/forum/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}`
-        + `/replies/${encodeURIComponent(normalizeId(replyId, 'reply id'))}/reactions/like`,
+      + `/replies/${encodeURIComponent(normalizeId(replyId, 'reply id'))}/reactions/like`,
       buildOptions({ apiBase: options.apiBase, signal: options.signal, method: active ? 'PUT' : 'DELETE' })
     ),
     'api.forum.setForumReplyReaction'

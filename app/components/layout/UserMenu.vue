@@ -142,12 +142,12 @@ function goAccount() {
   navigateToRoute('/account/wallet')
 }
 
-const localeOptions: { value: LocaleCode; label: string }[] = [
+const localeOptions: { value: LocaleCode, label: string }[] = [
   { value: 'zh-CN', label: '中文' },
   { value: 'en-US', label: 'EN' }
 ]
 
-const themeOptions: { value: ThemeMode; icon: string; labelKey: string }[] = [
+const themeOptions: { value: ThemeMode, icon: string, labelKey: string }[] = [
   { value: 'light', icon: 'i-lucide-sun', labelKey: 'userMenu.light' },
   { value: 'dark', icon: 'i-lucide-moon', labelKey: 'userMenu.dark' },
   { value: 'system', icon: 'i-lucide-monitor', labelKey: 'userMenu.system' }

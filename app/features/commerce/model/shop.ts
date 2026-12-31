@@ -23,6 +23,6 @@ export interface ShopContact {
   userId: string
   displayName: string
   avatarUrl: string | null
-  product: { id: string; title: string; coverUrl: string | null } | null
+  product: { id: string, title: string, coverUrl: string | null } | null
   order?: ShopContactOrder | null
 }

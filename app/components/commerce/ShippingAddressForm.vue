@@ -30,7 +30,7 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{
   'update:modelValue': [value: ShippingAddressInput]
-  submit: []
+  'submit': []
 }>()
 
 const { t } = useI18n()

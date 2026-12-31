@@ -106,7 +106,7 @@ const resolvedGroups = computed(() => props.groups ?? defaultGroups)
  * Use paired MDI icons for navigation state: outline icons are the resting
  * state and filled icons are the active state.
  */
-const sidebarIconVariants: Record<string, { linear: string; filled: string }> = {
+const sidebarIconVariants: Record<string, { linear: string, filled: string }> = {
   'i-lucide-house': { linear: 'i-lucide-house-outline', filled: 'i-lucide-house-filled' },
   'i-lucide-video': { linear: 'i-lucide-video-outline', filled: 'i-lucide-video-filled' },
   'i-lucide-music': { linear: 'i-lucide-music-note-outline', filled: 'i-lucide-music-note-filled' },

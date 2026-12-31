@@ -21,7 +21,7 @@ async function setupCommonRoutes(page: Page) {
   await page.route('**/api/v1/system/settings', route => fulfill(route, {}))
   await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { terms: [] }))
   await page.route('**/api/v1/commerce/storefront/categories', route => fulfill(route, []))
-  await page.route('**/product-layout-*.svg', route => {
+  await page.route('**/product-layout-*.svg', (route) => {
     const back = route.request().url().includes('back')
     return route.fulfill({
       contentType: 'image/svg+xml',
@@ -233,7 +233,7 @@ test('merchants can select a showcase video from My Files and publish it through
     fulfill(route, { content: [currentProduct], totalElements: 1, totalPages: 1, number: 0, size: 20 })
   )
   await page.route('**/api/v1/commerce/merchant/products/995200', route => fulfill(route, currentProduct))
-  await page.route('**/api/v1/commerce/merchant/products/995200/workspace', route => {
+  await page.route('**/api/v1/commerce/merchant/products/995200/workspace', (route) => {
     submittedPayload = route.request().postDataJSON()
     currentProduct = {
       ...currentProduct,
@@ -257,7 +257,7 @@ test('merchants can select a showcase video from My Files and publish it through
       createdAt: '2026-11-20T00:00:00Z'
     }]
   }))
-  await page.route('**/api/v1/auth/login', async route => {
+  await page.route('**/api/v1/auth/login', async (route) => {
     signedIn = true
     await context.addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     return fulfill(route, { token: '', user: account })

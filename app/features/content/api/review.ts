@@ -184,7 +184,7 @@ export interface ModeratorMusicMetadataPayload {
 }
 
 export interface ModeratorDownloadsPayload {
-  resources: Array<{ assetId: string; policy: DownloadPolicy }>
+  resources: Array<{ assetId: string, policy: DownloadPolicy }>
   ebookPolicy: DownloadPolicy
 }
 
@@ -350,7 +350,7 @@ export async function fetchReviewMediaLibrary(
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const trimmedKeyword = query.keyword?.trim()
   const normalizedKinds = query.kinds?.filter(Boolean)
-  const page = await unwrap(() => fetcher<{ items: Array<Wire<ReviewMediaLibraryItem, 'id'>>; nextCursor?: string | null }>(
+  const page = await unwrap(() => fetcher<{ items: Array<Wire<ReviewMediaLibraryItem, 'id'>>, nextCursor?: string | null }>(
     contentPath(articleId, '/media'),
     buildOptions({
       apiBase: options.apiBase,

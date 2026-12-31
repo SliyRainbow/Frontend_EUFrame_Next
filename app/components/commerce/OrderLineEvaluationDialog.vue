@@ -139,7 +139,9 @@ async function submit() {
     <div class="flex items-center gap-3.5 border-b border-slate-100 bg-[var(--ef-content-card-surface)]/45 px-5 py-3.5 dark:border-slate-800">
       <OrderLineThumbnail :src="line.imageUrl" :alt="line.productTitle" size="md" fallback-icon="i-lucide-package" />
       <div class="min-w-0 flex-1">
-        <p class="truncate text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ line.productTitle }}</p>
+        <p class="truncate text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+          {{ line.productTitle }}
+        </p>
         <p v-if="line.skuName" class="mt-0.5 truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">
           {{ t('pages.orders.lineSku') }}：{{ line.skuName }}
         </p>
@@ -173,7 +175,9 @@ async function submit() {
 
       <section class="space-y-2">
         <div class="flex items-center justify-between gap-2">
-          <h3 class="text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.orders.evaluation.photos') }}</h3>
+          <h3 class="text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t('pages.orders.evaluation.photos') }}
+          </h3>
           <span class="text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]">{{ imageUrls.length }} / {{ EVALUATION_MAX_IMAGES }}</span>
         </div>
         <div class="flex flex-wrap gap-2">
@@ -234,7 +238,9 @@ async function submit() {
     <footer class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-[var(--ef-content-card-surface)]/35 px-5 py-3.5 dark:border-slate-800">
       <span class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.orders.evaluation.finalHint') }}</span>
       <div class="ml-auto flex items-center gap-2">
-        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">{{ t('common.cancel') }}</button>
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">
+          {{ t('common.cancel') }}
+        </button>
         <button
           type="button"
           data-testid="order-evaluation-submit"
@@ -259,7 +265,9 @@ async function submit() {
   >
     <div v-if="line" class="space-y-5">
       <div class="rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-surface-container)] px-4 py-3 text-sm">
-        <p class="break-words font-medium text-[var(--md-sys-color-on-surface)]">{{ line.productTitle }}</p>
+        <p class="break-words font-medium text-[var(--md-sys-color-on-surface)]">
+          {{ line.productTitle }}
+        </p>
         <p class="mt-0.5 break-words text-xs text-[var(--md-sys-color-on-surface-variant)]">
           {{ t('pages.orders.lineSku') }}：{{ line.skuName }}
         </p>
@@ -291,7 +299,9 @@ async function submit() {
 
       <section class="space-y-2">
         <div class="flex items-center justify-between gap-2">
-          <h3 class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">{{ t('pages.orders.evaluation.photos') }}</h3>
+          <h3 class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">
+            {{ t('pages.orders.evaluation.photos') }}
+          </h3>
           <span class="text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]">{{ imageUrls.length }} / {{ EVALUATION_MAX_IMAGES }}</span>
         </div>
         <div class="flex flex-wrap gap-2">
@@ -350,7 +360,9 @@ async function submit() {
 
     <template #actions>
       <span class="mr-auto self-center text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.orders.evaluation.finalHint') }}</span>
-      <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">{{ t('common.cancel') }}</button>
+      <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">
+        {{ t('common.cancel') }}
+      </button>
       <button
         type="button"
         data-testid="order-evaluation-submit"

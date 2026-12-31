@@ -11,6 +11,7 @@ import { ref } from 'vue'
 import { resetNuxtImportMocks, setMockRoute, useRouter } from '#imports'
 import WalletPage from '../../app/pages/account/wallet.vue'
 import { WALLET_HISTORY_PAGE_SIZE } from '../../app/composables/user/useWalletHistory'
+
 vi.mock('../../app/features/commerce/api/paymentSubmit', () => ({ submitPaymentForm: vi.fn() }))
 
 const rechargeSettings = ref({ recharge: { presetAmounts: ['80', '0.01'], notice: 'First line\n<em>Second line</em>' } })
@@ -30,7 +31,6 @@ vi.mock('../../app/features/commerce/api/walletRecharge', () => rechargeApi)
 
 const feedback = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }))
 vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
-
 
 const authState = { isAuthenticated: ref(true), sessionKey: ref('session-1'), currentUser: ref<{ id: string } | null>({ id: '1' }) }
 vi.mock('../../app/composables/auth/useAuthSession', () => ({
@@ -151,7 +151,7 @@ describe('AccountWalletPage', () => {
   it('keeps the selected points tab when a pending recharge is confirmed', async () => {
     setMockRoute({ query: { payNo: 'R42' } })
     let completeRecharge!: (value: unknown) => void
-    rechargeApi.syncWalletRecharge.mockReturnValueOnce(new Promise(resolve => { completeRecharge = resolve }))
+    rechargeApi.syncWalletRecharge.mockReturnValueOnce(new Promise((resolve) => { completeRecharge = resolve }))
     const wrapper = mount(WalletPage, { global })
     await flushPromises()
 
@@ -277,7 +277,7 @@ describe('AccountWalletPage', () => {
   it('discards a late recharge response after leaving the page', async () => {
     setMockRoute({ path: '/account/wallet', query: { payNo: 'R1001' } })
     let resolve!: (value: unknown) => void
-    rechargeApi.syncWalletRecharge.mockReturnValue(new Promise(done => { resolve = done }))
+    rechargeApi.syncWalletRecharge.mockReturnValue(new Promise((done) => { resolve = done }))
     const wrapper = mount(WalletPage, { global })
     await flushPromises()
     wrapper.unmount()
@@ -357,7 +357,7 @@ describe('AccountWalletPage', () => {
     setMockRoute({ path: '/account/wallet', query: { payNo: 'R1001' } })
     let finishOld!: (value: unknown) => void
     rechargeApi.syncWalletRecharge
-      .mockReturnValueOnce(new Promise(resolve => { finishOld = resolve }))
+      .mockReturnValueOnce(new Promise((resolve) => { finishOld = resolve }))
       .mockResolvedValueOnce({ payNo: 'R1001', status: 'PAID', amount: '0.01', paidAt: null })
     const wrapper = mount(WalletPage, { global })
     await flushPromises()
@@ -390,7 +390,7 @@ describe('AccountWalletPage', () => {
     setMockRoute({ path: '/account/wallet', query: { payNo: 'R1001' } })
     rechargeApi.syncWalletRecharge.mockResolvedValue({ payNo: 'R1001', status: 'PAID', amount: '0.10', paidAt: null })
     let completeRefresh!: () => void
-    profileState.refresh.mockImplementationOnce(() => new Promise(resolve => { completeRefresh = () => resolve(null) }))
+    profileState.refresh.mockImplementationOnce(() => new Promise((resolve) => { completeRefresh = () => resolve(null) }))
     const wrapper = mount(WalletPage, { global })
     await flushPromises()
 

@@ -6,7 +6,7 @@ import { useToast, type Md3ToastAction } from './useToast'
 import { ApiError } from '../../services/http'
 import { resolveErrorMessage } from '../../utils/errorMessage'
 
-type ToastInput = string | Error | { title?: string; description?: string; action?: Md3ToastAction } | null | undefined
+type ToastInput = string | Error | { title?: string, description?: string, action?: Md3ToastAction } | null | undefined
 
 interface NormalizedToast {
   title: string
@@ -47,8 +47,8 @@ function normalize(variant: Variant, input: ToastInput, fallbackTitle: string): 
     // 业务最常见用法：feedback.success('已收藏')。把这条消息当 description，
     // 让 title 走语义化的"操作成功"——视觉上 title 加粗 + description 灰字，层级更清晰。
     return variant === 'error' || variant === 'warning'
-      ? { title: input }                              // 错误 / 警告：消息本身放 title 更醒目
-      : { title: fallbackTitle, description: input }  // 成功 / 信息：消息当辅助文字
+      ? { title: input } // 错误 / 警告：消息本身放 title 更醒目
+      : { title: fallbackTitle, description: input } // 成功 / 信息：消息当辅助文字
   }
   if (input instanceof Error) {
     const msg = input.message?.trim()
@@ -90,9 +90,9 @@ export function useFeedback(): FeedbackApi {
   }
 
   return {
-    success: (input) => dispatch('success', input),
-    error: (input) => dispatch('error', input),
-    warning: (input) => dispatch('warning', input),
-    info: (input) => dispatch('info', input)
+    success: input => dispatch('success', input),
+    error: input => dispatch('error', input),
+    warning: input => dispatch('warning', input),
+    info: input => dispatch('info', input)
   }
 }

@@ -166,7 +166,7 @@ onBeforeUnmount(() => {
   if (typeof document !== 'undefined') document.removeEventListener('pointerdown', handleDocumentPointerDown)
 })
 
-watch(() => props.disabled, disabled => {
+watch(() => props.disabled, (disabled) => {
   if (disabled) closeMenu()
 })
 
@@ -320,5 +320,4 @@ watch(() => props.items, () => {
 .md-menu__item--danger .md-menu__item-icon { color: var(--md-sys-color-error); }
 .md-menu__item-icon { width: 18px; height: 18px; flex: none; color: var(--md-sys-color-primary); }
 .md-menu__item-label { min-width: 0; white-space: nowrap; }
-
 </style>

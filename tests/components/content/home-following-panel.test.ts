@@ -20,7 +20,6 @@ import type {
   SuggestedCreator
 } from '../../../app/features/discovery/model/followingTimeline'
 
-
 const authenticated = ref(true)
 vi.mock('../../../app/composables/auth/useAuthSession', () => ({
   useAuthSession: () => ({ isAuthenticated: authenticated })

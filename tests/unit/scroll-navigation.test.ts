@@ -62,11 +62,11 @@ describe('interactive page scrolling', () => {
     controller = new AbortController()
     frames = new Map()
     nextFrame = 0
-    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => {
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
       frames.set(++nextFrame, callback)
       return nextFrame
     })
-    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(id => { frames.delete(id) })
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => { frames.delete(id) })
   })
 
   afterEach(() => {
@@ -110,7 +110,7 @@ describe('interactive page scrolling', () => {
     expect(frames.size).toBe(0)
   })
 
-  it.each(['PageDown', 'Escape', 'Tab'])('lets the %s key take control of navigation', async key => {
+  it.each(['PageDown', 'Escape', 'Tab'])('lets the %s key take control of navigation', async (key) => {
     const scrolling = scrollMainTo(main, 0, { signal: controller.signal, reducedMotion: false })
     document.dispatchEvent(new KeyboardEvent('keydown', { key }))
     await expect(scrolling).resolves.toBe(false)

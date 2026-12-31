@@ -213,7 +213,7 @@ function handleViewportChange() {
   if (open.value) updatePlacement()
 }
 
-watch(open, isOpen => {
+watch(open, (isOpen) => {
   if (typeof window === 'undefined') return
   if (isOpen) {
     document.addEventListener('pointerdown', handleDocumentPointerDown)
@@ -319,8 +319,12 @@ watch(() => props.options, () => {
       </Teleport>
     </div>
 
-    <p v-if="error" :id="errorId" role="alert" class="md-select__message md-select__message--error">{{ error }}</p>
-    <p v-if="supporting" :id="supportingId" class="md-select__message">{{ supporting }}</p>
+    <p v-if="error" :id="errorId" role="alert" class="md-select__message md-select__message--error">
+      {{ error }}
+    </p>
+    <p v-if="supporting" :id="supportingId" class="md-select__message">
+      {{ supporting }}
+    </p>
   </div>
 </template>
 

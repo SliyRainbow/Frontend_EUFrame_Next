@@ -21,8 +21,8 @@ export const CONTRASTS: readonly Contrast[] = ['STANDARD', 'MEDIUM', 'HIGH']
 export const CORNERS: readonly Corners[] = ['SQUARE', 'SMALL', 'MEDIUM', 'LARGE']
 export const THEME_FONTS: readonly ThemeFont[] = ['DEFAULT', 'SYSTEM', 'SERIF', 'KAI', 'ROUNDED', 'MONO']
 export const BACKGROUND_STYLES: readonly BackgroundStyle[] = ['PLAIN', 'GRADIENT', 'PATTERN', 'IMAGE']
-export const BACKGROUND_PATTERNS: readonly BackgroundPattern[] =
-  ['DOTS', 'GRID', 'DIAGONAL', 'WAVES', 'HEXAGONS', 'STARS', 'HEARTS', 'CLOUDS']
+export const BACKGROUND_PATTERNS: readonly BackgroundPattern[]
+  = ['DOTS', 'GRID', 'DIAGONAL', 'WAVES', 'HEXAGONS', 'STARS', 'HEARTS', 'CLOUDS']
 export const IMAGE_FITS: readonly ImageFit[] = ['COVER', 'CONTAIN', 'TILE']
 export const IMAGE_POSITIONS: readonly ImagePosition[] = ['TOP', 'CENTER', 'BOTTOM']
 export const HERO_DISPLAYS: readonly HeroDisplay[] = ['STANDARD', 'COMPACT', 'HIDDEN']
@@ -312,7 +312,7 @@ function optionalColor(value: unknown): string | null {
 }
 
 /** 范围内、合乎步长的整数，否则取默认值；step 默认用范围自带的（界面大小只能 5 的倍数）。 */
-function steppedNumber(value: unknown, range: { min: number; max: number; step: number; fallback: number }, step = range.step): number {
+function steppedNumber(value: unknown, range: { min: number, max: number, step: number, fallback: number }, step = range.step): number {
   if (typeof value !== 'number' || !Number.isInteger(value) || value < range.min || value > range.max) return range.fallback
   return (value - range.min) % step === 0 ? value : range.fallback
 }

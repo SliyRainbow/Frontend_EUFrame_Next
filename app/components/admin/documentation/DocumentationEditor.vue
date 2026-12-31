@@ -50,21 +50,33 @@ const valueOf = (event: Event) => (event.target as HTMLInputElement).value
           <md-outlined-text-field :value.prop="form.title" :disabled.prop="saving" :label="t('documentation.titleLabel')" data-testid="document-title-input" required maxlength="200" class="w-full sm:col-span-2" @input="form.title = valueOf($event)" />
           <md-outlined-text-field :value.prop="form.slug" :disabled.prop="saving || Boolean(savedId)" :label="t('documentation.slug')" :supporting-text="t('documentation.slugHint')" data-testid="document-slug-input" required maxlength="120" pattern="[a-z0-9]+(-[a-z0-9]+)*" class="w-full" @input="form.slug = valueOf($event)" />
           <md-outlined-select :value.prop="form.categoryId" :disabled.prop="saving" :label="t('documentation.category')" data-testid="document-category-input" menu-positioning="fixed" required class="w-full" @change="form.categoryId = valueOf($event)">
-            <md-select-option v-for="category in categories" :key="category.id" :value="category.id"><div slot="headline">{{ category.title }}</div></md-select-option>
+            <md-select-option v-for="category in categories" :key="category.id" :value="category.id">
+              <div slot="headline">
+                {{ category.title }}
+              </div>
+            </md-select-option>
           </md-outlined-select>
           <md-outlined-select :value.prop="form.status" :disabled.prop="saving" :label="t('documentation.status')" data-testid="document-status-input" menu-positioning="fixed" class="w-full" @change="form.status = valueOf($event) as typeof form.status">
-            <md-select-option v-for="status in (['DRAFT','PUBLISHED','ARCHIVED'] as const)" :key="status" :value="status"><div slot="headline">{{ t(`documentation.statuses.${status}`) }}</div></md-select-option>
+            <md-select-option v-for="status in (['DRAFT', 'PUBLISHED', 'ARCHIVED'] as const)" :key="status" :value="status">
+              <div slot="headline">
+                {{ t(`documentation.statuses.${status}`) }}
+              </div>
+            </md-select-option>
           </md-outlined-select>
           <md-outlined-text-field :value.prop="String(form.position)" :disabled.prop="saving" :label="t('documentation.position')" type="number" min="0" required class="w-full" @input="form.position = Number(valueOf($event))" />
           <md-outlined-text-field :value.prop="form.summary" :disabled.prop="saving" :label="t('documentation.summary')" type="textarea" maxlength="500" rows="2" class="w-full sm:col-span-2" @input="form.summary = valueOf($event)" />
         </div>
         <div class="space-y-2">
-          <p class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">{{ t('documentation.body') }}</p>
+          <p class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">
+            {{ t('documentation.body') }}
+          </p>
           <ContentRichTextEditor v-model="form.bodyHtml" :disabled="saving" test-id="document-body" images="upload" />
         </div>
       </fieldset>
       <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
-        <p v-if="form.status === 'PUBLISHED'" class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('documentation.publishHint') }}</p>
+        <p v-if="form.status === 'PUBLISHED'" class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t('documentation.publishHint') }}
+        </p>
         <div class="ml-auto flex flex-wrap items-center gap-3">
           <NuxtLink to="/admin/content/documents" class="admin-action-link">{{ t('documentation.cancel') }}</NuxtLink>
           <md-filled-button data-testid="document-save" type="submit" :disabled.prop="saving">

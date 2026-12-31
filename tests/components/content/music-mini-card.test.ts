@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils'
 import MusicMiniCard from '../../../app/components/content/cards/MusicMiniCard.vue'
+
 const data = { id: '1', rank: 1, title: 'Track', author: 'Publisher', avatarUrl: '/publisher.png', artist: 'Artist', album: 'Album', summary: '', duration: '03:20', coverHue: 120, coverUrl: null, tags: [], date: '', views: '0', likes: '0' }
 const global = {
   stubs: {

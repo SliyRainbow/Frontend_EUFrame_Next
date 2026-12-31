@@ -66,7 +66,7 @@ it('disables only unavailable settings after partial read failure and can retry'
 
 it('never applies a previous account save to the current account', async () => {
   let finish!: (value: unknown) => void
-  api.update.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+  api.update.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve }))
   const privacy = setup()
   await flushPromises()
   const oldSave = privacy.save('birthdayPublic', true)

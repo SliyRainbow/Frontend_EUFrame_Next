@@ -27,7 +27,7 @@ describe('ContentDownloadDialog', () => {
     await wrapper.get('[data-testid="download-confirm"]').trigger('click')
     expect((wrapper.emitted('download')![0]![0] as Array<{ assetId: string }>).map(item => item.assetId)).toEqual(['1'])
     const revoked = groups()
-    revoked.forEach(group => group.resources.forEach(resource => { resource.allowed = false; resource.policy = 'DISABLED' }))
+    revoked.forEach(group => group.resources.forEach((resource) => { resource.allowed = false; resource.policy = 'DISABLED' }))
     await wrapper.setProps({ groups: revoked })
     expect(wrapper.get('[data-testid="download-confirm"]').attributes('disabled')).toBeDefined()
     expect(wrapper.findAll('[data-testid="download-resource-row"]').every(row => row.attributes('aria-pressed') === 'false')).toBe(true)

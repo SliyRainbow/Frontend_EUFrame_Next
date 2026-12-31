@@ -76,7 +76,7 @@ const refreshRequests = useRequestScope(scope)
 const reducedMotion = useReducedMotion()
 useWaterfallGrid(grid)
 watch(scope, () => { failedAction.value = null })
-watch(feed.error, error => { if (!error) failedAction.value = null })
+watch(feed.error, (error) => { if (!error) failedAction.value = null })
 const skeleton = computed(() => ({ VIDEO: VideoCardSkeleton, MUSIC: MusicMiniCardSkeleton, GAME: GameCardSkeleton,
   LITERATURE: LiteratureBookCardSkeleton, GALLERY: GalleryCardSkeleton })[props.type])
 const layout = computed(() => CONTENT_CARD_GRID_CLASSES[props.type])
@@ -163,8 +163,12 @@ async function loadMore(continueWindow = false) {
   <section ref="root" data-testid="content-discovery-feed" :data-type="type" class="min-w-0">
     <div ref="resultsElement" data-testid="content-discovery-results" class="relative min-w-0">
       <div data-testid="content-feed-intro" class="mx-auto mb-1 w-full max-w-[96rem]">
-        <h2 data-testid="content-feed-heading" class="text-lg font-bold tracking-tight text-[var(--md-sys-color-on-surface)]">{{ t(`contentDiscovery.titles.${type}`) }}</h2>
-        <p class="mt-0.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t(`contentDiscovery.descriptions.${type}`) }}</p>
+        <h2 data-testid="content-feed-heading" class="text-lg font-bold tracking-tight text-[var(--md-sys-color-on-surface)]">
+          {{ t(`contentDiscovery.titles.${type}`) }}
+        </h2>
+        <p class="mt-0.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t(`contentDiscovery.descriptions.${type}`) }}
+        </p>
       </div>
       <div ref="stickySentinel" aria-hidden="true" class="pointer-events-none h-px w-full" />
       <span ref="headerAnchor" class="pointer-events-none block h-0 w-full" aria-hidden="true" />

@@ -128,7 +128,9 @@ function recordMiddleClick(event: MouseEvent) {
         :inert="dismissed ? true : undefined"
         @click="recordOpen"
         @auxclick="recordMiddleClick"
-      ><slot /></div>
+      >
+        <slot />
+      </div>
 
       <div
         v-if="enabled && !dismissed"
@@ -159,7 +161,9 @@ function recordMiddleClick(event: MouseEvent) {
         class="absolute inset-0 z-30 flex flex-col items-center justify-center gap-2 rounded-[var(--md-sys-shape-extra-large)] bg-[var(--ef-content-card-surface)] px-4 text-center"
       >
         <UIcon name="i-lucide-eye-off" class="size-5 text-[var(--md-sys-color-on-surface-variant)]" aria-hidden="true" />
-        <p class="text-sm text-[var(--md-sys-color-on-surface)]">{{ dismissedMessage }}</p>
+        <p class="text-sm text-[var(--md-sys-color-on-surface)]">
+          {{ dismissedMessage }}
+        </p>
         <div class="flex items-center gap-3 text-sm">
           <button
             type="button"

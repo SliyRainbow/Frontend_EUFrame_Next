@@ -35,7 +35,7 @@ const global = {
 
 function checkoutItemIds(wrapper: ReturnType<typeof mount>): string[] | null {
   const source = wrapper.findComponent(CheckoutDialogStub).props('source') as { items: CartItem[] } | null
-  return source ? source.items.map((entry) => entry.itemId) : null
+  return source ? source.items.map(entry => entry.itemId) : null
 }
 
 function item(overrides: Partial<CartItem> = {}): CartItem {

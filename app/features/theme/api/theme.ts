@@ -54,7 +54,7 @@ export async function fetchMyTheme(options: ThemeRequestOptions = {}): Promise<M
 
 /** 整份保存，并决定用不用它。 */
 export async function saveMyTheme(
-  input: { enabled: boolean; settings: ThemeSettings },
+  input: { enabled: boolean, settings: ThemeSettings },
   options: ThemeRequestOptions = {}
 ): Promise<MyTheme> {
   const fetcher = options.fetcher ?? getDefaultFetcher()

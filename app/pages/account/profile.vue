@@ -175,7 +175,7 @@ const canSave = computed(() =>
 )
 
 const genderOptions = computed(() => [
-  { value: 'MALE',   label: t('account.profile.gender.male') },
+  { value: 'MALE', label: t('account.profile.gender.male') },
   { value: 'FEMALE', label: t('account.profile.gender.female') },
   { value: 'SECRET', label: t('account.profile.gender.secret') }
 ])
@@ -237,8 +237,12 @@ const inputClass = 'block h-11 w-full rounded-md border border-slate-200 bg-whit
       @submit.prevent="onSave"
     >
       <header>
-        <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">{{ t('account.profile.editable.title') }}</h2>
-        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ t('account.profile.editable.subtitle') }}</p>
+        <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">
+          {{ t('account.profile.editable.title') }}
+        </h2>
+        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          {{ t('account.profile.editable.subtitle') }}
+        </p>
       </header>
 
       <LoadErrorState
@@ -258,202 +262,202 @@ const inputClass = 'block h-11 w-full rounded-md border border-slate-200 bg-whit
       </div>
 
       <template v-else>
-      <div class="space-y-4">
-        <!-- 用户名 -->
-        <div v-if="profile?.username !== undefined" :class="fieldRowClass">
-          <label :class="labelClass" for="acc-username">{{ t('account.profile.fields.username') }}</label>
-          <div>
-            <input
-              id="acc-username"
-              v-model="draft.username"
-              data-testid="account-profile-username"
-              type="text"
-              maxlength="30"
-              autocomplete="username"
-              :disabled="!allowChangeUsername"
-              :aria-invalid="usernameError ? 'true' : undefined"
-              :aria-describedby="usernameError ? usernameErrorId : usernameHintId"
-              :class="[inputClass, !allowChangeUsername ? 'cursor-not-allowed bg-slate-50 text-slate-400 dark:bg-slate-900 dark:text-slate-500' : '']"
-              @input="markEdited('username')"
-            >
-            <FormErrorAlert
-              :id="usernameErrorId"
-              :message="usernameError"
-              :announcement-key="usernameErrorSequence"
-              variant="inline"
-              :class="usernameError ? 'mt-1 !text-xs' : undefined"
-            />
-            <p v-if="!usernameError" :id="usernameHintId" class="mt-1 text-xs text-slate-400">
-              {{ allowChangeUsername
-                ? t('account.profile.fields.usernameHint', { min: usernameMinLength })
-                : t('account.profile.fields.usernameLocked') }}
-            </p>
-          </div>
-        </div>
-
-        <!-- 昵称 -->
-        <div :class="fieldRowClass">
-          <label :class="labelClass" for="acc-nickname">{{ t('account.profile.fields.nickname') }}</label>
-          <div>
-            <input
-              id="acc-nickname"
-              v-model="draft.nickname"
-              type="text"
-              autocomplete="nickname"
-              maxlength="32"
-              :aria-invalid="nicknameError ? 'true' : undefined"
-              :aria-describedby="nicknameError ? nicknameErrorId : undefined"
-              :class="inputClass"
-              @input="markEdited('nickname')"
-            >
-            <FormErrorAlert
-              :id="nicknameErrorId"
-              :message="nicknameError"
-              :announcement-key="nicknameErrorSequence"
-              variant="inline"
-              :class="nicknameError ? 'mt-1 !text-xs' : undefined"
-            />
-          </div>
-        </div>
-
-        <!-- 签名 -->
-        <div :class="fieldRowClass">
-          <label :class="labelClass" for="acc-bio">{{ t('account.profile.fields.bio') }}</label>
-          <div>
-            <input
-              id="acc-bio"
-              v-model="draft.bio"
-              type="text"
-              maxlength="200"
-              :aria-invalid="bioError ? 'true' : undefined"
-              :aria-describedby="bioError ? bioErrorId : bioHintId"
-              :class="inputClass"
-              :placeholder="t('account.profile.fields.bioPlaceholder')"
-              @input="markEdited('bio')"
-            >
-            <div class="mt-1 flex items-center justify-between text-xs">
+        <div class="space-y-4">
+          <!-- 用户名 -->
+          <div v-if="profile?.username !== undefined" :class="fieldRowClass">
+            <label :class="labelClass" for="acc-username">{{ t('account.profile.fields.username') }}</label>
+            <div>
+              <input
+                id="acc-username"
+                v-model="draft.username"
+                data-testid="account-profile-username"
+                type="text"
+                maxlength="30"
+                autocomplete="username"
+                :disabled="!allowChangeUsername"
+                :aria-invalid="usernameError ? 'true' : undefined"
+                :aria-describedby="usernameError ? usernameErrorId : usernameHintId"
+                :class="[inputClass, !allowChangeUsername ? 'cursor-not-allowed bg-slate-50 text-slate-400 dark:bg-slate-900 dark:text-slate-500' : '']"
+                @input="markEdited('username')"
+              >
               <FormErrorAlert
-                :id="bioErrorId"
-                :message="bioError"
-                :announcement-key="bioErrorSequence"
+                :id="usernameErrorId"
+                :message="usernameError"
+                :announcement-key="usernameErrorSequence"
                 variant="inline"
-                :class="bioError ? '!text-xs' : undefined"
+                :class="usernameError ? 'mt-1 !text-xs' : undefined"
               />
-              <p v-if="!bioError" :id="bioHintId" class="text-slate-400">
-                {{ t('account.profile.fields.bioHint') }}
+              <p v-if="!usernameError" :id="usernameHintId" class="mt-1 text-xs text-slate-400">
+                {{ allowChangeUsername
+                  ? t('account.profile.fields.usernameHint', { min: usernameMinLength })
+                  : t('account.profile.fields.usernameLocked') }}
               </p>
-              <span class="text-slate-400">{{ draft.bio.length }} / 200</span>
             </div>
           </div>
+
+          <!-- 昵称 -->
+          <div :class="fieldRowClass">
+            <label :class="labelClass" for="acc-nickname">{{ t('account.profile.fields.nickname') }}</label>
+            <div>
+              <input
+                id="acc-nickname"
+                v-model="draft.nickname"
+                type="text"
+                autocomplete="nickname"
+                maxlength="32"
+                :aria-invalid="nicknameError ? 'true' : undefined"
+                :aria-describedby="nicknameError ? nicknameErrorId : undefined"
+                :class="inputClass"
+                @input="markEdited('nickname')"
+              >
+              <FormErrorAlert
+                :id="nicknameErrorId"
+                :message="nicknameError"
+                :announcement-key="nicknameErrorSequence"
+                variant="inline"
+                :class="nicknameError ? 'mt-1 !text-xs' : undefined"
+              />
+            </div>
+          </div>
+
+          <!-- 签名 -->
+          <div :class="fieldRowClass">
+            <label :class="labelClass" for="acc-bio">{{ t('account.profile.fields.bio') }}</label>
+            <div>
+              <input
+                id="acc-bio"
+                v-model="draft.bio"
+                type="text"
+                maxlength="200"
+                :aria-invalid="bioError ? 'true' : undefined"
+                :aria-describedby="bioError ? bioErrorId : bioHintId"
+                :class="inputClass"
+                :placeholder="t('account.profile.fields.bioPlaceholder')"
+                @input="markEdited('bio')"
+              >
+              <div class="mt-1 flex items-center justify-between text-xs">
+                <FormErrorAlert
+                  :id="bioErrorId"
+                  :message="bioError"
+                  :announcement-key="bioErrorSequence"
+                  variant="inline"
+                  :class="bioError ? '!text-xs' : undefined"
+                />
+                <p v-if="!bioError" :id="bioHintId" class="text-slate-400">
+                  {{ t('account.profile.fields.bioHint') }}
+                </p>
+                <span class="text-slate-400">{{ draft.bio.length }} / 200</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 生日 -->
+          <div :class="fieldRowClass">
+            <label :class="labelClass" for="acc-birthday">{{ t('account.profile.fields.birthday') }}</label>
+            <input
+              id="acc-birthday"
+              v-model="draft.birthday"
+              type="date"
+              autocomplete="bday"
+              :class="inputClass"
+              @input="markEdited('birthday')"
+              @change="markEdited('birthday')"
+            >
+          </div>
+
+          <!-- QQ -->
+          <div :class="fieldRowClass">
+            <label :class="labelClass" for="acc-qq">{{ t('account.profile.fields.qq') }}</label>
+            <input
+              id="acc-qq"
+              v-model="draft.qqId"
+              type="text"
+              maxlength="20"
+              :class="inputClass"
+              :placeholder="t('account.profile.fields.qqPlaceholder')"
+              @input="markEdited('qqId')"
+            >
+          </div>
+
+          <!-- 性别 -->
+          <div :class="fieldRowClass">
+            <span :class="labelClass">{{ t('account.profile.fields.gender') }}</span>
+            <UMdSelect
+              v-model="draft.gender"
+              :options="genderOptions"
+              :aria-label="t('account.profile.fields.gender')"
+              variant="outlined"
+              size="md"
+              test-id="account-profile-gender"
+              @update:model-value="markEdited('gender')"
+            />
+          </div>
+
+          <!-- 种族/身份设定（可在后台用户策略中关闭） -->
+          <div v-if="siteSettings.settings.value.registration.enableProfileRace !== false" :class="fieldRowClass">
+            <label :class="labelClass" for="acc-race">{{ t('account.profile.fields.race') }}</label>
+            <input
+              id="acc-race"
+              v-model="draft.race"
+              type="text"
+              maxlength="20"
+              :class="inputClass"
+              :placeholder="t('account.profile.fields.racePlaceholder')"
+              @input="markEdited('race')"
+            >
+          </div>
+
+          <!-- 属地 -->
+          <div :class="fieldRowClass">
+            <label :class="labelClass" for="acc-location">{{ t('account.profile.fields.location') }}</label>
+            <input
+              id="acc-location"
+              v-model="draft.location"
+              type="text"
+              maxlength="40"
+              :class="inputClass"
+              :placeholder="t('account.profile.fields.locationPlaceholder')"
+              @input="markEdited('location')"
+            >
+          </div>
         </div>
 
-        <!-- 生日 -->
-        <div :class="fieldRowClass">
-          <label :class="labelClass" for="acc-birthday">{{ t('account.profile.fields.birthday') }}</label>
-          <input
-            id="acc-birthday"
-            v-model="draft.birthday"
-            type="date"
-            autocomplete="bday"
-            :class="inputClass"
-            @input="markEdited('birthday')"
-            @change="markEdited('birthday')"
-          >
-        </div>
-
-        <!-- QQ -->
-        <div :class="fieldRowClass">
-          <label :class="labelClass" for="acc-qq">{{ t('account.profile.fields.qq') }}</label>
-          <input
-            id="acc-qq"
-            v-model="draft.qqId"
-            type="text"
-            maxlength="20"
-            :class="inputClass"
-            :placeholder="t('account.profile.fields.qqPlaceholder')"
-            @input="markEdited('qqId')"
-          >
-        </div>
-
-        <!-- 性别 -->
-        <div :class="fieldRowClass">
-          <span :class="labelClass">{{ t('account.profile.fields.gender') }}</span>
-          <UMdSelect
-            v-model="draft.gender"
-            :options="genderOptions"
-            :aria-label="t('account.profile.fields.gender')"
-            variant="outlined"
-            size="md"
-            test-id="account-profile-gender"
-            @update:model-value="markEdited('gender')"
-          />
-        </div>
-
-        <!-- 种族/身份设定（可在后台用户策略中关闭） -->
-        <div v-if="siteSettings.settings.value.registration.enableProfileRace !== false" :class="fieldRowClass">
-          <label :class="labelClass" for="acc-race">{{ t('account.profile.fields.race') }}</label>
-          <input
-            id="acc-race"
-            v-model="draft.race"
-            type="text"
-            maxlength="20"
-            :class="inputClass"
-            :placeholder="t('account.profile.fields.racePlaceholder')"
-            @input="markEdited('race')"
-          >
-        </div>
-
-        <!-- 属地 -->
-        <div :class="fieldRowClass">
-          <label :class="labelClass" for="acc-location">{{ t('account.profile.fields.location') }}</label>
-          <input
-            id="acc-location"
-            v-model="draft.location"
-            type="text"
-            maxlength="40"
-            :class="inputClass"
-            :placeholder="t('account.profile.fields.locationPlaceholder')"
-            @input="markEdited('location')"
-          >
-        </div>
-      </div>
-
-      <FormErrorAlert
-        :id="saveErrorId"
-        :message="saveError"
-        :announcement-key="saveErrorSequence"
-        variant="inline"
-        :class="saveError ? 'rounded-md bg-red-50 px-3 py-2 !text-red-600 dark:bg-red-950/40 dark:!text-red-300' : undefined"
-      />
-      <p
-        :id="saveStatusId"
-        role="status"
-        aria-live="polite"
-        aria-atomic="true"
-        :class="saveSuccess && !saveError
-          ? 'rounded-md bg-green-50 px-3 py-2 text-sm text-green-600 dark:bg-green-950/40 dark:text-green-300'
-          : 'sr-only'"
-      >
-        <span v-if="saveSuccess && !saveError" :key="saveSuccessSequence">{{ t('account.profile.saveSuccess') }}</span>
-      </p>
-
-      <div class="flex items-center justify-end gap-2.5 border-t border-slate-100 pt-4 dark:border-slate-800">
-        <button
-          type="button"
-          :disabled="!dirty || saving"
-          class="h-10 rounded-md border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
-          @click="onReset"
+        <FormErrorAlert
+          :id="saveErrorId"
+          :message="saveError"
+          :announcement-key="saveErrorSequence"
+          variant="inline"
+          :class="saveError ? 'rounded-md bg-red-50 px-3 py-2 !text-red-600 dark:bg-red-950/40 dark:!text-red-300' : undefined"
+        />
+        <p
+          :id="saveStatusId"
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          :class="saveSuccess && !saveError
+            ? 'rounded-md bg-green-50 px-3 py-2 text-sm text-green-600 dark:bg-green-950/40 dark:text-green-300'
+            : 'sr-only'"
         >
-          {{ t('common.reset') }}
-        </button>
-        <button
-          type="submit"
-          :disabled="!canSave"
-          class="ui-surface--primary h-10 rounded-md px-5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {{ saving ? t('common.saving') : t('common.save') }}
-        </button>
-      </div>
+          <span v-if="saveSuccess && !saveError" :key="saveSuccessSequence">{{ t('account.profile.saveSuccess') }}</span>
+        </p>
+
+        <div class="flex items-center justify-end gap-2.5 border-t border-slate-100 pt-4 dark:border-slate-800">
+          <button
+            type="button"
+            :disabled="!dirty || saving"
+            class="h-10 rounded-md border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+            @click="onReset"
+          >
+            {{ t('common.reset') }}
+          </button>
+          <button
+            type="submit"
+            :disabled="!canSave"
+            class="ui-surface--primary h-10 rounded-md px-5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {{ saving ? t('common.saving') : t('common.save') }}
+          </button>
+        </div>
       </template>
     </form>
     <UnsavedChangesGuard :dirty="dirty && !saving" />

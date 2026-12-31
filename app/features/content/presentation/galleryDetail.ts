@@ -6,7 +6,7 @@ import { buildDownloadManifest } from './downloadManifest'
 /** 图集图片的展示视图：作品页与审核台共用。修订稿里新加的图片还没有 id，按位置给一个临时的 */
 export function mapGalleryImages(article: ContentArticleDetail): GalleryImageView[] {
   if (article.content.kind !== 'GALLERY') return []
-  return article.content.images.map(image => {
+  return article.content.images.map((image) => {
     const thumbnail = image.thumbnail ?? image.source
     return {
       id: image.id || `new:${image.position}`, position: image.position, title: image.title, caption: image.caption,

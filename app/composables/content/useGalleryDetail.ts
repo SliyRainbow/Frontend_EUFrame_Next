@@ -31,8 +31,8 @@ export function useGalleryDetail(id: string | Ref<string>, options: UseGalleryDe
   const baseFetcher = options.fetcher ?? fetchCanonicalGalleryDetail
   const recommendationsFetcher = options.recommendationsFetcher ?? fetchCanonicalGalleryRecommendations
 
-  const { detail, pending, error, loaded, load, loadDeferred, deferredPending, deferredErrors, retrySection } =
-    useContentDetail<GalleryDetailDTO, FetchArticleDetailOptions>(id, {
+  const { detail, pending, error, loaded, load, loadDeferred, deferredPending, deferredErrors, retrySection }
+    = useContentDetail<GalleryDetailDTO, FetchArticleDetailOptions>(id, {
       fetcher: baseFetcher,
       createEmpty: createEmptyGalleryDetail,
       requestOptions: { apiBase: options.apiBase, authToken: options.authToken },

@@ -188,7 +188,7 @@ describe('useMerchantProducts', () => {
     let loads = 0
     const state = useMerchantProducts({
       loader: async () => { loads += 1; return page([product(), product({ id: '2', title: '徽章' })]) },
-      updater: async (id) => product({ id, title: '改过的标题' })
+      updater: async id => product({ id, title: '改过的标题' })
     })
     await state.refresh()
 
@@ -205,7 +205,7 @@ describe('useMerchantProducts', () => {
     for (const status of ['IN_REVIEW', 'LISTED'] as const) {
       const state = useMerchantProducts({
         loader: async () => page([product()]),
-        submitter: async (id) => product({ id, status })
+        submitter: async id => product({ id, status })
       })
       await state.refresh()
 
@@ -275,7 +275,7 @@ describe('useMerchantProducts', () => {
     await state.createDraft({ title: '新建的', categoryId: null, imageUrls: [], attributes: [] })
 
     // 正看着「在售」时新建的草稿不属于这一页，硬插进去会显示一条不符合筛选的行
-    expect(state.products.value.map((item) => item.id)).toEqual(['9'])
+    expect(state.products.value.map(item => item.id)).toEqual(['9'])
 
     await state.switchStatus('DRAFT')
     await state.createDraft({ title: '新建的', categoryId: null, imageUrls: [], attributes: [] })

@@ -24,9 +24,9 @@ async function openForum(page: Page, redirect = '/community') {
   const rows = [post('995901', '11'), post('995902', '11'), post('995903', '11'), post('995904', '12')]
   const errors: string[] = []
   page.on('pageerror', e => errors.push(e.message))
-  page.on('console', message => { if (/hydration.*mismatch/i.test(message.text())) errors.push(message.text()) })
-  await page.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, user) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
-  await page.route('**/api/v1/auth/login', async route => {
+  page.on('console', (message) => { if (/hydration.*mismatch/i.test(message.text())) errors.push(message.text()) })
+  await page.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, user) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, 'api.authentication_required') }))
+  await page.route('**/api/v1/auth/login', async (route) => {
     signedIn = true
     await page.context().addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     return fulfill(route, user)
@@ -36,15 +36,15 @@ async function openForum(page: Page, redirect = '/community') {
   await page.route('**/api/v1/forum/boards', route => fulfill(route, boards))
   await page.route('**/api/v1/forum/highlights', route => fulfill(route, []))
   await page.route('**/api/v1/forum/moderation/scope', route => fulfill(route, { siteWide: false, boardSlugs: [] }))
-  await page.route(/\/api\/v1\/forum\/subjects(?:\?.*)?$/, route => {
+  await page.route(/\/api\/v1\/forum\/subjects(?:\?.*)?$/, (route) => {
     const query = new URL(route.request().url()).searchParams.get('query') ?? ''
     return fulfill(route, subjects.filter(item => item.name.includes(query)))
   })
-  await page.route(/\/api\/v1\/forum\/subjects\/\d+$/, route => {
+  await page.route(/\/api\/v1\/forum\/subjects\/\d+$/, (route) => {
     const item = subjects.find(subject => route.request().url().endsWith('/' + subject.id))
-    return item ? fulfill(route, item) : route.fulfill({ status: 404, contentType: 'application/problem+json', json: apiProblem(404, "forum.subject.not_found") })
+    return item ? fulfill(route, item) : route.fulfill({ status: 404, contentType: 'application/problem+json', json: apiProblem(404, 'forum.subject.not_found') })
   })
-  await page.route(/\/api\/v1\/forum\/topics(?:\?.*)?$/, route => {
+  await page.route(/\/api\/v1\/forum\/topics(?:\?.*)?$/, (route) => {
     if (route.request().method() === 'POST') {
       const payload = route.request().postDataJSON() as CreateForumTopicPayload
       writes.push(payload)
@@ -54,7 +54,7 @@ async function openForum(page: Page, redirect = '/community') {
     }
     const url = new URL(route.request().url())
     queries.push(url.search)
-    if (url.searchParams.has('cursor') && state.failPage) return route.fulfill({ status: 503, contentType: 'application/problem+json', json: apiProblem(503, "api.unavailable") })
+    if (url.searchParams.has('cursor') && state.failPage) return route.fulfill({ status: 503, contentType: 'application/problem+json', json: apiProblem(503, 'api.unavailable') })
     const subject = url.searchParams.get('subject')
     const matches = subject ? rows.filter(row => row.labels.some(label => label.id === subject)) : rows
     const offset = url.searchParams.has('cursor') ? 2 : 0
@@ -108,7 +108,7 @@ test('subjects link to a filtered feed and keep sorting, pagination and quick pu
     await page.emulateMedia({ colorScheme: theme })
     for (const width of info.project.name.includes('mobile') ? [412, 320] : [1440, 1024]) {
       await page.setViewportSize({ width, height: 1000 })
-      await page.getByTestId('app-content').evaluate(el => { el.scrollTop = 0 })
+      await page.getByTestId('app-content').evaluate((el) => { el.scrollTop = 0 })
       expect(await page.getByTestId('community-page').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
       await page.screenshot({ path: info.outputPath(`forum-subject-${width}-${theme}.png`), animations: 'disabled', scale: 'css' })
     }

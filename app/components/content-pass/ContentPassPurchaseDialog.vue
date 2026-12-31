@@ -142,7 +142,9 @@ async function buy() {
   >
     <div v-if="offer" class="space-y-4">
       <div class="rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-low)] p-4">
-        <p class="font-semibold text-[var(--md-sys-color-on-surface)]">{{ offer.name }}</p>
+        <p class="font-semibold text-[var(--md-sys-color-on-surface)]">
+          {{ offer.name }}
+        </p>
         <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
           {{ durationLabel(offer.durationDays, t) }} · {{ ratingHint(offer.rating, t) }}
         </p>
@@ -153,10 +155,14 @@ async function buy() {
       </p>
 
       <template v-else>
-        <p data-testid="content-pass-purchase-result" class="text-sm text-[var(--md-sys-color-on-surface)]">{{ resultLine }}</p>
+        <p data-testid="content-pass-purchase-result" class="text-sm text-[var(--md-sys-color-on-surface)]">
+          {{ resultLine }}
+        </p>
 
         <div v-if="offer.ageAttestationRequired" data-testid="content-pass-purchase-age" class="space-y-1 text-sm">
-          <p class="text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{{ t('contentPass.purchase.ageHint') }}</p>
+          <p class="text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t('contentPass.purchase.ageHint') }}
+          </p>
           <label class="flex items-center gap-2 text-[var(--md-sys-color-on-surface)]">
             <md-checkbox
               data-testid="content-pass-age-attested"
@@ -199,7 +205,9 @@ async function buy() {
         {{ t('contentPass.purchase.close') }}
       </button>
       <template v-else>
-        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">{{ t('common.cancel') }}</button>
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">
+          {{ t('common.cancel') }}
+        </button>
         <button type="button" data-testid="content-pass-purchase-confirm" :disabled="!canBuy" class="ui-dialog-btn ui-dialog-btn--primary" @click="buy">
           {{ busy
             ? t('systemShop.paying')

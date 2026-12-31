@@ -104,7 +104,7 @@ test('creator video multi-language subtitles editor and music direct-upload lyri
   await context.route('**/api/v1/me/profile', route => signedIn
     ? fulfill(route, profile)
     : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, 'api.authentication_required') }))
-  await context.route('**/api/v1/auth/login', async route => {
+  await context.route('**/api/v1/auth/login', async (route) => {
     signedIn = true
     await context.addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     await fulfill(route, profile)
@@ -113,13 +113,13 @@ test('creator video multi-language subtitles editor and music direct-upload lyri
   await page.route('**/api/v1/content/articles/891/edit', route => fulfill(route, { article: musicArticle, rejectionReason: null, revision: null }))
   await page.route('**/api/v1/content/articles?**', route => fulfill(route, { items: [], total: 0, page: 1, size: 20 }))
   await page.route('**/api/v1/content/taxonomy?**', route => fulfill(route, { terms: [] }))
-  await page.route('**/api/v1/media/lookup?**', route => {
+  await page.route('**/api/v1/media/lookup?**', (route) => {
     const ids = new URL(route.request().url()).searchParams.get('ids')!.split(',')
     return fulfill(route, assets.filter(asset => ids.includes(asset.id)))
   })
 
   let savedVideoPayload: ContentArticleWriteRequest | undefined
-  await page.route('**/api/v1/content/articles/890', async route => {
+  await page.route('**/api/v1/content/articles/890', async (route) => {
     savedVideoPayload = route.request().postDataJSON()
     videoArticle.version++
     await fulfill(route, { articleId: videoArticle.id, version: videoArticle.version })
@@ -192,7 +192,7 @@ test('music detail player displays inline release date and switches per-track co
   await page.route('**/api/v1/users/7', route => fulfill(route, { id: '7', nickname: 'Eastquestria', role: 'USER', level: 3 }))
   await page.route('**/api/v1/media/701/content', route => route.fulfill({ contentType: 'image/svg+xml', body: albumCoverSvg }))
   await page.route('**/api/v1/media/702/content', route => route.fulfill({ contentType: 'image/svg+xml', body: singleCoverSvg }))
-  await page.route('**/api/v1/media/71*/grants', route => {
+  await page.route('**/api/v1/media/71*/grants', (route) => {
     const id = new URL(route.request().url()).pathname.split('/').at(-2)!
     return fulfill(route, { url: `/api/v1/media/${id}/content`, expiresAt: '2099-01-01T00:00:00Z' })
   })

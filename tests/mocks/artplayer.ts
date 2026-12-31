@@ -32,6 +32,7 @@ vi.mock('artplayer', () => {
       update: (setting: MockSetting) => MockSetting
       remove: (name: string) => void
     }
+
     switchUrl: ReturnType<typeof vi.fn>
     private paused = true
     play = vi.fn(async () => { this.paused = false })
@@ -104,22 +105,26 @@ vi.mock('artplayer', () => {
       }
       ;(globalThis as Record<string, unknown>).__lastMockArtplayer = this
     }
+
     destroy() {
       this.template.$player.remove()
       this.listeners.clear()
       this.plugins = {}
     }
+
     on(event: string, handler: (...args: unknown[]) => void) {
       if (!this.listeners.has(event)) {
         this.listeners.set(event, new Set())
       }
       this.listeners.get(event)!.add(handler)
     }
+
     emit(event: string, ...args: unknown[]) {
       const handlers = this.listeners.get(event)
       if (!handlers) return
-      handlers.forEach((handler) => handler(...args))
+      handlers.forEach(handler => handler(...args))
     }
+
     once(event: string, handler: (...args: unknown[]) => void) {
       const onceHandler = (...args: unknown[]) => {
         handler(...args)

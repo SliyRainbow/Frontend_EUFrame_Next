@@ -193,7 +193,7 @@ export function useContentEditor(options: UseContentEditorOptions) {
   const autosaveState = ref<ContentEditorAutosaveState>('idle')
   const recoverableDraft = ref<ContentDraftBackup | null>(null)
 
-  let createOperation: { signature: string; key: string } | null = null
+  let createOperation: { signature: string, key: string } | null = null
   let localBackupTimer: ReturnType<typeof setTimeout> | null = null
   let autosaveTimer: ReturnType<typeof setTimeout> | null = null
   let stopValidationWatch: WatchStopHandle | null = null

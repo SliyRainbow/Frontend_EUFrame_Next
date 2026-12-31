@@ -68,7 +68,9 @@ const pointsDisplay = computed(() => props.profile?.points ?? 0)
           <span>{{ t('account.wallet.summary.balance') }}</span>
           <UIcon name="i-lucide-chevron-right" class="size-3 opacity-60" />
         </div>
-        <div class="mt-1 font-mono text-base font-black tabular-nums text-[var(--md-sys-color-on-surface)]">¥{{ balanceDisplay }}</div>
+        <div class="mt-1 font-mono text-base font-black tabular-nums text-[var(--md-sys-color-on-surface)]">
+          ¥{{ balanceDisplay }}
+        </div>
       </button>
       <button
         type="button"
@@ -80,7 +82,9 @@ const pointsDisplay = computed(() => props.profile?.points ?? 0)
           <span>{{ t('account.wallet.summary.points') }}</span>
           <UIcon name="i-lucide-chevron-right" class="size-3 opacity-60" />
         </div>
-        <div class="mt-1 font-mono text-base font-black tabular-nums text-[var(--md-sys-color-on-surface)]">{{ pointsDisplay }}</div>
+        <div class="mt-1 font-mono text-base font-black tabular-nums text-[var(--md-sys-color-on-surface)]">
+          {{ pointsDisplay }}
+        </div>
       </button>
     </div>
   </article>

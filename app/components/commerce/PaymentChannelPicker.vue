@@ -4,8 +4,8 @@ import { useI18n, useRuntimeConfig } from '#imports'
 import { fetchPaymentChannels, type OnlinePaymentChannel } from '../../features/commerce/api/paymentChannels'
 import LoadErrorState from '../ui/LoadErrorState.vue'
 
-const props = withDefaults(defineProps<{ modelValue: OnlinePaymentChannel | null; disabled?: boolean; deferred?: boolean }>(), { disabled: false, deferred: false })
-const emit = defineEmits<{ 'update:modelValue': [value: OnlinePaymentChannel | null]; availability: [available: boolean] }>()
+const props = withDefaults(defineProps<{ modelValue: OnlinePaymentChannel | null, disabled?: boolean, deferred?: boolean }>(), { disabled: false, deferred: false })
+const emit = defineEmits<{ 'update:modelValue': [value: OnlinePaymentChannel | null], 'availability': [available: boolean] }>()
 const { t } = useI18n()
 const config = useRuntimeConfig()
 const groupName = useId()
@@ -49,16 +49,25 @@ onBeforeUnmount(() => request?.abort())
 
 <template>
   <fieldset data-testid="payment-channel-picker" :disabled="disabled || loading" class="min-w-0 space-y-2">
-    <legend class="mb-2 text-sm font-medium text-[var(--md-sys-color-on-surface)]">{{ t('pages.paymentChannel.label') }}</legend>
-    <p v-if="loading" role="status" class="text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.paymentChannel.loading') }}</p>
+    <legend class="mb-2 text-sm font-medium text-[var(--md-sys-color-on-surface)]">
+      {{ t('pages.paymentChannel.label') }}
+    </legend>
+    <p v-if="loading" role="status" class="text-sm text-[var(--md-sys-color-on-surface-variant)]">
+      {{ t('pages.paymentChannel.loading') }}
+    </p>
     <LoadErrorState v-else-if="failed" compact :pending="loading" @retry="load" />
-    <p v-else-if="channels.length === 0" role="status" class="text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.paymentChannel.unavailable') }}</p>
-    <p v-else-if="deferred" role="status" class="text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.paymentChannel.choosePerOrder') }}</p>
+    <p v-else-if="channels.length === 0" role="status" class="text-sm text-[var(--md-sys-color-on-surface-variant)]">
+      {{ t('pages.paymentChannel.unavailable') }}
+    </p>
+    <p v-else-if="deferred" role="status" class="text-sm text-[var(--md-sys-color-on-surface-variant)]">
+      {{ t('pages.paymentChannel.choosePerOrder') }}
+    </p>
     <div v-else class="channel-options">
       <label v-for="channel in channels" :key="channel" class="channel-card">
         <input
           type="radio" :name="groupName" :value="channel" :checked="modelValue === channel"
-          :data-testid="`payment-channel-${channel.toLowerCase()}`" @change="emit('update:modelValue', channel)">
+          :data-testid="`payment-channel-${channel.toLowerCase()}`" @change="emit('update:modelValue', channel)"
+        >
         <span class="channel-brand" :class="channel === 'ALIPAY' ? 'alipay' : 'wechat'" aria-hidden="true" />
         <span class="whitespace-nowrap text-sm font-semibold">{{ t(`pages.paymentChannel.${channel.toLowerCase()}`) }}</span>
         <span class="channel-indicator" aria-hidden="true">

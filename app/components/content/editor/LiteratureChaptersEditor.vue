@@ -177,7 +177,9 @@ watch(selected, (chapter) => { if (chapter) void loadBody(chapter) }, { immediat
   <section data-testid="literature-chapters-editor" class="space-y-4">
     <header class="flex flex-wrap items-center justify-between gap-3">
       <div class="min-w-0">
-        <h2 class="text-base font-semibold">{{ t('creator.literature.chapters.section') }}</h2>
+        <h2 class="text-base font-semibold">
+          {{ t('creator.literature.chapters.section') }}
+        </h2>
         <p class="mt-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">
           {{ t('creator.literature.chapters.summary', { count: chapters.length, words: numberFormat.format(totalWords) }) }}
         </p>
@@ -234,8 +236,12 @@ watch(selected, (chapter) => { if (chapter) void loadBody(chapter) }, { immediat
               </span>
             </button>
             <div class="flex shrink-0 flex-col">
-              <button type="button" class="chapter-icon-button" :disabled="index === 0" :title="t('creator.editor.moveUp')" :aria-label="t('creator.editor.moveUp')" @click="move(index, -1)"><UIcon name="i-lucide-chevron-up" class="size-4" /></button>
-              <button type="button" class="chapter-icon-button" :disabled="index === chapters.length - 1" :title="t('creator.editor.moveDown')" :aria-label="t('creator.editor.moveDown')" @click="move(index, 1)"><UIcon name="i-lucide-chevron-down" class="size-4" /></button>
+              <button type="button" class="chapter-icon-button" :disabled="index === 0" :title="t('creator.editor.moveUp')" :aria-label="t('creator.editor.moveUp')" @click="move(index, -1)">
+                <UIcon name="i-lucide-chevron-up" class="size-4" />
+              </button>
+              <button type="button" class="chapter-icon-button" :disabled="index === chapters.length - 1" :title="t('creator.editor.moveDown')" :aria-label="t('creator.editor.moveDown')" @click="move(index, 1)">
+                <UIcon name="i-lucide-chevron-down" class="size-4" />
+              </button>
             </div>
             <button type="button" :data-testid="`literature-chapter-remove-${index}`" class="chapter-icon-button chapter-icon-button--danger" :title="t('creator.literature.chapters.remove')" :aria-label="t('creator.literature.chapters.remove')" @click="requestRemove(chapter)">
               <UIcon name="i-lucide-trash-2" class="size-4" />
@@ -284,7 +290,9 @@ watch(selected, (chapter) => { if (chapter) void loadBody(chapter) }, { immediat
               @images-pending="emit('images-pending', $event)"
             />
             <template #fallback>
-              <div class="min-h-[24rem] rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-low)]" aria-busy="true"><span class="sr-only">{{ t('creator.editor.richText.loading') }}</span></div>
+              <div class="min-h-[24rem] rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-low)]" aria-busy="true">
+                <span class="sr-only">{{ t('creator.editor.richText.loading') }}</span>
+              </div>
             </template>
           </ClientOnly>
         </div>
@@ -292,10 +300,16 @@ watch(selected, (chapter) => { if (chapter) void loadBody(chapter) }, { immediat
     </div>
 
     <ModalDialog :open="removing !== null" data-testid="literature-chapter-remove-dialog" icon="i-lucide-trash-2" :title="t('creator.literature.chapters.confirmRemoveTitle')" @close="removing = null">
-      <p class="ui-dialog-lead">{{ t('creator.literature.chapters.confirmRemove', { title: removing?.title ?? '' }) }}</p>
+      <p class="ui-dialog-lead">
+        {{ t('creator.literature.chapters.confirmRemove', { title: removing?.title ?? '' }) }}
+      </p>
       <template #actions>
-        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="removing = null">{{ t('creator.literature.chapters.cancel') }}</button>
-        <button type="button" data-testid="literature-chapter-remove-confirm" class="ui-dialog-btn ui-dialog-btn--danger" @click="removing && remove(removing)">{{ t('creator.literature.chapters.confirm') }}</button>
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="removing = null">
+          {{ t('creator.literature.chapters.cancel') }}
+        </button>
+        <button type="button" data-testid="literature-chapter-remove-confirm" class="ui-dialog-btn ui-dialog-btn--danger" @click="removing && remove(removing)">
+          {{ t('creator.literature.chapters.confirm') }}
+        </button>
       </template>
     </ModalDialog>
   </section>

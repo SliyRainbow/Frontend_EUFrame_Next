@@ -9,7 +9,7 @@ const customThemeCss = Object.entries(customColors).map(([mode, colors]) =>
 ).join('')
 
 async function measureContrast(locator: ReturnType<import('@playwright/test').Page['locator']>) {
-  return locator.evaluate(async element => {
+  return locator.evaluate(async (element) => {
     await Promise.all(element.getAnimations().map(animation => animation.finished.catch(() => {})))
     const style = getComputedStyle(element)
     const canvas = document.createElement('canvas')
@@ -22,7 +22,7 @@ async function measureContrast(locator: ReturnType<import('@playwright/test').Pa
       return Array.from(context.getImageData(0, 0, 1, 1).data)
     }
     function luminance(channels: number[]) {
-      const [r, g, b] = channels.slice(0, 3).map(channel => {
+      const [r, g, b] = channels.slice(0, 3).map((channel) => {
         const value = channel / 255
         return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
       })

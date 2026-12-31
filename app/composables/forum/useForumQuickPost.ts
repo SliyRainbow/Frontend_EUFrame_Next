@@ -93,10 +93,10 @@ export function useForumQuickPost(options: {
     result.value = null
     submitting.value = false
   }, { flush: 'sync' })
-  watch(options.activeBoard, value => {
+  watch(options.activeBoard, (value) => {
     if (!dirty.value && !busy.value) board.value = value ?? ''
   })
-  if (options.activeSubject) watch(options.activeSubject, value => {
+  if (options.activeSubject) watch(options.activeSubject, (value) => {
     if (!dirty.value && !busy.value) { topicName.value = value; inheritedSubject.value = value }
   })
   if (getCurrentScope()) onScopeDispose(() => files.clear())
@@ -132,7 +132,7 @@ export function useForumQuickPost(options: {
     }
     const request = requests.begin()
     error.value = null
-    const additions = selected.map(file => {
+    const additions = selected.map((file) => {
       const id = ++imageId
       files.set(id, file)
       return { id, name: file.name, url: '', state: 'uploading' as const, error: null }

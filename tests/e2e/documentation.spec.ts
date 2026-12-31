@@ -11,7 +11,7 @@ const guide = { id: '9007199254740993', categoryId: '1', categoryTitle: '开始�
 const list = (items: unknown[]) => ({ content: items, number: 0, totalPages: items.length ? 1 : 0, totalElements: items.length, size: 30, first: true, last: true })
 function holdResponse() {
   let release!: () => void
-  const wait = new Promise<void>(resolve => { release = resolve })
+  const wait = new Promise<void>((resolve) => { release = resolve })
   return { wait, release }
 }
 const catalog = [category,
@@ -34,11 +34,11 @@ async function login(page: Page, context: BrowserContext, target: string, role =
   await mockAuthenticatedBackground(context)
   let signedIn = false
   const profile = { id: '42', username: 'document-editor', nickname: 'Document editor', role, level: 1, experience: 0 }
-  await context.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, profile) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
+  await context.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, profile) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, 'api.authentication_required') }))
   await context.route('**/api/v1/messages/unread', route => fulfill(route, { total: 0 }))
   await context.route('**/api/v1/messages/notifications/unread', route => fulfill(route, { total: 0 }))
   await context.route('**/api/v1/admin/reports/summary', route => fulfill(route, { openTotal: 0, openByTargetType: {} }))
-  await context.route('**/api/v1/auth/login', async route => {
+  await context.route('**/api/v1/auth/login', async (route) => {
     signedIn = true
     await context.addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     await fulfill(route, profile)
@@ -54,15 +54,15 @@ test('readers search the dedicated catalog and navigate the document outline', a
   if (!info.project.name.includes('mobile')) await page.setViewportSize({ width: 1600, height: 960 })
   const catalogResponse = holdResponse()
   const documentResponse = holdResponse()
-  await context.route('**/api/v1/content/documents/categories', async route => { await catalogResponse.wait; return fulfill(route, catalog) })
+  await context.route('**/api/v1/content/documents/categories', async (route) => { await catalogResponse.wait; return fulfill(route, catalog) })
   const queries: string[] = []
-  await context.route(/\/api\/v1\/content\/documents(?:\?.*)?$/, async route => {
+  await context.route(/\/api\/v1\/content\/documents(?:\?.*)?$/, async (route) => {
     await catalogResponse.wait
     const keyword = new URL(route.request().url()).searchParams.get('keyword') ?? ''
     queries.push(keyword)
     return fulfill(route, list(examples.filter(document => `${document.title}${document.summary}`.includes(keyword))))
   })
-  await context.route('**/api/v1/content/documents/account', async route => { await documentResponse.wait; return fulfill(route, guide) })
+  await context.route('**/api/v1/content/documents/account', async (route) => { await documentResponse.wait; return fulfill(route, guide) })
   await login(page, context, '/docs', 'USER')
   try {
     await expect(page).toHaveURL(/\/docs$/)
@@ -100,15 +100,15 @@ test('readers search the dedicated catalog and navigate the document outline', a
 
 test('staff create a draft, publish it, and retain the server-generated identity', async ({ page, context }, info) => {
   let saved = { ...guide, title: '新文档', slug: 'new-guide', status: 'DRAFT', version: 0 }
-  const mutations: Array<{ method: string; body: Record<string, unknown> }> = []
+  const mutations: Array<{ method: string, body: Record<string, unknown> }> = []
   const editorResponse = holdResponse()
-  await context.route('**/api/v1/content/documents/categories', async route => { await editorResponse.wait; return fulfill(route, [category]) })
-  await context.route('**/api/v1/admin/content/documents', route => {
+  await context.route('**/api/v1/content/documents/categories', async (route) => { await editorResponse.wait; return fulfill(route, [category]) })
+  await context.route('**/api/v1/admin/content/documents', (route) => {
     mutations.push({ method: route.request().method(), body: route.request().postDataJSON() })
     saved = { ...saved, ...route.request().postDataJSON() }
     return fulfill(route, saved)
   })
-  await context.route(`**/api/v1/admin/content/documents/${guide.id}`, route => {
+  await context.route(`**/api/v1/admin/content/documents/${guide.id}`, (route) => {
     mutations.push({ method: route.request().method(), body: route.request().postDataJSON() })
     saved = { ...saved, ...route.request().postDataJSON(), version: saved.version + 1 }
     return fulfill(route, saved)
@@ -143,13 +143,13 @@ test('staff maintain categories alongside the document catalog', async ({ page, 
   if (!info.project.name.includes('mobile')) await page.setViewportSize({ width: 1600, height: 960 })
   const categories = [...catalog]
   const catalogResponse = holdResponse()
-  await context.route('**/api/v1/content/documents/categories', async route => { await catalogResponse.wait; return fulfill(route, categories) })
-  await context.route(/\/api\/v1\/admin\/content\/documents(?:\?.*)?$/, async route => {
+  await context.route('**/api/v1/content/documents/categories', async (route) => { await catalogResponse.wait; return fulfill(route, categories) })
+  await context.route(/\/api\/v1\/admin\/content\/documents(?:\?.*)?$/, async (route) => {
     await catalogResponse.wait
     const filtered = new URL(route.request().url()).searchParams.has('categoryId')
     return fulfill(route, list(filtered ? [] : examples))
   })
-  await context.route('**/api/v1/admin/content/documents/categories', route => {
+  await context.route('**/api/v1/admin/content/documents/categories', (route) => {
     const added = { ...route.request().postDataJSON(), id: '5', version: 0 }
     categories.push(added)
     return fulfill(route, added)
@@ -174,11 +174,13 @@ test('staff maintain categories alongside the document catalog', async ({ page, 
   await page.screenshot({ path: info.outputPath('documentation-manager.png'), scale: 'css' })
   async function openAdminDocSubmenu(targetPath: string) {
     const desktop = page.getByTestId('desktop-sidebar-region')
-    const nav = (await desktop.isVisible()) ? desktop : await (async () => {
-      const drawer = page.getByTestId('mobile-sidebar-drawer')
-      if ((await drawer.getAttribute('data-open')) !== 'true') await page.getByTestId('topbar-mobile-menu').click()
-      return drawer
-    })()
+    const nav = (await desktop.isVisible())
+      ? desktop
+      : await (async () => {
+          const drawer = page.getByTestId('mobile-sidebar-drawer')
+          if ((await drawer.getAttribute('data-open')) !== 'true') await page.getByTestId('topbar-mobile-menu').click()
+          return drawer
+        })()
     const toggle = nav.locator('[data-nav-toggle="admin-documentation"]')
     if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click()
     await nav.locator(`a[href="${targetPath}"]`).last().click()
@@ -203,13 +205,12 @@ test('failed catalog loads leave the skeleton and can retry without blocking nav
   let retrying = false
   let hasDocuments = false
   await context.route('**/api/v1/content/documents/categories', route => fulfill(route, catalog))
-  await context.route(/\/api\/v1\/content\/documents(?:\?.*)?$/, async route => {
+  await context.route(/\/api\/v1\/content\/documents(?:\?.*)?$/, async (route) => {
     await (retrying ? retry.wait : initial.wait)
-    return retrying ? fulfill(route, list(hasDocuments ? [guide] : [])) : route.fulfill({ status: 503, contentType: 'application/problem+json', json: apiProblem(503, "api.unavailable", "Unavailable") })
+    return retrying ? fulfill(route, list(hasDocuments ? [guide] : [])) : route.fulfill({ status: 503, contentType: 'application/problem+json', json: apiProblem(503, 'api.unavailable', 'Unavailable') })
   })
   await login(page, context, '/docs', 'USER')
-  try { await expect(page.getByTestId('documentation-catalog-skeleton')).toBeVisible() }
-  finally { initial.release() }
+  try { await expect(page.getByTestId('documentation-catalog-skeleton')).toBeVisible() } finally { initial.release() }
   await expect(page.getByTestId('documentation-catalog-skeleton')).toHaveCount(0)
   const failure = page.getByTestId('documentation-load-error')
   await expect(failure.getByRole('heading')).toHaveText('文档加载失败')
@@ -222,8 +223,7 @@ test('failed catalog loads leave the skeleton and can retry without blocking nav
   await page.screenshot({ path: info.outputPath('documentation-error-dark.png'), scale: 'css' })
   retrying = true
   await retryButton.click()
-  try { await expect(page.getByTestId('documentation-catalog-skeleton')).toBeVisible() }
-  finally { retry.release() }
+  try { await expect(page.getByTestId('documentation-catalog-skeleton')).toBeVisible() } finally { retry.release() }
   await expect(page.getByText('没有找到相关文档', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: '全部文档', exact: true })).toHaveCount(0)
   hasDocuments = true

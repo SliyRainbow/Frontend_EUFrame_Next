@@ -197,11 +197,15 @@ function clearImage() {
           </div>
         </div>
 
-        <p v-if="error" role="alert" class="ui-dialog-error">{{ error }}</p>
+        <p v-if="error" role="alert" class="ui-dialog-error">
+          {{ error }}
+        </p>
       </div>
 
       <template #actions>
-        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="dialogOpen = false">{{ t('common.cancel') }}</button>
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="dialogOpen = false">
+          {{ t('common.cancel') }}
+        </button>
       </template>
     </ModalDialog>
 

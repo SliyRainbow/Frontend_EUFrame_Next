@@ -73,7 +73,7 @@ watch(() => route.query?.orderId, () => {
   activeOrderId.value = isValidId(next) ? next : null
 })
 
-const tabs = computed<AdminToolbarTab[]>(() => FILTERS.map((key) => ({
+const tabs = computed<AdminToolbarTab[]>(() => FILTERS.map(key => ({
   key,
   label: key === 'ALL' ? t(`${PAGE}.filters.all`) : t(`admin.commerce.orderStatus.${key}`)
 })))
@@ -89,7 +89,7 @@ const columns = computed<AdminTableColumn[]>(() => [
 ])
 
 const merchantFilterLabel = computed(() => {
-  const name = rows.value.find((row) => row.merchantId === merchantId.value)?.merchantName
+  const name = rows.value.find(row => row.merchantId === merchantId.value)?.merchantName
   return t(`${PAGE}.merchantFilter`, { name: name || `#${merchantId.value}` })
 })
 
@@ -293,7 +293,9 @@ onMounted(() => {
               class="admin-code-link"
               @click.prevent="openOrderDrawer((row as Order).id)"
             >{{ (row as Order).orderNo }}<UIcon name="i-lucide-panel-right-open" class="size-3.5 shrink-0 opacity-65" /></NuxtLink>
-            <p class="text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]">{{ time((row as Order).createdAt) }}</p>
+            <p class="text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
+              {{ time((row as Order).createdAt) }}
+            </p>
           </div>
         </template>
 
@@ -326,7 +328,9 @@ onMounted(() => {
         </template>
 
         <template #cell-total="{ row }">
-          <p class="text-sm font-medium tabular-nums">{{ totalLabel(row as Order) }}</p>
+          <p class="text-sm font-medium tabular-nums">
+            {{ totalLabel(row as Order) }}
+          </p>
           <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
             {{ (row as Order).paymentMethod ? t(`admin.commerce.paymentMethod.${(row as Order).paymentMethod}`) : t(`${PAGE}.unpaid`) }}
           </p>

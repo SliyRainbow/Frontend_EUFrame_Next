@@ -82,24 +82,26 @@ export function useVideoDetailPage() {
       notFound: () => t('video.detail.notFound')
     },
     interactionArticleId: 'route',
-    sharePayload: (current, isLoaded) => isLoaded ? {
-      kind: 'VIDEO',
-      title: current.title,
-      coverUrl: current.player.posterUrl || null,
-      authorName: current.author.nickname,
-      authorAvatarUrl: current.author.avatarUrl,
-      metaBadge: current.episodes.length > 1
-        ? `${current.episodes.length}P`
-        : (current.player.duration && current.player.duration !== '00:00' ? current.player.duration : null),
-      summary: current.summary || richTextToPlainText(current.description),
-      tags: current.tags,
-      publishedAt: current.publishedAt
-    } : null,
+    sharePayload: (current, isLoaded) => isLoaded
+      ? {
+          kind: 'VIDEO',
+          title: current.title,
+          coverUrl: current.player.posterUrl || null,
+          authorName: current.author.nickname,
+          authorAvatarUrl: current.author.avatarUrl,
+          metaBadge: current.episodes.length > 1
+            ? `${current.episodes.length}P`
+            : (current.player.duration && current.player.duration !== '00:00' ? current.player.duration : null),
+          summary: current.summary || richTextToPlainText(current.description),
+          tags: current.tags,
+          publishedAt: current.publishedAt
+        }
+      : null,
     autoSyncLifecycle: false
   })
   const { authToken } = session
   const playerPanelRef = ref<{
-    injectRemoteDanmaku?: (payload: { text: string; color?: string; mode?: 0 | 1 | 2; time?: number }) => void
+    injectRemoteDanmaku?: (payload: { text: string, color?: string, mode?: 0 | 1 | 2, time?: number }) => void
     getCurrentTime?: () => number
     seek?: (seconds: number) => void
     requestAutoplayNext?: () => void
@@ -107,7 +109,7 @@ export function useVideoDetailPage() {
 
   const { autoplayNext, setAutoplayNext } = useVideoAutoplayPreference()
   const AUTOPLAY_COUNTDOWN_SECONDS = 5
-  const autoplayCountdown = ref<{ episode: VideoEpisodeDTO; remainingSeconds: number } | null>(null)
+  const autoplayCountdown = ref<{ episode: VideoEpisodeDTO, remainingSeconds: number } | null>(null)
   let autoplayTimer: ReturnType<typeof setInterval> | null = null
 
   function clearAutoplayTimer() {
@@ -207,7 +209,7 @@ export function useVideoDetailPage() {
     }
   })
 
-  const ownDanmakuFingerprints: Array<{ text: string; time: number; expireAt: number }> = []
+  const ownDanmakuFingerprints: Array<{ text: string, time: number, expireAt: number }> = []
 
   function rememberOwnDanmaku(text: string, time: number) {
     const now = Date.now()
@@ -230,7 +232,7 @@ export function useVideoDetailPage() {
     return false
   }
 
-  function handleDanmakuSend(payload: { text: string; color: string; mode: 0 | 1 | 2 }) {
+  function handleDanmakuSend(payload: { text: string, color: string, mode: 0 | 1 | 2 }) {
     const text = payload.text.trim()
     if (!text) return
     if (!isAuthenticated.value) {
@@ -285,7 +287,7 @@ export function useVideoDetailPage() {
     void refreshActions()
   })
 
-  watch(loaded, value => {
+  watch(loaded, (value) => {
     if (!value) return
     initializeActions()
     if (pageMounted.value) void loadDeferred()

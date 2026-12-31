@@ -99,7 +99,9 @@ async function confirmRevoke() {
       @confirm="confirmRevoke"
       @close="revokingApp = null"
     >
-      <p v-if="saveError" role="alert" class="mt-2 text-xs text-[var(--md-sys-color-error)]">{{ saveError }}</p>
+      <p v-if="saveError" role="alert" class="mt-2 text-xs text-[var(--md-sys-color-error)]">
+        {{ saveError }}
+      </p>
     </ConfirmDialog>
   </div>
 </template>

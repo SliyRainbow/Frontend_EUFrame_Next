@@ -46,7 +46,9 @@ const showUnitPrice = computed(() => props.order.lines.length > 1 || totalQuanti
         <div class="min-w-0 flex-1">
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div class="min-w-0 flex-1">
-              <h3 class="break-words text-sm font-semibold leading-6 text-[var(--md-sys-color-on-surface)]">{{ line.productTitle }}</h3>
+              <h3 class="break-words text-sm font-semibold leading-6 text-[var(--md-sys-color-on-surface)]">
+                {{ line.productTitle }}
+              </h3>
               <p
                 v-if="line.skuName"
                 class="mt-1 inline-flex max-w-full items-center truncate rounded-md bg-[var(--ef-content-card-surface)] px-2 py-0.5 text-xs text-[var(--md-sys-color-on-surface-variant)]"
@@ -61,7 +63,9 @@ const showUnitPrice = computed(() => props.order.lines.length > 1 || totalQuanti
                 :points="line.unitPricePoints"
                 class="font-medium text-[var(--md-sys-color-on-surface)]/80"
               />
-              <p :class="showUnitPrice ? 'mt-0.5' : 'mt-1'">× {{ line.quantity }}</p>
+              <p :class="showUnitPrice ? 'mt-0.5' : 'mt-1'">
+                × {{ line.quantity }}
+              </p>
             </div>
           </div>
           <slot name="line-actions" :line="line" />

@@ -17,7 +17,7 @@ it('debounces input and ignores late results after changing the search, account 
   const open = ref(true)
   const search = scope.run(() => useForumSubjectSearch(query, open))!
   let complete!: (rows: ForumSubject[]) => void
-  api.fetch.mockReturnValueOnce(new Promise<ForumSubject[]>(resolve => { complete = resolve }))
+  api.fetch.mockReturnValueOnce(new Promise<ForumSubject[]>((resolve) => { complete = resolve }))
   await vi.advanceTimersByTimeAsync(250)
   const signal = api.fetch.mock.lastCall![1].signal as AbortSignal
   query.value = 'new'

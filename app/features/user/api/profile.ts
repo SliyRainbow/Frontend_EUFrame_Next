@@ -53,12 +53,12 @@ export interface UserProfileVO {
   points?: string | number
 
   // 资料卡字段（仅 /me 完整返回；公开 /{id} 中私密字段会被脱敏）
-  birthday?: string | null      // ISO 日期 yyyy-MM-dd
+  birthday?: string | null // ISO 日期 yyyy-MM-dd
   birthdayMonthDay?: string | null // 公开资料只提供获准展示的 MM-dd，永不包含年份。
   gender?: 'MALE' | 'FEMALE' | 'SECRET' | string | null
   race?: string | null
   privacy?: 'PUBLIC' | 'FRIENDS' | 'PRIVATE' | string | null
-  location?: string | null      // 用户自填属地，区别于 ipLocation
+  location?: string | null // 用户自填属地，区别于 ipLocation
 
   // 三方绑定状态（仅 /me）
   qqBound?: boolean
@@ -202,7 +202,7 @@ export async function updateUserProfile(
 }
 
 /** Password changes have a separate limit and invalidate the account's existing sessions. */
-export function changeAccountPassword(oldPassword: string, newPassword: string, options: { apiBase?: string; fetcher?: Fetcher } = {}): Promise<void> {
+export function changeAccountPassword(oldPassword: string, newPassword: string, options: { apiBase?: string, fetcher?: Fetcher } = {}): Promise<void> {
   return requestNoContent(
     '/api/v1/me/password',
     { ...options, method: 'PUT', body: { oldPassword, newPassword } },

@@ -147,13 +147,13 @@ function confirmEscalate() {
   void act(
     signal => hasPayload
       ? escalateAfterSale(
-        afterSaleId.value,
-        {
-          ...(trimmedNote ? { rebuttalNote: trimmedNote } : {}),
-          ...(evidenceIds.length ? { evidenceAssetIds: evidenceIds } : {})
-        },
-        { apiBase, signal }
-      )
+          afterSaleId.value,
+          {
+            ...(trimmedNote ? { rebuttalNote: trimmedNote } : {}),
+            ...(evidenceIds.length ? { evidenceAssetIds: evidenceIds } : {})
+          },
+          { apiBase, signal }
+        )
       : escalateAfterSale(afterSaleId.value, { apiBase, signal }),
     'pages.afterSales.escalate.done',
     () => {
@@ -283,7 +283,9 @@ onMounted(() => { void load() })
               <h1 data-testid="after-sale-detail-status" class="text-lg font-bold tracking-tight text-[var(--md-sys-color-on-surface)] sm:text-xl">
                 {{ afterSaleStatusLabel(afterSale.status, 'buyer', t) }}
               </h1>
-              <p class="mt-1 text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)] sm:text-sm sm:leading-6">{{ afterSaleStatusHint(afterSale.status, 'buyer', t) }}</p>
+              <p class="mt-1 text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)] sm:text-sm sm:leading-6">
+                {{ afterSaleStatusHint(afterSale.status, 'buyer', t) }}
+              </p>
               <p v-if="deadlineText" data-testid="after-sale-detail-deadline" class="mt-1 text-xs leading-5 text-amber-700 sm:text-sm sm:leading-6 dark:text-amber-300">
                 {{ deadlineText }}
               </p>
@@ -325,8 +327,12 @@ onMounted(() => { void load() })
           data-testid="after-sale-detail-resolution"
           class="border-t border-slate-100 bg-[var(--ef-content-card-surface)]/45 px-5 py-3.5 sm:px-6 dark:border-slate-800"
         >
-          <h2 class="text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">{{ resolutionLabel }}</h2>
-          <p class="mt-1 whitespace-pre-line break-words text-sm leading-6 text-[var(--md-sys-color-on-surface)]">{{ afterSale.resolutionNote }}</p>
+          <h2 class="text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
+            {{ resolutionLabel }}
+          </h2>
+          <p class="mt-1 whitespace-pre-line break-words text-sm leading-6 text-[var(--md-sys-color-on-surface)]">
+            {{ afterSale.resolutionNote }}
+          </p>
         </section>
 
         <!-- 要寄回：寄到哪（可一键复制）+ 寄出后填运单号 -->
@@ -337,31 +343,51 @@ onMounted(() => { void load() })
         >
           <div v-if="afterSale.returnReceiverAddress" data-testid="after-sale-detail-return-address" class="space-y-2 rounded-2xl bg-[var(--ef-content-card-surface)] p-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <h2 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('pages.afterSales.returnAddress.title') }}</h2>
+              <h2 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+                {{ t('pages.afterSales.returnAddress.title') }}
+              </h2>
               <md-text-button data-testid="after-sale-detail-copy-address" @click="copyReturnAddress">
                 <span class="inline-flex items-center gap-1.5"><UIcon name="i-lucide-copy" class="size-4" />{{ t('pages.afterSales.returnAddress.copy') }}</span>
               </md-text-button>
             </div>
             <dl class="space-y-1 text-xs sm:text-sm">
               <div class="flex flex-wrap gap-2">
-                <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.returnAddress.receiver') }}</dt>
-                <dd class="text-[var(--md-sys-color-on-surface)]">{{ afterSale.returnReceiverName }}</dd>
+                <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+                  {{ t('pages.afterSales.returnAddress.receiver') }}
+                </dt>
+                <dd class="text-[var(--md-sys-color-on-surface)]">
+                  {{ afterSale.returnReceiverName }}
+                </dd>
               </div>
               <div class="flex flex-wrap gap-2">
-                <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.returnAddress.phone') }}</dt>
-                <dd class="tabular-nums text-[var(--md-sys-color-on-surface)]">{{ afterSale.returnReceiverPhone }}</dd>
+                <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+                  {{ t('pages.afterSales.returnAddress.phone') }}
+                </dt>
+                <dd class="tabular-nums text-[var(--md-sys-color-on-surface)]">
+                  {{ afterSale.returnReceiverPhone }}
+                </dd>
               </div>
               <div class="flex flex-wrap gap-2">
-                <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.returnAddress.address') }}</dt>
-                <dd class="min-w-0 break-words text-[var(--md-sys-color-on-surface)]">{{ afterSale.returnReceiverAddress }}</dd>
+                <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+                  {{ t('pages.afterSales.returnAddress.address') }}
+                </dt>
+                <dd class="min-w-0 break-words text-[var(--md-sys-color-on-surface)]">
+                  {{ afterSale.returnReceiverAddress }}
+                </dd>
               </div>
             </dl>
-            <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.returnAddress.hint') }}</p>
+            <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t('pages.afterSales.returnAddress.hint') }}
+            </p>
           </div>
 
           <form class="space-y-3" @submit.prevent="submitShipReturn">
-            <h2 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('pages.afterSales.shipReturn.title') }}</h2>
-            <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.shipReturn.hint') }}</p>
+            <h2 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+              {{ t('pages.afterSales.shipReturn.title') }}
+            </h2>
+            <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t('pages.afterSales.shipReturn.hint') }}
+            </p>
             <div class="grid gap-3 sm:grid-cols-2">
               <md-outlined-text-field
                 class="w-full"
@@ -398,20 +424,30 @@ onMounted(() => { void load() })
           data-testid="after-sale-detail-return-shipment"
           class="border-t border-slate-100 px-5 py-3.5 sm:px-6 dark:border-slate-800"
         >
-          <h2 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('pages.afterSales.returnShipment.title') }}</h2>
+          <h2 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+            {{ t('pages.afterSales.returnShipment.title') }}
+          </h2>
           <dl class="mt-2 space-y-1 text-xs sm:text-sm">
             <div class="flex flex-wrap gap-2">
-              <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.returnShipment.tracking') }}</dt>
+              <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+                {{ t('pages.afterSales.returnShipment.tracking') }}
+              </dt>
               <dd class="text-[var(--md-sys-color-on-surface)]">
                 <TrackingLink :carrier="afterSale.returnCarrier" :tracking-no="afterSale.returnTrackingNo" />
               </dd>
             </div>
             <div v-if="afterSale.returnShippedAt" class="flex flex-wrap gap-2">
-              <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.returnShipment.shippedAt') }}</dt>
-              <dd class="tabular-nums text-[var(--md-sys-color-on-surface)]"><time :datetime="afterSale.returnShippedAt">{{ formatAfterSaleTime(afterSale.returnShippedAt, locale) }}</time></dd>
+              <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+                {{ t('pages.afterSales.returnShipment.shippedAt') }}
+              </dt>
+              <dd class="tabular-nums text-[var(--md-sys-color-on-surface)]">
+                <time :datetime="afterSale.returnShippedAt">{{ formatAfterSaleTime(afterSale.returnShippedAt, locale) }}</time>
+              </dd>
             </div>
             <div v-if="afterSale.returnReceiverAddress" class="flex flex-wrap gap-2">
-              <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.returnAddress.address') }}</dt>
+              <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+                {{ t('pages.afterSales.returnAddress.address') }}
+              </dt>
               <dd class="min-w-0 break-words text-[var(--md-sys-color-on-surface)]">
                 {{ afterSale.returnReceiverName }} {{ afterSale.returnReceiverPhone }} · {{ afterSale.returnReceiverAddress }}
               </dd>
@@ -429,7 +465,9 @@ onMounted(() => { void load() })
         >
           <div class="flex flex-wrap items-baseline justify-between gap-3">
             <div>
-              <h2 id="after-sale-refund-heading" class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('pages.afterSales.refund.title') }}</h2>
+              <h2 id="after-sale-refund-heading" class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+                {{ t('pages.afterSales.refund.title') }}
+              </h2>
               <p v-if="refundValue" data-testid="after-sale-detail-refund-route" class="mt-0.5 text-xs text-[var(--md-sys-color-on-surface-variant)] sm:text-sm">
                 {{ refundExplanation(afterSale.paymentMethod, refundValue, t) }}
               </p>
@@ -439,7 +477,9 @@ onMounted(() => { void load() })
             </p>
           </div>
           <div v-if="detail.refunds.length" class="mt-3.5 border-t border-slate-100 pt-3.5 dark:border-slate-800">
-            <h3 class="mb-2.5 text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.refunds.title') }}</h3>
+            <h3 class="mb-2.5 text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t('pages.afterSales.refunds.title') }}
+            </h3>
             <AfterSaleRefundList :refunds="detail.refunds" />
           </div>
         </section>
@@ -450,22 +490,38 @@ onMounted(() => { void load() })
             class="p-5 sm:px-6"
             aria-labelledby="after-sale-info-heading"
           >
-            <h2 id="after-sale-info-heading" class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('pages.afterSales.info.title') }}</h2>
+            <h2 id="after-sale-info-heading" class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+              {{ t('pages.afterSales.info.title') }}
+            </h2>
             <dl class="mt-3.5 space-y-2.5 text-xs sm:text-sm">
               <div class="flex items-center justify-between gap-3">
-                <dt class="shrink-0 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.info.type') }}</dt>
-                <dd data-testid="after-sale-detail-type" class="text-[var(--md-sys-color-on-surface)]">{{ t(`pages.afterSales.type.${afterSale.type.toLowerCase()}`) }}</dd>
+                <dt class="shrink-0 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                  {{ t('pages.afterSales.info.type') }}
+                </dt>
+                <dd data-testid="after-sale-detail-type" class="text-[var(--md-sys-color-on-surface)]">
+                  {{ t(`pages.afterSales.type.${afterSale.type.toLowerCase()}`) }}
+                </dd>
               </div>
               <div class="flex items-start justify-between gap-3">
-                <dt class="shrink-0 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.info.reason') }}</dt>
-                <dd data-testid="after-sale-detail-reason" class="whitespace-pre-line break-words text-right text-[var(--md-sys-color-on-surface)]">{{ afterSale.reason }}</dd>
+                <dt class="shrink-0 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                  {{ t('pages.afterSales.info.reason') }}
+                </dt>
+                <dd data-testid="after-sale-detail-reason" class="whitespace-pre-line break-words text-right text-[var(--md-sys-color-on-surface)]">
+                  {{ afterSale.reason }}
+                </dd>
               </div>
               <div class="flex items-center justify-between gap-3">
-                <dt class="shrink-0 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.info.createdAt') }}</dt>
-                <dd class="tabular-nums text-[var(--md-sys-color-on-surface)]"><time :datetime="afterSale.createdAt">{{ formatAfterSaleTime(afterSale.createdAt, locale) }}</time></dd>
+                <dt class="shrink-0 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                  {{ t('pages.afterSales.info.createdAt') }}
+                </dt>
+                <dd class="tabular-nums text-[var(--md-sys-color-on-surface)]">
+                  <time :datetime="afterSale.createdAt">{{ formatAfterSaleTime(afterSale.createdAt, locale) }}</time>
+                </dd>
               </div>
               <div class="flex items-center justify-between gap-3">
-                <dt class="shrink-0 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.info.order') }}</dt>
+                <dt class="shrink-0 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                  {{ t('pages.afterSales.info.order') }}
+                </dt>
                 <dd class="min-w-0">
                   <NuxtLink
                     :to="`/account/orders/${afterSale.orderId}`"
@@ -478,8 +534,12 @@ onMounted(() => { void load() })
                 </dd>
               </div>
               <div class="flex items-center justify-between gap-3">
-                <dt class="shrink-0 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.info.shop') }}</dt>
-                <dd class="text-[var(--md-sys-color-on-surface)]">{{ afterSale.merchantName ?? t('pages.afterSales.unknownShop') }}</dd>
+                <dt class="shrink-0 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                  {{ t('pages.afterSales.info.shop') }}
+                </dt>
+                <dd class="text-[var(--md-sys-color-on-surface)]">
+                  {{ afterSale.merchantName ?? t('pages.afterSales.unknownShop') }}
+                </dd>
               </div>
             </dl>
           </section>
@@ -507,7 +567,9 @@ onMounted(() => { void load() })
         {{ t('pages.afterSales.withdraw.hint', { max: MAX_AFTER_SALE_REQUESTS_PER_ORDER }) }}
       </p>
       <template #actions>
-        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="confirming = null">{{ t('common.cancel') }}</button>
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="confirming = null">
+          {{ t('common.cancel') }}
+        </button>
         <button type="button" data-testid="after-sale-withdraw-confirm" :disabled="busy" class="ui-dialog-btn ui-dialog-btn--danger" @click="confirmWithdraw">
           {{ t('pages.afterSales.withdraw.confirm') }}
         </button>
@@ -523,7 +585,9 @@ onMounted(() => { void load() })
       @close="confirming = null"
     >
       <div class="ui-dialog-form">
-        <p class="m-0 text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.escalate.hint') }}</p>
+        <p class="m-0 text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t('pages.afterSales.escalate.hint') }}
+        </p>
 
         <div class="ui-dialog-field-group">
           <div class="flex items-center justify-between gap-2">
@@ -560,7 +624,9 @@ onMounted(() => { void load() })
         />
       </div>
       <template #actions>
-        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="confirming = null">{{ t('common.cancel') }}</button>
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="confirming = null">
+          {{ t('common.cancel') }}
+        </button>
         <button type="button" data-testid="after-sale-escalate-confirm" :disabled="busy || !escalateReady" class="ui-dialog-btn ui-dialog-btn--primary" @click="confirmEscalate">
           {{ t('pages.afterSales.escalate.confirm') }}
         </button>

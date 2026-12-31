@@ -291,8 +291,7 @@ export default {
       loggedOut: '已退出登录',
       registered: '注册成功，欢迎加入'
     }
-  }
-,
+  },
   /** 举报：作品/帖子/回复/评论/用户共用同一套文案。 */
   report: {
     action: '举报',

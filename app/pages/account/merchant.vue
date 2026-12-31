@@ -114,7 +114,9 @@ useSeo({
 <template>
   <section data-testid="account-merchant-page" class="ef-account-panel space-y-5 p-5 sm:p-6">
     <header class="space-y-1">
-      <h1 class="text-lg font-bold text-[var(--md-sys-color-on-surface)]">{{ t('account.merchant.title') }}</h1>
+      <h1 class="text-lg font-bold text-[var(--md-sys-color-on-surface)]">
+        {{ t('account.merchant.title') }}
+      </h1>
       <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
         {{ workspace.isMerchant.value ? t('account.merchant.credential.subtitle') : t('account.merchant.description') }}
       </p>
@@ -169,33 +171,57 @@ useSeo({
 
           <dl class="grid min-w-0 flex-1 gap-x-6 gap-y-3.5 text-sm sm:grid-cols-2">
             <div>
-              <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('account.merchant.credential.fields.shopName') }}</dt>
-              <dd class="mt-0.5 font-semibold text-[var(--md-sys-color-on-surface)]">{{ workspace.workspace.value.displayName }}</dd>
+              <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                {{ t('account.merchant.credential.fields.shopName') }}
+              </dt>
+              <dd class="mt-0.5 font-semibold text-[var(--md-sys-color-on-surface)]">
+                {{ workspace.workspace.value.displayName }}
+              </dd>
             </div>
             <div>
-              <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('account.merchant.credential.fields.owner') }}</dt>
-              <dd class="mt-0.5 font-medium text-[var(--md-sys-color-on-surface)]">{{ ownerDisplay }}</dd>
+              <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                {{ t('account.merchant.credential.fields.owner') }}
+              </dt>
+              <dd class="mt-0.5 font-medium text-[var(--md-sys-color-on-surface)]">
+                {{ ownerDisplay }}
+              </dd>
             </div>
             <div>
-              <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('account.merchant.credential.fields.tier') }}</dt>
-              <dd class="mt-0.5 font-mono text-xs font-medium text-[var(--md-sys-color-on-surface)]">{{ workspace.workspace.value.tierCode }}</dd>
+              <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                {{ t('account.merchant.credential.fields.tier') }}
+              </dt>
+              <dd class="mt-0.5 font-mono text-xs font-medium text-[var(--md-sys-color-on-surface)]">
+                {{ workspace.workspace.value.tierCode }}
+              </dd>
             </div>
             <div>
-              <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('account.merchant.credential.fields.privilege') }}</dt>
-              <dd class="mt-0.5 text-[var(--md-sys-color-on-surface)]">{{ shopPrivilegeLabel }}</dd>
+              <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                {{ t('account.merchant.credential.fields.privilege') }}
+              </dt>
+              <dd class="mt-0.5 text-[var(--md-sys-color-on-surface)]">
+                {{ shopPrivilegeLabel }}
+              </dd>
             </div>
             <div v-if="approvedDateLabel">
-              <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('account.merchant.credential.fields.approvedAt') }}</dt>
-              <dd class="mt-0.5 tabular-nums text-[var(--md-sys-color-on-surface)]">{{ approvedDateLabel }}</dd>
+              <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                {{ t('account.merchant.credential.fields.approvedAt') }}
+              </dt>
+              <dd class="mt-0.5 tabular-nums text-[var(--md-sys-color-on-surface)]">
+                {{ approvedDateLabel }}
+              </dd>
             </div>
             <div class="sm:col-span-2">
-              <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('account.merchant.credential.fields.summary') }}</dt>
+              <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                {{ t('account.merchant.credential.fields.summary') }}
+              </dt>
               <dd class="mt-0.5 leading-relaxed text-[var(--md-sys-color-on-surface)]">
                 {{ workspace.workspace.value.summary || t('account.merchant.credential.emptySummary') }}
               </dd>
             </div>
             <div v-if="merchant.application.value?.intendedProducts" class="sm:col-span-2">
-              <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('account.merchant.credential.fields.scope') }}</dt>
+              <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                {{ t('account.merchant.credential.fields.scope') }}
+              </dt>
               <dd class="mt-0.5 whitespace-pre-line leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
                 {{ merchant.application.value.intendedProducts }}
               </dd>
@@ -222,7 +248,9 @@ useSeo({
         <p v-if="merchant.application.value.reviewNote" class="mt-3 text-sm leading-relaxed">
           {{ t('account.merchant.reviewNote', { note: merchant.application.value.reviewNote }) }}
         </p>
-        <p class="mt-3 text-sm leading-relaxed opacity-90">{{ t(`${statusKey}Hint`) }}</p>
+        <p class="mt-3 text-sm leading-relaxed opacity-90">
+          {{ t(`${statusKey}Hint`) }}
+        </p>
 
         <md-outlined-button
           v-if="merchant.status.value === 'PENDING'"

@@ -143,7 +143,7 @@ async function share(href: string) {
 /** 正在取关的作者：同一个人连点两下只发一次请求、只弹一次提示 */
 const unfollowing = new Set<string>()
 
-async function unfollow(author: { id: string; name: string }) {
+async function unfollow(author: { id: string, name: string }) {
   if (unfollowing.has(author.id)) return
   unfollowing.add(author.id)
   try {
@@ -182,13 +182,17 @@ function react(entry: FollowingEntry) {
       class="flex flex-col items-center gap-3 py-16 text-slate-400"
     >
       <UIcon name="i-lucide-user-round-plus" class="size-10" />
-      <p class="text-sm">{{ t('feed.following.signIn.message') }}</p>
+      <p class="text-sm">
+        {{ t('feed.following.signIn.message') }}
+      </p>
       <button
         type="button"
         data-testid="following-signin-link"
         class="rounded-full border border-blue-100 bg-white px-4 py-2 text-sm font-semibold text-blue-600 transition hover:bg-blue-50 dark:border-blue-900/50 dark:bg-slate-900 dark:text-blue-300 dark:hover:bg-slate-800"
         @click="openAuthDialog('login')"
-      >{{ t('feed.following.signIn.action') }}</button>
+      >
+        {{ t('feed.following.signIn.action') }}
+      </button>
     </div>
 
     <div v-else class="flex items-start justify-center gap-6">
@@ -222,91 +226,93 @@ function react(entry: FollowingEntry) {
               ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'
               : 'text-slate-500 hover:bg-[var(--md-sys-color-surface-container)] dark:text-slate-400'"
             @click="selectFilter(filter)"
-          >{{ t(`feed.following.filter.${filter}`) }}</button>
-        </div>
-
-        <div v-bind="filterPanelAttrs()">
-        <div
-          v-if="timeline.author.value"
-          data-testid="following-author-scope"
-          class="mb-3 flex items-center gap-3 rounded-[var(--md-sys-shape-extra-large)] bg-[var(--ef-content-card-surface)] px-4 py-3"
-        >
-          <img
-            v-if="timeline.author.value.avatar"
-            loading="lazy"
-            decoding="async"
-            :src="timeline.author.value.avatar"
-            alt=""
-            class="size-9 shrink-0 rounded-full object-cover"
           >
-          <span v-else class="grid size-9 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500">
-            <UIcon name="i-lucide-user" class="size-4" />
-          </span>
-          <div class="min-w-0 flex-1">
-            <p class="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
-              {{ t('feed.following.scope.title', { name: timeline.author.value.name }) }}
-            </p>
-            <NuxtLink
-              :to="`/user/${encodeURIComponent(timeline.author.value.id)}`"
-              data-testid="following-author-scope-profile"
-              class="text-xs text-blue-600 hover:text-blue-500 dark:text-blue-300"
-            >{{ t('feed.following.scope.profile') }}</NuxtLink>
-          </div>
-          <button
-            type="button"
-            data-testid="following-author-scope-clear"
-            class="inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-3 text-xs font-semibold text-slate-600 transition-colors hover:bg-[var(--md-sys-color-surface-container)] dark:text-slate-300"
-            @click="selectAuthor(null)"
-          >
-            <UIcon name="i-lucide-x" class="size-3.5" />
-            {{ t('feed.following.scope.clear') }}
+            {{ t(`feed.following.filter.${filter}`) }}
           </button>
         </div>
 
-        <div v-if="showSkeleton" data-testid="home-following-skeleton" class="space-y-3">
-          <DynamicCardSkeleton v-for="index in 4" :key="index" />
-        </div>
-
-        <LoadErrorState v-else-if="showError" data-testid="home-following-error" :pending="timeline.pending.value" :message="resolveErrorMessage(timeline.error.value, t, 'home.loadFailed')" retry-test-id="home-following-retry" @retry="timeline.refresh()" />
-
-        <template v-else-if="showEmpty">
-          <EmptyState plain data-testid="home-following-empty" icon="i-lucide-users" :message="emptyMessage" />
-          <SuggestedCreatorList
-            v-if="suggestInline"
-            :creators="timeline.suggestedCreators.value"
-            :pending="timeline.suggestedCreatorsPending.value"
-            @followed="onCreatorFollowed"
-          />
-        </template>
-
-        <template v-else>
-          <ul data-testid="following-timeline" class="space-y-3">
-            <li v-for="entry in timeline.items.value" :key="followingEntryKey(entry)">
-              <DynamicCard
-                :entry="entry"
-                :reacting="timeline.reacting.value.includes(followingEntryKey(entry))"
-                @react="react"
-                @share="share"
-                @unfollow="unfollow"
-              />
-            </li>
-          </ul>
-
-          <div v-if="timeline.loadingMore.value" class="mt-3 space-y-3">
-            <DynamicCardSkeleton v-for="index in 2" :key="index" />
+        <div v-bind="filterPanelAttrs()">
+          <div
+            v-if="timeline.author.value"
+            data-testid="following-author-scope"
+            class="mb-3 flex items-center gap-3 rounded-[var(--md-sys-shape-extra-large)] bg-[var(--ef-content-card-surface)] px-4 py-3"
+          >
+            <img
+              v-if="timeline.author.value.avatar"
+              loading="lazy"
+              decoding="async"
+              :src="timeline.author.value.avatar"
+              alt=""
+              class="size-9 shrink-0 rounded-full object-cover"
+            >
+            <span v-else class="grid size-9 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500">
+              <UIcon name="i-lucide-user" class="size-4" />
+            </span>
+            <div class="min-w-0 flex-1">
+              <p class="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+                {{ t('feed.following.scope.title', { name: timeline.author.value.name }) }}
+              </p>
+              <NuxtLink
+                :to="`/user/${encodeURIComponent(timeline.author.value.id)}`"
+                data-testid="following-author-scope-profile"
+                class="text-xs text-blue-600 hover:text-blue-500 dark:text-blue-300"
+              >{{ t('feed.following.scope.profile') }}</NuxtLink>
+            </div>
+            <button
+              type="button"
+              data-testid="following-author-scope-clear"
+              class="inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-3 text-xs font-semibold text-slate-600 transition-colors hover:bg-[var(--md-sys-color-surface-container)] dark:text-slate-300"
+              @click="selectAuthor(null)"
+            >
+              <UIcon name="i-lucide-x" class="size-3.5" />
+              {{ t('feed.following.scope.clear') }}
+            </button>
           </div>
 
-          <LoadErrorState v-if="timeline.error.value" data-testid="home-following-load-more-error" compact :pending="timeline.loadingMore.value" :message="t('home.loadMoreFailed')" retry-test-id="home-following-load-more-retry" @retry="timeline.loadMore()" />
+          <div v-if="showSkeleton" data-testid="home-following-skeleton" class="space-y-3">
+            <DynamicCardSkeleton v-for="index in 4" :key="index" />
+          </div>
 
-          <InfiniteScrollSentinel
-            v-if="active && !timeline.error.value"
-            data-testid="home-following-sentinel"
-            silent-loading
-            :has-more="timeline.hasMore.value"
-            :loading-more="timeline.loadingMore.value"
-            @load-more="timeline.loadMore()"
-          />
-        </template>
+          <LoadErrorState v-else-if="showError" data-testid="home-following-error" :pending="timeline.pending.value" :message="resolveErrorMessage(timeline.error.value, t, 'home.loadFailed')" retry-test-id="home-following-retry" @retry="timeline.refresh()" />
+
+          <template v-else-if="showEmpty">
+            <EmptyState plain data-testid="home-following-empty" icon="i-lucide-users" :message="emptyMessage" />
+            <SuggestedCreatorList
+              v-if="suggestInline"
+              :creators="timeline.suggestedCreators.value"
+              :pending="timeline.suggestedCreatorsPending.value"
+              @followed="onCreatorFollowed"
+            />
+          </template>
+
+          <template v-else>
+            <ul data-testid="following-timeline" class="space-y-3">
+              <li v-for="entry in timeline.items.value" :key="followingEntryKey(entry)">
+                <DynamicCard
+                  :entry="entry"
+                  :reacting="timeline.reacting.value.includes(followingEntryKey(entry))"
+                  @react="react"
+                  @share="share"
+                  @unfollow="unfollow"
+                />
+              </li>
+            </ul>
+
+            <div v-if="timeline.loadingMore.value" class="mt-3 space-y-3">
+              <DynamicCardSkeleton v-for="index in 2" :key="index" />
+            </div>
+
+            <LoadErrorState v-if="timeline.error.value" data-testid="home-following-load-more-error" compact :pending="timeline.loadingMore.value" :message="t('home.loadMoreFailed')" retry-test-id="home-following-load-more-retry" @retry="timeline.loadMore()" />
+
+            <InfiniteScrollSentinel
+              v-if="active && !timeline.error.value"
+              data-testid="home-following-sentinel"
+              silent-loading
+              :has-more="timeline.hasMore.value"
+              :loading-more="timeline.loadingMore.value"
+              @load-more="timeline.loadMore()"
+            />
+          </template>
         </div>
       </div>
 

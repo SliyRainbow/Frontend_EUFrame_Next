@@ -56,7 +56,7 @@ function sourceAdvisories(vulnerabilities, packageName, visited = new Set()) {
   }
   if (visited.has(packageName)) return []
   const nextVisited = new Set([...visited, packageName])
-  return vulnerabilities[packageName].via.flatMap(source => {
+  return vulnerabilities[packageName].via.flatMap((source) => {
     if (typeof source === 'string') return sourceAdvisories(vulnerabilities, source, nextVisited)
     if (!isRecord(source) || !severities.includes(source.severity)
       || ['name', 'dependency', 'url', 'range'].some(key => typeof source[key] !== 'string' || !source[key])) {
@@ -116,27 +116,31 @@ export function assessNpmAudit(report, cveRecord, withdrawalEvidence = {}) {
     rawCounts: report.metadata.vulnerabilities,
     blocking: allAdvisories.filter(advisory => !matchesRejectedAdvisory(advisory)
       && !matchesWithdrawnPicomatchAdvisory(advisory)),
-    rejected: hasRejectedAdvisory ? [{
-      advisory: rejectedAdvisoryUrl,
-      cve: rejectedCveId,
-      reason: rejectedReason,
-      source: cveRecordUrl,
-      packages: [...packageSources.entries()]
-        .filter(([, sources]) => sources.every(matchesRejectedAdvisory))
-        .map(([packageName]) => packageName).sort()
-    }] : [],
-    withdrawn: hasWithdrawnAdvisory ? [{
-      advisory: picomatchAdvisoryUrl,
-      cve: picomatchCveId,
-      cveState: withdrawalEvidence.cve.cveMetadata.state,
-      cveSource: picomatchCveRecordUrl,
-      source: picomatchAdvisoryRecordUrl,
-      withdrawnAt: picomatchWithdrawalDate,
-      maintainerStatement: picomatchMaintainerStatementUrl,
-      packages: [...packageSources.entries()]
-        .filter(([, sources]) => sources.every(matchesWithdrawnPicomatchAdvisory))
-        .map(([packageName]) => packageName).sort()
-    }] : []
+    rejected: hasRejectedAdvisory
+      ? [{
+          advisory: rejectedAdvisoryUrl,
+          cve: rejectedCveId,
+          reason: rejectedReason,
+          source: cveRecordUrl,
+          packages: [...packageSources.entries()]
+            .filter(([, sources]) => sources.every(matchesRejectedAdvisory))
+            .map(([packageName]) => packageName).sort()
+        }]
+      : [],
+    withdrawn: hasWithdrawnAdvisory
+      ? [{
+          advisory: picomatchAdvisoryUrl,
+          cve: picomatchCveId,
+          cveState: withdrawalEvidence.cve.cveMetadata.state,
+          cveSource: picomatchCveRecordUrl,
+          source: picomatchAdvisoryRecordUrl,
+          withdrawnAt: picomatchWithdrawalDate,
+          maintainerStatement: picomatchMaintainerStatementUrl,
+          packages: [...packageSources.entries()]
+            .filter(([, sources]) => sources.every(matchesWithdrawnPicomatchAdvisory))
+            .map(([packageName]) => packageName).sort()
+        }]
+      : []
   }
 }
 
@@ -192,7 +196,7 @@ async function main() {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  await main().catch(error => {
+  await main().catch((error) => {
     process.stderr.write(`Dependency audit failed: ${error instanceof Error ? error.message : String(error)}\n`)
     process.exitCode = 1
   })

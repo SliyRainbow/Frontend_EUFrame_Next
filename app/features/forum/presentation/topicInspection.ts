@@ -8,7 +8,8 @@ export function countVisibleTopicCharacters(body: HTMLElement | null): number {
     acceptNode(node) {
       return node instanceof HTMLElement
         && node.matches('[data-hide], [data-hide-locked], details:not([open]), [data-spoiler], [data-smiley]')
-        ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
+        ? NodeFilter.FILTER_REJECT
+        : NodeFilter.FILTER_ACCEPT
     }
   })
   for (let node = tree.nextNode(); node; node = tree.nextNode()) {

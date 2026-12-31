@@ -19,6 +19,8 @@ const summary = computed(() => props.text?.trim() ?? '')
       <span class="ef-shimmer block h-3 w-full rounded-[var(--md-sys-shape-extra-large)]" />
       <span class="ef-shimmer block h-3 w-4/5 rounded-[var(--md-sys-shape-extra-large)]" />
     </template>
-    <template v-else>{{ summary }}</template>
+    <template v-else>
+      {{ summary }}
+    </template>
   </p>
 </template>

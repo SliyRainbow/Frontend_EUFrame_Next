@@ -3,7 +3,7 @@ import { useNuxtApp, useState } from '#imports'
 import { ApiError } from '../../services/http'
 import { useAuthSession } from './useAuthSession'
 
-interface ResourceLoad { controller: AbortController; promise: Promise<void> }
+interface ResourceLoad { controller: AbortController, promise: Promise<void> }
 // Promises never enter the SSR payload. Each SSR request has its own Nuxt app.
 const activeLoads = new WeakMap<object, Map<string, ResourceLoad>>()
 

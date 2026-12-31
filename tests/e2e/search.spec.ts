@@ -50,11 +50,11 @@ test('an empty music search has no stale cards or empty frame while loading and 
   const result = page.getByTestId('search-page')
   await expect(result.getByTestId('game-card')).toBeVisible()
   let release!: () => void
-  const gate = new Promise<void>(resolve => { release = resolve })
+  const gate = new Promise<void>((resolve) => { release = resolve })
   let fail = true
-  await page.route('**/api/v1/search/result?**', async route => {
+  await page.route('**/api/v1/search/result?**', async (route) => {
     await gate
-    if (fail) await route.fulfill({ status: 503, contentType: 'application/problem+json', body: JSON.stringify(apiProblem(503, "api.unavailable")) })
+    if (fail) await route.fulfill({ status: 503, contentType: 'application/problem+json', body: JSON.stringify(apiProblem(503, 'api.unavailable')) })
     else await route.continue()
   })
   await result.getByTestId('search-tab-music').click()

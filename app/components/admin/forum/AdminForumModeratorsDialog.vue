@@ -178,7 +178,9 @@ function report(error: unknown) {
     <div class="ui-dialog-form">
       <!-- 现任版主 -->
       <div>
-        <p class="ui-dialog-field-label m-0">{{ t('admin.forum.moderators.current') }}</p>
+        <p class="ui-dialog-field-label m-0">
+          {{ t('admin.forum.moderators.current') }}
+        </p>
         <p v-if="loading" class="mt-2 px-0.5 text-sm text-[var(--md-sys-color-on-surface-variant)]">
           {{ t('admin.common.loading') }}
         </p>
@@ -215,7 +217,9 @@ function report(error: unknown) {
             :aria-label="t('admin.forum.moderators.searchLabel')"
           >
         </label>
-        <p class="ui-dialog-field__hint m-0">{{ t('admin.forum.moderators.searchHint') }}</p>
+        <p class="ui-dialog-field__hint m-0">
+          {{ t('admin.forum.moderators.searchHint') }}
+        </p>
         <p v-if="searching" class="mt-1 px-0.5 text-sm text-[var(--md-sys-color-on-surface-variant)]">
           {{ t('admin.common.loading') }}
         </p>

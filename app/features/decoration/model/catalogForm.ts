@@ -41,7 +41,7 @@ export function emptyCatalogForm(): CatalogForm {
   return { ...emptyListingForm(), imageUrl: '', titleText: '', color: '#6750a4' }
 }
 
-export function catalogFormOf(item: DecorationItem & { listed: boolean; sortOrder: number }): CatalogForm {
+export function catalogFormOf(item: DecorationItem & { listed: boolean, sortOrder: number }): CatalogForm {
   return {
     ...listingFormOf(item, { pointsOnly: true }),
     imageUrl: item.imageUrl ?? '',

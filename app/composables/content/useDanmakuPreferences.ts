@@ -128,7 +128,7 @@ export function useDanmakuPreferences() {
     persistImmediate({ ...preferences.value, shield }, 'display')
   }
 
-  function addKeyword(raw: string): { ok: true } | { ok: false; error: AddDanmakuKeywordError } {
+  function addKeyword(raw: string): { ok: true } | { ok: false, error: AddDanmakuKeywordError } {
     const trimmed = raw.trim().slice(0, DANMAKU_MAX_KEYWORD_LENGTH)
     if (!trimmed) return { ok: false, error: 'empty' }
     if (preferences.value.shield.keywords.length >= DANMAKU_MAX_KEYWORDS) {
@@ -158,7 +158,7 @@ export function useDanmakuPreferences() {
     }, 'display')
   }
 
-  function addRegex(raw: string): { ok: true } | { ok: false; error: AddDanmakuRegexError } {
+  function addRegex(raw: string): { ok: true } | { ok: false, error: AddDanmakuRegexError } {
     if (preferences.value.shield.regexes.length >= DANMAKU_MAX_REGEXES) {
       return { ok: false, error: 'limit' }
     }
@@ -211,7 +211,7 @@ export function useDanmakuPreferences() {
     persistImmediate(createDefaultDanmakuPreferences())
   }
 
-  function isDanmakuAllowed(item: { text?: string; mode?: number }): boolean {
+  function isDanmakuAllowed(item: { text?: string, mode?: number }): boolean {
     return shouldAllowDanmaku(item, preferences.value, compiledRegexes.value)
   }
 

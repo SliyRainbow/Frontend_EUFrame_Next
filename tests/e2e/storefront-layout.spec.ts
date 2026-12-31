@@ -29,7 +29,7 @@ async function background(page: Page) {
   page.on('pageerror', error => errors.push(error.message))
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await mockAuthenticatedBackground(page)
-  await page.route('**/api/v1/me/profile', route => route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
+  await page.route('**/api/v1/me/profile', route => route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, 'api.authentication_required') }))
   await page.route('**/api/v1/system/settings', route => fulfill(route, {}))
   await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { terms: [] }))
   await page.route('**/api/v1/commerce/storefront/categories', route => fulfill(route, categories))
@@ -39,12 +39,12 @@ async function background(page: Page) {
       minPriceAmount: null, minPricePoints: 499, originalAmount: null, originalPoints: 998 }],
     departments: categories.slice(0, 4).map((category, index) => ({ category, products: index === 3 ? [products[index + 4]] : [products[index + 4], products[index + 10]] }))
   }))
-  await page.route('**/api/v1/commerce/storefront/products?**', route => {
+  await page.route('**/api/v1/commerce/storefront/products?**', (route) => {
     const query = new URL(route.request().url()).searchParams
     const list = query.has('categoryId') ? products.filter(product => product.categoryId === query.get('categoryId')) : products
     return fulfill(route, { content: list, totalElements: list.length, totalPages: 1, number: 0, size: 20 })
   })
-  await page.route('**/storefront-layout-*.svg', route => {
+  await page.route('**/storefront-layout-*.svg', (route) => {
     const index = Number(/storefront-layout-(\d+)/.exec(route.request().url())?.[1] ?? 0)
     const colors = ['#b4c9e0', '#dcc1c9', '#bfd4c5', '#d8c5a4']
     return route.fulfill({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600"><rect width="600" height="600" fill="${colors[index % colors.length]}"/><circle cx="300" cy="285" r="210" fill="#faf6ee"/><path d="M170 380L270 170L440 410Z" fill="#8774ac"/><circle cx="350" cy="245" r="72" fill="#dba790"/></svg>` })
@@ -83,7 +83,7 @@ test('storefront keeps compact aligned cards, authentic promotion prices and res
     await page.emulateMedia({ colorScheme: theme })
     for (const width of info.project.name.includes('mobile') ? [412, 320] : [2160, 1440, 1024]) {
       await page.setViewportSize({ width, height: 1080 })
-      await page.getByTestId('app-content').evaluate(element => { element.scrollTop = 0 })
+      await page.getByTestId('app-content').evaluate((element) => { element.scrollTop = 0 })
       expect(await catalog.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
       const promotion = page.getByTestId('storefront-promotion-product').first()
       await expect(promotion.getByTestId('storefront-promotion-discount')).toBeVisible()
@@ -91,7 +91,7 @@ test('storefront keeps compact aligned cards, authentic promotion prices and res
       await expect(promotion.getByTestId('storefront-promotion-original').locator('[data-price-amount="points"]')).toHaveCSS('text-decoration-line', 'line-through')
       expect(await page.getByTestId('storefront-promotions').evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
       if (width < 640) {
-        const allShown = await page.getByTestId('storefront-promotion-product').evaluateAll(cards => cards.every(card => {
+        const allShown = await page.getByTestId('storefront-promotion-product').evaluateAll(cards => cards.every((card) => {
           const box = card.getBoundingClientRect()
           const image = card.querySelector('img')?.getBoundingClientRect()
           const text = card.querySelector('p')?.getBoundingClientRect()
@@ -133,7 +133,7 @@ test('storefront keeps compact aligned cards, authentic promotion prices and res
 test('storefront rotates arrivals when motion is enabled and renders empty shelves without an outer frame', async ({ page }, info) => {
   await background(page)
   await page.emulateMedia({ reducedMotion: 'no-preference' })
-  await page.route('**/api/v1/commerce/storefront/products?**', route => {
+  await page.route('**/api/v1/commerce/storefront/products?**', (route) => {
     const query = new URL(route.request().url()).searchParams
     const list = query.get('categoryId') === '29'
       ? []
@@ -152,7 +152,7 @@ test('storefront rotates arrivals when motion is enabled and renders empty shelv
   const emptyState = page.getByTestId('empty-state')
   await expect(emptyState).toBeVisible()
   await expect(emptyState).toHaveClass(/ui-empty-state--plain/)
-  const unframed = await emptyState.evaluate(element => {
+  const unframed = await emptyState.evaluate((element) => {
     const style = getComputedStyle(element)
     return style.borderTopWidth === '0px' && style.backgroundColor === 'rgba(0, 0, 0, 0)'
   })

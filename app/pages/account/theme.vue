@@ -150,8 +150,12 @@ watch(editor.open, (open) => { if (!open) void load() })
 <template>
   <section data-testid="account-theme-page" class="ef-account-panel space-y-5 p-5 sm:p-6">
     <header>
-      <h1 class="sr-only">{{ t('theme.page.title') }}</h1>
-      <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{{ t('theme.page.description') }}</p>
+      <h1 class="sr-only">
+        {{ t('theme.page.title') }}
+      </h1>
+      <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+        {{ t('theme.page.description') }}
+      </p>
     </header>
 
     <input ref="fileInput" data-testid="account-theme-import-file" type="file" accept="application/json,.json" class="hidden" @change="importFile">
@@ -168,13 +172,17 @@ watch(editor.open, (open) => { if (!open) void load() })
         <span class="grid size-10 shrink-0 place-items-center rounded-full bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]">
           <UIcon name="i-lucide-palette" class="size-5" />
         </span>
-        <p class="self-center text-sm leading-relaxed text-[var(--md-sys-color-on-surface)]">{{ t('theme.page.empty') }}</p>
+        <p class="self-center text-sm leading-relaxed text-[var(--md-sys-color-on-surface)]">
+          {{ t('theme.page.empty') }}
+        </p>
       </div>
       <div class="flex flex-wrap gap-2">
         <md-filled-button data-testid="account-theme-create" :disabled="editor.busy.value || undefined" @click="editor.start()">
           {{ t('theme.page.create') }}
         </md-filled-button>
-        <md-outlined-button data-testid="account-theme-import" @click="fileInput?.click()">{{ t('theme.page.import') }}</md-outlined-button>
+        <md-outlined-button data-testid="account-theme-import" @click="fileInput?.click()">
+          {{ t('theme.page.import') }}
+        </md-outlined-button>
       </div>
     </div>
 
@@ -205,8 +213,12 @@ watch(editor.open, (open) => { if (!open) void load() })
         >
           {{ t(mine.enabled ? 'theme.page.pause' : 'theme.page.resume') }}
         </md-outlined-button>
-        <md-text-button data-testid="account-theme-export" @click="exportFile">{{ t('theme.page.export') }}</md-text-button>
-        <md-text-button data-testid="account-theme-import" @click="fileInput?.click()">{{ t('theme.page.import') }}</md-text-button>
+        <md-text-button data-testid="account-theme-export" @click="exportFile">
+          {{ t('theme.page.export') }}
+        </md-text-button>
+        <md-text-button data-testid="account-theme-import" @click="fileInput?.click()">
+          {{ t('theme.page.import') }}
+        </md-text-button>
         <md-text-button data-testid="account-theme-remove" :disabled="busy || undefined" @click="confirmingReset = true">
           {{ t('theme.page.remove') }}
         </md-text-button>
@@ -214,15 +226,23 @@ watch(editor.open, (open) => { if (!open) void load() })
     </template>
 
     <aside :aria-label="t('theme.page.safetyTitle')" class="ef-account-subcard space-y-1 p-4 text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
-      <p class="font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('theme.page.safetyTitle') }}</p>
+      <p class="font-semibold text-[var(--md-sys-color-on-surface)]">
+        {{ t('theme.page.safetyTitle') }}
+      </p>
       <p>{{ t('theme.page.safety') }}</p>
     </aside>
 
     <ModalDialog :open="confirmingReset" data-testid="account-theme-remove-dialog" icon="i-lucide-trash-2" :title="t('theme.page.removeTitle')" @close="confirmingReset = false">
-      <p class="ui-dialog-lead">{{ t('theme.page.removeMessage') }}</p>
+      <p class="ui-dialog-lead">
+        {{ t('theme.page.removeMessage') }}
+      </p>
       <template #actions>
-        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="confirmingReset = false">{{ t('common.cancel') }}</button>
-        <button type="button" data-testid="account-theme-remove-confirm" class="ui-dialog-btn ui-dialog-btn--danger" @click="reset">{{ t('theme.page.remove') }}</button>
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="confirmingReset = false">
+          {{ t('common.cancel') }}
+        </button>
+        <button type="button" data-testid="account-theme-remove-confirm" class="ui-dialog-btn ui-dialog-btn--danger" @click="reset">
+          {{ t('theme.page.remove') }}
+        </button>
       </template>
     </ModalDialog>
   </section>

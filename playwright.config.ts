@@ -2,6 +2,7 @@ import { defineConfig, devices } from '@playwright/test'
 
 const port = Number(process.env.EUFRAME_E2E_PORT || 3100)
 const baseURL = process.env.EUFRAME_E2E_BASE_URL || `http://127.0.0.1:${port}`
+const skipBuild = process.env.EUFRAME_E2E_SKIP_BUILD === '1' || process.env.EUFRAME_E2E_SKIP_BUILD === 'true'
 const browserChannel = process.env.EUFRAME_E2E_BROWSER_CHANNEL
 const browserExecutablePath = process.env.EUFRAME_E2E_EXECUTABLE_PATH
 const browserUse = browserChannel ? { channel: browserChannel } : {}
@@ -31,7 +32,9 @@ export default defineConfig({
   webServer: process.env.EUFRAME_E2E_BASE_URL
     ? undefined
     : {
-        command: `npm run build && npm run preview -- --port ${port}`,
+        command: skipBuild
+          ? `npm run preview -- --port ${port}`
+          : `npm run build && npm run preview -- --port ${port}`,
         url: baseURL,
         reuseExistingServer: !process.env.CI,
         timeout: 120_000,

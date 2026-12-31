@@ -12,7 +12,7 @@ const moderation = { hasAnyAuthority: ref(true), load: vi.fn() }
 vi.mock('../../app/composables/forum/useForumModeration', () => ({ useForumModeration: () => moderation }))
 function deferred<T>() {
   let resolve!: (value: T) => void
-  const promise = new Promise<T>(done => { resolve = done })
+  const promise = new Promise<T>((done) => { resolve = done })
   return { promise, resolve }
 }
 const result = (title: string, hasMore = false) => ({ items: [{ id: title, title }], hasMore, nextCursor: hasMore ? 'next' : null } as ForumTopicPage)

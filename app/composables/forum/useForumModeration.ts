@@ -22,7 +22,7 @@ import {
 import type { ApiId } from '../../utils/id'
 
 const EMPTY_SCOPE: ForumModeratorScope = { siteWide: false, boardSlugs: [] }
-interface ScopeLoad { controller: AbortController; promise: Promise<void> }
+interface ScopeLoad { controller: AbortController, promise: Promise<void> }
 const activeLoads = new WeakMap<object, ScopeLoad>()
 
 export function useForumModeration(options: { immediate?: boolean } = {}) {

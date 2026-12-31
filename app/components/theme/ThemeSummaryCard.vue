@@ -69,23 +69,37 @@ const layoutNotes = computed(() => {
     </div>
     <dl class="grid gap-x-4 gap-y-2 p-4 text-sm sm:grid-cols-2">
       <div>
-        <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('theme.summary.background') }}</dt>
+        <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t('theme.summary.background') }}
+        </dt>
         <dd>{{ t(`theme.background.styles.${settings.background.style}`) }}</dd>
       </div>
       <div>
-        <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('theme.summary.font') }}</dt>
-        <dd :style="{ fontFamily: fontStack(settings.font) ?? undefined }">{{ t(`theme.typography.fonts.${settings.font}`) }}</dd>
+        <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t('theme.summary.font') }}
+        </dt>
+        <dd :style="{ fontFamily: fontStack(settings.font) ?? undefined }">
+          {{ t(`theme.typography.fonts.${settings.font}`) }}
+        </dd>
       </div>
       <div>
-        <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('theme.summary.corners') }}</dt>
+        <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t('theme.summary.corners') }}
+        </dt>
         <dd>{{ t(`theme.typography.corners.${settings.corners}`) }}</dd>
       </div>
       <div>
-        <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('theme.summary.scale') }}</dt>
-        <dd class="tabular-nums">{{ settings.scale }}%</dd>
+        <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t('theme.summary.scale') }}
+        </dt>
+        <dd class="tabular-nums">
+          {{ settings.scale }}%
+        </dd>
       </div>
       <div class="sm:col-span-2">
-        <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('theme.summary.layout') }}</dt>
+        <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t('theme.summary.layout') }}
+        </dt>
         <dd data-testid="theme-summary-layout" class="mt-1 flex flex-wrap gap-1.5">
           <span
             v-for="note in (layoutNotes.length ? layoutNotes : [t('theme.summary.layoutDefault')])"

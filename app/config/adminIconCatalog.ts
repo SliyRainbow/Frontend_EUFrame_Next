@@ -3,13 +3,13 @@
  * 按六大业务语义分组精选 72 个已在 `@iconify-json/lucide` 静态集内置的线性图标，
  * 供「作品分类」与「论坛版块」在后台弹窗内可视化点选与中英文关键词即时检索，零额外运行时图标包体积。
  */
-export type AdminIconCategoryKey =
-  | 'media'
-  | 'creative'
-  | 'reading'
-  | 'gamingTech'
-  | 'community'
-  | 'badges'
+export type AdminIconCategoryKey
+  = | 'media'
+    | 'creative'
+    | 'reading'
+    | 'gamingTech'
+    | 'community'
+    | 'badges'
 
 export interface AdminIconEntry {
   /** Iconify 图标名（如 `i-lucide-film`） */

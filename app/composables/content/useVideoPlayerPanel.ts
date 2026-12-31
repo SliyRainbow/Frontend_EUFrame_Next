@@ -56,7 +56,7 @@ export function useVideoPlayerPanel(
   const resumeStore = useVideoResumeStore()
   const resumeNotice = ref<VideoResumeNotice | null>(null)
   let resumeNoticeTimer: ReturnType<typeof setTimeout> | null = null
-  let activeResumeTarget: { resourceId: string; episodeId: string } | null = null
+  let activeResumeTarget: { resourceId: string, episodeId: string } | null = null
   let restoredForTargetKey: string | null = null
   let clearedResumeTargetKey: string | null = null
   let lastResumeSaveAt = 0
@@ -81,7 +81,7 @@ export function useVideoPlayerPanel(
 
   const danmakuPrefs = useDanmakuPreferences()
 
-  interface DanmakuModeOption { value: 0 | 1 | 2; label: string; icon: string }
+  interface DanmakuModeOption { value: 0 | 1 | 2, label: string, icon: string }
   const DANMAKU_MODES = computed<DanmakuModeOption[]>(() => [
     { value: 0, label: t('video.detail.modes.scroll'), icon: 'i-lucide-arrow-right-left' },
     { value: 1, label: t('video.detail.modes.top'), icon: 'i-lucide-align-vertical-justify-start' },
@@ -258,7 +258,7 @@ export function useVideoPlayerPanel(
     return 0
   }
 
-  function currentResumeTarget(): { resourceId: string; episodeId: string } {
+  function currentResumeTarget(): { resourceId: string, episodeId: string } {
     return activeResumeTarget ?? { resourceId: props.resourceId, episodeId: props.episodeId }
   }
 
@@ -460,30 +460,30 @@ export function useVideoPlayerPanel(
         volume: 0.6,
         autoplay: false,
 
-        pip: true,                    // 画中画
-        autoSize: false,              // 不自动调整视频尺寸（我们用 aspect-video 容器控制）
-        autoMini: !props.preview,     // 离开视口时自动迷你播放；审核台里浮窗会挡住审核面板
-        screenshot: true,             // 截图按钮
-        setting: true,                // 设置面板
-        flip: true,                   // 镜像翻转
-        playbackRate: true,           // 倍速播放
-        aspectRatio: true,            // 画面比例切换
-        fullscreen: true,             // 真全屏
-        fullscreenWeb: true,          // 网页全屏
-        miniProgressBar: true,        // 迷你进度条（控制栏隐藏后底部细线）
-        mutex: true,                  // 互斥：同页面只有一个播放器播放
-        backdrop: true,               // 控制栏背景遮罩
-        playsInline: true,            // iOS 内联播放
+        pip: true, // 画中画
+        autoSize: false, // 不自动调整视频尺寸（我们用 aspect-video 容器控制）
+        autoMini: !props.preview, // 离开视口时自动迷你播放；审核台里浮窗会挡住审核面板
+        screenshot: true, // 截图按钮
+        setting: true, // 设置面板
+        flip: true, // 镜像翻转
+        playbackRate: true, // 倍速播放
+        aspectRatio: true, // 画面比例切换
+        fullscreen: true, // 真全屏
+        fullscreenWeb: true, // 网页全屏
+        miniProgressBar: true, // 迷你进度条（控制栏隐藏后底部细线）
+        mutex: true, // 互斥：同页面只有一个播放器播放
+        backdrop: true, // 控制栏背景遮罩
+        playsInline: true, // iOS 内联播放
         // Per-episode playback resume is managed by useVideoResumeStore instead of Artplayer's URL-keyed autoPlayback.
         autoPlayback: false,
-        airplay: true,                // AirPlay 投屏
-        hotkey: true,                 // 键盘快捷键（空格暂停、方向键快进快退、音量调节等）
-        subtitleOffset: true,         // 字幕时间偏移微调（设置面板中出现）
+        airplay: true, // AirPlay 投屏
+        hotkey: true, // 键盘快捷键（空格暂停、方向键快进快退、音量调节等）
+        subtitleOffset: true, // 字幕时间偏移微调（设置面板中出现）
 
-        lock: true,                   // 锁定按钮：防止误触
-        gesture: true,                // 滑动手势：左右快进快退、上下音量/亮度
-        fastForward: true,            // 长按快进（抖音/B站同款）
-        autoOrientation: true,        // 全屏时自动横屏
+        lock: true, // 锁定按钮：防止误触
+        gesture: true, // 滑动手势：左右快进快退、上下音量/亮度
+        fastForward: true, // 长按快进（抖音/B站同款）
+        autoOrientation: true, // 全屏时自动横屏
 
         theme: '#3b82f6',
         lang: navigator.language?.toLowerCase().startsWith('zh') ? 'zh-cn' : 'en',
@@ -497,43 +497,48 @@ export function useVideoPlayerPanel(
           { html: t('video.detail.menu.videoStats'), click: (art: unknown) => { try { const a = art as Record<string, Record<string, boolean>>; if (a?.info) a.info.show = true } catch (_e) { /* noop */ } } }
         ],
 
-        plugins: [videoPlaybackPlugin, ...(danmakuModule ? [
-          danmakuModule.default({
-            danmuku: mapDanmakuForPlugin(props.danmaku),
-            speed: danmakuPrefs.preferences.value.display.speed,
-            opacity: danmakuPrefs.preferences.value.display.opacity,
-            fontSize: danmakuPrefs.preferences.value.display.fontSize,
-            margin: displayAreaToMargin(danmakuPrefs.preferences.value.display.displayArea),
-            modes: getAllowedDanmakuModes(danmakuPrefs.preferences.value.shield),
-            filter: (danmu: { text?: string; mode?: number }) => danmakuPrefs.isDanmakuAllowed(danmu),
-            synchronousPlayback: true,
-            antiOverlap: true,          // 防重叠：弹幕不会互相遮挡
-            heatmap: props.danmaku.length > 0,
-            lockTime: 5,                // 发送冷却 5 秒，防止刷屏
-            maxLength: DANMAKU_MAX_LENGTH,             // 单条弹幕最长 100 字
-            theme: 'dark',              // 全屏发射器暗色主题
-            emitter: false,
-            beforeEmit(danmu) {
-              const text = sanitizeDanmaku(danmu?.text)
-              if (!danmakuVisible.value) return false
-              if (!props.canSendDanmaku) {
-                if (text) {
-                  exitArtplayerFullscreen()
-                  emit('request-auth', 'login')
-                }
-                return false
-              }
-              if (text) {
-                const color = typeof danmu?.color === 'string' && danmu.color ? danmu.color : '#FFFFFF'
-                const mode = clampDanmakuMode(typeof danmu?.mode === 'number' ? danmu.mode : 0)
-                // artplayer-plugin-danmuku 5 renders textContent; escaping here displays entities.
-                danmu.text = text
-                emit('danmaku-send', { text, color, mode })
-              }
-              return true
-            }
-          })
-        ] : [])]
+        plugins: [
+          videoPlaybackPlugin,
+          ...(danmakuModule
+            ? [
+                danmakuModule.default({
+                  danmuku: mapDanmakuForPlugin(props.danmaku),
+                  speed: danmakuPrefs.preferences.value.display.speed,
+                  opacity: danmakuPrefs.preferences.value.display.opacity,
+                  fontSize: danmakuPrefs.preferences.value.display.fontSize,
+                  margin: displayAreaToMargin(danmakuPrefs.preferences.value.display.displayArea),
+                  modes: getAllowedDanmakuModes(danmakuPrefs.preferences.value.shield),
+                  filter: (danmu: { text?: string, mode?: number }) => danmakuPrefs.isDanmakuAllowed(danmu),
+                  synchronousPlayback: true,
+                  antiOverlap: true, // 防重叠：弹幕不会互相遮挡
+                  heatmap: props.danmaku.length > 0,
+                  lockTime: 5, // 发送冷却 5 秒，防止刷屏
+                  maxLength: DANMAKU_MAX_LENGTH, // 单条弹幕最长 100 字
+                  theme: 'dark', // 全屏发射器暗色主题
+                  emitter: false,
+                  beforeEmit(danmu) {
+                    const text = sanitizeDanmaku(danmu?.text)
+                    if (!danmakuVisible.value) return false
+                    if (!props.canSendDanmaku) {
+                      if (text) {
+                        exitArtplayerFullscreen()
+                        emit('request-auth', 'login')
+                      }
+                      return false
+                    }
+                    if (text) {
+                      const color = typeof danmu?.color === 'string' && danmu.color ? danmu.color : '#FFFFFF'
+                      const mode = clampDanmakuMode(typeof danmu?.mode === 'number' ? danmu.mode : 0)
+                      // artplayer-plugin-danmuku 5 renders textContent; escaping here displays entities.
+                      danmu.text = text
+                      emit('danmaku-send', { text, color, mode })
+                    }
+                    return true
+                  }
+                })
+              ]
+            : [])
+        ]
       }
       if (props.player.posterUrl) {
         artOptions.poster = props.player.posterUrl
@@ -819,8 +824,8 @@ export function useVideoPlayerPanel(
 
   function mapDanmakuForPlugin(danmaku: VideoDanmakuDTO[]) {
     return danmaku
-      .filter((item) => danmakuPrefs.isDanmakuAllowed(item))
-      .map((item) => ({
+      .filter(item => danmakuPrefs.isDanmakuAllowed(item))
+      .map(item => ({
         text: item.text,
         time: item.time,
         color: item.color,
@@ -851,7 +856,7 @@ export function useVideoPlayerPanel(
         fontSize: display.fontSize,
         margin: displayAreaToMargin(display.displayArea),
         modes: getAllowedDanmakuModes(shield),
-        filter: (danmu: { text?: string; mode?: number }) => danmakuPrefs.isDanmakuAllowed(danmu)
+        filter: (danmu: { text?: string, mode?: number }) => danmakuPrefs.isDanmakuAllowed(danmu)
       })
     } catch (err) {
       if (typeof console !== 'undefined') {
@@ -928,7 +933,7 @@ export function useVideoPlayerPanel(
     emit('request-auth', mode)
   }
 
-  function injectRemoteDanmaku(payload: { text: string; color?: string; mode?: 0 | 1 | 2; time?: number }): void {
+  function injectRemoteDanmaku(payload: { text: string, color?: string, mode?: 0 | 1 | 2, time?: number }): void {
     const plugin = getDanmukuPlugin()
     if (!plugin?.emit) return
     const text = (payload.text ?? '').toString()

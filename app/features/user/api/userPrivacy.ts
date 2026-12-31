@@ -11,7 +11,7 @@ export interface UserPrivacySettings {
   directMessagePolicy?: DirectMessagePolicy
 }
 
-interface Options { apiBase?: string; signal?: AbortSignal; fetcher?: Fetcher }
+interface Options { apiBase?: string, signal?: AbortSignal, fetcher?: Fetcher }
 const path = '/api/v1/me/privacy'
 
 export function fetchUserPrivacy(options: Options = {}) {

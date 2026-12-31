@@ -66,7 +66,9 @@ async function send() {
         <UIcon name="i-lucide-send" class="size-5 text-[var(--md-sys-color-primary)]" />
         {{ t(`${PANEL}.title`) }}
       </h3>
-      <p class="m-0 mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PANEL}.description`) }}</p>
+      <p class="m-0 mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+        {{ t(`${PANEL}.description`) }}
+      </p>
     </div>
     <form class="flex flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-start" @submit.prevent="send">
       <md-outlined-text-field
@@ -78,7 +80,9 @@ async function send() {
         {{ busy ? t(`${PANEL}.sending`) : t(`${PANEL}.send`) }}
       </md-filled-tonal-button>
     </form>
-    <p v-if="dirty" data-testid="mail-test-dirty" class="m-0 text-xs font-medium text-[var(--md-custom-color-on-warning-container)]">{{ t(`${PANEL}.saveFirst`) }}</p>
+    <p v-if="dirty" data-testid="mail-test-dirty" class="m-0 text-xs font-medium text-[var(--md-custom-color-on-warning-container)]">
+      {{ t(`${PANEL}.saveFirst`) }}
+    </p>
 
     <div
       v-if="result" role="status" data-testid="mail-test-result" :data-delivered="String(result.delivered)"
@@ -89,10 +93,16 @@ async function send() {
           : 'bg-[var(--md-sys-color-error-container)] text-[var(--md-sys-color-on-error-container)]'
       ]"
     >
-      <p v-if="result.delivered" class="m-0 font-semibold">{{ t(`${PANEL}.delivered`, { recipient: result.recipient }) }}</p>
+      <p v-if="result.delivered" class="m-0 font-semibold">
+        {{ t(`${PANEL}.delivered`, { recipient: result.recipient }) }}
+      </p>
       <template v-else>
-        <p class="m-0 font-semibold">{{ t(`${PANEL}.failure.${result.failure ?? 'OTHER'}`) }}</p>
-        <p v-if="result.detail" class="m-0 mt-1 break-all font-mono text-xs">{{ t(`${PANEL}.detail`, { detail: result.detail }) }}</p>
+        <p class="m-0 font-semibold">
+          {{ t(`${PANEL}.failure.${result.failure ?? 'OTHER'}`) }}
+        </p>
+        <p v-if="result.detail" class="m-0 mt-1 break-all font-mono text-xs">
+          {{ t(`${PANEL}.detail`, { detail: result.detail }) }}
+        </p>
       </template>
     </div>
   </section>

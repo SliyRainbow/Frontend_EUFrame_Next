@@ -49,7 +49,7 @@ useSeo({
 
 const tabs: { key: WalletTransactionType, labelKey: string }[] = [
   { key: 'BALANCE', labelKey: 'account.wallet.tabs.balance' },
-  { key: 'POINTS',  labelKey: 'account.wallet.tabs.points' }
+  { key: 'POINTS', labelKey: 'account.wallet.tabs.points' }
 ]
 const { activeTab: selectedTab, openWallet } = useWalletNavigation()
 const { activeTab, currentState, items, totalPages, totalElements, pending,
@@ -228,7 +228,6 @@ function amountTone(amount: string | number) {
     ? 'text-emerald-600 dark:text-emerald-300'
     : 'text-rose-600 dark:text-rose-300'
 }
-
 </script>
 
 <template>
@@ -263,9 +262,13 @@ function amountTone(amount: string | number) {
     <div class="grid gap-4 sm:grid-cols-2">
       <!-- 余额卡 -->
       <article class="ef-account-panel p-5">
-        <div class="mb-2 text-sm text-slate-500 dark:text-slate-400">{{ t('account.wallet.summary.balance') }}</div>
+        <div class="mb-2 text-sm text-slate-500 dark:text-slate-400">
+          {{ t('account.wallet.summary.balance') }}
+        </div>
         <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="font-mono text-3xl font-black text-slate-900 dark:text-slate-100">¥ {{ balanceDisplay }}</div>
+          <div class="font-mono text-3xl font-black text-slate-900 dark:text-slate-100">
+            ¥ {{ balanceDisplay }}
+          </div>
           <button
             type="button"
             data-testid="account-wallet-recharge"
@@ -279,11 +282,15 @@ function amountTone(amount: string | number) {
 
       <!-- 积分卡 -->
       <article class="ef-account-panel p-5">
-        <div class="mb-2 text-sm text-slate-500 dark:text-slate-400">{{ t('account.wallet.summary.points') }}</div>
+        <div class="mb-2 text-sm text-slate-500 dark:text-slate-400">
+          {{ t('account.wallet.summary.points') }}
+        </div>
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-2">
             <UIcon name="i-lucide-coins" class="size-7 text-amber-500" />
-            <div class="font-mono text-3xl font-black text-amber-500">{{ pointsDisplay }}</div>
+            <div class="font-mono text-3xl font-black text-amber-500">
+              {{ pointsDisplay }}
+            </div>
           </div>
           <NuxtLink
             to="/account/growth"
@@ -293,7 +300,9 @@ function amountTone(amount: string | number) {
             {{ t('account.wallet.actions.earnPoints') }}
           </NuxtLink>
         </div>
-        <p class="mt-2 text-xs text-slate-400">{{ t('account.wallet.pointsHint') }}</p>
+        <p class="mt-2 text-xs text-slate-400">
+          {{ t('account.wallet.pointsHint') }}
+        </p>
       </article>
     </div>
 
@@ -337,9 +346,15 @@ function amountTone(amount: string | number) {
         <ul v-else data-testid="wallet-records" class="divide-y divide-slate-100 dark:divide-slate-800">
           <li v-for="row in items" :key="row.id" :data-testid="`wallet-record-${row.id}`" class="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
             <div class="min-w-0 flex-1">
-              <div class="truncate text-sm font-medium text-[var(--md-sys-color-on-surface)]">{{ row.recharge ? t('account.wallet.recharge.record') : row.description || '-' }}</div>
-              <p v-if="row.recharge" class="mt-0.5 break-all text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ row.recharge.payNo }} · {{ t(`account.wallet.rechargeHistory.status.${row.recharge.status}`) }}</p>
-              <div class="mt-0.5 text-xs tabular-nums text-slate-400">{{ formatBusinessDateTime(row.createTime, locale) }}</div>
+              <div class="truncate text-sm font-medium text-[var(--md-sys-color-on-surface)]">
+                {{ row.recharge ? t('account.wallet.recharge.record') : row.description || '-' }}
+              </div>
+              <p v-if="row.recharge" class="mt-0.5 break-all text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                {{ row.recharge.payNo }} · {{ t(`account.wallet.rechargeHistory.status.${row.recharge.status}`) }}
+              </p>
+              <div class="mt-0.5 text-xs tabular-nums text-slate-400">
+                {{ formatBusinessDateTime(row.createTime, locale) }}
+              </div>
             </div>
             <span :class="['shrink-0 font-mono text-sm font-bold tabular-nums', row.amount === null ? 'text-slate-500' : amountTone(row.amount)]">
               {{ row.amount === null ? formatMoneyAmount(row.recharge?.amount ?? '0') : formatAmount(row.type, row.amount) }}

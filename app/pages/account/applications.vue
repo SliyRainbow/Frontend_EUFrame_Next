@@ -56,7 +56,9 @@ useSeo({ title: () => t('developer.title'), robots: 'noindex,nofollow' })
   <section data-testid="account-applications-page" class="ef-account-panel space-y-5 p-5 sm:p-6">
     <header class="flex flex-wrap items-start justify-between gap-3">
       <div class="max-w-2xl space-y-1">
-        <h1 class="sr-only">{{ t('developer.title') }}</h1>
+        <h1 class="sr-only">
+          {{ t('developer.title') }}
+        </h1>
         <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
           {{ t('developer.description') }}
         </p>

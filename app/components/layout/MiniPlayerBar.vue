@@ -53,7 +53,7 @@ const artist = computed(() => player.activeTrack.value?.artist?.trim() || runtim
 const coverUrl = computed(() => player.activeTrack.value?.coverUrl?.trim() || runtime.meta.value?.coverUrl || '')
 const progress = computed(() => (player.duration.value > 0 ? Math.min(1, player.currentTime.value / player.duration.value) : 0))
 
-watch(visible, value => { if (!value) expanded.value = false })
+watch(visible, (value) => { if (!value) expanded.value = false })
 watch(expanded, () => { void nextTick(syncScrollPadding) })
 useMaterialWebGroups(['progress'], visible)
 

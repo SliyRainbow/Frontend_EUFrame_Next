@@ -70,7 +70,9 @@ const { handleKeydown } = useDialogFocusTrap({
           <span class="mascot-popover__badge">
             <UIcon name="i-lucide-hourglass" class="size-3.5" />
           </span>
-          <h3 class="truncate text-sm font-bold">{{ t('mascot.askTitle', { name: mascotName }) }}</h3>
+          <h3 class="truncate text-sm font-bold">
+            {{ t('mascot.askTitle', { name: mascotName }) }}
+          </h3>
         </div>
         <div class="flex items-center gap-0.5">
           <button
@@ -104,7 +106,9 @@ const { handleKeydown } = useDialogFocusTrap({
         </p>
 
         <template v-else-if="exchange">
-          <p class="mascot-popover__query">{{ exchange.query }}</p>
+          <p class="mascot-popover__query">
+            {{ exchange.query }}
+          </p>
           <p data-testid="mascot-assistant-answer" class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface)]">
             {{ exchange.answer }}
           </p>

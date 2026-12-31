@@ -25,7 +25,7 @@ interface ApiVideoContent {
     position: number
     source: ApiMediaSource
     poster: ApiMediaSource | null
-    subtitles: Array<{ id: ApiId; languageTag: string; label: string | null; format: 'VTT' | 'SRT' | 'ASS' | 'SSA'; defaultSubtitle: boolean; position: number; source: ApiMediaSource }>
+    subtitles: Array<{ id: ApiId, languageTag: string, label: string | null, format: 'VTT' | 'SRT' | 'ASS' | 'SSA', defaultSubtitle: boolean, position: number, source: ApiMediaSource }>
   }>
 }
 
@@ -43,13 +43,13 @@ interface ApiMusicContent {
     position: number
     source: ApiMediaSource
     cover: ApiMediaSource | null
-    lyrics: Array<{ id: ApiId; languageTag: string; format: 'PLAIN' | 'LRC'; contentText: string | null; source: ApiMediaSource | null; offsetMs: number; defaultLyrics: boolean }>
+    lyrics: Array<{ id: ApiId, languageTag: string, format: 'PLAIN' | 'LRC', contentText: string | null, source: ApiMediaSource | null, offsetMs: number, defaultLyrics: boolean }>
   }>
 }
 
 type ApiTypedContent = ApiVideoContent | ApiMusicContent
-  | { kind: 'LITERATURE'; wordCount: number; readingMinutes: number; chapters?: Array<{ id: ApiId | null; title: string; position: number; wordCount: number; publishedAt: string | null; bodyHtml?: string | null }> }
-  | { kind: 'GALLERY'; layoutStyle: 'MASONRY' | 'GRID' | 'SLIDESHOW'; images: Array<{ id: ApiId; position: number; title: string | null; caption: string | null; altText: string | null; source: ApiMediaSource; thumbnail: ApiMediaSource | null }> }
+  | { kind: 'LITERATURE', wordCount: number, readingMinutes: number, chapters?: Array<{ id: ApiId | null, title: string, position: number, wordCount: number, publishedAt: string | null, bodyHtml?: string | null }> }
+  | { kind: 'GALLERY', layoutStyle: 'MASONRY' | 'GRID' | 'SLIDESHOW', images: Array<{ id: ApiId, position: number, title: string | null, caption: string | null, altText: string | null, source: ApiMediaSource, thumbnail: ApiMediaSource | null }> }
   | ApiGameContent
 
 interface ApiGameContent {
@@ -57,15 +57,15 @@ interface ApiGameContent {
   developer: string | null
   engine: string | null
   releaseDate: string | null
-  media?: Array<{ position: number; label: string | null; source: ApiMediaSource }>
+  media?: Array<{ position: number, label: string | null, source: ApiMediaSource }>
   releases: Array<{
     id: ApiId
     versionName: string | null
     releaseDate: string | null
     notes: string | null
     position: number
-    packages: Array<{ id: ApiId; label: string | null; fileName: string | null; platform: string; architecture: string; position: number; source: ApiMediaSource }>
-    links: Array<{ id: ApiId; label: string; platform: string; host: string | null; position: number; url: string | null; extractionCode: string | null, downloadPolicy?: DownloadPolicy }>
+    packages: Array<{ id: ApiId, label: string | null, fileName: string | null, platform: string, architecture: string, position: number, source: ApiMediaSource }>
+    links: Array<{ id: ApiId, label: string, platform: string, host: string | null, position: number, url: string | null, extractionCode: string | null, downloadPolicy?: DownloadPolicy }>
   }>
 }
 
@@ -91,8 +91,8 @@ export interface ApiContentArticleDetail {
     termNameEn: string
   }> | null
   cover: ApiMediaSource | null
-  author: { id: ApiId; displayName: string; avatarUrl: string | null } | null
-  stats: { views: number; likes: number; comments: number; favorites: number }
+  author: { id: ApiId, displayName: string, avatarUrl: string | null } | null
+  stats: { views: number, likes: number, comments: number, favorites: number }
   content: ApiTypedContent
 }
 
@@ -236,7 +236,7 @@ function mapGameContent(
 ): Extract<ArticleTypedContent, { kind: 'GAME' }> {
   return {
     kind: 'GAME', developer: content.developer ?? '', engine: content.engine ?? '', releaseDate: content.releaseDate,
-    media: byPosition(content.media ?? []).flatMap(item => {
+    media: byPosition(content.media ?? []).flatMap((item) => {
       const source = media(item.source)
       return source && (source.url || complete) && /^(image|video)\//.test(source.mimeType)
         ? [{ position: item.position, label: item.label ?? '', source }]

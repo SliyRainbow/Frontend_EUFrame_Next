@@ -71,7 +71,7 @@ function detailWire() {
 }
 
 function recordingFetcher<T>(data: T) {
-  const calls: Array<{ url: string; options: Record<string, unknown> }> = []
+  const calls: Array<{ url: string, options: Record<string, unknown> }> = []
   const fetcher = vi.fn(async (url: string, options: Record<string, unknown>) => {
     calls.push({ url, options })
     return { data }
@@ -197,7 +197,7 @@ describe('buyer after-sale api', () => {
   it('treats any 409 as "the page is out of date"', () => {
     expect(isAfterSaleConflict(conflict('commerce.after_sale.already_open'))).toBe(true)
     expect(isAfterSaleConflict(conflict('commerce.after_sale.too_many'))).toBe(true)
-    expect(isAfterSaleConflict(new ApiError(400, 'bad', "api.invalid_request"))).toBe(false)
+    expect(isAfterSaleConflict(new ApiError(400, 'bad', 'api.invalid_request'))).toBe(false)
     expect(isAfterSaleConflict(new Error('network'))).toBe(false)
   })
 })

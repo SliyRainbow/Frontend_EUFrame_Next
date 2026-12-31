@@ -18,10 +18,10 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  move: [direction: -1 | 1]
-  preview: [resolvedUrl: string]
+  'move': [direction: -1 | 1]
+  'preview': [resolvedUrl: string]
   'set-cover': []
-  remove: []
+  'remove': []
   'update:label': [label: string]
 }>()
 

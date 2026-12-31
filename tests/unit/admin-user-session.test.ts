@@ -23,7 +23,7 @@ it.each(['profile', 'wallet', 'growth'] as const)('does not continue an old %s s
   const state = scope.run(() => useAdminUserDetailPage(target))!
   let finish!: () => void
   const writer = kind === 'profile' ? api.updateAdminUser : kind === 'wallet' ? api.updateAdminUserWallet : api.adjustAdminUserGrowth
-  writer.mockReturnValue(new Promise<void>(resolve => { finish = resolve }))
+  writer.mockReturnValue(new Promise<void>((resolve) => { finish = resolve }))
   try {
     await state.reload()
     state.profileForm.password = 'private'
@@ -64,7 +64,7 @@ it('clears drafts and prevents a delayed user read after session revocation', as
   const scope = effectScope()
   const state = scope.run(() => useAdminUserDetailPage(ref('1')))!
   let finish!: (value: unknown) => void
-  api.fetchAdminUserDetail.mockReturnValue(new Promise(resolve => { finish = resolve }))
+  api.fetchAdminUserDetail.mockReturnValue(new Promise((resolve) => { finish = resolve }))
   state.walletForm.reason = 'private'
   const pending = state.reload()
   useAuthSession().invalidateSession()

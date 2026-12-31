@@ -84,7 +84,9 @@ function authorName(author: MutedAuthor): string {
         {{ t('recommendation.muted.none') }}
       </p>
       <template v-else-if="tags">
-        <p class="mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('recommendation.muted.tagsHint') }}</p>
+        <p class="mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t('recommendation.muted.tagsHint') }}
+        </p>
         <md-chip-set class="mt-2 flex flex-wrap gap-2" :aria-label="t('recommendation.muted.tags', { count: tags.length })">
           <md-input-chip
             v-for="tag in tags"
@@ -177,7 +179,9 @@ function authorName(author: MutedAuthor): string {
         {{ t('recommendation.muted.none') }}
       </p>
       <template v-else-if="articles">
-        <p class="mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('recommendation.muted.articlesHint') }}</p>
+        <p class="mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t('recommendation.muted.articlesHint') }}
+        </p>
         <ul class="mt-1">
           <li
             v-for="row in articleRows"

@@ -29,7 +29,9 @@ const outcome = computed(() => (props.offer.change === null
   >
     <div class="flex items-start justify-between gap-2">
       <div class="min-w-0">
-        <h3 class="truncate text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ offer.name }}</h3>
+        <h3 class="truncate text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+          {{ offer.name }}
+        </h3>
         <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
           {{ durationLabel(offer.durationDays, t) }}
         </p>
@@ -40,14 +42,18 @@ const outcome = computed(() => (props.offer.change === null
         class="shrink-0 rounded-full bg-[var(--md-sys-color-error-container)] px-2 py-0.5 text-xs font-medium text-[var(--md-sys-color-on-error-container)]"
       >18+</span>
     </div>
-    <p class="text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{{ offer.description || ratingHint(offer.rating, t) }}</p>
+    <p class="text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+      {{ offer.description || ratingHint(offer.rating, t) }}
+    </p>
     <p data-testid="content-pass-plan-price" class="text-base font-bold tabular-nums text-[var(--md-sys-color-primary)]">
       {{ priceSummary(offer, t) }}
     </p>
 
     <div class="mt-auto space-y-2 pt-1">
       <template v-if="offer.change">
-        <p data-testid="content-pass-plan-outcome" class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ outcome }}</p>
+        <p data-testid="content-pass-plan-outcome" class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+          {{ outcome }}
+        </p>
         <md-filled-tonal-button :data-testid="`content-pass-buy-${offer.id}`" @click="emit('buy', offer)">
           {{ planActionLabel(offer, t) }}
         </md-filled-tonal-button>
@@ -56,7 +62,9 @@ const outcome = computed(() => (props.offer.change === null
         v-else-if="offer.unavailableReason"
         data-testid="content-pass-plan-unavailable"
         class="text-xs text-[var(--md-sys-color-on-surface-variant)]"
-      >{{ unavailableLabel(offer.unavailableReason, t) }}</p>
+      >
+        {{ unavailableLabel(offer.unavailableReason, t) }}
+      </p>
     </div>
   </article>
 </template>

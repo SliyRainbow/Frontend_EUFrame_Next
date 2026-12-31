@@ -110,7 +110,9 @@ function readCellText(row: TRow, key: string): unknown {
       :aria-label="resolvedAriaLabel"
       :aria-labelledby="resolvedAriaLabelledby"
     >
-      <caption v-if="captionText" class="sr-only">{{ captionText }}</caption>
+      <caption v-if="captionText" class="sr-only">
+        {{ captionText }}
+      </caption>
       <thead class="admin-data-table__head text-[var(--md-sys-color-on-surface-variant)]">
         <tr>
           <th
@@ -123,7 +125,9 @@ function readCellText(row: TRow, key: string): unknown {
               alignClass[col.align ?? 'left']
             ]"
           >
-            <slot :name="`header-${col.key}`" :column="col">{{ col.label }}</slot>
+            <slot :name="`header-${col.key}`" :column="col">
+              {{ col.label }}
+            </slot>
           </th>
         </tr>
       </thead>
@@ -137,7 +141,9 @@ function readCellText(row: TRow, key: string): unknown {
         </tr>
         <tr v-else-if="!rows.length" class="admin-data-table__status-row">
           <td :colspan="columns.length" class="p-0 text-center text-[var(--md-sys-color-on-surface-variant)]">
-            <slot name="empty"><EmptyState plain :message="emptyText" /></slot>
+            <slot name="empty">
+              <EmptyState plain :message="emptyText" />
+            </slot>
           </td>
         </tr>
         <tr

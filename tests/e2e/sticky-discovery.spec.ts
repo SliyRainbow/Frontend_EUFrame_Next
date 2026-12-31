@@ -12,8 +12,8 @@ const sections = [
 ] as const
 const ok = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data }) })
 
-async function mockContent(page: Page, options: { failShuffle?: boolean; paginated?: boolean; reorderExisting?: boolean } = {}) {
-  const requests: Array<{ recommended: boolean; type: string; category: string | null; seed: string | null; sort: string | null }> = []
+async function mockContent(page: Page, options: { failShuffle?: boolean, paginated?: boolean, reorderExisting?: boolean } = {}) {
+  const requests: Array<{ recommended: boolean, type: string, category: string | null, seed: string | null, sort: string | null }> = []
   await page.route('**/api/v1/content/taxonomy**', route => ok(route, {
     terms: sections.map((section, index) => ({
       id: String(9950 + index),
@@ -29,7 +29,7 @@ async function mockContent(page: Page, options: { failShuffle?: boolean; paginat
   }))
   await page.route('**/sticky-cover.svg', route => route.fulfill({ contentType: 'image/svg+xml',
     body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450"><rect width="800" height="450" fill="#74648b"/><circle cx="600" cy="160" r="120" fill="#d9bfdc"/><path d="M0 450L210 120L500 450" fill="#abc8bf"/></svg>' }))
-  await page.route(/\/api\/v1\/(?:content\/feed|recommendations)(?:\?.*)?$/, route => {
+  await page.route(/\/api\/v1\/(?:content\/feed|recommendations)(?:\?.*)?$/, (route) => {
     const url = new URL(route.request().url())
     const query = url.searchParams
     const type = query.get('type')!.toUpperCase()
@@ -39,7 +39,7 @@ async function mockContent(page: Page, options: { failShuffle?: boolean; paginat
     const seed = query.get('seed')
     const pageIndex = Number(query.get('cursor') ?? 0)
     requests.push({ recommended, type, category, seed, sort })
-    if (seed && options.failShuffle) return route.fulfill({ status: 503, contentType: 'application/problem+json', json: apiProblem(503, "api.unavailable", "Temporarily unavailable") })
+    if (seed && options.failShuffle) return route.fulfill({ status: 503, contentType: 'application/problem+json', json: apiProblem(503, 'api.unavailable', 'Temporarily unavailable') })
     const offset = (seed && !options.reorderExisting ? 10000 : 0) + sections.findIndex(section => section.type === type) * 1000
       + (recommended ? 100 : sort === 'latest' ? 200 : 0) + (category ? 300 : 0) + pageIndex * 50
     const count = Number(query.get('size') ?? 20)
@@ -52,9 +52,12 @@ async function mockContent(page: Page, options: { failShuffle?: boolean; paginat
           height: options.reorderExisting ? [450, 800, 1200, 600, 1000][index % 5]! : 450 },
         author: { id: '42', displayName: '创作者', avatarUrl: null },
         stats: { views: 100, likes: 12, comments: 0, favorites: 0 }, publishedAt: '2026-11-10T00:00:00Z', tags: ['冒险', '友情'],
-        preview: type === 'VIDEO' ? { kind: type, durationMs: 60000 }
-          : type === 'MUSIC' ? { kind: type, artist: '', album: '', durationMs: 60000 }
-            : type === 'LITERATURE' ? { kind: type, wordCount: 2000, readingMinutes: 7 }
+        preview: type === 'VIDEO'
+          ? { kind: type, durationMs: 60000 }
+          : type === 'MUSIC'
+            ? { kind: type, artist: '', album: '', durationMs: 60000 }
+            : type === 'LITERATURE'
+              ? { kind: type, wordCount: 2000, readingMinutes: 7 }
               : type === 'GALLERY' ? { kind: type, layoutStyle: 'MASONRY', aspectRatio: '4:5' } : { kind: type, engine: '' }
       }
     })
@@ -78,7 +81,7 @@ async function openSection(page: Page, path: string) {
 }
 
 async function scrollIntoFeed(page: Page) {
-  await page.getByTestId('content-feed-header').evaluate(element => {
+  await page.getByTestId('content-feed-header').evaluate((element) => {
     const main = element.closest<HTMLElement>('[data-testid="app-content"]')!
     main.scrollTop += element.getBoundingClientRect().top - main.getBoundingClientRect().top + 80
   })
@@ -89,7 +92,7 @@ async function firstRecommendation(page: Page) {
 }
 
 async function expectPinned(page: Page) {
-  await expect.poll(() => page.getByTestId('content-feed-header').evaluate(header => {
+  await expect.poll(() => page.getByTestId('content-feed-header').evaluate((header) => {
     const main = header.closest<HTMLElement>('[data-testid="app-content"]')!
     const bounds = header.getBoundingClientRect()
     const mainBounds = main.getBoundingClientRect()
@@ -181,7 +184,7 @@ test('a failed page shuffle preserves readable cards and releases the refresh co
 })
 
 async function scrollToLaterRecommendations(page: Page) {
-  return page.getByTestId('app-content').evaluate(element => {
+  return page.getByTestId('app-content').evaluate((element) => {
     element.scrollTop = element.scrollHeight - element.clientHeight - 40
     return element.scrollTop
   })
@@ -197,7 +200,7 @@ test('refresh returns smoothly before replacing a deep recommendation list', asy
   await expect(page.getByTestId('content-discovery-results').getByTestId('video-card')).toHaveCount(40)
   const before = await scrollToLaterRecommendations(page)
   expect(before).toBeGreaterThan(300)
-  const motion = await main.evaluateHandle(element => {
+  const motion = await main.evaluateHandle((element) => {
     const grid = element.querySelector('[data-testid="content-discovery-grid"]')!
     const initialCount = grid.childElementCount
     const trace = { running: true, positions: [element.scrollTop], replacedAt: null as number | null }
@@ -218,7 +221,7 @@ test('refresh returns smoothly before replacing a deep recommendation list', asy
     await button.click()
     await expect(button).toHaveAttribute('aria-busy', 'false')
     const after = await main.evaluate(element => element.scrollTop)
-    const { positions, replacedAt } = await motion.evaluate(value => { value.stop(); return value.trace })
+    const { positions, replacedAt } = await motion.evaluate((value) => { value.stop(); return value.trace })
     expect(before - after).toBeGreaterThan(100)
     expect(new Set(positions.filter(position => position < before - 1 && position > after + 1)).size).toBeGreaterThan(2)
     await expect(page.getByTestId('content-discovery-results').getByTestId('video-card')).toHaveCount(20)
@@ -239,7 +242,7 @@ test('refresh keeps the viewport still when the first recommendation is already 
   const requests = await mockContent(page)
   await openSection(page, 'music')
   const main = page.getByTestId('app-content')
-  await page.getByTestId('content-discovery-results').evaluate(element => {
+  await page.getByTestId('content-discovery-results').evaluate((element) => {
     const main = element.closest<HTMLElement>('[data-testid="app-content"]')!
     main.scrollTop += element.getBoundingClientRect().top - main.getBoundingClientRect().top
   })
@@ -255,7 +258,7 @@ test('refresh keeps the viewport still when the first recommendation is already 
 async function interruptRefresh(page: Page, before: number, action: 'wheel' | 'latest') {
   const main = page.getByTestId('app-content')
   await Promise.all([
-    main.evaluate((el, options) => new Promise<void>(resolve => {
+    main.evaluate((el, options) => new Promise<void>((resolve) => {
       function onScroll() {
         if (el.scrollTop >= options.before - 1 || el.scrollTop <= 100) return
         el.removeEventListener('scroll', onScroll)
@@ -302,8 +305,8 @@ test('a pending refresh keeps keyboard focus, ignores repeated activation and re
   const requests = await mockContent(page)
   let releaseResponse!: () => void
   let pendingShuffles = 0
-  const response = new Promise<void>(resolve => { releaseResponse = resolve })
-  await page.route('**/api/v1/recommendations**', async route => {
+  const response = new Promise<void>((resolve) => { releaseResponse = resolve })
+  await page.route('**/api/v1/recommendations**', async (route) => {
     if (new URL(route.request().url()).searchParams.has('seed')) {
       pendingShuffles += 1
       await response
@@ -377,7 +380,7 @@ test('reordering existing gallery cards preserves the refresh destination while 
       expect(await page.getByTestId('app-content').evaluate(element => element.scrollTop)).toBeCloseTo(position, 0)
       const firstCard = (await firstRecommendation(page)).getByTestId('gallery-card')
       await expect(firstCard).toBeInViewport()
-      const readingArea = await firstCard.evaluate(element => {
+      const readingArea = await firstCard.evaluate((element) => {
         const main = element.closest<HTMLElement>('[data-testid="app-content"]')!.getBoundingClientRect()
         const header = element.closest('[data-testid="content-discovery-feed"]')!
           .querySelector('[data-testid="content-feed-header"]')!.getBoundingClientRect()

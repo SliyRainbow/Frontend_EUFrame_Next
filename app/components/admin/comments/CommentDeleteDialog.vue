@@ -53,7 +53,9 @@ function confirm() {
   >
     <div v-if="shown" class="ui-dialog-form">
       <blockquote class="m-0 rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-surface-container-low)] px-4 py-3">
-        <p class="m-0 text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">{{ shown.authorName }}</p>
+        <p class="m-0 text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
+          {{ shown.authorName }}
+        </p>
         <p class="m-0 mt-1 line-clamp-4 whitespace-pre-line break-words text-sm leading-6">
           <SmileyText :text="shown.content" />
         </p>
@@ -85,11 +87,15 @@ function confirm() {
             :aria-label="t(`${DIALOG}.reason`)"
           />
         </label>
-        <p class="ui-dialog-field__hint m-0">{{ t(`${DIALOG}.reasonHint`) }}</p>
+        <p class="ui-dialog-field__hint m-0">
+          {{ t(`${DIALOG}.reasonHint`) }}
+        </p>
       </div>
     </div>
     <template #actions>
-      <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">{{ t('admin.common.cancel') }}</button>
+      <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">
+        {{ t('admin.common.cancel') }}
+      </button>
       <button
         type="button"
         data-testid="comment-delete-confirm"

@@ -20,23 +20,23 @@ const sampleCatalog = buildOpenApiReferenceCatalog({
   openapi: '3.0.1',
   info: { title: 'EUFrame Community Open API', version: '1.1.0', description: '全站开放接口规范' },
   tags: [
-    { name: '内容作品与创作', description: '作品接口', 'x-domain': 'content' },
-    { name: '商户入驻与店铺履约', description: '商户接口', 'x-domain': 'merchant' }
+    { 'name': '内容作品与创作', 'description': '作品接口', 'x-domain': 'content' },
+    { 'name': '商户入驻与店铺履约', 'description': '商户接口', 'x-domain': 'merchant' }
   ],
   paths: {
     '/api/v1/content/feed': {
       get: {
-        tags: ['内容作品与创作'],
-        summary: '分页查询分区作品内容流',
-        operationId: 'ContentFeed_getFeed',
+        'tags': ['内容作品与创作'],
+        'summary': '分页查询分区作品内容流',
+        'operationId': 'ContentFeed_getFeed',
         'x-domain': 'content',
         'x-url-access': 'PUBLIC',
-        security: [],
-        parameters: [
+        'security': [],
+        'parameters': [
           { name: 'type', in: 'query', required: false, schema: { type: 'string', enum: ['VIDEO', 'MUSIC'] } }
         ],
-        responses: {
-          '200': {
+        'responses': {
+          200: {
             description: 'OK',
             content: {
               'application/json': {
@@ -57,17 +57,17 @@ const sampleCatalog = buildOpenApiReferenceCatalog({
     },
     '/api/v1/commerce/merchant/orders/{orderId}/ship': {
       post: {
-        tags: ['商户入驻与店铺履约'],
-        summary: '登记订单物流单号并确认发货',
-        operationId: 'MerchantOrder_ship',
+        'tags': ['商户入驻与店铺履约'],
+        'summary': '登记订单物流单号并确认发货',
+        'operationId': 'MerchantOrder_ship',
         'x-domain': 'merchant',
         'x-audience': 'merchant',
         'x-url-access': 'USER',
-        security: [{ bearerAuth: [] }],
-        parameters: [
+        'security': [{ bearerAuth: [] }],
+        'parameters': [
           { name: 'orderId', in: 'path', required: true, schema: { type: 'string' } }
         ],
-        responses: { '200': { description: 'OK' } }
+        'responses': { 200: { description: 'OK' } }
       }
     }
   }

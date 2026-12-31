@@ -6,9 +6,9 @@ import { pathToFileURL } from 'node:url'
 
 const originalHash = '5f1ae40e594b175c61373ecebc2792e01570e40c55fe7518bb770dc636eab317'
 const replacements = [
-  ['attachEvent: function(event, listener) {\n', "attachEvent: function(event, listener) {\n    if (event === 'unload') event = 'pagehide';\n"],
-  ['detachEvent: function(event, listener) {\n', "detachEvent: function(event, listener) {\n    if (event === 'unload') event = 'pagehide';\n"],
-  ["module.exports.attachEvent('unload', unloadTriggered);", "module.exports.attachEvent('pagehide', unloadTriggered);\n  module.exports.attachEvent('pageshow', function(event) {\n    if (event.persisted) afterUnload = false;\n  });"]
+  ['attachEvent: function(event, listener) {\n', 'attachEvent: function(event, listener) {\n    if (event === \'unload\') event = \'pagehide\';\n'],
+  ['detachEvent: function(event, listener) {\n', 'detachEvent: function(event, listener) {\n    if (event === \'unload\') event = \'pagehide\';\n'],
+  ['module.exports.attachEvent(\'unload\', unloadTriggered);', 'module.exports.attachEvent(\'pagehide\', unloadTriggered);\n  module.exports.attachEvent(\'pageshow\', function(event) {\n    if (event.persisted) afterUnload = false;\n  });']
 ]
 const digest = source => createHash('sha256').update(source).digest('hex')
 function transform(source, reverse = false) {

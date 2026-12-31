@@ -92,7 +92,9 @@ useSeo({
 <template>
   <section data-testid="account-moderation-page" class="ef-account-panel space-y-5 p-5 sm:p-6">
     <header class="space-y-1">
-      <h1 class="sr-only">{{ t('account.moderation.title') }}</h1>
+      <h1 class="sr-only">
+        {{ t('account.moderation.title') }}
+      </h1>
       <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
         {{ t('account.moderation.description') }}
       </p>

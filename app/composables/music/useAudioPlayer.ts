@@ -3,10 +3,19 @@ import { resolveMediaReadRequest } from '../../features/media/api/read'
 import type { MusicPlayableItem } from '../../features/content/model/musicDetail'
 
 export interface AudioAdapter {
-  src: string; currentTime: number; duration: number; volume: number; muted: boolean; loop: boolean; paused: boolean
+  src: string
+  currentTime: number
+  duration: number
+  volume: number
+  muted: boolean
+  loop: boolean
+  paused: boolean
   crossOrigin?: string | null
-  play(): Promise<void>; pause(): void; load(): void
-  addEventListener(name: string, listener: () => void): void; removeEventListener(name: string, listener: () => void): void
+  play(): Promise<void>
+  pause(): void
+  load(): void
+  addEventListener(name: string, listener: () => void): void
+  removeEventListener(name: string, listener: () => void): void
 }
 
 export interface AudioPlayerController {
@@ -289,7 +298,7 @@ export function createAudioPlayerController(
   function selectTrack(id: string) { const index = tracks().findIndex(track => track.id === id); if (index >= 0) void playIndex(index) }
   function pause() { playbackRequest += 1; grantRequest?.abort(); loading.value = false; adapter?.pause(); sync() }
   function dispose() { pause(); for (const [name, listener] of events) adapter?.removeEventListener(name, listener) }
-  watch(tracks, current => {
+  watch(tracks, (current) => {
     if (activeIndex.value >= current.length) activeIndex.value = 0
     if (shuffle.value) rebuildShuffleOrder(current.length, activeIndex.value)
   })

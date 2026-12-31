@@ -46,7 +46,9 @@ function destination(slug: string) {
         <div class="ef-shimmer mx-2 h-3 w-16 rounded" />
         <div v-for="row in 2" :key="row" class="flex items-center gap-3 px-2 py-3">
           <span class="ef-shimmer size-9 rounded-xl" />
-          <div class="flex-1 space-y-2"><div class="ef-shimmer h-4 w-2/3 rounded" /><div class="ef-shimmer h-3 w-full rounded" /></div>
+          <div class="flex-1 space-y-2">
+            <div class="ef-shimmer h-4 w-2/3 rounded" /><div class="ef-shimmer h-3 w-full rounded" />
+          </div>
         </div>
       </div>
     </div>

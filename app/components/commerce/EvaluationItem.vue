@@ -72,7 +72,9 @@ const placeholderIcon = computed(() => {
         v-if="evaluation.content"
         data-testid="evaluation-content"
         class="whitespace-pre-line break-words text-sm leading-relaxed text-[var(--md-sys-color-on-surface)]"
-      >{{ evaluation.content }}</p>
+      >
+        {{ evaluation.content }}
+      </p>
       <p v-else data-testid="evaluation-no-text" class="text-sm text-[var(--md-sys-color-on-surface-variant)]">
         {{ evaluation.systemDefault ? t('pages.market.evaluations.systemDefaultText') : t('pages.market.evaluations.noText') }}
       </p>

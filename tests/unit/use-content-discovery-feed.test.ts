@@ -68,7 +68,7 @@ describe('section discovery feeds', () => {
 
   it('drops pending results from the previous category and resets its cursor', async () => {
     let finish!: (value: ReturnType<typeof page>) => void
-    vi.mocked(fetchRecommendations).mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    vi.mocked(fetchRecommendations).mockReturnValueOnce(new Promise((resolve) => { finish = resolve }))
       .mockResolvedValueOnce(page(9))
     setMockRoute({ query: { category: 'first' } })
     const feed = scope.run(() => useContentDiscoveryFeed('VIDEO', 20))!

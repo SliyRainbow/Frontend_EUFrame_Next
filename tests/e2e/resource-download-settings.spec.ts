@@ -12,7 +12,7 @@ async function setupAuthorSession(page: Page) {
   const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data }) })
   let signedIn = false
   await context.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, profile) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, 'api.authentication_required') }))
-  await context.route('**/api/v1/auth/login', async route => {
+  await context.route('**/api/v1/auth/login', async (route) => {
     signedIn = true
     await context.addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     await fulfill(route, profile)
@@ -72,7 +72,7 @@ test('authors configure media download conditions inline and standalone attachme
   }
 
   await page.route('**/api/v1/content/articles/678/edit', route => fulfill(route, { article, rejectionReason: null, revision: null }))
-  await page.route('**/api/v1/media/lookup?**', route => {
+  await page.route('**/api/v1/media/lookup?**', (route) => {
     const ids = new URL(route.request().url()).searchParams.get('ids')!.split(',')
     const catalog = [
       { id: '4154', originalFilename: 'episode-01.mp4', kind: 'VIDEO', status: 'READY', mimeType: 'video/mp4', byteSize: 1024 * 1024, previewable: false },
@@ -82,7 +82,7 @@ test('authors configure media download conditions inline and standalone attachme
   })
 
   let saved: { bodyHtml: string, downloads: { resources: Array<{ assetId: string, policy: string }> } } | undefined
-  await page.route('**/api/v1/content/articles/678', async route => {
+  await page.route('**/api/v1/content/articles/678', async (route) => {
     expect(route.request().method()).toBe('PUT')
     saved = route.request().postDataJSON()
     article.version++

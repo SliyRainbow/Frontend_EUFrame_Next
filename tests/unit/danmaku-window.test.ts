@@ -10,7 +10,7 @@ describe('danmaku playback window', () => {
     const requests: Array<{ url: string, signal?: AbortSignal, query: Record<string, unknown>, resolve: (value: ApiData<unknown>) => void }> = []
     let window: ReturnType<typeof useDanmakuWindow>
     const view = mount(defineComponent({ setup() {
-      window = useDanmakuWindow(episode, { fetcher: <T>(url: string, options) => new Promise<ApiData<T>>(resolve => {
+      window = useDanmakuWindow(episode, { fetcher: <T>(url: string, options) => new Promise<ApiData<T>>((resolve) => {
         requests.push({ url, signal: options?.signal, query: options?.query ?? {}, resolve: resolve as (value: ApiData<unknown>) => void })
       }) })
       return () => null

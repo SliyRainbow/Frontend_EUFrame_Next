@@ -78,17 +78,19 @@ const {
     notFound: () => t('gallery.detail.notFound')
   },
   authorI18nPrefix: 'gallery.detail',
-  sharePayload: (current, isLoaded) => isLoaded ? {
-    kind: 'GALLERY',
-    title: current.title,
-    coverUrl: current.coverUrl || current.images[0]?.thumbnailUrl || current.images[0]?.sourceUrl || null,
-    authorName: current.author.nickname,
-    authorAvatarUrl: current.author.avatarUrl,
-    metaBadge: current.images.length ? `${current.images.length}P` : null,
-    summary: current.summary || richTextToPlainText(current.bodyHtml),
-    tags: current.tags,
-    publishedAt: current.publishedAt
-  } : null,
+  sharePayload: (current, isLoaded) => isLoaded
+    ? {
+        kind: 'GALLERY',
+        title: current.title,
+        coverUrl: current.coverUrl || current.images[0]?.thumbnailUrl || current.images[0]?.sourceUrl || null,
+        authorName: current.author.nickname,
+        authorAvatarUrl: current.author.avatarUrl,
+        metaBadge: current.images.length ? `${current.images.length}P` : null,
+        summary: current.summary || richTextToPlainText(current.bodyHtml),
+        tags: current.tags,
+        publishedAt: current.publishedAt
+      }
+    : null,
   commentCount: {
     get: current => current.commentCount,
     update: (current, delta) => { current.commentCount += delta }
@@ -111,7 +113,8 @@ const contentDownload = useContentDownload()
       :focus-mode="isRatingRestricted"
       :load-error="loaded ? undefined : error"
       :failure-message="t('gallery.detail.loadFailed')" :not-found-message="t('gallery.detail.notFound')"
-      :retry="refreshInitialDetail" page-test-id="gallery-detail-page" main-test-id="gallery-detail-main" sidebar-test-id="gallery-detail-sidebar" sidebar-class="hidden lg:block">
+      :retry="refreshInitialDetail" page-test-id="gallery-detail-page" main-test-id="gallery-detail-main" sidebar-test-id="gallery-detail-sidebar" sidebar-class="hidden lg:block"
+    >
       <template #actions>
         <ArticleActionRail :actions="detail.actions" :show-report="!isAuthorSelf" :active-keys="activeKeys" :busy-keys="busyKeys" :loading="showSkeleton" i18n-namespace="gallery.detail.actions" @action="p => p.key === 'report' ? report.open({ targetType: 'ARTICLE', targetId: id }) : p.key === 'download' ? contentDownload.open(detail.downloadGroups ?? []) : handleAction(p)" />
       </template>
@@ -140,22 +143,27 @@ const contentDownload = useContentDownload()
 
         <!-- 图集作品说明与标签卡片 -->
         <section data-testid="gallery-description-surface" class="rounded-[var(--md-sys-shape-extra-large)] bg-white p-5 text-base text-slate-600 dark:bg-slate-900 dark:text-slate-300">
-          <h2 class="sr-only">{{ t('gallery.detail.descriptionTitle') }}</h2>
+          <h2 class="sr-only">
+            {{ t('gallery.detail.descriptionTitle') }}
+          </h2>
           <RichTextContent v-if="detail.bodyHtml" :html="detail.bodyHtml" variant="reading">
-            <template #empty>{{ t('gallery.detail.emptyBody') }}</template>
+            <template #empty>
+              {{ t('gallery.detail.emptyBody') }}
+            </template>
           </RichTextContent>
           <EmptyState v-else compact icon="i-lucide-file-text" :message="t('gallery.detail.emptyBody')" />
 
           <ContentTaxonomyList v-if="detail.taxonomy?.length" data-testid="gallery-detail-taxonomy" class="mt-5" :terms="detail.taxonomy" section-path="/gallery" />
           <ContentTagList v-if="detail.tags.length" :class="detail.taxonomy?.length ? 'mt-3' : 'mt-5'" :tags="detail.tags" />
         </section>
-
       </template>
 
       <!-- 骨架占位 -->
       <div v-else-if="!isRatingRestricted" data-testid="gallery-detail-skeleton" class="space-y-5" aria-hidden="true">
         <ContentDetailHeader loading test-id-prefix="gallery-detail" :type="detail.type" />
-        <div class="columns-2 gap-3.5 rounded-[var(--md-sys-shape-extra-large)] bg-white p-4 dark:bg-slate-900 sm:columns-3"><div v-for="image in 8" :key="image" class="mb-3 animate-pulse break-inside-avoid rounded-[var(--md-sys-shape-large)] bg-slate-100 dark:bg-slate-800" :class="image % 3 === 0 ? 'aspect-square' : 'aspect-[4/5]'" /></div>
+        <div class="columns-2 gap-3.5 rounded-[var(--md-sys-shape-extra-large)] bg-white p-4 dark:bg-slate-900 sm:columns-3">
+          <div v-for="image in 8" :key="image" class="mb-3 animate-pulse break-inside-avoid rounded-[var(--md-sys-shape-large)] bg-slate-100 dark:bg-slate-800" :class="image % 3 === 0 ? 'aspect-square' : 'aspect-[4/5]'" />
+        </div>
         <AuthorCompactBar :author="detail.author" i18n-prefix="gallery.detail" loading />
       </div>
 

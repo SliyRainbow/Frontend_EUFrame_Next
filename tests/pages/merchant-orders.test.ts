@@ -23,13 +23,13 @@ const merchantOrderApi = vi.hoisted(() => ({
   shipMerchantOrder: vi.fn()
 }))
 // 只替换发请求的函数；isAfterSalePendingError 这类判定用真的，页面认错误的口径才算被测到
-vi.mock('../../app/features/commerce/api/merchantOrder', async (importOriginal) => ({
+vi.mock('../../app/features/commerce/api/merchantOrder', async importOriginal => ({
   ...(await importOriginal<typeof import('../../app/features/commerce/api/merchantOrder')>()),
   ...merchantOrderApi
 }))
 
 const afterSaleApi = vi.hoisted(() => ({ fetchMerchantOrderAfterSales: vi.fn() }))
-vi.mock('../../app/features/commerce/api/merchantAfterSale', async (importOriginal) => ({
+vi.mock('../../app/features/commerce/api/merchantAfterSale', async importOriginal => ({
   ...(await importOriginal<typeof import('../../app/features/commerce/api/merchantAfterSale')>()),
   ...afterSaleApi
 }))
@@ -399,7 +399,7 @@ describe('MerchantOrderDetailPanel', () => {
 
   it('discards a late detail response after logout and aborts its request', async () => {
     let release!: (value: unknown) => void
-    merchantOrderApi.fetchMerchantOrderDetail.mockReturnValue(new Promise(resolve => { release = resolve }))
+    merchantOrderApi.fetchMerchantOrderDetail.mockReturnValue(new Promise((resolve) => { release = resolve }))
     const wrapper = mountDetail()
     const signal = merchantOrderApi.fetchMerchantOrderDetail.mock.calls[0]![1].signal as AbortSignal
     useAuthSession().invalidateSession()
@@ -413,7 +413,7 @@ describe('MerchantOrderDetailPanel', () => {
   it('does not reload another session or show success after a stale shipment finishes', async () => {
     merchantOrderApi.fetchMerchantOrderDetail.mockResolvedValue({ order: { order: order(), buyerName: '阿绫' }, events: [] })
     let release!: (value: Order) => void
-    merchantOrderApi.shipMerchantOrder.mockReturnValue(new Promise(resolve => { release = resolve }))
+    merchantOrderApi.shipMerchantOrder.mockReturnValue(new Promise((resolve) => { release = resolve }))
     const wrapper = mountDetail()
     await flushPromises()
     await wrapper.get('[data-testid="merchant-order-detail-ship"]').trigger('click')

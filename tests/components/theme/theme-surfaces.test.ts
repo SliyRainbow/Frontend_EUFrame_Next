@@ -113,7 +113,7 @@ describe('theme on the page shell', () => {
 
   it('opens the theme editor from the user menu', async () => {
     api.fetchMyTheme.mockResolvedValue(null)
-    const session = useAuthSession() as unknown as { authToken: { value: string | null }; currentUser: { value: unknown } }
+    const session = useAuthSession() as unknown as { authToken: { value: string | null }, currentUser: { value: unknown } }
     session.authToken.value = 'token'
     session.currentUser.value = { id: '7', nickname: '小马', username: 'pony', email: '', role: 'USER' }
 

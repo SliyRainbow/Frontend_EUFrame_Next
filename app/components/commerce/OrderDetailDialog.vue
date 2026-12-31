@@ -452,7 +452,9 @@ onMounted(() => {
             icon="i-lucide-arrow-left"
             @click="backToDetail"
           />
-          <h2 class="truncate pl-1 text-base font-bold text-[var(--md-sys-color-on-surface)]">{{ headerTitle }}</h2>
+          <h2 class="truncate pl-1 text-base font-bold text-[var(--md-sys-color-on-surface)]">
+            {{ headerTitle }}
+          </h2>
         </div>
         <IconButton
           data-testid="order-detail-close"
@@ -738,10 +740,14 @@ onMounted(() => {
               class="grid border-t border-slate-100 bg-[var(--ef-content-card-surface)]/25 dark:border-slate-800 sm:grid-cols-2 sm:divide-x sm:divide-slate-100 dark:sm:divide-slate-800"
             >
               <section class="px-5 py-4" aria-labelledby="order-info-heading">
-                <h2 id="order-info-heading" class="sr-only">{{ t('pages.orders.orderInfo') }}</h2>
+                <h2 id="order-info-heading" class="sr-only">
+                  {{ t('pages.orders.orderInfo') }}
+                </h2>
                 <dl class="space-y-2 text-xs">
                   <div class="flex items-center justify-between gap-3">
-                    <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.orders.numberLabel') }}</dt>
+                    <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">
+                      {{ t('pages.orders.numberLabel') }}
+                    </dt>
                     <dd class="flex min-w-0 items-center gap-1 text-[var(--md-sys-color-on-surface)]">
                       <span class="min-w-0 truncate font-mono">{{ order.orderNo }}</span>
                       <IconButton
@@ -755,25 +761,33 @@ onMounted(() => {
                     </dd>
                   </div>
                   <div class="flex items-center justify-between gap-3">
-                    <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.orders.createdAt') }}</dt>
+                    <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">
+                      {{ t('pages.orders.createdAt') }}
+                    </dt>
                     <dd class="tabular-nums text-[var(--md-sys-color-on-surface)]">
                       <time data-testid="order-detail-created-at" :datetime="order.createdAt">{{ formatOrderTime(order.createdAt, locale) }}</time>
                     </dd>
                   </div>
                   <div v-if="order.paidAt" class="flex items-center justify-between gap-3">
-                    <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.orders.paidAt') }}</dt>
+                    <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">
+                      {{ t('pages.orders.paidAt') }}
+                    </dt>
                     <dd class="tabular-nums text-[var(--md-sys-color-on-surface)]">
                       <time :datetime="order.paidAt">{{ formatOrderTime(order.paidAt, locale) }}</time>
                     </dd>
                   </div>
                   <div v-if="order.paymentMethod" class="flex items-center justify-between gap-3">
-                    <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.orders.paymentMethod') }}</dt>
+                    <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">
+                      {{ t('pages.orders.paymentMethod') }}
+                    </dt>
                     <dd data-testid="order-detail-payment-method" class="text-[var(--md-sys-color-on-surface)]">
                       {{ t(`pages.orders.paymentMethodValue.${order.paymentMethod.toLowerCase()}`) }}
                     </dd>
                   </div>
                   <div v-if="order.cancelledAt" class="flex items-center justify-between gap-3">
-                    <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.orders.cancelledAt') }}</dt>
+                    <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">
+                      {{ t('pages.orders.cancelledAt') }}
+                    </dt>
                     <dd class="tabular-nums text-[var(--md-sys-color-on-surface)]">
                       <time :datetime="order.cancelledAt">{{ formatOrderTime(order.cancelledAt, locale) }}</time>
                     </dd>
@@ -806,10 +820,14 @@ onMounted(() => {
               class="border-t border-slate-100 bg-[var(--ef-content-card-surface)]/25 px-5 py-3.5 dark:border-slate-800"
               aria-labelledby="order-info-heading"
             >
-              <h2 id="order-info-heading" class="sr-only">{{ t('pages.orders.orderInfo') }}</h2>
+              <h2 id="order-info-heading" class="sr-only">
+                {{ t('pages.orders.orderInfo') }}
+              </h2>
               <dl class="grid gap-x-8 gap-y-2 text-xs sm:grid-cols-2">
                 <div class="flex items-center justify-between gap-3">
-                  <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.orders.numberLabel') }}</dt>
+                  <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">
+                    {{ t('pages.orders.numberLabel') }}
+                  </dt>
                   <dd class="flex min-w-0 items-center gap-1 text-[var(--md-sys-color-on-surface)]">
                     <span class="min-w-0 truncate font-mono">{{ order.orderNo }}</span>
                     <IconButton
@@ -823,25 +841,33 @@ onMounted(() => {
                   </dd>
                 </div>
                 <div v-if="order.paymentMethod" class="flex items-center justify-between gap-3">
-                  <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.orders.paymentMethod') }}</dt>
+                  <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">
+                    {{ t('pages.orders.paymentMethod') }}
+                  </dt>
                   <dd data-testid="order-detail-payment-method" class="text-[var(--md-sys-color-on-surface)]">
                     {{ t(`pages.orders.paymentMethodValue.${order.paymentMethod.toLowerCase()}`) }}
                   </dd>
                 </div>
                 <div class="flex items-center justify-between gap-3">
-                  <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.orders.createdAt') }}</dt>
+                  <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">
+                    {{ t('pages.orders.createdAt') }}
+                  </dt>
                   <dd class="tabular-nums text-[var(--md-sys-color-on-surface)]">
                     <time data-testid="order-detail-created-at" :datetime="order.createdAt">{{ formatOrderTime(order.createdAt, locale) }}</time>
                   </dd>
                 </div>
                 <div v-if="order.paidAt" class="flex items-center justify-between gap-3">
-                  <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.orders.paidAt') }}</dt>
+                  <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">
+                    {{ t('pages.orders.paidAt') }}
+                  </dt>
                   <dd class="tabular-nums text-[var(--md-sys-color-on-surface)]">
                     <time :datetime="order.paidAt">{{ formatOrderTime(order.paidAt, locale) }}</time>
                   </dd>
                 </div>
                 <div v-if="order.cancelledAt" class="flex items-center justify-between gap-3">
-                  <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.orders.cancelledAt') }}</dt>
+                  <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">
+                    {{ t('pages.orders.cancelledAt') }}
+                  </dt>
                   <dd class="tabular-nums text-[var(--md-sys-color-on-surface)]">
                     <time :datetime="order.cancelledAt">{{ formatOrderTime(order.cancelledAt, locale) }}</time>
                   </dd>
@@ -866,7 +892,9 @@ onMounted(() => {
       {{ t('pages.orders.cancelHint', { no: order?.orderNo ?? '' }) }}
     </p>
     <template #actions>
-      <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="cancelling = false">{{ t('common.cancel') }}</button>
+      <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="cancelling = false">
+        {{ t('common.cancel') }}
+      </button>
       <button
         type="button"
         data-testid="order-detail-cancel-confirm"

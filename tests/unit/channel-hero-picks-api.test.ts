@@ -5,27 +5,27 @@ describe('channel hero picks API', () => {
   it('requests by channel type and preserves 64-bit article IDs without float truncation', async () => {
     const largeId = '9007199254740993'
     const fetcher = vi.fn(async () => ({ data: {
-        type: 'GAME',
-        heroSlotCount: 6,
-        version: 4,
-        items: [
-          {
-            position: 1,
-            articleId: largeId,
-            title: '测试游戏作品',
-            summary: '作者简介',
-            coverUrl: null,
-            authorId: '42',
-            authorUsername: 'creator',
-            authorNickname: '创作者',
-            status: 'PUBLISHED',
-            visibility: 'PUBLIC',
-            rating: 'GENERAL',
-            available: true,
-            recommendation: '编辑推荐语'
-          }
-        ]
-      } }))
+      type: 'GAME',
+      heroSlotCount: 6,
+      version: 4,
+      items: [
+        {
+          position: 1,
+          articleId: largeId,
+          title: '测试游戏作品',
+          summary: '作者简介',
+          coverUrl: null,
+          authorId: '42',
+          authorUsername: 'creator',
+          authorNickname: '创作者',
+          status: 'PUBLISHED',
+          visibility: 'PUBLIC',
+          rating: 'GENERAL',
+          available: true,
+          recommendation: '编辑推荐语'
+        }
+      ]
+    } }))
 
     const loaded = await fetchChannelHeroPicks('GAME', { fetcher: fetcher as Fetcher })
     expect(loaded).toEqual({

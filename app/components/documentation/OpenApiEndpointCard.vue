@@ -21,7 +21,7 @@ const requestBodyHeadingId = `openapi-request-body-heading-${headingToken}`
 const detail = computed(() => expanded.value ? resolveOpenApiEndpointDetail(props.endpoint, props.schemas, locale.value) : null)
 
 const pathSegments = computed(() => {
-  const parts: Array<{ text: string; param: boolean }> = []
+  const parts: Array<{ text: string, param: boolean }> = []
   const pattern = /(\{[^}]+\})/g
   let lastIndex = 0
   for (const match of props.endpoint.path.matchAll(pattern)) {
@@ -81,155 +81,185 @@ async function copyEndpointPath() {
 
     <Transition name="ui-expand">
       <div v-if="expanded && detail" data-testid="openapi-endpoint-detail" class="openapi-card__body">
-      <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <span v-if="endpoint.operationId">
-            {{ t('documentation.apiReference.operationId') }}：<code class="rounded bg-[var(--md-sys-color-surface-container-high)] px-1.5 py-0.5 font-mono text-[var(--md-sys-color-on-surface)]">{{ endpoint.operationId }}</code>
-          </span>
-          <span>{{ t(`documentation.apiReference.accessHint.${endpoint.access}`) }}</span>
-        </div>
-        <button
-          type="button"
-          data-testid="openapi-copy-path"
-          class="inline-flex items-center gap-1 rounded-full bg-[var(--md-sys-color-surface-container-high)] px-3 py-1 font-medium text-[var(--md-sys-color-on-surface)] transition-colors hover:bg-[var(--md-sys-color-secondary-container)] hover:text-[var(--md-sys-color-on-secondary-container)]"
-          @click="copyEndpointPath"
-        >
-          <UIcon name="i-lucide-copy" class="size-3.5" />
-          {{ t('documentation.apiReference.copyPath') }}
-        </button>
-      </div>
-
-      <p v-if="endpoint.description" class="text-sm leading-6 text-[var(--md-sys-color-on-surface-variant)]">
-        {{ endpoint.description }}
-      </p>
-
-      <!-- Parameters -->
-      <section v-if="detail.parameters.length" class="space-y-2">
-        <h4 :id="paramsHeadingId" class="text-xs font-semibold tracking-wide text-[var(--md-sys-color-on-surface-variant)]">
-          {{ t('documentation.apiReference.parameters') }}
-        </h4>
-        <div class="openapi-table-wrap">
-          <table class="openapi-table" :aria-labelledby="paramsHeadingId">
-            <thead>
-              <tr>
-                <th scope="col">{{ t('documentation.apiReference.fieldName') }}</th>
-                <th scope="col">{{ t('documentation.apiReference.fieldType') }}</th>
-                <th scope="col">{{ t('documentation.apiReference.fieldRule') }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="param in detail.parameters" :key="`${param.location}-${param.name}`">
-                <td class="whitespace-nowrap">
-                  <code class="font-mono font-semibold text-[var(--md-sys-color-on-surface)]">{{ param.name }}</code>
-                  <span class="ml-1.5 rounded bg-[var(--md-sys-color-surface-container-high)] px-1.5 py-0.5 text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
-                    {{ t(`documentation.apiReference.paramLocation.${param.location}`) }}
-                  </span>
-                  <span v-if="param.required" class="openapi-required">{{ t('documentation.apiReference.required') }}</span>
-                </td>
-                <td class="font-mono text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ param.typeLabel }}</td>
-                <td class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ param.constraints || t('documentation.apiReference.optional') }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <!-- Request Body -->
-      <section v-if="detail.requestBody" class="space-y-2">
-        <div class="flex flex-wrap items-center gap-2">
-          <h4 :id="requestBodyHeadingId" class="text-xs font-semibold tracking-wide text-[var(--md-sys-color-on-surface-variant)]">
-            {{ t('documentation.apiReference.requestBody') }}
-          </h4>
-          <code class="rounded bg-[var(--md-sys-color-surface-container-high)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
-            {{ detail.requestBody.contentType }}
-          </code>
-          <span v-if="detail.requestBody.required" class="openapi-required">{{ t('documentation.apiReference.required') }}</span>
-        </div>
-
-        <div v-if="detail.requestBody.fields.length" class="openapi-table-wrap">
-          <table class="openapi-table" :aria-labelledby="requestBodyHeadingId">
-            <thead>
-              <tr>
-                <th scope="col">{{ t('documentation.apiReference.fieldName') }}</th>
-                <th scope="col">{{ t('documentation.apiReference.fieldType') }}</th>
-                <th scope="col">{{ t('documentation.apiReference.fieldRule') }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="field in detail.requestBody.fields" :key="field.path">
-                <td>
-                  <code class="font-mono text-xs font-medium text-[var(--md-sys-color-on-surface)]" :style="{ paddingInlineStart: `${field.depth * 0.75}rem` }">{{ field.path }}</code>
-                  <span v-if="field.required" class="openapi-required">{{ t('documentation.apiReference.required') }}</span>
-                </td>
-                <td class="font-mono text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ field.typeLabel }}</td>
-                <td class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ field.constraints || '—' }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <details v-if="detail.requestBody.sampleJson" class="openapi-sample">
-          <summary>{{ t('documentation.apiReference.viewSampleJson') }}</summary>
-          <pre><code>{{ detail.requestBody.sampleJson }}</code></pre>
-        </details>
-      </section>
-
-      <!-- Responses -->
-      <section v-if="detail.responses.length" class="space-y-3">
-        <h4 class="text-xs font-semibold tracking-wide text-[var(--md-sys-color-on-surface-variant)]">
-          {{ t('documentation.apiReference.responses') }}
-        </h4>
-
-        <div v-for="resp in detail.responses" :key="resp.status" class="space-y-2 rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] p-3.5">
-          <div class="flex flex-wrap items-center gap-2 text-xs">
-            <span class="openapi-status">{{ resp.status }}</span>
-            <span v-if="resp.description" class="font-medium text-[var(--md-sys-color-on-surface)]">{{ resp.description }}</span>
-            <span v-if="resp.deliveryKind === 'ENVELOPE'" class="rounded-full bg-[var(--md-sys-color-primary-container)] px-2 py-0.5 text-[11px] font-medium text-[var(--md-sys-color-on-primary-container)]">
-              {{ t('documentation.apiReference.envelopeBadge') }}
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span v-if="endpoint.operationId">
+              {{ t('documentation.apiReference.operationId') }}：<code class="rounded bg-[var(--md-sys-color-surface-container-high)] px-1.5 py-0.5 font-mono text-[var(--md-sys-color-on-surface)]">{{ endpoint.operationId }}</code>
             </span>
-            <span v-else-if="resp.deliveryKind === 'RAW_JSON'" class="rounded-full bg-[var(--md-sys-color-secondary-container)] px-2 py-0.5 text-[11px] font-medium text-[var(--md-sys-color-on-secondary-container)]">
-              {{ t('documentation.apiReference.rawResponseBadge') }}
-            </span>
-            <span v-else-if="resp.deliveryKind === 'BINARY'" class="rounded-full bg-[var(--md-sys-color-surface-container-high)] px-2 py-0.5 text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
-              {{ t('documentation.apiReference.binaryBadge') }}
-            </span>
-            <span v-else class="rounded-full bg-[var(--md-sys-color-surface-container-high)] px-2 py-0.5 text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
-              {{ t('documentation.apiReference.emptyBodyBadge') }}
-            </span>
-            <code v-if="resp.contentType" class="font-mono text-[11px] text-[var(--md-sys-color-on-surface-variant)]">{{ resp.contentType }}</code>
+            <span>{{ t(`documentation.apiReference.accessHint.${endpoint.access}`) }}</span>
           </div>
+          <button
+            type="button"
+            data-testid="openapi-copy-path"
+            class="inline-flex items-center gap-1 rounded-full bg-[var(--md-sys-color-surface-container-high)] px-3 py-1 font-medium text-[var(--md-sys-color-on-surface)] transition-colors hover:bg-[var(--md-sys-color-secondary-container)] hover:text-[var(--md-sys-color-on-secondary-container)]"
+            @click="copyEndpointPath"
+          >
+            <UIcon name="i-lucide-copy" class="size-3.5" />
+            {{ t('documentation.apiReference.copyPath') }}
+          </button>
+        </div>
 
-          <div v-if="resp.fields.length" class="openapi-table-wrap">
-            <table
-              class="openapi-table"
-              :aria-label="`${t('documentation.apiReference.responses')} ${resp.status}`"
-            >
+        <p v-if="endpoint.description" class="text-sm leading-6 text-[var(--md-sys-color-on-surface-variant)]">
+          {{ endpoint.description }}
+        </p>
+
+        <!-- Parameters -->
+        <section v-if="detail.parameters.length" class="space-y-2">
+          <h4 :id="paramsHeadingId" class="text-xs font-semibold tracking-wide text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t('documentation.apiReference.parameters') }}
+          </h4>
+          <div class="openapi-table-wrap">
+            <table class="openapi-table" :aria-labelledby="paramsHeadingId">
               <thead>
                 <tr>
-                  <th scope="col">{{ t('documentation.apiReference.fieldName') }}</th>
-                  <th scope="col">{{ t('documentation.apiReference.fieldType') }}</th>
-                  <th scope="col">{{ t('documentation.apiReference.fieldRule') }}</th>
+                  <th scope="col">
+                    {{ t('documentation.apiReference.fieldName') }}
+                  </th>
+                  <th scope="col">
+                    {{ t('documentation.apiReference.fieldType') }}
+                  </th>
+                  <th scope="col">
+                    {{ t('documentation.apiReference.fieldRule') }}
+                  </th>
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="field in resp.fields" :key="field.path">
+                <tr v-for="param in detail.parameters" :key="`${param.location}-${param.name}`">
+                  <td class="whitespace-nowrap">
+                    <code class="font-mono font-semibold text-[var(--md-sys-color-on-surface)]">{{ param.name }}</code>
+                    <span class="ml-1.5 rounded bg-[var(--md-sys-color-surface-container-high)] px-1.5 py-0.5 text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
+                      {{ t(`documentation.apiReference.paramLocation.${param.location}`) }}
+                    </span>
+                    <span v-if="param.required" class="openapi-required">{{ t('documentation.apiReference.required') }}</span>
+                  </td>
+                  <td class="font-mono text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                    {{ param.typeLabel }}
+                  </td>
+                  <td class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                    {{ param.constraints || t('documentation.apiReference.optional') }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Request Body -->
+        <section v-if="detail.requestBody" class="space-y-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <h4 :id="requestBodyHeadingId" class="text-xs font-semibold tracking-wide text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t('documentation.apiReference.requestBody') }}
+            </h4>
+            <code class="rounded bg-[var(--md-sys-color-surface-container-high)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
+              {{ detail.requestBody.contentType }}
+            </code>
+            <span v-if="detail.requestBody.required" class="openapi-required">{{ t('documentation.apiReference.required') }}</span>
+          </div>
+
+          <div v-if="detail.requestBody.fields.length" class="openapi-table-wrap">
+            <table class="openapi-table" :aria-labelledby="requestBodyHeadingId">
+              <thead>
+                <tr>
+                  <th scope="col">
+                    {{ t('documentation.apiReference.fieldName') }}
+                  </th>
+                  <th scope="col">
+                    {{ t('documentation.apiReference.fieldType') }}
+                  </th>
+                  <th scope="col">
+                    {{ t('documentation.apiReference.fieldRule') }}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="field in detail.requestBody.fields" :key="field.path">
                   <td>
                     <code class="font-mono text-xs font-medium text-[var(--md-sys-color-on-surface)]" :style="{ paddingInlineStart: `${field.depth * 0.75}rem` }">{{ field.path }}</code>
                     <span v-if="field.required" class="openapi-required">{{ t('documentation.apiReference.required') }}</span>
                   </td>
-                  <td class="font-mono text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ field.typeLabel }}</td>
-                  <td class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ field.constraints || '—' }}</td>
+                  <td class="font-mono text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                    {{ field.typeLabel }}
+                  </td>
+                  <td class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                    {{ field.constraints || '—' }}
+                  </td>
                 </tr>
               </tbody>
             </table>
           </div>
 
-          <details v-if="resp.sampleJson" class="openapi-sample">
+          <details v-if="detail.requestBody.sampleJson" class="openapi-sample">
             <summary>{{ t('documentation.apiReference.viewSampleJson') }}</summary>
-            <pre><code>{{ resp.sampleJson }}</code></pre>
+            <pre><code>{{ detail.requestBody.sampleJson }}</code></pre>
           </details>
-        </div>
-      </section>
+        </section>
+
+        <!-- Responses -->
+        <section v-if="detail.responses.length" class="space-y-3">
+          <h4 class="text-xs font-semibold tracking-wide text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t('documentation.apiReference.responses') }}
+          </h4>
+
+          <div v-for="resp in detail.responses" :key="resp.status" class="space-y-2 rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] p-3.5">
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <span class="openapi-status">{{ resp.status }}</span>
+              <span v-if="resp.description" class="font-medium text-[var(--md-sys-color-on-surface)]">{{ resp.description }}</span>
+              <span v-if="resp.deliveryKind === 'ENVELOPE'" class="rounded-full bg-[var(--md-sys-color-primary-container)] px-2 py-0.5 text-[11px] font-medium text-[var(--md-sys-color-on-primary-container)]">
+                {{ t('documentation.apiReference.envelopeBadge') }}
+              </span>
+              <span v-else-if="resp.deliveryKind === 'RAW_JSON'" class="rounded-full bg-[var(--md-sys-color-secondary-container)] px-2 py-0.5 text-[11px] font-medium text-[var(--md-sys-color-on-secondary-container)]">
+                {{ t('documentation.apiReference.rawResponseBadge') }}
+              </span>
+              <span v-else-if="resp.deliveryKind === 'BINARY'" class="rounded-full bg-[var(--md-sys-color-surface-container-high)] px-2 py-0.5 text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
+                {{ t('documentation.apiReference.binaryBadge') }}
+              </span>
+              <span v-else class="rounded-full bg-[var(--md-sys-color-surface-container-high)] px-2 py-0.5 text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
+                {{ t('documentation.apiReference.emptyBodyBadge') }}
+              </span>
+              <code v-if="resp.contentType" class="font-mono text-[11px] text-[var(--md-sys-color-on-surface-variant)]">{{ resp.contentType }}</code>
+            </div>
+
+            <div v-if="resp.fields.length" class="openapi-table-wrap">
+              <table
+                class="openapi-table"
+                :aria-label="`${t('documentation.apiReference.responses')} ${resp.status}`"
+              >
+                <thead>
+                  <tr>
+                    <th scope="col">
+                      {{ t('documentation.apiReference.fieldName') }}
+                    </th>
+                    <th scope="col">
+                      {{ t('documentation.apiReference.fieldType') }}
+                    </th>
+                    <th scope="col">
+                      {{ t('documentation.apiReference.fieldRule') }}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="field in resp.fields" :key="field.path">
+                    <td>
+                      <code class="font-mono text-xs font-medium text-[var(--md-sys-color-on-surface)]" :style="{ paddingInlineStart: `${field.depth * 0.75}rem` }">{{ field.path }}</code>
+                      <span v-if="field.required" class="openapi-required">{{ t('documentation.apiReference.required') }}</span>
+                    </td>
+                    <td class="font-mono text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                      {{ field.typeLabel }}
+                    </td>
+                    <td class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                      {{ field.constraints || '—' }}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <details v-if="resp.sampleJson" class="openapi-sample">
+              <summary>{{ t('documentation.apiReference.viewSampleJson') }}</summary>
+              <pre><code>{{ resp.sampleJson }}</code></pre>
+            </details>
+          </div>
+        </section>
       </div>
     </Transition>
   </div>

@@ -126,7 +126,7 @@ describe('image fade', () => {
   })
 
   it('pre-warms lazy images approaching the app-content scroll container', () => {
-    const observed: Array<{ target: Element; root: Element | Document | null | undefined; rootMargin: string | undefined }> = []
+    const observed: Array<{ target: Element, root: Element | Document | null | undefined, rootMargin: string | undefined }> = []
     let triggerIntersect: ((target: Element) => void) | undefined
     const disconnect = vi.fn()
     const unobserve = vi.fn()
@@ -142,9 +142,11 @@ describe('image fade', () => {
           this as unknown as IntersectionObserver
         )
       }
+
       observe(target: Element) {
         observed.push({ target, root: this.options?.root, rootMargin: this.options?.rootMargin })
       }
+
       unobserve = unobserve
       disconnect = disconnect
     })

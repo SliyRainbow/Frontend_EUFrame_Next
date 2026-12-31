@@ -14,6 +14,7 @@ import type {
   MessageFetcher
 } from '../../app/features/message/api/messages'
 import type { ApiId } from '../../app/utils/id'
+
 const shopApi = vi.hoisted(() => ({ contact: vi.fn() }))
 vi.mock('../../app/features/commerce/api/shop', () => ({ fetchShopContact: shopApi.contact }))
 
@@ -24,7 +25,7 @@ interface MockUploadTask {
   progress: number
   speed: number
   uploadedBytes: number
-  session: { sessionId: string; assetId?: string } | null
+  session: { sessionId: string, assetId?: string } | null
   completion: { assetId?: string } | null
   error: Error | null
   start: () => Promise<void>
@@ -584,7 +585,7 @@ describe('MessagesPage deep link with ?with=', () => {
     setMockRoute({ path: '/messages', query: {} })
 
     let resolveRetry!: (value: unknown) => void
-    const retryPromise = new Promise(resolve => { resolveRetry = resolve })
+    const retryPromise = new Promise((resolve) => { resolveRetry = resolve })
     let systemCalls = 0
     const fetchMock = vi.fn(async (url: string, options?: { query?: Record<string, string | number | boolean | undefined> }) => {
       if (url === '/api/v1/messages/notifications' && options?.query?.category === 'system') {
@@ -798,7 +799,7 @@ describe('MessagesPage deep link with ?with=', () => {
     setMockRoute({ path: '/messages', query: {} })
 
     let resolveConversationsRetry!: (value: unknown) => void
-    const conversationsRetryPromise = new Promise(resolve => { resolveConversationsRetry = resolve })
+    const conversationsRetryPromise = new Promise((resolve) => { resolveConversationsRetry = resolve })
     let convCalls = 0
     const fetcher = vi.fn(async (url: string) => {
       if (url === '/api/v1/messages/conversations') {
@@ -811,7 +812,7 @@ describe('MessagesPage deep link with ?with=', () => {
     }) as unknown as MessageFetcher
 
     let resolveNotificationsRetry!: (value: unknown) => void
-    const notificationsRetryPromise = new Promise(resolve => { resolveNotificationsRetry = resolve })
+    const notificationsRetryPromise = new Promise((resolve) => { resolveNotificationsRetry = resolve })
     let notifCalls = 0
     ;(globalThis as { $fetch?: unknown }).$fetch = vi.fn(async (url: string) => {
       if (url === '/api/v1/messages/notifications') {

@@ -10,7 +10,7 @@ const props = withDefaults(defineProps<{
   ariaLabel?: string
   maxlength?: number
 }>(), { placeholder: '', disabled: false, testId: 'search-field', ariaLabel: '', maxlength: undefined })
-const emit = defineEmits<{ 'update:modelValue': [value: string]; search: [value: string] }>()
+const emit = defineEmits<{ 'update:modelValue': [value: string], 'search': [value: string] }>()
 const { t } = useI18n()
 
 function clamp(value: string): string {
@@ -39,7 +39,9 @@ function clear() {
 <template>
   <md-filled-text-field class="md-search-field ui-search-field" :data-testid="testId" :placeholder="placeholder" :aria-label="ariaLabel || placeholder || t('common.search')" :value="modelValue" :disabled="disabled" @input="input" @keydown.enter="search">
     <UIcon slot="leading-icon" name="i-lucide-search" />
-    <md-icon-button v-if="modelValue" slot="trailing-icon" type="button" :data-testid="`${testId}-clear`" :aria-label="t('common.clearSearch')" :disabled="disabled || undefined" @click="clear"><UIcon name="i-lucide-x" class="size-4" /></md-icon-button>
+    <md-icon-button v-if="modelValue" slot="trailing-icon" type="button" :data-testid="`${testId}-clear`" :aria-label="t('common.clearSearch')" :disabled="disabled || undefined" @click="clear">
+      <UIcon name="i-lucide-x" class="size-4" />
+    </md-icon-button>
   </md-filled-text-field>
 </template>
 

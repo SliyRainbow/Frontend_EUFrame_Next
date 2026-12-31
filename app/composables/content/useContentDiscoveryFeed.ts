@@ -46,7 +46,7 @@ export function useContentDiscoveryFeed(type: ContentType, size: number, options
     void current().ensureLoaded()
     if (recommendationsActive() && current() !== recommended) void recommended.ensureLoaded()
   })
-  watch(() => toValue(options.recommendationsActive), active => {
+  watch(() => toValue(options.recommendationsActive), (active) => {
     if (active && current() !== recommended) void recommended.ensureLoaded()
   })
   const { sessionKey } = useAuthSession()

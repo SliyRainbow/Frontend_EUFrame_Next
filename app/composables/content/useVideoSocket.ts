@@ -139,7 +139,7 @@ export function useVideoSocket(episodeId: Ref<string> | string, options: UseVide
       teardownSubscriptions()
       watching.value = null
     })
-    const pending = c.connect().catch(err => {
+    const pending = c.connect().catch((err) => {
       if (expected === connectionGeneration && !disposed) {
         error.value = err
         connected.value = false

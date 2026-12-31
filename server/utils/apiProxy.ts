@@ -36,15 +36,15 @@ export class InvalidApiProxyPathError extends Error {
   }
 }
 
-type MatchedRule =
-  | { kind: 'exact'; path: string }
-  | { kind: 'prefix'; prefix: string }
+type MatchedRule
+  = | { kind: 'exact', path: string }
+    | { kind: 'prefix', prefix: string }
 
 let cachedTargetInput: string | undefined
 let cachedTargetNormalized: string | undefined
 let cachedTargetOrigin: string | undefined
 
-function parseApiProxyTarget(raw: unknown): { normalized: string; origin: string } {
+function parseApiProxyTarget(raw: unknown): { normalized: string, origin: string } {
   if (typeof raw !== 'string') {
     throw new Error('[apiProxy] runtimeConfig.apiProxyTarget must be a non-empty http(s) URL')
   }

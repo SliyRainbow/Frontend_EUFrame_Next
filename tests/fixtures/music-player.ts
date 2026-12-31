@@ -85,7 +85,7 @@ export function isDisabled(element: { attributes: (name: string) => string | und
 }
 
 /** Material Web 控件在测试里没有注册：值、选中状态直接写在元素上，再派发事件 */
-export async function setControl(element: { element: Element; trigger: (event: string) => Promise<void> }, event: 'input' | 'change', patch: Record<string, unknown>) {
+export async function setControl(element: { element: Element, trigger: (event: string) => Promise<void> }, event: 'input' | 'change', patch: Record<string, unknown>) {
   Object.assign(element.element, patch)
   await element.trigger(event)
 }

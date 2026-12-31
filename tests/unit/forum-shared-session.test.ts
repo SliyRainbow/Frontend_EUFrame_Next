@@ -16,7 +16,7 @@ vi.mock('../../app/composables/auth/useAuthSession', () => ({ useAuthSession: ()
 const board = (name: string, followed = false) => ({ slug: 'general', name, followed, followCount: 1 } as ForumBoard)
 function deferred<T>() {
   let resolve!: (value: T) => void
-  const promise = new Promise<T>(done => { resolve = done })
+  const promise = new Promise<T>((done) => { resolve = done })
   return { promise, resolve }
 }
 let scope: ReturnType<typeof effectScope>

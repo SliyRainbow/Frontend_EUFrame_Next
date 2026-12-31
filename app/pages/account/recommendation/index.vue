@@ -55,7 +55,9 @@ useSeo({
 
 <template>
   <section data-testid="account-recommendation-page" class="ef-account-panel flex flex-col gap-5 p-5 sm:p-6">
-    <h1 class="sr-only">{{ t('recommendation.settings.title') }}</h1>
+    <h1 class="sr-only">
+      {{ t('recommendation.settings.title') }}
+    </h1>
 
     <section class="ef-account-subcard px-4 py-4 sm:px-5">
       <RecommendationPrivacySwitch
@@ -74,7 +76,9 @@ useSeo({
           <UIcon name="i-lucide-chevron-down" class="size-4 transition group-open:rotate-180" />
         </summary>
         <ul class="mt-2.5 space-y-1.5 text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
-          <li v-for="key in EXPLANATION_KEYS" :key="key">{{ t(key) }}</li>
+          <li v-for="key in EXPLANATION_KEYS" :key="key">
+            {{ t(key) }}
+          </li>
         </ul>
       </details>
     </section>

@@ -38,12 +38,16 @@ const subtitle = computed(() => props.layout === 'horizontal' ? t(props.subtitle
     <ContentRecommendationCard v-for="item in items" v-else :key="`${item.type}:${item.id}`" :item="item" layout="horizontal" />
   </HorizontalShelf>
   <section v-else data-testid="content-recommendation-list" class="rounded-[var(--md-sys-shape-extra-large)] bg-white p-5 dark:bg-slate-900 xl:sticky xl:top-0">
-    <h2 class="mb-4 text-base font-bold text-slate-900 dark:text-slate-100">{{ title }}</h2>
+    <h2 class="mb-4 text-base font-bold text-slate-900 dark:text-slate-100">
+      {{ title }}
+    </h2>
     <div class="space-y-4">
       <template v-if="loading && !items.length">
         <div v-for="n in 3" :key="n" data-testid="recommendation-skeleton" class="flex gap-3" aria-hidden="true">
           <div class="aspect-video w-28 shrink-0 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-800" />
-          <div class="min-w-0 flex-1 space-y-2"><div class="h-3.5 w-full animate-pulse rounded bg-slate-200 dark:bg-slate-800" /><div class="h-3 w-1/2 animate-pulse rounded bg-slate-200 dark:bg-slate-800" /></div>
+          <div class="min-w-0 flex-1 space-y-2">
+            <div class="h-3.5 w-full animate-pulse rounded bg-slate-200 dark:bg-slate-800" /><div class="h-3 w-1/2 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
+          </div>
         </div>
       </template>
       <ContentRecommendationCard v-for="item in items" v-else :key="`${item.type}:${item.id}`" :item="item" layout="stack" />

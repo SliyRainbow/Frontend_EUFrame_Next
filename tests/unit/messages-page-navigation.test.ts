@@ -96,10 +96,10 @@ it('rejects invalid order query parameter without calling fetchShopContact and p
   wrapper.unmount()
 })
 
-it.each(['session', 'conversation', 'unmount'] as const)('discards a delayed support contact after %s changes', async change => {
+it.each(['session', 'conversation', 'unmount'] as const)('discards a delayed support contact after %s changes', async (change) => {
   setMockRoute({ query: { shop: '11', product: '101' } })
   let resolve!: (value: typeof support) => void
-  api.contact.mockReturnValue(new Promise(done => { resolve = done }))
+  api.contact.mockReturnValue(new Promise((done) => { resolve = done }))
   const wrapper = mount(Harness)
   await flushPromises()
   if (change === 'session') {
@@ -130,8 +130,8 @@ it('recovers a failed support lookup and opens the owner inbox without a self co
 })
 
 it.each(['session', 'conversation', 'unmount'] as const)('discards delayed deep-link profile after %s changes', async (change) => {
-  let finish!: (profile: { nickname: string; avatar: null }) => void
-  api.profile.mockReturnValueOnce(new Promise(resolve => { finish = resolve })).mockResolvedValue({ nickname: 'new', avatar: null })
+  let finish!: (profile: { nickname: string, avatar: null }) => void
+  api.profile.mockReturnValueOnce(new Promise((resolve) => { finish = resolve })).mockResolvedValue({ nickname: 'new', avatar: null })
   const wrapper = mount(Harness)
   await flushPromises()
   state.draft.value = 'private draft'
@@ -154,8 +154,8 @@ it.each(['session', 'conversation', 'unmount'] as const)('discards delayed deep-
 })
 
 it('opens only the newest deep link and tolerates its unavailable public profile', async () => {
-  let finish!: (profile: { nickname: string; avatar: null }) => void
-  api.profile.mockReturnValueOnce(new Promise(resolve => { finish = resolve })).mockRejectedValueOnce(new Error('offline'))
+  let finish!: (profile: { nickname: string, avatar: null }) => void
+  api.profile.mockReturnValueOnce(new Promise((resolve) => { finish = resolve })).mockRejectedValueOnce(new Error('offline'))
   const wrapper = mount(Harness)
   await flushPromises()
   setMockRoute({ query: { with: '99', name: 'New user' } })

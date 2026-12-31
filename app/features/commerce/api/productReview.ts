@@ -22,7 +22,7 @@ export interface AdminProductRequestOptions {
 const BASE_PATH = '/api/v1/admin/commerce/products'
 
 export async function fetchAdminProducts(
-  params: { status: ProductStatus; page: number; size: number },
+  params: { status: ProductStatus, page: number, size: number },
   options: AdminProductRequestOptions = {}
 ): Promise<AdminProductPage> {
   const fetcher = options.fetcher ?? getDefaultFetcher()

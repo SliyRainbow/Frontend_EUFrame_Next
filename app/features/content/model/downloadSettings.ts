@@ -20,8 +20,8 @@ export interface ContentDownloadsView extends ContentDownloadSettings {
 }
 
 /** 面向下载权限汇总的结构化作品草稿最小投影，保持本模块零反向依赖以避免与 draft.ts 形成循环。 */
-export type DownloadableDraft =
-  | {
+export type DownloadableDraft
+  = | {
     type: 'VIDEO'
     coverAssetId?: string
     downloads?: ContentDownloadSettings

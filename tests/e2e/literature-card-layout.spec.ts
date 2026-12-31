@@ -25,7 +25,7 @@ async function navigate(page: Page, key: string) {
 }
 
 async function checkCard(card: Locator) {
-  const geometry = await card.evaluate(element => {
+  const geometry = await card.evaluate((element) => {
     const cover = element.querySelector<HTMLElement>('[data-testid="literature-book-card-cover"]')!.getBoundingClientRect()
     const title = element.querySelector<HTMLElement>('[data-testid="literature-book-card-title"]')!.getBoundingClientRect()
     const bounds = element.getBoundingClientRect()
@@ -97,7 +97,7 @@ test('literature cards adapt to narrow home columns and wider category lists', a
     const first = waterfall.getByTestId('content-feedback-card').first()
     await first.scrollIntoViewIfNeeded()
     await first.screenshot({ path: info.outputPath(`literature-card-${width}.png`), scale: 'css' })
-    const overlaps = await waterfall.evaluate(element => {
+    const overlaps = await waterfall.evaluate((element) => {
       const bounds = [...element.querySelectorAll('[data-masonry-cell]')].map(cell => cell.getBoundingClientRect())
       return bounds.some((a, i) => bounds.slice(i + 1).some(b => Math.min(a.right, b.right) > Math.max(a.left, b.left) + 1 && Math.min(a.bottom, b.bottom) > Math.max(a.top, b.top) + 1))
     })

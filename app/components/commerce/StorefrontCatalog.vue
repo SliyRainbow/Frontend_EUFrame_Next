@@ -31,7 +31,7 @@ import {
 import { storefrontCategoryIcon } from '../../features/commerce/presentation/storefrontCategory'
 import { scrollMainToWithCalibration } from '../../utils/scrollCalibration'
 
-const props = defineProps<{ merchantId?: string; discovery?: StorefrontDiscoveryHandle }>()
+const props = defineProps<{ merchantId?: string, discovery?: StorefrontDiscoveryHandle }>()
 const merchantId = computed(() => props.merchantId ?? null)
 const { t } = useI18n()
 const route = useRoute()
@@ -49,7 +49,7 @@ const sort = computed<StorefrontSort>(() => {
 })
 const keyword = computed(() => queryValue(route.query.keyword) ?? null)
 const search = ref(keyword.value ?? '')
-watch(keyword, value => { search.value = value ?? '' })
+watch(keyword, (value) => { search.value = value ?? '' })
 
 const parsedFilters = computed(() => parseStorefrontFilters(route.query as Record<string, unknown>))
 const currencyType = computed<StorefrontCurrencyType | null>(() => parsedFilters.value.currencyType)
@@ -87,9 +87,11 @@ const pageLoad = usePageLoadState(() => [
   { key: JSON.stringify([merchantId.value, categoryId.value, sort.value, keyword.value, currencyType.value, minPrice.value, maxPrice.value, inStockOnly.value]),
     pending: storefront.pending.value, loaded: storefront.loaded.value, error: storefront.error.value,
     hasContent: storefront.items.value.length > 0, refresh: storefront.refresh },
-  ...(props.discovery ? [{ key: 'storefront-discovery', pending: props.discovery.pending.value,
-    loaded: props.discovery.data.value !== null, error: props.discovery.error.value,
-    hasContent: discoveryHasContent.value, refresh: () => props.discovery!.refresh() }] : [])
+  ...(props.discovery
+    ? [{ key: 'storefront-discovery', pending: props.discovery.pending.value,
+        loaded: props.discovery.data.value !== null, error: props.discovery.error.value,
+        hasContent: discoveryHasContent.value, refresh: () => props.discovery!.refresh() }]
+    : [])
 ])
 const showPartialError = computed(() => pageLoad.retrying.value || (pageLoad.hasError.value && (pageLoad.hasContent.value || pageLoad.settled.value)))
 
@@ -158,7 +160,7 @@ const rootCategoryList = computed(() => rootCategories(storefront.categories.val
 const selectedRootId = computed(() => {
   const id = categoryId.value
   if (id === null) return null
-  const current = storefront.categories.value.find((category) => category.id === id)
+  const current = storefront.categories.value.find(category => category.id === id)
   return current ? (current.parentId ?? current.id) : null
 })
 const subcategories = computed(() =>
@@ -324,7 +326,6 @@ watch([sort, priceSortLabel], () => {
   void nextTick(() => syncSortIndicator(true))
 })
 watch(shelfMotionKey, () => { shelfTransitioned.value = true })
-
 </script>
 
 <template>
@@ -345,7 +346,9 @@ watch(shelfMotionKey, () => { shelfTransitioned.value = true })
         <!-- 货架导语区：对齐全站发现流分区标题规范，将「逛逛好物 · 共 N 件」与店铺内搜索收纳于吸顶栏上方，保持吸顶栏单行高密度纯净度 -->
         <div data-testid="market-shelf-header" class="mb-1.5 flex flex-wrap items-center justify-between gap-3">
           <div class="flex flex-wrap items-center gap-2.5">
-            <h2 class="text-lg font-bold tracking-tight text-[var(--md-sys-color-on-surface)]">{{ t('pages.market.home.browse') }}</h2>
+            <h2 class="text-lg font-bold tracking-tight text-[var(--md-sys-color-on-surface)]">
+              {{ t('pages.market.home.browse') }}
+            </h2>
             <span
               v-if="storefront.loaded.value"
               data-testid="market-result-count"
@@ -369,7 +372,9 @@ watch(shelfMotionKey, () => { shelfTransitioned.value = true })
               data-testid="shop-search"
               class="min-w-0 flex-1 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-4 py-2 text-sm text-[var(--md-sys-color-on-surface)]"
             >
-            <md-filled-tonal-button type="submit">{{ t('pages.market.shop.searchButton') }}</md-filled-tonal-button>
+            <md-filled-tonal-button type="submit">
+              {{ t('pages.market.shop.searchButton') }}
+            </md-filled-tonal-button>
           </form>
         </div>
 
@@ -446,7 +451,9 @@ watch(shelfMotionKey, () => { shelfTransitioned.value = true })
                   :class="{ 'storefront-category--selected': categoryId === null }"
                   :aria-pressed="categoryId === null"
                   @click="applyQuery({ category: null })"
-                ><UIcon name="i-lucide-layout-grid" class="storefront-category__icon size-4 shrink-0" aria-hidden="true" />{{ t('pages.market.filters.all') }}<md-ripple /></button>
+                >
+                  <UIcon name="i-lucide-layout-grid" class="storefront-category__icon size-4 shrink-0" aria-hidden="true" />{{ t('pages.market.filters.all') }}<md-ripple />
+                </button>
                 <button
                   v-for="category in rootCategoryList"
                   :key="category.id"
@@ -456,7 +463,9 @@ watch(shelfMotionKey, () => { shelfTransitioned.value = true })
                   :class="{ 'storefront-category--selected': selectedRootId === category.id }"
                   :aria-pressed="selectedRootId === category.id"
                   @click="applyQuery({ category: category.id })"
-                ><UIcon :name="storefrontCategoryIcon(category.slug)" class="storefront-category__icon size-4 shrink-0" aria-hidden="true" />{{ category.displayName }}<md-ripple /></button>
+                >
+                  <UIcon :name="storefrontCategoryIcon(category.slug)" class="storefront-category__icon size-4 shrink-0" aria-hidden="true" />{{ category.displayName }}<md-ripple />
+                </button>
               </div>
 
               <div
@@ -479,25 +488,33 @@ watch(shelfMotionKey, () => { shelfTransitioned.value = true })
                   data-testid="market-sort-latest"
                   :aria-pressed="sort === 'latest'"
                   @click="applyQuery({ sort: null })"
-                >{{ t('pages.market.sort.latest') }}<md-ripple /></button>
+                >
+                  {{ t('pages.market.sort.latest') }}<md-ripple />
+                </button>
                 <button
                   type="button"
                   data-testid="market-sort-sales"
                   :aria-pressed="sort === 'sales_desc'"
                   @click="applyQuery({ sort: 'sales_desc' })"
-                >{{ t('pages.market.sort.sales') }}<md-ripple /></button>
+                >
+                  {{ t('pages.market.sort.sales') }}<md-ripple />
+                </button>
                 <button
                   type="button"
                   data-testid="market-sort-rating"
                   :aria-pressed="sort === 'rating_desc'"
                   @click="applyQuery({ sort: 'rating_desc' })"
-                >{{ t('pages.market.sort.rating') }}<md-ripple /></button>
+                >
+                  {{ t('pages.market.sort.rating') }}<md-ripple />
+                </button>
                 <button
                   type="button"
                   data-testid="market-sort-price"
                   :aria-pressed="sort === 'price_asc' || sort === 'price_desc'"
                   @click="togglePriceSort"
-                >{{ priceSortLabel }}<md-ripple /></button>
+                >
+                  {{ priceSortLabel }}<md-ripple />
+                </button>
               </div>
             </div>
 
@@ -539,21 +556,27 @@ watch(shelfMotionKey, () => { shelfTransitioned.value = true })
                   class="storefront-currency-chip"
                   :aria-pressed="currencyType === null"
                   @click="selectCurrency(null)"
-                >{{ t('pages.market.filters.currencyAll') }}<md-ripple /></button>
+                >
+                  {{ t('pages.market.filters.currencyAll') }}<md-ripple />
+                </button>
                 <button
                   type="button"
                   data-testid="market-filter-currency-cash"
                   class="storefront-currency-chip"
                   :aria-pressed="currencyType === 'CASH'"
                   @click="selectCurrency('CASH')"
-                >{{ t('pages.market.filters.currencyCash') }}<md-ripple /></button>
+                >
+                  {{ t('pages.market.filters.currencyCash') }}<md-ripple />
+                </button>
                 <button
                   type="button"
                   data-testid="market-filter-currency-points"
                   class="storefront-currency-chip"
                   :aria-pressed="currencyType === 'POINTS'"
                   @click="selectCurrency('POINTS')"
-                >{{ t('pages.market.filters.currencyPoints') }}<md-ripple /></button>
+                >
+                  {{ t('pages.market.filters.currencyPoints') }}<md-ripple />
+                </button>
               </div>
 
               <button
@@ -604,7 +627,9 @@ watch(shelfMotionKey, () => { shelfTransitioned.value = true })
                   type="submit"
                   data-testid="market-filter-price-apply"
                   class="storefront-price-range__apply"
-                >{{ t('pages.market.filters.priceApply') }}<md-ripple /></button>
+                >
+                  {{ t('pages.market.filters.priceApply') }}<md-ripple />
+                </button>
               </form>
 
               <button
@@ -623,7 +648,9 @@ watch(shelfMotionKey, () => { shelfTransitioned.value = true })
               data-testid="market-filter-price-error"
               role="alert"
               class="mt-1 text-xs text-[var(--md-sys-color-error)]"
-            >{{ t(`pages.market.filters.priceError.${priceRangeError}`) }}</p>
+            >
+              {{ t(`pages.market.filters.priceError.${priceRangeError}`) }}
+            </p>
           </div>
         </div>
 

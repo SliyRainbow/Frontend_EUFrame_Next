@@ -67,7 +67,7 @@ async function fetchByteRange(
   end: number,
   credentials: RequestCredentials,
   signal: AbortSignal
-): Promise<{ status: number; totalSize: number | null; bytes: Uint8Array }> {
+): Promise<{ status: number, totalSize: number | null, bytes: Uint8Array }> {
   const maxBytes = end - start + 1
   const response = await fetch(url, {
     headers: { Range: `bytes=${start}-${end}` },
@@ -144,7 +144,7 @@ export async function prepareFmp4Stream(options: {
   if (!/^https?:\/\//i.test(url)) return null
 
   const probeScope = createProbeScope(signal, probeTimeoutMs)
-  let headProbe: { status: number; totalSize: number | null; bytes: Uint8Array }
+  let headProbe: { status: number, totalSize: number | null, bytes: Uint8Array }
   let header: ReturnType<typeof parseUnindexedFmp4Header>
   let mfraBytes: Uint8Array
   let mfraFileOffset: number
@@ -262,7 +262,7 @@ export async function prepareFmp4Stream(options: {
       }
     }
 
-    function pickNextBatch(sb: SourceBuffer): { startIdx: number; endIdx: number } | null {
+    function pickNextBatch(sb: SourceBuffer): { startIdx: number, endIdx: number } | null {
       const now = Math.max(0, Number.isFinite(video.currentTime) ? video.currentTime : 0)
       const aheadEnd = bufferedAheadEnd(sb.buffered, now)
       const targetHorizon = video.paused
@@ -333,7 +333,7 @@ export async function prepareFmp4Stream(options: {
           const last = fragments[batch.endIdx]!
           const controller = new AbortController()
           fetchAbort = controller
-          let chunkRes: { status: number; totalSize: number | null; bytes: Uint8Array }
+          let chunkRes: { status: number, totalSize: number | null, bytes: Uint8Array }
           try {
             chunkRes = await fetchByteRange(url, first.byteStart, last.byteEnd, credentials, controller.signal)
           } catch (err) {

@@ -125,7 +125,7 @@ export function groupsFromCart(items: CartItem[]): CheckoutGroup[] {
 
 /** 立即购买：一件商品的一个规格。规格不存在时返回空（界面据此显示"规格已下架"）。 */
 export function groupsFromProduct(product: StorefrontProduct, skuId: string, quantity: number): CheckoutGroup[] {
-  const sku = product.skus.find((candidate) => candidate.id === skuId)
+  const sku = product.skus.find(candidate => candidate.id === skuId)
   if (!sku) return []
   return [{
     merchantId: product.merchantId,
@@ -152,12 +152,12 @@ export function groupsFromProduct(product: StorefrontProduct, skuId: string, qua
 export function applyQuotes(groups: CheckoutGroup[], quotes: readonly OrderQuote[] | null): CheckoutGroup[] {
   if (!quotes) return groups
   return groups.map((group) => {
-    const quote = quotes.find((candidate) => candidate.merchantId === group.merchantId)
+    const quote = quotes.find(candidate => candidate.merchantId === group.merchantId)
     if (!quote) return group
     return {
       ...group,
       lines: group.lines.map((line) => {
-        const quoted = quote.lines.find((candidate) => candidate.skuId === line.skuId)
+        const quoted = quote.lines.find(candidate => candidate.skuId === line.skuId)
         return quoted ? { ...line, unitAmount: quoted.unitAmount, unitPoints: quoted.unitPoints } : line
       })
     }
@@ -181,11 +181,11 @@ export function itemCount(groups: CheckoutGroup[]): number {
 }
 
 /** 一组（一张订单）能用现金 / 积分付吗：整单每一行都有那种价才行。 */
-export function groupPayability(group: CheckoutGroup): { cash: boolean; points: boolean } {
+export function groupPayability(group: CheckoutGroup): { cash: boolean, points: boolean } {
   const lines = group.lines
   return {
-    cash: lines.length > 0 && lines.every((line) => line.unitAmount !== null),
-    points: lines.length > 0 && lines.every((line) => line.unitPoints !== null)
+    cash: lines.length > 0 && lines.every(line => line.unitAmount !== null),
+    points: lines.length > 0 && lines.every(line => line.unitPoints !== null)
   }
 }
 
@@ -238,7 +238,7 @@ export function quoteFor(
   let points = 0
   for (const group of groups) {
     const currency = settlementCurrency(group, method)
-    const quote = quotes.find((candidate) => candidate.merchantId === group.merchantId)
+    const quote = quotes.find(candidate => candidate.merchantId === group.merchantId)
     if (currency === null || !quote) return null
     if (currency === 'cash') amounts.push(quote.totalAmount)
     else points += quote.totalPoints
@@ -289,5 +289,5 @@ export function payMethodOptions(
 
 /** 默认选中：按展示顺序取第一个可用的；一个都不可用时为 null。 */
 export function defaultPayMethod(options: PayMethodOption[]): CheckoutPayMethod | null {
-  return options.find((option) => option.available)?.method ?? null
+  return options.find(option => option.available)?.method ?? null
 }

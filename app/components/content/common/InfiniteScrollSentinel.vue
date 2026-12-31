@@ -159,7 +159,9 @@ onBeforeUnmount(teardownObserver)
           type="button"
           class="font-semibold text-[var(--md-sys-color-primary)]"
           @click="emit('continue')"
-        >{{ t('common.continueLoading') }}</button>
+        >
+          {{ t('common.continueLoading') }}
+        </button>
         <span class="text-xs">{{ t('common.autoLoadPaused') }}</span>
       </div>
       <!-- 父组件提供 #loading 插槽且未启用 silentLoading 时，仅在实际加载期间挂载分页骨架占位 -->
@@ -185,7 +187,9 @@ onBeforeUnmount(teardownObserver)
       data-testid="infinite-scroll-end"
       class="mt-4 flex justify-center py-2 text-xs text-[var(--md-sys-color-on-surface-variant)]"
     >
-      <slot name="end">{{ t('common.noMoreContent') }}</slot>
+      <slot name="end">
+        {{ t('common.noMoreContent') }}
+      </slot>
     </div>
   </div>
 </template>

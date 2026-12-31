@@ -8,7 +8,7 @@ export type ArticleDetailFetcher = Fetcher
 export function isArticleLoginRequired(error: unknown): boolean {
   if (error instanceof ApiError) return error.status === 401
   if (!error || typeof error !== 'object') return false
-  const candidate = error as { statusCode?: number; status?: number; data?: { status?: number } }
+  const candidate = error as { statusCode?: number, status?: number, data?: { status?: number } }
   return candidate.statusCode === 401 || candidate.status === 401 || candidate.data?.status === 401
 }
 
@@ -22,7 +22,7 @@ export interface FetchArticleDetailOptions {
 export function isArticleNotFoundError(error: unknown): boolean {
   if (error instanceof ApiError) return error.status === 404
   if (!error || typeof error !== 'object') return false
-  const candidate = error as { statusCode?: unknown; status?: unknown; response?: { status?: unknown; statusCode?: unknown } }
+  const candidate = error as { statusCode?: unknown, status?: unknown, response?: { status?: unknown, statusCode?: unknown } }
   return candidate.statusCode === 404
     || candidate.status === 404
     || candidate.response?.status === 404
@@ -42,7 +42,7 @@ export const ARTICLE_RATING_RESTRICTED_CODE = ApiProblemCode.RATING_RESTRICTED
 export function isArticleRatingRestrictedError(error: unknown): boolean {
   if (error instanceof ApiError) return error.code === ARTICLE_RATING_RESTRICTED_CODE
   if (!error || typeof error !== 'object') return false
-  const candidate = error as { code?: unknown; data?: { code?: unknown } | null }
+  const candidate = error as { code?: unknown, data?: { code?: unknown } | null }
   return candidate.code === ARTICLE_RATING_RESTRICTED_CODE
     || candidate.data?.code === ARTICLE_RATING_RESTRICTED_CODE
 }

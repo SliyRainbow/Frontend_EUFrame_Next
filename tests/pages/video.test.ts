@@ -125,7 +125,6 @@ describe('VideoPage', () => {
     } finally { wrapper.unmount() }
   })
 
-
   it('switches hero carousel item from the thumbnail', async () => {
     const wrapper = mount(VideoPage, { global })
 

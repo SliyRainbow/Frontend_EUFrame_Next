@@ -12,9 +12,9 @@ interface FakeSubscription {
   unsubscribe(): void
 }
 
-function createFakeStompClient(): { client: RawStompClientLike; subscriptions: FakeSubscription[]; published: Array<{ destination: string; body: string }> } {
+function createFakeStompClient(): { client: RawStompClientLike, subscriptions: FakeSubscription[], published: Array<{ destination: string, body: string }> } {
   const subscriptions: FakeSubscription[] = []
-  const published: Array<{ destination: string; body: string }> = []
+  const published: Array<{ destination: string, body: string }> = []
   let connected = false
   const client: RawStompClientLike = {
     connected: false,
@@ -105,7 +105,7 @@ describe('createVideoSocketClient', () => {
     const fake = createFakeStompClient()
     const activate = vi.spyOn(fake.client, 'activate')
     let finish!: (client: RawStompClientLike) => void
-    const client = createVideoSocketClient({ clientFactory: () => new Promise(resolve => { finish = resolve }) })
+    const client = createVideoSocketClient({ clientFactory: () => new Promise((resolve) => { finish = resolve }) })
     const connecting = client.connect().catch(error => error)
     await client.disconnect()
     finish(fake.client)
@@ -150,7 +150,7 @@ describe('createVideoSocketClient', () => {
     await client.connect()
 
     const received: VideoSocketDanmaku[] = []
-    client.subscribeDanmaku('42', (msg) => received.push(msg))
+    client.subscribeDanmaku('42', msg => received.push(msg))
 
     expect(fake.subscriptions).toHaveLength(1)
     expect(fake.subscriptions[0]!.destination).toBe('/topic/video-episode.42')
@@ -169,7 +169,7 @@ describe('createVideoSocketClient', () => {
     await client.connect()
 
     const counts: number[] = []
-    client.subscribeStats('42', (msg) => counts.push(msg.watching))
+    client.subscribeStats('42', msg => counts.push(msg.watching))
 
     fake.subscriptions[0]!.callback({ body: JSON.stringify({ watching: 5 }) })
     fake.subscriptions[0]!.callback({ body: JSON.stringify({ watching: -2 }) })

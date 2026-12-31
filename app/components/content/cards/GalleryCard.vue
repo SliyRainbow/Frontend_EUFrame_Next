@@ -68,7 +68,9 @@ const detailHref = computed(() => `/gallery/${encodeURIComponent(props.data.id)}
       data-testid="gallery-card-hover"
       class="gallery-card__overlay pointer-events-none min-w-0 space-y-1.5 p-4 transition duration-200"
     >
-      <h3 :title="data.title" class="gallery-card__title min-w-0 truncate text-sm font-semibold leading-5">{{ data.title }}</h3>
+      <h3 :title="data.title" class="gallery-card__title min-w-0 truncate text-sm font-semibold leading-5">
+        {{ data.title }}
+      </h3>
       <div
         v-if="hasDetails"
         data-testid="gallery-card-description"

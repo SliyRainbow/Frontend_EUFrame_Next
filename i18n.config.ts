@@ -12,9 +12,9 @@ export default defineI18nConfig(() => ({
   legacy: false,
   locale: 'zh-CN',
   fallbackLocale: {
-    'zh': ['zh-CN'],
-    'en': ['en-US'],
-    'default': ['zh-CN']
+    zh: ['zh-CN'],
+    en: ['en-US'],
+    default: ['zh-CN']
   },
   messages: {
     'zh-CN': zhCN,

@@ -37,7 +37,9 @@ const { t, locale } = useI18n()
       <time :datetime="evaluation.createdAt">{{ formatEvaluationDate(evaluation.createdAt, locale) }}</time>
       <span v-if="evaluation.anonymous">· {{ t('pages.orders.evaluation.anonymous') }}</span>
     </div>
-    <p v-if="evaluation.content" class="line-clamp-2 whitespace-pre-line break-words text-sm text-[var(--md-sys-color-on-surface)]">{{ evaluation.content }}</p>
+    <p v-if="evaluation.content" class="line-clamp-2 whitespace-pre-line break-words text-sm text-[var(--md-sys-color-on-surface)]">
+      {{ evaluation.content }}
+    </p>
     <p
       v-if="evaluation.hidden"
       :data-testid="`order-line-evaluation-hidden-${lineId}`"

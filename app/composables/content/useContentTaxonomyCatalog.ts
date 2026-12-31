@@ -7,7 +7,7 @@ import { isSsrCacheRuntime, normalizeApiBaseKey, ssrPublicCache } from '../../ut
  * 内容分区 → 侧栏导航 key / 路由 / i18n 标签键的唯一事实源。
  * 侧栏子分类子菜单与子分类页头面包屑都从这里取，避免分区映射在多处硬编码分叉。
  */
-export const CONTENT_SECTION_BY_TYPE: Record<ContentType, { navKey: string; path: string; labelKey: string }> = {
+export const CONTENT_SECTION_BY_TYPE: Record<ContentType, { navKey: string, path: string, labelKey: string }> = {
   VIDEO: { navKey: 'video', path: '/video', labelKey: 'nav.items.video' },
   MUSIC: { navKey: 'music', path: '/music', labelKey: 'nav.items.music' },
   GALLERY: { navKey: 'gallery', path: '/gallery', labelKey: 'nav.items.gallery' },

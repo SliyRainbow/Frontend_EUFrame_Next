@@ -27,7 +27,7 @@ describe('ContentDetailHeader', () => {
     expect(wrapper.find('[data-testid="gallery-detail-summary"]').exists()).toBe(false)
   })
 
-  it.each(['VIDEO', 'MUSIC', 'GALLERY', 'LITERATURE', 'GAME'] as const)('limits %s header metadata to the four base fields', type => {
+  it.each(['VIDEO', 'MUSIC', 'GALLERY', 'LITERATURE', 'GAME'] as const)('limits %s header metadata to the four base fields', (type) => {
     const wrapper = mount(ContentDetailHeader, {
       props: { testIdPrefix: 'content-detail', type, title: '星光旅行', publishedAt: '2026/11/18', views: '9', likes: '0' },
       global

@@ -15,7 +15,7 @@ const sections = [
   { type: 'GALLERY', path: 'gallery', prefix: 'gallery-detail', preview: { kind: 'GALLERY', layoutStyle: 'GRID', aspectRatio: '16:9' } },
   { type: 'LITERATURE', path: 'literature', prefix: 'literature-detail', preview: { kind: 'LITERATURE', wordCount: 3600, readingMinutes: 9 } },
   { type: 'GAME', path: 'games', prefix: 'game-detail', preview: { kind: 'GAME', engine: 'Godot' } }
-] satisfies Array<{ type: ContentArticleType; path: string; prefix: string; preview: ContentFeedPreview }>
+] satisfies Array<{ type: ContentArticleType, path: string, prefix: string, preview: ContentFeedPreview }>
 
 function media(id: string, url: string, mimeType: string): ApiMediaSource {
   return { id, url, mimeType, byteSize: playback.length, durationMs: 10_000, width: 800, height: 450 }
@@ -161,9 +161,9 @@ for (const section of sections) {
       await page.emulateMedia({ colorScheme: theme })
       for (const width of info.project.name.includes('mobile') ? [412, 320] : [1440, 1024]) {
         await page.setViewportSize({ width, height: 1000 })
-        await page.getByTestId('app-content').evaluate(element => { element.scrollTop = 0 })
+        await page.getByTestId('app-content').evaluate((element) => { element.scrollTop = 0 })
         await expect(metadata.locator(':scope > *')).toHaveText([section.type, '2026/11/18', '1280', '36'])
-        expect(await metadata.evaluate(element => Array.from(element.children).every(child => {
+        expect(await metadata.evaluate(element => Array.from(element.children).every((child) => {
           const bounds = child.getBoundingClientRect()
           const container = element.getBoundingClientRect()
           return bounds.left >= container.left - 1 && bounds.right <= container.right + 1

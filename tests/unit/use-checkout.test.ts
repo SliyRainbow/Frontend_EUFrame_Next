@@ -25,7 +25,7 @@ import type { QuoteInput } from '../../app/features/commerce/api/order'
 import { quoteForGroup, quotesForGroups } from '../fixtures/checkout-quotes'
 
 const profileState = vi.hoisted(() => ({
-  profile: { value: null as { balance?: string; points?: number } | null },
+  profile: { value: null as { balance?: string, points?: number } | null },
   refresh: vi.fn()
 }))
 vi.mock('../../app/composables/user/useCurrentUserProfile', () => ({
@@ -67,7 +67,7 @@ function orderLine(overrides: Partial<OrderLine> = {}): OrderLine {
   }
 }
 
-function order(id: string, lines: OrderLine[] = [orderLine()]): Order & { cashPayable: boolean; pointsPayable: boolean } {
+function order(id: string, lines: OrderLine[] = [orderLine()]): Order & { cashPayable: boolean, pointsPayable: boolean } {
   return {
     cashPayable: lines.every(line => line.unitPriceAmount !== null), pointsPayable: lines.every(line => line.unitPricePoints !== null),
     id, orderNo: `EU${id}`, buyerUserId: '7', merchantId: '41', merchantName: '周边小铺', merchantAvatarUrl: null, status: 'PENDING_PAYMENT',
@@ -126,7 +126,7 @@ describe('useCheckout', () => {
 
   it('does not pay or navigate when the account changes while checkout is pending', async () => {
     let release!: (value: ReturnType<typeof order>[]) => void
-    const { checkout, deps } = setup({ checkout: vi.fn(() => new Promise<ReturnType<typeof order>[]>(resolve => { release = resolve })) })
+    const { checkout, deps } = setup({ checkout: vi.fn(() => new Promise<ReturnType<typeof order>[]>((resolve) => { release = resolve })) })
     checkout.open(DIRECT)
     await flushPromises()
     const submitting = checkout.submit()
@@ -142,10 +142,10 @@ describe('useCheckout', () => {
   })
 
   it('stops between split payments if the session changes during the first payment', async () => {
-    let release!: (value: { order: Order; payment: null }) => void
+    let release!: (value: { order: Order, payment: null }) => void
     const { checkout, deps } = setup({
       checkout: vi.fn(async () => [order('9001'), order('9002')]),
-      pay: vi.fn(() => new Promise<{ order: Order; payment: null }>(resolve => { release = resolve }))
+      pay: vi.fn(() => new Promise<{ order: Order, payment: null }>((resolve) => { release = resolve }))
     })
     checkout.open(DIRECT)
     await flushPromises()
@@ -163,7 +163,8 @@ describe('useCheckout', () => {
     let release!: (value: ShippingAddress[]) => void
     let calls = 0
     const { checkout } = setup({ loadAddresses: () => ++calls === 1
-      ? new Promise<ShippingAddress[]>(resolve => { release = resolve }) : Promise.resolve([address('new')]) })
+      ? new Promise<ShippingAddress[]>((resolve) => { release = resolve })
+      : Promise.resolve([address('new')]) })
     checkout.open(DIRECT)
     await flushPromises()
     checkout.close()
@@ -520,7 +521,7 @@ describe('useCheckout', () => {
       expect(requests).toHaveLength(1)
       expect(checkout.quote.value).toBeNull()
       await vi.advanceTimersByTimeAsync(300)
-      expect(requests.map((input) => input.items?.[0]?.quantity)).toEqual([2, 3])
+      expect(requests.map(input => input.items?.[0]?.quantity)).toEqual([2, 3])
 
       // 3 件的报价还没回来又改成 1 件：先发出的那份即使后回来，也不能当 1 件的合计
       checkout.setQuantity(1)

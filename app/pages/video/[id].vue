@@ -114,10 +114,8 @@ const reportArticleId = computed(() => {
         />
       </template>
 
-        <ContentRatingGate v-if="isRatingRestricted" />
-        <template v-else>
-
-
+      <ContentRatingGate v-if="isRatingRestricted" />
+      <template v-else>
         <ContentDetailHeader
           v-if="hasTitle || showSkeleton"
           test-id-prefix="video-detail"
@@ -208,7 +206,6 @@ const reportArticleId = computed(() => {
           <ContentTagList v-if="detail.tags.length" :tags="detail.tags" />
         </ContentDescription>
 
-
         <LoadErrorState v-if="commentsError" compact :pending="commentsPending" retry-test-id="comments-retry" @retry="retrySection('comments')" />
         <CommentPanel
           v-if="!commentsError"
@@ -242,7 +239,7 @@ const reportArticleId = computed(() => {
           @comment-report="({ commentId }) => report.open({ targetType: 'COMMENT', targetId: commentId })"
           @view-user="handleViewUser"
         />
-        </template>
+      </template>
       <template v-if="!isRatingRestricted" #sidebar>
         <div v-if="hasAuthor || showSkeleton" data-testid="desktop-author-profile" class="hidden lg:block">
           <AuthorProfileCard

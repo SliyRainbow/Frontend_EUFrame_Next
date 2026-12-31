@@ -11,7 +11,7 @@ test('merchants can edit an ongoing promotion and explicitly switch to a timed p
   await mockAuthenticatedBackground(page)
   let signedIn = false
   const unexpectedUnauthorized: string[] = []
-  page.on('response', response => {
+  page.on('response', (response) => {
     const path = new URL(response.url()).pathname
     if (signedIn && response.status() === 401) unexpectedUnauthorized.push(path)
   })
@@ -21,7 +21,7 @@ test('merchants can edit an ongoing promotion and explicitly switch to a timed p
     reviewNote: null, skus: [] }
   let discount = { productId: product.id, name: '消费立减', rate: '0.50', startsAt: '2025-01-01T00:00:00Z', endsAt: null as string | null }
   let submitted: Record<string, unknown> | null = null
-  await page.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, account) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
+  await page.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, account) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, 'api.authentication_required') }))
   await page.route('**/api/v1/me/theme', route => fulfill(route, null))
   await page.route('**/api/v1/messages/unread', route => fulfill(route, { total: 0 }))
   await page.route('**/api/v1/messages/notifications/unread', route => fulfill(route, { total: 0 }))
@@ -32,14 +32,14 @@ test('merchants can edit an ongoing promotion and explicitly switch to a timed p
   await page.route('**/api/v1/commerce/merchant/orders/summary', route => fulfill(route, { PENDING_PAYMENT: 0, PAID: 0, SHIPPED: 0, FULFILLED: 0, CANCELLED: 0, REFUNDED: 0 }))
   await page.route('**/api/v1/commerce/merchant/claims?**', route => fulfill(route, { content: [], totalElements: 0, totalPages: 0, number: 0, size: 1 }))
   await page.route('**/api/v1/commerce/merchant/products?**', route => fulfill(route, { content: [product], totalElements: 1, totalPages: 1, number: 0, size: 20 }))
-  await page.route('**/api/v1/commerce/merchant/products/994700/discount', route => {
+  await page.route('**/api/v1/commerce/merchant/products/994700/discount', (route) => {
     if (route.request().method() === 'PUT') {
       submitted = route.request().postDataJSON()
       discount = { ...discount, ...submitted }
     }
     return fulfill(route, discount)
   })
-  await page.route('**/api/v1/auth/login', async route => {
+  await page.route('**/api/v1/auth/login', async (route) => {
     signedIn = true
     await context.addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     return fulfill(route, { token: '', user: account })

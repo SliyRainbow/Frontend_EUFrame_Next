@@ -18,7 +18,7 @@ import { parseCssDurationMs } from '../../../utils/uiMotion'
 
 type CoverPosition = 'active' | 'previous' | 'next' | 'previous-outer' | 'next-outer' | 'hidden'
 
-const props = withDefaults(defineProps<{ items: MusicTrackData[]; loading?: boolean }>(), { loading: false })
+const props = withDefaults(defineProps<{ items: MusicTrackData[], loading?: boolean }>(), { loading: false })
 const { t } = useI18n()
 const activeIndex = ref(0)
 const hovered = ref(false)
@@ -87,7 +87,7 @@ function position(index: number): CoverPosition {
 function select(index: number) {
   if (props.loading || index < 0 || index >= items.value.length) return
   tagsOpen.value = false
-  const offsets = { active: 0, previous: -1, next: 1, 'previous-outer': -2, 'next-outer': 2, hidden: 0 }
+  const offsets = { 'active': 0, 'previous': -1, 'next': 1, 'previous-outer': -2, 'next-outer': 2, 'hidden': 0 }
   const focusedListen = document.activeElement?.matches('[data-testid="music-carousel-listen"]')
   const focusedCover = document.activeElement?.closest('[data-testid="music-carousel-slide"]')
   const previous = items.value.map((_, itemIndex) => position(itemIndex))
@@ -95,7 +95,8 @@ function select(index: number) {
   activeIndex.value = index
   repositioning.value = Object.fromEntries(items.value.flatMap((item, itemIndex) => (
     Math.abs(offsets[position(itemIndex)] - offsets[previous[itemIndex]!]) > items.value.length / 2
-      ? [[item.id, previous[itemIndex]!]] : []
+      ? [[item.id, previous[itemIndex]!]]
+      : []
   )))
   for (const id of Object.keys(repositioning.value)) wrapGeneration.value[id] = (wrapGeneration.value[id] ?? 0) + 1
   if (focusedCover && stage.value?.contains(focusedCover)) {
@@ -220,7 +221,9 @@ watch(() => items.value.map(item => item.id), (ids, previous) => {
               >
                 <ContentCoverScrim class="music-feature-carousel__cover-scrim" />
                 <div class="music-feature-carousel__summary-content">
-                  <p class="line-clamp-2 text-xs leading-5">{{ item.editorRecommendation.trim() }}</p>
+                  <p class="line-clamp-2 text-xs leading-5">
+                    {{ item.editorRecommendation.trim() }}
+                  </p>
                 </div>
               </div>
               <ActionLink
@@ -230,7 +233,9 @@ watch(() => items.value.map(item => item.id), (ids, previous) => {
                 data-carousel-swipe-ignore
                 class="music-feature-carousel__cover-action ui-carousel-action"
                 icon="i-lucide-headphones"
-              >{{ t('musicCarousel.listen') }}</ActionLink>
+              >
+                {{ t('musicCarousel.listen') }}
+              </ActionLink>
             </div>
           </div>
         </div>
@@ -278,7 +283,9 @@ watch(() => items.value.map(item => item.id), (ids, previous) => {
           v-if="active.editorRecommendation?.trim()"
           data-testid="music-carousel-summary"
           class="music-feature-carousel__summary text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]"
-        >{{ active.editorRecommendation.trim() }}</p>
+        >
+          {{ active.editorRecommendation.trim() }}
+        </p>
         <div data-testid="music-carousel-meta" class="music-feature-carousel__meta text-xs text-[var(--md-sys-color-on-surface-variant)]">
           <span data-testid="music-carousel-publisher" class="music-feature-carousel__publisher">
             <ContentPublisherAvatar :src="active.avatarUrl" loading="eager" />

@@ -274,9 +274,13 @@ onMounted(() => {
             <span class="grid size-8 place-items-center rounded-xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]">
               <UIcon name="i-lucide-list-todo" class="size-4" />
             </span>
-            <h2 class="font-bold text-[var(--md-sys-color-on-surface)]">{{ t('admin.dashboard.todos.title') }}</h2>
+            <h2 class="font-bold text-[var(--md-sys-color-on-surface)]">
+              {{ t('admin.dashboard.todos.title') }}
+            </h2>
           </div>
-          <p class="mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.dashboard.todos.subtitle') }}</p>
+          <p class="mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t('admin.dashboard.todos.subtitle') }}
+          </p>
         </div>
         <StatusBadge
           :tone="totalPendingTodos > 0 ? 'warning' : 'success'"
@@ -331,8 +335,14 @@ onMounted(() => {
       <section class="admin-surface-card overflow-hidden">
         <header class="admin-panel-header flex flex-wrap items-center justify-between gap-3 px-5 py-4">
           <div>
-            <div class="flex items-center gap-2"><span class="grid size-8 place-items-center rounded-xl bg-[var(--md-custom-color-warning-container)] text-[var(--md-custom-color-on-warning-container)]"><UIcon name="i-lucide-inbox" class="size-4" /></span><h2 class="font-bold text-[var(--md-sys-color-on-surface)]">{{ t('admin.dashboard.queue.title') }}</h2></div>
-            <p class="mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.dashboard.queue.subtitle') }}</p>
+            <div class="flex items-center gap-2">
+              <span class="grid size-8 place-items-center rounded-xl bg-[var(--md-custom-color-warning-container)] text-[var(--md-custom-color-on-warning-container)]"><UIcon name="i-lucide-inbox" class="size-4" /></span><h2 class="font-bold text-[var(--md-sys-color-on-surface)]">
+                {{ t('admin.dashboard.queue.title') }}
+              </h2>
+            </div>
+            <p class="mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t('admin.dashboard.queue.subtitle') }}
+            </p>
           </div>
           <NuxtLink to="/admin/content?view=queue" class="admin-text-link">{{ t('admin.dashboard.queue.openWorkbench') }}<UIcon name="i-lucide-arrow-right" class="size-4" /></NuxtLink>
         </header>
@@ -352,25 +362,53 @@ onMounted(() => {
       </section>
 
       <section class="admin-surface-card p-5">
-        <div class="flex items-start justify-between gap-3"><div><h2 class="font-bold text-[var(--md-sys-color-on-surface)]">{{ t('admin.dashboard.health.title') }}</h2><p class="mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.dashboard.health.subtitle') }}</p></div><StatusBadge :tone="reviewAttention ? 'warning' : 'success'" :label="reviewAttention ? t('admin.dashboard.health.attention') : t('admin.dashboard.health.normal')" /></div>
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <h2 class="font-bold text-[var(--md-sys-color-on-surface)]">
+              {{ t('admin.dashboard.health.title') }}
+            </h2><p class="mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t('admin.dashboard.health.subtitle') }}
+            </p>
+          </div><StatusBadge :tone="reviewAttention ? 'warning' : 'success'" :label="reviewAttention ? t('admin.dashboard.health.attention') : t('admin.dashboard.health.normal')" />
+        </div>
         <div class="mt-5 grid grid-cols-1 gap-2.5 text-center sm:grid-cols-3">
-          <div class="rounded-2xl bg-[var(--md-sys-color-surface-container)] p-3"><strong class="block text-xl text-[var(--md-sys-color-on-surface)]">{{ publishedRate }}%</strong><span class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.dashboard.health.publishedRate') }}</span></div>
-          <div class="rounded-2xl bg-[var(--md-sys-color-surface-container)] p-3"><strong class="block text-xl text-[var(--md-sys-color-on-surface)]">{{ pendingRate }}%</strong><span class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.dashboard.health.pendingRate') }}</span></div>
-          <div class="rounded-2xl bg-[var(--md-sys-color-surface-container)] p-3"><strong class="block text-xl text-[var(--md-sys-color-on-surface)]">{{ rejectedRate }}%</strong><span class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.dashboard.health.rejectedRate') }}</span></div>
+          <div class="rounded-2xl bg-[var(--md-sys-color-surface-container)] p-3">
+            <strong class="block text-xl text-[var(--md-sys-color-on-surface)]">{{ publishedRate }}%</strong><span class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.dashboard.health.publishedRate') }}</span>
+          </div>
+          <div class="rounded-2xl bg-[var(--md-sys-color-surface-container)] p-3">
+            <strong class="block text-xl text-[var(--md-sys-color-on-surface)]">{{ pendingRate }}%</strong><span class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.dashboard.health.pendingRate') }}</span>
+          </div>
+          <div class="rounded-2xl bg-[var(--md-sys-color-surface-container)] p-3">
+            <strong class="block text-xl text-[var(--md-sys-color-on-surface)]">{{ rejectedRate }}%</strong><span class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.dashboard.health.rejectedRate') }}</span>
+          </div>
         </div>
         <div class="mt-5 space-y-3">
           <div v-for="item in contentBreakdown" :key="item.key">
-            <div class="mb-1.5 flex justify-between text-xs"><span class="text-[var(--md-sys-color-on-surface-variant)]">{{ item.label }}</span><strong class="text-[var(--md-sys-color-on-surface)]">{{ formatNumber(item.value) }}</strong></div>
-            <div class="h-2 overflow-hidden rounded-full bg-[var(--md-sys-color-surface-container-high)]"><div :class="['h-full rounded-full transition-all', item.color]" :style="{ width: `${percentage(item.value, stats?.totalContents ?? 0)}%` }" /></div>
+            <div class="mb-1.5 flex justify-between text-xs">
+              <span class="text-[var(--md-sys-color-on-surface-variant)]">{{ item.label }}</span><strong class="text-[var(--md-sys-color-on-surface)]">{{ formatNumber(item.value) }}</strong>
+            </div>
+            <div class="h-2 overflow-hidden rounded-full bg-[var(--md-sys-color-surface-container-high)]">
+              <div :class="['h-full rounded-full transition-all', item.color]" :style="{ width: `${percentage(item.value, stats?.totalContents ?? 0)}%` }" />
+            </div>
           </div>
         </div>
-        <p v-if="!dataConsistent" class="mt-4 rounded-xl bg-[var(--md-custom-color-warning-container)] p-2.5 text-xs text-[var(--md-custom-color-on-warning-container)]">{{ t('admin.dashboard.health.inconsistent') }}</p>
+        <p v-if="!dataConsistent" class="mt-4 rounded-xl bg-[var(--md-custom-color-warning-container)] p-2.5 text-xs text-[var(--md-custom-color-on-warning-container)]">
+          {{ t('admin.dashboard.health.inconsistent') }}
+        </p>
       </section>
     </div>
 
     <div class="grid gap-4 xl:grid-cols-2 2xl:grid-cols-[1.05fr_.95fr]">
       <section class="admin-surface-card overflow-hidden">
-        <header class="admin-panel-header flex items-center justify-between px-5 py-4"><div><h2 class="font-bold text-[var(--md-sys-color-on-surface)]">{{ t('admin.dashboard.users.title') }}</h2><p class="mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.dashboard.users.subtitle') }}</p></div><NuxtLink to="/admin/users" class="admin-text-link">{{ t('admin.dashboard.users.manage') }}<UIcon name="i-lucide-arrow-right" class="size-4" /></NuxtLink></header>
+        <header class="admin-panel-header flex items-center justify-between px-5 py-4">
+          <div>
+            <h2 class="font-bold text-[var(--md-sys-color-on-surface)]">
+              {{ t('admin.dashboard.users.title') }}
+            </h2><p class="mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t('admin.dashboard.users.subtitle') }}
+            </p>
+          </div><NuxtLink to="/admin/users" class="admin-text-link">{{ t('admin.dashboard.users.manage') }}<UIcon name="i-lucide-arrow-right" class="size-4" /></NuxtLink>
+        </header>
         <div v-if="recentUsers.length" class="admin-panel-list">
           <NuxtLink v-for="user in recentUsers" :key="user.id" :to="`/admin/users/${user.id}`" class="flex items-center gap-3 px-5 py-3 no-underline transition hover:bg-[var(--md-sys-color-surface-container)]">
             <span class="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--md-sys-color-primary-container)] text-sm font-bold text-[var(--md-sys-color-on-primary-container)]">{{ userInitial(user) }}</span>
@@ -382,7 +420,13 @@ onMounted(() => {
       </section>
 
       <section class="admin-surface-card p-5">
-        <div><h2 class="font-bold text-[var(--md-sys-color-on-surface)]">{{ t('admin.dashboard.quick.title') }}</h2><p class="mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.dashboard.quick.subtitle') }}</p></div>
+        <div>
+          <h2 class="font-bold text-[var(--md-sys-color-on-surface)]">
+            {{ t('admin.dashboard.quick.title') }}
+          </h2><p class="mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t('admin.dashboard.quick.subtitle') }}
+          </p>
+        </div>
         <div class="mt-4 grid gap-2.5 sm:grid-cols-2">
           <NuxtLink v-for="action in quickActions" :key="action.to" :to="action.to" class="group flex min-h-20 items-start gap-3 rounded-2xl bg-[var(--md-sys-color-surface-container)] p-3.5 no-underline transition-colors hover:bg-[var(--md-sys-color-surface-container-high)]">
             <span :class="['grid size-10 shrink-0 place-items-center rounded-xl', action.tone]"><UIcon :name="action.icon" class="size-5" /></span>

@@ -11,7 +11,7 @@ import {
 } from '../../features/content/api/userContent'
 
 const SEARCH_DEBOUNCE_MS = 300
-const TYPE_FILTER_OPTIONS: ReadonlyArray<{ key: 'ALL' | CollectionArticleType; value: CollectionArticleType | null }> = [
+const TYPE_FILTER_OPTIONS: ReadonlyArray<{ key: 'ALL' | CollectionArticleType, value: CollectionArticleType | null }> = [
   { key: 'ALL', value: null },
   ...COLLECTION_ARTICLE_MEDIA_TYPES.map(value => ({ key: value, value }))
 ]
@@ -32,11 +32,11 @@ const props = withDefaults(defineProps<{
 })
 
 const emit = defineEmits<{
-  select: [folderId: string | null]
-  create: []
-  edit: [folder: CollectionFolder]
-  toggleVisibility: [folder: CollectionFolder]
-  delete: [folder: CollectionFolder]
+  'select': [folderId: string | null]
+  'create': []
+  'edit': [folder: CollectionFolder]
+  'toggleVisibility': [folder: CollectionFolder]
+  'delete': [folder: CollectionFolder]
   'update:type': [type: CollectionArticleType | null]
   'update:keyword': [keyword: string]
 }>()

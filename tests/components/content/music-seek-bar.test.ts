@@ -7,7 +7,6 @@ import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import MusicSeekBar from '../../../app/components/content/music/MusicSeekBar.vue'
 
-
 const BASE = { position: 70, duration: 200, waving: false, disabled: false, label: '播放进度', valueText: '1:10 / 3:20' }
 const CENTER = 20
 
@@ -51,7 +50,7 @@ describe('MusicSeekBar', () => {
     const wrapper = await mountBar()
     const input = wrapper.get('[data-testid="music-seek"]')
     expect(input.attributes()).toMatchObject({
-      type: 'range', min: '0', max: '200', step: '1', 'aria-label': '播放进度', 'aria-valuetext': '1:10 / 3:20'
+      'type': 'range', 'min': '0', 'max': '200', 'step': '1', 'aria-label': '播放进度', 'aria-valuetext': '1:10 / 3:20'
     })
     expect((input.element as HTMLInputElement).value).toBe('70')
 

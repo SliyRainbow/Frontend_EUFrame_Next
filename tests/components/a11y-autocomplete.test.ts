@@ -22,7 +22,7 @@ const authApi = vi.hoisted(() => ({
   resetPasswordWithCode: vi.fn(),
   requestRegistrationCode: vi.fn()
 }))
-vi.mock('../../app/services/auth/authService', async (importOriginal) => ({
+vi.mock('../../app/services/auth/authService', async importOriginal => ({
   ...(await importOriginal<typeof import('../../app/services/auth/authService')>()),
   ...authApi
 }))

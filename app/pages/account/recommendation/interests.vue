@@ -73,7 +73,9 @@ useSeo({
       class="ef-account-subcard px-4 py-4 sm:px-5"
     >
       <div class="flex items-center justify-between gap-3">
-        <h2 class="text-base font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('recommendation.interests.declared') }}</h2>
+        <h2 class="text-base font-semibold text-[var(--md-sys-color-on-surface)]">
+          {{ t('recommendation.interests.declared') }}
+        </h2>
         <md-text-button
           data-testid="account-interests-choose"
           :disabled="!interests.overview.value?.options.length || interests.saving.value || undefined"
@@ -115,8 +117,12 @@ useSeo({
       data-testid="account-interests-inferred"
       class="ef-account-subcard px-4 py-4 sm:px-5"
     >
-      <h2 class="text-base font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('recommendation.interests.inferred') }}</h2>
-      <p class="mt-1 text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{{ t('recommendation.interests.inferredHint') }}</p>
+      <h2 class="text-base font-semibold text-[var(--md-sys-color-on-surface)]">
+        {{ t('recommendation.interests.inferred') }}
+      </h2>
+      <p class="mt-1 text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+        {{ t('recommendation.interests.inferredHint') }}
+      </p>
       <LoadErrorState
         v-if="profile.error.value !== null"
         compact

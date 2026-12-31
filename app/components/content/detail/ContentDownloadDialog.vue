@@ -126,11 +126,15 @@ function confirm() {
       </md-text-button>
     </template>
 
-    <p v-if="allResources.some(resource => resource.ebook)" class="mb-4 text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]">{{ t('download.ebook.notice') }}</p>
+    <p v-if="allResources.some(resource => resource.ebook)" class="mb-4 text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]">
+      {{ t('download.ebook.notice') }}
+    </p>
     <EmptyState v-if="!allResources.length && !hasLinks" data-testid="download-empty" compact icon="i-lucide-file-down" :message="t('download.dialog.empty')" />
 
     <section v-for="group in groups" :key="group.key" :data-testid="`download-group-${group.key}`" class="mb-4 last:mb-0">
-      <h3 class="mb-2 text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">{{ group.labelText || t(group.labelKey) }}</h3>
+      <h3 class="mb-2 text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
+        {{ group.labelText || t(group.labelKey) }}
+      </h3>
       <ul class="space-y-1.5">
         <li v-for="resource in group.resources" :key="resource.key">
           <button
@@ -227,7 +231,9 @@ function confirm() {
           <UIcon name="i-lucide-chevron-down" class="size-3.5 transition-transform group-open:rotate-180" />
           {{ t('download.dialog.notes') }}
         </summary>
-        <p class="mt-1.5 whitespace-pre-line break-words text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]">{{ group.notes }}</p>
+        <p class="mt-1.5 whitespace-pre-line break-words text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]">
+          {{ group.notes }}
+        </p>
       </details>
     </section>
 

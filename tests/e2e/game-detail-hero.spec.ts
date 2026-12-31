@@ -31,7 +31,7 @@ function article(): ApiContentArticleDetail {
   }
 }
 
-async function mockGame(page: Page, detail = article(), options: { gate?: Promise<void>; failCover?: () => boolean; size?: [number, number] } = {}) {
+async function mockGame(page: Page, detail = article(), options: { gate?: Promise<void>, failCover?: () => boolean, size?: [number, number] } = {}) {
   let promotionRequests = 0
   await mockAuthenticatedBackground(page)
   await page.route('**/api/v1/me/profile', route => route.fulfill({
@@ -42,12 +42,12 @@ async function mockGame(page: Page, detail = article(), options: { gate?: Promis
   await page.route('**/api/v1/system/settings', route => fulfill(route, {}))
   await page.route(/\/api\/v1\/(?:content\/feed|recommendations)(?:\?.*)?$/, route => fulfill(route, { items: [{ ...detail, preview: { kind: 'GAME', engine: 'Godot' } }], nextCursor: null, hasMore: false, size: 20 }))
   await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { terms: [] }))
-  await page.route(`**/api/v1/content/articles/${articleId}`, async route => { await options.gate; await fulfill(route, detail) })
+  await page.route(`**/api/v1/content/articles/${articleId}`, async (route) => { await options.gate; await fulfill(route, detail) })
   await page.route(`**/api/v1/interaction/articles/${articleId}/comments?**`, route => fulfill(route, { items: [], nextCursor: null, hasMore: false, size: 20 }))
   await page.route(`**/api/v1/interaction/articles/${articleId}/status`, route => fulfill(route, { liked: false }))
   await page.route(`**/api/v1/collections/articles/${articleId}/status`, route => fulfill(route, { collected: false }))
   await page.route(`**/api/v1/recommendations/related/${articleId}?**`, route => fulfill(route, []))
-  await page.route('**/showcase-shot-*.svg', route => {
+  await page.route('**/showcase-shot-*.svg', (route) => {
     promotionRequests++
     const label = route.request().url().includes('shot-1') ? 'SHOT-1' : 'SHOT-2'
     return route.fulfill({
@@ -55,11 +55,11 @@ async function mockGame(page: Page, detail = article(), options: { gate?: Promis
       body: `<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900"><rect width="100%" height="100%" fill="#263849"/><text x="10%" y="50%" fill="#a8e6cf" font-size="64">${label}</text></svg>`
     })
   })
-  await page.route('**/showcase-trailer.mp4', route => {
+  await page.route('**/showcase-trailer.mp4', (route) => {
     promotionRequests++
     return route.fulfill({ status: 200, contentType: 'video/mp4', body: trailerFixture })
   })
-  await page.route('**/game-authored-cover.svg', route => {
+  await page.route('**/game-authored-cover.svg', (route) => {
     if (options.failCover?.()) return route.fulfill({ status: 404, body: '' })
     const [width, height] = options.size ?? [1600, 900]
     return route.fulfill({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#40545e"/><circle cx="75%" cy="25%" r="15%" fill="#eddaa7"/><text x="10%" y="40%" fill="white" font-size="48">STARLIGHT</text></svg>` })
@@ -137,9 +137,9 @@ test('cover and information share one responsive contour with matching loading g
   test.setTimeout(60000)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   let release!: () => void
-  const gate = new Promise<void>(resolve => { release = resolve })
+  const gate = new Promise<void>((resolve) => { release = resolve })
   const widths = info.project.name.includes('mobile') ? [412, 320] : [1920, 1440, 1024]
-  const skeleton = new Map<number, { frame: number; card: number }>()
+  const skeleton = new Map<number, { frame: number, card: number }>()
   await mockGame(page, article(), { gate })
   try {
     await openGame(page)
@@ -154,7 +154,7 @@ test('cover and information share one responsive contour with matching loading g
     await page.emulateMedia({ colorScheme: theme })
     for (const width of widths) {
       await page.setViewportSize({ width, height: 1000 })
-      await page.getByTestId('app-content').evaluate(element => { element.scrollTop = 0 })
+      await page.getByTestId('app-content').evaluate((element) => { element.scrollTop = 0 })
       const card = (await page.getByTestId('game-detail-hero').boundingBox())!
       const frame = (await page.getByTestId('game-detail-cover-frame').boundingBox())!
       const facts = (await page.getByTestId('game-detail-info').boundingBox())!

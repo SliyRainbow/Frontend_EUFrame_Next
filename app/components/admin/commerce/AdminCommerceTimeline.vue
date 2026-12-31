@@ -58,7 +58,9 @@ function title(event: CommerceTimelineEvent): string {
         :class="index === events.length - 1 ? 'bg-[var(--md-sys-color-primary)]' : 'bg-[var(--md-sys-color-outline)]'"
         aria-hidden="true"
       />
-      <p class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">{{ title(event) }}</p>
+      <p class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">
+        {{ title(event) }}
+      </p>
       <p class="mt-0.5 flex flex-wrap gap-x-3 text-xs text-[var(--md-sys-color-on-surface-variant)]">
         <time :datetime="event.createdAt">{{ formatOrderTime(event.createdAt, locale) }}</time>
         <span>{{ t(`admin.commerce.actor.${event.actor}`) }}</span>

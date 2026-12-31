@@ -188,13 +188,13 @@ function confirm() {
     case 'uphold':
       return run(
         (id, signal) => upholdAfterSale(id, note.value.trim() || null, { apiBase, signal }),
-        (result) => t(`${PAGE}.upheld.${upheldOutcome(result)}`))
+        result => t(`${PAGE}.upheld.${upheldOutcome(result)}`))
     case 'deny':
       return run((id, signal) => denyAfterSale(id, note.value.trim(), { apiBase, signal }), () => t(`${PAGE}.denied`))
     case 'retry':
       return run(
         (id, signal) => retryAfterSaleRefund(id, { apiBase, signal }),
-        (result) => (result.status === 'REFUNDED' ? t(`${PAGE}.retried.refunded`) : t(`${PAGE}.retried.pending`)))
+        result => (result.status === 'REFUNDED' ? t(`${PAGE}.retried.refunded`) : t(`${PAGE}.retried.pending`)))
     default:
       return undefined
   }
@@ -228,19 +228,33 @@ const confirmLabel = computed(() => (step.value === 'view' ? '' : t(`${PAGE}.${s
     <!-- 确认这一步：说清会发生什么，驳回还要写理由；摘要只留裁定要看的几样 -->
     <div v-else-if="step !== 'view'" class="space-y-4 text-sm" :data-testid="`admin-after-sale-step-${step}`">
       <dl class="grid gap-x-4 gap-y-2 rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-surface-container)] p-3 sm:grid-cols-[6rem_minmax(0,1fr)]">
-        <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.fields.order`) }}</dt>
+        <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t(`${PAGE}.fields.order`) }}
+        </dt>
         <dd>{{ afterSale.orderNo }} · {{ t(`admin.commerce.afterSaleType.${afterSale.type}`) }} · {{ afterSaleValue(afterSale) }}</dd>
         <template v-if="step !== 'retry'">
-          <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.fields.reason`) }}</dt>
-          <dd class="whitespace-pre-line break-words">{{ afterSale.reason }}</dd>
+          <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t(`${PAGE}.fields.reason`) }}
+          </dt>
+          <dd class="whitespace-pre-line break-words">
+            {{ afterSale.reason }}
+          </dd>
           <template v-if="rejection">
-            <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.fields.rejection`) }}</dt>
-            <dd class="whitespace-pre-line break-words">{{ rejection }}</dd>
+            <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t(`${PAGE}.fields.rejection`) }}
+            </dt>
+            <dd class="whitespace-pre-line break-words">
+              {{ rejection }}
+            </dd>
           </template>
         </template>
         <template v-else-if="latestRefund">
-          <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.fields.lastFailure`) }}</dt>
-          <dd class="break-words">{{ latestRefund.failureReason || t('admin.commerce.none') }}</dd>
+          <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t(`${PAGE}.fields.lastFailure`) }}
+          </dt>
+          <dd class="break-words">
+            {{ latestRefund.failureReason || t('admin.commerce.none') }}
+          </dd>
         </template>
       </dl>
 
@@ -253,9 +267,15 @@ const confirmLabel = computed(() => (step.value === 'view' ? '' : t(`${PAGE}.${s
         ]"
         data-testid="admin-after-sale-consequence"
       >
-        <template v-if="step === 'uphold'">{{ upholdConsequence }}</template>
-        <template v-else-if="step === 'deny'">{{ t(`${PAGE}.deny.hint`) }}</template>
-        <template v-else>{{ t(`${PAGE}.retry.hint`) }}</template>
+        <template v-if="step === 'uphold'">
+          {{ upholdConsequence }}
+        </template>
+        <template v-else-if="step === 'deny'">
+          {{ t(`${PAGE}.deny.hint`) }}
+        </template>
+        <template v-else>
+          {{ t(`${PAGE}.retry.hint`) }}
+        </template>
       </p>
 
       <div v-if="step !== 'retry'" class="ui-dialog-field-group">
@@ -272,7 +292,9 @@ const confirmLabel = computed(() => (step.value === 'view' ? '' : t(`${PAGE}.${s
             :aria-label="t(`${PAGE}.${step}.note`)"
           />
         </label>
-        <p class="ui-dialog-field__hint m-0">{{ t(`${PAGE}.${step}.noteHint`) }}</p>
+        <p class="ui-dialog-field__hint m-0">
+          {{ t(`${PAGE}.${step}.noteHint`) }}
+        </p>
       </div>
     </div>
 
@@ -293,7 +315,9 @@ const confirmLabel = computed(() => (step.value === 'view' ? '' : t(`${PAGE}.${s
           {{ t(`${PAGE}.detail.escalatedHint`) }}
         </p>
         <dl class="grid gap-x-4 gap-y-2 sm:grid-cols-[6rem_minmax(0,1fr)]">
-          <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.fields.order`) }}</dt>
+          <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t(`${PAGE}.fields.order`) }}
+          </dt>
           <dd>
             <NuxtLink
               :to="`/admin/commerce/orders/${afterSale.orderId}`"
@@ -301,7 +325,9 @@ const confirmLabel = computed(() => (step.value === 'view' ? '' : t(`${PAGE}.${s
               class="admin-code-link"
             >{{ afterSale.orderNo }}<UIcon name="i-lucide-arrow-up-right" class="size-3 shrink-0 opacity-60" /></NuxtLink>
           </dd>
-          <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.fields.buyer`) }}</dt>
+          <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t(`${PAGE}.fields.buyer`) }}
+          </dt>
           <dd>
             <NuxtLink
               :to="`/admin/users/${afterSale.buyerUserId}`"
@@ -309,23 +335,33 @@ const confirmLabel = computed(() => (step.value === 'view' ? '' : t(`${PAGE}.${s
               class="admin-entity-chip"
             ><UIcon name="i-lucide-user-round" class="size-3.5 shrink-0 opacity-75" />{{ t('admin.commerce.userId', { id: afterSale.buyerUserId }) }}</NuxtLink>
           </dd>
-          <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.fields.merchant`) }}</dt>
+          <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t(`${PAGE}.fields.merchant`) }}
+          </dt>
           <dd>{{ afterSale.merchantName ?? t('admin.commerce.unknownMerchant', { id: afterSale.merchantId }) }}</dd>
-          <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.fields.value`) }}</dt>
+          <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t(`${PAGE}.fields.value`) }}
+          </dt>
           <dd class="tabular-nums">
             {{ afterSaleValue(afterSale) }}
             <span class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
               {{ t(`${PAGE}.fields.refundTo`, { method: t(`admin.commerce.paymentMethod.${afterSale.paymentMethod}`) }) }}
             </span>
           </dd>
-          <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.fields.createdAt`) }}</dt>
+          <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t(`${PAGE}.fields.createdAt`) }}
+          </dt>
           <dd>{{ time(afterSale.createdAt) }}</dd>
           <template v-if="afterSale.dueAt">
-            <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.fields.dueAt`) }}</dt>
+            <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t(`${PAGE}.fields.dueAt`) }}
+            </dt>
             <dd>{{ time(afterSale.dueAt) }}</dd>
           </template>
           <template v-if="afterSale.closedAt">
-            <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.fields.closedAt`) }}</dt>
+            <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t(`${PAGE}.fields.closedAt`) }}
+            </dt>
             <dd>{{ time(afterSale.closedAt) }}</dd>
           </template>
         </dl>
@@ -334,13 +370,17 @@ const confirmLabel = computed(() => (step.value === 'view' ? '' : t(`${PAGE}.${s
       <!-- 双方说了什么：买家的申请原因、店主的拒绝理由、关闭时的说明 -->
       <section class="space-y-3">
         <div>
-          <h3 class="mb-1 font-medium text-[var(--md-sys-color-on-surface)]">{{ t(`${PAGE}.fields.reason`) }}</h3>
+          <h3 class="mb-1 font-medium text-[var(--md-sys-color-on-surface)]">
+            {{ t(`${PAGE}.fields.reason`) }}
+          </h3>
           <p data-testid="admin-after-sale-reason" class="whitespace-pre-line break-words rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-surface-container)] p-3 leading-6">
             {{ afterSale.reason }}
           </p>
         </div>
         <div v-if="rejection">
-          <h3 class="mb-1 font-medium text-[var(--md-sys-color-on-surface)]">{{ t(`${PAGE}.fields.rejection`) }}</h3>
+          <h3 class="mb-1 font-medium text-[var(--md-sys-color-on-surface)]">
+            {{ t(`${PAGE}.fields.rejection`) }}
+          </h3>
           <p data-testid="admin-after-sale-rejection" class="whitespace-pre-line break-words rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-surface-container)] p-3 leading-6">
             {{ rejection }}
           </p>
@@ -357,15 +397,25 @@ const confirmLabel = computed(() => (step.value === 'view' ? '' : t(`${PAGE}.${s
 
       <!-- 退货：寄给谁（同意时店铺退货地址的快照）、买家登记的物流 -->
       <section v-if="showsReturn" class="space-y-2" data-testid="admin-after-sale-return">
-        <h3 class="font-medium text-[var(--md-sys-color-on-surface)]">{{ t(`${PAGE}.return.title`) }}</h3>
+        <h3 class="font-medium text-[var(--md-sys-color-on-surface)]">
+          {{ t(`${PAGE}.return.title`) }}
+        </h3>
         <dl class="grid gap-x-4 gap-y-2 sm:grid-cols-[6rem_minmax(0,1fr)]">
           <template v-if="afterSale.returnReceiverName">
-            <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.return.receiver`) }}</dt>
+            <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t(`${PAGE}.return.receiver`) }}
+            </dt>
             <dd>{{ afterSale.returnReceiverName }} {{ afterSale.returnReceiverPhone ?? '' }}</dd>
-            <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.return.address`) }}</dt>
-            <dd class="break-words">{{ afterSale.returnReceiverAddress ?? t('admin.commerce.none') }}</dd>
+            <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t(`${PAGE}.return.address`) }}
+            </dt>
+            <dd class="break-words">
+              {{ afterSale.returnReceiverAddress ?? t('admin.commerce.none') }}
+            </dd>
           </template>
-          <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.return.tracking`) }}</dt>
+          <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t(`${PAGE}.return.tracking`) }}
+          </dt>
           <dd>
             <template v-if="afterSale.returnCarrier">
               <TrackingLink :carrier="afterSale.returnCarrier" :tracking-no="afterSale.returnTrackingNo" />
@@ -380,7 +430,9 @@ const confirmLabel = computed(() => (step.value === 'view' ? '' : t(`${PAGE}.${s
 
       <!-- 退款：每一笔的结果；结果不明的不给重退，指去核对台 -->
       <section class="space-y-2" data-testid="admin-after-sale-refunds">
-        <h3 class="font-medium text-[var(--md-sys-color-on-surface)]">{{ t(`${PAGE}.refunds.title`) }}</h3>
+        <h3 class="font-medium text-[var(--md-sys-color-on-surface)]">
+          {{ t(`${PAGE}.refunds.title`) }}
+        </h3>
         <p
           v-if="retryState === 'unknown'"
           data-testid="admin-after-sale-refund-unknown"
@@ -435,15 +487,21 @@ const confirmLabel = computed(() => (step.value === 'view' ? '' : t(`${PAGE}.${s
             </p>
             <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
               {{ t(`${PAGE}.refunds.startedAt`, { time: time(refund.createdAt) }) }}
-              <template v-if="refund.finishedAt"> · {{ t(`${PAGE}.refunds.finishedAt`, { time: time(refund.finishedAt) }) }}</template>
+              <template v-if="refund.finishedAt">
+                · {{ t(`${PAGE}.refunds.finishedAt`, { time: time(refund.finishedAt) }) }}
+              </template>
             </p>
           </li>
         </ul>
-        <p v-else class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.refunds.empty`) }}</p>
+        <p v-else class="text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t(`${PAGE}.refunds.empty`) }}
+        </p>
       </section>
 
       <section class="space-y-2">
-        <h3 class="font-medium text-[var(--md-sys-color-on-surface)]">{{ t(`${PAGE}.timeline`) }}</h3>
+        <h3 class="font-medium text-[var(--md-sys-color-on-surface)]">
+          {{ t(`${PAGE}.timeline`) }}
+        </h3>
         <AdminCommerceTimeline kind="afterSale" :events="detail?.timeline ?? []" test-id="admin-after-sale-timeline" />
       </section>
     </div>
@@ -464,7 +522,9 @@ const confirmLabel = computed(() => (step.value === 'view' ? '' : t(`${PAGE}.${s
         </button>
       </template>
       <template v-else>
-        <button type="button" data-testid="admin-after-sale-close" class="ui-dialog-btn ui-dialog-btn--text" @click="close">{{ t(`${PAGE}.close`) }}</button>
+        <button type="button" data-testid="admin-after-sale-close" class="ui-dialog-btn ui-dialog-btn--text" @click="close">
+          {{ t(`${PAGE}.close`) }}
+        </button>
         <template v-if="canDecide">
           <button type="button" data-testid="admin-after-sale-deny" :disabled="busy" class="ui-dialog-btn ui-dialog-btn--danger" @click="enter('deny')">
             {{ t(`${PAGE}.deny.action`) }}

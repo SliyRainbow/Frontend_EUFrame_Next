@@ -87,7 +87,7 @@ describe('collection folders API', () => {
   })
 
   it('creates, updates, and deletes folders using the documented HTTP methods and payloads', async () => {
-    const fetcher = vi.fn(async (url: string, options?: { method?: string; body?: unknown }) => {
+    const fetcher = vi.fn(async (url: string, options?: { method?: string, body?: unknown }) => {
       if (options?.method === 'POST') {
         return {
           data: {

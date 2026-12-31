@@ -60,8 +60,12 @@ function go(page: number) {
   >
     <span class="min-w-0 break-words text-xs font-medium leading-6 text-[var(--md-sys-color-on-surface-variant)] sm:text-sm">{{ infoLabel }}</span>
     <div class="flex shrink-0 items-center gap-2">
-      <md-outlined-button :disabled="!canPrev || undefined" @click="go(current - 1)"><UIcon slot="icon" name="i-lucide-chevron-left" />{{ t('common.pagination.prev') }}</md-outlined-button>
-      <md-outlined-button trailing-icon :disabled="!canNext || undefined" @click="go(current + 1)">{{ t('common.pagination.next') }}<UIcon slot="icon" name="i-lucide-chevron-right" /></md-outlined-button>
+      <md-outlined-button :disabled="!canPrev || undefined" @click="go(current - 1)">
+        <UIcon slot="icon" name="i-lucide-chevron-left" />{{ t('common.pagination.prev') }}
+      </md-outlined-button>
+      <md-outlined-button trailing-icon :disabled="!canNext || undefined" @click="go(current + 1)">
+        {{ t('common.pagination.next') }}<UIcon slot="icon" name="i-lucide-chevron-right" />
+      </md-outlined-button>
     </div>
   </nav>
 </template>

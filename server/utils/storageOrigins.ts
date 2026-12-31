@@ -124,7 +124,7 @@ type SecurityRule = {
  * Nitro 运行时配置处于冻结状态，每次更新均构造不可变新规则对象并以 `WeakMap` 记录初始基线，避免重复累加。
  */
 export function createBrowserPolicyPatcher() {
-  const configured = new WeakMap<object, { connect?: readonly string[]; form?: readonly string[] }>()
+  const configured = new WeakMap<object, { connect?: readonly string[], form?: readonly string[] }>()
 
   return function patch(routeRules: Record<string, unknown>, origins: readonly string[], paymentOrigins: readonly string[] = []) {
     for (const [route, value] of Object.entries(routeRules)) {

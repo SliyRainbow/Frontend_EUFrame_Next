@@ -122,7 +122,7 @@ const readIndices = ref<Set<number>>(new Set())
 const loadingId = ref('')
 const streamLoading = ref(false)
 const diffLoadingId = ref('')
-const loadError = ref<{ id: string; message: string } | null>(null)
+const loadError = ref<{ id: string, message: string } | null>(null)
 const streamError = ref<string | null>(null)
 const reads = useRequestScope(() => props.articleId)
 const diffReads = useRequestScope(() => props.articleId)
@@ -940,7 +940,9 @@ function onDocumentPointerDown(event: PointerEvent) {
             :aria-busy="loadingId === active.id"
           >
             <div :key="`chapter-${activeIndex}`" class="review-novel__chapter-sheet ui-pane-in">
-              <h3 class="review-novel__chapter-title">{{ active.title }}</h3>
+              <h3 class="review-novel__chapter-title">
+                {{ active.title }}
+              </h3>
 
               <p v-if="(loadingId && loadingId === active.id) || (isDiffOpen(activeIndex) && diffLoadingId === active.id)" class="review-novel__state">
                 <md-circular-progress indeterminate class="review-novel__spinner" />
@@ -959,7 +961,9 @@ function onDocumentPointerDown(event: PointerEvent) {
                 <template v-for="(segment, segIdx) in diffSegmentsFor(active)" :key="`diff-${activeIndex}-${segIdx}`">
                   <div v-if="segment.kind === 'collapsed'" class="review-diff__collapsed">
                     <template v-if="expandedDiffBlocks.has(`${activeIndex}-${segIdx}`)">
-                      <p v-for="(line, lineIdx) in segment.lines" :key="lineIdx" class="review-diff__line">{{ line }}</p>
+                      <p v-for="(line, lineIdx) in segment.lines" :key="lineIdx" class="review-diff__line">
+                        {{ line }}
+                      </p>
                     </template>
                     <md-text-button v-else @click="toggleCollapsedDiff(`${activeIndex}-${segIdx}`)">
                       {{ t(`${PREVIEW}.diff.expandUnchanged`, { count: segment.lines.length }) }}
@@ -969,14 +973,18 @@ function onDocumentPointerDown(event: PointerEvent) {
                     <span v-if="segment.kind !== 'unchanged'" class="review-diff__tag">
                       {{ t(`${PREVIEW}.diff.${segment.kind}`) }}
                     </span>
-                    <p v-for="(line, lineIdx) in segment.lines" :key="lineIdx" class="review-diff__line">{{ line }}</p>
+                    <p v-for="(line, lineIdx) in segment.lines" :key="lineIdx" class="review-diff__line">
+                      {{ line }}
+                    </p>
                   </div>
                 </template>
               </div>
 
               <div v-else class="review-novel__prose">
                 <RichTextContent :html="activeBody" variant="reading" reveal-hidden-rules data-testid="review-chapter-body">
-                  <template #empty>{{ t(`${PREVIEW}.emptyBody`) }}</template>
+                  <template #empty>
+                    {{ t(`${PREVIEW}.emptyBody`) }}
+                  </template>
                 </RichTextContent>
               </div>
             </div>
@@ -1070,7 +1078,9 @@ function onDocumentPointerDown(event: PointerEvent) {
             </div>
 
             <article class="review-novel__stream-chapter">
-              <h3 class="review-novel__chapter-title">{{ item.chapter.title }}</h3>
+              <h3 class="review-novel__chapter-title">
+                {{ item.chapter.title }}
+              </h3>
 
               <p v-if="streamLoading && resolveChapterBody(item.chapter) === null" class="review-novel__state">
                 <md-circular-progress indeterminate class="review-novel__spinner" />
@@ -1080,7 +1090,9 @@ function onDocumentPointerDown(event: PointerEvent) {
                 <template v-for="(segment, segIdx) in diffSegmentsFor(item.chapter)" :key="`sdiff-${item.index}-${segIdx}`">
                   <div v-if="segment.kind === 'collapsed'" class="review-diff__collapsed">
                     <template v-if="expandedDiffBlocks.has(`s-${item.index}-${segIdx}`)">
-                      <p v-for="(line, lineIdx) in segment.lines" :key="lineIdx" class="review-diff__line">{{ line }}</p>
+                      <p v-for="(line, lineIdx) in segment.lines" :key="lineIdx" class="review-diff__line">
+                        {{ line }}
+                      </p>
                     </template>
                     <md-text-button v-else @click="toggleCollapsedDiff(`s-${item.index}-${segIdx}`)">
                       {{ t(`${PREVIEW}.diff.expandUnchanged`, { count: segment.lines.length }) }}
@@ -1090,29 +1102,33 @@ function onDocumentPointerDown(event: PointerEvent) {
                     <span v-if="segment.kind !== 'unchanged'" class="review-diff__tag">
                       {{ t(`${PREVIEW}.diff.${segment.kind}`) }}
                     </span>
-                    <p v-for="(line, lineIdx) in segment.lines" :key="lineIdx" class="review-diff__line">{{ line }}</p>
+                    <p v-for="(line, lineIdx) in segment.lines" :key="lineIdx" class="review-diff__line">
+                      {{ line }}
+                    </p>
                   </div>
                 </template>
               </div>
               <div v-else class="review-novel__prose">
                 <RichTextContent :html="resolveChapterBody(item.chapter)" variant="reading" reveal-hidden-rules>
-                  <template #empty>{{ t(`${PREVIEW}.emptyBody`) }}</template>
+                  <template #empty>
+                    {{ t(`${PREVIEW}.emptyBody`) }}
+                  </template>
                 </RichTextContent>
               </div>
             </article>
           </div>
 
-        <div v-if="remainingStreamCount > 0" class="flex justify-center pt-2">
-          <md-outlined-button
-            data-testid="review-literature-stream-more"
-            :disabled="streamLoading || undefined"
-            @click="loadMoreStream"
-          >
-            <UIcon slot="icon" name="i-lucide-chevrons-down" class="size-4" />
-            {{ t(`${PREVIEW}.loadMoreChapters`, { count: Math.min(STREAM_BATCH_SIZE, remainingStreamCount), remaining: remainingStreamCount }) }}
-          </md-outlined-button>
+          <div v-if="remainingStreamCount > 0" class="flex justify-center pt-2">
+            <md-outlined-button
+              data-testid="review-literature-stream-more"
+              :disabled="streamLoading || undefined"
+              @click="loadMoreStream"
+            >
+              <UIcon slot="icon" name="i-lucide-chevrons-down" class="size-4" />
+              {{ t(`${PREVIEW}.loadMoreChapters`, { count: Math.min(STREAM_BATCH_SIZE, remainingStreamCount), remaining: remainingStreamCount }) }}
+            </md-outlined-button>
+          </div>
         </div>
-      </div>
       </Transition>
     </template>
   </section>

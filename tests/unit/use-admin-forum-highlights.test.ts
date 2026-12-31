@@ -39,7 +39,7 @@ it('ignores an old save after account changes and prevents duplicate saves', asy
   const form = setup()
   await form.load()
   let complete!: (slots: ForumHighlightSlot[]) => void
-  api.save.mockReturnValue(new Promise<ForumHighlightSlot[]>(resolve => { complete = resolve }))
+  api.save.mockReturnValue(new Promise<ForumHighlightSlot[]>((resolve) => { complete = resolve }))
   const saving = form.save()
   await form.save()
   expect(api.save).toHaveBeenCalledTimes(1)

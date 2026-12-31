@@ -23,7 +23,7 @@ const props = defineProps<{
   editing: PassPlan | null
 }>()
 
-const emit = defineEmits<{ close: []; saved: [plan: PassPlan] }>()
+const emit = defineEmits<{ close: [], saved: [plan: PassPlan] }>()
 
 const { t } = useI18n()
 const feedback = useFeedback()
@@ -116,7 +116,9 @@ async function save() {
     </ListingFields>
 
     <template #actions>
-      <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">{{ t('common.cancel') }}</button>
+      <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">
+        {{ t('common.cancel') }}
+      </button>
       <button type="button" data-testid="admin-content-pass-plan-save" :disabled="saving" class="ui-dialog-btn ui-dialog-btn--primary" @click="save">
         {{ t('common.save') }}
       </button>

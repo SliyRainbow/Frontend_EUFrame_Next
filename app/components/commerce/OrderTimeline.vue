@@ -215,8 +215,12 @@ const trackingIcon = computed(() => {
           />
         </div>
         <div class="min-w-0 flex-1">
-          <p class="font-medium leading-4 text-[var(--md-sys-color-on-surface-variant)]">{{ item.headline }}</p>
-          <p v-if="item.detail" class="mt-0.5 break-words text-[var(--md-sys-color-on-surface-variant)]">{{ item.detail }}</p>
+          <p class="font-medium leading-4 text-[var(--md-sys-color-on-surface-variant)]">
+            {{ item.headline }}
+          </p>
+          <p v-if="item.detail" class="mt-0.5 break-words text-[var(--md-sys-color-on-surface-variant)]">
+            {{ item.detail }}
+          </p>
           <p class="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-[var(--ef-text-muted)]">
             <time class="tabular-nums" :datetime="item.createdAt">{{ formatOrderTime(item.createdAt, locale) }}</time>
             <span aria-hidden="true">·</span>

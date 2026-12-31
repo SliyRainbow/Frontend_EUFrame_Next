@@ -31,7 +31,7 @@ it('stops the post-save refresh after logout', async () => {
   const growth = scope.run(useAdminGrowth)!
   await growth.loadAll()
   let resolve!: () => void
-  api.saveAdminLevel.mockReturnValue(new Promise<void>(res => { resolve = res }))
+  api.saveAdminLevel.mockReturnValue(new Promise<void>((res) => { resolve = res }))
   const save = growth.persistLevel({ id: 1, level: 1, minExp: 100 })
   useAuthSession().invalidateSession()
   resolve()

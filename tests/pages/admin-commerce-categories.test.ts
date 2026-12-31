@@ -70,7 +70,7 @@ describe('AdminCommerceCategoriesPage', () => {
     expect(wrapper.get('[data-testid="page-header-title"]').text()).toBe('商品分类')
 
     const editIds = wrapper.findAll('[data-testid^="admin-categories-edit-"]')
-      .map((node) => node.attributes('data-testid'))
+      .map(node => node.attributes('data-testid'))
     // 全局 position 序是 2(5) < 1(10) < 10(20)，但表格必须是 实物商品 → 其子分类徽章 → 站点装扮
     expect(editIds).toEqual([
       'admin-categories-edit-1',

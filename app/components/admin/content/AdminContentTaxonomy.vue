@@ -40,8 +40,8 @@ const PARTITION_ICONS: Record<ContentType, string> = {
 
 type TypeFilterKey = 'ALL' | ContentType
 
-type TreeTableRow =
-  | {
+type TreeTableRow
+  = | {
     rowId: string
     kind: 'partition'
     articleType: ContentType
@@ -143,7 +143,7 @@ const tabs = computed<AdminToolbarTab[]>(() => [
   }))
 ])
 
-const visiblePartitions = computed< readonly ContentType[]>(() =>
+const visiblePartitions = computed<readonly ContentType[]>(() =>
   activeType.value === 'ALL' ? CONTENT_TYPES : [activeType.value]
 )
 
@@ -670,7 +670,9 @@ onMounted(() => {
             @change="termForm.articleType = selectValue($event) as ContentType"
           >
             <md-select-option v-for="type in CONTENT_TYPES" :key="type" :value="type">
-              <div slot="headline">{{ t(`admin.taxonomy.types.${type}`) }}</div>
+              <div slot="headline">
+                {{ t(`admin.taxonomy.types.${type}`) }}
+              </div>
             </md-select-option>
           </md-outlined-select>
 
@@ -684,10 +686,14 @@ onMounted(() => {
             @change="termForm.parentId = selectValue($event)"
           >
             <md-select-option value="">
-              <div slot="headline">{{ t('admin.taxonomy.root') }}</div>
+              <div slot="headline">
+                {{ t('admin.taxonomy.root') }}
+              </div>
             </md-select-option>
             <md-select-option v-for="candidate in availableParentTerms" :key="candidate.id" :value="candidate.id">
-              <div slot="headline">{{ displayName(candidate) }}</div>
+              <div slot="headline">
+                {{ displayName(candidate) }}
+              </div>
             </md-select-option>
           </md-outlined-select>
         </div>

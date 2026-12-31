@@ -153,69 +153,69 @@ function clearIcon() {
 
     <Transition name="ui-expand" :duration="reducedMotion ? UI_TRANSITION_MS.reduced : UI_TRANSITION_MS.expand">
       <div v-if="panelOpen" class="admin-icon-picker__panel" :data-testid="`${testId}-panel`">
-      <SearchField
-        :model-value="keyword"
-        :placeholder="t('admin.iconPicker.searchPlaceholder')"
-        :test-id="`${testId}-search`"
-        class="!max-w-none w-full"
-        @update:model-value="keyword = $event"
-      />
-
-      <md-chip-set
-        v-if="!keyword.trim()"
-        class="admin-icon-picker__categories"
-        :aria-label="t('admin.iconPicker.categoriesLabel')"
-      >
-        <md-filter-chip
-          :label="t('admin.iconPicker.categories.all')"
-          :selected="activeCategory === 'ALL' || undefined"
-          :data-testid="`${testId}-cat-ALL`"
-          @click="activeCategory = 'ALL'"
+        <SearchField
+          :model-value="keyword"
+          :placeholder="t('admin.iconPicker.searchPlaceholder')"
+          :test-id="`${testId}-search`"
+          class="!max-w-none w-full"
+          @update:model-value="keyword = $event"
         />
-        <md-filter-chip
-          v-for="cat in ADMIN_ICON_CATEGORIES"
-          :key="cat"
-          :label="t(`admin.iconPicker.categories.${cat}`)"
-          :selected="activeCategory === cat || undefined"
-          :data-testid="`${testId}-cat-${cat}`"
-          @click="activeCategory = cat"
-        />
-      </md-chip-set>
 
-      <p
-        v-if="!filteredIcons.length"
-        :data-testid="`${testId}-empty`"
-        class="py-6 text-center text-xs text-[var(--md-sys-color-on-surface-variant)]"
-      >
-        {{ t('admin.iconPicker.empty') }}
-      </p>
+        <md-chip-set
+          v-if="!keyword.trim()"
+          class="admin-icon-picker__categories"
+          :aria-label="t('admin.iconPicker.categoriesLabel')"
+        >
+          <md-filter-chip
+            :label="t('admin.iconPicker.categories.all')"
+            :selected="activeCategory === 'ALL' || undefined"
+            :data-testid="`${testId}-cat-ALL`"
+            @click="activeCategory = 'ALL'"
+          />
+          <md-filter-chip
+            v-for="cat in ADMIN_ICON_CATEGORIES"
+            :key="cat"
+            :label="t(`admin.iconPicker.categories.${cat}`)"
+            :selected="activeCategory === cat || undefined"
+            :data-testid="`${testId}-cat-${cat}`"
+            @click="activeCategory = cat"
+          />
+        </md-chip-set>
 
-      <div v-else class="admin-icon-picker__grid" :data-testid="`${testId}-grid`">
-        <template v-for="entry in filteredIcons" :key="entry.name">
-          <md-filled-icon-button
-            v-if="modelValue.trim() === entry.name"
-            type="button"
-            class="admin-icon-picker__tile"
-            :title="entryTitle(entry)"
-            :aria-label="entryTitle(entry)"
-            :data-testid="`${testId}-option-${entry.name}`"
-            @click="pickIcon(entry.name)"
-          >
-            <UIcon :name="entry.name" class="size-4.5" />
-          </md-filled-icon-button>
-          <md-icon-button
-            v-else
-            type="button"
-            class="admin-icon-picker__tile"
-            :title="entryTitle(entry)"
-            :aria-label="entryTitle(entry)"
-            :data-testid="`${testId}-option-${entry.name}`"
-            @click="pickIcon(entry.name)"
-          >
-            <UIcon :name="entry.name" class="size-4.5" />
-          </md-icon-button>
-        </template>
-      </div>
+        <p
+          v-if="!filteredIcons.length"
+          :data-testid="`${testId}-empty`"
+          class="py-6 text-center text-xs text-[var(--md-sys-color-on-surface-variant)]"
+        >
+          {{ t('admin.iconPicker.empty') }}
+        </p>
+
+        <div v-else class="admin-icon-picker__grid" :data-testid="`${testId}-grid`">
+          <template v-for="entry in filteredIcons" :key="entry.name">
+            <md-filled-icon-button
+              v-if="modelValue.trim() === entry.name"
+              type="button"
+              class="admin-icon-picker__tile"
+              :title="entryTitle(entry)"
+              :aria-label="entryTitle(entry)"
+              :data-testid="`${testId}-option-${entry.name}`"
+              @click="pickIcon(entry.name)"
+            >
+              <UIcon :name="entry.name" class="size-4.5" />
+            </md-filled-icon-button>
+            <md-icon-button
+              v-else
+              type="button"
+              class="admin-icon-picker__tile"
+              :title="entryTitle(entry)"
+              :aria-label="entryTitle(entry)"
+              :data-testid="`${testId}-option-${entry.name}`"
+              @click="pickIcon(entry.name)"
+            >
+              <UIcon :name="entry.name" class="size-4.5" />
+            </md-icon-button>
+          </template>
+        </div>
       </div>
     </Transition>
   </div>

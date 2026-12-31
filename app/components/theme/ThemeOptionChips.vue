@@ -6,7 +6,7 @@ import UIcon from '../ui/UIcon.vue'
 import { useRadiogroup } from '../../composables/ui/useRadiogroup'
 
 const props = defineProps<{
-  options: readonly { value: T; label: string }[]
+  options: readonly { value: T, label: string }[]
   /** 这组选项是什么，给读屏软件 */
   label: string
   testIdPrefix: string

@@ -23,7 +23,6 @@ vi.mock('../../../app/features/user/api/follow', () => ({
   fetchFollowing: (...args: unknown[]) => fetchFollowing(...args)
 }))
 
-
 const session = useAuthSession() as unknown as { currentUser: { value: { id: string } | null } }
 
 const global = {

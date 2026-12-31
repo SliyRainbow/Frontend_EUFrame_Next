@@ -36,8 +36,8 @@ const images = computed<string[]>(() => {
   const product = props.product
   if (!product) return []
   const gallery = product.imageUrls
-    .map((url) => safeImageUrl(url))
-    .filter((url) => url && !failedImages.value.has(url))
+    .map(url => safeImageUrl(url))
+    .filter(url => url && !failedImages.value.has(url))
   if (gallery.length > 0) return gallery
   const cover = safeImageUrl(product.coverUrl)
   return cover && !failedImages.value.has(cover) ? [cover] : []
@@ -146,7 +146,9 @@ function stockLabel(sku: ProductSku): string {
         </div>
 
         <div class="min-w-0 space-y-4 text-sm">
-          <p v-if="product.subtitle" class="text-[var(--md-sys-color-on-surface-variant)]">{{ product.subtitle }}</p>
+          <p v-if="product.subtitle" class="text-[var(--md-sys-color-on-surface-variant)]">
+            {{ product.subtitle }}
+          </p>
           <p
             v-if="product.reviewNote"
             data-testid="admin-product-detail-review-note"
@@ -159,17 +161,31 @@ function stockLabel(sku: ProductSku): string {
             <h3 :id="skuHeadingId" class="font-medium text-[var(--md-sys-color-on-surface)]">
               {{ t('admin.products.detail.skus', { count: product.skus.length }) }}
             </h3>
-            <p v-if="product.skus.length === 0" class="text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.products.noSku') }}</p>
+            <p v-if="product.skus.length === 0" class="text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t('admin.products.noSku') }}
+            </p>
             <div v-else class="overflow-x-auto rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-surface-container-low)]">
               <table data-testid="admin-product-detail-skus" :aria-labelledby="skuHeadingId" class="w-full text-xs">
                 <thead class="bg-[var(--md-sys-color-surface-container)] text-left text-[var(--md-sys-color-on-surface-variant)]">
                   <tr>
-                    <th scope="col" class="w-12 px-3 py-2 font-medium">{{ t('admin.products.detail.skuImage') }}</th>
-                    <th scope="col" class="px-3 py-2 font-medium">{{ t('admin.products.detail.skuName') }}</th>
-                    <th scope="col" class="px-3 py-2 font-medium">{{ t('admin.products.detail.price') }}</th>
-                    <th scope="col" class="px-3 py-2 font-medium">{{ t('admin.products.detail.originalPrice') }}</th>
-                    <th scope="col" class="px-3 py-2 font-medium">{{ t('admin.products.detail.stock') }}</th>
-                    <th scope="col" class="px-3 py-2 font-medium">{{ t('admin.products.detail.state') }}</th>
+                    <th scope="col" class="w-12 px-3 py-2 font-medium">
+                      {{ t('admin.products.detail.skuImage') }}
+                    </th>
+                    <th scope="col" class="px-3 py-2 font-medium">
+                      {{ t('admin.products.detail.skuName') }}
+                    </th>
+                    <th scope="col" class="px-3 py-2 font-medium">
+                      {{ t('admin.products.detail.price') }}
+                    </th>
+                    <th scope="col" class="px-3 py-2 font-medium">
+                      {{ t('admin.products.detail.originalPrice') }}
+                    </th>
+                    <th scope="col" class="px-3 py-2 font-medium">
+                      {{ t('admin.products.detail.stock') }}
+                    </th>
+                    <th scope="col" class="px-3 py-2 font-medium">
+                      {{ t('admin.products.detail.state') }}
+                    </th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-[var(--md-sys-color-surface-container-high)]">
@@ -183,11 +199,15 @@ function stockLabel(sku: ProductSku): string {
                       {{ sku.displayName }}
                       <span v-if="sku.skuCode" class="block text-[var(--md-sys-color-on-surface-variant)]">{{ sku.skuCode }}</span>
                     </td>
-                    <td class="px-3 py-2 tabular-nums text-[var(--md-sys-color-on-surface)]">{{ priceOptionsLabel(sku.priceAmount, sku.pricePoints, t) }}</td>
+                    <td class="px-3 py-2 tabular-nums text-[var(--md-sys-color-on-surface)]">
+                      {{ priceOptionsLabel(sku.priceAmount, sku.pricePoints, t) }}
+                    </td>
                     <td class="px-3 py-2 tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
                       {{ sku.originalAmount ? t('pages.market.card.money', { amount: sku.originalAmount }) : '—' }}
                     </td>
-                    <td class="px-3 py-2 tabular-nums text-[var(--md-sys-color-on-surface)]">{{ stockLabel(sku) }}</td>
+                    <td class="px-3 py-2 tabular-nums text-[var(--md-sys-color-on-surface)]">
+                      {{ stockLabel(sku) }}
+                    </td>
                     <td class="px-3 py-2 text-[var(--md-sys-color-on-surface-variant)]">
                       {{ sku.active ? t('admin.products.detail.active') : t('admin.products.detail.inactive') }}
                     </td>
@@ -198,40 +218,56 @@ function stockLabel(sku: ProductSku): string {
           </section>
 
           <section v-if="product.attributes.length" class="space-y-2">
-            <h3 class="font-medium text-[var(--md-sys-color-on-surface)]">{{ t('pages.market.detail.attributes') }}</h3>
+            <h3 class="font-medium text-[var(--md-sys-color-on-surface)]">
+              {{ t('pages.market.detail.attributes') }}
+            </h3>
             <dl data-testid="admin-product-detail-attributes" class="grid gap-2 sm:grid-cols-2">
               <div
                 v-for="attribute in product.attributes"
                 :key="attribute.name"
                 class="flex gap-3 rounded-lg bg-[var(--md-sys-color-surface-container-low)] px-3 py-2"
               >
-                <dt class="w-20 shrink-0 text-[var(--md-sys-color-on-surface-variant)]">{{ attribute.name }}</dt>
-                <dd class="min-w-0 flex-1 break-words text-[var(--md-sys-color-on-surface)]">{{ attribute.value }}</dd>
+                <dt class="w-20 shrink-0 text-[var(--md-sys-color-on-surface-variant)]">
+                  {{ attribute.name }}
+                </dt>
+                <dd class="min-w-0 flex-1 break-words text-[var(--md-sys-color-on-surface)]">
+                  {{ attribute.value }}
+                </dd>
               </div>
             </dl>
           </section>
 
           <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
-            <template v-if="product.listedAt">{{ t('admin.products.detail.listedAt', { time: formatOrderTime(product.listedAt, locale) }) }}</template>
-            <template v-if="product.reviewedAt"> · {{ t('admin.products.detail.reviewedAt', { time: formatOrderTime(product.reviewedAt, locale) }) }}</template>
+            <template v-if="product.listedAt">
+              {{ t('admin.products.detail.listedAt', { time: formatOrderTime(product.listedAt, locale) }) }}
+            </template>
+            <template v-if="product.reviewedAt">
+              · {{ t('admin.products.detail.reviewedAt', { time: formatOrderTime(product.reviewedAt, locale) }) }}
+            </template>
           </p>
         </div>
       </div>
 
       <section class="space-y-2 text-sm">
-        <h3 class="font-medium text-[var(--md-sys-color-on-surface)]">{{ t('pages.market.detail.description') }}</h3>
+        <h3 class="font-medium text-[var(--md-sys-color-on-surface)]">
+          {{ t('pages.market.detail.description') }}
+        </h3>
         <RichTextContent
           v-if="product.description"
           data-testid="admin-product-detail-description"
           :html="product.description"
           class="rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-surface-container-low)] p-3 text-[var(--md-sys-color-on-surface)]"
         />
-        <p v-else class="text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.products.detail.noDescription') }}</p>
+        <p v-else class="text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t('admin.products.detail.noDescription') }}
+        </p>
       </section>
     </div>
 
     <template #actions>
-      <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">{{ t('admin.products.detail.close') }}</button>
+      <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">
+        {{ t('admin.products.detail.close') }}
+      </button>
       <template v-if="product?.status === 'IN_REVIEW'">
         <button
           type="button"

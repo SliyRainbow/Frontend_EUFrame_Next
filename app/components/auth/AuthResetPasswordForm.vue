@@ -153,7 +153,9 @@ function changeEmail() {
     <form v-else-if="step === 'reset'" data-testid="auth-reset-confirm-form" class="space-y-4" @submit.prevent="submitReset">
       <p data-testid="auth-reset-sent" class="rounded-[12px] bg-emerald-50 px-4 py-3 text-sm text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
         {{ t('auth.reset.sent', { email: email.trim() }) }}
-        <button type="button" data-testid="auth-reset-change-email" class="ml-1 font-semibold underline" @click="changeEmail">{{ t('auth.reset.changeEmail') }}</button>
+        <button type="button" data-testid="auth-reset-change-email" class="ml-1 font-semibold underline" @click="changeEmail">
+          {{ t('auth.reset.changeEmail') }}
+        </button>
       </p>
       <VerificationCodeField
         v-model="code"
@@ -207,7 +209,9 @@ function changeEmail() {
     </form>
 
     <div v-else data-testid="auth-reset-done" class="space-y-4 text-center">
-      <p class="rounded-[12px] bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">{{ t('auth.reset.done') }}</p>
+      <p class="rounded-[12px] bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+        {{ t('auth.reset.done') }}
+      </p>
       <button data-testid="auth-reset-login" type="button" class="ui-surface--primary inline-flex h-12 w-full items-center justify-center rounded-[14px] text-sm font-black transition duration-200" @click="emit('requestLogin')">
         {{ t('auth.reset.goLogin') }}
       </button>

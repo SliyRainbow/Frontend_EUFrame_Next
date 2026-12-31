@@ -126,7 +126,9 @@ async function confirm() {
     :title="t(binding ? `${DIALOG}.bindTitle` : `${DIALOG}.title`)" @close="emit('close')"
   >
     <form id="account-email-form" class="ui-dialog-form" @submit.prevent="confirm">
-      <p class="ui-dialog-lead">{{ t(`${DIALOG}.hint`) }}</p>
+      <p class="ui-dialog-lead">
+        {{ t(`${DIALOG}.hint`) }}
+      </p>
       <AuthFieldShell v-slot="{ id }" variant="dialog" icon="i-lucide-mail" :label="t(`${DIALOG}.newEmail`)">
         <input
           :id="id"

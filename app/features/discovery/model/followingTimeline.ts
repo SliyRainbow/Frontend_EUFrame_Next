@@ -38,9 +38,9 @@ export interface FollowingTopicItem {
  * kind 决定哪一个载荷有值：判别联合让模板里少一层可空判断。
  * 查看者状态随条目下发：作品能点赞，帖子能收藏——论坛没有点赞，这里也不造一个。
  */
-export type FollowingEntry =
-  | { kind: 'CONTENT'; publishedAt: string; content: ContentFeedItem; liked: boolean }
-  | { kind: 'FORUM_TOPIC'; publishedAt: string; topic: FollowingTopicItem; favorited: boolean }
+export type FollowingEntry
+  = | { kind: 'CONTENT', publishedAt: string, content: ContentFeedItem, liked: boolean }
+    | { kind: 'FORUM_TOPIC', publishedAt: string, topic: FollowingTopicItem, favorited: boolean }
 
 export interface FollowingTimelinePage {
   items: FollowingEntry[]

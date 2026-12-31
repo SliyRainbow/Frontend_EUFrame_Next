@@ -6,14 +6,14 @@
  * 文件名与下载权限由后端决定，前端不持有原始存储地址。
  * 游戏的网盘链接不经站内下载，作为分组里的链接列出，地址与提取码登录后按 id 换取。
  */
-export type DownloadResourceKind =
-  | 'video'
-  | 'audio'
-  | 'image'
-  | 'subtitle'
-  | 'lyrics'
-  | 'archive'
-  | 'document'
+export type DownloadResourceKind
+  = | 'video'
+    | 'audio'
+    | 'image'
+    | 'subtitle'
+    | 'lyrics'
+    | 'archive'
+    | 'document'
 
 export type LiteratureExportFormat = 'TXT' | 'EPUB'
 

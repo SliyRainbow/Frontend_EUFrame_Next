@@ -19,7 +19,7 @@ afterEach(() => {
 
 describe('userBlocks API mutations', () => {
   it('blockUser calls requestNoContent with PUT, CSRF header, and replays via requestReplayer', async () => {
-    const calls: Array<{ url: string; options?: FetchOptions }> = []
+    const calls: Array<{ url: string, options?: FetchOptions }> = []
     let attempt = 0
     const fetcher = vi.fn(async (url: string, options?: FetchOptions) => {
       calls.push({ url, options })

@@ -14,7 +14,8 @@ export function useStorefrontProduct(options: UseStorefrontProductOptions = {}) 
   const config = useRuntimeConfig()
   const apiBase = config.public.apiBase as string | undefined
   const load = (productId: string, signal: AbortSignal) => options.loader
-    ? options.loader(productId) : fetchStorefrontProduct(productId, { apiBase, signal })
+    ? options.loader(productId)
+    : fetchStorefrontProduct(productId, { apiBase, signal })
 
   const product = ref<StorefrontProduct | null>(null)
   const productId = ref('')
@@ -25,7 +26,7 @@ export function useStorefrontProduct(options: UseStorefrontProductOptions = {}) 
   const selectedSkuId = ref<string | null>(null)
 
   const selectedSku = computed<ProductSku | null>(() =>
-    product.value?.skus.find((sku) => sku.id === selectedSkuId.value) ?? null)
+    product.value?.skus.find(sku => sku.id === selectedSkuId.value) ?? null)
 
   async function fetchProduct(id: string) {
     productId.value = id

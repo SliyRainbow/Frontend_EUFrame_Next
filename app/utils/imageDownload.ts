@@ -71,7 +71,7 @@ function extensionFromMime(mime?: string): string {
   return MIME_TO_EXTENSION[normalized] ?? ''
 }
 
-function parseUrlParts(src: string): { stem: string; extension: string } {
+function parseUrlParts(src: string): { stem: string, extension: string } {
   const lower = src.toLowerCase()
   if (lower.startsWith('data:image/')) {
     const mimeMatch = /^data:(image\/[a-z0-9.+-]+)/i.exec(src)

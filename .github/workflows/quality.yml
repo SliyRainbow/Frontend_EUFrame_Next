@@ -2,15 +2,23 @@ name: quality
 
 on:
   push:
+    branches:
+      - main
   pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - ready_for_review
+      - labeled
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
   # Production builds fail fast when service URLs are not explicit. CI uses
@@ -24,12 +32,57 @@ jobs:
   quality:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      run_browser: ${{ steps.browser-gate.outputs.run_browser }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      - name: Determine whether browser E2E shards should run
+        id: browser-gate
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_DRAFT: ${{ github.event.pull_request.draft }}
+          HAS_RUN_E2E_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'run-e2e') }}
+        run: |
+          if [[ "$EVENT_NAME" != "pull_request" ]]; then
+            echo "run_browser=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [[ "$HAS_RUN_E2E_LABEL" == "true" ]]; then
+            echo "run_browser=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [[ "$PR_DRAFT" == "true" ]]; then
+            echo "run_browser=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if ! git rev-parse --verify HEAD^1 >/dev/null 2>&1; then
+            echo "run_browser=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          changed_files="$(git diff --name-only HEAD^1 HEAD)"
+          if [[ -z "$changed_files" ]]; then
+            echo "run_browser=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if printf '%s\n' "$changed_files" | grep -Evq '^(docs/|.*\.md$|\.github/(ISSUE_TEMPLATE/|PULL_REQUEST_TEMPLATE(\.md|/))|LICENSE(\..*)?$)'; then
+            echo "run_browser=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run_browser=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
@@ -40,15 +93,38 @@ jobs:
       - name: Audit dependencies
         run: npm run audit:dependencies
 
-      - name: Preserve dependency audit evidence
+      - name: Summarize dependency audit
         if: always()
-        # The audit step controls the quality gate. Upload quota only affects report retention.
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const summaryPath = process.env.GITHUB_STEP_SUMMARY;
+            if (!summaryPath) process.exit(0);
+            const assessmentPath = ".euframe-cache/dependency-audit/assessment.json";
+            const lines = ["## Dependency Audit Summary", ""];
+            if (!fs.existsSync(assessmentPath)) {
+              lines.push("Audit assessment file was not generated.");
+            } else {
+              const data = JSON.parse(fs.readFileSync(assessmentPath, "utf8"));
+              const raw = data.rawCounts || {};
+              lines.push(`- Checked at: \`${data.checkedAt || "unknown"}\``);
+              lines.push(`- Blocking advisories: **${(data.blocking || []).length}**`);
+              lines.push(`- Verified rejected advisories: ${(data.rejected || []).length}`);
+              lines.push(`- Verified withdrawn advisories: ${(data.withdrawn || []).length}`);
+              lines.push(`- Raw npm audit counts: total=${raw.total ?? 0}, critical=${raw.critical ?? 0}, high=${raw.high ?? 0}, moderate=${raw.moderate ?? 0}, low=${raw.low ?? 0}, info=${raw.info ?? 0}`);
+            }
+            lines.push("");
+            fs.appendFileSync(summaryPath, lines.join("\n"));
+          '
+
+      - name: Preserve dependency audit evidence
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dependency-audit
           path: .euframe-cache/dependency-audit/
-          retention-days: 14
+          retention-days: 3
+          compression-level: 9
           if-no-files-found: ignore
 
       - name: Lint
@@ -60,12 +136,48 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=3072
         run: npm run typecheck
 
-      - name: Unit tests
-        run: npm run test:unit
+      - name: Unit tests and coverage
+        run: npm run test:coverage
+
+  build:
+    name: Build production bundle
+    needs: quality
+    if: needs.quality.outputs.run_browser == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build production bundle for browser tests
+        env:
+          NUXT_PUBLIC_SITE_URL: http://127.0.0.1:3100
+        run: |
+          # Production builds must also work after generated dev files are cleared.
+          rm -rf .nuxt
+          npm run build
+
+      - name: Save production build output
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .output
+          key: nuxt-output-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
 
   browser:
     name: Browser tests (${{ matrix.shard }}/6)
-    needs: quality
+    needs: [quality, build]
+    if: needs.quality.outputs.run_browser == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     strategy:
@@ -73,29 +185,54 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4, 5, 6]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Restore production build output
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .output
+          key: nuxt-output-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+          fail-on-cache-miss: true
+
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Playwright system dependencies
+        run: npx playwright install-deps chromium
+
+      - name: Install Playwright Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install chromium
 
       - name: End-to-end tests
-        run: |
-          # Production builds must also work after generated dev files are cleared.
-          rm -rf .nuxt
-          npm run test:e2e -- --shard=${{ matrix.shard }}/6 --workers=1
+        env:
+          EUFRAME_E2E_SKIP_BUILD: '1'
+        run: npm run test:e2e -- --shard=${{ matrix.shard }}/6 --workers=1
 
       - name: Preserve browser failure reports
         if: failure() || cancelled()
-        # The test step controls the quality gate. Upload quota only affects report retention.
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-reports-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/
-          retention-days: 7
+          retention-days: 3
+          compression-level: 9
           if-no-files-found: ignore

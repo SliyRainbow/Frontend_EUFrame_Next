@@ -21,7 +21,7 @@ function escapeXml(value: string): string {
     '<': '&lt;',
     '>': '&gt;',
     '&': '&amp;',
-    "'": '&apos;',
+    '\'': '&apos;',
     '"': '&quot;'
   })[character]!)
 }

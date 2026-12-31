@@ -73,9 +73,9 @@ const signInForm = reactive<AdminSignInConfig>({
 })
 
 const deleteTarget = ref<
-  | { kind: 'level'; id: number }
-  | { kind: 'task'; id: number }
-  | { kind: 'signin'; index: number }
+  | { kind: 'level', id: number }
+  | { kind: 'task', id: number }
+  | { kind: 'signin', index: number }
   | null
 >(null)
 
@@ -378,8 +378,12 @@ onMounted(() => {
       >
         <template #cell-name="{ row }">
           <div class="min-w-0">
-            <p class="truncate font-medium text-[var(--md-sys-color-on-surface)]">{{ row.name || row.taskCode }}</p>
-            <p v-if="row.description" class="truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ row.description }}</p>
+            <p class="truncate font-medium text-[var(--md-sys-color-on-surface)]">
+              {{ row.name || row.taskCode }}
+            </p>
+            <p v-if="row.description" class="truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">
+              {{ row.description }}
+            </p>
           </div>
         </template>
         <template #cell-taskCode="{ row }">
@@ -517,8 +521,12 @@ onMounted(() => {
         </div>
       </form>
       <template #actions>
-        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" :disabled="busy" @click="editingLevel = null">{{ t('admin.common.cancel') }}</button>
-        <button type="button" data-testid="admin-growth-level-save" class="ui-dialog-btn ui-dialog-btn--primary" :disabled="busy" @click="submitLevel">{{ t('admin.common.save') }}</button>
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" :disabled="busy" @click="editingLevel = null">
+          {{ t('admin.common.cancel') }}
+        </button>
+        <button type="button" data-testid="admin-growth-level-save" class="ui-dialog-btn ui-dialog-btn--primary" :disabled="busy" @click="submitLevel">
+          {{ t('admin.common.save') }}
+        </button>
       </template>
     </ModalDialog>
 
@@ -548,8 +556,16 @@ onMounted(() => {
             :disabled="busy || undefined"
             @change="selectTaskType"
           >
-            <md-select-option value="DAILY"><div slot="headline">{{ t('admin.growth.tasks.typeDaily') }}</div></md-select-option>
-            <md-select-option value="ONCE"><div slot="headline">{{ t('admin.growth.tasks.typeOnce') }}</div></md-select-option>
+            <md-select-option value="DAILY">
+              <div slot="headline">
+                {{ t('admin.growth.tasks.typeDaily') }}
+              </div>
+            </md-select-option>
+            <md-select-option value="ONCE">
+              <div slot="headline">
+                {{ t('admin.growth.tasks.typeOnce') }}
+              </div>
+            </md-select-option>
           </md-outlined-select>
         </div>
         <div class="ui-dialog-field-group">
@@ -590,8 +606,12 @@ onMounted(() => {
         </label>
       </form>
       <template #actions>
-        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" :disabled="busy" @click="editingTask = null">{{ t('admin.common.cancel') }}</button>
-        <button type="button" data-testid="admin-growth-task-save" class="ui-dialog-btn ui-dialog-btn--primary" :disabled="busy || !taskForm.taskCode.trim()" @click="submitTask">{{ t('admin.common.save') }}</button>
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" :disabled="busy" @click="editingTask = null">
+          {{ t('admin.common.cancel') }}
+        </button>
+        <button type="button" data-testid="admin-growth-task-save" class="ui-dialog-btn ui-dialog-btn--primary" :disabled="busy || !taskForm.taskCode.trim()" @click="submitTask">
+          {{ t('admin.common.save') }}
+        </button>
       </template>
     </ModalDialog>
 
@@ -604,7 +624,9 @@ onMounted(() => {
       @close="editingSignIn = null"
     >
       <form id="admin-growth-signin-form" class="ui-dialog-form" @submit.prevent="submitSignIn">
-        <p class="ui-dialog-lead">{{ t('admin.growth.signin.replaceHint') }}</p>
+        <p class="ui-dialog-lead">
+          {{ t('admin.growth.signin.replaceHint') }}
+        </p>
         <div class="grid gap-3 sm:grid-cols-3">
           <div class="ui-dialog-field-group">
             <label class="ui-dialog-field-label" for="growth-signin-day">{{ t('admin.growth.signin.dayNumber') }}</label>
@@ -637,8 +659,12 @@ onMounted(() => {
         </label>
       </form>
       <template #actions>
-        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" :disabled="busy" @click="editingSignIn = null">{{ t('admin.common.cancel') }}</button>
-        <button type="button" data-testid="admin-growth-signin-save" class="ui-dialog-btn ui-dialog-btn--primary" :disabled="busy" @click="submitSignIn">{{ t('admin.common.save') }}</button>
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" :disabled="busy" @click="editingSignIn = null">
+          {{ t('admin.common.cancel') }}
+        </button>
+        <button type="button" data-testid="admin-growth-signin-save" class="ui-dialog-btn ui-dialog-btn--primary" :disabled="busy" @click="submitSignIn">
+          {{ t('admin.common.save') }}
+        </button>
       </template>
     </ModalDialog>
 

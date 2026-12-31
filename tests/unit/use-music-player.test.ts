@@ -21,9 +21,11 @@ class FakeAudioAdapter implements AudioAdapter {
     set.add(listener)
     this.listeners.set(name, set)
   }
+
   removeEventListener(name: string, listener: () => void) {
     this.listeners.get(name)?.delete(listener)
   }
+
   emit(name: string) {
     for (const listener of this.listeners.get(name) ?? []) listener()
   }

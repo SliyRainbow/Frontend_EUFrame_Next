@@ -202,8 +202,12 @@ onMounted(() => { void load() })
           <UIcon name="i-lucide-messages-square" class="size-5" />
         </span>
         <div class="min-w-0">
-          <h1 class="text-xl font-bold leading-7">{{ t('forum.manage.title') }}</h1>
-          <p class="mt-0.5 text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('forum.manage.description') }}</p>
+          <h1 class="text-xl font-bold leading-7">
+            {{ t('forum.manage.title') }}
+          </h1>
+          <p class="mt-0.5 text-sm text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t('forum.manage.description') }}
+          </p>
         </div>
       </div>
       <button

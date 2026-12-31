@@ -15,7 +15,7 @@ describe('lyrics session and track ownership', () => {
 
   it('clears on every session change, including same-account re-login, and ignores late content', async () => {
     let finishOld!: (value: string) => void
-    api.fetchMusicLyrics.mockReturnValueOnce(new Promise(resolve => { finishOld = resolve }))
+    api.fetchMusicLyrics.mockReturnValueOnce(new Promise((resolve) => { finishOld = resolve }))
       .mockResolvedValueOnce('B lyrics').mockResolvedValueOnce('A new login')
     let lyrics!: ReturnType<typeof useMusicLyrics>
     const wrapper = mount(defineComponent({ setup() { lyrics = useMusicLyrics('track', { format: 'lrc', url: '/private' }); return () => null } }))
@@ -35,7 +35,7 @@ describe('lyrics session and track ownership', () => {
 
   it('stops loading when changing to inline lyrics, and aborts on unmount', async () => {
     let finish!: (text: string) => void
-    api.fetchMusicLyrics.mockReturnValue(new Promise(resolve => { finish = resolve }))
+    api.fetchMusicLyrics.mockReturnValue(new Promise((resolve) => { finish = resolve }))
     const source = ref<MusicLyricsSource>({ format: 'lrc', url: '/remote' })
     let lyrics!: ReturnType<typeof useMusicLyrics>
     const wrapper = mount(defineComponent({ setup() { lyrics = useMusicLyrics('track', source); return () => null } }))

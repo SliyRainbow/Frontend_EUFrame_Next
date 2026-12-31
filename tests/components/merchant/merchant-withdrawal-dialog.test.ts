@@ -14,7 +14,7 @@ import { ApiError } from '../../../app/services/http'
 import type { PayoutAccount } from '../../../app/features/commerce/model/settlement'
 
 const api = vi.hoisted(() => ({ requestWithdrawal: vi.fn() }))
-vi.mock('../../../app/features/commerce/api/merchantFinance', async (importOriginal) => ({
+vi.mock('../../../app/features/commerce/api/merchantFinance', async importOriginal => ({
   ...(await importOriginal<typeof import('../../../app/features/commerce/api/merchantFinance')>()),
   ...api
 }))
@@ -26,7 +26,7 @@ const global = { stubs: { UIcon: { props: ['name'], template: '<i :data-icon="na
 
 const BANK_ACCOUNT: PayoutAccount = { method: 'BANK_CARD', holderName: '张*', accountMask: '**** 1234', bankName: '招商银行' }
 
-function mountDialog(options: { available?: string; minimum?: string; open?: boolean } = {}) {
+function mountDialog(options: { available?: string, minimum?: string, open?: boolean } = {}) {
   return mount(MerchantWithdrawalDialog, {
     props: {
       open: options.open ?? true,

@@ -222,7 +222,7 @@ export function useContentDetailPage<T extends ContentDetailPageModel>(
   )
 
   const interactionId = options.interactionArticleId === 'route' ? id : () => detail.value.id
-  const actions = computed({ get: () => detail.value.actions, set: value => { detail.value.actions = value } })
+  const actions = computed({ get: () => detail.value.actions, set: (value) => { detail.value.actions = value } })
   const {
     activeKeys,
     busyKeys,
@@ -237,7 +237,7 @@ export function useContentDetailPage<T extends ContentDetailPageModel>(
     isAuthenticated,
     apiBase,
     initialStatus: () => ({ liked: detail.value.liked, collected: detail.value.collected }),
-    onStatusChange: status => { detail.value.liked = status.liked; detail.value.collected = status.collected },
+    onStatusChange: (status) => { detail.value.liked = status.liked; detail.value.collected = status.collected },
     title: () => detail.value.title,
     sharePayload: () => options.sharePayload(detail.value, loaded.value),
     services: {
@@ -247,7 +247,7 @@ export function useContentDetailPage<T extends ContentDetailPageModel>(
     }
   })
 
-  const comments = computed({ get: () => detail.value.comments, set: value => { detail.value.comments = value } })
+  const comments = computed({ get: () => detail.value.comments, set: (value) => { detail.value.comments = value } })
   const commentCount = options.commentCount
     ? () => options.commentCount!.get(detail.value)
     : computed(() => {

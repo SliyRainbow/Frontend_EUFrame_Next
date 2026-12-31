@@ -156,7 +156,9 @@ watch(scope, () => { metrics.value = null; void load() })
           @change="pickScope"
         >
           <md-select-option v-for="option in scopeOptions" :key="option.value" :value="option.value">
-            <div slot="headline">{{ option.label }}</div>
+            <div slot="headline">
+              {{ option.label }}
+            </div>
           </md-select-option>
         </md-outlined-select>
       </template>
@@ -183,10 +185,14 @@ watch(scope, () => { metrics.value = null; void load() })
         :value="rate(overall.clickRate)"
       />
     </div>
-    <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.recommendationMetrics.note') }}</p>
+    <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+      {{ t('admin.recommendationMetrics.note') }}
+    </p>
 
     <section class="space-y-2" data-testid="admin-recommendation-metrics-by-reason">
-      <h2 class="text-base font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('admin.recommendationMetrics.byReason') }}</h2>
+      <h2 class="text-base font-semibold text-[var(--md-sys-color-on-surface)]">
+        {{ t('admin.recommendationMetrics.byReason') }}
+      </h2>
       <DataTable
         :columns="reasonColumns"
         :rows="metrics?.totals ?? []"
@@ -195,15 +201,25 @@ watch(scope, () => { metrics.value = null; void load() })
         :refreshing="pending && Boolean(metrics)"
         :empty-text="t('admin.recommendationMetrics.empty')"
       >
-        <template #cell-reason="{ row }">{{ reasonLabel((row as ReasonMetrics).reason) }}</template>
-        <template #cell-impressions="{ row }"><span class="tabular-nums">{{ count((row as ReasonMetrics).impressions) }}</span></template>
-        <template #cell-clicks="{ row }"><span class="tabular-nums">{{ count((row as ReasonMetrics).clicks) }}</span></template>
-        <template #cell-clickRate="{ row }"><span class="tabular-nums">{{ rate((row as ReasonMetrics).clickRate) }}</span></template>
+        <template #cell-reason="{ row }">
+          {{ reasonLabel((row as ReasonMetrics).reason) }}
+        </template>
+        <template #cell-impressions="{ row }">
+          <span class="tabular-nums">{{ count((row as ReasonMetrics).impressions) }}</span>
+        </template>
+        <template #cell-clicks="{ row }">
+          <span class="tabular-nums">{{ count((row as ReasonMetrics).clicks) }}</span>
+        </template>
+        <template #cell-clickRate="{ row }">
+          <span class="tabular-nums">{{ rate((row as ReasonMetrics).clickRate) }}</span>
+        </template>
       </DataTable>
     </section>
 
     <section class="space-y-2" data-testid="admin-recommendation-metrics-daily">
-      <h2 class="text-base font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('admin.recommendationMetrics.daily') }}</h2>
+      <h2 class="text-base font-semibold text-[var(--md-sys-color-on-surface)]">
+        {{ t('admin.recommendationMetrics.daily') }}
+      </h2>
       <DataTable
         :columns="dailyColumns"
         :rows="dailyRows"
@@ -212,11 +228,21 @@ watch(scope, () => { metrics.value = null; void load() })
         :refreshing="pending && Boolean(metrics)"
         :empty-text="t('admin.recommendationMetrics.empty')"
       >
-        <template #cell-date="{ row }"><span class="tabular-nums">{{ (row as DailyReasonMetrics).date }}</span></template>
-        <template #cell-reason="{ row }">{{ reasonLabel((row as DailyReasonMetrics).reason) }}</template>
-        <template #cell-impressions="{ row }"><span class="tabular-nums">{{ count((row as DailyReasonMetrics).impressions) }}</span></template>
-        <template #cell-clicks="{ row }"><span class="tabular-nums">{{ count((row as DailyReasonMetrics).clicks) }}</span></template>
-        <template #cell-clickRate="{ row }"><span class="tabular-nums">{{ rate((row as DailyReasonMetrics).clickRate) }}</span></template>
+        <template #cell-date="{ row }">
+          <span class="tabular-nums">{{ (row as DailyReasonMetrics).date }}</span>
+        </template>
+        <template #cell-reason="{ row }">
+          {{ reasonLabel((row as DailyReasonMetrics).reason) }}
+        </template>
+        <template #cell-impressions="{ row }">
+          <span class="tabular-nums">{{ count((row as DailyReasonMetrics).impressions) }}</span>
+        </template>
+        <template #cell-clicks="{ row }">
+          <span class="tabular-nums">{{ count((row as DailyReasonMetrics).clicks) }}</span>
+        </template>
+        <template #cell-clickRate="{ row }">
+          <span class="tabular-nums">{{ rate((row as DailyReasonMetrics).clickRate) }}</span>
+        </template>
       </DataTable>
     </section>
   </div>

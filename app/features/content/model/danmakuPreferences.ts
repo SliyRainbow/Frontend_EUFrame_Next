@@ -25,9 +25,9 @@ export interface DanmakuPreferences {
 
 export type DanmakuRegexErrorCode = 'empty' | 'too_long' | 'unsafe' | 'invalid'
 
-export type DanmakuRegexValidationResult =
-  | { ok: true; pattern: string; regex: RegExp }
-  | { ok: false; error: DanmakuRegexErrorCode }
+export type DanmakuRegexValidationResult
+  = | { ok: true, pattern: string, regex: RegExp }
+    | { ok: false, error: DanmakuRegexErrorCode }
 
 export const DANMAKU_MAX_KEYWORD_LENGTH = 50
 export const DANMAKU_MAX_KEYWORDS = 50
@@ -251,7 +251,7 @@ export function displayAreaToMargin(displayArea: DanmakuDisplayArea): [number, `
 }
 
 export function shouldAllowDanmaku(
-  danmaku: { text?: string; mode?: number },
+  danmaku: { text?: string, mode?: number },
   preferences: DanmakuPreferences,
   compiledRegexes?: readonly RegExp[]
 ): boolean {

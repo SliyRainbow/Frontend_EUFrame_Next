@@ -37,8 +37,8 @@ for (const scenario of scenarios) {
     await page.route(/\/api\/v1\/(?:content\/feed|recommendations)(?:\?.*)?$/, route => route.fulfill({
       contentType: 'application/json', body: JSON.stringify({ data: { items, nextCursor: null, hasMore: false, size: 6 } })
     }))
-    await page.route('**/api/v1/content/taxonomy**', route => route.fulfill({ contentType: 'application/json', body: "{\"data\":{\"dimensions\":[]}}" }))
-    await page.route('**/progress-*.svg', route => {
+    await page.route('**/api/v1/content/taxonomy**', route => route.fulfill({ contentType: 'application/json', body: '{"data":{"dimensions":[]}}' }))
+    await page.route('**/progress-*.svg', (route) => {
       const index = Number(route.request().url().match(/art-(\d)/)?.[1] ?? 0)
       return route.fulfill({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="${scenario.type === 'MUSIC' ? 800 : 450}"><rect width="100%" height="100%" fill="${['#486c81', '#81648c', '#42675f', '#a55c6b', '#87722f', '#6f6f88'][index]}"/><circle cx="600" cy="150" r="100" fill="#ecdcf1"/><path d="M0 800V450L260 150L800 800Z" fill="#9f8cb3"/><text x="600" y="180" text-anchor="middle" font-family="sans-serif" font-size="80" fill="#403245">${index + 1}</text></svg>` })
     })

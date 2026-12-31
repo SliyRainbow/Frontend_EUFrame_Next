@@ -153,7 +153,9 @@ async function submit() {
 
     <div class="space-y-3.5 px-5 py-4">
       <section class="space-y-1.5">
-        <h3 class="text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.request.typeLabel') }}</h3>
+        <h3 class="text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t('pages.afterSales.request.typeLabel') }}
+        </h3>
         <div
           role="radiogroup"
           :aria-label="t('pages.afterSales.request.typeLabel')"
@@ -231,8 +233,12 @@ async function submit() {
           <UIcon name="i-lucide-undo-2" class="size-3.5" />
         </div>
         <div class="min-w-0 flex-1 space-y-0.5">
-          <p class="font-medium text-[var(--md-sys-color-on-surface)]">{{ refundText }}</p>
-          <p class="text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.request.wholeOrder') }}</p>
+          <p class="font-medium text-[var(--md-sys-color-on-surface)]">
+            {{ refundText }}
+          </p>
+          <p class="text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t('pages.afterSales.request.wholeOrder') }}
+          </p>
         </div>
       </section>
     </div>
@@ -242,7 +248,9 @@ async function submit() {
         {{ t('pages.afterSales.request.remaining', { max: MAX_AFTER_SALE_REQUESTS_PER_ORDER, count: remaining }) }}
       </p>
       <div class="ml-auto flex items-center gap-2">
-        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">{{ t('common.cancel') }}</button>
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">
+          {{ t('common.cancel') }}
+        </button>
         <button
           type="button"
           data-testid="after-sale-request-submit"
@@ -267,7 +275,9 @@ async function submit() {
   >
     <div class="space-y-5">
       <section class="space-y-2">
-        <h3 class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">{{ t('pages.afterSales.request.typeLabel') }}</h3>
+        <h3 class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">
+          {{ t('pages.afterSales.request.typeLabel') }}
+        </h3>
         <div role="radiogroup" :aria-label="t('pages.afterSales.request.typeLabel')" class="space-y-1.5">
           <label
             v-for="option in types"
@@ -337,9 +347,15 @@ async function submit() {
         data-testid="after-sale-request-refund"
         class="space-y-1 rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-surface-container)] px-4 py-3 text-sm"
       >
-        <h3 class="font-medium text-[var(--md-sys-color-on-surface)]">{{ t('pages.afterSales.request.refundTitle') }}</h3>
-        <p class="text-[var(--md-sys-color-on-surface)]">{{ refundText }}</p>
-        <p class="text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.request.wholeOrder') }}</p>
+        <h3 class="font-medium text-[var(--md-sys-color-on-surface)]">
+          {{ t('pages.afterSales.request.refundTitle') }}
+        </h3>
+        <p class="text-[var(--md-sys-color-on-surface)]">
+          {{ refundText }}
+        </p>
+        <p class="text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t('pages.afterSales.request.wholeOrder') }}
+        </p>
       </section>
 
       <p data-testid="after-sale-request-remaining" class="text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]">
@@ -348,7 +364,9 @@ async function submit() {
     </div>
 
     <template #actions>
-      <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">{{ t('common.cancel') }}</button>
+      <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">
+        {{ t('common.cancel') }}
+      </button>
       <button
         type="button"
         data-testid="after-sale-request-submit"

@@ -34,8 +34,7 @@ export function observeSessionChanges(refresh: (externalChange: boolean) => Prom
         externalChange = false
         await refresh(invalidate)
       }
-    } catch { /* A network failure does not establish logout. */ }
-    finally { running = false }
+    } catch { /* A network failure does not establish logout. */ } finally { running = false }
   }
   const onStorage = (event: StorageEvent) => {
     if (event.key !== SESSION_CHANGE_STORAGE_KEY) return

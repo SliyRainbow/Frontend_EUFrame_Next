@@ -241,7 +241,9 @@ export const useMessageCenterStore = defineStore('message-center', {
     markConversationReadThrough(readerId: string, readThroughId: string) {
       const boundary = BigInt(normalizeId(readThroughId, 'read through id'))
       this.activeMessages = this.activeMessages.map(message => isValidId(message.id) && message.receiverId === readerId
-        && BigInt(normalizeId(message.id, 'message id')) <= boundary ? { ...message, status: 2 } : message)
+        && BigInt(normalizeId(message.id, 'message id')) <= boundary
+        ? { ...message, status: 2 }
+        : message)
     }
   }
 })

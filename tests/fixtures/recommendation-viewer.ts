@@ -13,13 +13,13 @@ export async function signInRecommendationViewer(page: Page, redirect: string) {
   await page.route('**/api/v1/me/profile', route => signedIn
     ? route.fulfill({ json: { data: user } })
     : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, 'api.authentication_required') }))
-  await page.route('**/api/v1/auth/login', route => {
+  await page.route('**/api/v1/auth/login', (route) => {
     signedIn = true
     return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data: user }) })
   })
-  await page.route('**/api/v1/messages/**', route => route.fulfill({ contentType: 'application/json', body: "{\"data\":{\"total\":0,\"content\":[]}}" }))
+  await page.route('**/api/v1/messages/**', route => route.fulfill({ contentType: 'application/json', body: '{"data":{"total":0,"content":[]}}' }))
   await page.route('**/api/v1/recommendations/interests', route => route.fulfill({ contentType: 'application/json',
-    body: "{\"data\":{\"options\":[],\"declared\":[],\"onboardingPending\":false}}" }))
+    body: '{"data":{"options":[],"declared":[],"onboardingPending":false}}' }))
   await gotoWithLoginDialog(page, redirect)
   await page.getByTestId('auth-login-account').fill(user.username)
   await page.getByTestId('auth-login-password').fill('Password1234')

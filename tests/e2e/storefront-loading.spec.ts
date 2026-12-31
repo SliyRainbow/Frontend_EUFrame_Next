@@ -4,7 +4,7 @@ import { mockAuthenticatedBackground } from '../fixtures/authenticated-backgroun
 
 test.use({ locale: 'zh-CN' })
 const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data }) })
-const unavailable = (route: Route) => route.fulfill({ status: 503, contentType: 'application/problem+json', json: apiProblem(503, "api.unavailable", "Unavailable") })
+const unavailable = (route: Route) => route.fulfill({ status: 503, contentType: 'application/problem+json', json: apiProblem(503, 'api.unavailable', 'Unavailable') })
 const product = (id: string) => ({
   id, categoryId: '1', title: `测试商品 ${id}`, subtitle: '', description: null,
   coverUrl: null, imageUrls: [], attributes: [], listedAt: '2026-11-18T00:00:00Z',
@@ -16,7 +16,7 @@ async function openMarket(page: Page, discovery = (route: Route) => fulfill(rout
   await page.route('**/api/v1/commerce/storefront/discovery', discovery)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await mockAuthenticatedBackground(page)
-  await page.route('**/api/v1/me/profile', route => route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
+  await page.route('**/api/v1/me/profile', route => route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, 'api.authentication_required') }))
   await page.route('**/api/v1/system/settings', route => fulfill(route, {}))
   await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { terms: [] }))
   await page.goto('/docs')
@@ -40,14 +40,14 @@ test('storefront exits the skeleton on failure, retries once and preserves produ
   let discoveryCalls = 0
   const pages: number[] = []
   let release!: () => void
-  const gate = new Promise<void>(resolve => { release = resolve })
-  await page.route('**/api/v1/commerce/storefront/categories', async route => {
+  const gate = new Promise<void>((resolve) => { release = resolve })
+  await page.route('**/api/v1/commerce/storefront/categories', async (route) => {
     categoryCalls++
     if (!recovering) return unavailable(route)
     await gate
     return fulfill(route, [{ id: '1', parentId: null, slug: 'physical', displayName: '实物商品', description: null }])
   })
-  await page.route('**/api/v1/commerce/storefront/products?**', async route => {
+  await page.route('**/api/v1/commerce/storefront/products?**', async (route) => {
     const pageNumber = Number(new URL(route.request().url()).searchParams.get('page'))
     pages.push(pageNumber)
     if (!recovering) return unavailable(route)
@@ -55,7 +55,7 @@ test('storefront exits the skeleton on failure, retries once and preserves produ
     if (pageNumber > 1 && !nextPageReady) return unavailable(route)
     return fulfill(route, { content: [product(String(pageNumber))], totalElements: 2, totalPages: 2, number: pageNumber - 1, size: 20 })
   })
-  await openMarket(page, async route => {
+  await openMarket(page, async (route) => {
     discoveryCalls++
     if (!recovering) return unavailable(route)
     await gate
@@ -104,7 +104,7 @@ test('one failed homepage region uses a compact shared error and preserves the s
   let failed = true
   let catalogueCalls = 0
   await page.route('**/api/v1/commerce/storefront/categories', route => fulfill(route, []))
-  await page.route('**/api/v1/commerce/storefront/products?**', route => {
+  await page.route('**/api/v1/commerce/storefront/products?**', (route) => {
     catalogueCalls++
     return fulfill(route, { content: [product('kept')], totalElements: 1, totalPages: 1, number: 0, size: 20 })
   })
@@ -124,7 +124,8 @@ test('one failed homepage region uses a compact shared error and preserves the s
 
 test('failed categories participate in the same retry without concealing available products', async ({ page }) => {
   let failed = true
-  await page.route('**/api/v1/commerce/storefront/categories', route => failed ? unavailable(route)
+  await page.route('**/api/v1/commerce/storefront/categories', route => failed
+    ? unavailable(route)
     : fulfill(route, [{ id: '10', parentId: null, slug: 'accessories', displayName: '饰品/挂件', description: null }]))
   await page.route('**/api/v1/commerce/storefront/products?**', route => fulfill(route, {
     content: [product('kept')], totalElements: 1, totalPages: 1, number: 0, size: 20

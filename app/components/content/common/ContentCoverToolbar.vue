@@ -1,6 +1,8 @@
 <template>
   <div class="content-cover-toolbar">
-    <div class="content-cover-toolbar__tags"><slot /></div>
+    <div class="content-cover-toolbar__tags">
+      <slot />
+    </div>
     <slot name="action" />
   </div>
 </template>

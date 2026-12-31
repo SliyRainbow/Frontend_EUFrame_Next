@@ -41,7 +41,7 @@ type FeedChannel = 'recommended' | 'latest'
  */
 type ChannelKey = FeedChannel | 'following'
 
-const CHANNEL_TABS: Record<ChannelKey, { testId: string; labelKey: string }> = {
+const CHANNEL_TABS: Record<ChannelKey, { testId: string, labelKey: string }> = {
   recommended: { testId: 'home-recommended-button', labelKey: 'home.recommended' },
   latest: { testId: 'home-latest-button', labelKey: 'home.latest' },
   following: { testId: 'home-following-button', labelKey: 'home.following' }

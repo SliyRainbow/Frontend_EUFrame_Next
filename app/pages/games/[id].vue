@@ -80,17 +80,19 @@ const {
     notFound: () => t('game.detail.notFound')
   },
   authorI18nPrefix: 'game.detail',
-  sharePayload: (current, isLoaded) => isLoaded ? {
-    kind: 'GAME',
-    title: current.title,
-    coverUrl: current.coverUrl || current.media.find(item => item.kind === 'image')?.url || null,
-    authorName: current.developer || current.author.nickname,
-    authorAvatarUrl: current.author.avatarUrl,
-    metaBadge: current.releases[0]?.versionName || current.engine || null,
-    summary: current.summary || richTextToPlainText(current.bodyHtml),
-    tags: current.tags,
-    publishedAt: current.publishedAt
-  } : null,
+  sharePayload: (current, isLoaded) => isLoaded
+    ? {
+        kind: 'GAME',
+        title: current.title,
+        coverUrl: current.coverUrl || current.media.find(item => item.kind === 'image')?.url || null,
+        authorName: current.developer || current.author.nickname,
+        authorAvatarUrl: current.author.avatarUrl,
+        metaBadge: current.releases[0]?.versionName || current.engine || null,
+        summary: current.summary || richTextToPlainText(current.bodyHtml),
+        tags: current.tags,
+        publishedAt: current.publishedAt
+      }
+    : null,
   commentCount: {
     get: current => current.commentCount,
     update: (current, delta) => { current.commentCount += delta }
@@ -115,7 +117,8 @@ const gameInfo = computed(() => summarizeGameInfo(detail.value))
       :focus-mode="isRatingRestricted"
       :load-error="loaded ? undefined : error"
       :failure-message="t('game.detail.loadFailed')" :not-found-message="t('game.detail.notFound')"
-      :retry="refreshInitialDetail" page-test-id="game-detail-page" main-test-id="game-detail-main" sidebar-test-id="game-detail-sidebar" sidebar-class="hidden lg:block">
+      :retry="refreshInitialDetail" page-test-id="game-detail-page" main-test-id="game-detail-main" sidebar-test-id="game-detail-sidebar" sidebar-class="hidden lg:block"
+    >
       <template #actions>
         <ArticleActionRail :actions="detail.actions" :show-report="!isAuthorSelf" :active-keys="activeKeys" :busy-keys="busyKeys" :loading="showSkeleton" i18n-namespace="game.detail.actions" @action="p => p.key === 'report' ? report.open({ targetType: 'ARTICLE', targetId: id }) : p.key === 'download' ? contentDownload.open(detail.downloadGroups ?? []) : handleAction(p)" />
       </template>
@@ -135,9 +138,13 @@ const gameInfo = computed(() => summarizeGameInfo(detail.value))
         <AuthorCompactBar v-if="hasAuthor" :author="detail.author" i18n-prefix="game.detail" :follow-busy="followBusy" :is-self="isAuthorSelf" :compose-disabled="composeDisabled" @follow-toggle="handleFollowToggle" @direct-message="handleDirectMessage" @compose-article="handleComposeArticle" @view-user-center="handleViewUserCenter" @view-author="handleViewAuthor" />
         <!-- 与视频、音乐详情页同一种白色区块，分类与标签同样放在区块末尾；老站正文自带「介绍」之类的标题，这里的标题只给读屏 -->
         <article data-testid="game-description-surface" class="rounded-[var(--md-sys-shape-extra-large)] bg-white p-5 dark:bg-slate-900">
-          <h2 class="sr-only">{{ t('game.detail.descriptionTitle') }}</h2>
+          <h2 class="sr-only">
+            {{ t('game.detail.descriptionTitle') }}
+          </h2>
           <RichTextContent :html="detail.bodyHtml" variant="reading">
-            <template #empty>{{ t('game.detail.emptyBody') }}</template>
+            <template #empty>
+              {{ t('game.detail.emptyBody') }}
+            </template>
           </RichTextContent>
           <ContentTaxonomyList v-if="detail.taxonomy?.length" data-testid="game-detail-taxonomy" class="mt-5" :terms="detail.taxonomy" section-path="/games" />
           <ContentTagList v-if="detail.tags.length" data-testid="game-detail-tags" class="mt-5" :tags="detail.tags" />
@@ -148,7 +155,9 @@ const gameInfo = computed(() => summarizeGameInfo(detail.value))
         <ContentDetailHeader loading test-id-prefix="game-detail" :type="detail.type" />
         <GameDetailHero loading :title="detail.title" />
         <AuthorCompactBar :author="detail.author" i18n-prefix="game.detail" loading />
-        <div class="space-y-3 rounded-[var(--md-sys-shape-extra-large)] bg-white p-5 dark:bg-slate-900"><div v-for="line in 8" :key="line" class="h-4 animate-pulse rounded bg-slate-200 dark:bg-slate-800" :class="line % 3 === 0 ? 'w-4/5' : 'w-full'" /></div>
+        <div class="space-y-3 rounded-[var(--md-sys-shape-extra-large)] bg-white p-5 dark:bg-slate-900">
+          <div v-for="line in 8" :key="line" class="h-4 animate-pulse rounded bg-slate-200 dark:bg-slate-800" :class="line % 3 === 0 ? 'w-4/5' : 'w-full'" />
+        </div>
       </div>
 
       <LoadErrorState v-if="commentsError" compact :pending="commentsPending" retry-test-id="comments-retry" @retry="retrySection('comments')" />

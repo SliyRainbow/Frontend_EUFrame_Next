@@ -84,8 +84,12 @@ const validity = computed(() => props.discount?.endsAt
               <span v-if="activeDiscount" data-testid="product-price-label" class="product-pricing__label">{{ t('pages.market.pricing.activityPrice') }}</span>
               <ProductPrice v-if="pricing.originalAmount !== null || pricing.originalPoints !== null" :amount="pricing.originalAmount" :points="pricing.originalPoints" animated data-testid="market-detail-original-price" aria-hidden="true" class="text-base font-normal text-[var(--md-sys-color-on-surface-variant)] line-through" />
             </p>
-            <p v-else class="text-lg text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.market.card.noPrice') }}</p>
-            <p v-if="quantity > 1" class="mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.market.pricing.quantityTotal', { count: quantity }) }}</p>
+            <p v-else class="text-lg text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t('pages.market.card.noPrice') }}
+            </p>
+            <p v-if="quantity > 1" class="mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t('pages.market.pricing.quantityTotal', { count: quantity }) }}
+            </p>
           </div>
           <slot name="rating" />
         </div>
@@ -102,7 +106,9 @@ const validity = computed(() => props.discount?.endsAt
         </button>
         <div v-if="expired" data-testid="product-discount-ended" class="mt-2 flex flex-wrap items-center gap-2 text-sm text-[var(--md-sys-color-on-surface-variant)]">
           {{ t('pages.market.productDiscount.ended') }}
-          <button type="button" data-testid="product-discount-refresh" class="font-medium text-[var(--md-sys-color-primary)] underline underline-offset-2" @click="emit('refresh')">{{ t('pages.market.productDiscount.refresh') }}</button>
+          <button type="button" data-testid="product-discount-refresh" class="font-medium text-[var(--md-sys-color-primary)] underline underline-offset-2" @click="emit('refresh')">
+            {{ t('pages.market.productDiscount.refresh') }}
+          </button>
         </div>
         <button v-if="spendDiscount" type="button" data-testid="shop-offers-spend-discount" class="product-pricing__offer" aria-haspopup="dialog" :aria-expanded="open" @click="open = true">
           <span class="product-pricing__row-label">{{ t('pages.market.pricing.available') }}</span>
@@ -128,36 +134,66 @@ const validity = computed(() => props.discount?.endsAt
     <ModalDialog :open="open" :title="t('pages.market.pricing.details')" closable :close-label="t('common.close')" :footer="false" max-width="32rem" data-testid="product-offers-dialog" @close="open = false">
       <div class="space-y-4 pb-2">
         <section class="product-offer-summary">
-          <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ sku?.displayName }} · {{ t('pages.market.pricing.quantityTotal', { count: quantity }) }}</p>
+          <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+            {{ sku?.displayName }} · {{ t('pages.market.pricing.quantityTotal', { count: quantity }) }}
+          </p>
           <div class="mt-3 flex flex-wrap items-baseline justify-center gap-2 text-3xl font-bold text-[var(--md-sys-color-primary)]">
             <ProductPrice :amount="pricing.amount" :points="pricing.points" />
             <span class="product-pricing__label">{{ t(activeDiscount ? 'pages.market.pricing.activityPrice' : 'pages.market.pricing.goodsPrice') }}</span>
           </div>
-          <p v-if="hasSavings" class="mt-2 flex flex-wrap items-baseline justify-center gap-1 text-sm text-[var(--md-sys-color-primary)]">{{ t('pages.market.pricing.saved') }} <ProductPrice :amount="pricing.savedAmount" :points="pricing.savedPoints" /></p>
+          <p v-if="hasSavings" class="mt-2 flex flex-wrap items-baseline justify-center gap-1 text-sm text-[var(--md-sys-color-primary)]">
+            {{ t('pages.market.pricing.saved') }} <ProductPrice :amount="pricing.savedAmount" :points="pricing.savedPoints" />
+          </p>
           <dl v-if="activeDiscount && hasSavings" data-testid="product-discount-breakdown" class="product-discount-breakdown">
             <div><dt>{{ t('pages.market.pricing.beforeDiscount') }}</dt><dd><ProductPrice :amount="pricing.regularAmount" :points="pricing.regularPoints" /></dd></div>
-            <div><dt>{{ t('pages.market.pricing.productDiscount') }}</dt><dd class="text-[var(--md-sys-color-primary)]">− <ProductPrice :amount="pricing.savedAmount" :points="pricing.savedPoints" /></dd></div>
-            <div><dt>{{ t('pages.market.pricing.activityPrice') }}</dt><dd class="font-semibold text-[var(--md-sys-color-primary)]"><ProductPrice :amount="pricing.amount" :points="pricing.points" /></dd></div>
+            <div>
+              <dt>{{ t('pages.market.pricing.productDiscount') }}</dt><dd class="text-[var(--md-sys-color-primary)]">
+                − <ProductPrice :amount="pricing.savedAmount" :points="pricing.savedPoints" />
+              </dd>
+            </div>
+            <div>
+              <dt>{{ t('pages.market.pricing.activityPrice') }}</dt><dd class="font-semibold text-[var(--md-sys-color-primary)]">
+                <ProductPrice :amount="pricing.amount" :points="pricing.points" />
+              </dd>
+            </div>
           </dl>
         </section>
         <section v-if="activeDiscount" class="product-offer-rule" data-testid="product-discount-rule">
           <h3>{{ discountName }}</h3>
           <div class="product-offer-rule__body">
-            <p class="text-sm font-semibold text-[var(--md-sys-color-primary)]">{{ productDiscountLabel(activeDiscount, t) }}</p>
-            <p class="mt-1 text-sm">{{ t('pages.market.pricing.appliedRule') }}</p>
-            <p class="mt-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ validity }}</p>
+            <p class="text-sm font-semibold text-[var(--md-sys-color-primary)]">
+              {{ productDiscountLabel(activeDiscount, t) }}
+            </p>
+            <p class="mt-1 text-sm">
+              {{ t('pages.market.pricing.appliedRule') }}
+            </p>
+            <p class="mt-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+              {{ validity }}
+            </p>
           </div>
         </section>
         <section v-if="spendDiscount" class="product-offer-rule" data-testid="shop-discount-rules">
           <h3>{{ t('pages.market.pricing.shopDiscount') }}</h3>
           <div class="product-offer-rule__body">
-            <ul class="flex flex-wrap gap-x-3 gap-y-1 text-sm font-semibold text-[var(--md-sys-color-primary)]"><li v-for="tier in spendDiscount.tiers" :key="tier.threshold">{{ spendDiscountTiersLabel({ ...spendDiscount, tiers: [tier] }, t) }}</li></ul>
-            <p class="mt-1 text-sm">{{ t('pages.market.pricing.shopDiscountRule') }}</p>
-            <p class="mt-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ spendDiscount.endsAt ? t('pages.market.productDiscount.endsAt', { time: formatOrderTime(spendDiscount.endsAt, locale) }) : t('pages.market.productDiscount.ongoing') }}</p>
+            <ul class="flex flex-wrap gap-x-3 gap-y-1 text-sm font-semibold text-[var(--md-sys-color-primary)]">
+              <li v-for="tier in spendDiscount.tiers" :key="tier.threshold">
+                {{ spendDiscountTiersLabel({ ...spendDiscount, tiers: [tier] }, t) }}
+              </li>
+            </ul>
+            <p class="mt-1 text-sm">
+              {{ t('pages.market.pricing.shopDiscountRule') }}
+            </p>
+            <p class="mt-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+              {{ spendDiscount.endsAt ? t('pages.market.productDiscount.endsAt', { time: formatOrderTime(spendDiscount.endsAt, locale) }) : t('pages.market.productDiscount.ongoing') }}
+            </p>
           </div>
         </section>
-        <p v-if="expired" class="text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.market.productDiscount.ended') }}</p>
-        <p class="text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.market.pricing.checkoutNote') }}</p>
+        <p v-if="expired" class="text-sm text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t('pages.market.productDiscount.ended') }}
+        </p>
+        <p class="text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t('pages.market.pricing.checkoutNote') }}
+        </p>
       </div>
     </ModalDialog>
   </div>

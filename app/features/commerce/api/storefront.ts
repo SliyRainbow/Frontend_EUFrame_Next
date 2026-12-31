@@ -59,7 +59,7 @@ export async function fetchStorefrontDiscovery(options: StorefrontRequestOptions
   const result = await unwrap(() => fetcher<{
     arrivals: StorefrontProductWire[]
     promotions: StorefrontProductWire[]
-    departments: Array<{ category: Parameters<typeof mapCategoryOption>[0]; products: StorefrontProductWire[] }>
+    departments: Array<{ category: Parameters<typeof mapCategoryOption>[0], products: StorefrontProductWire[] }>
   }>(`${BASE_PATH}/discovery`,
     buildOptions({ apiBase: options.apiBase, signal: options.signal })), 'api.commerce.fetchStorefrontProducts')
   return {
@@ -91,7 +91,7 @@ export type StorefrontProductWire = Omit<StorefrontProduct, 'id' | 'merchantId' 
   imageUrls?: StorefrontProduct['imageUrls'] | null
   attributes?: StorefrontProduct['attributes'] | null
   /** 当前生效的原生商品折扣，结束时间为空表示长期活动。 */
-  productDiscount: { name: string | null; rate: ApiAmount; endsAt: string | null } | null
+  productDiscount: { name: string | null, rate: ApiAmount, endsAt: string | null } | null
   skus: Array<Omit<StorefrontProduct['skus'][number], 'id' | 'priceAmount' | 'originalAmount' | 'regularPriceAmount'> & {
     id: ApiId
     priceAmount: ApiAmount
@@ -118,7 +118,7 @@ export function mapStorefrontProduct(wire: StorefrontProductWire): StorefrontPro
     productDiscount: wire.productDiscount
       ? { name: wire.productDiscount.name, rate: normalizeAmount(wire.productDiscount.rate) ?? '0', endsAt: wire.productDiscount.endsAt }
       : null,
-    skus: wire.skus.map((sku) => ({
+    skus: wire.skus.map(sku => ({
       ...sku,
       id: normalizeId(sku.id, 'storefront sku id'),
       priceAmount: normalizeAmount(sku.priceAmount),
@@ -129,7 +129,7 @@ export function mapStorefrontProduct(wire: StorefrontProductWire): StorefrontPro
 }
 
 /** 分类选项同样过一遍：筛选 chip 的选中比较也是字符串相等。 */
-function mapCategoryOption(wire: Omit<ProductCategoryOption, 'id' | 'parentId'> & { id: ApiId; parentId: ApiId | null }): ProductCategoryOption {
+function mapCategoryOption(wire: Omit<ProductCategoryOption, 'id' | 'parentId'> & { id: ApiId, parentId: ApiId | null }): ProductCategoryOption {
   return {
     ...wire,
     id: normalizeId(wire.id, 'category id'),
@@ -212,7 +212,7 @@ export async function fetchShopOffers(
 ): Promise<ShopOffers> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const offers = await unwrap(
-    () => fetcher<{ shipping: Parameters<typeof mapShippingPolicy>[0]; spendDiscount: Parameters<typeof mapSpendDiscount>[0] | null }>(
+    () => fetcher<{ shipping: Parameters<typeof mapShippingPolicy>[0], spendDiscount: Parameters<typeof mapSpendDiscount>[0] | null }>(
       `${BASE_PATH}/shops/${encodeURIComponent(merchantId)}/offers`,
       buildOptions({ apiBase: options.apiBase, signal: options.signal })),
     'api.commerce.fetchShopOffers'

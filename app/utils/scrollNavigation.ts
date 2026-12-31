@@ -26,7 +26,7 @@ export function suspendScrollAnchoring(main: HTMLElement, signal: AbortSignal): 
 export function scrollMainTo(
   main: HTMLElement,
   top: number,
-  options: { signal: AbortSignal; reducedMotion: boolean }
+  options: { signal: AbortSignal, reducedMotion: boolean }
 ): Promise<boolean> {
   const view = main.ownerDocument.defaultView
   if (!view || options.signal.aborted || !main.isConnected) return Promise.resolve(false)
@@ -37,7 +37,7 @@ export function scrollMainTo(
     return Promise.resolve(true)
   }
 
-  return new Promise(resolve => {
+  return new Promise((resolve) => {
     const listeners = new AbortController()
     const startedAt = view.performance.now()
     let frame = 0
@@ -64,7 +64,7 @@ export function scrollMainTo(
 
     const passive = { passive: true, signal: listeners.signal }
     for (const event of ['wheel', 'touchstart', 'pointerdown']) main.addEventListener(event, cancel, passive)
-    main.ownerDocument.addEventListener('keydown', event => {
+    main.ownerDocument.addEventListener('keydown', (event) => {
       if (SCROLL_KEYS.has(event.key)) cancel()
     }, { signal: listeners.signal })
     main.ownerDocument.addEventListener('visibilitychange', () => {

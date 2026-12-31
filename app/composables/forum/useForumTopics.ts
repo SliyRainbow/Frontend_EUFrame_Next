@@ -79,7 +79,7 @@ export function useForumTopics(
     autoLoadCeiling.value = AUTO_LOAD_MAX_ITEMS
   }, { flush: 'sync' })
 
-  watch(data, value => {
+  watch(data, (value) => {
     if (!value || value.owner !== identity.value) return
     previousSnapshot.value = value
     cancelPagination()
@@ -108,7 +108,7 @@ export function useForumTopics(
       ).catch(pageError)
       if (!request.current() || snapshot.value !== base) return
       const knownIds = new Set([...base.page.pinned, ...items.value].map(topic => topic.id))
-      const additions = page.items.filter(topic => {
+      const additions = page.items.filter((topic) => {
         if (knownIds.has(topic.id)) return false
         knownIds.add(topic.id)
         return true

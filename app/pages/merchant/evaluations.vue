@@ -143,7 +143,9 @@ useSeo({ title: () => t('merchant.evaluations.title'), robots: 'noindex,nofollow
               />
               <div class="flex flex-wrap items-center justify-end gap-2">
                 <span class="mr-auto text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('merchant.evaluations.finalHint') }}</span>
-                <md-text-button type="button" @click="replyingId = null">{{ t('common.cancel') }}</md-text-button>
+                <md-text-button type="button" @click="replyingId = null">
+                  {{ t('common.cancel') }}
+                </md-text-button>
                 <md-filled-button
                   type="submit"
                   data-testid="merchant-evaluation-reply-submit"

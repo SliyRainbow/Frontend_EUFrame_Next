@@ -23,7 +23,7 @@ const ModalDialogStub = defineComponent({
   setup(props, { emit, slots }) {
     return () => props.open
       ? h('div', { 'data-testid': 'auth-dialog' }, [
-          h('button', { 'data-testid': 'stub-close', onClick: () => emit('close') }),
+          h('button', { 'data-testid': 'stub-close', 'onClick': () => emit('close') }),
           slots.default?.()
         ])
       : null

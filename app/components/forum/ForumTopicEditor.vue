@@ -477,8 +477,12 @@ const submitLabel = computed(() => {
         <UIcon name="i-lucide-messages-square" class="size-5" />
       </span>
       <div class="min-w-0">
-        <h1 class="truncate text-xl font-bold">{{ editing ? t('forum.editor.editHeading') : t('forum.editor.heading') }}</h1>
-        <p class="truncate text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('creator.types.FORUM.description') }}</p>
+        <h1 class="truncate text-xl font-bold">
+          {{ editing ? t('forum.editor.editHeading') : t('forum.editor.heading') }}
+        </h1>
+        <p class="truncate text-sm text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t('creator.types.FORUM.description') }}
+        </p>
       </div>
     </div>
 
@@ -503,8 +507,12 @@ const submitLabel = computed(() => {
     <div class="space-y-8 rounded-lg bg-[var(--md-sys-color-surface-container-lowest)] p-4 sm:p-6">
       <section class="space-y-5">
         <header>
-          <h2 class="text-base font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('creator.editor.commonSection') }}</h2>
-          <p class="mt-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('forum.editor.requiredHint') }}</p>
+          <h2 class="text-base font-semibold text-[var(--md-sys-color-on-surface)]">
+            {{ t('creator.editor.commonSection') }}
+          </h2>
+          <p class="mt-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t('forum.editor.requiredHint') }}
+          </p>
         </header>
 
         <div class="forum-fields-layout">
@@ -727,7 +735,9 @@ const submitLabel = computed(() => {
                       {{ coverUploading ? t('forum.editor.coverUploading') : t('forum.editor.coverUpload') }}
                     </button>
                   </div>
-                  <p class="mt-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('forum.editor.coverHint', { rules: uploadPolicy.hint('siteImage') }) }}</p>
+                  <p class="mt-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                    {{ t('forum.editor.coverHint', { rules: uploadPolicy.hint('siteImage') }) }}
+                  </p>
                 </div>
               </div>
             </div>

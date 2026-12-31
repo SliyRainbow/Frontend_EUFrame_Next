@@ -23,7 +23,7 @@ export function readThemeCookie(cookieHeader: string | null | undefined, key = T
   return null
 }
 
-export function resolveInitialTheme(cookieHeader: string | null | undefined): { preference: ThemeMode | null; migrated: boolean } {
+export function resolveInitialTheme(cookieHeader: string | null | undefined): { preference: ThemeMode | null, migrated: boolean } {
   const current = readThemeCookie(cookieHeader)
   if (current) return { preference: current, migrated: false }
   const legacy = readThemeCookie(cookieHeader, LEGACY_THEME_COOKIE_KEY)

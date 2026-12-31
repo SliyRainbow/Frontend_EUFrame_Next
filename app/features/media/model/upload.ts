@@ -1,25 +1,25 @@
 export type MediaUploadStrategy = 'DIRECT_MULTIPART' | 'PROXY_MULTIPART' | 'MANAGED_MULTIPART'
 
-export type MediaUploadSessionStatus =
-  | 'CREATED'
-  | 'UPLOADING'
-  | 'UPLOADED'
-  | 'COMPLETING'
-  | 'COMPLETED'
-  | 'EXPIRED'
-  | 'FAILED'
-  | 'ABORTED'
+export type MediaUploadSessionStatus
+  = | 'CREATED'
+    | 'UPLOADING'
+    | 'UPLOADED'
+    | 'COMPLETING'
+    | 'COMPLETED'
+    | 'EXPIRED'
+    | 'FAILED'
+    | 'ABORTED'
 
-export type MediaUploadTaskStatus =
-  | 'idle'
-  | 'initializing'
-  | 'uploading'
-  | 'paused'
-  | 'completing'
-  | 'completed'
-  | 'canceling'
-  | 'canceled'
-  | 'failed'
+export type MediaUploadTaskStatus
+  = | 'idle'
+    | 'initializing'
+    | 'uploading'
+    | 'paused'
+    | 'completing'
+    | 'completed'
+    | 'canceling'
+    | 'canceled'
+    | 'failed'
 
 /** 上传拿来做什么：作品素材，或公开展示 / 只给自己看的站内小图（按「站内小图」规则收） */
 export type MediaUploadPurpose = 'WORK' | 'PUBLIC_IMAGE' | 'PRIVATE_IMAGE'

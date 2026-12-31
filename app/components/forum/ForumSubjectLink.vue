@@ -2,7 +2,7 @@
 import { useI18n } from '#imports'
 import { forumSubjectRoute } from '../../features/forum/model/subject'
 
-defineProps<{ id: string; name: string }>()
+defineProps<{ id: string, name: string }>()
 const { t } = useI18n()
 </script>
 

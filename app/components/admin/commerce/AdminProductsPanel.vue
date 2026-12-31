@@ -258,7 +258,7 @@ function rejectFromDetail(row: AdminProduct) {
 
 function skuSummary(row: AdminProduct): string {
   if (!row.skus.length) return t('admin.products.noSku')
-  const active = row.skus.filter((sku) => sku.active).length
+  const active = row.skus.filter(sku => sku.active).length
   return t('admin.products.skuSummary', { total: row.skus.length, active })
 }
 
@@ -336,7 +336,9 @@ onMounted(() => { void load() })
         <template #cell-review="{ row }">
           <div v-if="row.reviewedAt" class="space-y-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">
             <p>{{ t('admin.products.reviewedBy', { uid: row.reviewerUserId ?? '-' }) }}</p>
-            <p v-if="row.reviewNote" class="line-clamp-2">{{ row.reviewNote }}</p>
+            <p v-if="row.reviewNote" class="line-clamp-2">
+              {{ row.reviewNote }}
+            </p>
           </div>
           <span v-else class="text-sm text-[var(--md-sys-color-on-surface-variant)]">—</span>
         </template>
@@ -448,7 +450,9 @@ onMounted(() => { void load() })
         </div>
       </div>
       <template #actions>
-        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="reasonTarget = null">{{ t('common.cancel') }}</button>
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="reasonTarget = null">
+          {{ t('common.cancel') }}
+        </button>
         <button
           type="button"
           class="ui-dialog-btn ui-dialog-btn--danger"
@@ -502,7 +506,9 @@ onMounted(() => { void load() })
           </label>
         </div>
         <section class="flex flex-col gap-2">
-          <h3 class="ui-dialog-field-label m-0">{{ t('admin.products.fields.description') }}</h3>
+          <h3 class="ui-dialog-field-label m-0">
+            {{ t('admin.products.fields.description') }}
+          </h3>
           <ContentRichTextEditor v-if="editing" v-model="editForm.description" :max-length="300000" images="preserve" test-id="admin-product-description" />
         </section>
         <div class="ui-dialog-field-group">
@@ -548,7 +554,9 @@ onMounted(() => { void load() })
         </div>
       </div>
       <template #actions>
-        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="editing = null">{{ t('common.cancel') }}</button>
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="editing = null">
+          {{ t('common.cancel') }}
+        </button>
         <button
           type="button"
           data-testid="admin-products-edit-confirm"
@@ -572,7 +580,9 @@ onMounted(() => { void load() })
         {{ t('admin.products.deleteHint', { title: deleting?.title ?? '' }) }}
       </p>
       <template #actions>
-        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="deleting = null">{{ t('common.cancel') }}</button>
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="deleting = null">
+          {{ t('common.cancel') }}
+        </button>
         <button
           type="button"
           class="ui-dialog-btn ui-dialog-btn--danger"

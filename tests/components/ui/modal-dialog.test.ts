@@ -22,10 +22,10 @@ function host(content: () => ReturnType<typeof h> = () => h('p', '内容')): Com
       return () => h('div', [
         h('button', { id: 'opener', onClick: () => { open.value = true } }, '打开'),
         h(ModalDialog, {
-          open: open.value,
-          title: '确认订单',
+          'open': open.value,
+          'title': '确认订单',
           'data-testid': 'dialog',
-          onClose: () => { open.value = false }
+          'onClose': () => { open.value = false }
         }, { default: content })
       ])
     }
@@ -51,7 +51,7 @@ describe('ModalDialog', () => {
   it('hydrates an initially open dialog through the dedicated Nuxt portal', async () => {
     const root = defineComponent({
       render: () => h('main', [
-        h(ModalDialog, { open: true, title: '售后详情', 'data-testid': 'dialog' }, {
+        h(ModalDialog, { 'open': true, 'title': '售后详情', 'data-testid': 'dialog' }, {
           default: () => h('p', '申请详情'),
           actions: () => h('button', { id: 'decision' }, '支持买家')
         }),
@@ -119,7 +119,7 @@ describe('ModalDialog', () => {
         return () => h('div', [
           h('button', { id: 'opener', onClick: () => { open.value = true } }, '打开'),
           h('button', { id: 'elsewhere' }, '别处'),
-          h(ModalDialog, { open: open.value, title: '看图', 'data-testid': 'dialog', onClose: close }, { default: () => h('p', '图') })
+          h(ModalDialog, { 'open': open.value, 'title': '看图', 'data-testid': 'dialog', 'onClose': close }, { default: () => h('p', '图') })
         ])
       }
     })

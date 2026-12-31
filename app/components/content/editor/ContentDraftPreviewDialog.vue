@@ -173,7 +173,9 @@ function handleCoverError() {
           reveal-hidden-rules
           :variant="isLiterature ? 'reading' : 'default'"
         >
-          <template #empty>{{ t('creator.editor.preview.emptyBody') }}</template>
+          <template #empty>
+            {{ t('creator.editor.preview.emptyBody') }}
+          </template>
         </RichTextContent>
       </section>
 
@@ -246,7 +248,9 @@ function handleCoverError() {
                 reveal-hidden-rules
                 variant="reading"
               >
-                <template #empty>{{ t('creator.editor.preview.emptyChapterBody') }}</template>
+                <template #empty>
+                  {{ t('creator.editor.preview.emptyChapterBody') }}
+                </template>
               </RichTextContent>
             </div>
           </template>
@@ -294,16 +298,28 @@ function handleCoverError() {
             class="grid gap-2 text-sm sm:grid-cols-3"
           >
             <div v-if="draft.music.albumTitle.trim()" class="rounded-xl bg-[var(--md-sys-color-surface-container-low)] px-3 py-2">
-              <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('creator.music.albumTitle') }}</dt>
-              <dd class="mt-0.5 truncate font-medium text-[var(--md-sys-color-on-surface)]">{{ draft.music.albumTitle.trim() }}</dd>
+              <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                {{ t('creator.music.albumTitle') }}
+              </dt>
+              <dd class="mt-0.5 truncate font-medium text-[var(--md-sys-color-on-surface)]">
+                {{ draft.music.albumTitle.trim() }}
+              </dd>
             </div>
             <div v-if="draft.music.albumArtist.trim()" class="rounded-xl bg-[var(--md-sys-color-surface-container-low)] px-3 py-2">
-              <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('creator.music.albumArtist') }}</dt>
-              <dd class="mt-0.5 truncate font-medium text-[var(--md-sys-color-on-surface)]">{{ draft.music.albumArtist.trim() }}</dd>
+              <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                {{ t('creator.music.albumArtist') }}
+              </dt>
+              <dd class="mt-0.5 truncate font-medium text-[var(--md-sys-color-on-surface)]">
+                {{ draft.music.albumArtist.trim() }}
+              </dd>
             </div>
             <div v-if="draft.music.releaseDate.trim()" class="rounded-xl bg-[var(--md-sys-color-surface-container-low)] px-3 py-2">
-              <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('creator.music.releaseDate') }}</dt>
-              <dd class="mt-0.5 truncate font-medium text-[var(--md-sys-color-on-surface)]">{{ draft.music.releaseDate.trim() }}</dd>
+              <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                {{ t('creator.music.releaseDate') }}
+              </dt>
+              <dd class="mt-0.5 truncate font-medium text-[var(--md-sys-color-on-surface)]">
+                {{ draft.music.releaseDate.trim() }}
+              </dd>
             </div>
           </dl>
 
@@ -367,16 +383,28 @@ function handleCoverError() {
 
           <dl class="grid gap-2 text-sm sm:grid-cols-3">
             <div class="rounded-xl bg-[var(--md-sys-color-surface-container-low)] px-3 py-2">
-              <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('creator.game.developer') }}</dt>
-              <dd class="mt-0.5 truncate font-medium text-[var(--md-sys-color-on-surface)]">{{ draft.game.developer.trim() || t('creator.common.notAvailable') }}</dd>
+              <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                {{ t('creator.game.developer') }}
+              </dt>
+              <dd class="mt-0.5 truncate font-medium text-[var(--md-sys-color-on-surface)]">
+                {{ draft.game.developer.trim() || t('creator.common.notAvailable') }}
+              </dd>
             </div>
             <div class="rounded-xl bg-[var(--md-sys-color-surface-container-low)] px-3 py-2">
-              <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('creator.game.engine') }}</dt>
-              <dd class="mt-0.5 truncate font-medium text-[var(--md-sys-color-on-surface)]">{{ draft.game.engine.trim() || t('creator.common.notAvailable') }}</dd>
+              <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                {{ t('creator.game.engine') }}
+              </dt>
+              <dd class="mt-0.5 truncate font-medium text-[var(--md-sys-color-on-surface)]">
+                {{ draft.game.engine.trim() || t('creator.common.notAvailable') }}
+              </dd>
             </div>
             <div class="rounded-xl bg-[var(--md-sys-color-surface-container-low)] px-3 py-2">
-              <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('creator.game.showcase.section') }}</dt>
-              <dd class="mt-0.5 truncate font-medium text-[var(--md-sys-color-on-surface)]">{{ t('creator.editor.preview.mediaCount', { count: draft.game.media.length }) }}</dd>
+              <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                {{ t('creator.game.showcase.section') }}
+              </dt>
+              <dd class="mt-0.5 truncate font-medium text-[var(--md-sys-color-on-surface)]">
+                {{ t('creator.editor.preview.mediaCount', { count: draft.game.media.length }) }}
+              </dd>
             </div>
           </dl>
 

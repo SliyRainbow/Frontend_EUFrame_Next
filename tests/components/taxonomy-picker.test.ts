@@ -26,7 +26,7 @@ function createDeferred<T>(): Deferred<T> {
   return { promise, resolve, reject }
 }
 
-function makeTerm(overrides: Partial<ContentTaxonomyTerm> & { id: string; articleType: ContentType; key: string }): ContentTaxonomyTerm {
+function makeTerm(overrides: Partial<ContentTaxonomyTerm> & { id: string, articleType: ContentType, key: string }): ContentTaxonomyTerm {
   return {
     nameZh: overrides.key,
     nameEn: overrides.key,

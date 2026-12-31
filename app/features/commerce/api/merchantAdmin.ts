@@ -43,7 +43,7 @@ type AdminMerchantApiView = Omit<AdminMerchant, 'id' | 'ownerUserId' | 'commissi
   commissionRate: ApiAmount
 }
 
-type MerchantEventApiView = Omit<MerchantEvent, 'id' | 'actorUserId'> & { id: ApiId; actorUserId: ApiId }
+type MerchantEventApiView = Omit<MerchantEvent, 'id' | 'actorUserId'> & { id: ApiId, actorUserId: ApiId }
 
 type MerchantTierApiView = Omit<MerchantTier, 'commissionRate'> & { commissionRate: ApiAmount }
 
@@ -73,7 +73,7 @@ function mapTier(view: MerchantTierApiView): MerchantTier {
 
 /** 店铺列表，新开的在前；status 不传即全部。 */
 export async function fetchAdminMerchants(
-  params: { status?: MerchantStatus | null; page: number; size: number },
+  params: { status?: MerchantStatus | null, page: number, size: number },
   options: AdminMerchantRequestOptions = {}
 ): Promise<AdminMerchantPage> {
   const fetcher = options.fetcher ?? getDefaultFetcher()

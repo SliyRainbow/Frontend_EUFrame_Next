@@ -17,7 +17,7 @@ const board = (id: string) => ({ id, name: id } as AdminForumBoard)
 const person = (name: string): AdminForumModerator => ({ userId: '7', displayName: name, avatarUrl: '', grantedAt: '' })
 function deferred<T>() {
   let resolve!: (value: T) => void
-  const promise = new Promise<T>(done => { resolve = done })
+  const promise = new Promise<T>((done) => { resolve = done })
   return { promise, resolve }
 }
 function mountDialog() {

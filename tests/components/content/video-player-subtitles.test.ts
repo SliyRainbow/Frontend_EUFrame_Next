@@ -9,7 +9,6 @@ import VideoPlayerPanel from '../../../app/components/content/detail/VideoPlayer
 import { loadSubtitleBlobUrl, MediaFileLoadError } from '../../../app/features/media/api/files'
 import type { VideoPlayerDTO, VideoPlayerSubtitle } from '../../../app/features/content/model/videoDetail'
 
-
 // 播放器拿到的是本页取下来的字幕（真正的取法见 tests/unit/media-file.test.ts），这里换成看得出原地址的 blob 地址
 vi.mock('../../../app/features/media/api/files', async importOriginal => ({
   ...await importOriginal<typeof import('../../../app/features/media/api/files')>(),
@@ -26,8 +25,12 @@ interface SubtitleChoice { html: string, subtitleIndex: number }
 interface SubtitleSetting { selector: SubtitleChoice[], onSelect: (item: SubtitleChoice) => string }
 interface MockArtplayer {
   option: {
-    subtitle?: Record<string, unknown>, plugins?: unknown[], autoMini?: boolean, autoPlayback?: boolean
-    moreVideoAttr?: Record<string, unknown>, contextmenu?: Array<{ html: string }>
+    subtitle?: Record<string, unknown>
+    plugins?: unknown[]
+    autoMini?: boolean
+    autoPlayback?: boolean
+    moreVideoAttr?: Record<string, unknown>
+    contextmenu?: Array<{ html: string }>
   }
   url: string
   poster: string
@@ -183,8 +186,8 @@ describe('VideoPlayerPanel subtitles', () => {
     let finishOld!: (url: string) => void
     let finishNew!: (url: string) => void
     vi.mocked(loadSubtitleBlobUrl)
-      .mockImplementationOnce(() => new Promise(resolve => { finishOld = resolve }))
-      .mockImplementationOnce(() => new Promise(resolve => { finishNew = resolve }))
+      .mockImplementationOnce(() => new Promise((resolve) => { finishOld = resolve }))
+      .mockImplementationOnce(() => new Promise((resolve) => { finishNew = resolve }))
     setting.onSelect(setting.selector[1]!)
     setting.onSelect(setting.selector[2]!)
     finishNew('blob:newest')
@@ -194,7 +197,7 @@ describe('VideoPlayerPanel subtitles', () => {
     expect(art.subtitle.switch).toHaveBeenLastCalledWith('blob:newest', expect.anything())
 
     let finishAfterOff!: (url: string) => void
-    vi.mocked(loadSubtitleBlobUrl).mockImplementationOnce(() => new Promise(resolve => { finishAfterOff = resolve }))
+    vi.mocked(loadSubtitleBlobUrl).mockImplementationOnce(() => new Promise((resolve) => { finishAfterOff = resolve }))
     setting.onSelect(setting.selector[1]!)
     setting.onSelect(setting.selector[0]!)
     finishAfterOff('blob:after-off')
@@ -276,7 +279,7 @@ describe('VideoPlayerPanel subtitles', () => {
     const art = lastPlayer()
     await art.play()
     let finishSwitch!: () => void
-    art.switchUrl.mockImplementationOnce((url: string) => new Promise<void>(resolve => {
+    art.switchUrl.mockImplementationOnce((url: string) => new Promise<void>((resolve) => {
       finishSwitch = () => { art.url = url; resolve() }
     }))
 
@@ -299,7 +302,7 @@ describe('VideoPlayerPanel subtitles', () => {
     const art = lastPlayer()
     await art.play()
     let finishSwitch!: () => void
-    art.switchUrl.mockImplementationOnce((url: string) => new Promise<void>(resolve => {
+    art.switchUrl.mockImplementationOnce((url: string) => new Promise<void>((resolve) => {
       finishSwitch = () => { art.url = url; resolve() }
     }))
 

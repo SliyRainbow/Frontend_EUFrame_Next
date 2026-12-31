@@ -262,7 +262,11 @@ async function onConfirmWallet() {
               :value="profileForm.role"
               @change="profileForm.role = textOf($event) as typeof profileForm.role"
             >
-              <md-select-option v-for="role in roleOptions" :key="role" :value="role"><div slot="headline">{{ roleLabel(role) }}</div></md-select-option>
+              <md-select-option v-for="role in roleOptions" :key="role" :value="role">
+                <div slot="headline">
+                  {{ roleLabel(role) }}
+                </div>
+              </md-select-option>
             </md-outlined-select>
             <md-outlined-select
               class="w-full"
@@ -272,8 +276,16 @@ async function onConfirmWallet() {
               :disabled="!canChangeAccountStatus || undefined"
               @change="profileForm.status = textOf($event) as typeof profileForm.status"
             >
-              <md-select-option value="ACTIVE"><div slot="headline">{{ t('admin.users.status.active') }}</div></md-select-option>
-              <md-select-option value="BANNED"><div slot="headline">{{ t('admin.users.status.banned') }}</div></md-select-option>
+              <md-select-option value="ACTIVE">
+                <div slot="headline">
+                  {{ t('admin.users.status.active') }}
+                </div>
+              </md-select-option>
+              <md-select-option value="BANNED">
+                <div slot="headline">
+                  {{ t('admin.users.status.banned') }}
+                </div>
+              </md-select-option>
             </md-outlined-select>
           </div>
 
@@ -352,8 +364,16 @@ async function onConfirmWallet() {
 
           <div class="grid gap-3 sm:grid-cols-2">
             <md-outlined-select class="w-full" menu-positioning="fixed" :label="t('admin.users.form.adjustType')" :value="growthForm.type" @change="growthForm.type = textOf($event) as typeof growthForm.type">
-              <md-select-option value="POINTS"><div slot="headline">{{ t('admin.users.form.adjustTypePoints') }}</div></md-select-option>
-              <md-select-option value="EXPERIENCE"><div slot="headline">{{ t('admin.users.form.adjustTypeExperience') }}</div></md-select-option>
+              <md-select-option value="POINTS">
+                <div slot="headline">
+                  {{ t('admin.users.form.adjustTypePoints') }}
+                </div>
+              </md-select-option>
+              <md-select-option value="EXPERIENCE">
+                <div slot="headline">
+                  {{ t('admin.users.form.adjustTypeExperience') }}
+                </div>
+              </md-select-option>
             </md-outlined-select>
 
             <md-outlined-text-field class="w-full" type="number" :label="t('admin.users.form.adjustAmount')" :value="growthForm.amount" @input="growthForm.amount = textOf($event)" />

@@ -362,7 +362,9 @@ function authorName(target: ArticleCommentView): string {
         :html="comment.contentHtml"
         variant="comment"
       />
-      <p v-else class="mt-1 text-sm text-slate-700 dark:text-slate-200"><SmileyText :text="comment.content" :mentions="comment.mentions" /></p>
+      <p v-else class="mt-1 text-sm text-slate-700 dark:text-slate-200">
+        <SmileyText :text="comment.content" :mentions="comment.mentions" />
+      </p>
       <div data-testid="comment-meta-bar" class="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs sm:gap-x-4">
         <span data-testid="comment-posted-at" class="shrink-0 whitespace-nowrap tabular-nums text-slate-400">{{ comment.postedAt }}</span>
         <span
@@ -533,7 +535,9 @@ function authorName(target: ArticleCommentView): string {
           </div>
           <button v-else type="button" class="relative size-8 shrink-0 rounded-full transition hover:ring-2 hover:ring-blue-200 dark:hover:ring-blue-900" :aria-label="authorName(child)" @click="child.userId && emit('view-user', child.userId)">
             <img v-if="avatarUrl(child.avatarUrl)" v-image-failure="markAvatarFailed" loading="lazy" decoding="async" class="size-8 rounded-full object-cover" :src="avatarUrl(child.avatarUrl)" :alt="authorName(child)">
-            <div v-else class="grid size-8 place-items-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500"><UIcon name="i-lucide-user" class="size-4" /></div>
+            <div v-else class="grid size-8 place-items-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500">
+              <UIcon name="i-lucide-user" class="size-4" />
+            </div>
             <AvatarFrameOverlay :src="appearanceOf(child)?.avatarFrame?.imageUrl" />
           </button>
           <div class="min-w-0 flex-1">
@@ -547,13 +551,17 @@ function authorName(target: ArticleCommentView): string {
                 >{{ t('common.legacyGuest.badge') }}</span>
               </template>
               <template v-else>
-                <button type="button" class="font-semibold text-slate-700 hover:text-blue-600 dark:text-slate-200 dark:hover:text-blue-300" @click="child.userId && emit('view-user', child.userId)">{{ authorName(child) }}</button>
+                <button type="button" class="font-semibold text-slate-700 hover:text-blue-600 dark:text-slate-200 dark:hover:text-blue-300" @click="child.userId && emit('view-user', child.userId)">
+                  {{ authorName(child) }}
+                </button>
                 <UserTitleBadge :title="appearanceOf(child)?.title" />
               </template>
               <template v-if="child.replyToUser">
                 <span class="text-slate-400">{{ t(`${prefix}.comments.replyingTo`) }}</span>
                 <span v-if="child.replyToGuest" data-testid="comment-reply-to-guest" class="font-semibold text-slate-700 dark:text-slate-200">{{ child.replyToUser }}</span>
-                <button v-else type="button" class="font-semibold text-slate-700 hover:text-blue-600 dark:text-slate-200 dark:hover:text-blue-300" @click="child.replyToUserId && emit('view-user', child.replyToUserId)">{{ child.replyToUser }}</button>
+                <button v-else type="button" class="font-semibold text-slate-700 hover:text-blue-600 dark:text-slate-200 dark:hover:text-blue-300" @click="child.replyToUserId && emit('view-user', child.replyToUserId)">
+                  {{ child.replyToUser }}
+                </button>
               </template>
               <span
                 v-if="child.authorBanned"
@@ -610,7 +618,9 @@ function authorName(target: ArticleCommentView): string {
               :html="child.contentHtml"
               variant="comment"
             />
-            <p v-else class="mt-0.5 text-sm text-slate-700 dark:text-slate-200"><SmileyText :text="child.content" :mentions="child.mentions" /></p>
+            <p v-else class="mt-0.5 text-sm text-slate-700 dark:text-slate-200">
+              <SmileyText :text="child.content" :mentions="child.mentions" />
+            </p>
             <div class="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:gap-x-3">
               <span class="shrink-0 whitespace-nowrap tabular-nums text-slate-400">{{ child.postedAt }}</span>
               <span

@@ -34,7 +34,7 @@ test('private chats deliver, acknowledge, restore history and isolate a third ac
     await useSockJsFallback(receiver)
     let fallbackSent = false
     let fallbackOpened = false
-    sender.on('response', response => {
+    sender.on('response', (response) => {
       const path = new URL(response.url()).pathname
       if (path.endsWith('/xhr') && response.ok()) fallbackOpened = true
       if (path.endsWith('/xhr_send') && response.ok()) fallbackSent = true

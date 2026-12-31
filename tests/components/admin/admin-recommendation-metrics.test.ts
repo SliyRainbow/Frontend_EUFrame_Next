@@ -27,7 +27,7 @@ const ToolbarStub = defineComponent({
     return () => h('div', { 'data-testid': 'toolbar', 'data-active': props.activeKey }, [
       ...(props.tabs as Array<{ key: string, label: string }>).map(tab => h('button', {
         'data-tab': tab.key,
-        onClick: () => emit('update:activeKey', tab.key)
+        'onClick': () => emit('update:activeKey', tab.key)
       }, tab.label)),
       ...(slots.extra?.() ?? [])
     ])

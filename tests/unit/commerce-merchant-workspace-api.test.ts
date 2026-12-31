@@ -46,7 +46,7 @@ function addressWire(overrides: Record<string, unknown> = {}) {
 }
 
 function recordingFetcher<T>(data: T) {
-  const calls: Array<{ url: string; options: unknown }> = []
+  const calls: Array<{ url: string, options: unknown }> = []
   const fetcher = vi.fn(async (url: string, options: unknown) => {
     calls.push({ url, options })
     return data === undefined ? undefined : { data }

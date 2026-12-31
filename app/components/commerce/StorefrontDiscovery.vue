@@ -77,8 +77,12 @@ function onFocusOut(event: FocusEvent) {
 
 <template>
   <div v-if="data === null" data-testid="storefront-discovery-skeleton" class="storefront-discovery" aria-hidden="true">
-    <div class="storefront-discovery__top"><div class="ef-shimmer storefront-discovery__loading-panel" /><div class="ef-shimmer storefront-discovery__loading-panel" /></div>
-    <div class="storefront-departments"><div v-for="index in 4" :key="index" class="ef-shimmer storefront-department storefront-department--loading" /></div>
+    <div class="storefront-discovery__top">
+      <div class="ef-shimmer storefront-discovery__loading-panel" /><div class="ef-shimmer storefront-discovery__loading-panel" />
+    </div>
+    <div class="storefront-departments">
+      <div v-for="index in 4" :key="index" class="ef-shimmer storefront-department storefront-department--loading" />
+    </div>
   </div>
   <section v-else-if="hasContent" data-testid="storefront-discovery" class="storefront-discovery" :aria-label="t('pages.market.home.discovery')">
     <div v-if="featured || data.promotions.length" class="storefront-discovery__top" :class="{ 'storefront-discovery__top--single': !featured || !data.promotions.length }">
@@ -101,7 +105,9 @@ function onFocusOut(event: FocusEvent) {
         <div :key="featured.id" class="storefront-feature__copy" :class="{ 'storefront-feature__copy--animated': transitioned }">
           <span class="storefront-feature__eyebrow"><UIcon name="i-lucide-sparkles" class="size-4" aria-hidden="true" />{{ t('pages.market.home.arrivals') }}</span>
           <h2><NuxtLink :to="href(featured)" class="storefront-feature__name" data-testid="storefront-feature-link">{{ featured.title }}</NuxtLink></h2>
-          <div class="storefront-feature__price"><ProductPrice :amount="featured.minPriceAmount" :points="featured.minPricePoints" /><span v-if="featured.skuCount > 1" class="text-xs font-normal">{{ t('pages.market.card.from') }}</span></div>
+          <div class="storefront-feature__price">
+            <ProductPrice :amount="featured.minPriceAmount" :points="featured.minPricePoints" /><span v-if="featured.skuCount > 1" class="text-xs font-normal">{{ t('pages.market.card.from') }}</span>
+          </div>
           <NuxtLink :to="href(featured)" class="storefront-feature__visit">{{ t('pages.market.home.viewProduct') }}<UIcon name="i-lucide-arrow-right" class="size-4" aria-hidden="true" /></NuxtLink>
         </div>
         <NuxtLink :to="href(featured)" class="storefront-feature__image" :aria-label="featured.title">
@@ -113,14 +119,20 @@ function onFocusOut(event: FocusEvent) {
         <div v-if="slides.length > 1" class="storefront-feature__controls">
           <CarouselPagination :items="slides" :active-index="activeIndex" :progress="autoplayProgress" :label="t('pages.market.home.arrivals')" item-test-id="storefront-feature-page" indexed-test-ids :autoplay-paused="autoplayPaused" :show-pause-toggle="!reducedMotion && slides.length > 1" @select="select" @toggle-pause="toggleAutoplayPause" />
           <div class="flex gap-1">
-            <button type="button" data-testid="storefront-feature-previous" :aria-label="t('pages.market.home.previous')" @click="move(-1)"><UIcon name="i-lucide-chevron-left" class="size-4" aria-hidden="true" /><md-ripple /></button>
-            <button type="button" data-testid="storefront-feature-next" :aria-label="t('pages.market.home.next')" @click="move(1)"><UIcon name="i-lucide-chevron-right" class="size-4" aria-hidden="true" /><md-ripple /></button>
+            <button type="button" data-testid="storefront-feature-previous" :aria-label="t('pages.market.home.previous')" @click="move(-1)">
+              <UIcon name="i-lucide-chevron-left" class="size-4" aria-hidden="true" /><md-ripple />
+            </button>
+            <button type="button" data-testid="storefront-feature-next" :aria-label="t('pages.market.home.next')" @click="move(1)">
+              <UIcon name="i-lucide-chevron-right" class="size-4" aria-hidden="true" /><md-ripple />
+            </button>
           </div>
         </div>
       </section>
 
       <section v-if="data.promotions.length" data-testid="storefront-promotions" class="storefront-offers" :aria-label="t('pages.market.home.promotions')">
-        <header class="storefront-discovery__heading"><h2><span class="storefront-offers__icon"><UIcon name="i-lucide-badge-percent" class="size-4" aria-hidden="true" /></span>{{ campaignName }}</h2><span v-if="campaignName !== t('pages.market.home.promotions')">{{ t('pages.market.home.promotions') }}</span></header>
+        <header class="storefront-discovery__heading">
+          <h2><span class="storefront-offers__icon"><UIcon name="i-lucide-badge-percent" class="size-4" aria-hidden="true" /></span>{{ campaignName }}</h2><span v-if="campaignName !== t('pages.market.home.promotions')">{{ t('pages.market.home.promotions') }}</span>
+        </header>
         <div class="storefront-offers__products" :style="{ '--offer-count': data.promotions.length }">
           <StorefrontPromotionCard v-for="product in data.promotions" :key="product.id" :product="product" />
         </div>

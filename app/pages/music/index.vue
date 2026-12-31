@@ -22,7 +22,9 @@ useSeo({
 
 <template>
   <div>
-    <h1 v-if="!category" class="sr-only">{{ t('pages.music.title') }}</h1>
+    <h1 v-if="!category" class="sr-only">
+      {{ t('pages.music.title') }}
+    </h1>
     <div v-else class="mx-auto w-full max-w-[96rem]">
       <ContentCategoryHeader :back-to="section.path" :back-label="t(section.labelKey)" :name="name" :description="description" />
     </div>

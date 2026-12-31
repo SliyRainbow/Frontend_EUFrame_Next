@@ -25,6 +25,7 @@ import {
   type UploadSession
 } from '../features/media/model/upload'
 import { MediaUploadProgress } from '../features/media/model/uploadProgress'
+
 export { findPendingMediaUploads, savePendingMediaUpload, removePendingMediaUpload } from './mediaUploadRecovery.client'
 
 const MAX_PART_ATTEMPTS = 3
@@ -155,7 +156,7 @@ export function calculateMediaPartRange(
   fileSize: number,
   partSize: number,
   partNumber: number
-): { start: number; end: number; size: number } {
+): { start: number, end: number, size: number } {
   if (!Number.isSafeInteger(fileSize) || fileSize < 0) throw new RangeError('Invalid file size')
   if (!Number.isSafeInteger(partSize) || partSize <= 0) throw new RangeError('Invalid part size')
   if (!Number.isSafeInteger(partNumber) || partNumber <= 0) throw new RangeError('Invalid part number')
@@ -331,7 +332,7 @@ export class UploadTask {
     this.notify()
 
     await this.initializationPromise?.catch(() => undefined)
-    if (this.session) await this.abortRemoteSession().catch(error => {
+    if (this.session) await this.abortRemoteSession().catch((error) => {
       this.error = safeError('Canceling the upload failed', error)
       this.status = 'failed'
       this.notify()
@@ -606,7 +607,7 @@ export class UploadTask {
         this.activeXhrs.delete(xhr)
         this.progressTracker.clearPart(input.partNumber)
       }
-      xhr.upload.onprogress = event => {
+      xhr.upload.onprogress = (event) => {
         const loaded = Math.min(Math.max(0, event.loaded), input.blob.size)
         this.progressTracker.setPartLoaded(input.partNumber, loaded)
         this.updateProgress(true)

@@ -8,16 +8,16 @@ import type { ArticleTaxonomyTerm, ContentArticleDetail } from './article'
 
 export type ReviewChangeUnit = 'episode' | 'track' | 'image' | 'release' | 'showcase' | 'chapter'
 
-export type ReviewChange =
-  | { kind: 'title', before: string, after: string }
-  | { kind: 'summary' | 'body' | 'cover' | 'downloads' }
-  | { kind: 'rating' | 'visibility', before: string, after: string }
-  | { kind: 'tags' | 'taxonomy', added: string[], removed: string[] }
+export type ReviewChange
+  = | { kind: 'title', before: string, after: string }
+    | { kind: 'summary' | 'body' | 'cover' | 'downloads' }
+    | { kind: 'rating' | 'visibility', before: string, after: string }
+    | { kind: 'tags' | 'taxonomy', added: string[], removed: string[] }
   /** 类型专有的作品信息（专辑信息、图集布局、开发者与引擎等）；fields 为改过的字段名 */
-  | { kind: 'details', fields: string[] }
+    | { kind: 'details', fields: string[] }
   /** 子项的增删改，名称按修订稿里的写法（删掉的按线上的写法） */
-  | { kind: 'items', unit: ReviewChangeUnit, added: string[], removed: string[], changed: string[] }
-  | { kind: 'itemOrder', unit: ReviewChangeUnit }
+    | { kind: 'items', unit: ReviewChangeUnit, added: string[], removed: string[], changed: string[] }
+    | { kind: 'itemOrder', unit: ReviewChangeUnit }
 
 export interface ReviewChangeOptions {
   /** 子分类的显示名：随界面语言 */

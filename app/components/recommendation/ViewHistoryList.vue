@@ -59,7 +59,9 @@ const days = computed<HistoryDay[]>(() => {
 <template>
   <div data-testid="view-history-list" class="space-y-6">
     <section v-for="day in days" :key="day.key" :data-testid="`view-history-day-${day.key}`">
-      <h2 class="mb-1 px-2 text-sm font-semibold text-[var(--md-sys-color-on-surface-variant)]">{{ day.label }}</h2>
+      <h2 class="mb-1 px-2 text-sm font-semibold text-[var(--md-sys-color-on-surface-variant)]">
+        {{ day.label }}
+      </h2>
       <ul>
         <li
           v-for="row in day.rows"

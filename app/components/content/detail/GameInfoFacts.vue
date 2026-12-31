@@ -5,7 +5,7 @@ import { useI18n } from '#imports'
 import type { GamePlatform } from '../../../features/content/model/game'
 import { GAME_PLATFORM_ICONS, type GameInfoSummary } from '../../../features/content/presentation/gameInfo'
 
-const props = withDefaults(defineProps<{ info: GameInfoSummary; variant?: 'inline' | 'card'; loading?: boolean }>(), { variant: 'inline', loading: false })
+const props = withDefaults(defineProps<{ info: GameInfoSummary, variant?: 'inline' | 'card', loading?: boolean }>(), { variant: 'inline', loading: false })
 const { t } = useI18n()
 
 /** 字标图标已包含平台名称，辅助文本保留完整名称供屏幕阅读器读取。 */

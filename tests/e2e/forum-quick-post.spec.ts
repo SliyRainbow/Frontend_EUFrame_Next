@@ -31,9 +31,9 @@ async function openComposer(page: Page) {
   const errors: string[] = []
   const state = { fail: false, feedFail: false, pending: false, wait: Promise.resolve(), saved: null as ForumTopicDetail | null, uploads: 0, uploadWait: Promise.resolve(), uploadFail: false }
   page.on('pageerror', error => errors.push(error.message))
-  page.on('console', message => { if (/hydration.*mismatch/i.test(message.text())) errors.push(message.text()) })
-  await page.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, user) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
-  await page.route('**/api/v1/auth/login', async route => {
+  page.on('console', (message) => { if (/hydration.*mismatch/i.test(message.text())) errors.push(message.text()) })
+  await page.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, user) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, 'api.authentication_required') }))
+  await page.route('**/api/v1/auth/login', async (route) => {
     signedIn = true
     await page.context().addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     return fulfill(route, user)
@@ -44,33 +44,34 @@ async function openComposer(page: Page) {
   await page.route('**/api/v1/forum/boards', route => fulfill(route, boards))
   await page.route('**/api/v1/forum/subjects**', route => fulfill(route, []))
   await page.route('**/api/v1/forum/moderation/scope', route => fulfill(route, { siteWide: false, boardSlugs: [] }))
-  await page.route(/\/api\/v1\/forum\/topics(?:\?.*)?$/, async route => {
+  await page.route(/\/api\/v1\/forum\/topics(?:\?.*)?$/, async (route) => {
     if (route.request().method() === 'POST') {
       const payload = route.request().postDataJSON() as CreateForumTopicPayload
       writes.push(payload)
       await state.wait
-      if (state.fail) return route.fulfill({ status: 503, contentType: 'application/problem+json', json: apiProblem(503, "api.unavailable", "暂时无法提交") })
+      if (state.fail) return route.fulfill({ status: 503, contentType: 'application/problem+json', json: apiProblem(503, 'api.unavailable', '暂时无法提交') })
       state.saved = detail(payload, payload.draft ? 'DRAFT' : state.pending ? 'PENDING' : 'PUBLISHED')
       return fulfill(route, state.saved)
     }
-    if (state.feedFail) return route.fulfill({ status: 503, contentType: 'application/problem+json', json: apiProblem(503, "api.unavailable", "帖子列表暂时不可用") })
+    if (state.feedFail) return route.fulfill({ status: 503, contentType: 'application/problem+json', json: apiProblem(503, 'api.unavailable', '帖子列表暂时不可用') })
     const board = new URL(route.request().url()).searchParams.get('board')
     const items = state.saved?.status === 'PUBLISHED' && (!board || state.saved.boardSlug === board)
-      ? [{ ...state.saved, excerpt: '已经发布的正文', lastReplyAt: state.saved.createdAt }] : []
+      ? [{ ...state.saved, excerpt: '已经发布的正文', lastReplyAt: state.saved.createdAt }]
+      : []
     return fulfill(route, { pinned: [], items, nextCursor: null, hasMore: false })
   })
   await page.route('**/api/v1/forum/topics/995700', route => fulfill(route, state.saved))
   const upload = { sessionId: 'quick-post-image', strategy: 'PROXY_MULTIPART', uploadMethod: 'PUT', partSize: 1048576,
     totalParts: 1, maxConcurrency: 1, expiresAt: '2099-01-01T00:00:00Z', expectedSize: 3, status: 'CREATED', replayed: false }
-  await page.route('**/api/v1/media/uploads', route => {
+  await page.route('**/api/v1/media/uploads', (route) => {
     state.uploads++
     return fulfill(route, upload)
   })
   await page.route('**/api/v1/media/uploads/quick-post-image/parts', route => fulfill(route, []))
   await page.route('**/api/v1/media/uploads/quick-post-image/parts/1', route => fulfill(route, { partNumber: 1, byteSize: 3, etag: 'fixture' }))
-  await page.route('**/api/v1/media/uploads/quick-post-image/complete', async route => {
+  await page.route('**/api/v1/media/uploads/quick-post-image/complete', async (route) => {
     await state.uploadWait
-    if (state.uploadFail) return route.fulfill({ status: 400, contentType: 'application/problem+json', json: apiProblem(400, "api.invalid_request", "图片无法处理") })
+    if (state.uploadFail) return route.fulfill({ status: 400, contentType: 'application/problem+json', json: apiProblem(400, 'api.invalid_request', '图片无法处理') })
     return fulfill(route, { sessionId: upload.sessionId, status: 'COMPLETED', assetId: '995701', mimeType: 'image/png', byteSize: 3 })
   })
   await page.route('**' + imageUrl, route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#b7c8da"/><circle cx="290" cy="70" r="40" fill="#ffe9ab"/><path d="M0 300L190 100L400 300Z" fill="#83998d"/></svg>' }))
@@ -111,7 +112,7 @@ test('quick publishing validates, preserves failures, avoids duplicate submissio
   await expect(page.getByTestId('quick-post-title')).toHaveValue('在首页分享一段新故事')
   state.fail = false
   let release!: () => void
-  state.wait = new Promise<void>(resolve => { release = resolve })
+  state.wait = new Promise<void>((resolve) => { release = resolve })
   await composer.getByTestId('forum-compose-button').click()
   await expect(composer.getByTestId('forum-compose-button').getByRole('button')).toBeDisabled()
   await composer.getByTestId('forum-compose-button').evaluate(element => (element as HTMLElement).click())
@@ -126,7 +127,7 @@ test('quick publishing validates, preserves failures, avoids duplicate submissio
     await page.emulateMedia({ colorScheme: theme })
     for (const width of info.project.name.includes('mobile') ? [412, 320] : [1920, 1440, 1024]) {
       await page.setViewportSize({ width, height: 1000 })
-      await page.getByTestId('app-content').evaluate(element => { element.scrollTop = 0 })
+      await page.getByTestId('app-content').evaluate((element) => { element.scrollTop = 0 })
       expect(await composer.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
       await page.screenshot({ path: info.outputPath(`quick-post-${width}-${theme}.png`), animations: 'disabled', scale: 'css' })
     }
@@ -149,7 +150,7 @@ test('images use the shared upload flow and publish with the selected cover', as
   const { state, writes } = await openComposer(page)
   await fill(page)
   let finish!: () => void
-  state.uploadWait = new Promise<void>(resolve => { finish = resolve })
+  state.uploadWait = new Promise<void>((resolve) => { finish = resolve })
   state.uploadFail = true
   await page.getByTestId('quick-post-image-input').setInputFiles({ name: 'story.png', mimeType: 'image/png', buffer: Buffer.from('png') })
   await expect(page.getByTestId('forum-compose-button').getByRole('button')).toBeDisabled()
@@ -173,7 +174,7 @@ test('images use the shared upload flow and publish with the selected cover', as
   await expect(page).toHaveURL(/\/community\?board=water$/)
   expect(writes).toHaveLength(1)
   expect(writes[0]).toMatchObject({ draft: false, coverImage: imageUrl })
-  const attachment = await page.evaluate(html => {
+  const attachment = await page.evaluate((html) => {
     const document = new DOMParser().parseFromString(html, 'text/html')
     const image = document.querySelector('img')
     return { src: image?.getAttribute('src'), alt: image?.getAttribute('alt') }

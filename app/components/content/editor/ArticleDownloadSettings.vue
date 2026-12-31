@@ -36,7 +36,7 @@ const initialPolicy = ref<DownloadPolicy>('ALLOW')
 const kinds: MediaAssetFieldKind[] = ['archive', 'document', 'video', 'audio', 'image', 'subtitle', 'lyrics']
 const kindOptions = computed(() => kinds.map(value => ({ value, label: t(`download.resource.${value}`) })))
 
-function emitResources(nextAttachments: Array<{ assetId: string; policy: DownloadPolicy; filename?: string }>) {
+function emitResources(nextAttachments: Array<{ assetId: string, policy: DownloadPolicy, filename?: string }>) {
   const structured = allResources.value
     .filter(item => !item.attached)
     .map(item => ({ ...item, attached: false }))
@@ -81,7 +81,9 @@ function remove(assetId: string) {
       <div class="min-w-0">
         <div class="flex flex-wrap items-center gap-2">
           <UIcon name="i-lucide-paperclip" class="size-4 shrink-0 text-[var(--md-sys-color-primary)]" />
-          <h2 class="text-base font-semibold">{{ t('download.settings.extraTitle') }}</h2>
+          <h2 class="text-base font-semibold">
+            {{ t('download.settings.extraTitle') }}
+          </h2>
           <span
             v-if="attachments.length"
             class="inline-flex h-5 items-center rounded-full bg-[var(--md-sys-color-secondary-container)] px-2 text-xs font-semibold text-[var(--md-sys-color-on-secondary-container)] tabular-nums"
@@ -89,7 +91,9 @@ function remove(assetId: string) {
             {{ attachments.length }}
           </span>
         </div>
-        <p class="mt-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('download.settings.extraDescription') }}</p>
+        <p class="mt-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t('download.settings.extraDescription') }}
+        </p>
       </div>
 
       <button

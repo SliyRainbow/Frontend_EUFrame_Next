@@ -13,7 +13,7 @@ export interface RawStompClientLike {
     callback: (frame: { body: string }) => void,
     headers?: Record<string, string>
   ): { unsubscribe(): void }
-  publish(args: { destination: string; body: string; headers?: Record<string, string> }): void
+  publish(args: { destination: string, body: string, headers?: Record<string, string> }): void
   watchForReceipt?(receiptId: string, callback: (frame: unknown) => void): void
   onConnect: ((frame: unknown) => void) | undefined
   onWebSocketError: ((err: unknown) => void) | undefined

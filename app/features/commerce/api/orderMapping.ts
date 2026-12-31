@@ -19,16 +19,16 @@ type OrderLineApiView = Omit<OrderLine, 'id' | 'productId' | 'skuId' | 'imageUrl
 
 export type OrderApiView = Omit<Order,
   'id' | 'buyerUserId' | 'merchantId' | 'lines' | 'totalAmount' | 'shippingAmount' | 'shippingPoints' | 'discountAmount'> & {
-  id: ApiId
-  buyerUserId: ApiId
-  merchantId: ApiId
-  totalAmount: ApiAmount
-  /** 运费与满减（V90/V91）之前的响应里没有这三项：按 0 处理。 */
-  shippingAmount?: ApiAmount
-  shippingPoints?: number | null
-  discountAmount?: ApiAmount
-  lines: OrderLineApiView[]
-}
+    id: ApiId
+    buyerUserId: ApiId
+    merchantId: ApiId
+    totalAmount: ApiAmount
+    /** 运费与满减（V90/V91）之前的响应里没有这三项：按 0 处理。 */
+    shippingAmount?: ApiAmount
+    shippingPoints?: number | null
+    discountAmount?: ApiAmount
+    lines: OrderLineApiView[]
+  }
 
 export type OrderEventApiRecord = Omit<OrderEvent, 'actorId'> & { actorId: ApiId | null }
 
@@ -45,7 +45,7 @@ export function mapOrder(view: OrderApiView): Order {
     shippingPoints: view.shippingPoints ?? 0,
     discountAmount: normalizeAmount(view.discountAmount) ?? '0',
     // shipment 全是字符串与时间戳，没有 id 也没有金额，按原样透传即可
-    lines: view.lines.map((line) => ({
+    lines: view.lines.map(line => ({
       ...line,
       id: normalizeId(line.id, 'order line id'),
       productId: line.productId == null ? null : normalizeId(line.productId, 'order line product id'),

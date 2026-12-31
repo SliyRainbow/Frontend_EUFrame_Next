@@ -190,7 +190,6 @@ export async function logoutSession(options: AuthServiceOptions = {}): Promise<v
   ))
 }
 
-
 export type RefreshResult = 'refreshed' | 'rejected'
 
 /**
@@ -220,9 +219,9 @@ export async function hasCurrentAccessSession(options: AuthServiceOptions = {}, 
   try {
     const result = await fetcher<BackendUserDTO>('/api/v1/me/profile', buildOptions({ apiBase: options.apiBase }))
     if (expectedUserId && String(result.data?.id) !== expectedUserId) {
-        throw new DOMException('Authentication session changed', 'AbortError')
-      }
-      return result.data?.id != null
+      throw new DOMException('Authentication session changed', 'AbortError')
+    }
+    return result.data?.id != null
   } catch (cause) {
     const error = toApiError(cause, 'api.auth.refreshSession')
     if (isUnauthenticated(error.status)) return false

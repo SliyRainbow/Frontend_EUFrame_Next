@@ -35,7 +35,7 @@ it('obtains fresh credentials for every handshake and retries a transient ticket
 it('does not apply credentials that arrive after the connection was deactivated', async () => {
   let resolve!: (headers: Record<string, string>) => void
   await createRawStompClient({ sockJsUrl: '/ws', connectHeaders: {},
-    getConnectHeaders: () => new Promise(done => { resolve = done }) })
+    getConnectHeaders: () => new Promise((done) => { resolve = done }) })
   const client = state.client as ClientProbe
   const preparation = client.beforeConnect()
   client.active = false

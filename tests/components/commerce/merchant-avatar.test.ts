@@ -9,7 +9,7 @@ import MerchantAvatar from '../../../app/components/commerce/MerchantAvatar.vue'
 
 const global = { stubs: { UIcon: { props: ['name'], template: '<i :data-icon="name" />' } } }
 
-function avatar(props: { src: string | null; name: string | null }) {
+function avatar(props: { src: string | null, name: string | null }) {
   return mount(MerchantAvatar, { props, global })
 }
 

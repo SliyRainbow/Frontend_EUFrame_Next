@@ -3,8 +3,9 @@ import { useI18n } from '#imports'
 import { computed, ref, watch } from 'vue'
 import type { ShopContact } from '../../features/commerce/model/shop'
 import { safeImageUrl } from '../../utils/safeUrl'
+
 const props = defineProps<{ contact: ShopContact }>()
-defineEmits<{ insertProduct: []; insertOrder: [] }>()
+defineEmits<{ insertProduct: [], insertOrder: [] }>()
 const { t } = useI18n()
 const coverFailed = ref(false)
 const cover = computed(() => coverFailed.value ? '' : safeImageUrl(props.contact.product?.coverUrl))
@@ -28,7 +29,9 @@ const orderStatusLabel = computed(() => (props.contact.order ? t(`pages.orders.s
         <span v-else class="grid size-10 shrink-0 place-items-center rounded-[var(--md-sys-shape-small)] bg-[var(--md-sys-color-surface-container)]"><UIcon name="i-lucide-package" class="size-5" aria-hidden="true" /></span>
         <span class="min-w-0 break-words text-sm text-[var(--md-sys-color-on-surface)]">{{ contact.product.title }}</span>
       </NuxtLink>
-      <md-text-button data-testid="shop-insert-product" @click="$emit('insertProduct')">{{ t('pages.market.shop.insertProduct') }}</md-text-button>
+      <md-text-button data-testid="shop-insert-product" @click="$emit('insertProduct')">
+        {{ t('pages.market.shop.insertProduct') }}
+      </md-text-button>
     </div>
     <div v-if="contact.order" data-testid="shop-order-context" class="flex min-w-0 flex-wrap items-center gap-3">
       <NuxtLink :to="`/account/orders/${contact.order.id}`" data-testid="shop-order-link" class="flex min-w-0 flex-1 items-center gap-2">
@@ -45,7 +48,9 @@ const orderStatusLabel = computed(() => (props.contact.order ? t(`pages.orders.s
           </div>
         </div>
       </NuxtLink>
-      <md-text-button data-testid="shop-insert-order" @click="$emit('insertOrder')">{{ t('shopContact.insertOrder') }}</md-text-button>
+      <md-text-button data-testid="shop-insert-order" @click="$emit('insertOrder')">
+        {{ t('shopContact.insertOrder') }}
+      </md-text-button>
     </div>
   </div>
 </template>

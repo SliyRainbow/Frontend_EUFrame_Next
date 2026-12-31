@@ -35,7 +35,7 @@ function input(): CategoryFormInput {
 
 /** 记录调用的 fetcher 桩：默认回 200 信封，data 由调用方给。 */
 function recordingFetcher<T>(data: T) {
-  const calls: Array<{ url: string; options: unknown }> = []
+  const calls: Array<{ url: string, options: unknown }> = []
   const fetcher = vi.fn(async (url: string, options: unknown) => {
     calls.push({ url, options })
     return data === undefined ? undefined : { data }

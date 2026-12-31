@@ -13,7 +13,7 @@ import { useCarouselSwipe } from '../../../composables/ui/useCarouselSwipe'
 import { useCarouselTap } from '../../../composables/ui/useCarouselTap'
 import { parseCssDurationMs } from '../../../utils/uiMotion'
 
-const props = withDefaults(defineProps<{ items: GalleryCardData[]; loading?: boolean }>(), { loading: false })
+const props = withDefaults(defineProps<{ items: GalleryCardData[], loading?: boolean }>(), { loading: false })
 const { t } = useI18n()
 const reducedMotion = useReducedMotion()
 const items = computed(() => props.items.slice(0, 6))
@@ -61,7 +61,7 @@ function stopMosaicMotion() {
   mosaicAnimations.clear()
 }
 
-function animateMosaic(previous: { element: HTMLElement; bounds: DOMRect }[]) {
+function animateMosaic(previous: { element: HTMLElement, bounds: DOMRect }[]) {
   if (!compact.value || reducedMotion.value || !track.value) return
   const style = getComputedStyle(track.value)
   const duration = cardTransitionDuration(style)
@@ -133,7 +133,8 @@ async function select(index: number) {
   if (props.loading || index < 0 || index >= items.value.length) return
   const changed = index !== activeIndex.value
   const previous = changed && compact.value && !reducedMotion.value
-    ? originalCards().map(element => ({ element, bounds: element.getBoundingClientRect() })) : []
+    ? originalCards().map(element => ({ element, bounds: element.getBoundingClientRect() }))
+    : []
   const revision = changed ? ++selectionRevision : selectionRevision
   if (changed) {
     stopMosaicMotion()
@@ -162,7 +163,7 @@ function onFocusState(event: FocusEvent) {
 }
 
 let touchDown = false
-let previewPress: { index: number; pointerId: number; x: number; y: number; started: number } | undefined
+let previewPress: { index: number, pointerId: number, x: number, y: number, started: number } | undefined
 let tappedPreview: number | undefined
 function onViewportPointerDown(event: PointerEvent) {
   tap.handlers.onPointerdownCapture(event)
@@ -246,8 +247,11 @@ function onKeyDown(event: KeyboardEvent) {
   const focusedLink = (event.target as Element).closest<HTMLAnchorElement>('[data-testid="gallery-feature-link"]')
   const current = focusedLink ? links.indexOf(focusedLink) : -1
   if (current >= 0) {
-    const next = event.key === 'Home' ? 0 : event.key === 'End' ? links.length - 1
-      : compact.value ? (current + (event.key === 'ArrowRight' ? 1 : -1) + links.length) % links.length : Math.max(0, Math.min(links.length - 1, current + (event.key === 'ArrowRight' ? 1 : -1)))
+    const next = event.key === 'Home'
+      ? 0
+      : event.key === 'End'
+        ? links.length - 1
+        : compact.value ? (current + (event.key === 'ArrowRight' ? 1 : -1) + links.length) % links.length : Math.max(0, Math.min(links.length - 1, current + (event.key === 'ArrowRight' ? 1 : -1)))
     void select(next).then(() => links[next]?.focus({ preventScroll: true }))
   } else if (event.key === 'Home' || event.key === 'End') void select(event.key === 'Home' ? 0 : items.value.length - 1)
   else scroll(event.key === 'ArrowRight' ? 1 : -1)
@@ -285,24 +289,34 @@ watch([items, () => props.loading], async ([current], [previous]) => {
     :aria-label="t('pages.gallery.shelves.popular.title')" :aria-busy="loading"
     @pointerenter="hovered = $event.pointerType === 'mouse'" @pointerleave="hovered = false; interacting = false"
     @focusin="onFocusState" @focusout="onFocusOut" @keydown.capture="touchDown = false; focused = true"
-    @pointerdown.capture="onPointerDown" @pointerup="interacting = false" @pointercancel="interacting = false" @lostpointercapture="interacting = false">
+    @pointerdown.capture="onPointerDown" @pointerup="interacting = false" @pointercancel="interacting = false" @lostpointercapture="interacting = false"
+  >
     <div
       ref="row" v-bind="swipeHandlers" data-testid="gallery-feature-scroll" class="gallery-feature__viewport ui-carousel-swipe" role="group" :tabindex="loading ? -1 : 0"
-      :aria-label="t('pages.gallery.shelves.popular.title')" @pointerdown.capture="onViewportPointerDown" @pointerup.capture="onViewportPointerUp" @touchend.capture="onTouchEnd" @pointercancel.capture="cancelPress" @contextmenu.capture="cancelPress" @click.capture="onViewportClick" @focusin="onFocusIn" @keydown="onKeyDown">
+      :aria-label="t('pages.gallery.shelves.popular.title')" @pointerdown.capture="onViewportPointerDown" @pointerup.capture="onViewportPointerUp" @touchend.capture="onTouchEnd" @pointercancel.capture="cancelPress" @contextmenu.capture="cancelPress" @click.capture="onViewportClick" @focusin="onFocusIn" @keydown="onKeyDown"
+    >
       <div ref="track" data-testid="gallery-feature-track" class="gallery-feature__track" @transitionend="onWidthTransitionEnd">
         <template v-if="loading">
           <div v-for="index in 6" :key="index" data-gallery-original :data-gallery-slot="index - 1" data-testid="gallery-feature-skeleton-card" class="gallery-feature__entry" :class="{ 'is-active': index === 1 }" aria-hidden="true">
             <div class="gallery-feature__artwork ef-shimmer" />
             <div class="gallery-feature__caption">
               <ContentCoverToolbar class="gallery-feature-card__toolbar">
-                <div v-if="index === 1" class="gallery-feature-card__tags"><div class="flex flex-wrap gap-1.5"><span v-for="tag in 3" :key="tag" class="ef-shimmer h-6 w-16 rounded-full" /></div></div>
-                <template #action><div class="gallery-feature-card__action ui-carousel-action ef-shimmer h-10 w-32 rounded-full" /></template>
+                <div v-if="index === 1" class="gallery-feature-card__tags">
+                  <div class="flex flex-wrap gap-1.5">
+                    <span v-for="tag in 3" :key="tag" class="ef-shimmer h-6 w-16 rounded-full" />
+                  </div>
+                </div>
+                <template #action>
+                  <div class="gallery-feature-card__action ui-carousel-action ef-shimmer h-10 w-32 rounded-full" />
+                </template>
               </ContentCoverToolbar>
               <div class="gallery-feature-card__details">
                 <ContentCoverScrim class="gallery-feature-card__scrim" />
                 <div class="gallery-feature-card__title ef-shimmer w-4/5 rounded" />
                 <div class="gallery-feature-card__summary ef-shimmer w-full rounded" />
-                <div class="gallery-feature__meta"><div class="ef-shimmer size-6 shrink-0 rounded-full" /><div class="ef-shimmer h-3 w-1/2 rounded" /></div>
+                <div class="gallery-feature__meta">
+                  <div class="ef-shimmer size-6 shrink-0 rounded-full" /><div class="ef-shimmer h-3 w-1/2 rounded" />
+                </div>
               </div>
             </div>
           </div>
@@ -312,7 +326,8 @@ watch([items, () => props.loading], async ([current], [previous]) => {
           data-gallery-original :data-gallery-index="index" :data-gallery-slot="(index - activeIndex + items.length) % items.length"
           :data-turning="captionTimers.has(item.id) ? 'true' : undefined"
           :active="index === activeIndex" :loading="index === 0 ? 'eager' : 'lazy'" :style="{ '--gallery-order': index }"
-          @pointerenter="onCardEnter($event, index)" @tags-open-change="tagsOpen = $event" />
+          @pointerenter="onCardEnter($event, index)" @tags-open-change="tagsOpen = $event"
+        />
       </div>
     </div>
     <div v-if="loading || items.length > 1" class="gallery-feature__controls ui-carousel-controls">

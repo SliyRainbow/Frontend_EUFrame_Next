@@ -63,6 +63,8 @@ watch(() => props.error, (next) => {
       :announcement-key="errorAnnouncementKey"
       variant="dialog"
     />
-    <p v-if="!hasError && hasHint" :id="hintId" class="ui-dialog-field__hint m-0">{{ hint }}</p>
+    <p v-if="!hasError && hasHint" :id="hintId" class="ui-dialog-field__hint m-0">
+      {{ hint }}
+    </p>
   </div>
 </template>

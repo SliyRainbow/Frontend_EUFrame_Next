@@ -29,7 +29,7 @@ import { fetchRelatedContent, fetchRelatedRecommendations } from '../../app/feat
 import type { FetchOptions, Fetcher } from '../../app/services/http'
 
 function recordingFetcher(data: unknown) {
-  const calls: Array<{ url: string; options: FetchOptions }> = []
+  const calls: Array<{ url: string, options: FetchOptions }> = []
   const fetcher = vi.fn(async (url: string, options: FetchOptions = {}) => {
     calls.push({ url, options })
     return data === undefined ? undefined : { data }
@@ -193,7 +193,7 @@ describe('recommendation explanation api', () => {
   })
 
   it('declares the card options prefetch silent: missing options never show a notice', async () => {
-    const fetcher = vi.fn(async () => (Promise.reject(httpFailure(404, "api.not_found")))) as unknown as Fetcher
+    const fetcher = vi.fn(async () => (Promise.reject(httpFailure(404, 'api.not_found')))) as unknown as Fetcher
 
     await expect(fetchNotInterestedOptions('42', { fetcher })).rejects.toMatchObject({ status: 404, silent: true })
   })

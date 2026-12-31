@@ -23,7 +23,7 @@ const BASE_PATH = '/api/v1/commerce/merchant/products'
  * 查询当前登录商户名下的商品分页列表（归属由服务端会话身份决定，响应经 `productWire.ts` 统一归一化）。
  */
 export async function fetchMyProducts(
-  params: { status?: ProductStatus; page: number; size: number },
+  params: { status?: ProductStatus, page: number, size: number },
   options: MerchantProductRequestOptions = {}
 ): Promise<ProductPage> {
   const fetcher = options.fetcher ?? getDefaultFetcher()

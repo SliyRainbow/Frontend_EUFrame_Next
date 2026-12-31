@@ -83,7 +83,7 @@ function hasMdiIcon(name: string): boolean {
   return includesIcon(mdiIcons, name) || extendedMdiIconNames.has(name)
 }
 
-function parseIconName(name: string): { prefix?: 'lucide' | 'mdi'; icon: string } {
+function parseIconName(name: string): { prefix?: 'lucide' | 'mdi', icon: string } {
   const value = name.trim()
   const colonName = /^(lucide|mdi):(.+)$/.exec(value)
   if (colonName) return { prefix: colonName[1] as 'lucide' | 'mdi', icon: colonName[2]! }

@@ -234,13 +234,19 @@ async function submit() {
       </div>
 
       <div class="space-y-1 rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-surface-container)] px-4 py-3 text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]">
-        <p v-if="account" data-testid="merchant-payout-account-reenter" class="m-0">{{ t(`${FORM}.reenter`) }}</p>
-        <p data-testid="merchant-payout-account-notice" class="m-0">{{ t(`${FORM}.notice`) }}</p>
+        <p v-if="account" data-testid="merchant-payout-account-reenter" class="m-0">
+          {{ t(`${FORM}.reenter`) }}
+        </p>
+        <p data-testid="merchant-payout-account-notice" class="m-0">
+          {{ t(`${FORM}.notice`) }}
+        </p>
       </div>
     </form>
 
     <template #actions>
-      <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">{{ t('common.cancel') }}</button>
+      <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">
+        {{ t('common.cancel') }}
+      </button>
       <button
         type="button"
         data-testid="merchant-payout-account-save"

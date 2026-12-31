@@ -23,37 +23,37 @@ function createMaterialWebLoaders(): MaterialWebGroupLoaders {
   return {
     'outlined-button': () => import('@material/web/button/outlined-button.js'),
     'outlined-text-field': () => import('@material/web/textfield/outlined-text-field.js'),
-    select: () => Promise.all([
+    'select': () => Promise.all([
       import('@material/web/select/outlined-select.js'),
       import('@material/web/select/select-option.js')
     ]),
-    menu: () => Promise.all([
+    'menu': () => Promise.all([
       import('@material/web/menu/menu.js'),
       import('@material/web/menu/menu-item.js')
     ]),
-    chips: () => Promise.all([
+    'chips': () => Promise.all([
       import('@material/web/chips/assist-chip.js'),
       import('@material/web/chips/chip-set.js'),
       import('@material/web/chips/filter-chip.js'),
       import('@material/web/chips/input-chip.js')
     ]),
-    checkbox: () => import('@material/web/checkbox/checkbox.js'),
-    switch: () => import('@material/web/switch/switch.js'),
-    radio: () => import('@material/web/radio/radio.js'),
-    tabs: () => Promise.all([
+    'checkbox': () => import('@material/web/checkbox/checkbox.js'),
+    'switch': () => import('@material/web/switch/switch.js'),
+    'radio': () => import('@material/web/radio/radio.js'),
+    'tabs': () => Promise.all([
       import('@material/web/tabs/tabs.js'),
       import('@material/web/tabs/secondary-tab.js')
     ]),
-    list: () => Promise.all([
+    'list': () => Promise.all([
       import('@material/web/list/list.js'),
       import('@material/web/list/list-item.js')
     ]),
-    progress: () => Promise.all([
+    'progress': () => Promise.all([
       import('@material/web/progress/circular-progress.js'),
       import('@material/web/progress/linear-progress.js')
     ]),
-    slider: () => import('@material/web/slider/slider.js'),
-    divider: () => import('@material/web/divider/divider.js')
+    'slider': () => import('@material/web/slider/slider.js'),
+    'divider': () => import('@material/web/divider/divider.js')
   }
 }
 

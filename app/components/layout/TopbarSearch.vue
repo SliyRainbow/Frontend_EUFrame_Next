@@ -309,84 +309,241 @@ defineExpose({ open: openOverlay, close: closeOverlay })
     @focusout="onDesktopFocusOut"
     @keydown.escape="onDesktopEscape"
   >
-      <UIcon name="i-lucide-search" aria-hidden="true" class="pointer-events-none absolute left-3.5 top-1/2 z-10 size-4.5 -translate-y-1/2 text-[var(--md-sys-color-on-surface-variant)]" />
-      <input
-        ref="inputRef"
-        v-model="keyword"
-        v-bind="desktopInputAttrs"
-        data-testid="topbar-search"
-        :maxlength="mallMode ? 100 : 200"
-        type="search"
-        autocomplete="off"
-        :aria-label="placeholder"
-        :placeholder="placeholder"
-        :class="[
-          'topbar-search-input ui-focus-ring h-10 w-full border pl-11 pr-12 text-[0.9375rem] text-[var(--md-sys-color-on-surface)] transition-colors placeholder:text-[var(--md-sys-color-on-surface-variant)]',
-          showPanel
-            ? 'topbar-search-input--open rounded-t-[20px] rounded-b-none border-b-0 border-[var(--md-sys-color-outline-variant)]'
-            : 'rounded-full border-transparent focus:border-[var(--md-sys-color-outline-variant)]'
-        ]"
-        @focus="openPanel"
-        @input="openPanel"
-        @keydown="onDesktopKeydown"
+    <UIcon name="i-lucide-search" aria-hidden="true" class="pointer-events-none absolute left-3.5 top-1/2 z-10 size-4.5 -translate-y-1/2 text-[var(--md-sys-color-on-surface-variant)]" />
+    <input
+      ref="inputRef"
+      v-model="keyword"
+      v-bind="desktopInputAttrs"
+      data-testid="topbar-search"
+      :maxlength="mallMode ? 100 : 200"
+      type="search"
+      autocomplete="off"
+      :aria-label="placeholder"
+      :placeholder="placeholder"
+      :class="[
+        'topbar-search-input ui-focus-ring h-10 w-full border pl-11 pr-12 text-[0.9375rem] text-[var(--md-sys-color-on-surface)] transition-colors placeholder:text-[var(--md-sys-color-on-surface-variant)]',
+        showPanel
+          ? 'topbar-search-input--open rounded-t-[20px] rounded-b-none border-b-0 border-[var(--md-sys-color-outline-variant)]'
+          : 'rounded-full border-transparent focus:border-[var(--md-sys-color-outline-variant)]'
+      ]"
+      @focus="openPanel"
+      @input="openPanel"
+      @keydown="onDesktopKeydown"
+    >
+    <md-icon-button
+      v-if="keyword"
+      data-testid="topbar-search-clear"
+      type="button"
+      class="absolute right-1 top-1/2 z-10 -translate-y-1/2"
+      :aria-label="t('topbar.clearSearch')"
+      @mousedown.prevent
+      @click="clearSearch()"
+    >
+      <UIcon name="i-mdi-close" />
+    </md-icon-button>
+    <div
+      v-if="showPanel"
+      data-testid="topbar-search-dock"
+      class="absolute left-0 right-0 top-full z-40 overflow-hidden rounded-b-[20px] border border-t-0 border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] shadow-[0_14px_28px_-8px_rgb(0_0_0/0.16)] dark:bg-[var(--md-sys-color-surface-container-high)] dark:shadow-[0_16px_32px_-8px_rgb(0_0_0/0.5)]"
+    >
+      <div aria-hidden="true" class="mx-3.5 border-t border-[color:color-mix(in_srgb,var(--md-sys-color-outline-variant)_55%,transparent)]" />
+      <ul
+        v-if="!isEmptyKeyword"
+        v-bind="desktopListboxAttrs"
+        data-testid="topbar-search-suggestions"
+        class="topbar-search-list max-h-80 overflow-y-auto py-1.5"
       >
-      <md-icon-button
-        v-if="keyword"
-        data-testid="topbar-search-clear"
-        type="button"
-        class="absolute right-1 top-1/2 z-10 -translate-y-1/2"
-        :aria-label="t('topbar.clearSearch')"
-        @mousedown.prevent
-        @click="clearSearch()"
-      >
-        <UIcon name="i-mdi-close" />
-      </md-icon-button>
+        <li
+          v-for="(item, index) in items"
+          :key="item.id"
+          v-bind="desktopOptionAttrs(index)"
+          :data-testid="`topbar-search-suggestion-${index}`"
+          :class="[
+            'mx-1.5 flex h-10 cursor-pointer items-center gap-[13px] rounded-xl pl-[7px] pr-3 text-[0.9375rem] transition-colors',
+            index === desktopActiveIndex
+              ? 'bg-blue-50 text-blue-600 dark:bg-[var(--md-sys-color-secondary-container)] dark:text-[var(--md-sys-color-on-secondary-container)]'
+              : 'text-[var(--md-sys-color-on-surface)] hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-[var(--md-sys-color-surface-container-highest)] dark:hover:text-[var(--md-sys-color-on-surface)]'
+          ]"
+          @mouseenter="desktopCombobox.setActiveIndex(index)"
+          @mousedown.prevent="onPick(item)"
+        >
+          <UIcon name="i-lucide-search" class="size-4.5 shrink-0 text-[var(--md-sys-color-on-surface-variant)]" />
+          <span class="truncate">{{ item.label }}</span>
+        </li>
+      </ul>
       <div
-        v-if="showPanel"
-        data-testid="topbar-search-dock"
-        class="absolute left-0 right-0 top-full z-40 overflow-hidden rounded-b-[20px] border border-t-0 border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] shadow-[0_14px_28px_-8px_rgb(0_0_0/0.16)] dark:bg-[var(--md-sys-color-surface-container-high)] dark:shadow-[0_16px_32px_-8px_rgb(0_0_0/0.5)]"
+        v-else
+        :id="desktopDiscoveryId"
+        data-testid="topbar-search-discovery"
+        class="max-h-96 space-y-3.5 overflow-y-auto px-3.5 py-3"
       >
-        <div aria-hidden="true" class="mx-3.5 border-t border-[color:color-mix(in_srgb,var(--md-sys-color-outline-variant)_55%,transparent)]" />
+        <div v-if="recentItems.length > 0" data-testid="topbar-search-recent" class="space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
+              <UIcon name="i-lucide-history" class="size-3.5" />
+              <span>{{ t('search.recentTitle') }}</span>
+            </span>
+            <button
+              type="button"
+              data-testid="topbar-search-history-clear"
+              class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium text-[var(--md-sys-color-on-surface-variant)] transition hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)]"
+              @mousedown.prevent
+              @click="searchHistory.clear()"
+            >
+              <UIcon name="i-lucide-trash-2" class="size-3" />
+              <span>{{ t('search.clearHistory') }}</span>
+            </button>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <span
+              v-for="term in recentItems"
+              :key="term"
+              class="inline-flex max-w-full items-center rounded-full bg-[var(--md-sys-color-surface-container-high)] text-xs text-[var(--md-sys-color-on-surface)] transition hover:bg-[var(--md-sys-color-secondary-container)] hover:text-[var(--md-sys-color-on-secondary-container)]"
+            >
+              <button
+                type="button"
+                data-testid="topbar-search-recent-item"
+                class="max-w-44 truncate py-1 pl-3 pr-1.5 text-left font-medium"
+                @mousedown.prevent
+                @click="onPickTerm(term)"
+              >
+                {{ term }}
+              </button>
+              <button
+                type="button"
+                data-testid="topbar-search-recent-remove"
+                :aria-label="t('search.removeHistoryItem', { term })"
+                class="mr-1 grid size-6 shrink-0 place-items-center rounded-full text-[var(--md-sys-color-on-surface-variant)] transition hover:bg-black/10 hover:text-[var(--md-sys-color-on-surface)] dark:hover:bg-white/10"
+                @mousedown.prevent
+                @click.stop="searchHistory.remove(term)"
+              >
+                <UIcon name="i-lucide-x" class="size-3" />
+              </button>
+            </span>
+          </div>
+        </div>
+        <div v-if="trendingTerms.length > 0" data-testid="topbar-search-trending" class="space-y-2">
+          <div class="flex items-center gap-1.5 text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
+            <UIcon name="i-lucide-flame" class="size-3.5 text-orange-500" />
+            <span>{{ t('search.trendingTitle') }}</span>
+          </div>
+          <div class="grid grid-cols-1 gap-1 sm:grid-cols-2">
+            <button
+              v-for="(item, index) in trendingTerms"
+              :key="item.tagId ?? item.term"
+              type="button"
+              data-testid="topbar-search-trending-item"
+              class="flex h-9 items-center gap-2 rounded-xl px-2.5 text-left text-sm text-[var(--md-sys-color-on-surface)] transition hover:bg-[var(--md-sys-color-surface-container-high)]"
+              @mousedown.prevent
+              @click="onPickTerm(item.term)"
+            >
+              <span
+                :class="[
+                  'w-4 shrink-0 text-center text-xs font-bold tabular-nums',
+                  index < 3 ? 'text-orange-500 dark:text-orange-400' : 'text-[var(--md-sys-color-on-surface-variant)]'
+                ]"
+              >
+                {{ index + 1 }}
+              </span>
+              <span class="truncate">{{ item.term }}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <Teleport to="body">
+    <Transition name="md-search-expand">
+      <div
+        v-if="mobileExpanded"
+        ref="mobilePanelRef"
+        data-testid="topbar-search-mobile-panel"
+        class="md-search-overlay fixed inset-0 z-[60] flex flex-col bg-white text-slate-900 sm:hidden dark:bg-slate-900 dark:text-slate-100"
+        role="dialog"
+        aria-modal="true"
+        tabindex="-1"
+        :aria-label="t('topbar.searchPlaceholder')"
+        @keydown="handleMobileOverlayKeydown"
+      >
+        <div class="flex h-16 shrink-0 items-center gap-2 border-b border-slate-200 px-3 dark:border-slate-800">
+          <md-icon-button
+            data-testid="topbar-search-mobile-close"
+            type="button"
+            class="shrink-0"
+            :aria-label="t('common.close')"
+            @click="closeOverlay"
+          >
+            <UIcon name="i-lucide-arrow-left" />
+          </md-icon-button>
+          <div class="relative flex-1">
+            <UIcon name="i-lucide-search" aria-hidden="true" class="absolute left-3.5 top-1/2 size-4.5 -translate-y-1/2 text-slate-400" />
+            <input
+              ref="mobileInputRef"
+              v-model="keyword"
+              v-bind="mobileInputAttrs"
+              data-testid="topbar-search-mobile"
+              :maxlength="mallMode ? 100 : 200"
+              type="search"
+              autocomplete="off"
+              :aria-label="placeholder"
+              :placeholder="placeholder"
+              class="topbar-search-input ui-focus-ring h-10 w-full rounded-full bg-[var(--md-sys-color-surface-container-high)] pl-11 pr-12 text-[0.9375rem] text-[var(--md-sys-color-on-surface)] transition-colors placeholder:text-[var(--md-sys-color-on-surface-variant)] focus:bg-[var(--md-sys-color-surface-container-lowest)] dark:focus:bg-[var(--md-sys-color-surface-container-highest)]"
+              @keydown="onMobileKeydown"
+            >
+            <md-icon-button
+              v-if="keyword"
+              data-testid="topbar-search-mobile-clear"
+              type="button"
+              class="absolute right-1 top-1/2 -translate-y-1/2"
+              :aria-label="t('topbar.clearSearch')"
+              @mousedown.prevent
+              @click="clearSearch(true)"
+            >
+              <UIcon name="i-mdi-close" />
+            </md-icon-button>
+          </div>
+        </div>
+
         <ul
-          v-if="!isEmptyKeyword"
-          v-bind="desktopListboxAttrs"
-          data-testid="topbar-search-suggestions"
-          class="topbar-search-list max-h-80 overflow-y-auto py-1.5"
+          v-if="showMobileSuggestions"
+          v-bind="mobileListboxAttrs"
+          data-testid="topbar-search-mobile-suggestions"
+          class="flex-1 overflow-y-auto px-2 py-2"
         >
           <li
             v-for="(item, index) in items"
             :key="item.id"
-            v-bind="desktopOptionAttrs(index)"
-            :data-testid="`topbar-search-suggestion-${index}`"
+            v-bind="mobileOptionAttrs(index)"
+            :data-testid="`topbar-search-mobile-suggestion-${index}`"
             :class="[
-              'mx-1.5 flex h-10 cursor-pointer items-center gap-[13px] rounded-xl pl-[7px] pr-3 text-[0.9375rem] transition-colors',
-              index === desktopActiveIndex
+              'flex h-12 cursor-pointer items-center gap-3 rounded-xl px-3 text-[0.9375rem] transition-colors',
+              index === mobileActiveIndex
                 ? 'bg-blue-50 text-blue-600 dark:bg-[var(--md-sys-color-secondary-container)] dark:text-[var(--md-sys-color-on-secondary-container)]'
-                : 'text-[var(--md-sys-color-on-surface)] hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-[var(--md-sys-color-surface-container-highest)] dark:hover:text-[var(--md-sys-color-on-surface)]'
+                : 'text-slate-600 hover:bg-blue-50 hover:text-blue-600 dark:text-slate-300 dark:hover:bg-slate-800'
             ]"
-            @mouseenter="desktopCombobox.setActiveIndex(index)"
+            @mouseenter="mobileCombobox.setActiveIndex(index)"
             @mousedown.prevent="onPick(item)"
           >
-            <UIcon name="i-lucide-search" class="size-4.5 shrink-0 text-[var(--md-sys-color-on-surface-variant)]" />
+            <UIcon name="i-lucide-search" class="size-4 shrink-0 text-slate-400" />
             <span class="truncate">{{ item.label }}</span>
           </li>
         </ul>
         <div
-          v-else
-          :id="desktopDiscoveryId"
-          data-testid="topbar-search-discovery"
-          class="max-h-96 space-y-3.5 overflow-y-auto px-3.5 py-3"
+          v-else-if="showMobileDiscovery"
+          :id="mobileDiscoveryId"
+          data-testid="topbar-search-mobile-discovery"
+          class="flex-1 space-y-5 overflow-y-auto px-4 py-4"
         >
-          <div v-if="recentItems.length > 0" data-testid="topbar-search-recent" class="space-y-2">
+          <div v-if="recentItems.length > 0" class="space-y-2.5">
             <div class="flex items-center justify-between gap-2">
-              <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
+              <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
                 <UIcon name="i-lucide-history" class="size-3.5" />
                 <span>{{ t('search.recentTitle') }}</span>
               </span>
               <button
                 type="button"
-                data-testid="topbar-search-history-clear"
-                class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium text-[var(--md-sys-color-on-surface-variant)] transition hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)]"
+                class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
                 @mousedown.prevent
                 @click="searchHistory.clear()"
               >
@@ -394,16 +551,16 @@ defineExpose({ open: openOverlay, close: closeOverlay })
                 <span>{{ t('search.clearHistory') }}</span>
               </button>
             </div>
-            <div class="flex flex-wrap gap-1.5">
+            <div class="flex flex-wrap gap-2">
               <span
                 v-for="term in recentItems"
                 :key="term"
-                class="inline-flex max-w-full items-center rounded-full bg-[var(--md-sys-color-surface-container-high)] text-xs text-[var(--md-sys-color-on-surface)] transition hover:bg-[var(--md-sys-color-secondary-container)] hover:text-[var(--md-sys-color-on-secondary-container)]"
+                class="inline-flex max-w-full items-center rounded-full bg-slate-100 text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-200"
               >
                 <button
                   type="button"
-                  data-testid="topbar-search-recent-item"
-                  class="max-w-44 truncate py-1 pl-3 pr-1.5 text-left font-medium"
+                  data-testid="topbar-search-mobile-recent-item"
+                  class="max-w-48 truncate py-1.5 pl-3 pr-1.5 text-left font-medium"
                   @mousedown.prevent
                   @click="onPickTerm(term)"
                 >
@@ -411,9 +568,8 @@ defineExpose({ open: openOverlay, close: closeOverlay })
                 </button>
                 <button
                   type="button"
-                  data-testid="topbar-search-recent-remove"
                   :aria-label="t('search.removeHistoryItem', { term })"
-                  class="mr-1 grid size-6 shrink-0 place-items-center rounded-full text-[var(--md-sys-color-on-surface-variant)] transition hover:bg-black/10 hover:text-[var(--md-sys-color-on-surface)] dark:hover:bg-white/10"
+                  class="mr-1 grid size-6 shrink-0 place-items-center rounded-full text-slate-400 hover:bg-black/10 dark:hover:bg-white/10"
                   @mousedown.prevent
                   @click.stop="searchHistory.remove(term)"
                 >
@@ -422,185 +578,29 @@ defineExpose({ open: openOverlay, close: closeOverlay })
               </span>
             </div>
           </div>
-          <div v-if="trendingTerms.length > 0" data-testid="topbar-search-trending" class="space-y-2">
-            <div class="flex items-center gap-1.5 text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
+          <div v-if="trendingTerms.length > 0" class="space-y-2.5">
+            <div class="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
               <UIcon name="i-lucide-flame" class="size-3.5 text-orange-500" />
               <span>{{ t('search.trendingTitle') }}</span>
             </div>
-            <div class="grid grid-cols-1 gap-1 sm:grid-cols-2">
+            <div class="flex flex-wrap gap-2">
               <button
-                v-for="(item, index) in trendingTerms"
+                v-for="item in trendingTerms"
                 :key="item.tagId ?? item.term"
                 type="button"
-                data-testid="topbar-search-trending-item"
-                class="flex h-9 items-center gap-2 rounded-xl px-2.5 text-left text-sm text-[var(--md-sys-color-on-surface)] transition hover:bg-[var(--md-sys-color-surface-container-high)]"
+                data-testid="topbar-search-mobile-trending-item"
+                class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200"
                 @mousedown.prevent
                 @click="onPickTerm(item.term)"
               >
-                <span
-                  :class="[
-                    'w-4 shrink-0 text-center text-xs font-bold tabular-nums',
-                    index < 3 ? 'text-orange-500 dark:text-orange-400' : 'text-[var(--md-sys-color-on-surface-variant)]'
-                  ]"
-                >
-                  {{ index + 1 }}
-                </span>
-                <span class="truncate">{{ item.term }}</span>
+                <span>{{ item.term }}</span>
               </button>
             </div>
           </div>
         </div>
       </div>
-    </div>
-
-    <Teleport to="body">
-      <Transition name="md-search-expand">
-        <div
-          v-if="mobileExpanded"
-          ref="mobilePanelRef"
-          data-testid="topbar-search-mobile-panel"
-          class="md-search-overlay fixed inset-0 z-[60] flex flex-col bg-white text-slate-900 sm:hidden dark:bg-slate-900 dark:text-slate-100"
-          role="dialog"
-          aria-modal="true"
-          tabindex="-1"
-          :aria-label="t('topbar.searchPlaceholder')"
-          @keydown="handleMobileOverlayKeydown"
-        >
-          <div class="flex h-16 shrink-0 items-center gap-2 border-b border-slate-200 px-3 dark:border-slate-800">
-            <md-icon-button
-              data-testid="topbar-search-mobile-close"
-              type="button"
-              class="shrink-0"
-              :aria-label="t('common.close')"
-              @click="closeOverlay"
-            >
-              <UIcon name="i-lucide-arrow-left" />
-            </md-icon-button>
-            <div class="relative flex-1">
-              <UIcon name="i-lucide-search" aria-hidden="true" class="absolute left-3.5 top-1/2 size-4.5 -translate-y-1/2 text-slate-400" />
-              <input
-                ref="mobileInputRef"
-                v-model="keyword"
-                v-bind="mobileInputAttrs"
-                data-testid="topbar-search-mobile"
-                :maxlength="mallMode ? 100 : 200"
-                type="search"
-                autocomplete="off"
-                :aria-label="placeholder"
-                :placeholder="placeholder"
-                class="topbar-search-input ui-focus-ring h-10 w-full rounded-full bg-[var(--md-sys-color-surface-container-high)] pl-11 pr-12 text-[0.9375rem] text-[var(--md-sys-color-on-surface)] transition-colors placeholder:text-[var(--md-sys-color-on-surface-variant)] focus:bg-[var(--md-sys-color-surface-container-lowest)] dark:focus:bg-[var(--md-sys-color-surface-container-highest)]"
-                @keydown="onMobileKeydown"
-              >
-              <md-icon-button
-                v-if="keyword"
-                data-testid="topbar-search-mobile-clear"
-                type="button"
-                class="absolute right-1 top-1/2 -translate-y-1/2"
-                :aria-label="t('topbar.clearSearch')"
-                @mousedown.prevent
-                @click="clearSearch(true)"
-              >
-                <UIcon name="i-mdi-close" />
-              </md-icon-button>
-            </div>
-          </div>
-
-          <ul
-            v-if="showMobileSuggestions"
-            v-bind="mobileListboxAttrs"
-            data-testid="topbar-search-mobile-suggestions"
-            class="flex-1 overflow-y-auto px-2 py-2"
-          >
-            <li
-              v-for="(item, index) in items"
-              :key="item.id"
-              v-bind="mobileOptionAttrs(index)"
-              :data-testid="`topbar-search-mobile-suggestion-${index}`"
-              :class="[
-                'flex h-12 cursor-pointer items-center gap-3 rounded-xl px-3 text-[0.9375rem] transition-colors',
-                index === mobileActiveIndex
-                  ? 'bg-blue-50 text-blue-600 dark:bg-[var(--md-sys-color-secondary-container)] dark:text-[var(--md-sys-color-on-secondary-container)]'
-                  : 'text-slate-600 hover:bg-blue-50 hover:text-blue-600 dark:text-slate-300 dark:hover:bg-slate-800'
-              ]"
-              @mouseenter="mobileCombobox.setActiveIndex(index)"
-              @mousedown.prevent="onPick(item)"
-            >
-              <UIcon name="i-lucide-search" class="size-4 shrink-0 text-slate-400" />
-              <span class="truncate">{{ item.label }}</span>
-            </li>
-          </ul>
-          <div
-            v-else-if="showMobileDiscovery"
-            :id="mobileDiscoveryId"
-            data-testid="topbar-search-mobile-discovery"
-            class="flex-1 space-y-5 overflow-y-auto px-4 py-4"
-          >
-            <div v-if="recentItems.length > 0" class="space-y-2.5">
-              <div class="flex items-center justify-between gap-2">
-                <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
-                  <UIcon name="i-lucide-history" class="size-3.5" />
-                  <span>{{ t('search.recentTitle') }}</span>
-                </span>
-                <button
-                  type="button"
-                  class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-                  @mousedown.prevent
-                  @click="searchHistory.clear()"
-                >
-                  <UIcon name="i-lucide-trash-2" class="size-3" />
-                  <span>{{ t('search.clearHistory') }}</span>
-                </button>
-              </div>
-              <div class="flex flex-wrap gap-2">
-                <span
-                  v-for="term in recentItems"
-                  :key="term"
-                  class="inline-flex max-w-full items-center rounded-full bg-slate-100 text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                >
-                  <button
-                    type="button"
-                    data-testid="topbar-search-mobile-recent-item"
-                    class="max-w-48 truncate py-1.5 pl-3 pr-1.5 text-left font-medium"
-                    @mousedown.prevent
-                    @click="onPickTerm(term)"
-                  >
-                    {{ term }}
-                  </button>
-                  <button
-                    type="button"
-                    :aria-label="t('search.removeHistoryItem', { term })"
-                    class="mr-1 grid size-6 shrink-0 place-items-center rounded-full text-slate-400 hover:bg-black/10 dark:hover:bg-white/10"
-                    @mousedown.prevent
-                    @click.stop="searchHistory.remove(term)"
-                  >
-                    <UIcon name="i-lucide-x" class="size-3" />
-                  </button>
-                </span>
-              </div>
-            </div>
-            <div v-if="trendingTerms.length > 0" class="space-y-2.5">
-              <div class="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
-                <UIcon name="i-lucide-flame" class="size-3.5 text-orange-500" />
-                <span>{{ t('search.trendingTitle') }}</span>
-              </div>
-              <div class="flex flex-wrap gap-2">
-                <button
-                  v-for="item in trendingTerms"
-                  :key="item.tagId ?? item.term"
-                  type="button"
-                  data-testid="topbar-search-mobile-trending-item"
-                  class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                  @mousedown.prevent
-                  @click="onPickTerm(item.term)"
-                >
-                  <span>{{ item.term }}</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </Transition>
-    </Teleport>
+    </Transition>
+  </Teleport>
 </template>
 
 <style scoped>

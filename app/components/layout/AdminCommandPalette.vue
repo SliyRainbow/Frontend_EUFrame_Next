@@ -106,7 +106,7 @@ const catalogEntries = computed<CommandEntry[]>(() => {
   }
 
   const pages = adminNavigationPages(navigationGroupsForAdmin(isAdministrator.value))
-  return pages.map(page => {
+  return pages.map((page) => {
     const normalizedPath = cleanPath(page.to)
     const setting = settingsByRoute.get(normalizedPath)
     const commentScopeFields: CommandFieldTerm[] = normalizedPath === '/admin/comments'

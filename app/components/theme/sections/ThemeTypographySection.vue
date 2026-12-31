@@ -34,7 +34,9 @@ const cornerOptions = computed(() => CORNERS.map(value => ({ value, label: t(`th
 <template>
   <section data-testid="theme-typography-section" class="space-y-5">
     <div ref="fontRadiogroupRef" v-bind="fontRadiogroupAttrs" class="space-y-2" :aria-label="t('theme.typography.font')" @keydown="onFontKeydown">
-      <p class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">{{ t('theme.typography.font') }}</p>
+      <p class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">
+        {{ t('theme.typography.font') }}
+      </p>
       <button
         v-for="option in THEME_FONTS"
         :key="option"
@@ -54,7 +56,9 @@ const cornerOptions = computed(() => CORNERS.map(value => ({ value, label: t(`th
           {{ t('theme.typography.sample') }}
         </span>
       </button>
-      <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('theme.typography.fontHint') }}</p>
+      <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+        {{ t('theme.typography.fontHint') }}
+      </p>
     </div>
 
     <ThemeRangeField
@@ -68,7 +72,9 @@ const cornerOptions = computed(() => CORNERS.map(value => ({ value, label: t(`th
     />
 
     <div class="space-y-2">
-      <p class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">{{ t('theme.typography.cornersLabel') }}</p>
+      <p class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">
+        {{ t('theme.typography.cornersLabel') }}
+      </p>
       <ThemeOptionChips v-model="corners" :options="cornerOptions" :label="t('theme.typography.cornersLabel')" test-id-prefix="theme-typography-corners" />
     </div>
   </section>

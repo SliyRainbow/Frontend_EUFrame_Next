@@ -54,7 +54,9 @@ const showViews = computed(() => Boolean(props.item.views))
       <span v-if="item.duration" class="absolute bottom-1 right-1 rounded bg-black/70 px-1.5 text-xs text-white">{{ item.duration }}</span>
     </div>
     <div class="min-w-0 flex-1">
-      <h3 class="line-clamp-2 text-sm font-semibold leading-snug text-slate-900 dark:text-slate-100">{{ item.title }}</h3>
+      <h3 class="line-clamp-2 text-sm font-semibold leading-snug text-slate-900 dark:text-slate-100">
+        {{ item.title }}
+      </h3>
       <div data-testid="recommendation-meta" class="mt-1.5 flex min-w-0 items-center gap-1.5 text-xs text-slate-400">
         <div data-testid="recommendation-author" class="flex min-w-0 flex-1 items-center gap-1.5" :title="item.author">
           <img v-if="avatarUrl" decoding="async" data-testid="recommendation-avatar" class="size-5 shrink-0 rounded-full object-cover" :src="avatarUrl" :alt="item.author" loading="lazy" @error="avatarFailed = true">

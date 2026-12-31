@@ -31,7 +31,7 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
   'update:tracks': [tracks: MusicTrackDraft[]]
   'update:policy': [assetId: string, policy: DownloadPolicy]
-  'asset-uploaded': [asset: { assetId: string; filename: string; previewUrl?: string }]
+  'asset-uploaded': [asset: { assetId: string, filename: string, previewUrl?: string }]
 }>()
 
 const SECTION = 'admin.content.review.moderatorEditor.musicTracks'
@@ -339,7 +339,9 @@ function updateLyricsOffset(trackIndex: number, raw: string) {
                 @change="setPolicy(track.audioAssetId, $event)"
               >
                 <md-select-option v-for="opt in policyOptions" :key="opt.value" :value="opt.value" :display-text="opt.label">
-                  <div slot="headline">{{ opt.label }}</div>
+                  <div slot="headline">
+                    {{ opt.label }}
+                  </div>
                 </md-select-option>
               </md-outlined-select>
               <md-icon-button
@@ -390,7 +392,9 @@ function updateLyricsOffset(trackIndex: number, raw: string) {
                 @change="setPolicy(track.coverAssetId, $event)"
               >
                 <md-select-option v-for="opt in policyOptions" :key="opt.value" :value="opt.value" :display-text="opt.label">
-                  <div slot="headline">{{ opt.label }}</div>
+                  <div slot="headline">
+                    {{ opt.label }}
+                  </div>
                 </md-select-option>
               </md-outlined-select>
               <md-text-button
@@ -487,7 +491,9 @@ function updateLyricsOffset(trackIndex: number, raw: string) {
                   @change="upsertLyrics(trIdx, { format: textOf($event) as LyricsFormat })"
                 >
                   <md-select-option v-for="fmt in lyricsFormatOptions" :key="fmt.value" :value="fmt.value" :display-text="fmt.label">
-                    <div slot="headline">{{ fmt.label }}</div>
+                    <div slot="headline">
+                      {{ fmt.label }}
+                    </div>
                   </md-select-option>
                 </md-outlined-select>
 
@@ -510,7 +516,9 @@ function updateLyricsOffset(trackIndex: number, raw: string) {
                   @change="setPolicy(primaryLyrics(track)?.sourceAssetId || '', $event)"
                 >
                   <md-select-option v-for="opt in policyOptions" :key="opt.value" :value="opt.value" :display-text="opt.label">
-                    <div slot="headline">{{ opt.label }}</div>
+                    <div slot="headline">
+                      {{ opt.label }}
+                    </div>
                   </md-select-option>
                 </md-outlined-select>
               </div>
@@ -520,7 +528,9 @@ function updateLyricsOffset(trackIndex: number, raw: string) {
       </article>
     </div>
 
-    <p v-if="uploadMessage" class="upload-status" aria-live="polite">{{ uploadMessage }}</p>
+    <p v-if="uploadMessage" class="upload-status" aria-live="polite">
+      {{ uploadMessage }}
+    </p>
   </section>
 </template>
 

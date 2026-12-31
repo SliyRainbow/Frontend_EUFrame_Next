@@ -89,7 +89,7 @@ describe('useContentDownload', () => {
 
   it.each(['account', 'book'])('cancels a pending export when the %s changes and ignores its late response', async (change) => {
     let resolve!: (file: { blob: Blob, filename: string }) => void
-    fetchLiteratureExport.mockReturnValue(new Promise(done => { resolve = done }))
+    fetchLiteratureExport.mockReturnValue(new Promise((done) => { resolve = done }))
     const identity = ref('book:1')
     const download = setup(identity)
     download.open([{ key: 'ebook', labelKey: 'download.groups.ebook', resources: [ebook] }])

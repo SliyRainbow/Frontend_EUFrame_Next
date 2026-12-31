@@ -37,7 +37,7 @@ describe('ContentDiscoverySection', () => {
     const hero = feed()
     let finishHero!: () => void
     let finishDiscovery!: () => void
-    hero.loadInitial.mockImplementation(() => new Promise(resolve => {
+    hero.loadInitial.mockImplementation(() => new Promise((resolve) => {
       hero.pending.value = true
       hero.error.value = null
       finishHero = () => {
@@ -46,7 +46,7 @@ describe('ContentDiscoverySection', () => {
         resolve()
       }
     }))
-    state.discovery.loadInitial.mockImplementation(() => new Promise(resolve => {
+    state.discovery.loadInitial.mockImplementation(() => new Promise((resolve) => {
       state.discovery.pending.value = true
       state.discovery.error.value = null
       finishDiscovery = () => { state.discovery.pending.value = false; resolve() }

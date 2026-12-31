@@ -7,7 +7,7 @@ import MailTestPanel from '../../../app/components/admin/system/MailTestPanel.vu
 import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
 
 const api = vi.hoisted(() => ({ sendAdminTestMail: vi.fn() }))
-vi.mock('../../../app/features/system/api/admin', async (importOriginal) => ({
+vi.mock('../../../app/features/system/api/admin', async importOriginal => ({
   ...(await importOriginal<typeof import('../../../app/features/system/api/admin')>()),
   ...api
 }))
@@ -73,7 +73,7 @@ describe('MailTestPanel', () => {
 
   it('clears the recipient and discards the previous account mail result', async () => {
     let resolve!: (value: { delivered: boolean }) => void
-    api.sendAdminTestMail.mockReturnValue(new Promise(res => { resolve = res }))
+    api.sendAdminTestMail.mockReturnValue(new Promise((res) => { resolve = res }))
     const wrapper = mount(MailTestPanel, { props: { defaultRecipient: 'private@example.test' }, global })
     await wrapper.get('form').trigger('submit')
     useAuthSession().invalidateSession()

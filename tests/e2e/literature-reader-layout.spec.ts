@@ -16,7 +16,7 @@ async function openReader(page: Page, context: BrowserContext, count: number, cu
   await mockAuthenticatedBackground(context)
   const chapters = Array.from({ length: count }, (_, index) => ({ id: String(index + 1), position: index, title: title(index + 1), wordCount: 1800, publishedAt: date }))
   let workRequests = 0
-  await page.route('**/api/v1/content/articles/1678', route => {
+  await page.route('**/api/v1/content/articles/1678', (route) => {
     workRequests++
     return fulfill(route, {
       id: '1678', authorId: '42', type: 'LITERATURE', status: 'PUBLISHED', visibility: 'PUBLIC', rating: 'GENERAL',
@@ -26,7 +26,7 @@ async function openReader(page: Page, context: BrowserContext, count: number, cu
       content: { kind: 'LITERATURE', wordCount: count * 1800, readingMinutes: count * 4, chapters }
     })
   })
-  await page.route('**/api/v1/content/articles/1678/chapters/*', route => {
+  await page.route('**/api/v1/content/articles/1678/chapters/*', (route) => {
     const id = Number(new URL(route.request().url()).pathname.split('/').at(-1))
     return fulfill(route, {
       ...chapters[id - 1], articleId: '1678', updatedAt: date,
@@ -39,8 +39,8 @@ async function openReader(page: Page, context: BrowserContext, count: number, cu
   await context.route('**/api/v1/messages/unread', route => fulfill(route, { total: 0 }))
   await context.route('**/api/v1/messages/notifications/unread', route => fulfill(route, { total: 0 }))
   let signedIn = false
-  await context.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, profile) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
-  await context.route('**/api/v1/auth/login', async route => {
+  await context.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, profile) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, 'api.authentication_required') }))
+  await context.route('**/api/v1/auth/login', async (route) => {
     signedIn = true
     await context.addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     await fulfill(route, profile)
@@ -74,7 +74,7 @@ test('reader uses a generous PC measure and opens an anchored content-layer popo
     await page.emulateMedia({ colorScheme: theme })
     for (const width of info.project.name.includes('mobile') ? [412, 320] : [1920, 1440, 1024, 768]) {
       await page.setViewportSize({ width, height: 1000 })
-      await reader.evaluate(element => { element.closest('[data-testid="app-content"]')!.scrollTop = 400 })
+      await reader.evaluate((element) => { element.closest('[data-testid="app-content"]')!.scrollTop = 400 })
       await expect(toggle).toBeInViewport()
       await expect(back).toBeInViewport()
       const returnBounds = (await back.boundingBox())!
@@ -83,7 +83,7 @@ test('reader uses a generous PC measure and opens an anchored content-layer popo
       expect(toggleBounds.x).toBeGreaterThanOrEqual(returnBounds.x + returnBounds.width)
       await expect(toc).toBeHidden()
 
-      const readingPosition = () => surface.evaluate(element => {
+      const readingPosition = () => surface.evaluate((element) => {
         const bounds = element.getBoundingClientRect()
         const scroller = element.closest('[data-testid="app-content"]')!
         return { top: bounds.top, left: bounds.left, width: bounds.width, height: bounds.height, scrollTop: scroller.scrollTop }
@@ -113,7 +113,7 @@ test('reader uses a generous PC measure and opens an anchored content-layer popo
       }
 
       await expect(page.getByTestId('literature-toc-48')).toHaveAttribute('aria-current', 'page')
-      await expect.poll(() => list.evaluate(element => {
+      await expect.poll(() => list.evaluate((element) => {
         const current = element.querySelector('[aria-current="page"]')!.getBoundingClientRect()
         const frame = element.getBoundingClientRect()
         return current.top >= frame.top && current.bottom <= frame.bottom + 1 && element.scrollHeight > element.clientHeight
@@ -135,12 +135,12 @@ test('reader uses a generous PC measure and opens an anchored content-layer popo
     }
   }
 
-  await reader.evaluate(element => {
+  await reader.evaluate((element) => {
     const scroller = element.closest('[data-testid="app-content"]')!
     scroller.scrollTop = scroller.scrollHeight
   })
   await expect(toggle).toBeInViewport()
-  const endPosition = () => reader.evaluate(element => {
+  const endPosition = () => reader.evaluate((element) => {
     const scroller = element.closest('[data-testid="app-content"]')!
     return { scrollTop: scroller.scrollTop, scrollHeight: scroller.scrollHeight }
   })
@@ -246,7 +246,7 @@ test('reader settings customize typeface, size, line spacing and column width', 
 
   await page.keyboard.press('Escape')
   await expect(settingsPanel).toBeHidden()
-  await surface.evaluate(element => {
+  await surface.evaluate((element) => {
     const scroller = element.closest('[data-testid="app-content"]')!
     scroller.scrollTop = scroller.scrollHeight
   })

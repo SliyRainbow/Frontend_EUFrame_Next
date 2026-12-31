@@ -23,7 +23,7 @@ const props = defineProps<{
 
 const { t, locale } = useI18n()
 
-const ORDER_STATUS_SERIES: ReadonlyArray<{ status: OrderStatus; color: ChartColorRole }> = [
+const ORDER_STATUS_SERIES: ReadonlyArray<{ status: OrderStatus, color: ChartColorRole }> = [
   { status: 'PAID', color: 'warning' },
   { status: 'SHIPPED', color: 'secondary' },
   { status: 'PENDING_PAYMENT', color: 'outline' },

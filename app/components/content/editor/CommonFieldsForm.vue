@@ -68,8 +68,12 @@ function removeTag(index: number) {
 <template>
   <section data-testid="common-fields-form" class="space-y-5">
     <header>
-      <h2 class="text-base font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('creator.editor.commonSection') }}</h2>
-      <p class="mt-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('creator.editor.requiredHint') }}</p>
+      <h2 class="text-base font-semibold text-[var(--md-sys-color-on-surface)]">
+        {{ t('creator.editor.commonSection') }}
+      </h2>
+      <p class="mt-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">
+        {{ t('creator.editor.requiredHint') }}
+      </p>
     </header>
 
     <div class="editor-fields-layout">
@@ -88,7 +92,11 @@ function removeTag(index: number) {
           <span class="block text-sm font-medium leading-5">{{ bodyLabel }}</span>
           <ClientOnly>
             <ContentRichTextEditor hidden-content :model-value="bodyHtml" :error="bodyError" :max-length="500000" :images="type === 'GALLERY' ? 'forbid' : 'upload'" :placeholder="bodyPlaceholder" test-id="content-body-input" @update:model-value="emit('update:bodyHtml', $event)" @image-files="emit('body-image-files', $event)" @images-pending="emit('images-pending', $event)" />
-            <template #fallback><div data-testid="content-body-input-loading" class="min-h-[16rem] rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-low)]" aria-busy="true"><span class="sr-only">{{ t('creator.editor.richText.loading') }}</span></div></template>
+            <template #fallback>
+              <div data-testid="content-body-input-loading" class="min-h-[16rem] rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-low)]" aria-busy="true">
+                <span class="sr-only">{{ t('creator.editor.richText.loading') }}</span>
+              </div>
+            </template>
           </ClientOnly>
         </div>
       </div>
@@ -112,7 +120,9 @@ function removeTag(index: number) {
           <label for="content-tags-input" class="block text-sm font-medium leading-5">{{ t('creator.editor.tags') }}</label>
           <div class="flex gap-2">
             <input id="content-tags-input" v-model="tagInput" data-testid="content-tags-input" class="h-11 min-w-0 flex-1 rounded-lg bg-[var(--md-sys-color-surface-container-high)] px-3 text-sm outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]" :placeholder="t('creator.editor.tagsPlaceholder')" @keydown.enter.prevent="addTags" @blur="addTags">
-            <button type="button" class="grid size-11 shrink-0 place-items-center rounded-full bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]" :title="t('creator.editor.addTag')" :aria-label="t('creator.editor.addTag')" @click="addTags"><UIcon name="i-lucide-plus" class="size-4" /></button>
+            <button type="button" class="grid size-11 shrink-0 place-items-center rounded-full bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]" :title="t('creator.editor.addTag')" :aria-label="t('creator.editor.addTag')" @click="addTags">
+              <UIcon name="i-lucide-plus" class="size-4" />
+            </button>
           </div>
           <div v-if="tags.length" data-testid="content-tags" class="flex flex-wrap gap-2">
             <span v-for="(tag, index) in tags" :key="`${tag}-${index}`" class="inline-flex min-h-8 max-w-full items-center gap-1 rounded-full bg-[var(--md-sys-color-tertiary-container)] pl-3 pr-1 text-xs font-medium text-[var(--md-sys-color-on-tertiary-container)]">
@@ -126,7 +136,9 @@ function removeTag(index: number) {
       </aside>
     </div>
 
-    <p v-if="commonIssue" class="text-sm text-[var(--md-sys-color-error)]" role="alert">{{ t(`creator.validation.${commonIssue.code}`) }}</p>
+    <p v-if="commonIssue" class="text-sm text-[var(--md-sys-color-error)]" role="alert">
+      {{ t(`creator.validation.${commonIssue.code}`) }}
+    </p>
   </section>
 </template>
 

@@ -374,7 +374,9 @@ onMounted(() => {
 <template>
   <div data-testid="orders-page" class="space-y-4">
     <section class="ef-account-panel px-5 py-3.5">
-      <h1 class="sr-only">{{ t('pages.orders.title') }}</h1>
+      <h1 class="sr-only">
+        {{ t('pages.orders.title') }}
+      </h1>
 
       <div class="flex flex-col gap-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -621,7 +623,9 @@ onMounted(() => {
         {{ t('pages.orders.cancelHint', { no: cancelling?.orderNo ?? '' }) }}
       </p>
       <template #actions>
-        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="cancelling = null">{{ t('common.cancel') }}</button>
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="cancelling = null">
+          {{ t('common.cancel') }}
+        </button>
         <button
           type="button"
           data-testid="orders-cancel-confirm"
@@ -635,7 +639,8 @@ onMounted(() => {
     </ModalDialog>
     <PaymentChannelDialog
       :open="onlinePaymentOrder !== null" :busy="busyId !== null"
-      @close="onlinePaymentOrder = null" @confirm="confirmOnlinePayment" />
+      @close="onlinePaymentOrder = null" @confirm="confirmOnlinePayment"
+    />
 
     <OrderDetailDialog
       :open="activeOrderId !== null"

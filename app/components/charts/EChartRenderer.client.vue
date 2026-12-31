@@ -11,7 +11,7 @@ use([PieChart, BarChart, GridComponent, TooltipComponent, AriaComponent, CanvasR
 const props = defineProps<{ option: MaterialChartOption, activeIndex: number }>()
 const emit = defineEmits<{ ready: [], activate: [index: number | null] }>()
 const chart = ref<InstanceType<typeof VChart> | null>(null)
-watch(() => props.activeIndex, index => {
+watch(() => props.activeIndex, (index) => {
   chart.value?.dispatchAction({ type: 'downplay', seriesIndex: 0 })
   if (index >= 0) chart.value?.dispatchAction({ type: 'highlight', seriesIndex: 0, dataIndex: index })
 })

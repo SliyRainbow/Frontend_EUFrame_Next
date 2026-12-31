@@ -192,7 +192,7 @@ describe('product category choice', () => {
   ]
 
   it('offers only categories buyers can see, top level first and then its children', () => {
-    expect(assignableCategories(all).map((row) => [row.id, row.depth])).toEqual([['1', 0], ['2', 1], ['6', 0]])
+    expect(assignableCategories(all).map(row => [row.id, row.depth])).toEqual([['1', 0], ['2', 1], ['6', 0]])
   })
 
   it('keeps an assignable current category and preselects uncategorised otherwise', () => {

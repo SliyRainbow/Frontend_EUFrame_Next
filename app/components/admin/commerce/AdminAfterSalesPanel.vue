@@ -70,7 +70,7 @@ watch(sessionKey, () => {
   if (mounted && isAuthenticated.value && isAdministrator.value) void load(1)
 }, { flush: 'sync' })
 
-const tabs = computed<AdminToolbarTab[]>(() => FILTERS.map((key) => ({
+const tabs = computed<AdminToolbarTab[]>(() => FILTERS.map(key => ({
   key,
   label: key === 'ALL' ? t(`${PAGE}.filters.all`) : t(`admin.commerce.afterSaleStatus.${key}`),
   badge: key === 'ESCALATED' ? navBadges.counts?.value?.afterSales : undefined

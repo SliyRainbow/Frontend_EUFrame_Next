@@ -56,7 +56,7 @@ const withdrawConfirmOpen = ref(false)
 
 /** 表单此刻描述的满减。 */
 const draft = computed<SpendDiscount>(() => ({
-  tiers: tiers.value.map((tier) => ({ threshold: tier.threshold.trim(), discount: tier.discount.trim() })),
+  tiers: tiers.value.map(tier => ({ threshold: tier.threshold.trim(), discount: tier.discount.trim() })),
   startsAt: fromLocalDateTimeInput(startsAt.value),
   endsAt: fromLocalDateTimeInput(endsAt.value)
 }))
@@ -73,7 +73,7 @@ const statusTone = computed<StatusTone>(() => {
 
 function fill(discount: SpendDiscount | null) {
   current.value = discount
-  tiers.value = discount ? discount.tiers.map((tier) => ({ ...tier })) : [{ threshold: '', discount: '' }]
+  tiers.value = discount ? discount.tiers.map(tier => ({ ...tier })) : [{ threshold: '', discount: '' }]
   startsAt.value = toLocalDateTimeInput(discount?.startsAt ?? null)
   endsAt.value = toLocalDateTimeInput(discount?.endsAt ?? null)
 }
@@ -253,7 +253,9 @@ onMounted(() => { mounted = true; void load() })
         v-if="problem"
         data-testid="merchant-spend-discount-problem"
         class="text-sm text-[var(--md-sys-color-error)]"
-      >{{ t(`merchant.promotions.spendDiscount.errors.${problem}`, { max: SPEND_DISCOUNT_MAX_TIERS }) }}</p>
+      >
+        {{ t(`merchant.promotions.spendDiscount.errors.${problem}`, { max: SPEND_DISCOUNT_MAX_TIERS }) }}
+      </p>
       <p v-else-if="preview" data-testid="merchant-spend-discount-preview" class="text-sm text-[var(--md-sys-color-on-surface-variant)]">
         {{ t('merchant.promotions.spendDiscount.preview', { label: preview }) }}
       </p>

@@ -155,7 +155,7 @@ export function useArticleActions(options: UseArticleActionsOptions) {
     }
     const url = window.location.href
     const title = toValue(options.title) || undefined
-    const nav = window.navigator as Navigator & { share?: (data: { url: string; title?: string }) => Promise<void> }
+    const nav = window.navigator as Navigator & { share?: (data: { url: string, title?: string }) => Promise<void> }
     if (typeof nav.share === 'function') await nav.share({ url, title }).catch(() => undefined)
     else await nav.clipboard?.writeText(url).catch(() => undefined)
   }

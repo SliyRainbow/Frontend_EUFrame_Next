@@ -60,7 +60,9 @@ const viewer = computed(() => {
     <dl class="mt-4 grid grid-cols-3 text-center">
       <!-- 数字在上、名称在下；DOM 里仍是先名称后数值，读屏按「关注 12」念 -->
       <div v-for="stat in viewer.stats" :key="stat.key" :data-testid="`viewer-profile-${stat.key}`" class="flex flex-col-reverse">
-        <dt class="text-xs text-slate-500 dark:text-slate-400">{{ t(`feed.following.viewer.${stat.key}`) }}</dt>
+        <dt class="text-xs text-slate-500 dark:text-slate-400">
+          {{ t(`feed.following.viewer.${stat.key}`) }}
+        </dt>
         <dd class="mt-0.5 text-base font-bold tabular-nums text-slate-900 dark:text-slate-100">
           {{ stat.value === undefined ? '–' : formatCount(stat.value, locale) }}
         </dd>

@@ -9,7 +9,7 @@ const mockAuthSession = {
   sessionKey: ref('guest'),
   isAuthenticated: ref(false),
   isBackoffice: ref(false),
-  currentUser: ref<{ id: string; role: string } | null>(null)
+  currentUser: ref<{ id: string, role: string } | null>(null)
 }
 const mockAuthDialog = vi.hoisted(() => ({ openAuthDialog: vi.fn() }))
 
@@ -237,7 +237,7 @@ describe('CommunityPage', () => {
   it('preserves topics on pagination failure and retries the same cursor', async () => {
     let failed = true
     const queries: Array<Record<string, string>> = []
-    stubFetch({ topics: async query => {
+    stubFetch({ topics: async (query) => {
       queries.push(query)
       if (!query.cursor) return { ...page([topic('1', '已加载')]), hasMore: true, nextCursor: 'next' }
       if (failed) throw new Error('next page offline')

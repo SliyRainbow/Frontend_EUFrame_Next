@@ -37,7 +37,7 @@ const FILTER_ICONS: Record<ForumTopicFilter, string> = {
   poll: 'i-lucide-bar-chart-3',
   following: 'i-lucide-heart'
 }
-const SORTS: Array<{ key: ForumTopicSort; label: string; icon: string }> = [
+const SORTS: Array<{ key: ForumTopicSort, label: string, icon: string }> = [
   { key: 'latest-reply', label: 'forum.sort.latestReply', icon: 'i-lucide-messages-square' },
   { key: 'newest', label: 'forum.sort.newest', icon: 'i-lucide-clock' },
   { key: 'hot', label: 'forum.sort.hot', icon: 'i-lucide-flame' },
@@ -130,22 +130,26 @@ const pageState = usePageLoadState(() => [
     error: error.value,
     refresh
   },
-  ...(highlightsActive.value ? [{
-    key: 'forum-highlights',
-    pending: highlights.pending.value,
-    loaded: highlights.loaded.value,
-    hasContent: highlights.items.value.length > 0,
-    error: highlights.error.value,
-    refresh: () => highlights.refresh()
-  }] : []),
-  ...(activeSubject.value ? [{
-    key: `subject:${sessionKey.value}:${activeSubject.value}`,
-    pending: subjects.pending.value,
-    loaded: subjects.loaded.value,
-    hasContent: false,
-    error: subjects.error.value,
-    refresh: () => subjects.refresh()
-  }] : [])
+  ...(highlightsActive.value
+    ? [{
+        key: 'forum-highlights',
+        pending: highlights.pending.value,
+        loaded: highlights.loaded.value,
+        hasContent: highlights.items.value.length > 0,
+        error: highlights.error.value,
+        refresh: () => highlights.refresh()
+      }]
+    : []),
+  ...(activeSubject.value
+    ? [{
+        key: `subject:${sessionKey.value}:${activeSubject.value}`,
+        pending: subjects.pending.value,
+        loaded: subjects.loaded.value,
+        hasContent: false,
+        error: subjects.error.value,
+        refresh: () => subjects.refresh()
+      }]
+    : [])
 ])
 const showSkeleton = computed(() => !loaded.value && !error.value)
 const showPartialError = computed(() => pageState.retrying.value || (pageState.settled.value && pageState.hasError.value))
@@ -288,7 +292,9 @@ watch(feedMotionKey, () => { feedTransitioned.value = true })
 
 <template>
   <div data-testid="community-page" class="forum-page">
-    <h1 class="sr-only">{{ subjects.selected.value?.name ?? currentBoard?.name ?? t('forum.title') }}</h1>
+    <h1 class="sr-only">
+      {{ subjects.selected.value?.name ?? currentBoard?.name ?? t('forum.title') }}
+    </h1>
     <ForumHighlightsSection
       v-if="!showPageError && highlightsActive"
       :items="highlights.items.value"
@@ -322,13 +328,21 @@ watch(feedMotionKey, () => { feedTransitioned.value = true })
               <div class="flex min-w-0 items-center gap-3">
                 <span class="forum-subject-banner__icon" aria-hidden="true"><UIcon name="i-lucide-hash" class="size-5" /></span>
                 <div class="min-w-0">
-                  <h2 class="break-words text-base font-semibold">{{ subjects.selected.value ? `# ${subjects.selected.value.name}` : t('forum.subject.title') }}</h2>
-                  <p v-if="subjects.selected.value" class="mt-0.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('forum.subject.totalPosts', { count: subjects.selected.value.postCount }) }}</p>
-                  <p v-else-if="subjects.unavailable.value" class="mt-0.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('forum.subject.not_found') }}</p>
+                  <h2 class="break-words text-base font-semibold">
+                    {{ subjects.selected.value ? `# ${subjects.selected.value.name}` : t('forum.subject.title') }}
+                  </h2>
+                  <p v-if="subjects.selected.value" class="mt-0.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                    {{ t('forum.subject.totalPosts', { count: subjects.selected.value.postCount }) }}
+                  </p>
+                  <p v-else-if="subjects.unavailable.value" class="mt-0.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                    {{ t('forum.subject.not_found') }}
+                  </p>
                   <div v-else-if="!subjects.loaded.value || subjects.pending.value" class="ef-shimmer mt-1.5 h-3.5 w-28 rounded" aria-hidden="true" />
                 </div>
               </div>
-              <md-text-button type="button" data-testid="forum-subject-reset" class="shrink-0" @click="updateQuery('subject', '')">{{ t('forum.subject.clearFilter') }}</md-text-button>
+              <md-text-button type="button" data-testid="forum-subject-reset" class="shrink-0" @click="updateQuery('subject', '')">
+                {{ t('forum.subject.clearFilter') }}
+              </md-text-button>
             </div>
           </section>
 
@@ -397,7 +411,9 @@ watch(feedMotionKey, () => { feedTransitioned.value = true })
               </template>
             </UMdMenu>
             <UMdMenu :items="utilityItems" :aria-label="t('forum.feed.moreActions')" test-id="forum-tools-menu" trigger-class="size-10 rounded-full transition-colors hover:bg-[var(--md-sys-color-surface-container-high)]" class="forum-toolbar__tools" @select="pickUtility">
-              <template #trigger><UIcon name="i-lucide-ellipsis" class="size-5" aria-hidden="true" /></template>
+              <template #trigger>
+                <UIcon name="i-lucide-ellipsis" class="size-5" aria-hidden="true" />
+              </template>
             </UMdMenu>
           </header>
 
@@ -415,8 +431,12 @@ watch(feedMotionKey, () => { feedTransitioned.value = true })
               <UIcon :name="currentBoard.icon || 'i-lucide-messages-square'" class="size-5" />
             </span>
             <div class="min-w-0 flex-1">
-              <p class="truncate text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ currentBoard.name }}</p>
-              <p v-if="currentBoard.description" class="mt-0.5 text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{{ currentBoard.description }}</p>
+              <p class="truncate text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+                {{ currentBoard.name }}
+              </p>
+              <p v-if="currentBoard.description" class="mt-0.5 text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+                {{ currentBoard.description }}
+              </p>
               <p class="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
                 <span>{{ t('forum.stats.topics', { count: currentBoard.topicCount }) }}</span>
                 <span>{{ t('forum.stats.follows', { count: currentBoard.followCount }) }}</span>
@@ -429,7 +449,9 @@ watch(feedMotionKey, () => { feedTransitioned.value = true })
           </div>
           <div v-else-if="activeBoard && !directory.loaded.value && !directory.errorKey.value" data-testid="forum-board-context-skeleton" class="forum-feed__board-context" aria-hidden="true">
             <span class="ef-shimmer size-11 shrink-0 rounded-xl" />
-            <div class="w-full space-y-2"><div class="ef-shimmer h-4 w-2/3 rounded" /><div class="ef-shimmer h-3 w-1/3 rounded" /></div>
+            <div class="w-full space-y-2">
+              <div class="ef-shimmer h-4 w-2/3 rounded" /><div class="ef-shimmer h-3 w-1/3 rounded" />
+            </div>
           </div>
 
           <LoadErrorState

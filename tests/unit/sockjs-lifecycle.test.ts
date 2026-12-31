@@ -10,7 +10,7 @@ function lifecycle() {
   const listeners = new Map<string, Array<(event?: { persisted: boolean }) => void>>()
   let sequence = 0
   const timers = vi.fn()
-  const module = { exports: {} as { unloadAdd: (callback: () => void) => void; attachEvent: (event: string, callback: () => void) => void; detachEvent: (event: string, callback: () => void) => void } }
+  const module = { exports: {} as { unloadAdd: (callback: () => void) => void, attachEvent: (event: string, callback: () => void) => void, detachEvent: (event: string, callback: () => void) => void } }
   runInNewContext(patchSockJsLifecycle(source), {
     module, require: () => ({ string: () => String(sequence++) }), setTimeout: timers,
     global: {

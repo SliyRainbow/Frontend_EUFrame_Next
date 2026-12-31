@@ -16,7 +16,7 @@ export function priceOptionsLabel(amount: string | null, points: number | null, 
  * 金额拆分按哪种货币写，与 {@link orderTotalPrice} 同一口径：付清了的按实际付款方式，没付的写能付的那几种。
  * 两种都付不了的老单（只可能是历史脏数据）两种都写。
  */
-function chargeCurrencies(order: Order): { cash: boolean; points: boolean } {
+function chargeCurrencies(order: Order): { cash: boolean, points: boolean } {
   if (order.paymentMethod === 'POINTS') return { cash: false, points: true }
   if (order.paymentMethod !== null) return { cash: true, points: false }
   const cash = isCashPayable(order)
@@ -55,7 +55,7 @@ export interface OrderChargePrices {
 
 export function orderChargePrices(order: Order): OrderChargePrices {
   const { cash, points } = chargeCurrencies(order)
-  const goodsAmount = sumAmounts(order.lines.map((line) => (line.unitPriceAmount === null ? null : line.lineTotalAmount)))
+  const goodsAmount = sumAmounts(order.lines.map(line => (line.unitPriceAmount === null ? null : line.lineTotalAmount)))
   const goodsPoints = order.lines.reduce((sum, line) => sum + (line.unitPricePoints === null ? 0 : line.lineTotalPoints), 0)
   const shippingAmount = cash && !isZeroAmount(order.shippingAmount) ? order.shippingAmount : null
   const shippingPoints = points && order.shippingPoints > 0 ? order.shippingPoints : null

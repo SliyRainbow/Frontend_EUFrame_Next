@@ -147,10 +147,10 @@ vi.mock('../../../app/features/decoration/api/admin', () => ({
 }))
 
 const commonStubs = {
-  UIcon: { props: ['name'], template: '<span :data-icon="name" />' },
-  Teleport: true,
-  NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
-  ContentPublisherAvatar: true,
+  'UIcon': { props: ['name'], template: '<span :data-icon="name" />' },
+  'Teleport': true,
+  'NuxtLink': { props: ['to'], template: '<a :href="to"><slot /></a>' },
+  'ContentPublisherAvatar': true,
   'md-ripple': true,
   'md-filled-button': {
     props: ['disabled'],
@@ -215,7 +215,7 @@ describe('FormField live-region errors and scoped ARIA metadata', () => {
       slots: {
         default: (slotProps: { id: string, errorId: string, hintId: string, describedBy?: string, invalid: boolean }) =>
           h('input', {
-            id: slotProps.id,
+            'id': slotProps.id,
             'data-error-id': slotProps.errorId,
             'data-hint-id': slotProps.hintId,
             'aria-describedby': slotProps.describedBy,
@@ -419,9 +419,9 @@ describe('FormField live-region errors and scoped ARIA metadata', () => {
             emits: ['cropped', 'update:open'],
             setup(_props: unknown, { emit }: { emit: (event: string, payload: Blob) => void }) {
               return () => h('button', {
-                type: 'button',
+                'type': 'button',
                 'data-testid': 'emit-crop',
-                onClick: () => emit('cropped', new Blob(['x'], { type: 'image/jpeg' }))
+                'onClick': () => emit('cropped', new Blob(['x'], { type: 'image/jpeg' }))
               }, 'crop')
             }
           }

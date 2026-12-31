@@ -70,11 +70,11 @@ export function resolveSafeMaintenanceReturnPath(rawRedirect: unknown): string {
   return safe
 }
 
-export type RoutePolicyDecision =
-  | { action: 'allow' }
-  | { action: 'redirect', to: string | { path: string, query: { redirect: string } } }
+export type RoutePolicyDecision
+  = | { action: 'allow' }
+    | { action: 'redirect', to: string | { path: string, query: { redirect: string } } }
   /** 目标路由要求先完成身份认证；landingPath 指定无安全前置页时的公开承载路由。 */
-  | { action: 'auth', redirect: string, landingPath: '/' | '/docs' | typeof MAINTENANCE_ROUTE_PATH }
+    | { action: 'auth', redirect: string, landingPath: '/' | '/docs' | typeof MAINTENANCE_ROUTE_PATH }
 
 /** 评估目标路由在当前站点设置与会话身份下是否允许进入、需重定向或需唤起认证弹窗。 */
 export function evaluateRoutePolicy(input: {

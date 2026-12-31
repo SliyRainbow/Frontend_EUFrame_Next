@@ -72,7 +72,9 @@ function confirm() {
         @change="selectReasonCode"
       >
         <md-select-option v-for="code in codes" :key="code" :value="code">
-          <div slot="headline">{{ t(`${DIALOG}.codes.${code}`) }}</div>
+          <div slot="headline">
+            {{ t(`${DIALOG}.codes.${code}`) }}
+          </div>
         </md-select-option>
       </md-outlined-select>
       <div class="ui-dialog-field-group">
@@ -92,7 +94,9 @@ function confirm() {
       </div>
     </div>
     <template #actions>
-      <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">{{ t(`${DIALOG}.cancel`) }}</button>
+      <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">
+        {{ t(`${DIALOG}.cancel`) }}
+      </button>
       <button
         type="button"
         data-testid="review-reason-confirm"

@@ -46,7 +46,7 @@ function wireProduct(overrides: Record<string, unknown> = {}) {
 }
 
 function fetcherReturning(payload: unknown) {
-  const calls: Array<{ url: string; options: unknown }> = []
+  const calls: Array<{ url: string, options: unknown }> = []
   const fetcher = (async (url: string, options: unknown) => {
     calls.push({ url, options })
     return { data: payload }

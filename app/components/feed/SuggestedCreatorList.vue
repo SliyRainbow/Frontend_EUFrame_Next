@@ -47,8 +47,12 @@ async function follow(creator: SuggestedCreator) {
     :class="dense ? 'p-4' : 'p-5'"
   >
     <header class="flex items-baseline gap-2">
-      <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">{{ t('feed.following.suggest.title') }}</h2>
-      <p class="text-xs text-slate-500 dark:text-slate-400">{{ t('feed.following.suggest.subtitle') }}</p>
+      <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">
+        {{ t('feed.following.suggest.title') }}
+      </h2>
+      <p class="text-xs text-slate-500 dark:text-slate-400">
+        {{ t('feed.following.suggest.subtitle') }}
+      </p>
     </header>
 
     <div

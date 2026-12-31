@@ -113,41 +113,41 @@ onBeforeUnmount(() => {
           align === 'end' ? 'right-0' : 'left-0'
         ]"
       >
-      <div class="flex gap-1 border-b border-slate-100 px-2 pt-2 dark:border-slate-800">
-        <button
-          v-for="category in SMILEY_CATEGORIES"
-          :key="category.name"
-          type="button"
-          :data-testid="`smiley-category-${category.name}`"
-          :class="[
-            '-mb-px rounded-t-lg border-b-2 px-3 py-1.5 text-xs transition-colors',
-            activeCategory === category.name
-              ? 'border-blue-600 font-semibold text-blue-600'
-              : 'border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
-          ]"
-          @click="activeCategory = category.name"
-        >
-          {{ categoryDisplayLabel(category.name) }}
-        </button>
-      </div>
-      <div class="grid max-h-56 grid-cols-6 gap-0.5 overflow-y-auto p-2 sm:grid-cols-8">
-        <button
-          v-for="file in currentCategory?.files ?? []"
-          :key="file"
-          type="button"
-          class="grid aspect-square place-items-center rounded-lg p-1 transition-colors hover:bg-slate-100 dark:hover:bg-slate-800"
-          :title="file"
-          @click="pick(file)"
-        >
-          <img
-            :src="smileyUrl(currentCategory!.name, file)"
-            :alt="file"
-            class="max-h-full max-w-full select-none"
-            loading="lazy"
-            decoding="async"
+        <div class="flex gap-1 border-b border-slate-100 px-2 pt-2 dark:border-slate-800">
+          <button
+            v-for="category in SMILEY_CATEGORIES"
+            :key="category.name"
+            type="button"
+            :data-testid="`smiley-category-${category.name}`"
+            :class="[
+              '-mb-px rounded-t-lg border-b-2 px-3 py-1.5 text-xs transition-colors',
+              activeCategory === category.name
+                ? 'border-blue-600 font-semibold text-blue-600'
+                : 'border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
+            ]"
+            @click="activeCategory = category.name"
           >
-        </button>
-      </div>
+            {{ categoryDisplayLabel(category.name) }}
+          </button>
+        </div>
+        <div class="grid max-h-56 grid-cols-6 gap-0.5 overflow-y-auto p-2 sm:grid-cols-8">
+          <button
+            v-for="file in currentCategory?.files ?? []"
+            :key="file"
+            type="button"
+            class="grid aspect-square place-items-center rounded-lg p-1 transition-colors hover:bg-slate-100 dark:hover:bg-slate-800"
+            :title="file"
+            @click="pick(file)"
+          >
+            <img
+              :src="smileyUrl(currentCategory!.name, file)"
+              :alt="file"
+              class="max-h-full max-w-full select-none"
+              loading="lazy"
+              decoding="async"
+            >
+          </button>
+        </div>
       </div>
     </Transition>
   </div>

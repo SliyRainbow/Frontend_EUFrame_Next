@@ -78,7 +78,7 @@ watch(sessionKey, () => {
   pending.value = loadFailed.value = busy.value = false
 }, { flush: 'sync' })
 
-const tabs = computed<AdminToolbarTab[]>(() => TABS.map((key) => ({
+const tabs = computed<AdminToolbarTab[]>(() => TABS.map(key => ({
   key,
   label: t(`${PAGE}.tabs.${key}`),
   badge: key === 'unknown' ? navBadges.counts?.value?.refunds : undefined
@@ -266,7 +266,9 @@ onMounted(() => { void load(1) })
     >
       <UIcon :name="tab === 'due' ? 'i-lucide-info' : 'i-lucide-triangle-alert'" class="mt-0.5 size-5 shrink-0" />
       <div class="space-y-1">
-        <p class="font-semibold">{{ t(`${PAGE}.banner.${tab}.title`) }}</p>
+        <p class="font-semibold">
+          {{ t(`${PAGE}.banner.${tab}.title`) }}
+        </p>
         <p>{{ t(`${PAGE}.banner.${tab}.body`) }}</p>
       </div>
     </div>
@@ -301,7 +303,9 @@ onMounted(() => { void load(1) })
       >
         <template #cell-refund="{ row }">
           <div class="min-w-0 space-y-0.5">
-            <p class="font-mono text-xs">{{ (row as Refund).refundNo }}</p>
+            <p class="font-mono text-xs">
+              {{ (row as Refund).refundNo }}
+            </p>
             <p class="text-sm font-medium tabular-nums">
               {{ refundValue(row as Refund) }}
               <span class="text-xs font-normal text-[var(--md-sys-color-on-surface-variant)]">
@@ -327,7 +331,9 @@ onMounted(() => { void load(1) })
                 <UIcon name="i-lucide-chevron-right" class="size-3.5" />
               </NuxtLink>
             </p>
-            <p v-else class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.unappliedSource`) }}</p>
+            <p v-else class="text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t(`${PAGE}.unappliedSource`) }}
+            </p>
           </div>
         </template>
 
@@ -459,7 +465,9 @@ onMounted(() => { void load(1) })
           data-testid="admin-refunds-resolve-warning"
           class="space-y-2 rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-error-container)] p-3 leading-6 text-[var(--md-sys-color-on-error-container)]"
         >
-          <p class="font-semibold">{{ t(`${PAGE}.resolve.warningTitle`) }}</p>
+          <p class="font-semibold">
+            {{ t(`${PAGE}.resolve.warningTitle`) }}
+          </p>
           <p>{{ t(`${PAGE}.resolve.warning`) }}</p>
           <p class="flex flex-wrap items-center gap-x-1">
             {{ t('admin.commerce.channelTradeNo') }}
@@ -472,20 +480,42 @@ onMounted(() => { void load(1) })
         </div>
 
         <dl class="grid gap-x-4 gap-y-1.5 sm:grid-cols-[6rem_minmax(0,1fr)]">
-          <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.resolve.refundNo`) }}</dt>
-          <dd class="font-mono text-xs">{{ resolving.refundNo }}</dd>
-          <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.resolve.order`) }}</dt>
-          <dd class="font-mono text-xs">{{ resolving.orderNo }}</dd>
-          <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.resolve.value`) }}</dt>
-          <dd class="tabular-nums">{{ refundValue(resolving) }}</dd>
-          <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.commerce.payNo') }}</dt>
-          <dd class="font-mono text-xs">{{ resolving.payNo ?? t('admin.commerce.none') }}</dd>
-          <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.resolve.reason`) }}</dt>
-          <dd class="break-words">{{ resolving.failureReason ?? t('admin.commerce.none') }}</dd>
+          <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t(`${PAGE}.resolve.refundNo`) }}
+          </dt>
+          <dd class="font-mono text-xs">
+            {{ resolving.refundNo }}
+          </dd>
+          <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t(`${PAGE}.resolve.order`) }}
+          </dt>
+          <dd class="font-mono text-xs">
+            {{ resolving.orderNo }}
+          </dd>
+          <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t(`${PAGE}.resolve.value`) }}
+          </dt>
+          <dd class="tabular-nums">
+            {{ refundValue(resolving) }}
+          </dd>
+          <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t('admin.commerce.payNo') }}
+          </dt>
+          <dd class="font-mono text-xs">
+            {{ resolving.payNo ?? t('admin.commerce.none') }}
+          </dd>
+          <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t(`${PAGE}.resolve.reason`) }}
+          </dt>
+          <dd class="break-words">
+            {{ resolving.failureReason ?? t('admin.commerce.none') }}
+          </dd>
         </dl>
 
         <div role="radiogroup" :aria-label="t(`${PAGE}.resolve.conclusion`)" class="space-y-2">
-          <p class="font-medium">{{ t(`${PAGE}.resolve.conclusion`) }}</p>
+          <p class="font-medium">
+            {{ t(`${PAGE}.resolve.conclusion`) }}
+          </p>
           <label
             v-for="option in conclusions"
             :key="option"
@@ -528,11 +558,15 @@ onMounted(() => { void load(1) })
               :aria-label="t(`${PAGE}.resolve.note`)"
             />
           </label>
-          <p class="ui-dialog-field__hint m-0">{{ t(`${PAGE}.resolve.noteHint`, { max: REFUND_RESOLUTION_NOTE_MAX_LENGTH }) }}</p>
+          <p class="ui-dialog-field__hint m-0">
+            {{ t(`${PAGE}.resolve.noteHint`, { max: REFUND_RESOLUTION_NOTE_MAX_LENGTH }) }}
+          </p>
         </div>
       </div>
       <template #actions>
-        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="resolving = null">{{ t('common.cancel') }}</button>
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="resolving = null">
+          {{ t('common.cancel') }}
+        </button>
         <button
           type="button"
           data-testid="admin-refunds-resolve-confirm"
@@ -561,20 +595,34 @@ onMounted(() => { void load(1) })
           {{ t(`${PAGE}.due.returnWarning`) }}
         </p>
         <dl class="grid gap-x-4 gap-y-1.5 sm:grid-cols-[6rem_minmax(0,1fr)]">
-          <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.commerce.payNo') }}</dt>
-          <dd class="font-mono text-xs">{{ returning.payNo }}</dd>
-          <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.due.columns.amount`) }}</dt>
-          <dd class="tabular-nums">{{ money(returning.amount) }}</dd>
-          <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.commerce.channelTradeNo') }}</dt>
+          <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t('admin.commerce.payNo') }}
+          </dt>
+          <dd class="font-mono text-xs">
+            {{ returning.payNo }}
+          </dd>
+          <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t(`${PAGE}.due.columns.amount`) }}
+          </dt>
+          <dd class="tabular-nums">
+            {{ money(returning.amount) }}
+          </dd>
+          <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t('admin.commerce.channelTradeNo') }}
+          </dt>
           <dd>
             <AdminCopyableText :value="returning.channelTradeNo" :label="t('admin.commerce.channelTradeNo')" />
           </dd>
-          <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.due.columns.paidAt`) }}</dt>
+          <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t(`${PAGE}.due.columns.paidAt`) }}
+          </dt>
           <dd>{{ time(returning.paidAt) }}</dd>
         </dl>
       </div>
       <template #actions>
-        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="returning = null">{{ t('common.cancel') }}</button>
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="returning = null">
+          {{ t('common.cancel') }}
+        </button>
         <button
           type="button"
           data-testid="admin-refunds-return-confirm"

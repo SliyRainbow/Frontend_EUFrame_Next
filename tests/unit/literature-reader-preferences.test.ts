@@ -84,7 +84,7 @@ describe('literature reader preferences model', () => {
       ]
     }
     const luminance = ([r, g, b]: readonly [number, number, number]) => {
-      const [rl, gl, bl] = [r, g, b].map(channel => {
+      const [rl, gl, bl] = [r, g, b].map((channel) => {
         const srgb = channel / 255
         return srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4
       })

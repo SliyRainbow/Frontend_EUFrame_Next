@@ -47,7 +47,7 @@ const sections = systemSettingsSchema
 const activeEntry = computed(() => props.entry)
 const activeSection = computed<SettingsSection | undefined>(() => {
   const entry = activeEntry.value
-  const section = entry ? sections.find((item) => item.key === entry.configKey) : undefined
+  const section = entry ? sections.find(item => item.key === entry.configKey) : undefined
   return section && entry ? { ...section, fields: fieldsForAdminSettingsEntry(entry) } : undefined
 })
 
@@ -337,7 +337,9 @@ onMounted(() => {
             class="mb-5 flex items-center justify-between gap-3 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-error-container)] px-4 py-3 text-sm text-[var(--md-sys-color-on-error-container)]"
           >
             <span>{{ t('admin.common.operationFailed') }}</span>
-            <md-text-button type="button" data-testid="settings-reload" :disabled="sys.pending.value" @click="reload">{{ t('admin.common.reload') }}</md-text-button>
+            <md-text-button type="button" data-testid="settings-reload" :disabled="sys.pending.value" @click="reload">
+              {{ t('admin.common.reload') }}
+            </md-text-button>
           </div>
 
           <form class="space-y-4" @submit.prevent="!sectionReadOnly && saveSection(activeEntry, activeSection)">
@@ -427,7 +429,11 @@ onMounted(() => {
                       :disabled="formDisabled || fieldReadOnly(field)"
                       @change="updateField(activeEntry.id, field, $event)"
                     >
-                      <md-select-option v-for="opt in field.options" :key="opt.value" :value="opt.value"><div slot="headline">{{ t(opt.labelKey) }}</div></md-select-option>
+                      <md-select-option v-for="opt in field.options" :key="opt.value" :value="opt.value">
+                        <div slot="headline">
+                          {{ t(opt.labelKey) }}
+                        </div>
+                      </md-select-option>
                     </md-outlined-select>
 
                     <md-outlined-text-field

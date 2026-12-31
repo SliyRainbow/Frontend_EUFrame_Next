@@ -13,7 +13,7 @@ async function login(page: Page, target: string) {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await mockAuthenticatedBackground(page)
   let signedIn = false
-  await page.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, profile) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
+  await page.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, profile) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, 'api.authentication_required') }))
   await page.route('**/api/v1/users/42', route => fulfill(route, profile))
   await page.route('**/api/v1/system/settings', route => fulfill(route, { content: { allowComments: true } }))
   await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { terms: [] }))
@@ -21,7 +21,7 @@ async function login(page: Page, target: string) {
   await page.route('**/api/v1/messages/unread', route => fulfill(route, { total: 0 }))
   await page.route('**/api/v1/messages/notifications/unread', route => fulfill(route, { total: 0 }))
   await page.route('**/api/v1/me/history/**', route => fulfill(route, { recorded: true }))
-  await page.route('**/api/v1/auth/login', async route => {
+  await page.route('**/api/v1/auth/login', async (route) => {
     signedIn = true
     await page.context().addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     return fulfill(route, profile)

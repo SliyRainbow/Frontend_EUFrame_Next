@@ -13,11 +13,11 @@ async function login(page: Page, target: string) {
   await page.route('**/api/v1/system/settings', route => fulfill(route, {}))
   await page.route('**/api/v1/content/taxonomy', route => fulfill(route, { terms: [] }))
   let signedIn = false
-  await page.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, profile) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
+  await page.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, profile) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, 'api.authentication_required') }))
   await page.route('**/api/v1/users/42', route => fulfill(route, profile))
   await page.route('**/api/v1/messages/unread', route => fulfill(route, { total: 0 }))
   await page.route('**/api/v1/messages/notifications/unread', route => fulfill(route, { total: 0 }))
-  await page.route('**/api/v1/auth/login', async route => {
+  await page.route('**/api/v1/auth/login', async (route) => {
     signedIn = true
     await page.context().addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     return fulfill(route, profile)
@@ -75,11 +75,11 @@ test('history replaces each page, retries failures and returns to the previous p
   let failNext = false
   const cursors: string[] = []
   await page.route('**/api/v1/recommendations/privacy', route => fulfill(route, { historyEnabled: true, personalizedEnabled: true }))
-  await page.route(/\/api\/v1\/me\/history(?:\?.*)?$/, async route => {
+  await page.route(/\/api\/v1\/me\/history(?:\?.*)?$/, async (route) => {
     const cursor = new URL(route.request().url()).searchParams.get('cursor') ?? ''
     cursors.push(cursor)
     if (failNext) {
-      return route.fulfill({ status: 503, contentType: 'application/problem+json', json: apiProblem(503, "api.unavailable", "Unavailable") })
+      return route.fulfill({ status: 503, contentType: 'application/problem+json', json: apiProblem(503, 'api.unavailable', 'Unavailable') })
     }
     const start = cursor ? Number(cursor) : 0
     return fulfill(route, { entries: Array.from({ length: Math.min(20, 45 - start) }, (_, index) => ({

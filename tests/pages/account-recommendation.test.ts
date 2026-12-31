@@ -66,7 +66,7 @@ describe('AccountRecommendationSettingsPage', () => {
   })
 
   it('shows inline compact LoadErrorState with pending guard when privacy setting fails to load and restores switch on retry', async () => {
-    let resolveRetry!: (value: { historyEnabled: boolean; personalizedEnabled: boolean }) => void
+    let resolveRetry!: (value: { historyEnabled: boolean, personalizedEnabled: boolean }) => void
     privacyApi.fetchPrivacySetting
       .mockRejectedValueOnce(new Error('privacy load failed'))
       .mockImplementationOnce(() => new Promise((resolve) => { resolveRetry = resolve }))

@@ -193,7 +193,7 @@ export function createMusicPlayerRuntime(
       navigator.mediaSession.setActionHandler('pause', () => { player.pause() })
       navigator.mediaSession.setActionHandler('previoustrack', () => { player.previous() })
       navigator.mediaSession.setActionHandler('nexttrack', () => { player.next() })
-      navigator.mediaSession.setActionHandler('seekto', details => {
+      navigator.mediaSession.setActionHandler('seekto', (details) => {
         if (details && typeof details.seekTime === 'number') player.seek(details.seekTime)
       })
     } catch {

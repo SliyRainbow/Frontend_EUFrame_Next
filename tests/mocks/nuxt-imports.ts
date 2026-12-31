@@ -178,7 +178,7 @@ export function useState<T>(key: string, init?: () => T) {
     configurable: true,
     enumerable: true,
     get: () => created.value,
-    set: value => { created.value = value as T }
+    set: (value) => { created.value = value as T }
   })
   return created
 }
@@ -206,7 +206,7 @@ export class MockH3Error extends Error {
   data?: unknown
 }
 
-export type CreateErrorInput = string | (Partial<MockH3Error> & { message?: string; cause?: unknown })
+export type CreateErrorInput = string | (Partial<MockH3Error> & { message?: string, cause?: unknown })
 
 export function createError(input: CreateErrorInput): MockH3Error {
   if (typeof input === 'string') return new MockH3Error(input)
@@ -405,7 +405,7 @@ export function useRequestURL(): URL {
   return new URL('http://localhost:3000/')
 }
 
-export function setMockRoute(next: Partial<{ params: Record<string, string | string[]>; path: string; query: Record<string, string | string[]> }>) {
+export function setMockRoute(next: Partial<{ params: Record<string, string | string[]>, path: string, query: Record<string, string | string[]> }>) {
   if (next.params) routeState.params = { ...next.params }
   if (next.path) routeState.path = next.path
   if (next.query) routeState.query = { ...next.query }

@@ -199,8 +199,12 @@ onBeforeUnmount(() => {
         <UIcon :name="CONTENT_TYPE_ICONS[draft.type]" class="size-5" />
       </span>
       <div class="min-w-0">
-        <h1 class="truncate text-xl font-bold">{{ draft.id ? t('creator.editor.editTitle') : t('creator.editor.newTitle') }}</h1>
-        <p class="truncate text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t(`creator.types.${draft.type}.description`) }}</p>
+        <h1 class="truncate text-xl font-bold">
+          {{ draft.id ? t('creator.editor.editTitle') : t('creator.editor.newTitle') }}
+        </h1>
+        <p class="truncate text-sm text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t(`creator.types.${draft.type}.description`) }}
+        </p>
       </div>
     </div>
 
@@ -341,10 +345,16 @@ onBeforeUnmount(() => {
     <ContentDraftPreviewDialog :open="previewOpen" :draft="draft" @close="previewOpen = false" />
 
     <ModalDialog :open="confirmingDiscard" data-testid="editor-discard-dialog" icon="i-lucide-undo-2" :title="t('creator.editor.notice.confirmDiscardTitle')" @close="confirmingDiscard = false">
-      <p class="ui-dialog-lead">{{ t('creator.editor.notice.confirmDiscard') }}</p>
+      <p class="ui-dialog-lead">
+        {{ t('creator.editor.notice.confirmDiscard') }}
+      </p>
       <template #actions>
-        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="confirmingDiscard = false">{{ t('creator.editor.notice.cancel') }}</button>
-        <button type="button" data-testid="editor-discard-confirm" class="ui-dialog-btn ui-dialog-btn--danger" @click="discardRevision">{{ t('creator.editor.notice.confirmDiscardAction') }}</button>
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="confirmingDiscard = false">
+          {{ t('creator.editor.notice.cancel') }}
+        </button>
+        <button type="button" data-testid="editor-discard-confirm" class="ui-dialog-btn ui-dialog-btn--danger" @click="discardRevision">
+          {{ t('creator.editor.notice.confirmDiscardAction') }}
+        </button>
       </template>
     </ModalDialog>
     <UnsavedChangesGuard :dirty="dirty" />

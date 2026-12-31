@@ -284,13 +284,21 @@ watch(() => props.modelValue, (assetId) => {
             {{ t('creator.mediaAsset.chooseLibrary') }}
           </button>
         </div>
-        <p v-if="layout === 'card'" data-testid="media-asset-rules" class="mt-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ policy.hint(kind) }}</p>
+        <p v-if="layout === 'card'" data-testid="media-asset-rules" class="mt-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+          {{ policy.hint(kind) }}
+        </p>
       </div>
     </div>
 
-    <p v-if="layout === 'row' && !selectedAsset && !restoring" data-testid="media-asset-rules" class="px-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ policy.hint(kind) }}</p>
-    <p v-if="!selectedAsset && restoreFailed" role="alert" class="text-xs text-[var(--md-sys-color-error)]">{{ t('creator.mediaAsset.restoreFailed') }}</p>
-    <p v-if="rejection" role="alert" data-testid="media-asset-rejection" class="text-xs text-[var(--md-sys-color-error)]">{{ rejection }}</p>
+    <p v-if="layout === 'row' && !selectedAsset && !restoring" data-testid="media-asset-rules" class="px-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+      {{ policy.hint(kind) }}
+    </p>
+    <p v-if="!selectedAsset && restoreFailed" role="alert" class="text-xs text-[var(--md-sys-color-error)]">
+      {{ t('creator.mediaAsset.restoreFailed') }}
+    </p>
+    <p v-if="rejection" role="alert" data-testid="media-asset-rejection" class="text-xs text-[var(--md-sys-color-error)]">
+      {{ rejection }}
+    </p>
 
     <div v-if="current && current.status !== 'completed'" class="space-y-1" data-testid="media-upload-task">
       <div class="h-1.5 overflow-hidden rounded-full bg-[var(--md-sys-color-surface-container-highest)]">
@@ -299,13 +307,23 @@ watch(() => props.modelValue, (assetId) => {
       <div class="flex min-h-8 items-center justify-between gap-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
         <span class="min-w-0 truncate">{{ current.fileName }} · {{ Math.round(current.progress * 100) }}%</span>
         <div class="flex shrink-0 items-center gap-1">
-          <button v-if="current.status === 'uploading'" type="button" class="grid size-8 place-items-center rounded-full hover:bg-[var(--md-sys-color-surface-container-high)]" :title="t('uploader.actions.pause')" :aria-label="t('uploader.actions.pause')" @click="current.task.pause()"><UIcon name="i-lucide-pause" class="size-3.5" /></button>
-          <button v-if="current.status === 'paused'" type="button" class="grid size-8 place-items-center rounded-full hover:bg-[var(--md-sys-color-surface-container-high)]" :title="t('uploader.actions.resume')" :aria-label="t('uploader.actions.resume')" @click="current.task.resume()"><UIcon name="i-lucide-play" class="size-3.5" /></button>
-          <button v-if="current.status === 'failed'" type="button" class="grid size-8 place-items-center rounded-full hover:bg-[var(--md-sys-color-surface-container-high)]" :title="t('uploader.actions.retry')" :aria-label="t('uploader.actions.retry')" @click="retry(current)"><UIcon name="i-lucide-refresh-cw" class="size-3.5" /></button>
-          <button v-if="!['completed', 'canceled'].includes(current.status)" type="button" class="grid size-8 place-items-center rounded-full text-[var(--md-sys-color-error)] hover:bg-[var(--md-sys-color-error-container)]" :title="t('uploader.actions.cancel')" :aria-label="t('uploader.actions.cancel')" @click="current.task.cancel()"><UIcon name="i-lucide-x" class="size-3.5" /></button>
+          <button v-if="current.status === 'uploading'" type="button" class="grid size-8 place-items-center rounded-full hover:bg-[var(--md-sys-color-surface-container-high)]" :title="t('uploader.actions.pause')" :aria-label="t('uploader.actions.pause')" @click="current.task.pause()">
+            <UIcon name="i-lucide-pause" class="size-3.5" />
+          </button>
+          <button v-if="current.status === 'paused'" type="button" class="grid size-8 place-items-center rounded-full hover:bg-[var(--md-sys-color-surface-container-high)]" :title="t('uploader.actions.resume')" :aria-label="t('uploader.actions.resume')" @click="current.task.resume()">
+            <UIcon name="i-lucide-play" class="size-3.5" />
+          </button>
+          <button v-if="current.status === 'failed'" type="button" class="grid size-8 place-items-center rounded-full hover:bg-[var(--md-sys-color-surface-container-high)]" :title="t('uploader.actions.retry')" :aria-label="t('uploader.actions.retry')" @click="retry(current)">
+            <UIcon name="i-lucide-refresh-cw" class="size-3.5" />
+          </button>
+          <button v-if="!['completed', 'canceled'].includes(current.status)" type="button" class="grid size-8 place-items-center rounded-full text-[var(--md-sys-color-error)] hover:bg-[var(--md-sys-color-error-container)]" :title="t('uploader.actions.cancel')" :aria-label="t('uploader.actions.cancel')" @click="current.task.cancel()">
+            <UIcon name="i-lucide-x" class="size-3.5" />
+          </button>
         </div>
       </div>
-      <p v-if="current.error" role="alert" class="text-xs text-[var(--md-sys-color-error)]">{{ current.error.message }}</p>
+      <p v-if="current.error" role="alert" class="text-xs text-[var(--md-sys-color-error)]">
+        {{ current.error.message }}
+      </p>
     </div>
 
     <MediaAssetLibraryDialog
@@ -318,7 +336,9 @@ watch(() => props.modelValue, (assetId) => {
     <ModalDialog :open="previewOpen" :title="t('creator.mediaAsset.openPreview')" max-width="56rem" data-testid="media-asset-preview-dialog" @close="previewOpen = false">
       <MediaAssetPreview v-if="previewOpen && selectedAsset" :key="selectedAsset.id" :asset="selectedAsset" layout="preview">
         <template #actions>
-          <button type="button" class="h-8 rounded-full px-3 text-sm font-medium text-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-surface-container-highest)]" @click="previewOpen = false">{{ t('common.close') }}</button>
+          <button type="button" class="h-8 rounded-full px-3 text-sm font-medium text-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-surface-container-highest)]" @click="previewOpen = false">
+            {{ t('common.close') }}
+          </button>
         </template>
       </MediaAssetPreview>
     </ModalDialog>

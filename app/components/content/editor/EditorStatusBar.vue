@@ -60,7 +60,9 @@ const dirtyStateLabel = computed(() => {
   <footer data-testid="editor-status-bar" class="sticky bottom-0 z-30 mt-6 min-h-16 border-t border-[var(--md-sys-color-surface-container-highest)] bg-[color:var(--md-sys-color-surface-container-lowest)]/95 px-3 py-3 [padding-bottom:max(.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:px-4">
     <div v-if="conflict || needsReload" data-testid="editor-conflict" class="mb-3 flex flex-col gap-3 rounded-lg bg-[var(--md-sys-color-error-container)] p-3 text-sm text-[var(--md-sys-color-on-error-container)] sm:flex-row sm:items-center sm:justify-between">
       <span class="flex items-start gap-2"><UIcon name="i-lucide-triangle-alert" class="mt-0.5 size-4 shrink-0" />{{ t(needsReload ? 'creator.editor.savedNeedsReload' : 'creator.editor.conflict') }}</span>
-      <button type="button" class="h-9 shrink-0 rounded-full bg-[var(--md-sys-color-error)] px-4 font-semibold text-[var(--md-sys-color-on-error)]" :disabled="disabled && !needsReload" @click="emit('reload')">{{ t('creator.actions.reload') }}</button>
+      <button type="button" class="h-9 shrink-0 rounded-full bg-[var(--md-sys-color-error)] px-4 font-semibold text-[var(--md-sys-color-on-error)]" :disabled="disabled && !needsReload" @click="emit('reload')">
+        {{ t('creator.actions.reload') }}
+      </button>
     </div>
     <div class="flex min-h-10 flex-wrap items-center justify-between gap-3">
       <div class="flex min-w-0 flex-wrap items-center gap-2 text-sm text-[var(--md-sys-color-on-surface-variant)]">

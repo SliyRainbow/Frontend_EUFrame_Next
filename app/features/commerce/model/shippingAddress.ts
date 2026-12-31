@@ -81,4 +81,3 @@ export function normalizeShippingAddressInput(input: ShippingAddressInput): Ship
     postalCode: input.postalCode?.trim() || null
   }
 }
-

@@ -62,7 +62,7 @@ interface KnowledgeRule {
   reply: (brand: NormalizedMascotBrandContext) => Omit<MascotAssistantReply, 'resources'>
 }
 
-const TYPE_ROUTE_PREFIX: Record<string, { path: string; labelZh: string; labelEn: string }> = {
+const TYPE_ROUTE_PREFIX: Record<string, { path: string, labelZh: string, labelEn: string }> = {
   VIDEO: { path: '/video', labelZh: '视频', labelEn: 'Video' },
   MUSIC: { path: '/music', labelZh: '音乐', labelEn: 'Music' },
   LITERATURE: { path: '/literature', labelZh: '文学', labelEn: 'Literature' },
@@ -113,7 +113,7 @@ const KNOWLEDGE_RULES: KnowledgeRule[] = [
   {
     id: 'contribution',
     match: q => /投稿|上传|发布(?:作品|资源|文章)|创作中心|how to (?:submit|upload|post)|submit|submission|upload|publish|creator(?: center| workspace)?/i.test(q),
-    reply: (brand) => brand.isEnglish
+    reply: brand => brand.isEnglish
       ? {
           text: 'Click "Submit" in the top-right bar to open the Creator Workspace. It supports video, music, gallery, literature, and game submissions. You will be prompted to sign in first if needed.',
           links: [{ label: 'Go to Creator Workspace', to: '/creator' }],
@@ -128,7 +128,7 @@ const KNOWLEDGE_RULES: KnowledgeRule[] = [
   {
     id: 'market',
     match: q => /商城|周边|买东西|市集|订单|售后|购物车|market|merch|shop|store|order|after[- ]?sales?|cart|buy/i.test(q),
-    reply: (brand) => brand.isEnglish
+    reply: brand => brand.isEnglish
       ? {
           text: `Browse merch and goods in the Merch Market; check your orders and after-sales status in your Account Center${brand.contactEmail ? `, or contact ${brand.contactEmail} if you need help` : ''}.`,
           links: [
@@ -149,7 +149,7 @@ const KNOWLEDGE_RULES: KnowledgeRule[] = [
   {
     id: 'feedback',
     match: q => /反馈|bug|报错|漏洞|建议|提需求|论坛|社区|发帖|feedback|error|issue|suggest(?:ion)?|feature request|forum|community|board/i.test(q),
-    reply: (brand) => brand.isEnglish
+    reply: brand => brand.isEnglish
       ? {
           text: `To report a page issue, suggest a feature, or chat with fellow fans, post in the matching Community board${brand.contactEmail ? `; for private account matters, email ${brand.contactEmail}` : ''}.`,
           links: [
@@ -170,7 +170,7 @@ const KNOWLEDGE_RULES: KnowledgeRule[] = [
   {
     id: 'account',
     match: q => /登录|登陆|注册|忘记密码|重置密码|找回密码|改昵称|改头像|个人资料|私信|消息|sign in|log ?in|sign up|register|forgot password|reset password|nickname|avatar|profile|private message|direct message|messages|inbox/i.test(q),
-    reply: (brand) => brand.isEnglish
+    reply: brand => brand.isEnglish
       ? {
           text: 'Sign in, registration, and password recovery are handled on the auth page. After signing in, update your avatar and profile in Account Settings, or check messages and notifications from the top bar.',
           links: [
@@ -191,7 +191,7 @@ const KNOWLEDGE_RULES: KnowledgeRule[] = [
   {
     id: 'docs',
     match: q => /帮助|手册|使用说明|用户文档|协议|隐私政策|怎么下载|获取资源|help|manual|guide|docs|documentation|terms|privacy|how to download|download/i.test(q),
-    reply: (brand) => brand.isEnglish
+    reply: brand => brand.isEnglish
       ? {
           text: 'The download button appears in the left action bar on a work detail page when the creator enables downloads. For guides, terms of service, and privacy policy, check the documentation.',
           links: [{ label: 'Read Documentation', to: '/docs' }],
@@ -208,7 +208,7 @@ const KNOWLEDGE_RULES: KnowledgeRule[] = [
 const SEARCH_NOISE_PREFIX = /^(?:(?:帮我|请帮我|我想|我要|能不能|可以)?\s*(?:找一下|找一找|搜一下|搜索|查找|找|推荐一下|推荐几个|推荐一份|推荐|想看|想听|想玩)\s*(?:关于|有关)?\s*|(?:please\s+)?(?:help me\s+)?(?:find|search(?:\s+for)?|look\s+for|recommend(?:\s+some)?)\s+)/i
 const SEARCH_NOISE_SUFFIX = /\s*(?:(?:的)?\s*(?:视频|动画|音乐|歌曲|歌|图集|图库|插画|图片|文学|小说|文章|游戏|同人作品|作品|资源)|(?:videos?|music|songs?|gallery|illustrations?|artworks?|literature|novels?|stories|games?|works?))\s*[?？。！!]*$/i
 
-export function extractSearchIntent(rawInput: string): { keyword: string; searchType: MascotSearchChannel } {
+export function extractSearchIntent(rawInput: string): { keyword: string, searchType: MascotSearchChannel } {
   const normalized = rawInput.normalize('NFKC').trim().slice(0, 120)
   let searchType: MascotSearchChannel = 'ALL'
   if (/音乐|歌曲|首歌|曲子|曲目|听歌|lrc|ost|单曲|专辑|\b(?:music|songs?|tracks?|albums?)\b/i.test(normalized)) searchType = 'MUSIC'

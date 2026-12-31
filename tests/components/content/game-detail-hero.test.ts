@@ -51,7 +51,7 @@ describe('game detail hero', () => {
     expect(wrapper.find('[data-testid="game-detail-cover"]').exists()).toBe(false)
   })
 
-  it.each(['', 'javascript:alert(1)'])('keeps information in the hero without an empty cover frame: %s', url => {
+  it.each(['', 'javascript:alert(1)'])('keeps information in the hero without an empty cover frame: %s', (url) => {
     const wrapper = mount(GameDetailHero, { props: { url, title: 'Game', info }, global })
     expect(wrapper.get('[data-testid="game-detail-hero-info"]').text()).toContain('Godot')
     expect(wrapper.find('[data-testid="game-detail-cover-frame"]').exists()).toBe(false)

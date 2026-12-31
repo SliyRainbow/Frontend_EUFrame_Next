@@ -21,14 +21,17 @@ const showDiscovery = computed(() => {
 const discovery = useStorefrontDiscovery(showDiscovery)
 useSeo({
   title: () => typeof route.query.keyword === 'string' && route.query.keyword
-    ? t('seo.market.searchTitle', { keyword: route.query.keyword }) : t('seo.market.title'),
+    ? t('seo.market.searchTitle', { keyword: route.query.keyword })
+    : t('seo.market.title'),
   description: () => t('seo.market.description')
 })
 </script>
 
 <template>
   <div data-testid="market-page" class="storefront-home mx-auto w-full max-w-[96rem] space-y-6">
-    <h1 class="sr-only">{{ t('pages.market.title') }}</h1>
+    <h1 class="sr-only">
+      {{ t('pages.market.title') }}
+    </h1>
     <StorefrontCatalog :discovery="showDiscovery ? discovery : undefined" />
   </div>
 </template>

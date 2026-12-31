@@ -18,7 +18,7 @@ describe('documentation editor request scope', () => {
 
   it('discards a draft read that finishes after the editor signs out', async () => {
     let resolve!: (value: DocumentDetail) => void
-    api.fetchDocumentForEdit.mockReturnValue(new Promise<DocumentDetail>(done => { resolve = done }))
+    api.fetchDocumentForEdit.mockReturnValue(new Promise<DocumentDetail>((done) => { resolve = done }))
     let editor!: ReturnType<typeof useDocumentationEditor>
     mount(defineComponent({ setup() { editor = useDocumentationEditor('1'); return () => h('div') } }))
     useAuthSession().invalidateSession()

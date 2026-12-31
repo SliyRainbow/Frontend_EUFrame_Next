@@ -31,7 +31,7 @@ export function quoteForGroup(group: CheckoutGroup, overrides: Partial<OrderQuot
     totalPoints: goodsPoints + shippingPoints,
     freeShippingOverAmount: null,
     freeShippingOverPoints: null,
-    lines: group.lines.map((line) => ({
+    lines: group.lines.map(line => ({
       skuId: line.skuId, unitAmount: line.unitAmount, unitPoints: line.unitPoints, quantity: line.quantity
     })),
     ...overrides
@@ -40,5 +40,5 @@ export function quoteForGroup(group: CheckoutGroup, overrides: Partial<OrderQuot
 
 /** 每组一张单、都不收运费不减。 */
 export function quotesForGroups(groups: CheckoutGroup[]): OrderQuote[] {
-  return groups.map((group) => quoteForGroup(group))
+  return groups.map(group => quoteForGroup(group))
 }

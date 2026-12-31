@@ -28,7 +28,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   react: [entry: FollowingEntry]
   share: [href: string]
-  unfollow: [author: { id: string; name: string }]
+  unfollow: [author: { id: string, name: string }]
 }>()
 
 const { t, locale } = useI18n()

@@ -11,7 +11,7 @@ describe('CSS duration parsing', () => {
     expect(parseCssDurationMs(value as string, 200)).toBe(expected)
   })
 
-  it.each(['', 'invalid', '-1s', '20px'])('uses the fallback for %s', value => {
+  it.each(['', 'invalid', '-1s', '20px'])('uses the fallback for %s', (value) => {
     expect(parseCssDurationMs(value, 400)).toBe(400)
   })
 })

@@ -81,7 +81,7 @@ const channelState = useAdminChannelHeroPicks(
 )
 const forumState = useAdminForumHighlights({ autoLoad: initialTab === 'COMMUNITY' })
 
-const pendingNavigation = ref<{ kind: 'tab'; tab: CurationTabKey } | { kind: 'reload' } | null>(null)
+const pendingNavigation = ref<{ kind: 'tab', tab: CurationTabKey } | { kind: 'reload' } | null>(null)
 const failedCovers = ref<Record<string, boolean>>({})
 const expandedSchedules = ref<Record<string, boolean>>({})
 
@@ -165,9 +165,9 @@ const ruleBannerText = computed(() =>
   isCommunityTab.value
     ? t(`${NS}.communityRuleHint`, { slots: MAX_FORUM_HIGHLIGHT_SLOTS })
     : t(`${NS}.ruleHint`, {
-      channel: t(`creator.types.${channelState.activeChannel.value}.label`),
-      slots: channelState.heroSlotCount.value
-    })
+        channel: t(`creator.types.${channelState.activeChannel.value}.label`),
+        slots: channelState.heroSlotCount.value
+      })
 )
 
 const emptyTitleText = computed(() =>

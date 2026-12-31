@@ -17,7 +17,7 @@ import {
 } from '../../../features/content/presentation/feedMappers'
 import type { ContentFeedItem } from '../../../features/content/model/feed'
 
-const props = defineProps<{ item: ContentFeedItem; feedback?: RecommendationCardFeedback; flush?: boolean }>()
+const props = defineProps<{ item: ContentFeedItem, feedback?: RecommendationCardFeedback, flush?: boolean }>()
 
 /** 根据作品类型分派现有分区卡片；反馈层在所有发现入口复用。 */
 type Variant = 'video' | 'gallery' | 'game' | 'literature' | 'music'

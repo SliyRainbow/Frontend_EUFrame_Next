@@ -1,5 +1,7 @@
 <template>
-  <dl class="content-metric-grid"><slot /></dl>
+  <dl class="content-metric-grid">
+    <slot />
+  </dl>
 </template>
 
 <style scoped>

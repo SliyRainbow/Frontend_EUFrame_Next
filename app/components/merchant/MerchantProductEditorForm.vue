@@ -47,8 +47,8 @@ const props = withDefaults(defineProps<{
 })
 
 const emit = defineEmits<{
-  submit: [payload: ProductWorkspaceInput]
-  cancel: []
+  'submit': [payload: ProductWorkspaceInput]
+  'cancel': []
   'dirty-change': [dirty: boolean]
 }>()
 

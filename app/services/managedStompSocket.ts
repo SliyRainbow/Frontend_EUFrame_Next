@@ -95,7 +95,7 @@ export function createManagedStompSocket(options: ManagedStompSocketOptions): Ma
     const expected = generation
     const isCurrentGeneration = () => expected === generation && !intentionallyDisconnected
 
-    const attempt = (raw ? Promise.resolve(raw) : createClient()).then((instance) => new Promise<void>((resolve, reject) => {
+    const attempt = (raw ? Promise.resolve(raw) : createClient()).then(instance => new Promise<void>((resolve, reject) => {
       if (!isCurrentGeneration()) {
         void instance.deactivate()
         reject(createAbortError())

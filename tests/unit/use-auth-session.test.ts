@@ -148,14 +148,14 @@ describe('useAuthSession', () => {
     let resolveProfile!: (value: AuthUserDTO) => void
     getStubs().loginWithPassword
       .mockRejectedValueOnce(new Error('bad credentials'))
-      .mockImplementationOnce(() => new Promise(resolve => { resolveLogin = resolve }))
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveLogin = resolve }))
     getStubs().fetchCurrentSession
-      .mockImplementationOnce(() => new Promise(resolve => { resolveProfile = resolve }))
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveProfile = resolve }))
 
     const { useAuthSession } = await import('../../app/composables/auth/useAuthSession')
     const session = useAuthSession()
     const observedKeys: string[] = []
-    const stop = watch(session.sessionKey, key => { observedKeys.push(key) }, { flush: 'sync' })
+    const stop = watch(session.sessionKey, (key) => { observedKeys.push(key) }, { flush: 'sync' })
 
     try {
       // 登录失败不得改动 sessionKey，避免触发背景首页无效清空重拉
@@ -273,7 +273,7 @@ describe('useAuthSession', () => {
 
     const { useAuthSession } = await import('../../app/composables/auth/useAuthSession')
     const session = useAuthSession()
-    session.currentUser.value = makeUser()  // 假装本来登录
+    session.currentUser.value = makeUser() // 假装本来登录
     const result = await session.fetchSession()
 
     expect(result).toBeNull()
@@ -282,7 +282,7 @@ describe('useAuthSession', () => {
 
   it('does not let a delayed session response restore a logged-out user', async () => {
     let complete!: (value: AuthUserDTO | null) => void
-    getStubs().fetchCurrentSession.mockImplementationOnce(() => new Promise(resolve => { complete = resolve }))
+    getStubs().fetchCurrentSession.mockImplementationOnce(() => new Promise((resolve) => { complete = resolve }))
     const { useAuthSession } = await import('../../app/composables/auth/useAuthSession')
     const session = useAuthSession()
     session.currentUser.value = makeUser()
@@ -313,8 +313,8 @@ describe('useAuthSession', () => {
   it('discards reads started during logout after the server clears the cookie', async () => {
     let completeLogout!: () => void
     let completeProfile!: (value: AuthUserDTO) => void
-    getStubs().logoutSession.mockImplementationOnce(() => new Promise<void>(resolve => { completeLogout = resolve }))
-    getStubs().fetchCurrentSession.mockImplementationOnce(() => new Promise<AuthUserDTO>(resolve => { completeProfile = resolve }))
+    getStubs().logoutSession.mockImplementationOnce(() => new Promise<void>((resolve) => { completeLogout = resolve }))
+    getStubs().fetchCurrentSession.mockImplementationOnce(() => new Promise<AuthUserDTO>((resolve) => { completeProfile = resolve }))
     const { useAuthSession } = await import('../../app/composables/auth/useAuthSession')
     const session = useAuthSession()
     session.currentUser.value = makeUser()
@@ -332,7 +332,7 @@ describe('useAuthSession', () => {
 
   it('does not invalidate a newer login when an earlier logout response completes', async () => {
     let completeLogout!: () => void
-    getStubs().logoutSession.mockImplementationOnce(() => new Promise<void>(resolve => { completeLogout = resolve }))
+    getStubs().logoutSession.mockImplementationOnce(() => new Promise<void>((resolve) => { completeLogout = resolve }))
     getStubs().loginWithPassword.mockResolvedValueOnce(makeSession({ user: makeUser({ id: '99' }) }))
     const { useAuthSession } = await import('../../app/composables/auth/useAuthSession')
     const session = useAuthSession()

@@ -14,10 +14,10 @@ interface FakeSubscription {
 function createFakeStompClient(): {
   client: RawStompClientLike
   subscriptions: FakeSubscription[]
-  published: Array<{ destination: string; body: string }>
+  published: Array<{ destination: string, body: string }>
 } {
   const subscriptions: FakeSubscription[] = []
-  const published: Array<{ destination: string; body: string }> = []
+  const published: Array<{ destination: string, body: string }> = []
   let connected = false
   const client: RawStompClientLike = {
     connected: false,
@@ -95,14 +95,14 @@ describe('createMessageSocketClient', () => {
     await client.connect()
 
     const received: ChatMessageDTO[] = []
-    client.subscribeMessages((msg) => received.push(msg))
+    client.subscribeMessages(msg => received.push(msg))
 
     expect(fake.subscriptions).toHaveLength(1)
     expect(fake.subscriptions[0]!.destination).toBe('/user/exchange/amq.direct/messages')
     expect(fake.subscriptions[0]!.headers).toEqual({
-      durable: 'false',
+      'durable': 'false',
       'auto-delete': 'true',
-      exclusive: 'true',
+      'exclusive': 'true',
       'x-expires': '600000'
     })
 
@@ -120,7 +120,7 @@ describe('createMessageSocketClient', () => {
     await client.connect()
 
     const ids: string[] = []
-    client.subscribeRead((id) => ids.push(id))
+    client.subscribeRead(id => ids.push(id))
 
     fake.subscriptions[0]!.callback({ body: '42' })
     fake.subscriptions[0]!.callback({ body: '"77"' })
@@ -214,8 +214,8 @@ describe('createMessageSocketClient', () => {
     const client = createMessageSocketClient({ clientFactory: async () => fake.client })
     await client.connect()
 
-    const received: Array<{ clientId?: string; code?: number; message: string }> = []
-    client.subscribeErrors?.((err) => received.push(err))
+    const received: Array<{ clientId?: string, code?: number, message: string }> = []
+    client.subscribeErrors?.(err => received.push(err))
 
     fake.subscriptions[0]!.callback({ body: JSON.stringify({ clientId: 'c-1', code: 403, message: '   ' }) })
     fake.subscriptions[0]!.callback({ body: JSON.stringify({ clientId: 'c-2', code: 403, message: 'Blocked by recipient' }) })
@@ -328,7 +328,7 @@ describe('createMessageSocketClient', () => {
     await client.connect()
 
     const received: ChatMessageDTO[] = []
-    client.subscribeMessages((msg) => received.push(msg))
+    client.subscribeMessages(msg => received.push(msg))
 
     fake.subscriptions[0]!.callback({
       body: JSON.stringify({

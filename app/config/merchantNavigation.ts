@@ -83,7 +83,7 @@ export const merchantNavigationGroups: NavigationGroup[] = [
   }
 ]
 
-const MERCHANT_PAGE_SEARCH_SPECS: Record<string, { descriptionKey: string; fields: MerchantCommandFieldSpec[] }> = {
+const MERCHANT_PAGE_SEARCH_SPECS: Record<string, { descriptionKey: string, fields: MerchantCommandFieldSpec[] }> = {
   'merchant-dashboard': {
     descriptionKey: 'merchant.dashboard.description',
     fields: [

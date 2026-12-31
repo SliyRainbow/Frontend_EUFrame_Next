@@ -94,5 +94,5 @@ export async function fetchFavoritedProductIds(
     'api.commerce.fetchFavoritedProductIds'
   )
   // 线上可能是 JSON number：进模型前统一字符串化，才能和页面持有的 id 直接比较
-  return ids.map((id) => normalizeId(id, 'favorited product id'))
+  return ids.map(id => normalizeId(id, 'favorited product id'))
 }

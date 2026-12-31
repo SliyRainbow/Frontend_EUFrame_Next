@@ -17,7 +17,7 @@ const props = withDefaults(defineProps<{
   describedBy?: string
 }>(), { disabled: false, testId: 'verification-code', invalid: false, describedBy: undefined })
 
-const emit = defineEmits<{ 'update:modelValue': [value: string], send: [] }>()
+const emit = defineEmits<{ 'update:modelValue': [value: string], 'send': [] }>()
 
 const { t } = useI18n()
 

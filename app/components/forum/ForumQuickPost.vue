@@ -16,7 +16,7 @@ import { useUploadPolicy } from '../../composables/system/useUploadPolicy'
 import { QUICK_POST_IMAGE_LIMIT, QUICK_POST_TEXT_LIMIT, FORUM_TITLE_MAX_LENGTH } from '../../features/forum/model/topicWriting'
 import type { ForumBoard, ForumTopicDetail } from '../../features/forum/api/forum'
 
-const props = withDefaults(defineProps<{ boards: ForumBoard[]; activeBoard: string | null; boardsPending: boolean; activeSubject?: string }>(), { activeSubject: '' })
+const props = withDefaults(defineProps<{ boards: ForumBoard[], activeBoard: string | null, boardsPending: boolean, activeSubject?: string }>(), { activeSubject: '' })
 const emit = defineEmits<{ published: [topic: ForumTopicDetail] }>()
 const { t } = useI18n()
 const { isAuthenticated, currentUser, sessionKey } = useAuthSession()
@@ -130,10 +130,14 @@ function pasteImages(event: ClipboardEvent) {
         <span class="truncate">{{ t('forum.feed.composePromptShort') }}</span>
         <md-ripple />
       </button>
-      <md-filled-button data-testid="forum-compose-button" @click="openAuthDialog('login')">{{ t('forum.compose') }}</md-filled-button>
+      <md-filled-button data-testid="forum-compose-button" @click="openAuthDialog('login')">
+        {{ t('forum.compose') }}
+      </md-filled-button>
     </template>
     <form v-else class="forum-quick-post__form" @submit.prevent="publish">
-      <h2 class="sr-only">{{ t('forum.quickPost.heading') }}</h2>
+      <h2 class="sr-only">
+        {{ t('forum.quickPost.heading') }}
+      </h2>
 
       <div v-if="result" data-testid="quick-post-result" role="status" class="forum-quick-post__result">
         <UIcon :name="result.status === 'PENDING' ? 'i-lucide-clock' : 'i-lucide-circle-check'" class="size-4 shrink-0" aria-hidden="true" />
@@ -178,7 +182,9 @@ function pasteImages(event: ClipboardEvent) {
           <div v-else class="forum-quick-post__upload-state">
             <UIcon :name="image.state === 'uploading' ? 'i-lucide-loader-circle' : 'i-lucide-image-off'" class="size-5" :class="{ 'animate-spin motion-reduce:animate-none': image.state === 'uploading' }" aria-hidden="true" />
             <span>{{ image.name }}</span>
-            <button v-if="image.state === 'failed'" type="button" :disabled="busy" :title="image.error ?? ''" data-testid="quick-post-image-retry" @click="form.retryImage(image.id)">{{ t('common.retry') }}</button>
+            <button v-if="image.state === 'failed'" type="button" :disabled="busy" :title="image.error ?? ''" data-testid="quick-post-image-retry" @click="form.retryImage(image.id)">
+              {{ t('common.retry') }}
+            </button>
           </div>
           <button type="button" :disabled="busy" :aria-label="t('forum.quickPost.removeImage', { name: image.name })" data-testid="quick-post-image-remove" class="forum-quick-post__remove" @click="form.removeImage(image.id)">
             <UIcon name="i-lucide-x" class="size-4" aria-hidden="true" />
@@ -191,7 +197,9 @@ function pasteImages(event: ClipboardEvent) {
           />
         </div>
       </div>
-      <p v-if="images.length" class="forum-quick-post__hint">{{ t('forum.quickPost.imageHint') }}</p>
+      <p v-if="images.length" class="forum-quick-post__hint">
+        {{ t('forum.quickPost.imageHint') }}
+      </p>
       <FormErrorAlert
         :id="quickPostErrorId"
         :message="activeErrorMessage"
@@ -209,10 +217,14 @@ function pasteImages(event: ClipboardEvent) {
             trigger-class="min-h-9 max-w-full gap-1.5 rounded-full bg-[var(--md-sys-color-surface-container)] px-3 text-xs font-medium transition-colors hover:bg-[var(--md-sys-color-surface-container-high)]"
             class="forum-quick-post__board" @select="board = $event.key"
           >
-            <template #trigger><UIcon name="i-lucide-layout-grid" class="size-3.5 shrink-0 text-[var(--md-sys-color-primary)]" aria-hidden="true" /><span class="truncate">{{ form.selectedBoard.value?.name || t('forum.editor.board') }}</span><UIcon name="i-lucide-chevron-down" class="size-3 shrink-0" aria-hidden="true" /></template>
+            <template #trigger>
+              <UIcon name="i-lucide-layout-grid" class="size-3.5 shrink-0 text-[var(--md-sys-color-primary)]" aria-hidden="true" /><span class="truncate">{{ form.selectedBoard.value?.name || t('forum.editor.board') }}</span><UIcon name="i-lucide-chevron-down" class="size-3 shrink-0" aria-hidden="true" />
+            </template>
           </UMdMenu>
           <UMdMenu :items="typeItems" :disabled="busy" :aria-label="t('forum.editor.type')" test-id="quick-post-type" trigger-class="min-h-9 gap-1.5 rounded-full bg-[var(--md-sys-color-surface-container)] px-3 text-xs font-medium transition-colors hover:bg-[var(--md-sys-color-surface-container-high)]" @select="type = $event.key === 'QUESTION' ? 'QUESTION' : 'DISCUSSION'">
-            <template #trigger><UIcon :name="type === 'QUESTION' ? 'i-lucide-circle-help' : 'i-lucide-message-square'" class="size-3.5 text-[var(--md-sys-color-primary)]" aria-hidden="true" /><span>{{ t(type === 'QUESTION' ? 'forum.editor.typeQuestion' : 'forum.editor.typeDiscussion') }}</span></template>
+            <template #trigger>
+              <UIcon :name="type === 'QUESTION' ? 'i-lucide-circle-help' : 'i-lucide-message-square'" class="size-3.5 text-[var(--md-sys-color-primary)]" aria-hidden="true" /><span>{{ t(type === 'QUESTION' ? 'forum.editor.typeQuestion' : 'forum.editor.typeDiscussion') }}</span>
+            </template>
           </UMdMenu>
           <input ref="fileInput" type="file" multiple :accept="accept" data-testid="quick-post-image-input" class="sr-only" :disabled="busy" @change="pickFiles">
           <ForumSubjectPicker v-model="topicName" :disabled="busy" />

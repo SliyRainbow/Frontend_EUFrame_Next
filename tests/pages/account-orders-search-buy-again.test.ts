@@ -21,7 +21,7 @@ const orderApi = vi.hoisted(() => ({
   cancelOrder: vi.fn(),
   confirmOrderReceipt: vi.fn()
 }))
-vi.mock('../../app/features/commerce/api/order', async (importOriginal) => ({
+vi.mock('../../app/features/commerce/api/order', async importOriginal => ({
   ...(await importOriginal<typeof import('../../app/features/commerce/api/order')>()),
   ...orderApi
 }))
@@ -34,7 +34,7 @@ vi.mock('../../app/features/commerce/api/cart', () => cartApi)
 vi.mock('../../app/features/commerce/api/paymentSubmit', () => ({ submitPaymentForm: vi.fn() }))
 vi.mock('../../app/features/commerce/api/paymentChannels', () => ({ fetchPaymentChannels: vi.fn(async () => ['ALIPAY']) }))
 vi.mock('../../app/features/commerce/api/productEvaluation', () => ({ fetchMyOrderEvaluations: vi.fn(async () => []), submitEvaluation: vi.fn() }))
-vi.mock('../../app/features/commerce/api/afterSale', async (importOriginal) => ({
+vi.mock('../../app/features/commerce/api/afterSale', async importOriginal => ({
   ...(await importOriginal<typeof import('../../app/features/commerce/api/afterSale')>()),
   fetchOrderAfterSales: vi.fn(async () => []),
   requestAfterSale: vi.fn()
@@ -116,7 +116,7 @@ function makePassOrder(overrides: Partial<PassOrder> = {}): PassOrder {
   }
 }
 
-function pageOf(content: AccountOrder[], overrides: { totalPages?: number; totalElements?: number; number?: number } = {}) {
+function pageOf(content: AccountOrder[], overrides: { totalPages?: number, totalElements?: number, number?: number } = {}) {
   return {
     content,
     totalElements: overrides.totalElements ?? content.length,
@@ -222,7 +222,7 @@ describe('AccountOrdersPage keyword search & Buy Again', () => {
 
     let resolveFirst!: (value: unknown) => void
     cartApi.addCartItem
-      .mockReturnValueOnce(new Promise(resolve => { resolveFirst = resolve }))
+      .mockReturnValueOnce(new Promise((resolve) => { resolveFirst = resolve }))
       .mockRejectedValueOnce(new ApiError(404, 'SKU unavailable', 'commerce.sku.not_found', apiProblem(404, 'commerce.sku.not_found', 'SKU unavailable')))
 
     const wrapper = mount(OrdersPage, { global })

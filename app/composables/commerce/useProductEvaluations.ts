@@ -12,7 +12,7 @@ export interface UseProductEvaluationsOptions {
   pageSize?: number
   /** 测试注入用；生产走默认 fetcher。 */
   pageLoader?: (productId: string, filter: EvaluationFilter, page: number, size: number) =>
-    Promise<EvaluationPage<PublicEvaluation>>
+  Promise<EvaluationPage<PublicEvaluation>>
   summaryLoader?: (productId: string) => Promise<EvaluationSummary>
 }
 
@@ -35,7 +35,8 @@ export function useProductEvaluations(options: UseProductEvaluationsOptions = {}
     ? options.pageLoader(id, filter, page, pageSize)
     : fetchProductEvaluations(id, { filter, page, size: pageSize }, { apiBase, signal })
   const loadSummary = (id: string, signal: AbortSignal) => options.summaryLoader
-    ? options.summaryLoader(id) : fetchEvaluationSummary(id, { apiBase, signal })
+    ? options.summaryLoader(id)
+    : fetchEvaluationSummary(id, { apiBase, signal })
 
   const summary = ref<EvaluationSummary | null>(null)
   const items = ref<PublicEvaluation[]>([])

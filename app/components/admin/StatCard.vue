@@ -59,9 +59,15 @@ const toneToBg: Record<'blue' | 'amber' | 'emerald' | 'rose' | 'slate', string> 
       <UIcon :name="icon" class="size-5" />
     </span>
     <div class="min-w-0 flex-1">
-      <div class="text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ label }}</div>
-      <div class="mt-1 text-2xl font-extrabold text-[var(--md-sys-color-on-surface)]">{{ value }}</div>
-      <div v-if="hint" class="mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ hint }}</div>
+      <div class="text-sm text-[var(--md-sys-color-on-surface-variant)]">
+        {{ label }}
+      </div>
+      <div class="mt-1 text-2xl font-extrabold text-[var(--md-sys-color-on-surface)]">
+        {{ value }}
+      </div>
+      <div v-if="hint" class="mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+        {{ hint }}
+      </div>
       <slot />
     </div>
   </div>

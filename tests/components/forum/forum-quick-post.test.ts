@@ -12,7 +12,7 @@ const session = {
   sessionKey: ref('user:1'),
   isAuthenticated: ref(true),
   isBackoffice: ref(false),
-  currentUser: ref<{ id: string; role: string; avatarUrl?: string } | null>({ id: '1', role: 'USER' })
+  currentUser: ref<{ id: string, role: string, avatarUrl?: string } | null>({ id: '1', role: 'USER' })
 }
 
 vi.mock('../../../app/composables/auth/useAuthSession', () => ({ useAuthSession: () => session }))
@@ -53,15 +53,15 @@ const boards = [
 
 const globalConfig = {
   stubs: {
-    UIcon: true,
-    NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
-    ContentPublisherAvatar: true,
-    ForumSubjectPicker: {
+    'UIcon': true,
+    'NuxtLink': { props: ['to'], template: '<a :href="to"><slot /></a>' },
+    'ContentPublisherAvatar': true,
+    'ForumSubjectPicker': {
       props: ['modelValue', 'disabled'],
       emits: ['update:modelValue'],
       template: '<input data-testid="subject-input" :value="modelValue" :disabled="disabled" @input="$emit(\'update:modelValue\', $event.target.value)" />'
     },
-    UMdMenu: {
+    'UMdMenu': {
       props: ['items', 'testId', 'disabled'],
       emits: ['select'],
       template: '<div :data-testid="testId"><button v-for="item in items" :key="item.key" type="button" :data-testid="`${testId}-item-${item.key}`" :disabled="disabled || item.disabled" @click="$emit(\'select\', item)">{{ item.label }}</button></div>'

@@ -88,7 +88,7 @@ watch(sessionKey, () => {
   pending.value = loadFailed.value = busy.value = false
 }, { flush: 'sync' })
 
-const tabs = computed<AdminToolbarTab[]>(() => STATUSES.map((key) => ({
+const tabs = computed<AdminToolbarTab[]>(() => STATUSES.map(key => ({
   key,
   label: t(`admin.commerce.withdrawalStatus.${key}`),
   badge: key === 'REQUESTED' ? navBadges.counts?.value?.withdrawals : undefined
@@ -414,11 +414,19 @@ onMounted(() => { void load() })
     >
       <div v-if="rejecting" class="space-y-4 text-sm">
         <dl class="grid gap-x-4 gap-y-1.5 sm:grid-cols-[6rem_minmax(0,1fr)]">
-          <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.payout.fields.merchant`) }}</dt>
+          <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t(`${PAGE}.payout.fields.merchant`) }}
+          </dt>
           <dd>{{ merchantLabel(rejecting) }}</dd>
-          <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.payout.fields.amount`) }}</dt>
-          <dd class="tabular-nums">{{ money(rejecting.amount) }}</dd>
-          <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.payout.fields.account`) }}</dt>
+          <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t(`${PAGE}.payout.fields.amount`) }}
+          </dt>
+          <dd class="tabular-nums">
+            {{ money(rejecting.amount) }}
+          </dd>
+          <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t(`${PAGE}.payout.fields.account`) }}
+          </dt>
           <dd>
             {{ t(`admin.commerce.payoutMethod.${rejecting.payoutMethod}`) }} · <span class="font-mono">{{ rejecting.accountMask }}</span>
           </dd>
@@ -443,11 +451,15 @@ onMounted(() => { void load() })
               :aria-label="t(`${PAGE}.reject.reason`)"
             />
           </label>
-          <p class="ui-dialog-field__hint m-0">{{ t(`${PAGE}.reject.reasonHint`, { max: WITHDRAWAL_REJECT_REASON_MAX_LENGTH }) }}</p>
+          <p class="ui-dialog-field__hint m-0">
+            {{ t(`${PAGE}.reject.reasonHint`, { max: WITHDRAWAL_REJECT_REASON_MAX_LENGTH }) }}
+          </p>
         </div>
       </div>
       <template #actions>
-        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="rejecting = null">{{ t('common.cancel') }}</button>
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="rejecting = null">
+          {{ t('common.cancel') }}
+        </button>
         <button
           type="button"
           class="ui-dialog-btn ui-dialog-btn--danger"

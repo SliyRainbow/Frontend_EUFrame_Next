@@ -12,7 +12,7 @@ import ContentCoverPlaceholder from '../content/common/ContentCoverPlaceholder.v
 import { formatCount, formatDurationMs } from '../../features/content/presentation/feedMappers'
 import type { ContentFeedItem } from '../../features/content/model/feed'
 
-const props = defineProps<{ work: ContentFeedItem; href: string }>()
+const props = defineProps<{ work: ContentFeedItem, href: string }>()
 const { t, locale } = useI18n()
 
 const coverFailed = ref(false)

@@ -217,7 +217,9 @@ function onMerchantClick(event: MouseEvent, merchantId: string) {
 
         <dl class="mt-3.5 space-y-2.5 border-t border-[var(--md-sys-color-outline-variant)]/50 pt-3.5 text-xs sm:text-sm">
           <div class="flex items-center justify-between gap-4">
-            <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.merchant`) }}</dt>
+            <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t(`${PAGE}.merchant`) }}
+            </dt>
             <dd class="min-w-0">
               <span class="order-party-pill">
                 <MerchantAvatar :src="order.merchantAvatarUrl" :name="order.merchantName" size="xs" />
@@ -231,7 +233,9 @@ function onMerchantClick(event: MouseEvent, merchantId: string) {
           </div>
 
           <div class="flex items-center justify-between gap-4">
-            <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.buyer`) }}</dt>
+            <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t(`${PAGE}.buyer`) }}
+            </dt>
             <dd class="min-w-0">
               <NuxtLink :to="`/admin/users/${order.buyerUserId}`" class="order-party-pill order-party-pill--interactive">
                 <BuyerAvatar :src="order.buyerAvatarUrl" :name="order.buyerName" size="xs" />
@@ -245,20 +249,32 @@ function onMerchantClick(event: MouseEvent, merchantId: string) {
           </div>
 
           <div class="flex items-baseline justify-between gap-4">
-            <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.createdAt`) }}</dt>
-            <dd class="font-mono text-xs tabular-nums text-[var(--md-sys-color-on-surface)]">{{ time(order.createdAt) }}</dd>
+            <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t(`${PAGE}.createdAt`) }}
+            </dt>
+            <dd class="font-mono text-xs tabular-nums text-[var(--md-sys-color-on-surface)]">
+              {{ time(order.createdAt) }}
+            </dd>
           </div>
 
           <div v-if="order.paidAt" class="flex items-baseline justify-between gap-4">
-            <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.paidAt`) }}</dt>
-            <dd class="font-mono text-xs tabular-nums text-[var(--md-sys-color-on-surface)]">{{ time(order.paidAt) }}</dd>
+            <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t(`${PAGE}.paidAt`) }}
+            </dt>
+            <dd class="font-mono text-xs tabular-nums text-[var(--md-sys-color-on-surface)]">
+              {{ time(order.paidAt) }}
+            </dd>
           </div>
 
           <div v-if="order.cancelledAt" class="flex items-baseline justify-between gap-4">
-            <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.cancelled`) }}</dt>
+            <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t(`${PAGE}.cancelled`) }}
+            </dt>
             <dd class="min-w-0 break-words text-right text-xs text-[var(--md-sys-color-on-surface)]">
               <span class="font-mono tabular-nums">{{ time(order.cancelledAt) }}</span>
-              <template v-if="order.cancelReason"> · {{ order.cancelReason }}</template>
+              <template v-if="order.cancelReason">
+                · {{ order.cancelReason }}
+              </template>
             </dd>
           </div>
         </dl>
@@ -322,7 +338,9 @@ function onMerchantClick(event: MouseEvent, merchantId: string) {
             <div class="flex min-w-0 items-center gap-3">
               <OrderLineThumbnail :src="line.imageUrl" :alt="line.productTitle" size="md" fallback-icon="i-lucide-package" />
               <div class="min-w-0">
-                <p class="truncate font-semibold text-[var(--md-sys-color-on-surface)]">{{ line.productTitle }}</p>
+                <p class="truncate font-semibold text-[var(--md-sys-color-on-surface)]">
+                  {{ line.productTitle }}
+                </p>
                 <p class="mt-0.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">
                   {{ line.skuName }} · {{ priceOptions(line.unitPriceAmount, line.unitPricePoints) }} × {{ line.quantity }}
                 </p>
@@ -345,21 +363,27 @@ function onMerchantClick(event: MouseEvent, merchantId: string) {
         </h3>
         <dl v-if="order.shipment" class="space-y-2.5 text-xs sm:text-sm">
           <div class="flex items-baseline justify-between gap-4">
-            <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.shipment.receiver`) }}</dt>
+            <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t(`${PAGE}.shipment.receiver`) }}
+            </dt>
             <dd class="text-right font-medium text-[var(--md-sys-color-on-surface)]">
               {{ order.shipment.receiverName }}
               <span class="ml-1 font-mono font-normal text-[var(--md-sys-color-on-surface-variant)]">{{ order.shipment.receiverPhone }}</span>
             </dd>
           </div>
           <div class="flex items-baseline justify-between gap-4">
-            <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.shipment.address`) }}</dt>
+            <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t(`${PAGE}.shipment.address`) }}
+            </dt>
             <dd class="min-w-0 break-words text-right text-[var(--md-sys-color-on-surface)]">
               {{ formatShippingAddress(order.shipment) }}
               <span v-if="order.shipment.postalCode" class="ml-1 font-mono text-xs text-[var(--md-sys-color-on-surface-variant)]">({{ order.shipment.postalCode }})</span>
             </dd>
           </div>
           <div class="flex items-center justify-between gap-4 border-t border-[var(--md-sys-color-outline-variant)]/50 pt-2.5">
-            <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.shipment.tracking`) }}</dt>
+            <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t(`${PAGE}.shipment.tracking`) }}
+            </dt>
             <dd class="text-right">
               <TrackingLink
                 v-if="order.shipment.carrier"
@@ -370,19 +394,33 @@ function onMerchantClick(event: MouseEvent, merchantId: string) {
             </dd>
           </div>
           <div v-if="order.shipment.shippedAt" class="flex items-baseline justify-between gap-4">
-            <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.shipment.shippedLabel`) }}</dt>
-            <dd class="font-mono text-xs tabular-nums text-[var(--md-sys-color-on-surface)]">{{ time(order.shipment.shippedAt) }}</dd>
+            <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t(`${PAGE}.shipment.shippedLabel`) }}
+            </dt>
+            <dd class="font-mono text-xs tabular-nums text-[var(--md-sys-color-on-surface)]">
+              {{ time(order.shipment.shippedAt) }}
+            </dd>
           </div>
           <div v-if="order.shipment.merchantNote" class="flex items-baseline justify-between gap-4">
-            <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.shipment.note`) }}</dt>
-            <dd class="min-w-0 break-words text-right text-[var(--md-sys-color-on-surface)]">{{ order.shipment.merchantNote }}</dd>
+            <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t(`${PAGE}.shipment.note`) }}
+            </dt>
+            <dd class="min-w-0 break-words text-right text-[var(--md-sys-color-on-surface)]">
+              {{ order.shipment.merchantNote }}
+            </dd>
           </div>
           <div v-if="order.shipment.confirmedAt" class="flex items-baseline justify-between gap-4">
-            <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.shipment.confirmedAt`) }}</dt>
-            <dd class="font-mono text-xs tabular-nums text-[var(--md-sys-color-on-surface)]">{{ time(order.shipment.confirmedAt) }}</dd>
+            <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t(`${PAGE}.shipment.confirmedAt`) }}
+            </dt>
+            <dd class="font-mono text-xs tabular-nums text-[var(--md-sys-color-on-surface)]">
+              {{ time(order.shipment.confirmedAt) }}
+            </dd>
           </div>
         </dl>
-        <p v-else class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.shipment.none`) }}</p>
+        <p v-else class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t(`${PAGE}.shipment.none`) }}
+        </p>
       </section>
 
       <!-- 现金支付流水（仅在开过在线支付单时展示；去除已收款/已关闭等状态下的口语化重复解释） -->

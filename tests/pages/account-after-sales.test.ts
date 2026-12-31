@@ -23,7 +23,7 @@ const afterSaleApi = vi.hoisted(() => ({
   shipAfterSaleReturn: vi.fn()
 }))
 // 只替换发请求的函数；isAfterSaleConflict 用真的，页面认错误的口径才算被测到
-vi.mock('../../app/features/commerce/api/afterSale', async (importOriginal) => ({
+vi.mock('../../app/features/commerce/api/afterSale', async importOriginal => ({
   ...(await importOriginal<typeof import('../../app/features/commerce/api/afterSale')>()),
   ...afterSaleApi
 }))
@@ -87,7 +87,7 @@ describe('AccountAfterSalesPage', () => {
 
   it('does not restore private requests from a list finishing after logout', async () => {
     let finish!: (value: ReturnType<typeof pageOf>) => void
-    afterSaleApi.fetchMyAfterSales.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    afterSaleApi.fetchMyAfterSales.mockReturnValueOnce(new Promise((resolve) => { finish = resolve }))
     const wrapper = mount(AfterSalesPage, { global })
     useAuthSession().invalidateSession()
     finish(pageOf([afterSale()]))
@@ -128,7 +128,7 @@ describe('AccountAfterSalesPage', () => {
   })
 
   it('offers a retry when the list cannot be loaded', async () => {
-    afterSaleApi.fetchMyAfterSales.mockRejectedValueOnce(new ApiError(500, 'boom', "api.unavailable")).mockResolvedValue(pageOf([afterSale()]))
+    afterSaleApi.fetchMyAfterSales.mockRejectedValueOnce(new ApiError(500, 'boom', 'api.unavailable')).mockResolvedValue(pageOf([afterSale()]))
     const wrapper = mount(AfterSalesPage, { global })
     await flushPromises()
 
@@ -156,7 +156,7 @@ describe('AccountAfterSaleDetailPage', () => {
 
   it('does not reload or notify after a withdrawal crosses an account change', async () => {
     let finish!: (value: AfterSale) => void
-    afterSaleApi.withdrawAfterSale.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    afterSaleApi.withdrawAfterSale.mockReturnValueOnce(new Promise((resolve) => { finish = resolve }))
     const wrapper = await mountWith(detail(afterSale()))
     await wrapper.get('[data-testid="after-sale-detail-withdraw"]').trigger('click')
     await wrapper.get('[data-testid="after-sale-withdraw-confirm"]').trigger('click')
@@ -310,7 +310,7 @@ describe('AccountAfterSaleDetailPage', () => {
   })
 
   it('offers a retry when the request cannot be loaded', async () => {
-    afterSaleApi.fetchMyAfterSale.mockRejectedValueOnce(new ApiError(404, 'not found', "api.not_found")).mockResolvedValue(detail(afterSale()))
+    afterSaleApi.fetchMyAfterSale.mockRejectedValueOnce(new ApiError(404, 'not found', 'api.not_found')).mockResolvedValue(detail(afterSale()))
     const wrapper = mount(AfterSaleDetailPage, { global })
     await flushPromises()
 

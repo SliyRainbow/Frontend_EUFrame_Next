@@ -6,7 +6,7 @@ import { useSharePoster } from '../../../app/composables/ui/useSharePoster'
 import { normalizePosterExcerpt, wrapCanvasLines } from '../../../app/utils/sharePosterRenderer'
 
 const renderMock = vi.hoisted(() => vi.fn())
-vi.mock('../../../app/utils/sharePosterRenderer', async (importOriginal) => ({
+vi.mock('../../../app/utils/sharePosterRenderer', async importOriginal => ({
   ...(await importOriginal<typeof import('../../../app/utils/sharePosterRenderer')>()),
   renderSharePoster: renderMock
 }))

@@ -42,8 +42,8 @@ const shop = useMerchantProducts()
 const merchant = useMerchantWorkspace()
 const { sessionKey } = useAuthSession()
 
-const STATUS_FILTERS: (ProductStatus | null)[] =
-  [null, 'LISTED', 'IN_REVIEW', 'DRAFT', 'DELISTED', 'REJECTED', 'SUSPENDED']
+const STATUS_FILTERS: (ProductStatus | null)[]
+  = [null, 'LISTED', 'IN_REVIEW', 'DRAFT', 'DELISTED', 'REJECTED', 'SUSPENDED']
 
 const productDiscountProduct = ref<{ id: string, title: string } | null>(null)
 const quickSkuTarget = ref<{ product: Product, sku: ProductSku } | null>(null)
@@ -287,7 +287,9 @@ useSeo({ title: () => t('merchant.products.title'), description: () => t('mercha
 
             <div class="min-w-0 flex-1 space-y-1">
               <div class="flex flex-wrap items-center gap-2">
-                <h2 class="truncate text-sm font-bold text-[var(--md-sys-color-on-surface)] sm:text-base">{{ product.title }}</h2>
+                <h2 class="truncate text-sm font-bold text-[var(--md-sys-color-on-surface)] sm:text-base">
+                  {{ product.title }}
+                </h2>
                 <StatusBadge
                   :tone="productStatusTone(product.status)"
                   :label="t(`merchant.products.status.${product.status.toLowerCase()}`)"

@@ -4,8 +4,8 @@ import type { WalletRecharge } from '../../features/commerce/api/walletRecharge'
 import { formatOrderTime } from '../../features/commerce/presentation/order'
 import { formatMoneyAmount } from '../../utils/amount'
 
-defineProps<{ recharge: WalletRecharge; refreshing: boolean; refreshFailed: boolean }>()
-defineEmits<{ dismiss: []; refresh: []; viewHistory: [] }>()
+defineProps<{ recharge: WalletRecharge, refreshing: boolean, refreshFailed: boolean }>()
+defineEmits<{ dismiss: [], refresh: [], viewHistory: [] }>()
 const { t, locale } = useI18n()
 </script>
 
@@ -19,20 +19,28 @@ const { t, locale } = useI18n()
         <UIcon name="i-lucide-check" class="size-6" />
       </div>
       <div class="min-w-0 flex-1">
-        <h2 class="text-base font-bold text-[var(--md-sys-color-on-surface)]">{{ t('account.wallet.recharge.received') }}</h2>
-        <p class="mt-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('account.wallet.recharge.receiptHint') }}</p>
+        <h2 class="text-base font-bold text-[var(--md-sys-color-on-surface)]">
+          {{ t('account.wallet.recharge.received') }}
+        </h2>
+        <p class="mt-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t('account.wallet.recharge.receiptHint') }}
+        </p>
         <p data-testid="recharge-receipt-amount" class="mt-4 text-3xl font-bold tracking-tight tabular-nums text-[var(--md-sys-color-primary)]">
           + ¥{{ formatMoneyAmount(recharge.amount) }}
         </p>
         <p v-if="recharge.paidAt" class="mt-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
           {{ t('account.wallet.recharge.receivedAt') }} <time :datetime="recharge.paidAt">{{ formatOrderTime(recharge.paidAt, locale) }}</time>
         </p>
-        <p v-if="refreshFailed" data-testid="recharge-receipt-refresh-error" class="mt-3 text-sm text-[var(--md-sys-color-error)]">{{ t('account.wallet.recharge.balanceRefreshFailed') }}</p>
+        <p v-if="refreshFailed" data-testid="recharge-receipt-refresh-error" class="mt-3 text-sm text-[var(--md-sys-color-error)]">
+          {{ t('account.wallet.recharge.balanceRefreshFailed') }}
+        </p>
         <div class="mt-4 flex flex-wrap items-center gap-2">
           <md-filled-tonal-button v-if="refreshFailed" :disabled="refreshing || undefined" data-testid="recharge-receipt-refresh" @click="$emit('refresh')">
             {{ t('account.wallet.recharge.refreshBalance') }}
           </md-filled-tonal-button>
-          <md-text-button data-testid="recharge-receipt-history" @click="$emit('viewHistory')">{{ t('account.wallet.recharge.viewHistory') }}</md-text-button>
+          <md-text-button data-testid="recharge-receipt-history" @click="$emit('viewHistory')">
+            {{ t('account.wallet.recharge.viewHistory') }}
+          </md-text-button>
           <span v-if="refreshing" class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('account.wallet.recharge.updatingBalance') }}</span>
         </div>
       </div>

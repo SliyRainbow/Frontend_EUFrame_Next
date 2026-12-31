@@ -85,7 +85,9 @@ onMounted(() => { void load() })
 
 <template>
   <div data-testid="after-sales-page" class="flex flex-col gap-4">
-    <h1 class="sr-only">{{ t('pages.afterSales.title') }}</h1>
+    <h1 class="sr-only">
+      {{ t('pages.afterSales.title') }}
+    </h1>
 
     <section v-if="loadFailed || !loaded || !afterSales.length" class="ef-account-panel p-5 sm:p-6">
       <LoadErrorState v-if="loadFailed" data-testid="after-sales-error" :message="t('pages.afterSales.loadFailed')" :pending="pending || undefined" retry-test-id="after-sales-retry" @retry="load" />

@@ -173,7 +173,9 @@ async function handleSubmit() {
           <div class="flex items-start gap-3">
             <UIcon name="i-lucide-circle-check" class="mt-0.5 size-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
             <div>
-              <h2 class="text-base font-bold">{{ t('setup.alreadyInitializedTitle') }}</h2>
+              <h2 class="text-base font-bold">
+                {{ t('setup.alreadyInitializedTitle') }}
+              </h2>
               <p class="mt-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">
                 {{ t('setup.alreadyInitializedDesc') }}
               </p>
