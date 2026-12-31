@@ -11,6 +11,7 @@ import StatusBadge from '../../ui/StatusBadge.vue'
 import DataTable, { type AdminTableColumn } from '../DataTable.vue'
 import LoadErrorState from '../../ui/LoadErrorState.vue'
 import ModalDialog from '../../ui/ModalDialog.vue'
+import FormField from '../../ui/FormField.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
@@ -332,23 +333,26 @@ onMounted(() => { void load() })
       @close="editing = null"
     >
       <div class="ui-dialog-form">
-        <div class="ui-dialog-field-group">
-          <span class="ui-dialog-field-label">{{ t('admin.categories.form.slug') }}</span>
-          <label class="ui-dialog-field">
+        <FormField
+          v-slot="{ id, describedBy, invalid }"
+          :label="t('admin.categories.form.slug')"
+          :hint="t('admin.categories.form.slugHint')"
+          :error="slugInvalid ? t('admin.categories.form.slugInvalid') : ''"
+        >
+          <div class="ui-dialog-field">
             <input
+              :id="id"
               v-model="form.slug"
               type="text"
               data-testid="admin-categories-form-slug"
               :placeholder="t('admin.categories.form.slug')"
               required
-              :aria-invalid="slugInvalid || undefined"
+              :aria-invalid="invalid ? 'true' : undefined"
+              :aria-describedby="describedBy"
               class="ui-dialog-field__input"
-              :aria-label="t('admin.categories.form.slug')"
             >
-          </label>
-          <p v-if="slugInvalid" class="ui-dialog-error">{{ t('admin.categories.form.slugInvalid') }}</p>
-          <p v-else class="ui-dialog-field__hint m-0">{{ t('admin.categories.form.slugHint') }}</p>
-        </div>
+          </div>
+        </FormField>
         <div class="ui-dialog-field-group">
           <span class="ui-dialog-field-label">{{ t('admin.categories.form.displayName') }}</span>
           <label class="ui-dialog-field">

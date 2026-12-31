@@ -4,6 +4,7 @@
  */
 import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { useI18n, useRouter } from '#imports'
+import FormErrorAlert from '../ui/FormErrorAlert.vue'
 import ImageCropperDialog from '../shared/ImageCropperDialog.vue'
 import ProfileHero from '../user/ProfileHero.vue'
 import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProfile'
@@ -29,10 +30,12 @@ const bannerInput = ref<HTMLInputElement | null>(null)
 const bannerMenuRef = ref<HTMLElement | null>(null)
 const bannerMenuTriggerRef = ref<HTMLButtonElement | null>(null)
 const bannerMenuId = `account-banner-menu-${useId().replaceAll(':', '')}`
+const uploadErrorId = `account-hero-upload-error-${useId().replaceAll(':', '')}`
 const cropOpen = ref(false)
 const cropMode = ref<UploadMode>('avatar')
 const pickedFile = ref<File | null>(null)
 const uploadError = ref<string | null>(null)
+const uploadErrorSequence = ref(0)
 const uploadingMode = ref<UploadMode | null>(null)
 const bannerMenuOpen = ref(false)
 
@@ -120,11 +123,12 @@ async function onCropped(blob: Blob) {
     feedback.success(t(mode === 'avatar' ? 'feedback.actions.avatarUpdated' : 'feedback.actions.bannerUpdated'))
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') return
-    // hero 下方已用 <p> 展示 uploadError；标 silent 让全局钩子跳过 toast，避免重复。
+    // hero 下方已用 FormErrorAlert 展示 uploadError；标 silent 让全局钩子跳过 toast，避免重复。
     if (err && typeof err === 'object' && 'silent' in err) {
       ;(err as { silent: boolean }).silent = true
     }
     uploadError.value = resolveErrorMessage(err, t, 'account.profile.errors.uploadFailed')
+    uploadErrorSequence.value += 1
   } finally {
     pickedFile.value = null
     uploadingMode.value = null
@@ -218,12 +222,13 @@ function viewProfile() {
       </template>
     </ProfileHero>
 
-    <p
-      v-if="uploadError"
-      class="mt-2 rounded-md bg-red-50 px-3 py-2 text-sm text-red-600 dark:bg-red-950/40 dark:text-red-300"
-    >
-      {{ uploadError }}
-    </p>
+    <FormErrorAlert
+      :id="uploadErrorId"
+      :message="uploadError"
+      :announcement-key="uploadErrorSequence"
+      variant="inline"
+      :class="uploadError ? 'mt-2 rounded-md bg-red-50 px-3 py-2 !text-red-600 dark:bg-red-950/40 dark:!text-red-300' : undefined"
+    />
 
     <input
       ref="avatarInput"

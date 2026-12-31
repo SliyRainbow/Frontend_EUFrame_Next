@@ -62,7 +62,7 @@ function handleSubmit() {
         {{ sanctionSummary }}
       </p>
 
-      <FormField v-slot="{ id }" :label="t('account.moderation.appeal.reasonLabel')" sr-only>
+      <FormField v-slot="{ id, describedBy }" :label="t('account.moderation.appeal.reasonLabel')" sr-only>
         <div class="ui-dialog-field ui-dialog-field--textarea">
           <textarea
             :id="id"
@@ -71,6 +71,7 @@ function handleSubmit() {
             rows="4"
             :maxlength="MAX_APPEAL_REASON_LENGTH"
             :placeholder="t('account.moderation.appeal.placeholder')"
+            :aria-describedby="describedBy"
             :disabled="submitting"
             class="ui-dialog-field__input"
           />
