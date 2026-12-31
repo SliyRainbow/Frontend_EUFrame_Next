@@ -6,7 +6,13 @@
 import type { ChatMessageDTO } from '../api/messages'
 import { mapNotificationItem, type NotificationItem } from '../api/notifications'
 import type { RawStompClientLike } from '../../../services/stompTypes'
-import { bearerHeader, createRawStompClient, resolveSockJsUrl } from '../../../services/stompClient'
+import {
+  bearerHeader,
+  createManagedStompSocket,
+  createRawStompClient,
+  parseStompJsonBody,
+  resolveSockJsUrl
+} from '../../../services/stompClient'
 import { isValidId, normalizeId, type ApiId } from '../../../utils/id'
 import { createUuid } from '../../../utils/uuid'
 import { decodeTransportText } from '../../../utils/htmlEscape'
@@ -96,135 +102,23 @@ const defaultClientFactory: MessageSocketClientFactory = async (options) => {
   })
 }
 
+const MESSAGE_PARSE_WARNING_PREFIX = '[MessageSocket] Failed to parse message: '
+
 export function createMessageSocketClient(options: MessageSocketOptions = {}): MessageSocketClient {
   const factory = options.clientFactory ?? defaultClientFactory
-
-  let raw: RawStompClientLike | null = null
-  let connectingPromise: Promise<void> | null = null
-  let intentionallyDisconnected = false
-  let firstConnectResolved = false
-  let generation = 0
-  let cancelConnect: (() => void) | null = null
-
-  // 重连恢复用：每次底层 STOMP CONNECT（首次或重连）都广播一次。
-  // useMessageCenter 在 ready 里重建 subscribeMessages/subscribeRead/subscribeReadBulk。
-  const readyHandlers = new Set<() => void>()
-  const closeHandlers = new Set<() => void>()
-
-  function ensureRaw(expected: number): Promise<RawStompClientLike> {
-    if (raw) return Promise.resolve(raw)
-    return factory(options).then((instance) => {
-      if (expected !== generation || intentionallyDisconnected) {
-        void instance.deactivate()
-        throw new DOMException('Message connection cancelled', 'AbortError')
-      }
-      raw = instance
-      return instance
-    })
-  }
-
-  async function connect(): Promise<void> {
-    if (connectingPromise) return connectingPromise
-    intentionallyDisconnected = false
-    const expected = generation
-    connectingPromise = ensureRaw(expected).then((instance) => new Promise<void>((resolve, reject) => {
-      if (expected !== generation || intentionallyDisconnected) {
-        reject(new DOMException('Message connection cancelled', 'AbortError'))
-        return
-      }
-      const current = () => expected === generation && !intentionallyDisconnected && raw === instance
-      cancelConnect = () => {
-        if (!firstConnectResolved) reject(new DOMException('Message connection cancelled', 'AbortError'))
-      }
-      // onConnect 会被底层 stompjs 在每次 CONNECT 时调用：第一次 resolve connect()，
-      // 后续重连时只触发 readyHandlers。这是 stompjs 自动重连的官方做法，subscribe
-      // 不会自动恢复，必须在每次 onConnect 里重新调用 subscribe。
-      instance.onConnect = () => {
-        if (!current()) return
-        if (!firstConnectResolved) {
-          firstConnectResolved = true
-          resolve()
-        }
-        // 复制一份再迭代，以防 handler 内 unsubscribe 自己造成迭代错乱
-        for (const handler of Array.from(readyHandlers)) {
-          try { handler() } catch (_e) { /* 单个 handler 抛错不应影响其他 */ }
-        }
-      }
-      instance.onWebSocketClose = () => {
-        if (current()) closeHandlers.forEach(handler => handler())
-      }
-      instance.onWebSocketError = (err) => {
-        if (!current() || firstConnectResolved) return // 重连失败不再 reject
-        firstConnectResolved = true
-        reject(err instanceof Error ? err : new Error('api.message.socketConnectFailed'))
-      }
-      instance.onStompError = (frame) => {
-        if (!current() || firstConnectResolved) return
-        firstConnectResolved = true
-        const frameMessage = typeof frame === 'object' && frame && 'headers' in frame
-          ? (frame as { headers?: { message?: unknown } }).headers?.message
-          : undefined
-        const message = typeof frameMessage === 'string' && frameMessage.trim()
-          ? frameMessage.trim()
-          : 'api.message.stompProtocolError'
-        reject(new Error(message))
-      }
-      try {
-        instance.activate()
-      } catch (err) {
-        if (firstConnectResolved) return
-        firstConnectResolved = true
-        reject(err)
-      }
-    })).catch(async (err) => {
-      if (expected === generation) {
-        if (!raw || options.reconnectDelay === 0) await disconnect()
-        else { connectingPromise = null; firstConnectResolved = false }
-      }
-      throw err
-    })
-    return connectingPromise
-  }
-
-  async function disconnect(): Promise<void> {
-    intentionallyDisconnected = true
-    generation++
-    cancelConnect?.()
-    cancelConnect = null
-    readyHandlers.clear()
-    closeHandlers.clear()
-    const previous = raw
-    raw = null
-    connectingPromise = null
-    firstConnectResolved = false
-    if (previous) await previous.deactivate()
-  }
-
-  function isConnected(): boolean {
-    return Boolean(raw?.connected) && !intentionallyDisconnected
-  }
-
-  function onReady(handler: () => void): () => void {
-    readyHandlers.add(handler)
-    // 已经连上时立即触发一次，调用方不必为「已 ready / 还未 ready」分两条路径
-    if (raw?.connected && !intentionallyDisconnected) {
-      try { handler() } catch (_e) { /* ignore */ }
-    }
-    return () => { readyHandlers.delete(handler) }
-  }
-
-  function parseJsonBody<T>(body: string, fallbackMessage: string): T | null {
-    try {
-      return JSON.parse(body) as T
-    } catch {
-      if (typeof console !== 'undefined') {
-        console.warn(`[MessageSocket] Failed to parse message: ${fallbackMessage}`)
-      }
-      return null
-    }
-  }
+  const socket = createManagedStompSocket({
+    createClient: () => factory(options),
+    reconnectDelay: options.reconnectDelay,
+    channelLabel: 'Message',
+    clearHandlersOnDisconnect: true,
+    notifyCloseOnDisconnect: false,
+    isolateHandlerErrors: true,
+    socketConnectFailedMessage: 'api.message.socketConnectFailed',
+    stompProtocolErrorMessage: 'api.message.stompProtocolError'
+  })
 
   function subscribeMessages(handler: (msg: ChatMessageDTO) => void, onSubscribed?: () => void): MessageSocketSubscriptionHandle {
+    const raw = socket.getRawClient()
     if (!raw) {
       throw new Error('MessageSocket is not connected; cannot subscribe to messages')
     }
@@ -237,7 +131,7 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
     }
     const sub = raw.subscribe('/user/exchange/amq.direct/messages', (frame) => {
       if (!subscribed) return
-      const payload = parseJsonBody<ChatMessageDTO>(frame.body, 'message')
+      const payload = parseStompJsonBody<ChatMessageDTO>(frame.body, MESSAGE_PARSE_WARNING_PREFIX, 'message')
       if (!payload) return
       try {
         handler({
@@ -267,6 +161,7 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
   }
 
   function subscribeRead(handler: (messageId: string) => void): MessageSocketSubscriptionHandle {
+    const raw = socket.getRawClient()
     if (!raw) {
       throw new Error('MessageSocket is not connected; cannot subscribe to read receipts')
     }
@@ -285,11 +180,12 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
   }
 
   function subscribeReadBulk(handler: (receipt: ConversationReadReceipt) => void): MessageSocketSubscriptionHandle {
+    const raw = socket.getRawClient()
     if (!raw) {
       throw new Error('MessageSocket is not connected; cannot subscribe to bulk read receipts')
     }
     const sub = raw.subscribe('/user/exchange/amq.direct/read-bulk', (frame) => {
-      const payload = parseJsonBody<unknown>(frame.body, 'read-bulk')
+      const payload = parseStompJsonBody<unknown>(frame.body, MESSAGE_PARSE_WARNING_PREFIX, 'read-bulk')
       if (payload && typeof payload === 'object' && 'readerId' in payload && 'readThroughId' in payload) {
         try {
           handler({ readerId: normalizeId(payload.readerId as ApiId, 'reader id'),
@@ -303,11 +199,16 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
   }
 
   function subscribeNotifications(handler: (item: NotificationItem) => void): MessageSocketSubscriptionHandle {
+    const raw = socket.getRawClient()
     if (!raw) {
       throw new Error('MessageSocket is not connected; cannot subscribe to notifications')
     }
     const sub = raw.subscribe('/user/exchange/amq.direct/notifications', (frame) => {
-      const payload = parseJsonBody<Parameters<typeof mapNotificationItem>[0]>(frame.body, 'notification')
+      const payload = parseStompJsonBody<Parameters<typeof mapNotificationItem>[0]>(
+        frame.body,
+        MESSAGE_PARSE_WARNING_PREFIX,
+        'notification'
+      )
       if (!payload || payload.id == null) return
       try {
         handler(mapNotificationItem(payload))
@@ -319,11 +220,16 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
   }
 
   function subscribeErrors(handler: (error: MessageSocketErrorReceipt) => void): MessageSocketSubscriptionHandle {
+    const raw = socket.getRawClient()
     if (!raw) {
       throw new Error('MessageSocket is not connected; cannot subscribe to error receipts')
     }
     const sub = raw.subscribe('/user/exchange/amq.direct/errors', (frame) => {
-      const payload = parseJsonBody<{ clientId?: unknown; code?: unknown; message?: unknown }>(frame.body, 'error')
+      const payload = parseStompJsonBody<{ clientId?: unknown; code?: unknown; message?: unknown }>(
+        frame.body,
+        MESSAGE_PARSE_WARNING_PREFIX,
+        'error'
+      )
       if (!payload || typeof payload !== 'object') return
       handler({
         clientId: typeof payload.clientId === 'string' && payload.clientId ? payload.clientId : undefined,
@@ -337,6 +243,7 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
   }
 
   function sendMessage(payload: MessageSocketSendPayload): void {
+    const raw = socket.getRawClient()
     if (!raw || !raw.connected) {
       throw new Error('api.message.socketNotConnected')
     }
@@ -360,6 +267,7 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
   }
 
   function ack(messageId: ApiId): void {
+    const raw = socket.getRawClient()
     if (!raw || !raw.connected) return
     raw.publish({
       destination: '/app/ack',
@@ -368,14 +276,11 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
   }
 
   return {
-    connect,
-    disconnect,
-    isConnected,
-    onReady,
-    onClose(handler) {
-      closeHandlers.add(handler)
-      return () => { closeHandlers.delete(handler) }
-    },
+    connect: socket.connect,
+    disconnect: socket.disconnect,
+    isConnected: socket.isConnected,
+    onReady: socket.onReady,
+    onClose: socket.onClose,
     subscribeMessages,
     subscribeRead,
     subscribeReadBulk,

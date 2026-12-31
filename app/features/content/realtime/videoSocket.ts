@@ -4,7 +4,13 @@
  * 连接独立的 wsBase，握手使用短期票据；业务组合函数维护播放器与订阅的联动生命周期。
  */
 import type { RawStompClientLike } from '../../../services/stompTypes'
-import { bearerHeader, createRawStompClient, resolveSockJsUrl } from '../../../services/stompClient'
+import {
+  bearerHeader,
+  createManagedStompSocket,
+  createRawStompClient,
+  parseStompJsonBody,
+  resolveSockJsUrl
+} from '../../../services/stompClient'
 import { normalizeId, type ApiId } from '../../../utils/id'
 import { decodeTransportText } from '../../../utils/htmlEscape'
 import { createUuid } from '../../../utils/uuid'
@@ -138,120 +144,35 @@ const defaultClientFactory: VideoSocketClientFactory = async (options) => {
   })
 }
 
+const VIDEO_PARSE_WARNING_PREFIX = '[VideoSocket] 解析消息失败：'
+
 /** 创建 VideoSocketClient 实例（不会立即连接，需调用 connect()） */
 export function createVideoSocketClient(options: VideoSocketOptions = {}): VideoSocketClient {
   const factory = options.clientFactory ?? defaultClientFactory
-
-  let raw: RawStompClientLike | null = null
-  let connectingPromise: Promise<void> | null = null
-  let intentionallyDisconnected = false
-  let generation = 0
-  let cancelConnect: (() => void) | null = null
-  const readyHandlers = new Set<() => void>()
-  const closeHandlers = new Set<() => void>()
-
-  function notify(handlers: Set<() => void>) {
-    for (const handler of [...handlers]) handler()
-  }
-
-  function connect(): Promise<void> {
-    if (connectingPromise) return connectingPromise
-    intentionallyDisconnected = false
-    const expected = generation
-    const current = () => expected === generation && !intentionallyDisconnected
-    const attempt = (raw ? Promise.resolve(raw) : factory(options)).then((instance) => new Promise<void>((resolve, reject) => {
-      if (!current()) {
-        void instance.deactivate()
-        reject(new DOMException('Video connection cancelled', 'AbortError'))
-        return
-      }
-      raw = instance
-      let settled = false
-      const fail = (error: Error) => {
-        if (settled) return
-        settled = true
-        reject(error)
-      }
-      cancelConnect = () => fail(new DOMException('Video connection cancelled', 'AbortError'))
-      instance.onConnect = () => {
-        if (!current() || raw !== instance) return
-        if (!settled) { settled = true; resolve() }
-        notify(readyHandlers)
-      }
-      instance.onWebSocketClose = () => {
-        if (current() && raw === instance) notify(closeHandlers)
-      }
-      instance.onWebSocketError = (err) => {
-        if (current()) fail(err instanceof Error ? err : new Error('WebSocket 连接失败'))
-      }
-      instance.onStompError = (frame) => {
-        if (!current()) return
-        fail(new Error(typeof frame === 'object' && frame && 'headers' in frame
-          ? String((frame as { headers?: { message?: string } }).headers?.message ?? 'STOMP 协议错误')
-          : 'STOMP 协议错误'))
-      }
-      try {
-        instance.activate()
-      } catch (err) {
-        fail(err instanceof Error ? err : new Error(String(err)))
-      }
-    })).catch(async (err) => {
-      if (expected === generation) {
-        if (!raw || options.reconnectDelay === 0) await disconnect()
-        else connectingPromise = null // The active STOMP transport still owns its retry loop.
-      }
-      throw err
-    })
-    connectingPromise = attempt
-    return connectingPromise
-  }
-
-  async function disconnect(): Promise<void> {
-    intentionallyDisconnected = true
-    generation++
-    cancelConnect?.()
-    cancelConnect = null
-    const previous = raw
-    raw = null
-    connectingPromise = null
-    notify(closeHandlers)
-    if (previous) await previous.deactivate()
-  }
-
-  function isConnected(): boolean {
-    return Boolean(raw?.connected) && !intentionallyDisconnected
-  }
-
-  function onReady(handler: () => void) {
-    readyHandlers.add(handler)
-    if (isConnected()) handler()
-    return () => { readyHandlers.delete(handler) }
-  }
-
-  function onClose(handler: () => void) {
-    closeHandlers.add(handler)
-    return () => { closeHandlers.delete(handler) }
-  }
-
-  function parseJsonBody<T>(body: string, fallbackMessage: string): T | null {
-    try {
-      return JSON.parse(body) as T
-    } catch {
-      if (typeof console !== 'undefined') {
-        console.warn(`[VideoSocket] 解析消息失败：${fallbackMessage}`)
-      }
-      return null
-    }
-  }
+  const socket = createManagedStompSocket({
+    createClient: () => factory(options),
+    reconnectDelay: options.reconnectDelay,
+    channelLabel: 'Video',
+    clearHandlersOnDisconnect: false,
+    notifyCloseOnDisconnect: true,
+    isolateHandlerErrors: true,
+    socketConnectFailedMessage: 'WebSocket 连接失败',
+    stompProtocolErrorMessage: 'STOMP 协议错误'
+  })
 
   function subscribeDanmaku(episodeId: string, handler: (msg: VideoSocketDanmaku) => void): VideoSocketSubscriptionHandle {
+    const raw = socket.getRawClient()
     if (!raw) {
       throw new Error('VideoSocket 尚未连接，无法订阅弹幕')
     }
     const safeEpisodeId = normalizeId(episodeId, 'episode id')
     const destination = `/topic/video-episode.${safeEpisodeId}`
     const sub = raw.subscribe(destination, (frame) => {
-      const payload = parseJsonBody<BackendDanmakuDTO | VideoSocketDanmaku>(frame.body, 'danmaku')
+      const payload = parseStompJsonBody<BackendDanmakuDTO | VideoSocketDanmaku>(
+        frame.body,
+        VIDEO_PARSE_WARNING_PREFIX,
+        'danmaku'
+      )
       if (!payload) return
       handler(normalizeBackendDanmaku(payload))
     })
@@ -263,6 +184,7 @@ export function createVideoSocketClient(options: VideoSocketOptions = {}): Video
     handler: (msg: VideoEpisodeWatching) => void,
     onSubscribed?: () => void
   ): VideoSocketSubscriptionHandle {
+    const raw = socket.getRawClient()
     if (!raw) {
       throw new Error('VideoSocket 尚未连接，无法订阅在看人数')
     }
@@ -277,7 +199,7 @@ export function createVideoSocketClient(options: VideoSocketOptions = {}): Video
     }
     const sub = raw.subscribe(destination, (frame) => {
       if (!subscribed) return
-      const payload = parseJsonBody<{ watching?: number }>(frame.body, 'stats')
+      const payload = parseStompJsonBody<{ watching?: number }>(frame.body, VIDEO_PARSE_WARNING_PREFIX, 'stats')
       if (!payload) return
       const value = typeof payload.watching === 'number' && Number.isFinite(payload.watching)
         ? Math.max(0, Math.floor(payload.watching))
@@ -298,6 +220,7 @@ export function createVideoSocketClient(options: VideoSocketOptions = {}): Video
   }
 
   function sendDanmaku(episodeId: string, payload: VideoSocketSendPayload): void {
+    const raw = socket.getRawClient()
     if (!raw || !raw.connected) {
       throw new Error('VideoSocket 未连接，弹幕发送失败')
     }
@@ -319,11 +242,11 @@ export function createVideoSocketClient(options: VideoSocketOptions = {}): Video
   }
 
   return {
-    connect,
-    disconnect,
-    isConnected,
-    onReady,
-    onClose,
+    connect: socket.connect,
+    disconnect: socket.disconnect,
+    isConnected: socket.isConnected,
+    onReady: socket.onReady,
+    onClose: socket.onClose,
     subscribeDanmaku,
     subscribeStats,
     sendDanmaku
