@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { Extension, type EditorOptions } from '@tiptap/core'
-import Link from '@tiptap/extension-link'
-import Underline from '@tiptap/extension-underline'
 import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state'
 import StarterKit from '@tiptap/starter-kit'
 import { EditorContent, useEditor } from '@tiptap/vue-3'
@@ -170,15 +168,12 @@ const editorOptions = {
   extensions: [
     StarterKit.configure({
       heading: { levels: [1, 2, 3, 4, 5, 6] },
-      link: false,
-      underline: false
+      link: {
+        autolink: true,
+        linkOnPaste: true,
+        openOnClick: false
+      }
     }),
-    Link.configure({
-      autolink: true,
-      linkOnPaste: true,
-      openOnClick: false
-    }),
-    Underline,
     QuoteTone,
     CollapsibleContent.configure({
       defaultTitle: t('creator.editor.richText.collapseDefault'),
