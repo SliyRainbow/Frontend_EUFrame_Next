@@ -1303,6 +1303,38 @@ export default {
       emptyFolder: 'No works in this folder yet',
       noDescription: 'No description',
       loadFailed: 'Could not load collection folders'
+    },
+    filters: {
+      typeLabel: 'Filter collections by content type',
+      searchLabel: 'Search saved works',
+      searchPlaceholder: 'Search title or tags',
+      emptyFiltered: 'No saved works match your filters',
+      resetFilters: 'Reset filters',
+      types: {
+        ALL: 'All',
+        VIDEO: 'Video',
+        MUSIC: 'Music',
+        GALLERY: 'Gallery',
+        GAME: 'Game',
+        LITERATURE: 'Literature'
+      }
+    },
+    cardActions: {
+      menuLabel: 'Collection item actions',
+      removeFromFolder: 'Remove from folder',
+      removeFromAll: 'Remove from favorites',
+      moveToFolder: 'Move to folder',
+      removedFromFolder: 'Removed from “{name}”',
+      removedFromAll: 'Removed from your favorites',
+      removeFailed: 'Could not remove work from collection',
+      movedToFolder: 'Moved to “{name}”',
+      moveFailed: 'Could not move work to folder',
+      moveDialogTitle: 'Move to folder',
+      moveDialogSubtitle: 'Choose a destination folder for “{title}”',
+      moveDialogSubtitleFallback: 'Choose a destination folder for this work',
+      moveDialogEmpty: 'No other folders available yet. Create one to move this work.',
+      moveDialogCreateFolder: 'New folder',
+      moving: 'Moving…'
     }
   }
 }

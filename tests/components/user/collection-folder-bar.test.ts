@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import CollectionFolderBar from '../../../app/components/user/CollectionFolderBar.vue'
 import type { CollectionFolder } from '../../../app/features/content/api/collectionFolders'
 
@@ -79,5 +79,49 @@ describe('CollectionFolderBar', () => {
     expect(publicVisitor.find('[data-testid="collection-folder-toggle-visibility"]').exists()).toBe(false)
     expect(publicVisitor.find('[data-testid="collection-folder-edit-btn"]').exists()).toBe(false)
     expect(publicVisitor.find('[data-testid="collection-folder-delete-btn"]').exists()).toBe(false)
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('emits media-type filter changes and debounced keyword search updates', async () => {
+    vi.useFakeTimers()
+    const wrapper = mount(CollectionFolderBar, {
+      props: { folders, selectedFolderId: '10', isSelf: true, selectedType: null, keyword: '' },
+      global
+    })
+
+    expect(wrapper.get('[data-testid="collection-type-chip-all"]').attributes('aria-pressed')).toBe('true')
+    for (const typeKey of ['video', 'music', 'gallery', 'game', 'literature']) {
+      expect(wrapper.find(`[data-testid="collection-type-chip-${typeKey}"]`).exists()).toBe(true)
+    }
+
+    await wrapper.get('[data-testid="collection-type-chip-gallery"]').trigger('click')
+    expect(wrapper.emitted('update:type')?.[0]).toEqual(['GALLERY'])
+
+    await wrapper.setProps({ selectedType: 'GALLERY' })
+    expect(wrapper.get('[data-testid="collection-type-chip-gallery"]').attributes('aria-pressed')).toBe('true')
+
+    await wrapper.get('[data-testid="collection-type-chip-all"]').trigger('click')
+    expect(wrapper.emitted('update:type')?.[1]).toEqual([null])
+
+    const searchInput = wrapper.get('[data-testid="collection-search-input"]')
+    ;(searchInput.element as HTMLInputElement).value = '  插画参考  '
+    await searchInput.trigger('input')
+
+    // Debounced: not emitted immediately
+    expect(wrapper.emitted('update:keyword')).toBeUndefined()
+    vi.advanceTimersByTime(299)
+    expect(wrapper.emitted('update:keyword')).toBeUndefined()
+
+    vi.advanceTimersByTime(1)
+    expect(wrapper.emitted('update:keyword')?.[0]).toEqual(['插画参考'])
+
+    // Pressing Enter submits immediately without waiting for debounce
+    ;(searchInput.element as HTMLInputElement).value = '同人'
+    await searchInput.trigger('input')
+    await searchInput.trigger('keydown', { key: 'Enter' })
+    expect(wrapper.emitted('update:keyword')?.[1]).toEqual(['同人'])
   })
 })

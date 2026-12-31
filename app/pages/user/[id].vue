@@ -16,6 +16,8 @@ import ConfirmDialog from '../../components/ui/ConfirmDialog.vue'
 import ReportDialog from '../../components/moderation/ReportDialog.vue'
 import CollectionFolderBar from '../../components/user/CollectionFolderBar.vue'
 import CollectionFolderFormDialog from '../../components/user/CollectionFolderFormDialog.vue'
+import CollectionArticleCard from '../../components/user/CollectionArticleCard.vue'
+import CollectionMoveDialog from '../../components/user/CollectionMoveDialog.vue'
 import MixedContentCard from '../../components/content/cards/MixedContentCard.vue'
 import MasonryGrid from '../../components/content/common/MasonryGrid.vue'
 import ProductCard from '../../components/commerce/ProductCard.vue'
@@ -47,8 +49,14 @@ import { ApiError } from '../../services/http'
 import { ApiProblemCode } from '../../services/apiProblemCode'
 import { resolveErrorMessage } from '../../utils/errorMessage'
 import { CONTENT_CARD_COLUMNS, useContentCardGap } from '../../features/content/presentation/cardLayout'
-import type { CollectionFolder, CollectionVisibility } from '../../features/content/api/collectionFolders'
-import type { UserCommentVO, UserContentItem } from '../../features/content/api/userContent'
+import {
+  addArticleToCollection,
+  fetchArticleCollectionMembership,
+  removeArticleFromCollection,
+  type CollectionFolder,
+  type CollectionVisibility
+} from '../../features/content/api/collectionFolders'
+import type { CollectionArticleType, UserCommentVO, UserContentItem } from '../../features/content/api/userContent'
 import type { ForumTopicSummary } from '../../features/forum/api/forum'
 import type { StorefrontProduct } from '../../features/commerce/model/storefront'
 
@@ -220,6 +228,25 @@ const selectedFolderId = computed<string | null>(() => {
   return queryValue(route.query.folder) ?? null
 })
 
+const collectionType = ref<CollectionArticleType | null>(null)
+const collectionKeyword = ref('')
+const hasActiveCollectionFilters = computed(() => (
+  collectionType.value !== null || collectionKeyword.value.trim().length > 0
+))
+
+function resetCollectionFilters() {
+  collectionType.value = null
+  collectionKeyword.value = ''
+}
+
+function selectCollectionType(nextType: CollectionArticleType | null) {
+  collectionType.value = nextType
+}
+
+function updateCollectionKeyword(nextKeyword: string) {
+  collectionKeyword.value = nextKeyword.trim()
+}
+
 function selectFolder(folderId: string | null) {
   if (folderId === selectedFolderId.value) return
   const query = { ...route.query }
@@ -233,6 +260,106 @@ const folderFormMode = ref<'create' | 'edit'>('create')
 const editingFolder = ref<CollectionFolder | null>(null)
 const folderFormError = ref<string | null>(null)
 const deletingFolder = ref<CollectionFolder | null>(null)
+
+const busyCardArticleIds = ref<string[]>([])
+const movingArticle = ref<UserContentItem | null>(null)
+const moveSubmitting = ref(false)
+
+function isCardBusy(articleId: string | number): boolean {
+  return busyCardArticleIds.value.includes(String(articleId))
+}
+
+function setCardBusy(articleId: string | number, busy: boolean) {
+  const key = String(articleId)
+  busyCardArticleIds.value = busy
+    ? [...new Set([...busyCardArticleIds.value, key])]
+    : busyCardArticleIds.value.filter(id => id !== key)
+}
+
+async function handleRemoveFavoriteArticle(item: UserContentItem) {
+  if (!isSelf.value || isCardBusy(item.id)) return
+  const articleId = String(item.id)
+  const folderId = selectedFolderId.value
+  const folderName = folderId
+    ? userFolders.folders.value.find(folder => folder.id === folderId)?.name ?? ''
+    : ''
+
+  setCardBusy(articleId, true)
+  try {
+    if (folderId) {
+      await removeArticleFromCollection(folderId, articleId, { apiBase })
+    } else {
+      const membership = await fetchArticleCollectionMembership(articleId, { apiBase })
+      if (membership.collectionIds.length > 0) {
+        await Promise.all(
+          membership.collectionIds.map(id => removeArticleFromCollection(id, articleId, { apiBase }))
+        )
+      }
+    }
+    content.removeFavoriteItem(articleId)
+    if (userId.value) void userFolders.load(userId.value, true)
+    feedback.success(
+      folderId
+        ? t('collections.cardActions.removedFromFolder', { name: folderName })
+        : t('collections.cardActions.removedFromAll')
+    )
+  } catch (err) {
+    feedback.error(resolveErrorMessage(err, t, 'collections.cardActions.removeFailed'))
+  } finally {
+    setCardBusy(articleId, false)
+  }
+}
+
+function openMoveArticleDialog(item: UserContentItem) {
+  if (!isSelf.value || isCardBusy(item.id)) return
+  movingArticle.value = item
+}
+
+function closeMoveArticleDialog() {
+  if (moveSubmitting.value) return
+  movingArticle.value = null
+}
+
+function handleMoveDialogCreateFolder() {
+  movingArticle.value = null
+  openCreateFolder()
+}
+
+async function handleMoveArticleToFolder(targetFolder: CollectionFolder) {
+  const article = movingArticle.value
+  if (!article || !isSelf.value || moveSubmitting.value) return
+  const articleId = String(article.id)
+  const sourceFolderId = selectedFolderId.value
+
+  moveSubmitting.value = true
+  setCardBusy(articleId, true)
+  try {
+    if (sourceFolderId) {
+      await addArticleToCollection(targetFolder.id, articleId, { apiBase })
+      await removeArticleFromCollection(sourceFolderId, articleId, { apiBase })
+      content.removeFavoriteItem(articleId)
+    } else {
+      const membership = await fetchArticleCollectionMembership(articleId, { apiBase })
+      if (!membership.collectionIds.includes(targetFolder.id)) {
+        await addArticleToCollection(targetFolder.id, articleId, { apiBase })
+      }
+      const otherFolderIds = membership.collectionIds.filter(id => id !== targetFolder.id)
+      if (otherFolderIds.length > 0) {
+        await Promise.all(
+          otherFolderIds.map(id => removeArticleFromCollection(id, articleId, { apiBase }))
+        )
+      }
+    }
+    movingArticle.value = null
+    if (userId.value) void userFolders.load(userId.value, true)
+    feedback.success(t('collections.cardActions.movedToFolder', { name: targetFolder.name }))
+  } catch (err) {
+    feedback.error(resolveErrorMessage(err, t, 'collections.cardActions.moveFailed'))
+  } finally {
+    moveSubmitting.value = false
+    setCardBusy(articleId, false)
+  }
+}
 
 function openCreateFolder() {
   folderFormMode.value = 'create'
@@ -297,7 +424,13 @@ async function confirmDeleteFolder() {
     const query = { ...route.query }
     delete query.folder
     void router.replace({ query })
-    if (userId.value) void content.reloadFavorites(userId.value, null)
+    if (userId.value) {
+      void content.reloadFavorites(userId.value, {
+        collectionId: null,
+        type: collectionType.value,
+        keyword: collectionKeyword.value
+      })
+    }
   }
 }
 
@@ -328,20 +461,30 @@ const socialListPrivate = computed(() => !isSelf.value && (
 
 /** 切换 user/[id] 路径时清掉所有 tab 缓存，避免上一个用户的数据串到下一个 */
 watch([userId, () => sessionKey.value], ([id]) => {
+  resetCollectionFilters()
+  movingArticle.value = null
+  busyCardArticleIds.value = []
   content.reset()
   userFolders.reset()
   if (id) void loadTab(activeTab.value, id)
 }, { immediate: true, flush: 'sync' })
 
+watch([activeTab, favoriteKind], ([tab, kind]) => {
+  if (tab !== 'favorites' || kind !== 'articles') {
+    resetCollectionFilters()
+    movingArticle.value = null
+  }
+})
+
 /** profile 到位之前无法判断是不是本人，收藏分组要等它 */
 const profileResolved = computed(() => Boolean(profile.value))
 
 /**
- * 切 tab / 切收藏分组时按需加载——已加载过的 slot 内部会短路，不会重发。
+ * 切 tab / 切收藏分组 / 改收藏筛选时按需加载——已加载过的 slot 内部会短路，不会重发。
  * 也监听 profileResolved：profile 是异步到的，它落地的那一刻 isSelf 才算数，
  * 收藏分组要到那时才能确定该取哪一份。
  */
-watch([activeTab, favoriteKind, selectedFolderId, profileResolved, socialListPrivate], () => {
+watch([activeTab, favoriteKind, selectedFolderId, collectionType, collectionKeyword, profileResolved, socialListPrivate], () => {
   const id = userId.value
   if (id) void loadTab(activeTab.value, id)
 })
@@ -370,7 +513,11 @@ async function loadFavoriteKind(id: number | string) {
     case 'products': return content.loadFavoriteProducts()
     default:
       void userFolders.load(id)
-      return content.loadFavorites(id, selectedFolderId.value)
+      return content.loadFavorites(id, {
+        collectionId: selectedFolderId.value,
+        type: collectionType.value,
+        keyword: collectionKeyword.value
+      })
   }
 }
 
@@ -712,11 +859,15 @@ function onMessage() {
           :is-self="isSelf"
           :pending="userFolders.pending.value"
           :busy-folder-id="userFolders.busyFolderId.value"
+          :selected-type="collectionType"
+          :keyword="collectionKeyword"
           @select="selectFolder"
           @create="openCreateFolder"
           @edit="openEditFolder"
           @toggle-visibility="handleToggleFolderVisibility"
           @delete="requestDeleteFolder"
+          @update:type="selectCollectionType"
+          @update:keyword="updateCollectionKeyword"
         />
 
         <!-- @container：作品/收藏的骨架按面板宽度分列，与 MasonryGrid 的分档同一把尺子 -->
@@ -742,6 +893,25 @@ function onMessage() {
           </template>
 
           <EmptyState
+            v-else-if="showTabEmpty && activeTab === 'favorites' && favoriteKind === 'articles' && hasActiveCollectionFilters"
+            plain
+            icon="i-lucide-search-x"
+            data-testid="collection-empty-filtered"
+            :message="t('collections.filters.emptyFiltered')"
+          >
+            <template #actions>
+              <button
+                type="button"
+                data-testid="collection-reset-filters"
+                class="inline-flex h-8 items-center rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-4 text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition hover:bg-[var(--md-sys-color-surface-container)]"
+                @click="resetCollectionFilters"
+              >
+                {{ t('collections.filters.resetFilters') }}
+              </button>
+            </template>
+          </EmptyState>
+
+          <EmptyState
             v-else-if="showTabEmpty"
             plain
             :message="activeTab === 'favorites' && favoriteKind === 'articles' && selectedFolderId
@@ -763,7 +933,16 @@ function onMessage() {
               data-testid="user-home-content-masonry"
             >
               <template #default="{ item }">
-                <MixedContentCard :item="item" />
+                <CollectionArticleCard
+                  v-if="activeTab === 'favorites' && favoriteKind === 'articles' && isSelf"
+                  :item="item"
+                  :can-manage="isSelf"
+                  :in-specific-folder="Boolean(selectedFolderId)"
+                  :busy="isCardBusy(item.id)"
+                  @remove="handleRemoveFavoriteArticle"
+                  @move="openMoveArticleDialog"
+                />
+                <MixedContentCard v-else :item="item" />
               </template>
             </MasonryGrid>
 
@@ -816,6 +995,17 @@ function onMessage() {
         </div>
       </section>
     </template>
+
+    <CollectionMoveDialog
+      :open="Boolean(movingArticle)"
+      :article-title="movingArticle?.title"
+      :folders="userFolders.folders.value"
+      :current-folder-id="selectedFolderId"
+      :submitting="moveSubmitting"
+      @select="handleMoveArticleToFolder"
+      @create-folder="handleMoveDialogCreateFolder"
+      @close="closeMoveArticleDialog"
+    />
 
     <CollectionFolderFormDialog
       :open="folderFormOpen"

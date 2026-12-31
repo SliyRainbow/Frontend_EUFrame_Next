@@ -45,13 +45,34 @@ function mapCommentPage(page: SpringPage<UserCommentApiDTO>): SpringPage<UserCom
   return { ...page, content: (page.content ?? []).map(mapUserComment) }
 }
 
+export const COLLECTION_ARTICLE_MEDIA_TYPES = ['VIDEO', 'MUSIC', 'GALLERY', 'GAME', 'LITERATURE'] as const
+export type CollectionArticleType = (typeof COLLECTION_ARTICLE_MEDIA_TYPES)[number]
+export const COLLECTION_MAX_KEYWORD_LENGTH = 100
+
 export interface UserContentRequest {
   page?: number
   size?: number
-  /** 作品类型；省略时查询全部五类作品。 */
-  type?: ContentSummary['type']
+  /** 作品类型；省略或为 ALL 时查询全部五类作品。 */
+  type?: ContentSummary['type'] | 'ALL' | null
   /** 可选收藏夹 ID；仅用于 fetchUserFavorites，省略时返回去重后的全部收藏。 */
   collectionId?: ApiId | null
+  /** 可选关键词（最多 100 字，按标题或标签不区分大小写匹配）；仅用于 fetchUserFavorites。 */
+  keyword?: string | null
+}
+
+function normalizeCollectionArticleType(raw?: string | null): CollectionArticleType | undefined {
+  if (!raw) return undefined
+  const normalized = raw.trim().toUpperCase()
+  if (!normalized || normalized === 'ALL') return undefined
+  return (COLLECTION_ARTICLE_MEDIA_TYPES as readonly string[]).includes(normalized)
+    ? (normalized as CollectionArticleType)
+    : undefined
+}
+
+function normalizeCollectionKeyword(raw?: string | null): string | undefined {
+  if (!raw) return undefined
+  const trimmed = raw.trim().slice(0, COLLECTION_MAX_KEYWORD_LENGTH)
+  return trimmed || undefined
 }
 
 export interface UserContentServiceOptions {
@@ -77,7 +98,7 @@ export async function fetchUserArticles(
       `/api/v1/content/authors/${encodeURIComponent(normalizeId(userId, 'user id'))}/articles`,
       buildOptions({
         apiBase: options.apiBase,
-        query: { page, size, type: request.type }
+        query: { page, size, type: normalizeCollectionArticleType(request.type) }
       })
     ),
     'api.content.fetchUserArticles'
@@ -85,7 +106,7 @@ export async function fetchUserArticles(
   return mapPage(result)
 }
 
-/** 用户收藏的文章列表（可选按收藏夹 ID 筛选） */
+/** 用户收藏的文章列表（可选按收藏夹 ID、作品类型和关键词筛选） */
 export async function fetchUserFavorites(
   userId: ApiId,
   request: UserContentRequest = {},
@@ -95,6 +116,8 @@ export async function fetchUserFavorites(
   const collectionId = request.collectionId != null && String(request.collectionId).trim()
     ? normalizeId(request.collectionId, 'collection id')
     : undefined
+  const type = normalizeCollectionArticleType(request.type)
+  const keyword = normalizeCollectionKeyword(request.keyword)
   const result = await unwrap(
     () => fetcher<SpringPage<ContentSummary>>(
       `/api/v1/collections/users/${encodeURIComponent(normalizeId(userId, 'user id'))}/articles`,
@@ -103,7 +126,9 @@ export async function fetchUserFavorites(
         query: {
           page: request.page,
           size: request.size,
-          ...(collectionId ? { collectionId } : {})
+          ...(collectionId ? { collectionId } : {}),
+          ...(type ? { type } : {}),
+          ...(keyword ? { keyword } : {})
         }
       })
     ),

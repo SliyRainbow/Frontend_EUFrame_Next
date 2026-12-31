@@ -190,4 +190,49 @@ describe('collection folders API', () => {
       })
     )
   })
+
+  it('forwards optional type and trimmed/clamped keyword query parameters in fetchUserFavorites', async () => {
+    const fetcher = vi.fn(async () => ({
+      data: { content: [], totalElements: 0, totalPages: 0, number: 0, size: 20 }
+    }))
+
+    await fetchUserFavorites(
+      '7',
+      { page: 1, size: 20, collectionId: '42', type: 'MUSIC', keyword: '  同人音乐  ' },
+      { fetcher: fetcher as never }
+    )
+    expect(fetcher).toHaveBeenCalledWith(
+      '/api/v1/collections/users/7/articles',
+      expect.objectContaining({
+        query: { page: 1, size: 20, collectionId: '42', type: 'MUSIC', keyword: '同人音乐' }
+      })
+    )
+
+    // 'ALL' type and blank keyword are omitted
+    await fetchUserFavorites(
+      '7',
+      { page: 1, size: 20, type: 'ALL', keyword: '   ' },
+      { fetcher: fetcher as never }
+    )
+    expect(fetcher).toHaveBeenLastCalledWith(
+      '/api/v1/collections/users/7/articles',
+      expect.objectContaining({
+        query: { page: 1, size: 20 }
+      })
+    )
+
+    // Keyword longer than 100 characters is clamped
+    const longKeyword = 'a'.repeat(120)
+    await fetchUserFavorites(
+      '7',
+      { page: 1, size: 20, keyword: longKeyword },
+      { fetcher: fetcher as never }
+    )
+    expect(fetcher).toHaveBeenLastCalledWith(
+      '/api/v1/collections/users/7/articles',
+      expect.objectContaining({
+        query: { page: 1, size: 20, keyword: 'a'.repeat(100) }
+      })
+    )
+  })
 })

@@ -6,9 +6,11 @@
 import { ref, type Ref } from 'vue'
 import { useRuntimeConfig } from '#imports'
 import {
+  COLLECTION_MAX_KEYWORD_LENGTH,
   fetchUserComments,
   fetchUserFavorites,
   fetchUserArticles,
+  type CollectionArticleType,
   type UserCommentVO,
   type UserContentItem
 } from '../../features/content/api/userContent'
@@ -32,6 +34,12 @@ export type UserContentTabKey = 'works' | 'posts' | 'favorites' | 'comments' | '
  * 是私有数据。作品收藏只有收藏夹主人和公开收藏夹的访客可以读取。</p>
  */
 export type FavoriteKind = 'articles' | 'topics' | 'products'
+
+export interface FavoritesFilterOptions {
+  collectionId?: string | null
+  type?: CollectionArticleType | null
+  keyword?: string | null
+}
 
 /** 各 tab 一槽状态。items 类型不同所以用泛型槽 */
 interface TabSlot<T> {
@@ -71,6 +79,8 @@ export function useUserContent() {
   const favoriteTopics   = createSlot<ForumTopicSummary>()
   const favoriteProducts = createSlot<StorefrontProduct>()
   const favoritesCollectionId = ref<string | null>(null)
+  const favoritesType = ref<CollectionArticleType | null>(null)
+  const favoritesKeyword = ref('')
   let generation = 0
   let favoritesGeneration = 0
 
@@ -147,9 +157,42 @@ export function useUserContent() {
     return slot.loaded.value && slot.page.value < slot.totalPages.value
   }
 
+  function normalizeFavoritesFilter(
+    input?: string | null | FavoritesFilterOptions,
+    fallbackCurrent = false
+  ): { collectionId: string | null; type: CollectionArticleType | null; keyword: string } {
+    if (input === undefined) {
+      return fallbackCurrent
+        ? {
+            collectionId: favoritesCollectionId.value,
+            type: favoritesType.value,
+            keyword: favoritesKeyword.value
+          }
+        : { collectionId: null, type: null, keyword: '' }
+    }
+    if (input === null || typeof input === 'string') {
+      const normalizedCollectionId = input != null && String(input).trim() ? String(input).trim() : null
+      return {
+        collectionId: normalizedCollectionId,
+        type: fallbackCurrent ? favoritesType.value : null,
+        keyword: fallbackCurrent ? favoritesKeyword.value : ''
+      }
+    }
+    const collectionId = input.collectionId !== undefined
+      ? (input.collectionId != null && String(input.collectionId).trim() ? String(input.collectionId).trim() : null)
+      : (fallbackCurrent ? favoritesCollectionId.value : null)
+    const type = input.type !== undefined
+      ? (input.type ?? null)
+      : (fallbackCurrent ? favoritesType.value : null)
+    const keyword = input.keyword !== undefined
+      ? (input.keyword ? input.keyword.trim().slice(0, COLLECTION_MAX_KEYWORD_LENGTH) : '')
+      : (fallbackCurrent ? favoritesKeyword.value : '')
+    return { collectionId, type, keyword }
+  }
+
   async function loadFavoritesPage(
     userId: number | string,
-    collectionId: string | null,
+    filter: { collectionId: string | null; type: CollectionArticleType | null; keyword: string },
     page: number,
     replaceScope: boolean
   ): Promise<void> {
@@ -157,7 +200,9 @@ export function useUserContent() {
     const currentGen = generation
     const currentFavGen = replaceScope ? ++favoritesGeneration : favoritesGeneration
     if (replaceScope) {
-      favoritesCollectionId.value = collectionId
+      favoritesCollectionId.value = filter.collectionId
+      favoritesType.value = filter.type
+      favoritesKeyword.value = filter.keyword
       favorites.items.value = []
       favorites.page.value = 0
       favorites.totalPages.value = 0
@@ -168,7 +213,13 @@ export function useUserContent() {
     try {
       const result = await fetchUserFavorites(
         userId,
-        { page, size: PAGE_SIZE, collectionId: collectionId ?? undefined },
+        {
+          page,
+          size: PAGE_SIZE,
+          collectionId: filter.collectionId ?? undefined,
+          type: filter.type ?? undefined,
+          keyword: filter.keyword || undefined
+        },
         { apiBase }
       )
       if (currentGen !== generation || currentFavGen !== favoritesGeneration) return
@@ -185,7 +236,7 @@ export function useUserContent() {
 
   return {
     works, posts, favorites, comments, followers, following,
-    favoriteTopics, favoriteProducts, favoritesCollectionId,
+    favoriteTopics, favoriteProducts, favoritesCollectionId, favoritesType, favoritesKeyword,
 
     /** 作品 tab 首次加载：正式内容模型当前只包含五类文章。 */
     async loadWorks(userId: number | string) {
@@ -215,21 +266,36 @@ export function useUserContent() {
       await loadPostsPage(userId, postsCursor.value)
     },
 
-    async loadFavorites(userId: number | string, collectionId?: string | null) {
-      const normalized = collectionId != null && String(collectionId).trim() ? String(collectionId).trim() : null
-      if (favorites.loaded.value && favoritesCollectionId.value === normalized) return
-      const scopeChanged = favoritesCollectionId.value !== normalized
-      await loadFavoritesPage(userId, normalized, 1, scopeChanged || !favorites.loaded.value)
+    async loadFavorites(userId: number | string, filterOrCollectionId?: string | null | FavoritesFilterOptions) {
+      const next = normalizeFavoritesFilter(filterOrCollectionId, false)
+      const scopeChanged = (
+        favoritesCollectionId.value !== next.collectionId
+        || favoritesType.value !== next.type
+        || favoritesKeyword.value !== next.keyword
+      )
+      if (favorites.loaded.value && !scopeChanged) return
+      await loadFavoritesPage(userId, next, 1, scopeChanged || !favorites.loaded.value)
     },
-    async reloadFavorites(userId: number | string, collectionId?: string | null) {
-      const normalized = collectionId !== undefined
-        ? (collectionId != null && String(collectionId).trim() ? String(collectionId).trim() : null)
-        : favoritesCollectionId.value
-      await loadFavoritesPage(userId, normalized, 1, true)
+    async reloadFavorites(userId: number | string, filterOrCollectionId?: string | null | FavoritesFilterOptions) {
+      const next = normalizeFavoritesFilter(filterOrCollectionId, true)
+      await loadFavoritesPage(userId, next, 1, true)
     },
     async loadMoreFavorites(userId: number | string) {
       if (!hasMore(favorites)) return
-      await loadFavoritesPage(userId, favoritesCollectionId.value, favorites.page.value + 1, false)
+      await loadFavoritesPage(
+        userId,
+        {
+          collectionId: favoritesCollectionId.value,
+          type: favoritesType.value,
+          keyword: favoritesKeyword.value
+        },
+        favorites.page.value + 1,
+        false
+      )
+    },
+    removeFavoriteItem(articleId: string | number) {
+      const targetId = String(articleId)
+      favorites.items.value = favorites.items.value.filter(item => String(item.id) !== targetId)
     },
 
     /** 收藏的帖子 / 收藏的商品：接口只认登录态，不接受 userId——仅在自己主页调用 */
@@ -293,6 +359,8 @@ export function useUserContent() {
       generation += 1
       favoritesGeneration += 1
       favoritesCollectionId.value = null
+      favoritesType.value = null
+      favoritesKeyword.value = ''
       const slots = [works, posts, favorites, comments, followers, following, favoriteTopics, favoriteProducts]
       for (const slot of slots as TabSlot<unknown>[]) {
         slot.items.value = []
