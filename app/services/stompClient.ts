@@ -98,3 +98,10 @@ export async function createRawStompClient(options: RawStompClientOptions): Prom
 export function bearerHeader(token: string): string {
   return token.startsWith('Bearer ') ? token : `Bearer ${token}`
 }
+
+export {
+  createManagedStompSocket,
+  parseStompJsonBody,
+  type ManagedStompSocket,
+  type ManagedStompSocketOptions
+} from './managedStompSocket'
