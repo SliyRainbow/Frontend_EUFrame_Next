@@ -52,6 +52,7 @@ function buildProfile(overrides: Partial<UserProfileVO> = {}): UserProfileVO {
 
 const profileRef = ref<UserProfileVO | null>(buildProfile())
 const pendingRef = ref(false)
+const errorRef = ref<string | null>(null)
 const updateSpy = vi.fn(async (payload: UserUpdatePayload): Promise<UserProfileVO> => {
   const next = buildProfile({
     ...(profileRef.value ?? {}),
@@ -67,6 +68,7 @@ vi.mock('../../app/composables/user/useCurrentUserProfile', () => ({
   useCurrentUserProfile: () => ({
     profile: profileRef,
     pending: pendingRef,
+    error: errorRef,
     update: updateSpy,
     refresh: refreshSpy
   })
@@ -103,6 +105,7 @@ describe('AccountProfilePage', () => {
     resetNuxtImportMocks()
     profileRef.value = buildProfile()
     pendingRef.value = false
+    errorRef.value = null
     settingsRef.value = {
       registration: {
         allowChangeUsername: false,
@@ -110,8 +113,18 @@ describe('AccountProfilePage', () => {
         enableProfileRace: true
       }
     }
-    updateSpy.mockClear()
-    refreshSpy.mockClear()
+    updateSpy.mockReset()
+    updateSpy.mockImplementation(async (payload: UserUpdatePayload): Promise<UserProfileVO> => {
+      const next = buildProfile({
+        ...(profileRef.value ?? {}),
+        nickname: payload.nickname ?? profileRef.value?.nickname ?? '',
+        bio: payload.bio ?? profileRef.value?.bio ?? ''
+      })
+      profileRef.value = next
+      return next
+    })
+    refreshSpy.mockReset()
+    refreshSpy.mockImplementation(async () => profileRef.value)
     feedback.success.mockClear()
     document.body.innerHTML = ''
   })
@@ -176,6 +189,83 @@ describe('AccountProfilePage', () => {
     await flushPromises()
 
     expect(leave()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('renders LoadErrorState on initial load failure and recovers after retry', async () => {
+    profileRef.value = null
+    errorRef.value = '资料加载失败，请稍后重试'
+
+    let attempt = 0
+    refreshSpy.mockImplementation(async () => {
+      attempt += 1
+      if (attempt === 1) {
+        errorRef.value = '服务器仍然不可用'
+        throw new Error('retry failed')
+      }
+      const loaded = buildProfile({ nickname: '重试恢复昵称' })
+      profileRef.value = loaded
+      errorRef.value = null
+      return loaded
+    })
+
+    const wrapper = mount(ProfilePage, { global })
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="account-profile-error"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="account-profile-error"]').text()).toContain('资料加载失败，请稍后重试')
+    expect(wrapper.find('[data-testid="account-profile-skeleton"]').exists()).toBe(false)
+    expect(wrapper.find('#acc-nickname').exists()).toBe(false)
+
+    // First retry rejects: onRetry must swallow the rejection and keep LoadErrorState updated
+    await wrapper.get('[data-testid="account-profile-retry"]').trigger('click')
+    await flushPromises()
+
+    expect(refreshSpy).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('[data-testid="account-profile-error"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="account-profile-error"]').text()).toContain('服务器仍然不可用')
+    expect(wrapper.find('#acc-nickname').exists()).toBe(false)
+
+    // Second retry succeeds: form renders with loaded profile data
+    await wrapper.get('[data-testid="account-profile-retry"]').trigger('click')
+    await flushPromises()
+
+    expect(refreshSpy).toHaveBeenCalledTimes(2)
+    expect(wrapper.find('[data-testid="account-profile-error"]').exists()).toBe(false)
+    expect((wrapper.get('#acc-nickname').element as HTMLInputElement).value).toBe('重试恢复昵称')
+    wrapper.unmount()
+  })
+
+  it('renders loading skeleton while profile is absent without an error', async () => {
+    profileRef.value = null
+    pendingRef.value = false
+    errorRef.value = null
+
+    const wrapper = mount(ProfilePage, { global })
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="account-profile-skeleton"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="account-profile-error"]').exists()).toBe(false)
+    expect(wrapper.find('#acc-nickname').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('keeps the edit form and inline saveError visible when update fails on an already-loaded profile', async () => {
+    updateSpy.mockImplementationOnce(async () => {
+      errorRef.value = '保存失败（共享错误状态）'
+      throw new Error('保存失败')
+    })
+
+    const wrapper = mount(ProfilePage, { global })
+    await flushPromises()
+
+    await wrapper.get('#acc-bio').setValue('New bio')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="account-profile-error"]').exists()).toBe(false)
+    expect(wrapper.find('#acc-nickname').exists()).toBe(true)
+    expect(wrapper.text()).toContain('保存失败')
     wrapper.unmount()
   })
 })
