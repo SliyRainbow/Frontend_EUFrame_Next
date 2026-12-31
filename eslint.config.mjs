@@ -512,6 +512,10 @@ export default withNuxt({
       varsIgnorePattern: '^_'
     }],
     '@typescript-eslint/unified-signatures': 'off',
+    // Existing codebase uses concise single-line callbacks such as `onMounted(() => { void load() })`.
+    '@stylistic/max-statements-per-line': 'off',
+    // Preserve compact single-line Vue tags and avoid churn against existing template assertions.
+    'vue/max-attributes-per-line': 'off',
     'vue/no-multiple-template-root': 'off',
     'vue/no-v-html': 'error',
     'vue/no-mutating-props': ['error', { shallowOnly: true }],
@@ -567,9 +571,9 @@ export default withNuxt({
       patterns: [
         ...sourceIsolationPatterns,
         ...uiStatePatterns,
-    { group: ['**/api/**', '**/services/**', '**/realtime/**', '**/presentation/**'],
-      allowTypeImports: true,
-      message: 'Models may share contract types but must not execute transport, presentation or reactive state.' }
+        { group: ['**/api/**', '**/services/**', '**/realtime/**', '**/presentation/**'],
+          allowTypeImports: true,
+          message: 'Models may share contract types but must not execute transport, presentation or reactive state.' }
       ]
     }]
   }

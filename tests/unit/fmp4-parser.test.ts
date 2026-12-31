@@ -40,7 +40,7 @@ function concat(...arrays: Uint8Array[]): Uint8Array {
   return out
 }
 
-function buildSyntheticObsFmp4Head(options: { mvhdDuration?: number; includeMvex?: boolean; includeSidx?: boolean } = {}): Uint8Array {
+function buildSyntheticObsFmp4Head(options: { mvhdDuration?: number, includeMvex?: boolean, includeSidx?: boolean } = {}): Uint8Array {
   const { mvhdDuration = 0, includeMvex = true, includeSidx = false } = options
   const ftyp = box('ftyp', new Uint8Array(16))
 
@@ -91,7 +91,7 @@ function buildSyntheticObsFmp4Head(options: { mvhdDuration?: number; includeMvex
   return concat(...parts)
 }
 
-function buildSyntheticMfra(entries: Array<{ time: number; moofOffset: number }>): Uint8Array {
+function buildSyntheticMfra(entries: Array<{ time: number, moofOffset: number }>): Uint8Array {
   // tfra v0: ver/flags(4) + trackId(4) + lengths(4)=0 + count(4) + entries*(time(4)+moofOffset(4)+1+1+1)
   const body = new Uint8Array(16 + entries.length * 11)
   const view = new DataView(body.buffer)

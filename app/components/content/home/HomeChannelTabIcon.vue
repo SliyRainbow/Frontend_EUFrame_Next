@@ -94,7 +94,7 @@ onBeforeUnmount(stopAnimation)
               '--tx': spark.tx,
               '--ty': spark.ty,
               '--rot': spark.rot,
-              animationDelay: `${spark.delayMs}ms`
+              'animationDelay': `${spark.delayMs}ms`
             }"
             aria-hidden="true"
           >

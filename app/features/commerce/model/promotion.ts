@@ -122,15 +122,15 @@ export interface SpendDiscount {
 export const SPEND_DISCOUNT_MAX_TIERS = 5
 export const SPEND_DISCOUNT_MAX_THRESHOLD = '1000000.00'
 
-export type SpendDiscountProblem =
-  | 'tiers'
-  | 'threshold'
-  | 'discount'
-  | 'discountTooLarge'
-  | 'duplicateThreshold'
-  | 'notIncreasing'
-  | 'window'
-  | 'alreadyOver'
+export type SpendDiscountProblem
+  = | 'tiers'
+    | 'threshold'
+    | 'discount'
+    | 'discountTooLarge'
+    | 'duplicateThreshold'
+    | 'notIncreasing'
+    | 'window'
+    | 'alreadyOver'
 
 /** 按门槛从低到高。 */
 export function sortTiers(tiers: SpendDiscountTier[]): SpendDiscountTier[] {
@@ -142,7 +142,7 @@ export function sortTiers(tiers: SpendDiscountTier[]): SpendDiscountTier[] {
  * 门槛越高减得越多（否则买得多反而减得少）；结束晚于开始、且在将来。
  */
 export function spendDiscountProblem(discount: SpendDiscount, now: Date): SpendDiscountProblem | null {
-  const tiers = discount.tiers.map((tier) => ({ threshold: tier.threshold.trim(), discount: tier.discount.trim() }))
+  const tiers = discount.tiers.map(tier => ({ threshold: tier.threshold.trim(), discount: tier.discount.trim() }))
   if (tiers.length === 0 || tiers.length > SPEND_DISCOUNT_MAX_TIERS) return 'tiers'
   for (const tier of tiers) {
     if (!moneyWithin(tier.threshold, 'positive', SPEND_DISCOUNT_MAX_THRESHOLD)) return 'threshold'

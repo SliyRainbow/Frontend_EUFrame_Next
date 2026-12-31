@@ -18,15 +18,15 @@ import {
   type FeedbackLike
 } from '../../app/services/httpErrorDispatch'
 
-interface ToastCall { variant: 'success' | 'error' | 'warning' | 'info'; input: unknown }
+interface ToastCall { variant: 'success' | 'error' | 'warning' | 'info', input: unknown }
 
-function makeFeedback(): { feedback: FeedbackLike; calls: ToastCall[] } {
+function makeFeedback(): { feedback: FeedbackLike, calls: ToastCall[] } {
   const calls: ToastCall[] = []
   const feedback: FeedbackLike = {
     success: (input) => { calls.push({ variant: 'success', input }) },
-    error:   (input) => { calls.push({ variant: 'error', input }) },
+    error: (input) => { calls.push({ variant: 'error', input }) },
     warning: (input) => { calls.push({ variant: 'warning', input }) },
-    info:    (input) => { calls.push({ variant: 'info', input }) }
+    info: (input) => { calls.push({ variant: 'info', input }) }
   }
   return { feedback, calls }
 }

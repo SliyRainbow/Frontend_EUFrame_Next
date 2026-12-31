@@ -51,7 +51,7 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
   'update:activeKey': [key: string]
   'update:searchValue': [value: string]
-  search: [value: string]
+  'search': [value: string]
 }>()
 
 const { t } = useI18n()

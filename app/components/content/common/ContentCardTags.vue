@@ -63,7 +63,9 @@ onBeforeUnmount(() => { if (open.value) emit('open-change', false) })
       :aria-controls="tagsId"
       class="content-card-tags__chip content-card-tags__more relative z-20 shrink-0 tabular-nums"
       @click.stop="open = !open"
-    >{{ open ? t('contentMeta.collapseTags') : `+${remaining}` }}</button>
+    >
+      {{ open ? t('contentMeta.collapseTags') : `+${remaining}` }}
+    </button>
   </div>
 </template>
 
@@ -101,5 +103,4 @@ onBeforeUnmount(() => { if (open.value) emit('open-change', false) })
   background: var(--md-sys-color-secondary-container);
   color: var(--md-sys-color-on-secondary-container);
 }
-
 </style>

@@ -14,19 +14,19 @@ const sampleSpec: RawOpenApiDocument = {
     description: '开放接口规范'
   },
   tags: [
-    { name: '认证与授权协议', description: 'OAuth 2.0 协议', 'x-domain': 'oauth' },
-    { name: '内容作品与创作', description: '作品流与详情', 'x-domain': 'content' }
+    { 'name': '认证与授权协议', 'description': 'OAuth 2.0 协议', 'x-domain': 'oauth' },
+    { 'name': '内容作品与创作', 'description': '作品流与详情', 'x-domain': 'content' }
   ],
   paths: {
     '/api/oauth/token': {
       post: {
-        tags: ['认证与授权协议'],
-        summary: '签发或轮换刷新 OAuth 2.0 访问令牌',
-        operationId: 'OAuth_token',
+        'tags': ['认证与授权协议'],
+        'summary': '签发或轮换刷新 OAuth 2.0 访问令牌',
+        'operationId': 'OAuth_token',
         'x-api-contract': 'protocol',
         'x-url-access': 'PROTOCOL_ENTRY',
         'x-domain': 'oauth',
-        requestBody: {
+        'requestBody': {
           required: true,
           content: {
             'application/x-www-form-urlencoded': {
@@ -41,8 +41,8 @@ const sampleSpec: RawOpenApiDocument = {
             }
           }
         },
-        responses: {
-          '200': {
+        'responses': {
+          200: {
             description: 'OK',
             content: {
               'application/json': {
@@ -61,18 +61,18 @@ const sampleSpec: RawOpenApiDocument = {
     },
     '/api/v1/content/articles/{articleId}': {
       get: {
-        tags: ['内容作品与创作'],
-        summary: '获取已发布作品完整详情',
-        operationId: 'ContentArticle_getDetail',
+        'tags': ['内容作品与创作'],
+        'summary': '获取已发布作品完整详情',
+        'operationId': 'ContentArticle_getDetail',
         'x-url-access': 'PUBLIC',
         'x-domain': 'content',
-        security: [],
-        parameters: [
+        'security': [],
+        'parameters': [
           { name: 'includeDraft', in: 'query', required: false, schema: { type: 'boolean', default: false } },
           { name: 'articleId', in: 'path', required: true, schema: { type: 'integer', format: 'int64' } }
         ],
-        responses: {
-          '200': {
+        'responses': {
+          200: {
             description: 'OK',
             content: {
               'application/json': {
@@ -86,17 +86,17 @@ const sampleSpec: RawOpenApiDocument = {
         }
       },
       delete: {
-        tags: ['内容作品与创作'],
-        summary: '删除本人作品稿件',
-        operationId: 'ContentArticleEdit_delete',
+        'tags': ['内容作品与创作'],
+        'summary': '删除本人作品稿件',
+        'operationId': 'ContentArticleEdit_delete',
         'x-url-access': 'USER',
         'x-domain': 'content',
-        security: [{ bearerAuth: [] }],
-        parameters: [
+        'security': [{ bearerAuth: [] }],
+        'parameters': [
           { name: 'articleId', in: 'path', required: true, schema: { type: 'integer', format: 'int64' } }
         ],
-        responses: {
-          '204': { description: 'No Content' }
+        'responses': {
+          204: { description: 'No Content' }
         }
       }
     }

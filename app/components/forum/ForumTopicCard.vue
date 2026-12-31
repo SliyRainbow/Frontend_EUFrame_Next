@@ -9,7 +9,7 @@ import type { ForumTopicSummary } from '../../features/forum/api/forum'
 import { formatForumScore, forumScoreIcon } from '../../features/forum/presentation/score'
 import ForumSubjectLink from './ForumSubjectLink.vue'
 
-const props = withDefaults(defineProps<{ topic: ForumTopicSummary; showBoard?: boolean }>(), { showBoard: true })
+const props = withDefaults(defineProps<{ topic: ForumTopicSummary, showBoard?: boolean }>(), { showBoard: true })
 const { t, n } = useI18n()
 const coverUrl = computed(() => safeImageUrl(props.topic.coverImage))
 const failedCover = ref('')
@@ -44,8 +44,12 @@ const activityLabel = computed(() => t(props.topic.replyCount > 0 ? 'forum.feed.
 
     <div class="forum-topic-card__content" :class="{ 'forum-topic-card__content--illustrated': showCover }">
       <div class="min-w-0">
-        <h3 class="forum-topic-card__title"><NuxtLink :to="`/community/topic/${topic.id}`" class="forum-topic-card__link">{{ topic.title }}</NuxtLink></h3>
-        <p v-if="excerpt" data-testid="forum-topic-excerpt" class="forum-topic-card__excerpt">{{ excerpt }}</p>
+        <h3 class="forum-topic-card__title">
+          <NuxtLink :to="`/community/topic/${topic.id}`" class="forum-topic-card__link">{{ topic.title }}</NuxtLink>
+        </h3>
+        <p v-if="excerpt" data-testid="forum-topic-excerpt" class="forum-topic-card__excerpt">
+          {{ excerpt }}
+        </p>
       </div>
       <img
         v-if="showCover"

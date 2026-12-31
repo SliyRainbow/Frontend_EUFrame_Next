@@ -101,7 +101,7 @@ describe('useFileUpload', () => {
 
   it('disposes old account uploads and cannot return their URLs to the new account', async () => {
     let release!: () => void
-    tasks.next = new Promise(resolve => { release = resolve })
+    tasks.next = new Promise((resolve) => { release = resolve })
     const uploader = setup()
     const old = uploader.upload(new File(['x'], 'private.png', { type: 'image/png' }))
     const rejected = expect(old).rejects.toMatchObject({ name: 'AbortError' })
@@ -111,7 +111,7 @@ describe('useFileUpload', () => {
     expect(uploader.uploading.value).toBe(false)
     expect(uploader.lastUrl.value).toBeNull()
     let finishNew!: () => void
-    tasks.next = new Promise(resolve => { finishNew = resolve })
+    tasks.next = new Promise((resolve) => { finishNew = resolve })
     const fresh = uploader.upload(new File(['y'], 'new.png', { type: 'image/png' }))
     await flushPromises()
     release()

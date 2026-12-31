@@ -84,7 +84,7 @@ describe('dependency audit policy', () => {
     })])
   })
 
-  it.each(['info', 'low', 'moderate', 'high', 'critical'])('blocks other %s advisories', severity => {
+  it.each(['info', 'low', 'moderate', 'high', 'critical'])('blocks other %s advisories', (severity) => {
     const audit = report({
       deepmerge: { name: 'deepmerge', severity, via: [finding({ severity, url: 'https://github.com/advisories/GHSA-new-issue' })] }
     })
@@ -96,7 +96,7 @@ describe('dependency audit policy', () => {
     { dependency: 'another-package' },
     { range: '<=9.0.0' },
     { severity: 'high' }
-  ])('does not expand the rejection to changed advisory fields: %j', changes => {
+  ])('does not expand the rejection to changed advisory fields: %j', (changes) => {
     const source = finding(changes)
     const audit = report({ deepmerge: { name: 'deepmerge', severity: source.severity, via: [source] } })
     expect(assessNpmAudit(audit, rejection()).blocking).toHaveLength(1)
@@ -110,7 +110,7 @@ describe('dependency audit policy', () => {
     expect(result.rejected[0].packages).toEqual([])
   })
 
-  it.each([undefined, null, {}])('fails closed without valid CVE evidence: %j', evidence => {
+  it.each([undefined, null, {}])('fails closed without valid CVE evidence: %j', (evidence) => {
     expect(() => assessNpmAudit(report(), evidence)).toThrow('rejection could not be verified')
   })
 
@@ -178,7 +178,7 @@ describe('dependency audit policy', () => {
   it.each([
     { name: 'another-package' }, { dependency: 'another-package' },
     { url: 'https://github.com/advisories/GHSA-new-issue' }, { range: '<=5.0.0' }, { severity: 'critical' }
-  ])('keeps changed or new advisory scope blocking: %j', changes => {
+  ])('keeps changed or new advisory scope blocking: %j', (changes) => {
     const source = picomatchFinding(changes)
     const audit = report({ picomatch: { name: 'picomatch', severity: source.severity, via: [source] } })
     expect(assessNpmAudit(audit, undefined, withdrawal()).blocking).toHaveLength(1)
@@ -192,7 +192,7 @@ describe('dependency audit policy', () => {
     expect(result.withdrawn[0].packages).toEqual([])
   })
 
-  it.each([undefined, null, {}])('fails closed when withdrawal evidence is absent: %j', evidence => {
+  it.each([undefined, null, {}])('fails closed when withdrawal evidence is absent: %j', (evidence) => {
     expect(() => assessNpmAudit(picomatchReport(), undefined, evidence)).toThrow('withdrawal could not be verified')
   })
 
@@ -202,7 +202,7 @@ describe('dependency audit policy', () => {
     { html_url: 'https://example.com/advisory' }, { description: 'A different withdrawal rationale.' },
     { vulnerabilities: [] },
     { vulnerabilities: [{ package: { ecosystem: 'npm', name: 'picomatch' }, vulnerable_version_range: '<=5.0.0' }] }
-  ])('fails closed if the advisory is reinstated or the verified evidence changes: %j', changes => {
+  ])('fails closed if the advisory is reinstated or the verified evidence changes: %j', (changes) => {
     const evidence = withdrawal()
     expect(() => assessNpmAudit(picomatchReport(), undefined, {
       ...evidence, advisory: { ...evidence.advisory, ...changes }
@@ -226,7 +226,7 @@ describe('dependency audit policy', () => {
     }
   })
 
-  it.each([picomatchAdvisoryRecordUrl, picomatchCveRecordUrl])('fails closed when a withdrawal source is unavailable: %s', unavailableUrl => {
+  it.each([picomatchAdvisoryRecordUrl, picomatchCveRecordUrl])('fails closed when a withdrawal source is unavailable: %s', (unavailableUrl) => {
     const fetchRecord = vi.fn().mockImplementation(async (url: string) => ({
       ok: url !== unavailableUrl, status: 503, json: async () => ({})
     }))

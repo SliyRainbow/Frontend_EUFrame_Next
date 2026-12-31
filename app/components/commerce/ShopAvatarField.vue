@@ -72,8 +72,12 @@ async function onCropped(blob: Blob) {
     <MerchantAvatar :src="previewUrl" :name="shopName" size="lg" />
     <div class="min-w-0 space-y-2">
       <div>
-        <p class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">{{ t('merchant.settings.avatar.title') }}</p>
-        <p class="text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{{ t('merchant.settings.avatar.hint') }}</p>
+        <p class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">
+          {{ t('merchant.settings.avatar.title') }}
+        </p>
+        <p class="text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t('merchant.settings.avatar.hint') }}
+        </p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <md-outlined-button
@@ -94,7 +98,9 @@ async function onCropped(blob: Blob) {
           {{ t('merchant.settings.avatar.reset') }}
         </md-text-button>
       </div>
-      <p v-if="error" data-testid="shop-avatar-error" role="alert" class="text-xs text-[var(--md-sys-color-error)]">{{ error }}</p>
+      <p v-if="error" data-testid="shop-avatar-error" role="alert" class="text-xs text-[var(--md-sys-color-error)]">
+        {{ error }}
+      </p>
       <p v-else-if="unsaved" data-testid="shop-avatar-unsaved" class="text-xs text-[var(--md-sys-color-primary)]">
         {{ t('merchant.settings.avatar.unsaved') }}
       </p>

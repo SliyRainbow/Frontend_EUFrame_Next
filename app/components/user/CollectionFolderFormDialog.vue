@@ -19,7 +19,7 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{
   close: []
-  submit: [payload: { name: string; description: string; visibility: CollectionVisibility }]
+  submit: [payload: { name: string, description: string, visibility: CollectionVisibility }]
 }>()
 
 const { t } = useI18n()

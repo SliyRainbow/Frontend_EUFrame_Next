@@ -312,7 +312,7 @@ describe('AdminCommerceOrderDetailPage', () => {
   it('loads a new route target and discards a slower previous order with private shipping data', async () => {
     setMockRoute({ path: '/admin/commerce/orders/42', params: { id: '42' } })
     let resolve!: (value: ReturnType<typeof detail>) => void
-    api.fetchAdminOrder.mockReturnValueOnce(new Promise(res => { resolve = res }))
+    api.fetchAdminOrder.mockReturnValueOnce(new Promise((res) => { resolve = res }))
     const wrapper = mount(OrderDetailPage, { global })
     await flushPromises()
     api.fetchAdminOrder.mockResolvedValue({ ...detail(), order: { ...detail().order, id: '43', orderNo: 'CURRENT-ORDER' } })

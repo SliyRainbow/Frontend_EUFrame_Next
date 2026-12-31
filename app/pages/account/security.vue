@@ -148,105 +148,107 @@ function triggerHeroAction() {
       </div>
 
       <template v-else>
-      <div class="flex min-w-0 items-center gap-4 sm:gap-5">
-        <!-- MD3 环形进度评分 -->
-        <div class="relative grid size-20 shrink-0 place-items-center">
-          <svg
-            class="size-20 -rotate-90"
-            viewBox="0 0 80 80"
-            xmlns="http://www.w3.org/2000/svg"
-            aria-hidden="true"
-          >
-            <circle
-              cx="40"
-              cy="40"
-              :r="RING_RADIUS"
-              fill="var(--ef-content-card-surface)"
-              stroke="var(--md-sys-color-surface-container-highest)"
-              stroke-width="6"
-            />
-            <circle
-              cx="40"
-              cy="40"
-              :r="RING_RADIUS"
-              fill="none"
-              :stroke="riskRingColor"
-              stroke-width="6"
-              stroke-linecap="round"
-              :stroke-dasharray="RING_CIRCUMFERENCE"
-              :stroke-dashoffset="ringDashOffset"
-              class="transition-[stroke-dashoffset,stroke] duration-300"
-            />
-          </svg>
-          <span class="absolute text-2xl font-extrabold tracking-tight tabular-nums text-[var(--md-sys-color-on-surface)]">
-            {{ security.score }}
-          </span>
-        </div>
-
-        <div class="min-w-0 flex-1">
-          <div class="flex flex-wrap items-center gap-2">
-            <h2 class="text-base font-bold text-[var(--md-sys-color-on-surface)]">
-              {{ t('account.security.hero.heading') }}
-            </h2>
-            <span
-              :class="[
-                'inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-xs font-semibold',
-                riskTagClass
-              ]"
+        <div class="flex min-w-0 items-center gap-4 sm:gap-5">
+          <!-- MD3 环形进度评分 -->
+          <div class="relative grid size-20 shrink-0 place-items-center">
+            <svg
+              class="size-20 -rotate-90"
+              viewBox="0 0 80 80"
+              xmlns="http://www.w3.org/2000/svg"
+              aria-hidden="true"
             >
-              <UIcon :name="riskIcon" class="size-3.5" />
-              <span>{{ riskLabel }}</span>
+              <circle
+                cx="40"
+                cy="40"
+                :r="RING_RADIUS"
+                fill="var(--ef-content-card-surface)"
+                stroke="var(--md-sys-color-surface-container-highest)"
+                stroke-width="6"
+              />
+              <circle
+                cx="40"
+                cy="40"
+                :r="RING_RADIUS"
+                fill="none"
+                :stroke="riskRingColor"
+                stroke-width="6"
+                stroke-linecap="round"
+                :stroke-dasharray="RING_CIRCUMFERENCE"
+                :stroke-dashoffset="ringDashOffset"
+                class="transition-[stroke-dashoffset,stroke] duration-300"
+              />
+            </svg>
+            <span class="absolute text-2xl font-extrabold tracking-tight tabular-nums text-[var(--md-sys-color-on-surface)]">
+              {{ security.score }}
             </span>
           </div>
 
-          <p class="mt-1.5 text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
-            <template v-if="firstMissingActionKey">
-              <span>{{ t('account.security.hero.prompt') }}</span>
-              <span class="font-semibold text-[var(--md-sys-color-on-surface)]">{{ t(firstMissingActionKey) }}</span>
-            </template>
-            <template v-else>
-              <span>{{ t('account.security.hero.allDone') }}</span>
-            </template>
-          </p>
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="text-base font-bold text-[var(--md-sys-color-on-surface)]">
+                {{ t('account.security.hero.heading') }}
+              </h2>
+              <span
+                :class="[
+                  'inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-xs font-semibold',
+                  riskTagClass
+                ]"
+              >
+                <UIcon :name="riskIcon" class="size-3.5" />
+                <span>{{ riskLabel }}</span>
+              </span>
+            </div>
 
-          <!-- 安全项完成度胶囊组 -->
-          <ul class="mt-3 flex flex-wrap items-center gap-2" :aria-label="t('account.security.hero.checklistLabel')">
-            <li
-              v-for="item in securityChecks"
-              :key="item.key"
-              :class="[
-                'inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-xs font-medium',
-                item.done
-                  ? 'bg-[var(--md-sys-color-secondary-container)]/80 text-[var(--md-sys-color-on-secondary-container)]'
-                  : 'bg-[var(--ef-content-card-surface)] text-[var(--md-sys-color-on-surface-variant)]'
-              ]"
-            >
-              <UIcon
-                :name="item.done ? 'i-lucide-check' : 'i-lucide-circle-dashed'"
-                :class="['size-3.5', item.done ? 'text-[var(--md-sys-color-primary)]' : 'opacity-65']"
-              />
-              <span>{{ t(item.labelKey) }}</span>
-            </li>
-          </ul>
+            <p class="mt-1.5 text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+              <template v-if="firstMissingActionKey">
+                <span>{{ t('account.security.hero.prompt') }}</span>
+                <span class="font-semibold text-[var(--md-sys-color-on-surface)]">{{ t(firstMissingActionKey) }}</span>
+              </template>
+              <template v-else>
+                <span>{{ t('account.security.hero.allDone') }}</span>
+              </template>
+            </p>
+
+            <!-- 安全项完成度胶囊组 -->
+            <ul class="mt-3 flex flex-wrap items-center gap-2" :aria-label="t('account.security.hero.checklistLabel')">
+              <li
+                v-for="item in securityChecks"
+                :key="item.key"
+                :class="[
+                  'inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-xs font-medium',
+                  item.done
+                    ? 'bg-[var(--md-sys-color-secondary-container)]/80 text-[var(--md-sys-color-on-secondary-container)]'
+                    : 'bg-[var(--ef-content-card-surface)] text-[var(--md-sys-color-on-surface-variant)]'
+                ]"
+              >
+                <UIcon
+                  :name="item.done ? 'i-lucide-check' : 'i-lucide-circle-dashed'"
+                  :class="['size-3.5', item.done ? 'text-[var(--md-sys-color-primary)]' : 'opacity-65']"
+                />
+                <span>{{ t(item.labelKey) }}</span>
+              </li>
+            </ul>
+          </div>
         </div>
-      </div>
 
-      <div v-if="firstMissingActionKey && heroActionEnabled" class="shrink-0 sm:self-center">
-        <button
-          type="button"
-          class="inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--md-sys-color-primary)] px-4 text-xs font-semibold text-[var(--md-sys-color-on-primary)] transition hover:opacity-90"
-          @click="triggerHeroAction"
-        >
-          <span>{{ t(firstMissingActionKey) }}</span>
-          <UIcon name="i-lucide-arrow-right" class="size-3.5" />
-        </button>
-      </div>
+        <div v-if="firstMissingActionKey && heroActionEnabled" class="shrink-0 sm:self-center">
+          <button
+            type="button"
+            class="inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--md-sys-color-primary)] px-4 text-xs font-semibold text-[var(--md-sys-color-on-primary)] transition hover:opacity-90"
+            @click="triggerHeroAction"
+          >
+            <span>{{ t(firstMissingActionKey) }}</span>
+            <UIcon name="i-lucide-arrow-right" class="size-3.5" />
+          </button>
+        </div>
       </template>
     </article>
 
     <!-- 账号设置 -->
     <article class="ef-account-panel p-5 sm:p-6">
-      <h2 class="text-base font-bold text-[var(--md-sys-color-on-surface)]">{{ t('account.security.settings.title') }}</h2>
+      <h2 class="text-base font-bold text-[var(--md-sys-color-on-surface)]">
+        {{ t('account.security.settings.title') }}
+      </h2>
 
       <ul class="mt-4 space-y-3">
         <!-- 密码 -->
@@ -485,7 +487,9 @@ function triggerHeroAction() {
 
     <!-- 社交账号绑定 -->
     <article class="ef-account-panel p-5 sm:p-6">
-      <h2 class="text-base font-bold text-[var(--md-sys-color-on-surface)]">{{ t('account.security.social.title') }}</h2>
+      <h2 class="text-base font-bold text-[var(--md-sys-color-on-surface)]">
+        {{ t('account.security.social.title') }}
+      </h2>
 
       <ul class="mt-4 space-y-3">
         <li data-testid="account-security-qq-row" class="ef-account-subcard flex items-center justify-between gap-3 px-4 py-3.5">

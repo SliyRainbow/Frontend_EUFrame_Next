@@ -40,7 +40,7 @@ async function signInMockedCreator(page: Page) {
         contentType: 'application/problem+json',
         json: apiProblem(401, 'api.authentication_required')
       }))
-  await context.route('**/api/v1/auth/login', async route => {
+  await context.route('**/api/v1/auth/login', async (route) => {
     signedIn = true
     await context.addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     await fulfill(route, profile)

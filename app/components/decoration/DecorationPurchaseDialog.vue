@@ -31,8 +31,8 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  close: []
-  purchased: [receipt: PurchaseReceipt]
+  'close': []
+  'purchased': [receipt: PurchaseReceipt]
   /** 价格在打开之后被改过：商城该重新上货 */
   'price-changed': []
 }>()
@@ -141,9 +141,15 @@ async function wearNow() {
           <DecorationPreview :item="item" :avatar-url="profile?.avatar" :nickname="profile?.nickname" />
         </div>
         <div class="min-w-0">
-          <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ kindLabel(item.kind, t) }}</p>
-          <p class="truncate font-semibold text-[var(--md-sys-color-on-surface)]">{{ item.name }}</p>
-          <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ durationLabel(item.durationDays, t) }}</p>
+          <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+            {{ kindLabel(item.kind, t) }}
+          </p>
+          <p class="truncate font-semibold text-[var(--md-sys-color-on-surface)]">
+            {{ item.name }}
+          </p>
+          <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+            {{ durationLabel(item.durationDays, t) }}
+          </p>
         </div>
       </div>
 
@@ -167,13 +173,17 @@ async function wearNow() {
 
     <template #actions>
       <template v-if="receipt">
-        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">{{ t('decoration.purchase.later') }}</button>
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">
+          {{ t('decoration.purchase.later') }}
+        </button>
         <button type="button" data-testid="decoration-purchase-wear" :disabled="busy" class="ui-dialog-btn ui-dialog-btn--primary" @click="wearNow">
           {{ t('decoration.purchase.wearNow') }}
         </button>
       </template>
       <template v-else>
-        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">{{ t('common.cancel') }}</button>
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">
+          {{ t('common.cancel') }}
+        </button>
         <button type="button" data-testid="decoration-purchase-confirm" :disabled="!canBuy" class="ui-dialog-btn ui-dialog-btn--primary" @click="buy">
           {{ busy
             ? t('systemShop.paying')

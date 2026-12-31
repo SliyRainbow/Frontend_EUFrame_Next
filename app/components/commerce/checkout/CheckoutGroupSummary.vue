@@ -51,22 +51,30 @@ const gap = computed(() => {
   >
     <div class="flex justify-between gap-3">
       <dt>{{ t('pages.checkout.summary.goods') }}</dt>
-      <dd class="tabular-nums">{{ goods }}</dd>
+      <dd class="tabular-nums">
+        {{ goods }}
+      </dd>
     </div>
     <div v-if="discount" class="flex justify-between gap-3">
       <dt>{{ t('pages.checkout.summary.discount') }}</dt>
-      <dd data-testid="checkout-summary-discount" class="tabular-nums text-[var(--md-sys-color-error)]">−{{ discount }}</dd>
+      <dd data-testid="checkout-summary-discount" class="tabular-nums text-[var(--md-sys-color-error)]">
+        −{{ discount }}
+      </dd>
     </div>
     <div class="flex justify-between gap-3">
       <dt>{{ t('pages.checkout.summary.shipping') }}</dt>
-      <dd data-testid="checkout-summary-shipping" class="tabular-nums">{{ shipping ?? t('pages.checkout.summary.freeShipping') }}</dd>
+      <dd data-testid="checkout-summary-shipping" class="tabular-nums">
+        {{ shipping ?? t('pages.checkout.summary.freeShipping') }}
+      </dd>
     </div>
     <p v-if="gap" data-testid="checkout-summary-gap" class="text-[var(--md-sys-color-primary)]">
       {{ t('pages.checkout.summary.freeShippingGap', { amount: gap }) }}
     </p>
     <div class="flex justify-between gap-3 text-sm font-medium text-[var(--md-sys-color-on-surface)]">
       <dt>{{ t('pages.checkout.summary.subtotal') }}</dt>
-      <dd data-testid="checkout-summary-subtotal" class="tabular-nums">{{ subtotal }}</dd>
+      <dd data-testid="checkout-summary-subtotal" class="tabular-nums">
+        {{ subtotal }}
+      </dd>
     </div>
   </dl>
 </template>

@@ -60,7 +60,7 @@ export interface AdminProductCategoryRow extends AdminProductCategory {
  * 孤儿按顶层处理——数据异常时让行可见，比悄悄消失更容易被发现。</p>
  */
 export function flattenCategoryTree(categories: AdminProductCategory[]): AdminProductCategoryRow[] {
-  const ids = new Set(categories.map((category) => category.id))
+  const ids = new Set(categories.map(category => category.id))
   const isRoot = (category: AdminProductCategory) => category.parentId === null || !ids.has(category.parentId)
   const byPosition = (a: AdminProductCategory, b: AdminProductCategory) => a.position - b.position
 

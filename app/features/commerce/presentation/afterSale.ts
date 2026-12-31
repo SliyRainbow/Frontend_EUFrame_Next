@@ -123,8 +123,8 @@ export function afterSaleStatusTone(status: AfterSaleStatus): string {
 export function resolutionAuthor(detail: AfterSaleDetail): OrderActor | null {
   const { afterSale, timeline } = detail
   if (!afterSale.resolutionNote) return null
-  const quoted = [...timeline].reverse().find((event) => event.note === afterSale.resolutionNote)
+  const quoted = [...timeline].reverse().find(event => event.note === afterSale.resolutionNote)
   if (quoted) return quoted.actor
-  const arrival = [...timeline].reverse().find((event) => event.to === afterSale.status && event.from !== event.to)
+  const arrival = [...timeline].reverse().find(event => event.to === afterSale.status && event.from !== event.to)
   return arrival?.actor ?? null
 }

@@ -10,7 +10,7 @@ import { resetNuxtImportMocks } from '#imports'
 import ProductCategoryPicker from '../../../app/components/commerce/ProductCategoryPicker.vue'
 
 const storefrontApi = vi.hoisted(() => ({ fetchStorefrontCategories: vi.fn() }))
-vi.mock('../../../app/features/commerce/api/storefront', async (importOriginal) => ({
+vi.mock('../../../app/features/commerce/api/storefront', async importOriginal => ({
   ...(await importOriginal<typeof import('../../../app/features/commerce/api/storefront')>()),
   ...storefrontApi
 }))

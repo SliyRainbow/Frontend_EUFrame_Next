@@ -97,7 +97,7 @@ describe('AdminCommerceProductsPage', () => {
 
   it('discards an approval response from the previous account without reloading or announcing it', async () => {
     let resolve!: (value: AdminProduct) => void
-    api.approveProduct.mockReturnValue(new Promise(res => { resolve = res }))
+    api.approveProduct.mockReturnValue(new Promise((res) => { resolve = res }))
     const wrapper = mount(ProductsPage, { global })
     await flushPromises()
     await wrapper.get('[data-testid="admin-products-approve-1"]').trigger('click')

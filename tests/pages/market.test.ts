@@ -158,7 +158,7 @@ describe('MarketPage', () => {
     storefront.loaded.value = false
     storefront.error.value = new Error('offline')
     let finish!: () => void
-    storefront.refresh.mockImplementation(() => new Promise<void>(resolve => {
+    storefront.refresh.mockImplementation(() => new Promise<void>((resolve) => {
       storefront.pending.value = true
       finish = () => {
         storefront.items.value = [product()]
@@ -204,12 +204,12 @@ describe('MarketPage', () => {
     storefront.error.value = new Error('catalogue offline')
     let finishHero!: () => void
     let finishCatalogue!: () => void
-    discovery.refresh.mockImplementation(() => new Promise<void>(resolve => {
+    discovery.refresh.mockImplementation(() => new Promise<void>((resolve) => {
       discovery.pending.value = true
       discovery.error.value = null
       finishHero = () => { discovery.data.value = { arrivals: [product()], promotions: [], departments: [] }; discovery.pending.value = false; resolve() }
     }))
-    storefront.refresh.mockImplementation(() => new Promise<void>(resolve => {
+    storefront.refresh.mockImplementation(() => new Promise<void>((resolve) => {
       storefront.pending.value = true
       storefront.error.value = null
       finishCatalogue = () => { storefront.items.value = [product()]; storefront.loaded.value = true; storefront.pending.value = false; resolve() }

@@ -126,7 +126,7 @@ describe('useStorefront', () => {
     await flushPromises()
     await state.loadMore()
 
-    expect(state.items.value.map((item) => item.id)).toEqual(['1a', '1b', '2a', '2b'])
+    expect(state.items.value.map(item => item.id)).toEqual(['1a', '1b', '2a', '2b'])
     expect(state.hasMore.value).toBe(true)
   })
 
@@ -195,12 +195,12 @@ describe('useStorefront', () => {
     await flushPromises()
 
     // 换分类是换了一份列表，不是翻页；留着旧卡片会让人以为新分类里有这些商品
-    expect(state.items.value.map((item) => item.id)).toEqual(['7'])
+    expect(state.items.value.map(item => item.id)).toEqual(['7'])
     expect(seen).toEqual([null, null, '7'])
   })
 
   it('carries every filter through to the loader', async () => {
-    const seen: Array<{ categoryId?: string | null; sort?: string; keyword?: string | null }> = []
+    const seen: Array<{ categoryId?: string | null, sort?: string, keyword?: string | null }> = []
     const { categoryId, sort, keyword, state } = setup({
       loader: async (params) => { seen.push(params); return page([], 1) }
     })
@@ -216,7 +216,7 @@ describe('useStorefront', () => {
 
     // 三者互相独立：换分类不清排序与关键词（对齐淘宝"换类目不清排序"）
     expect(seen.at(-1)).toMatchObject({ categoryId: '7', sort: 'price_asc', keyword: '徽章' })
-    expect(seen.map((params) => params.sort)).toEqual(['latest', 'price_asc', 'price_asc', 'price_asc'])
+    expect(seen.map(params => params.sort)).toEqual(['latest', 'price_asc', 'price_asc', 'price_asc'])
   })
 
   it('replaces the list when the sort changes, instead of appending', async () => {
@@ -230,16 +230,16 @@ describe('useStorefront', () => {
     sort.value = 'price_desc'
     await flushPromises()
 
-    expect(state.items.value.map((item) => item.id)).toEqual(['price_desc-all'])
+    expect(state.items.value.map(item => item.id)).toEqual(['price_desc-all'])
     expect(state.loaded.value).toBe(true)
 
     sort.value = 'sales_desc'
     await flushPromises()
-    expect(state.items.value.map((item) => item.id)).toEqual(['sales_desc-all'])
+    expect(state.items.value.map(item => item.id)).toEqual(['sales_desc-all'])
 
     sort.value = 'rating_desc'
     await flushPromises()
-    expect(state.items.value.map((item) => item.id)).toEqual(['rating_desc-all'])
+    expect(state.items.value.map(item => item.id)).toEqual(['rating_desc-all'])
   })
 
   it('hands control back to the user once the auto-load window is full', async () => {
@@ -300,9 +300,9 @@ describe('useStorefront', () => {
   it('discards an old next page before the replacement first page has arrived', async () => {
     let finishOld!: (value: StorefrontProductPage) => void
     let finishNew!: (value: StorefrontProductPage) => void
-    const { sort, state } = setup({ loader: async params => {
-      if (params.sort === 'price_asc') return new Promise(resolve => { finishNew = resolve })
-      if (params.page === 2) return new Promise(resolve => { finishOld = resolve })
+    const { sort, state } = setup({ loader: async (params) => {
+      if (params.sort === 'price_asc') return new Promise((resolve) => { finishNew = resolve })
+      if (params.page === 2) return new Promise((resolve) => { finishOld = resolve })
       return page([product('old-first')], 2)
     } })
     await flushPromises()
@@ -319,7 +319,7 @@ describe('useStorefront', () => {
 
   it('does not carry a stale pagination failure into a different category', async () => {
     let rejectOld!: (reason: Error) => void
-    const { categoryId, state } = setup({ loader: async params => {
+    const { categoryId, state } = setup({ loader: async (params) => {
       if (params.page === 2) return new Promise((_resolve, reject) => { rejectOld = reject })
       return page([product(params.categoryId ?? 'all')], 2)
     }, categoryLoader: async () => [] })

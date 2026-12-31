@@ -38,7 +38,7 @@ const CHARACTER_HIT_MESH_IDS = new Set([
 ])
 
 /** 扒边探头态下双爪由「捧木牌」平滑插值至「上下并排贴紧左侧栏边沿」的局部骨骼目标位姿 */
-const PEEK_PAW_TARGETS: Record<string, { targetX: number; targetY: number; angleRad: number; scale: number }> = {
+const PEEK_PAW_TARGETS: Record<string, { targetX: number, targetY: number, angleRad: number, scale: number }> = {
   ArtMeshHandwearR: { targetX: 4240, targetY: -4635, angleRad: -1.34, scale: 0.8 },
   ArtMeshHandwearL: { targetX: 4450, targetY: -5035, angleRad: -1.08, scale: 0.8 }
 }
@@ -80,7 +80,7 @@ export class MascotWebGLRenderer {
   private readonly torsoTexture: WebGLTexture
   private readonly torsoBuffers: MeshGpuBuffers
   private readonly torsoScratch = new Float32Array((TORSO_PERIMETER_COUNT + 1) * 2)
-  private readonly characterParts: { id: string; indices: number[] }[]
+  private readonly characterParts: { id: string, indices: number[] }[]
   private readonly signBinding: {
     surface: MascotSignSurfaceSpec
     anchors: BarycentricUVAnchor[]

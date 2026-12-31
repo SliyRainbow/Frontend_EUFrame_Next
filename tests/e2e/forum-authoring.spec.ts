@@ -26,7 +26,7 @@ test('author saves, edits and publishes a draft, manages replies, then deletes t
   await editor.fill('初始草稿正文。')
   await editor.press('End')
   await editor.press('Enter')
-  await editor.evaluate(element => {
+  await editor.evaluate((element) => {
     const clipboard = new DataTransfer()
     clipboard.setData('text/html', '<div data-hide="reply"><p>回复后阅读。</p></div>')
     element.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: clipboard }))

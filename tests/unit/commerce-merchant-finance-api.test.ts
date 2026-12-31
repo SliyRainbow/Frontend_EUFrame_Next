@@ -21,7 +21,7 @@ import {
 import { ApiError, type FetchOptions, type Fetcher } from '../../app/services/http'
 
 function recordingFetcher<T>(data: T) {
-  const calls: Array<{ url: string; options: FetchOptions }> = []
+  const calls: Array<{ url: string, options: FetchOptions }> = []
   const fetcher = vi.fn(async (url: string, options: FetchOptions) => {
     calls.push({ url, options })
     return { data }

@@ -47,8 +47,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   'update:release': [release: GameReleaseDraft]
   'update:downloadPolicy': [assetId: string, policy: DownloadPolicy]
-  move: [direction: -1 | 1]
-  remove: []
+  'move': [direction: -1 | 1]
+  'remove': []
 }>()
 
 const { t } = useI18n()
@@ -140,9 +140,15 @@ function value(event: Event): string {
         <span class="truncate" :class="{ 'text-[var(--md-sys-color-on-surface-variant)]': !release.versionName.trim() }">{{ title }}</span>
       </h3>
       <div class="flex shrink-0 items-center gap-1">
-        <button type="button" class="grid size-9 place-items-center rounded-full hover:bg-[var(--md-sys-color-surface-container-high)] disabled:opacity-40" :disabled="index === 0" :title="t('creator.game.moveReleaseUp')" :aria-label="t('creator.game.moveReleaseUp')" @click="emit('move', -1)"><UIcon name="i-lucide-arrow-up" class="size-4" /></button>
-        <button type="button" class="grid size-9 place-items-center rounded-full hover:bg-[var(--md-sys-color-surface-container-high)] disabled:opacity-40" :disabled="index === count - 1" :title="t('creator.game.moveReleaseDown')" :aria-label="t('creator.game.moveReleaseDown')" @click="emit('move', 1)"><UIcon name="i-lucide-arrow-down" class="size-4" /></button>
-        <button :data-testid="`game-release-remove-${index}`" type="button" class="grid size-9 place-items-center rounded-full text-[var(--md-sys-color-error)] hover:bg-[var(--md-sys-color-error-container)]" :title="t('creator.game.removeRelease')" :aria-label="t('creator.game.removeRelease')" @click="emit('remove')"><UIcon name="i-lucide-trash-2" class="size-4" /></button>
+        <button type="button" class="grid size-9 place-items-center rounded-full hover:bg-[var(--md-sys-color-surface-container-high)] disabled:opacity-40" :disabled="index === 0" :title="t('creator.game.moveReleaseUp')" :aria-label="t('creator.game.moveReleaseUp')" @click="emit('move', -1)">
+          <UIcon name="i-lucide-arrow-up" class="size-4" />
+        </button>
+        <button type="button" class="grid size-9 place-items-center rounded-full hover:bg-[var(--md-sys-color-surface-container-high)] disabled:opacity-40" :disabled="index === count - 1" :title="t('creator.game.moveReleaseDown')" :aria-label="t('creator.game.moveReleaseDown')" @click="emit('move', 1)">
+          <UIcon name="i-lucide-arrow-down" class="size-4" />
+        </button>
+        <button :data-testid="`game-release-remove-${index}`" type="button" class="grid size-9 place-items-center rounded-full text-[var(--md-sys-color-error)] hover:bg-[var(--md-sys-color-error-container)]" :title="t('creator.game.removeRelease')" :aria-label="t('creator.game.removeRelease')" @click="emit('remove')">
+          <UIcon name="i-lucide-trash-2" class="size-4" />
+        </button>
       </div>
     </header>
 
@@ -165,8 +171,12 @@ function value(event: Event): string {
     <section class="space-y-3" :aria-label="t('creator.game.packagesSection')">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h4 class="text-sm font-semibold">{{ t('creator.game.packagesSection') }}</h4>
-          <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('creator.game.packagesHint') }}</p>
+          <h4 class="text-sm font-semibold">
+            {{ t('creator.game.packagesSection') }}
+          </h4>
+          <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t('creator.game.packagesHint') }}
+          </p>
         </div>
         <button :data-testid="`game-add-package-${index}`" type="button" class="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-surface-container-high)] disabled:opacity-40" :disabled="release.packages.length >= GAME_LIMITS.packagesPerRelease" @click="update({ packages: [...release.packages, createGamePackage()] })">
           <UIcon name="i-lucide-file-plus" class="size-4" />
@@ -176,7 +186,9 @@ function value(event: Event): string {
       <div v-for="(item, packageIndex) in release.packages" :key="item.key" :data-testid="`game-package-${index}-${packageIndex}`" class="grid min-w-0 grid-cols-1 gap-3 rounded-lg bg-[var(--md-sys-color-surface-container-low)] p-3 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1.15fr)_auto]">
         <div>
           <MediaAssetField :model-value="item.assetId" :label="t('creator.game.packageFile')" kind="archive" layout="row" required :test-id="`game-package-file-${index}-${packageIndex}`" @update:model-value="updatePackage(packageIndex, { assetId: $event })" @asset-picked="packagePicked(packageIndex, $event)" />
-          <p v-if="issueText(`packages.${packageIndex}.assetId`)" role="alert" class="mt-1 text-xs text-[var(--md-sys-color-error)]">{{ issueText(`packages.${packageIndex}.assetId`) }}</p>
+          <p v-if="issueText(`packages.${packageIndex}.assetId`)" role="alert" class="mt-1 text-xs text-[var(--md-sys-color-error)]">
+            {{ issueText(`packages.${packageIndex}.assetId`) }}
+          </p>
         </div>
         <div class="grid min-w-0 grid-cols-1 content-start gap-3 sm:grid-cols-2">
           <label class="block space-y-1.5">
@@ -188,9 +200,15 @@ function value(event: Event): string {
           <UMdSelect size="md" :model-value="item.architecture" :options="architectureOptions" :label="t('creator.game.architecture')" :test-id="`game-package-architecture-${index}-${packageIndex}`" @update:model-value="updatePackage(packageIndex, { architecture: $event as GameArchitecture })" />
         </div>
         <div class="flex items-start gap-1 lg:flex-col">
-          <button type="button" class="grid size-9 place-items-center rounded-full hover:bg-[var(--md-sys-color-surface-container-high)] disabled:opacity-40" :disabled="packageIndex === 0" :title="t('creator.editor.moveUp')" :aria-label="t('creator.editor.moveUp')" @click="update({ packages: moved(release.packages, packageIndex, -1) })"><UIcon name="i-lucide-arrow-up" class="size-4" /></button>
-          <button type="button" class="grid size-9 place-items-center rounded-full hover:bg-[var(--md-sys-color-surface-container-high)] disabled:opacity-40" :disabled="packageIndex === release.packages.length - 1" :title="t('creator.editor.moveDown')" :aria-label="t('creator.editor.moveDown')" @click="update({ packages: moved(release.packages, packageIndex, 1) })"><UIcon name="i-lucide-arrow-down" class="size-4" /></button>
-          <button type="button" class="grid size-9 place-items-center rounded-full text-[var(--md-sys-color-error)] hover:bg-[var(--md-sys-color-error-container)]" :title="t('creator.game.removePackage')" :aria-label="t('creator.game.removePackage')" @click="update({ packages: release.packages.filter((_, itemIndex) => itemIndex !== packageIndex) })"><UIcon name="i-lucide-trash-2" class="size-4" /></button>
+          <button type="button" class="grid size-9 place-items-center rounded-full hover:bg-[var(--md-sys-color-surface-container-high)] disabled:opacity-40" :disabled="packageIndex === 0" :title="t('creator.editor.moveUp')" :aria-label="t('creator.editor.moveUp')" @click="update({ packages: moved(release.packages, packageIndex, -1) })">
+            <UIcon name="i-lucide-arrow-up" class="size-4" />
+          </button>
+          <button type="button" class="grid size-9 place-items-center rounded-full hover:bg-[var(--md-sys-color-surface-container-high)] disabled:opacity-40" :disabled="packageIndex === release.packages.length - 1" :title="t('creator.editor.moveDown')" :aria-label="t('creator.editor.moveDown')" @click="update({ packages: moved(release.packages, packageIndex, 1) })">
+            <UIcon name="i-lucide-arrow-down" class="size-4" />
+          </button>
+          <button type="button" class="grid size-9 place-items-center rounded-full text-[var(--md-sys-color-error)] hover:bg-[var(--md-sys-color-error-container)]" :title="t('creator.game.removePackage')" :aria-label="t('creator.game.removePackage')" @click="update({ packages: release.packages.filter((_, itemIndex) => itemIndex !== packageIndex) })">
+            <UIcon name="i-lucide-trash-2" class="size-4" />
+          </button>
         </div>
       </div>
     </section>
@@ -198,8 +216,12 @@ function value(event: Event): string {
     <section class="space-y-3" :aria-label="t('creator.game.linksSection')">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h4 class="text-sm font-semibold">{{ t('creator.game.linksSection') }}</h4>
-          <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('creator.game.linkPrivacy') }}</p>
+          <h4 class="text-sm font-semibold">
+            {{ t('creator.game.linksSection') }}
+          </h4>
+          <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t('creator.game.linkPrivacy') }}
+          </p>
         </div>
         <button :data-testid="`game-add-link-${index}`" type="button" class="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-surface-container-high)] disabled:opacity-40" :disabled="release.links.length >= GAME_LIMITS.linksPerRelease" @click="update({ links: [...release.links, createGameDownloadLink()] })">
           <UIcon name="i-lucide-link" class="size-4" />
@@ -227,9 +249,15 @@ function value(event: Event): string {
           <UMdSelect size="md" :model-value="link.downloadPolicy ?? 'ALLOW'" :options="downloadOptions" :label="t('download.settings.permission')" :test-id="`game-link-policy-${index}-${linkIndex}`" @update:model-value="updateLink(linkIndex, { downloadPolicy: $event as DownloadPolicy })" />
         </div>
         <div class="flex items-start gap-1 lg:flex-col">
-          <button type="button" class="grid size-9 place-items-center rounded-full hover:bg-[var(--md-sys-color-surface-container-high)] disabled:opacity-40" :disabled="linkIndex === 0" :title="t('creator.editor.moveUp')" :aria-label="t('creator.editor.moveUp')" @click="update({ links: moved(release.links, linkIndex, -1) })"><UIcon name="i-lucide-arrow-up" class="size-4" /></button>
-          <button type="button" class="grid size-9 place-items-center rounded-full hover:bg-[var(--md-sys-color-surface-container-high)] disabled:opacity-40" :disabled="linkIndex === release.links.length - 1" :title="t('creator.editor.moveDown')" :aria-label="t('creator.editor.moveDown')" @click="update({ links: moved(release.links, linkIndex, 1) })"><UIcon name="i-lucide-arrow-down" class="size-4" /></button>
-          <button type="button" class="grid size-9 place-items-center rounded-full text-[var(--md-sys-color-error)] hover:bg-[var(--md-sys-color-error-container)]" :title="t('creator.game.removeLink')" :aria-label="t('creator.game.removeLink')" @click="update({ links: release.links.filter((_, itemIndex) => itemIndex !== linkIndex) })"><UIcon name="i-lucide-trash-2" class="size-4" /></button>
+          <button type="button" class="grid size-9 place-items-center rounded-full hover:bg-[var(--md-sys-color-surface-container-high)] disabled:opacity-40" :disabled="linkIndex === 0" :title="t('creator.editor.moveUp')" :aria-label="t('creator.editor.moveUp')" @click="update({ links: moved(release.links, linkIndex, -1) })">
+            <UIcon name="i-lucide-arrow-up" class="size-4" />
+          </button>
+          <button type="button" class="grid size-9 place-items-center rounded-full hover:bg-[var(--md-sys-color-surface-container-high)] disabled:opacity-40" :disabled="linkIndex === release.links.length - 1" :title="t('creator.editor.moveDown')" :aria-label="t('creator.editor.moveDown')" @click="update({ links: moved(release.links, linkIndex, 1) })">
+            <UIcon name="i-lucide-arrow-down" class="size-4" />
+          </button>
+          <button type="button" class="grid size-9 place-items-center rounded-full text-[var(--md-sys-color-error)] hover:bg-[var(--md-sys-color-error-container)]" :title="t('creator.game.removeLink')" :aria-label="t('creator.game.removeLink')" @click="update({ links: release.links.filter((_, itemIndex) => itemIndex !== linkIndex) })">
+            <UIcon name="i-lucide-trash-2" class="size-4" />
+          </button>
         </div>
       </div>
     </section>

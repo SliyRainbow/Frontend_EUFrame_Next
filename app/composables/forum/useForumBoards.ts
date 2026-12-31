@@ -15,7 +15,7 @@ import { useRequestScope } from '../ui/useRequestScope'
 import { fetchForumBoards, setForumBoardFollowing, type ForumBoard } from '../../features/forum/api/forum'
 import { ApiError, type Fetcher } from '../../services/http'
 
-interface BoardLoad { controller: AbortController; promise: Promise<void> }
+interface BoardLoad { controller: AbortController, promise: Promise<void> }
 const activeLoads = new WeakMap<object, BoardLoad>()
 
 export function useForumBoards(options: { immediate?: boolean } = {}) {

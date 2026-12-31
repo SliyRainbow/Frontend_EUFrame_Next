@@ -15,7 +15,7 @@ const { rows, total, failed, pending, hasMore, load } = useForumInspectionPage(
   () => props.topicId,
   (page, signal) => fetchAdminForumTopicHistory(props.topicId, page, { signal })
 )
-watch(total, value => { if (value != null) emit('count', value) })
+watch(total, (value) => { if (value != null) emit('count', value) })
 
 function label(event: AdminForumTopicEvent) {
   return topicEventActions(event).map((action) => {
@@ -40,7 +40,9 @@ function label(event: AdminForumTopicEvent) {
       v-else-if="rows.length || !failed"
       :events="rows" test-prefix="forum-topic-event-" :empty-message="t(`${NS}.noHistory`)"
     >
-      <template #action="{ event }">{{ label(event) }}</template>
+      <template #action="{ event }">
+        {{ label(event) }}
+      </template>
       <template #default="{ event }">
         <p>{{ event.operatorName }}</p>
         <p

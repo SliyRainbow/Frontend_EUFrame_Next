@@ -219,7 +219,9 @@ onMounted(() => { void load() })
         data-testid="merchant-order-detail-after-sale-hold"
         class="flex flex-wrap items-center justify-between gap-3 rounded-[var(--md-sys-shape-large)] bg-[var(--md-custom-color-warning-container)] px-4 py-3 text-sm text-[var(--md-custom-color-on-warning-container)]"
       >
-        <p class="min-w-0 flex-1">{{ t('merchant.orderDetail.afterSaleHold') }}</p>
+        <p class="min-w-0 flex-1">
+          {{ t('merchant.orderDetail.afterSaleHold') }}
+        </p>
         <NuxtLink
           :to="`/merchant/after-sales/${holdingAfterSale.id}`"
           data-testid="merchant-order-detail-after-sale-link"
@@ -283,19 +285,25 @@ onMounted(() => { void load() })
               fallback-icon="i-lucide-package"
             />
             <div class="min-w-0 flex-1">
-              <p class="truncate text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ line.productTitle }}</p>
+              <p class="truncate text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+                {{ line.productTitle }}
+              </p>
               <span class="mt-0.5 inline-block rounded bg-[var(--md-sys-color-surface-container)] px-1.5 py-0.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">
                 {{ line.skuName }}
               </span>
             </div>
             <div class="shrink-0 text-right text-sm tabular-nums text-[var(--md-sys-color-on-surface)]">
               <p class="font-medium">
-                <template v-if="line.unitPriceAmount">¥{{ line.unitPriceAmount }}</template>
+                <template v-if="line.unitPriceAmount">
+                  ¥{{ line.unitPriceAmount }}
+                </template>
                 <template v-if="line.unitPricePoints !== null">
                   {{ line.unitPriceAmount ? ' / ' : '' }}{{ line.unitPricePoints }} {{ t('merchant.orders.points') }}
                 </template>
               </p>
-              <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">× {{ line.quantity }}</p>
+              <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                × {{ line.quantity }}
+              </p>
             </div>
           </li>
         </ul>
@@ -306,11 +314,15 @@ onMounted(() => { void load() })
             <dd
               data-testid="merchant-order-detail-payment-method"
               class="rounded-full bg-[var(--md-sys-color-surface-container)] px-2.5 py-0.5 font-medium text-[var(--md-sys-color-on-surface)]"
-            >{{ t(`merchant.orderDetail.paymentMethodValue.${order.paymentMethod.toLowerCase()}`) }}</dd>
+            >
+              {{ t(`merchant.orderDetail.paymentMethodValue.${order.paymentMethod.toLowerCase()}`) }}
+            </dd>
           </dl>
           <p class="ml-auto text-base font-bold tabular-nums text-[var(--md-sys-color-primary)]">
             <span class="mr-1.5 text-xs font-normal text-[var(--md-sys-color-on-surface-variant)]">{{ t('merchant.orderDetail.total') }}</span>
-            <template v-if="!isZeroAmount(order.totalAmount)">¥{{ order.totalAmount }}</template>
+            <template v-if="!isZeroAmount(order.totalAmount)">
+              ¥{{ order.totalAmount }}
+            </template>
             <template v-if="order.totalPoints > 0">
               {{ isZeroAmount(order.totalAmount) ? '' : ' / ' }}{{ order.totalPoints }} {{ t('merchant.orders.points') }}
             </template>
@@ -330,33 +342,53 @@ onMounted(() => { void load() })
         </h3>
         <dl class="space-y-2 text-xs sm:text-sm">
           <div class="flex items-center justify-between gap-3">
-            <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">{{ t('merchant.orders.buyer') }}</dt>
+            <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t('merchant.orders.buyer') }}
+            </dt>
             <dd class="inline-flex items-center justify-end gap-1.5 text-right leading-none font-medium text-[var(--md-sys-color-on-surface)]">
               <BuyerAvatar :src="detail?.order.buyerAvatarUrl" :name="detail?.order.buyerName" size="sm" />
               <span class="leading-none">{{ detail?.order.buyerName ?? t('merchant.orders.buyerUnknown') }}</span>
             </dd>
           </div>
           <div class="flex justify-between gap-3">
-            <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">{{ t('merchant.orders.receiver') }}</dt>
+            <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t('merchant.orders.receiver') }}
+            </dt>
             <dd class="text-right font-medium text-[var(--md-sys-color-on-surface)]">
               {{ order.shipment.receiverName }} <span class="font-mono font-normal">{{ order.shipment.receiverPhone }}</span>
             </dd>
           </div>
           <div class="flex justify-between gap-3">
-            <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">{{ t('merchant.orderDetail.address') }}</dt>
-            <dd class="text-right text-[var(--md-sys-color-on-surface)]">{{ formatShippingAddress(order.shipment) }}</dd>
+            <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t('merchant.orderDetail.address') }}
+            </dt>
+            <dd class="text-right text-[var(--md-sys-color-on-surface)]">
+              {{ formatShippingAddress(order.shipment) }}
+            </dd>
           </div>
           <div v-if="order.shipment.postalCode" class="flex justify-between gap-3">
-            <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">{{ t('merchant.orderDetail.postalCode') }}</dt>
-            <dd class="font-mono text-[var(--md-sys-color-on-surface)]">{{ order.shipment.postalCode }}</dd>
+            <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t('merchant.orderDetail.postalCode') }}
+            </dt>
+            <dd class="font-mono text-[var(--md-sys-color-on-surface)]">
+              {{ order.shipment.postalCode }}
+            </dd>
           </div>
           <div v-if="order.shipment.trackingNo" class="flex justify-between gap-3 border-t border-[var(--md-sys-color-outline-variant)]/50 pt-2">
-            <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">{{ t('merchant.orders.tracking') }}</dt>
-            <dd class="text-right"><TrackingLink :carrier="order.shipment.carrier" :tracking-no="order.shipment.trackingNo" /></dd>
+            <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t('merchant.orders.tracking') }}
+            </dt>
+            <dd class="text-right">
+              <TrackingLink :carrier="order.shipment.carrier" :tracking-no="order.shipment.trackingNo" />
+            </dd>
           </div>
           <div v-if="order.shipment.merchantNote" class="flex justify-between gap-3">
-            <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">{{ t('merchant.orderDetail.shipNote') }}</dt>
-            <dd class="text-right text-[var(--md-sys-color-on-surface)]">{{ order.shipment.merchantNote }}</dd>
+            <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t('merchant.orderDetail.shipNote') }}
+            </dt>
+            <dd class="text-right text-[var(--md-sys-color-on-surface)]">
+              {{ order.shipment.merchantNote }}
+            </dd>
           </div>
         </dl>
       </div>
@@ -387,7 +419,9 @@ onMounted(() => { void load() })
                 {{ formatOrderTime(event.createdAt, locale) }}
               </time>
             </div>
-            <p v-if="event.note" class="mt-0.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ event.note }}</p>
+            <p v-if="event.note" class="mt-0.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+              {{ event.note }}
+            </p>
           </li>
         </ol>
       </div>
@@ -447,7 +481,9 @@ onMounted(() => { void load() })
         </div>
       </form>
       <template #actions>
-        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="shipDialogOpen = false">{{ t('common.cancel') }}</button>
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="shipDialogOpen = false">
+          {{ t('common.cancel') }}
+        </button>
         <button
           data-testid="merchant-order-detail-ship-confirm"
           type="button"

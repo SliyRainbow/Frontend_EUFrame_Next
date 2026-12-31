@@ -58,7 +58,7 @@ describe('creator media library page', () => {
       makeAsset({ id: '5', originalFilename: 'unused-banner.png', status: 'READY', inUse: false })
     ]
 
-    const fetchMock = vi.fn((url: string, options?: { method?: string; query?: Record<string, unknown>; body?: unknown }) => {
+    const fetchMock = vi.fn((url: string, options?: { method?: string, query?: Record<string, unknown>, body?: unknown }) => {
       if (url === '/api/v1/media' && (!options?.method || options.method === 'GET')) {
         const kw = String(options?.query?.keyword ?? '')
         const filtered = kw ? assets.filter(item => item.originalFilename.includes(kw)) : assets

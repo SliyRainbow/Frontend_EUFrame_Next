@@ -30,7 +30,7 @@ test('editors curate channel Hero picks, write recommendations, resolve conflict
     available: boolean
     recommendation: string
   }> = []
-  const writes: Array<{ version: number; items: Array<{ articleId: string; recommendation: string }> }> = []
+  const writes: Array<{ version: number, items: Array<{ articleId: string, recommendation: string }> }> = []
 
   const profile = {
     id: '42',
@@ -46,9 +46,9 @@ test('editors curate channel Hero picks, write recommendations, resolve conflict
   }
   await page.route('**/api/v1/me/profile', route => route.fulfill({ status: signedIn ? 200 : 401,
     contentType: 'application/json',
-    body: JSON.stringify(signedIn ? { data: profile } : apiProblem(401, "api.authentication_required", '请先登录'))
+    body: JSON.stringify(signedIn ? { data: profile } : apiProblem(401, 'api.authentication_required', '请先登录'))
   }))
-  await page.route('**/api/v1/auth/login', async route => {
+  await page.route('**/api/v1/auth/login', async (route) => {
     signedIn = true
     await page.context().addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     await route.fulfill({
@@ -92,10 +92,10 @@ test('editors curate channel Hero picks, write recommendations, resolve conflict
     contentType: 'application/json',
     body: JSON.stringify({ data: paged([work]) })
   }))
-  await page.route('**/api/v1/admin/content/highlights**', async route => {
+  await page.route('**/api/v1/admin/content/highlights**', async (route) => {
     const type = new URL(route.request().url()).searchParams.get('type') ?? 'VIDEO'
     if (route.request().method() === 'PUT') {
-      const payload = route.request().postDataJSON() as { version: number; items: Array<{ articleId: string; recommendation: string }> }
+      const payload = route.request().postDataJSON() as { version: number, items: Array<{ articleId: string, recommendation: string }> }
       writes.push(payload)
       if (conflict) {
         conflict = false
@@ -117,7 +117,7 @@ test('editors curate channel Hero picks, write recommendations, resolve conflict
         }]
         await route.fulfill({ status: 409,
           contentType: 'application/problem+json',
-          json: apiProblem(409, "api.conflict", "当前分区的精选配置已被其他编辑更新，请重新加载后再保存")
+          json: apiProblem(409, 'api.conflict', '当前分区的精选配置已被其他编辑更新，请重新加载后再保存')
         })
         return
       }
@@ -142,11 +142,11 @@ test('editors curate channel Hero picks, write recommendations, resolve conflict
     await route.fulfill({
       contentType: 'application/json',
       body: JSON.stringify({ data: {
-          type,
-          heroSlotCount: type === 'VIDEO' || type === 'MUSIC' ? 5 : 6,
-          version,
-          items: type === 'GAME' ? curatedItems : []
-        } })
+        type,
+        heroSlotCount: type === 'VIDEO' || type === 'MUSIC' ? 5 : 6,
+        version,
+        items: type === 'GAME' ? curatedItems : []
+      } })
     })
   })
 

@@ -82,7 +82,7 @@ export function useAdminChannelHeroPicks(
     items.value = items.value.map((item, index) => ({ ...item, position: index + 1 }))
   }
 
-  function applyServerState(data: { type: ContentType; heroSlotCount: number; version: number; items: ChannelHeroPickItem[] }) {
+  function applyServerState(data: { type: ContentType, heroSlotCount: number, version: number, items: ChannelHeroPickItem[] }) {
     const resolvedChannel = resolveChannelHeroType(data?.type) ?? activeChannel.value
     activeChannel.value = resolvedChannel
     heroSlotCount.value = typeof data?.heroSlotCount === 'number' ? data.heroSlotCount : defaultSlotCount(resolvedChannel)

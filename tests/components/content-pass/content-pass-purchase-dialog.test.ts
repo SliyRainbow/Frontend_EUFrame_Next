@@ -23,7 +23,7 @@ const feedback = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: 
 vi.mock('../../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
 
 const wallet = vi.hoisted(() => ({
-  current: null as { points: number; balance: string } | null,
+  current: null as { points: number, balance: string } | null,
   load: vi.fn(async () => null),
   refresh: vi.fn(async () => null)
 }))
@@ -80,7 +80,7 @@ describe('ContentPassPurchaseDialog', () => {
 
   it('does not show a completed payment or refresh a new session after logout', async () => {
     let resolve!: (receipt: typeof RECEIPT) => void
-    api.purchasePass.mockReturnValue(new Promise(res => { resolve = res }))
+    api.purchasePass.mockReturnValue(new Promise((res) => { resolve = res }))
     const wrapper = mountDialog(offer({ ageAttestationRequired: false, shortensCurrent: false }))
     await confirmButton(wrapper).trigger('click')
     const signal = api.purchasePass.mock.calls[0]![1].signal as AbortSignal
@@ -98,7 +98,7 @@ describe('ContentPassPurchaseDialog', () => {
 
   it('does not let an old receipt replace a reopened purchase', async () => {
     let resolve!: (receipt: typeof RECEIPT) => void
-    api.purchasePass.mockReturnValue(new Promise(res => { resolve = res }))
+    api.purchasePass.mockReturnValue(new Promise((res) => { resolve = res }))
     const target = offer({ ageAttestationRequired: false, shortensCurrent: false })
     const wrapper = mountDialog(target)
     await confirmButton(wrapper).trigger('click')

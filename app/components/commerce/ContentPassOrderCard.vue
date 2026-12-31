@@ -38,7 +38,9 @@ function formatDateTime(iso: string | null): string {
         <UIcon name="i-lucide-sparkles" class="size-6" />
       </div>
       <div class="min-w-0 flex-1">
-        <p class="line-clamp-1 text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ order.name }}</p>
+        <p class="line-clamp-1 text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+          {{ order.name }}
+        </p>
         <div class="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">
           <span class="inline-flex items-center rounded-md bg-[var(--ef-content-card-surface)] px-2 py-0.5">
             {{ durationLabel(order.durationDays, t) }}

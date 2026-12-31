@@ -27,7 +27,7 @@ vi.mock('../../app/features/commerce/api/merchantWorkspace', () => workspaceApi)
 const authState = {
   isAuthenticated: ref(true),
   sessionKey: ref('session-merchant-1'),
-  currentUser: ref<{ id: string; username: string; nickname: string } | null>({
+  currentUser: ref<{ id: string, username: string, nickname: string } | null>({
     id: '7',
     username: 'shopkeeper',
     nickname: '店主小明'

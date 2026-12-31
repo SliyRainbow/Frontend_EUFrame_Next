@@ -526,109 +526,113 @@ onBeforeUnmount(() => {
 
           <template v-else>
             <section v-if="dailyTasks.length">
-            <div class="mb-3 flex flex-wrap items-baseline gap-2">
-              <h3 class="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
-                {{ t('account.growth.tasks.daily') }}
+              <div class="mb-3 flex flex-wrap items-baseline gap-2">
+                <h3 class="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
+                  {{ t('account.growth.tasks.daily') }}
+                </h3>
+                <span class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                  {{ t('account.growth.tasks.dailyHint') }}
+                </span>
+              </div>
+              <ul class="grid gap-3 lg:grid-cols-2">
+                <li
+                  v-for="task in dailyTasks"
+                  :key="task.taskCode || task.name"
+                  class="ef-account-subcard flex items-center justify-between gap-4 px-4 py-3.5"
+                >
+                  <div class="min-w-0 flex-1">
+                    <div class="truncate text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+                      {{ task.name }}
+                    </div>
+                    <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+                      <span
+                        v-if="task.rewardExp"
+                        class="inline-flex h-5 items-center gap-1 rounded-full bg-[var(--md-sys-color-primary-container)]/75 px-2 text-[0.6875rem] font-semibold tabular-nums text-[var(--md-sys-color-on-primary-container)]"
+                      >
+                        <UIcon name="i-lucide-zap" class="size-3" />
+                        <span>+{{ task.rewardExp }} EXP</span>
+                      </span>
+                      <span
+                        v-if="task.rewardPoints"
+                        class="inline-flex h-5 items-center gap-1 rounded-full bg-[var(--md-sys-color-secondary-container)] px-2 text-[0.6875rem] font-semibold tabular-nums text-[var(--md-sys-color-on-secondary-container)]"
+                      >
+                        <UIcon name="i-lucide-coins" class="size-3" />
+                        <span>+{{ task.rewardPoints }}</span>
+                      </span>
+                    </div>
+                  </div>
+
+                  <div class="flex shrink-0 flex-col items-end gap-2">
+                    <div class="text-xs tabular-nums">
+                      <span
+                        :class="task.doneCount > 0
+                          ? 'font-bold text-[var(--md-sys-color-primary)]'
+                          : 'font-semibold text-[var(--md-sys-color-on-surface-variant)]'"
+                      >{{ task.doneCount }}</span>
+                      <span class="text-[var(--md-sys-color-on-surface-variant)]">/{{ task.totalCount }}</span>
+                    </div>
+                    <div class="h-1.5 w-20 overflow-hidden rounded-full bg-[var(--md-sys-color-surface-container-highest)] sm:w-24">
+                      <div
+                        class="h-full rounded-full bg-[var(--md-sys-color-primary)] transition-all"
+                        :style="{ width: `${taskProgress(task)}%` }"
+                      />
+                    </div>
+                  </div>
+                </li>
+              </ul>
+            </section>
+
+            <section v-if="onceTasks.length">
+              <h3 class="mb-3 text-sm font-bold text-[var(--md-sys-color-on-surface)]">
+                {{ t('account.growth.tasks.recommended') }}
               </h3>
-              <span class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
-                {{ t('account.growth.tasks.dailyHint') }}
-              </span>
-            </div>
-            <ul class="grid gap-3 lg:grid-cols-2">
-              <li
-                v-for="task in dailyTasks"
-                :key="task.taskCode || task.name"
-                class="ef-account-subcard flex items-center justify-between gap-4 px-4 py-3.5"
-              >
-                <div class="min-w-0 flex-1">
-                  <div class="truncate text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ task.name }}</div>
-                  <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
-                    <span
-                      v-if="task.rewardExp"
-                      class="inline-flex h-5 items-center gap-1 rounded-full bg-[var(--md-sys-color-primary-container)]/75 px-2 text-[0.6875rem] font-semibold tabular-nums text-[var(--md-sys-color-on-primary-container)]"
-                    >
-                      <UIcon name="i-lucide-zap" class="size-3" />
-                      <span>+{{ task.rewardExp }} EXP</span>
-                    </span>
-                    <span
-                      v-if="task.rewardPoints"
-                      class="inline-flex h-5 items-center gap-1 rounded-full bg-[var(--md-sys-color-secondary-container)] px-2 text-[0.6875rem] font-semibold tabular-nums text-[var(--md-sys-color-on-secondary-container)]"
-                    >
-                      <UIcon name="i-lucide-coins" class="size-3" />
-                      <span>+{{ task.rewardPoints }}</span>
-                    </span>
+              <ul class="grid gap-3 lg:grid-cols-2">
+                <li
+                  v-for="task in onceTasks"
+                  :key="task.taskCode || task.name"
+                  class="ef-account-subcard flex items-center justify-between gap-4 px-4 py-3.5"
+                >
+                  <div class="min-w-0 flex-1">
+                    <div class="truncate text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+                      {{ task.name }}
+                    </div>
+                    <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+                      <span
+                        v-if="task.rewardExp"
+                        class="inline-flex h-5 items-center gap-1 rounded-full bg-[var(--md-sys-color-primary-container)]/75 px-2 text-[0.6875rem] font-semibold tabular-nums text-[var(--md-sys-color-on-primary-container)]"
+                      >
+                        <UIcon name="i-lucide-zap" class="size-3" />
+                        <span>+{{ task.rewardExp }} EXP</span>
+                      </span>
+                      <span
+                        v-if="task.rewardPoints"
+                        class="inline-flex h-5 items-center gap-1 rounded-full bg-[var(--md-sys-color-secondary-container)] px-2 text-[0.6875rem] font-semibold tabular-nums text-[var(--md-sys-color-on-secondary-container)]"
+                      >
+                        <UIcon name="i-lucide-coins" class="size-3" />
+                        <span>+{{ task.rewardPoints }}</span>
+                      </span>
+                    </div>
                   </div>
-                </div>
 
-                <div class="flex shrink-0 flex-col items-end gap-2">
-                  <div class="text-xs tabular-nums">
-                    <span
-                      :class="task.doneCount > 0
-                        ? 'font-bold text-[var(--md-sys-color-primary)]'
-                        : 'font-semibold text-[var(--md-sys-color-on-surface-variant)]'"
-                    >{{ task.doneCount }}</span>
-                    <span class="text-[var(--md-sys-color-on-surface-variant)]">/{{ task.totalCount }}</span>
+                  <div class="flex shrink-0 flex-col items-end gap-2">
+                    <div class="text-xs tabular-nums">
+                      <span
+                        :class="task.doneCount > 0
+                          ? 'font-bold text-[var(--md-sys-color-primary)]'
+                          : 'font-semibold text-[var(--md-sys-color-on-surface-variant)]'"
+                      >{{ task.doneCount }}</span>
+                      <span class="text-[var(--md-sys-color-on-surface-variant)]">/{{ task.totalCount }}</span>
+                    </div>
+                    <div class="h-1.5 w-20 overflow-hidden rounded-full bg-[var(--md-sys-color-surface-container-highest)] sm:w-24">
+                      <div
+                        class="h-full rounded-full bg-[var(--md-sys-color-primary)] transition-all"
+                        :style="{ width: `${taskProgress(task)}%` }"
+                      />
+                    </div>
                   </div>
-                  <div class="h-1.5 w-20 overflow-hidden rounded-full bg-[var(--md-sys-color-surface-container-highest)] sm:w-24">
-                    <div
-                      class="h-full rounded-full bg-[var(--md-sys-color-primary)] transition-all"
-                      :style="{ width: `${taskProgress(task)}%` }"
-                    />
-                  </div>
-                </div>
-              </li>
-            </ul>
-          </section>
-
-          <section v-if="onceTasks.length">
-            <h3 class="mb-3 text-sm font-bold text-[var(--md-sys-color-on-surface)]">
-              {{ t('account.growth.tasks.recommended') }}
-            </h3>
-            <ul class="grid gap-3 lg:grid-cols-2">
-              <li
-                v-for="task in onceTasks"
-                :key="task.taskCode || task.name"
-                class="ef-account-subcard flex items-center justify-between gap-4 px-4 py-3.5"
-              >
-                <div class="min-w-0 flex-1">
-                  <div class="truncate text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ task.name }}</div>
-                  <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
-                    <span
-                      v-if="task.rewardExp"
-                      class="inline-flex h-5 items-center gap-1 rounded-full bg-[var(--md-sys-color-primary-container)]/75 px-2 text-[0.6875rem] font-semibold tabular-nums text-[var(--md-sys-color-on-primary-container)]"
-                    >
-                      <UIcon name="i-lucide-zap" class="size-3" />
-                      <span>+{{ task.rewardExp }} EXP</span>
-                    </span>
-                    <span
-                      v-if="task.rewardPoints"
-                      class="inline-flex h-5 items-center gap-1 rounded-full bg-[var(--md-sys-color-secondary-container)] px-2 text-[0.6875rem] font-semibold tabular-nums text-[var(--md-sys-color-on-secondary-container)]"
-                    >
-                      <UIcon name="i-lucide-coins" class="size-3" />
-                      <span>+{{ task.rewardPoints }}</span>
-                    </span>
-                  </div>
-                </div>
-
-                <div class="flex shrink-0 flex-col items-end gap-2">
-                  <div class="text-xs tabular-nums">
-                    <span
-                      :class="task.doneCount > 0
-                        ? 'font-bold text-[var(--md-sys-color-primary)]'
-                        : 'font-semibold text-[var(--md-sys-color-on-surface-variant)]'"
-                    >{{ task.doneCount }}</span>
-                    <span class="text-[var(--md-sys-color-on-surface-variant)]">/{{ task.totalCount }}</span>
-                  </div>
-                  <div class="h-1.5 w-20 overflow-hidden rounded-full bg-[var(--md-sys-color-surface-container-highest)] sm:w-24">
-                    <div
-                      class="h-full rounded-full bg-[var(--md-sys-color-primary)] transition-all"
-                      :style="{ width: `${taskProgress(task)}%` }"
-                    />
-                  </div>
-                </div>
-              </li>
-            </ul>
-          </section>
+                </li>
+              </ul>
+            </section>
 
             <EmptyState v-if="!dailyTasks.length && !onceTasks.length" plain icon="i-lucide-list-checks" :message="t('account.growth.tasks.empty')" />
           </template>
@@ -658,7 +662,9 @@ onBeforeUnmount(() => {
           <EmptyState v-else-if="!expLogs.length" plain icon="i-lucide-history" :message="t('account.growth.expLog.empty')" />
           <ul v-else data-testid="growth-logs-list" class="divide-y divide-[var(--md-sys-color-outline-variant)]/35">
             <li v-for="(log, idx) in expLogs" :key="idx" class="flex items-center justify-between gap-3 py-3 text-sm first:pt-0 last:pb-0">
-              <div class="min-w-0 flex-1 truncate text-[var(--md-sys-color-on-surface)]">{{ log.description }}</div>
+              <div class="min-w-0 flex-1 truncate text-[var(--md-sys-color-on-surface)]">
+                {{ log.description }}
+              </div>
               <span class="shrink-0 text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]">{{ formatBusinessDateTime(log.createTime, locale) }}</span>
               <span
                 :class="[

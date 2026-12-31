@@ -187,7 +187,7 @@ test('content detail preserves exact IDs and retries subtitles through the real 
     personalized: false, seed: 42, reasons: []
   }))
   await page.route(`**/api/v1/content/articles/${ADMIN_ID}`, route => fulfillApi(route, articleDetail()))
-  await page.route('**/api/v1/media/4/grants', route => {
+  await page.route('**/api/v1/media/4/grants', (route) => {
     expect(route.request().method()).toBe('POST')
     expect(route.request().postDataJSON()).toEqual({ purpose: 'PREVIEW' })
     return fulfillApi(route, {

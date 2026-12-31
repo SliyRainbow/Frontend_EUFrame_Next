@@ -8,15 +8,15 @@ async function mockSession(context: BrowserContext) {
   const profile = { id: '42', username: 'auth-review', nickname: 'Auth review', role: 'USER', level: 1, experience: 0 }
   await mockAuthenticatedBackground(context)
   await context.route('**/api/v1/me/profile', route => route.fulfill({ status: signedIn ? 200 : 401, contentType: 'application/json', body: JSON.stringify(signedIn ? { data: profile } : { code: 401 }) }))
-  await context.route('**/api/v1/messages/unread', route => route.fulfill({ contentType: 'application/json', body: "{\"data\":{\"total\":0}}" }))
-  await context.route('**/api/v1/messages/notifications/unread', route => route.fulfill({ contentType: 'application/json', body: "{\"data\":{\"total\":0}}" }))
-  await context.route('**/api/v1/auth/login', async route => {
+  await context.route('**/api/v1/messages/unread', route => route.fulfill({ contentType: 'application/json', body: '{"data":{"total":0}}' }))
+  await context.route('**/api/v1/messages/notifications/unread', route => route.fulfill({ contentType: 'application/json', body: '{"data":{"total":0}}' }))
+  await context.route('**/api/v1/auth/login', async (route) => {
     signedIn = true
     await context.addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     const { id, username, nickname } = profile
     await route.fulfill({ json: { data: { id, username, nickname } } })
   })
-  await context.route('**/api/v1/auth/logout', async route => {
+  await context.route('**/api/v1/auth/logout', async (route) => {
     signedIn = false
     await route.fulfill({ status: 204, headers: {
       'set-cookie': 'euframe_session_hint=; Path=/; Max-Age=0; SameSite=Lax'
@@ -119,7 +119,7 @@ for (const channel of ['recommended', 'latest'] as const) {
     await context.route('**/api/v1/recommendations/interests', route => route.fulfill({ json: {
       data: { options: [], declared: [], onboardingPending: false }
     } }))
-    await context.route(/\/api\/v1\/(?:content\/feed|recommendations)(?:\?.*)?$/, route => {
+    await context.route(/\/api\/v1\/(?:content\/feed|recommendations)(?:\?.*)?$/, (route) => {
       const signedIn = session.isSignedIn()
       return route.fulfill({ json: { data: {
         items: [{

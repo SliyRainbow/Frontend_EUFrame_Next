@@ -144,7 +144,9 @@ async function copyText(value: string) {
       </div>
 
       <div class="flex justify-end">
-        <md-filled-tonal-button @click="issuedToken = null">{{ t('developer.dismiss') }}</md-filled-tonal-button>
+        <md-filled-tonal-button @click="issuedToken = null">
+          {{ t('developer.dismiss') }}
+        </md-filled-tonal-button>
       </div>
     </div>
 
@@ -209,7 +211,9 @@ async function copyText(value: string) {
       @confirm="confirmRevoke"
       @close="revokingToken = null"
     >
-      <p v-if="saveError" role="alert" class="mt-2 text-xs text-[var(--md-sys-color-error)]">{{ saveError }}</p>
+      <p v-if="saveError" role="alert" class="mt-2 text-xs text-[var(--md-sys-color-error)]">
+        {{ saveError }}
+      </p>
     </ConfirmDialog>
   </div>
 </template>

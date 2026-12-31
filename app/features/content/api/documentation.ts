@@ -2,9 +2,9 @@ import { requestNoContent, buildOptions, getDefaultFetcher, unwrap, type Fetcher
 import { normalizeId, type ApiId } from '../../../utils/id'
 import type { DocumentCategory, DocumentCategoryWrite, DocumentDetail, DocumentSummary, DocumentWrite } from '../model/documentation'
 
-export interface DocumentationRequestOptions { apiBase?: string; signal?: AbortSignal; fetcher?: Fetcher }
+export interface DocumentationRequestOptions { apiBase?: string, signal?: AbortSignal, fetcher?: Fetcher }
 type ApiCategory = Omit<DocumentCategory, 'id'> & { id: ApiId }
-type ApiSummary = Omit<DocumentSummary, 'id' | 'categoryId'> & { id: ApiId; categoryId: ApiId }
+type ApiSummary = Omit<DocumentSummary, 'id' | 'categoryId'> & { id: ApiId, categoryId: ApiId }
 type ApiDetail = ApiSummary & Pick<DocumentDetail, 'bodyHtml' | 'publishedAt'>
 const publicPath = '/api/v1/content/documents'
 const adminPath = '/api/v1/admin/content/documents'
@@ -20,7 +20,7 @@ export async function fetchDocumentCategories(options: DocumentationRequestOptio
   return (await request<ApiCategory[]>(`${publicPath}/categories`, options)).map(category)
 }
 
-export async function fetchDocuments(query: { keyword?: string; categoryId?: string; page?: number; size?: number } = {}, options: DocumentationRequestOptions = {}, admin = false): Promise<SpringPage<DocumentSummary>> {
+export async function fetchDocuments(query: { keyword?: string, categoryId?: string, page?: number, size?: number } = {}, options: DocumentationRequestOptions = {}, admin = false): Promise<SpringPage<DocumentSummary>> {
   const page = await request<SpringPage<ApiSummary>>(admin ? adminPath : publicPath, options, 'GET', undefined, query)
   return { ...page, content: page.content.map(summary) }
 }

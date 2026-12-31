@@ -19,7 +19,7 @@ import {
 const BASE_PATH = '/api/v1/me/history'
 
 interface ApiViewHistoryPage {
-  entries: Array<{ viewedAt: string; content: ApiFeedItem | null }> | null
+  entries: Array<{ viewedAt: string, content: ApiFeedItem | null }> | null
   nextCursor: string | null
   hasMore: boolean
   hasStoredEntries?: boolean
@@ -80,7 +80,7 @@ export async function fetchViewHistory(
   )
   return {
     entries: (page?.entries ?? [])
-      .filter((entry): entry is { viewedAt: string; content: ApiFeedItem } => Boolean(entry?.content))
+      .filter((entry): entry is { viewedAt: string, content: ApiFeedItem } => Boolean(entry?.content))
       .map((entry): ViewHistoryEntry => ({ viewedAt: entry.viewedAt, content: mapContentFeedItem(entry.content) })),
     nextCursor: page?.nextCursor ?? null,
     hasMore: Boolean(page?.hasMore),

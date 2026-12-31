@@ -297,7 +297,7 @@ async function afterDecision(processedId: string) {
   }
 }
 
-watch(() => props.defaultView, next => {
+watch(() => props.defaultView, (next) => {
   if (!props.moderationOnly && next !== activeView.value) {
     activeView.value = next
     void load(1)
@@ -336,7 +336,7 @@ function withBusy(id: string, run: (request: ScopedRequest) => Promise<void>) {
   const request = writes.begin()
   busyId.value = id
   void run(request)
-    .catch(error => { if (request.current()) handleError(error) })
+    .catch((error) => { if (request.current()) handleError(error) })
     .finally(() => { if (request.current()) busyId.value = null; request.finish() })
 }
 
@@ -359,7 +359,7 @@ function patchRow(id: string, patch: Partial<AdminForumTopicItem>) {
 }
 
 function approve(row: AdminForumTopicItem) {
-  withBusy(row.id, async request => {
+  withBusy(row.id, async (request) => {
     await reviewAdminForumTopic(row.id, { action: 'approve' }, { signal: request.signal })
     if (!request.current()) return
     feedback.success(t('admin.forum.topics.approveSuccess'))
@@ -378,7 +378,7 @@ function confirmReasonModal() {
   const trimmed = reasonText.value.trim()
   if (modal.kind === 'takeDown' && !trimmed) return
 
-  withBusy(modal.row.id, async request => {
+  withBusy(modal.row.id, async (request) => {
     if (modal.kind === 'reject') {
       await reviewAdminForumTopic(modal.row.id, { action: 'reject', reason: trimmed || undefined }, { signal: request.signal })
       if (!request.current()) return
@@ -400,7 +400,7 @@ function confirmReasonModal() {
 function revise(payload: AdminForumTopicRevisionPayload, done: () => void) {
   const current = activeTopic.value
   if (!current) return
-  withBusy(current.id, async request => {
+  withBusy(current.id, async (request) => {
     await reviseAdminForumTopic(current.id, payload, { signal: request.signal })
     if (!request.current()) return
     done()
@@ -412,7 +412,7 @@ function revise(payload: AdminForumTopicRevisionPayload, done: () => void) {
 
 function togglePin(row: AdminForumTopicItem) {
   const next = row.pinnedScope === 'NONE' ? 'BOARD' : row.pinnedScope === 'BOARD' ? 'GLOBAL' : 'NONE'
-  withBusy(row.id, async request => {
+  withBusy(row.id, async (request) => {
     await moderateAdminForumTopic(row.id, { pinnedScope: next }, { signal: request.signal })
     if (!request.current()) return
     patchRow(row.id, { pinnedScope: next })
@@ -422,7 +422,7 @@ function togglePin(row: AdminForumTopicItem) {
 
 function toggleFeatured(row: AdminForumTopicItem) {
   const next = !row.featured
-  withBusy(row.id, async request => {
+  withBusy(row.id, async (request) => {
     await moderateAdminForumTopic(row.id, { featured: next }, { signal: request.signal })
     if (!request.current()) return
     patchRow(row.id, { featured: next })
@@ -432,7 +432,7 @@ function toggleFeatured(row: AdminForumTopicItem) {
 
 function toggleLocked(row: AdminForumTopicItem) {
   const next = !row.locked
-  withBusy(row.id, async request => {
+  withBusy(row.id, async (request) => {
     await moderateAdminForumTopic(row.id, { locked: next }, { signal: request.signal })
     if (!request.current()) return
     patchRow(row.id, { locked: next })
@@ -441,7 +441,7 @@ function toggleLocked(row: AdminForumTopicItem) {
 }
 
 function restore(row: AdminForumTopicItem) {
-  withBusy(row.id, async request => {
+  withBusy(row.id, async (request) => {
     await restoreAdminForumTopic(row.id, { signal: request.signal })
     if (!request.current()) return
     feedback.success(t('admin.forum.topics.restoreSuccess'))
@@ -452,7 +452,7 @@ function restore(row: AdminForumTopicItem) {
 }
 
 function remove(row: AdminForumTopicItem) {
-  withBusy(row.id, async request => {
+  withBusy(row.id, async (request) => {
     await deleteAdminForumTopic(row.id, undefined, { signal: request.signal })
     if (!request.current()) return
     feedback.success(t('admin.forum.topics.deleteSuccess'))
@@ -582,7 +582,9 @@ defineExpose({ reload: () => load(page.value) })
         >
           <div class="text-center">
             <md-circular-progress indeterminate />
-            <p class="mt-3 text-sm">{{ t('admin.forum.topics.workbench.loadingDetail') }}</p>
+            <p class="mt-3 text-sm">
+              {{ t('admin.forum.topics.workbench.loadingDetail') }}
+            </p>
           </div>
         </div>
         <AdminForumTopicWorkbench

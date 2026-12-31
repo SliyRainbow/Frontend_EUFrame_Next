@@ -19,13 +19,13 @@ test('two tabs recover one HttpOnly session with a single cookie rotation', asyn
       path: '/api/v1/auth', httpOnly: true, sameSite: 'Lax' }
   ])
   let rotations = 0
-  await context.route('**/api/v1/me/profile', async route => {
+  await context.route('**/api/v1/me/profile', async (route) => {
     const current = (route.request().headers().cookie || '').includes('euframe_token=renewed')
     await route.fulfill({ status: current ? 200 : 401, contentType: 'application/json', body: JSON.stringify(current
       ? { data: { id: '42', username: 'restored', nickname: 'Restored session', role: 'USER' } }
-      : apiProblem(401, "auth.access_expired")) })
+      : apiProblem(401, 'auth.access_expired')) })
   })
-  await context.route('**/api/v1/auth/refresh', async route => {
+  await context.route('**/api/v1/auth/refresh', async (route) => {
     rotations++
     expect(route.request().headers()['x-euframe-csrf']).toBe('1')
     expect(route.request().headers().cookie).toContain('euframe_refresh=old-refresh')
@@ -48,20 +48,20 @@ test('two tabs recover one HttpOnly session with a single cookie rotation', asyn
 test('manual login and logout synchronize the other tab without sending its own logout', async ({ context }) => {
   let signedIn = false
   let logoutRequests = 0
-  await context.route('**/api/v1/me/profile', async route => {
+  await context.route('**/api/v1/me/profile', async (route) => {
     // 后端对没登录的请求回 401 + 标准信封（ApiAuthenticationEntryPoint）
     await route.fulfill({ status: signedIn ? 200 : 401, contentType: 'application/json', body: JSON.stringify(signedIn
       ? { data: { id: '42', username: 'tabs', nickname: 'Tab user', role: 'USER' } }
       : apiProblem(401, 'api.authentication_required', '请先登录')) })
   })
   // 登录与退出照后端写下、清掉会话提示 cookie：另一个标签页凭它知道有会话要核对
-  await context.route('**/api/v1/auth/login', async route => {
+  await context.route('**/api/v1/auth/login', async (route) => {
     signedIn = true
     await route.fulfill({ contentType: 'application/json',
       headers: { 'set-cookie': 'euframe_session_hint=1; Path=/; SameSite=Lax' },
       body: JSON.stringify({ data: { id: '42', username: 'tabs', nickname: 'Tab user' } }) })
   })
-  await context.route('**/api/v1/auth/logout', async route => {
+  await context.route('**/api/v1/auth/logout', async (route) => {
     signedIn = false
     logoutRequests++
     await route.fulfill({ status: 204,

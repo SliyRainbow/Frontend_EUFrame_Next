@@ -92,7 +92,7 @@ vi.mock('../../app/features/user/api/authSessions', () => sessionsApi)
 const profileApi = vi.hoisted(() => ({
   changeAccountPassword: vi.fn()
 }))
-vi.mock('../../app/features/user/api/profile', async (importOriginal) => ({
+vi.mock('../../app/features/user/api/profile', async importOriginal => ({
   ...(await importOriginal<typeof import('../../app/features/user/api/profile')>()),
   ...profileApi
 }))

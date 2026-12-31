@@ -31,8 +31,12 @@ onMounted(() => { void load() })
   <section data-testid="account-content-pass-page" class="ef-account-panel space-y-5 p-5 sm:p-6">
     <header class="flex flex-wrap items-start justify-between gap-3">
       <div class="space-y-1">
-        <h1 class="text-lg font-bold text-[var(--md-sys-color-on-surface)]">{{ t('contentPass.title') }}</h1>
-        <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{{ t('contentPass.description') }}</p>
+        <h1 class="text-lg font-bold text-[var(--md-sys-color-on-surface)]">
+          {{ t('contentPass.title') }}
+        </h1>
+        <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t('contentPass.description') }}
+        </p>
       </div>
       <NuxtLink
         to="/account/orders"
@@ -54,7 +58,9 @@ onMounted(() => { void load() })
       <ContentPassStatus :pass="overview.pass" />
 
       <section class="space-y-3">
-        <h2 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('contentPass.plansTitle') }}</h2>
+        <h2 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+          {{ t('contentPass.plansTitle') }}
+        </h2>
         <EmptyState v-if="!overview.plans.length" plain data-testid="content-pass-no-plans" icon="i-lucide-badge-check" :message="t('contentPass.noPlans')" />
         <div v-else data-testid="content-pass-plans" class="grid gap-4 sm:grid-cols-2">
           <ContentPassPlanCard v-for="offer in overview.plans" :key="offer.id" :offer="offer" @buy="buying = $event" />

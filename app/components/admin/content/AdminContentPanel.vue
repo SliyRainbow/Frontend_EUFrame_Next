@@ -89,7 +89,7 @@ function resolveViewQuery(raw: unknown): AdminContentView | null {
 
 const numberFormat = computed(() => new Intl.NumberFormat(locale.value))
 
-function literatureScaleLabel(item: { type: string; chapterCount?: number | null; wordCount?: number | null }): string | null {
+function literatureScaleLabel(item: { type: string, chapterCount?: number | null, wordCount?: number | null }): string | null {
   if (item.type !== 'LITERATURE') return null
   const chapters = item.chapterCount ?? null
   if (chapters === null || chapters <= 0) return null
@@ -419,7 +419,11 @@ onMounted(() => {
 
       <div v-else key="review-detail" class="review-workspace-pane pb-8">
         <div v-if="!desk.detail.value" class="admin-surface-card grid min-h-[60dvh] place-items-center text-[var(--md-sys-color-on-surface-variant)]">
-          <div class="text-center"><md-circular-progress indeterminate /><p class="mt-3 text-sm">{{ t(`${PAGE}.loadingDetail`) }}</p></div>
+          <div class="text-center">
+            <md-circular-progress indeterminate /><p class="mt-3 text-sm">
+              {{ t(`${PAGE}.loadingDetail`) }}
+            </p>
+          </div>
         </div>
         <ReviewWorkbench
           v-else :detail="desk.detail.value" :busy="desk.busy.value || desk.loading.value"

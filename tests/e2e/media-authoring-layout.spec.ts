@@ -19,7 +19,7 @@ audio.write('data', 36); audio.writeUInt32LE(1600, 40)
 async function checkPreviewBounds(player: Locator, dialog: Locator, info: TestInfo, name: string) {
   await expect.poll(() => dialog.evaluate(element => element.getAnimations().length)).toBe(0)
   await player.hover()
-  const geometry = await player.evaluate(element => {
+  const geometry = await player.evaluate((element) => {
     const media = element as HTMLElement
     const frame = media.parentElement!
     const dialog = media.closest('[role="dialog"]')!
@@ -114,7 +114,7 @@ for (const type of ['VIDEO', 'MUSIC', 'GALLERY', 'GAME', 'LITERATURE'] as const)
     const unexpectedAuthFailures: string[] = []
     page.on('pageerror', error => pageErrors.push(error.message))
     let signedIn = false
-    page.on('response', response => {
+    page.on('response', (response) => {
       if (signedIn && response.status() === 401) unexpectedAuthFailures.push(new URL(response.url()).pathname)
     })
     await context.route('**/api/v1/messages/unread', route => fulfill(route, { total: 0 }))
@@ -122,34 +122,34 @@ for (const type of ['VIDEO', 'MUSIC', 'GALLERY', 'GAME', 'LITERATURE'] as const)
     await context.route('**/api/v1/recommendations/interests', route => route.request().method() === 'GET'
       ? fulfill(route, { options: [], declared: [], onboardingPending: false })
       : route.fallback())
-    await context.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, profile) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
-    await context.route('**/api/v1/auth/login', async route => {
+    await context.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, profile) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, 'api.authentication_required') }))
+    await context.route('**/api/v1/auth/login', async (route) => {
       signedIn = true
       await context.addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
       await fulfill(route, profile)
     })
     await page.route('**/api/v1/content/articles/678/edit', route => fulfill(route, { article, rejectionReason: null, revision: null }))
     await page.route('**/api/v1/content/taxonomy?**', route => fulfill(route, { terms: [] }))
-    await page.route('**/api/v1/media/lookup?**', route => {
+    await page.route('**/api/v1/media/lookup?**', (route) => {
       const ids = new URL(route.request().url()).searchParams.get('ids')!.split(',')
       return fulfill(route, assets.filter(asset => ids.includes(asset.id)))
     })
     const mediaAccesses: string[] = []
-    await page.route('**/api/v1/media/*/grants', route => {
+    await page.route('**/api/v1/media/*/grants', (route) => {
       expect(route.request().method()).toBe('POST')
       expect(route.request().postDataJSON()).toEqual({ purpose: 'PREVIEW' })
       const id = new URL(route.request().url()).pathname.split('/').at(-2)!
       mediaAccesses.push(id)
       return fulfill(route, { url: `/api/v1/media/${id}/content`, expiresAt: '2099-01-01T00:00:00Z' })
     })
-    await page.route('**/api/v1/media/*/content', route => {
+    await page.route('**/api/v1/media/*/content', (route) => {
       const id = new URL(route.request().url()).pathname.split('/').at(-2)
       const asset = assets.find(asset => asset.id === id)
       if (!asset) return route.fallback()
       return route.fulfill({ contentType: asset.mimeType, body: asset.kind === 'VIDEO' ? playback : asset.kind === 'AUDIO' ? audio : Number(id) >= 900 ? portrait : image })
     })
     let saved: ContentArticleWriteRequest | undefined
-    await page.route('**/api/v1/content/articles/678', async route => {
+    await page.route('**/api/v1/content/articles/678', async (route) => {
       expect(route.request().method()).toBe('PUT')
       saved = route.request().postDataJSON()
       article.title = saved!.title
@@ -253,9 +253,12 @@ for (const type of ['VIDEO', 'MUSIC', 'GALLERY', 'GAME', 'LITERATURE'] as const)
     expect(bounds.x + bounds.width).toBeLessThanOrEqual(page.viewportSize()!.width)
     expect(pageErrors).toEqual([])
     expect(unexpectedAuthFailures).toEqual([])
-    const screenshot = type === 'VIDEO' ? page.getByTestId('video-episode-0')
-      : type === 'MUSIC' ? page.getByTestId('music-track-0')
-        : type === 'GAME' ? page.getByTestId('game-package-0-0')
+    const screenshot = type === 'VIDEO'
+      ? page.getByTestId('video-episode-0')
+      : type === 'MUSIC'
+        ? page.getByTestId('music-track-0')
+        : type === 'GAME'
+          ? page.getByTestId('game-package-0-0')
           : type === 'GALLERY' ? editor.locator('ul').first() : page.getByTestId('literature-chapter-panel')
     await screenshot.scrollIntoViewIfNeeded()
     const contentBounds = (await screenshot.boundingBox())!

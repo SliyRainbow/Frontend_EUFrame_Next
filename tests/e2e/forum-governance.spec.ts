@@ -130,7 +130,7 @@ test('board appointment, review, voting, moderation and revocation respect role 
       await expect(moderator.getByTestId('forum-topic-heading')).toContainText(title)
       if (device === 'mobile') {
         // 返回帖子顶部，使随滚动隐藏的底部操作栏重新可用。
-        await moderator.getByTestId('app-content').evaluate(content => { content.scrollTop = 0 })
+        await moderator.getByTestId('app-content').evaluate((content) => { content.scrollTop = 0 })
         await expect(moderator.getByTestId('app-footer-dock')).toHaveAttribute('data-hidden', 'false')
       }
       await moderator.getByTestId('article-action-rail').getByRole('button', { name: '举报', exact: true }).click()

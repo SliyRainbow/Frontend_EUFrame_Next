@@ -63,7 +63,9 @@ function errorText(key: string, params: Record<string, unknown> = {}): string | 
           @input="field('name', textOf($event))"
         >
       </label>
-      <p v-if="problem === 'name'" class="ui-dialog-error">{{ errorText('name', { max: NAME_MAX_LENGTH }) }}</p>
+      <p v-if="problem === 'name'" class="ui-dialog-error">
+        {{ errorText('name', { max: NAME_MAX_LENGTH }) }}
+      </p>
     </div>
 
     <div class="ui-dialog-field-group">
@@ -100,7 +102,9 @@ function errorText(key: string, params: Record<string, unknown> = {}): string | 
             @input="field('pricePoints', textOf($event))"
           >
         </label>
-        <p v-if="problem === 'pricePoints'" class="ui-dialog-error">{{ errorText('pricePoints', { max: MAX_PRICE_POINTS }) }}</p>
+        <p v-if="problem === 'pricePoints'" class="ui-dialog-error">
+          {{ errorText('pricePoints', { max: MAX_PRICE_POINTS }) }}
+        </p>
       </div>
       <div v-if="!pointsOnly" class="ui-dialog-field-group">
         <span class="ui-dialog-field-label">{{ t(`${PREFIX}.form.priceAmount`) }}</span>
@@ -117,7 +121,9 @@ function errorText(key: string, params: Record<string, unknown> = {}): string | 
             @input="field('priceAmount', textOf($event))"
           >
         </label>
-        <p v-if="problem === 'priceAmount'" class="ui-dialog-error">{{ errorText('priceAmount') }}</p>
+        <p v-if="problem === 'priceAmount'" class="ui-dialog-error">
+          {{ errorText('priceAmount') }}
+        </p>
       </div>
     </div>
     <p
@@ -153,7 +159,9 @@ function errorText(key: string, params: Record<string, unknown> = {}): string | 
               @input="field('durationDays', textOf($event))"
             >
           </label>
-          <p v-if="problem === 'duration'" class="ui-dialog-error">{{ errorText('duration', { max: MAX_DURATION_DAYS }) }}</p>
+          <p v-if="problem === 'duration'" class="ui-dialog-error">
+            {{ errorText('duration', { max: MAX_DURATION_DAYS }) }}
+          </p>
         </div>
       </div>
     </slot>
@@ -182,7 +190,9 @@ function errorText(key: string, params: Record<string, unknown> = {}): string | 
             @input="field('sortOrder', textOf($event))"
           >
         </label>
-        <p v-if="problem === 'sortOrder'" class="ui-dialog-error">{{ errorText('sortOrder') }}</p>
+        <p v-if="problem === 'sortOrder'" class="ui-dialog-error">
+          {{ errorText('sortOrder') }}
+        </p>
       </div>
     </div>
   </div>

@@ -227,7 +227,7 @@ describe('ContentEditorShell', () => {
   it('keeps the form editable while saving a draft and displays the last-saved timestamp', async () => {
     window.localStorage.clear()
     let finishSave!: () => void
-    const createArticle = vi.fn(() => new Promise<{ articleId: string; version: number; replayed: boolean }>((resolve) => {
+    const createArticle = vi.fn(() => new Promise<{ articleId: string, version: number, replayed: boolean }>((resolve) => {
       finishSave = () => resolve({ articleId: '91', version: 0, replayed: false })
     }))
     const saved = createContentDraft('GALLERY')
@@ -582,7 +582,7 @@ describe('ContentEditorShell', () => {
 
   it('disables the preview button only while formLocked is true and keeps it enabled while saving', async () => {
     let finishSubmit!: () => void
-    const createArticle = vi.fn(() => new Promise<{ articleId: string; version: number; replayed: boolean }>((resolve) => {
+    const createArticle = vi.fn(() => new Promise<{ articleId: string, version: number, replayed: boolean }>((resolve) => {
       finishSubmit = () => resolve({ articleId: '102', version: 0, replayed: false })
     }))
     const draft = createContentDraft('VIDEO')

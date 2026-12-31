@@ -14,7 +14,7 @@ import { flattenCategoryTree, type AdminProductCategory, type AdminProductCatego
 
 /** 可以把商品归入的分类，按「顶层 → 其子分类」排好（子分类 depth 为 1）。 */
 export function assignableCategories(all: readonly AdminProductCategory[]): AdminProductCategoryRow[] {
-  const byId = new Map(all.map((category) => [category.id, category]))
+  const byId = new Map(all.map(category => [category.id, category]))
   const usable = all.filter((category) => {
     if (!category.active) return false
     if (category.parentId === null) return true
@@ -38,9 +38,9 @@ export function initialCategoryChoice(
   currentId: string | null
 ): CategoryChoice {
   if (currentId === null) return { value: '', retired: null, missing: false }
-  if (assignableCategories(all).some((category) => category.id === currentId)) {
+  if (assignableCategories(all).some(category => category.id === currentId)) {
     return { value: currentId, retired: null, missing: false }
   }
-  const existing = all.find((category) => category.id === currentId) ?? null
+  const existing = all.find(category => category.id === currentId) ?? null
   return { value: '', retired: existing, missing: existing === null }
 }

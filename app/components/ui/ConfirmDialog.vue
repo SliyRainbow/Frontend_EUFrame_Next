@@ -15,7 +15,7 @@ const props = withDefaults(defineProps<{
   confirmTestId?: string
 }>(), { title: undefined, submitting: false, tone: 'danger', confirmDisabled: false,
   confirmLabel: undefined, cancelLabel: undefined, testId: 'confirm-dialog', confirmTestId: 'confirm-submit' })
-const emit = defineEmits<{ confirm: []; close: [] }>()
+const emit = defineEmits<{ confirm: [], close: [] }>()
 const { t } = useI18n()
 
 function confirm() {
@@ -25,11 +25,19 @@ function confirm() {
 
 <template>
   <ModalDialog :open="open" :title="title ?? t('common.confirmTitle')" :icon="tone === 'danger' ? 'i-lucide-triangle-alert' : 'i-lucide-circle-help'" max-width="24rem" :data-testid="testId" @close="emit('close')">
-    <p class="text-sm leading-6 text-[var(--md-sys-color-on-surface-variant)]">{{ message }}</p>
-    <div v-if="$slots.default" class="mt-3"><slot /></div>
+    <p class="text-sm leading-6 text-[var(--md-sys-color-on-surface-variant)]">
+      {{ message }}
+    </p>
+    <div v-if="$slots.default" class="mt-3">
+      <slot />
+    </div>
     <template #actions>
-      <md-text-button type="button" @click="emit('close')">{{ cancelLabel ?? t('common.cancel') }}</md-text-button>
-      <md-filled-button type="button" :class="{ 'ui-danger-action': tone === 'danger' }" :data-testid="confirmTestId" :disabled="submitting || confirmDisabled || undefined" @click="confirm">{{ confirmLabel ?? t('common.confirm') }}</md-filled-button>
+      <md-text-button type="button" @click="emit('close')">
+        {{ cancelLabel ?? t('common.cancel') }}
+      </md-text-button>
+      <md-filled-button type="button" :class="{ 'ui-danger-action': tone === 'danger' }" :data-testid="confirmTestId" :disabled="submitting || confirmDisabled || undefined" @click="confirm">
+        {{ confirmLabel ?? t('common.confirm') }}
+      </md-filled-button>
     </template>
   </ModalDialog>
 </template>

@@ -119,8 +119,12 @@ onBeforeUnmount(() => {
       <header class="flex items-start gap-3 border-b border-[var(--md-sys-color-outline-variant)] px-5 py-4">
         <UIcon name="i-lucide-palette" class="mt-0.5 size-6 shrink-0 text-[var(--md-sys-color-primary)]" />
         <div class="min-w-0 flex-1">
-          <h2 class="text-base font-bold">{{ t('theme.editor.title') }}</h2>
-          <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('theme.editor.subtitle') }}</p>
+          <h2 class="text-base font-bold">
+            {{ t('theme.editor.title') }}
+          </h2>
+          <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t('theme.editor.subtitle') }}
+          </p>
         </div>
         <md-icon-button data-testid="theme-editor-peek" :aria-label="t('theme.editor.peek')" :title="t('theme.editor.peek')" @click="peeking = true">
           <UIcon name="i-lucide-eye" class="size-5" />
@@ -131,7 +135,9 @@ onBeforeUnmount(() => {
       </header>
 
       <div class="border-b border-[var(--md-sys-color-outline-variant)] px-5 py-3">
-        <p class="mb-2 text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">{{ t('theme.editor.presets') }}</p>
+        <p class="mb-2 text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t('theme.editor.presets') }}
+        </p>
         <div class="flex gap-2 overflow-x-auto pb-1">
           <md-assist-chip
             v-for="preset in THEME_PRESETS"
@@ -163,7 +169,9 @@ onBeforeUnmount(() => {
       </div>
 
       <footer class="flex flex-wrap items-center gap-2 border-t border-[var(--md-sys-color-outline-variant)] px-5 py-3">
-        <md-text-button data-testid="theme-editor-reset" @click="confirmingReset = true">{{ t('theme.editor.reset') }}</md-text-button>
+        <md-text-button data-testid="theme-editor-reset" @click="confirmingReset = true">
+          {{ t('theme.editor.reset') }}
+        </md-text-button>
         <span class="flex-1" />
         <md-outlined-button data-testid="theme-editor-discard" :disabled="editor.busy.value || undefined" @click="editor.discard()">
           {{ t('theme.editor.discard') }}
@@ -185,19 +193,33 @@ onBeforeUnmount(() => {
   </md-filled-button>
 
   <ModalDialog :open="confirmingClose" data-testid="theme-editor-close-dialog" icon="i-lucide-triangle-alert" :title="t('theme.editor.unsavedTitle')" @close="confirmingClose = false">
-    <p class="ui-dialog-lead">{{ t('theme.editor.unsavedMessage') }}</p>
+    <p class="ui-dialog-lead">
+      {{ t('theme.editor.unsavedMessage') }}
+    </p>
     <template #actions>
-      <button type="button" data-testid="theme-editor-close-discard" class="ui-dialog-btn ui-dialog-btn--text" @click="discardAndClose">{{ t('theme.editor.discard') }}</button>
-      <button type="button" data-testid="theme-editor-close-stay" class="ui-dialog-btn ui-dialog-btn--text" @click="confirmingClose = false">{{ t('theme.editor.keepEditing') }}</button>
-      <button type="button" data-testid="theme-editor-close-save" class="ui-dialog-btn ui-dialog-btn--primary" @click="saveAndClose">{{ t('theme.editor.save') }}</button>
+      <button type="button" data-testid="theme-editor-close-discard" class="ui-dialog-btn ui-dialog-btn--text" @click="discardAndClose">
+        {{ t('theme.editor.discard') }}
+      </button>
+      <button type="button" data-testid="theme-editor-close-stay" class="ui-dialog-btn ui-dialog-btn--text" @click="confirmingClose = false">
+        {{ t('theme.editor.keepEditing') }}
+      </button>
+      <button type="button" data-testid="theme-editor-close-save" class="ui-dialog-btn ui-dialog-btn--primary" @click="saveAndClose">
+        {{ t('theme.editor.save') }}
+      </button>
     </template>
   </ModalDialog>
 
   <ModalDialog :open="confirmingReset" data-testid="theme-editor-reset-dialog" icon="i-lucide-rotate-ccw" :title="t('theme.editor.resetTitle')" @close="confirmingReset = false">
-    <p class="ui-dialog-lead">{{ t('theme.editor.resetMessage') }}</p>
+    <p class="ui-dialog-lead">
+      {{ t('theme.editor.resetMessage') }}
+    </p>
     <template #actions>
-      <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="confirmingReset = false">{{ t('common.cancel') }}</button>
-      <button type="button" data-testid="theme-editor-reset-confirm" class="ui-dialog-btn ui-dialog-btn--danger" @click="resetToSiteDefault">{{ t('theme.editor.reset') }}</button>
+      <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="confirmingReset = false">
+        {{ t('common.cancel') }}
+      </button>
+      <button type="button" data-testid="theme-editor-reset-confirm" class="ui-dialog-btn ui-dialog-btn--danger" @click="resetToSiteDefault">
+        {{ t('theme.editor.reset') }}
+      </button>
     </template>
   </ModalDialog>
 </template>

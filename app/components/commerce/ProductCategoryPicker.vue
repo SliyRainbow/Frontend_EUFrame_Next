@@ -58,7 +58,7 @@ const options = computed<CategoryChoice[]>(() => {
       placed.add(child.id)
     }
   }
-  for (const orphan of list.filter((category) => !placed.has(category.id))) {
+  for (const orphan of list.filter(category => !placed.has(category.id))) {
     ordered.push({ value: orphan.id, label: orphan.displayName })
   }
   return [{ value: NONE, label: t('merchant.products.category.none') }, ...ordered]
@@ -77,7 +77,7 @@ const supporting = computed(() => {
 function reconcile(value: string | null) {
   const list = categories.value
   if (!list || value === null) return
-  if (list.some((category) => category.id === value)) return
+  if (list.some(category => category.id === value)) return
   retiredId.value = value
   emit('update:modelValue', null)
 }

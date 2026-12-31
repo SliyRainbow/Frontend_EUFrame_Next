@@ -27,15 +27,15 @@ export interface ForumModerationOptions {
 }
 
 /** 帖子上可执行的治理动作；与后端端点一一对应。 */
-export type ForumTopicModerationAction =
-  | { kind: 'review', approve: boolean, reason?: string }
-  | { kind: 'pin', value: boolean }
-  | { kind: 'feature', value: boolean }
-  | { kind: 'lock', value: boolean }
-  | { kind: 'takeDown', reason: string }
-  | { kind: 'restore' }
-  | { kind: 'delete', reason?: string }
-  | { kind: 'move', board: string }
+export type ForumTopicModerationAction
+  = | { kind: 'review', approve: boolean, reason?: string }
+    | { kind: 'pin', value: boolean }
+    | { kind: 'feature', value: boolean }
+    | { kind: 'lock', value: boolean }
+    | { kind: 'takeDown', reason: string }
+    | { kind: 'restore' }
+    | { kind: 'delete', reason?: string }
+    | { kind: 'move', board: string }
 
 export function fetchModeratorScope(options: ForumModerationOptions = {}): Promise<ForumModeratorScope> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
@@ -138,7 +138,7 @@ export function moderateAcceptReply(
   return unwrap(
     () => fetcher<string>(
       `/api/v1/forum/moderation/topics/${encodeURIComponent(normalizeId(topicId, 'topic id'))}`
-        + `/accept/${encodeURIComponent(normalizeId(replyId, 'reply id'))}`,
+      + `/accept/${encodeURIComponent(normalizeId(replyId, 'reply id'))}`,
       buildOptions({ apiBase: options.apiBase, signal: options.signal, method: 'POST', body: {} })
     ),
     'api.forum.moderateAcceptReply'

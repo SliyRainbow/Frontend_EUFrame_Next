@@ -9,7 +9,8 @@ const hotData = import.meta.hot?.data
 const retainedRegistries: unknown = hotData?.videoPlaybackRegistries
 // This module owns the HMR entry; its window registries retain cancellation ownership across reloads.
 const registries: WeakMap<Window, PlaybackCancellations> = retainedRegistries instanceof WeakMap
-  ? retainedRegistries as WeakMap<Window, PlaybackCancellations> : new WeakMap()
+  ? retainedRegistries as WeakMap<Window, PlaybackCancellations>
+  : new WeakMap()
 if (hotData) hotData.videoPlaybackRegistries = registries
 
 function isAbortReason(reason: unknown): reason is object & { name: 'AbortError' } {
@@ -73,7 +74,7 @@ export async function resumeVideoPlayback(player: ArtplayerPlayback, request: Vi
 
 /** Owns one in-flight source load and resumes only the current view/session request. */
 export function createVideoSourceSwitcher() {
-  let loading: { player: ArtplayerPlayback; url: string; promise: Promise<void> } | undefined
+  let loading: { player: ArtplayerPlayback, url: string, promise: Promise<void> } | undefined
 
   async function switchSource(player: ArtplayerPlayback, url: string, resume: boolean, request: VideoPlaybackRequest): Promise<void> {
     if (!request.current() || request.signal.aborted) {
@@ -94,7 +95,7 @@ export function createVideoSourceSwitcher() {
         reject(request.signal.reason ?? new DOMException('Video source request cancelled', 'AbortError'))
       }
       request.signal.addEventListener('abort', cancel, { once: true })
-      source.then(() => { finish(); resolve() }, reason => { finish(); reject(reason) })
+      source.then(() => { finish(); resolve() }, (reason) => { finish(); reject(reason) })
       if (request.signal.aborted) cancel()
     })
     if (resume) await resumeVideoPlayback(player, request)

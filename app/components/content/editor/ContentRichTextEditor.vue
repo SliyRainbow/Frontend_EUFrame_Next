@@ -74,7 +74,7 @@ const characterCount = ref(0)
 let characterCountFrame: number | null = null
 let lastEmittedHtml: string | null = null
 
-function documentTextLength(document: { textBetween: (from: number, to: number, blockSeparator?: string, leafText?: string) => string; content: { size: number } }): number {
+function documentTextLength(document: { textBetween: (from: number, to: number, blockSeparator?: string, leafText?: string) => string, content: { size: number } }): number {
   return document.textBetween(0, document.content.size, '\n', '\n').length
 }
 
@@ -90,7 +90,7 @@ function syncCharacterCount(currentEditor?: { state: { doc: Parameters<typeof do
   characterCount.value = currentEditor ? documentTextLength(currentEditor.state.doc) : 0
 }
 
-function scheduleCharacterCount(currentEditor?: { state: { doc: Parameters<typeof documentTextLength>[0] }; isDestroyed?: boolean } | null) {
+function scheduleCharacterCount(currentEditor?: { state: { doc: Parameters<typeof documentTextLength>[0] }, isDestroyed?: boolean } | null) {
   if (!currentEditor) {
     syncCharacterCount(null)
     return
@@ -117,7 +117,7 @@ function createMaxLengthExtension(maxLength: number, onExceeded: () => void) {
     addProseMirrorPlugins() {
       const options = this.options
       const pluginKey = new PluginKey<number | null>('contentMaxLength')
-      let lastComputed: { doc: unknown; length: number } | null = null
+      let lastComputed: { doc: unknown, length: number } | null = null
       return [
         new Plugin<number | null>({
           key: pluginKey,
@@ -193,7 +193,7 @@ const editorOptions = {
     attributes: {
       'aria-label': t('creator.editor.richText.editableLabel'),
       'aria-multiline': 'true',
-      role: 'textbox'
+      'role': 'textbox'
     },
     handlePaste: (view, event) => handleImageFiles(transferFiles(event.clipboardData), view.state.selection.from),
     handleDrop: (view, event, _slice, moved) => {
@@ -498,10 +498,14 @@ function insertMention(user: { id: string, label: string }) {
         <UIcon name="i-lucide-quote" class="size-5" />
       </button>
       <UMdMenu :items="quoteColors" :disabled="disabled || !editor" :aria-label="t('creator.editor.richText.quoteColor')" :title="t('creator.editor.richText.quoteColor')" :test-id="`${testId}-quote-color`" trigger-class="rich-text-editor__tool rich-text-editor__tool--menu" @select="chooseQuoteColor">
-        <template #trigger><UIcon name="i-lucide-palette" class="size-5" /><UIcon name="i-lucide-chevron-down" class="rich-text-editor__tool-caret" /></template>
+        <template #trigger>
+          <UIcon name="i-lucide-palette" class="size-5" /><UIcon name="i-lucide-chevron-down" class="rich-text-editor__tool-caret" />
+        </template>
       </UMdMenu>
       <UMdMenu v-if="hiddenContent" :items="hiddenRules" :disabled="disabled || !editor" :aria-label="t('creator.editor.richText.hiddenContent')" :title="t('creator.editor.richText.hiddenContent')" :test-id="`${testId}-hidden`" trigger-class="rich-text-editor__tool rich-text-editor__tool--menu" @select="chooseHiddenRule">
-        <template #trigger><UIcon name="i-lucide-lock-keyhole" class="size-5" /><UIcon name="i-lucide-chevron-down" class="rich-text-editor__tool-caret" /></template>
+        <template #trigger>
+          <UIcon name="i-lucide-lock-keyhole" class="size-5" /><UIcon name="i-lucide-chevron-down" class="rich-text-editor__tool-caret" />
+        </template>
       </UMdMenu>
       <button :data-testid="`${testId}-collapse`" type="button" :class="buttonClass(isActive('collapsibleContent'))" :disabled="disabled || !editor" :title="t('creator.editor.richText.collapse')" :aria-label="t('creator.editor.richText.collapse')" :aria-pressed="isActive('collapsibleContent')" @click="toggleCollapse">
         <UIcon name="i-lucide-panel-top-close" class="size-5" />
@@ -595,18 +599,26 @@ function insertMention(user: { id: string, label: string }) {
       <p v-if="imageUpload.unsupported.value.length" class="rich-text-editor__upload rich-text-editor__upload--failed">
         <UIcon name="i-lucide-circle-alert" class="size-4 shrink-0" />
         <span class="min-w-0 flex-1 truncate">{{ t('creator.editor.richText.imageUnsupported', { names: unsupportedImageNames, rules: uploadPolicy.hint('image') }) }}</span>
-        <button type="button" class="rich-text-editor__upload-action" :title="t('creator.editor.richText.imageDismiss')" :aria-label="t('creator.editor.richText.imageDismiss')" @click="imageUpload.clearUnsupported()"><UIcon name="i-lucide-x" class="size-4" /></button>
+        <button type="button" class="rich-text-editor__upload-action" :title="t('creator.editor.richText.imageDismiss')" :aria-label="t('creator.editor.richText.imageDismiss')" @click="imageUpload.clearUnsupported()">
+          <UIcon name="i-lucide-x" class="size-4" />
+        </button>
       </p>
       <p v-for="item in imageUpload.pending.value" :key="item.id" class="rich-text-editor__upload" :class="{ 'rich-text-editor__upload--failed': item.failed }">
         <UIcon :name="item.failed ? 'i-lucide-circle-alert' : 'i-lucide-image-up'" class="size-4 shrink-0" />
         <span class="min-w-0 flex-1 truncate">{{ item.failed ? t('creator.editor.richText.imageFailed', { name: item.fileName }) : t('creator.editor.richText.imageUploading', { name: item.fileName, percent: Math.round(item.progress * 100) }) }}</span>
-        <button v-if="item.failed" type="button" class="rich-text-editor__upload-action" :title="t('creator.editor.richText.imageRetry')" :aria-label="t('creator.editor.richText.imageRetry')" @click="imageUpload.retry(item.id)"><UIcon name="i-lucide-refresh-cw" class="size-4" /></button>
-        <button type="button" class="rich-text-editor__upload-action" :title="t('creator.editor.richText.imageDismiss')" :aria-label="t('creator.editor.richText.imageDismiss')" @click="imageUpload.dismiss(item.id)"><UIcon name="i-lucide-x" class="size-4" /></button>
+        <button v-if="item.failed" type="button" class="rich-text-editor__upload-action" :title="t('creator.editor.richText.imageRetry')" :aria-label="t('creator.editor.richText.imageRetry')" @click="imageUpload.retry(item.id)">
+          <UIcon name="i-lucide-refresh-cw" class="size-4" />
+        </button>
+        <button type="button" class="rich-text-editor__upload-action" :title="t('creator.editor.richText.imageDismiss')" :aria-label="t('creator.editor.richText.imageDismiss')" @click="imageUpload.dismiss(item.id)">
+          <UIcon name="i-lucide-x" class="size-4" />
+        </button>
       </p>
     </div>
 
     <div class="rich-text-editor__footer">
-      <p v-if="errorMessage" :id="`${testId}-error`" class="rich-text-editor__error" role="alert">{{ errorMessage }}</p>
+      <p v-if="errorMessage" :id="`${testId}-error`" class="rich-text-editor__error" role="alert">
+        {{ errorMessage }}
+      </p>
       <span v-else />
       <span :data-testid="`${testId}-count`" class="rich-text-editor__count" :class="{ 'rich-text-editor__count--error': limitExceeded }">
         {{ t('creator.editor.richText.characterCount', { count: characterCount.toLocaleString(), max: maxLength.toLocaleString() }) }}

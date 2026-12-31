@@ -8,7 +8,6 @@ withDefaults(defineProps<{
   loading?: boolean
   emptyText?: string
 }>(), { loading: false, emptyText: '' })
-
 </script>
 
 <template>

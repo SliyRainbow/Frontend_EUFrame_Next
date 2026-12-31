@@ -93,7 +93,7 @@ test('real R2 multipart upload survives a retry and becomes a published gallery'
     const submittedArticle = (await submittedEdit.json()).data.article
     if (submittedArticle.status === 'IN_REVIEW') {
       const approval = await page.request.post(`/api/v1/admin/content/${articleId}/review`, {
-        headers: { 'X-EUFrame-CSRF': '1', Origin: baseURL! },
+        headers: { 'X-EUFrame-CSRF': '1', 'Origin': baseURL! },
         data: { action: 'approve', version: submittedVersion, note: 'Isolated R2 browser validation' }
       })
       expect(approval.status()).toBe(200)
@@ -128,7 +128,7 @@ test('real R2 multipart upload survives a retry and becomes a published gallery'
     if (edit.ok()) {
       const version = (await edit.json()).data.article.version
       const deleted = await page.request.delete(`/api/v1/content/articles/${articleId}?expectedVersion=${version}`, {
-        headers: { 'X-EUFrame-CSRF': '1', Origin: baseURL!, Referer: `${baseURL}/` }
+        headers: { 'X-EUFrame-CSRF': '1', 'Origin': baseURL!, 'Referer': `${baseURL}/` }
       })
       expect(deleted.status()).toBe(204)
       expect((await page.request.get(`/api/v1/content/articles/${articleId}`)).status()).toBe(404)

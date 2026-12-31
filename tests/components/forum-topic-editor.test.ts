@@ -23,11 +23,11 @@ function detail(title: string): ForumTopicDetail {
 }
 function deferred<T>() {
   let resolve!: (value: T) => void
-  const promise = new Promise<T>(done => { resolve = done })
+  const promise = new Promise<T>((done) => { resolve = done })
   return { promise, resolve }
 }
 let wrapper: VueWrapper
-function setup(topicId?: string, extraProps: { initialBoard?: string; initialPoll?: boolean } = {}) {
+function setup(topicId?: string, extraProps: { initialBoard?: string, initialPoll?: boolean } = {}) {
   wrapper = mount(ForumTopicEditor, { props: { topicId, ...extraProps }, global: { stubs: {
     UIcon: true,
     UMdSelect: { props: ['modelValue', 'testId'], template: '<div :data-testid="testId" :data-value="modelValue" />' },

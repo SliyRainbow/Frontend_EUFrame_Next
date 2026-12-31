@@ -18,7 +18,7 @@ function parseHex(hex: string): Rgb {
 }
 
 function relativeLuminance([r, g, b]: Rgb): number {
-  const [rl, gl, bl] = [r, g, b].map(channel => {
+  const [rl, gl, bl] = [r, g, b].map((channel) => {
     const srgb = channel / 255
     return srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4
   })

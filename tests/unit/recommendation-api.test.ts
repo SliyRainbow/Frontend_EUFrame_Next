@@ -19,7 +19,7 @@ import { fetchPrivacySetting, updatePrivacySetting } from '../../app/features/re
 import type { FetchOptions, Fetcher } from '../../app/services/http'
 
 function recordingFetcher(data: unknown) {
-  const calls: Array<{ url: string; options: FetchOptions }> = []
+  const calls: Array<{ url: string, options: FetchOptions }> = []
   const fetcher = vi.fn(async (url: string, options: FetchOptions = {}) => {
     calls.push({ url, options })
     return data === undefined ? undefined : { data }
@@ -43,7 +43,7 @@ const apiItem = {
 
 describe('recommendations api', () => {
   it('requests the selected section and category and refuses mixed-section results', async () => {
-    const { calls, fetcher } = recordingFetcher({ items: [apiItem], hasMore: false });
+    const { calls, fetcher } = recordingFetcher({ items: [apiItem], hasMore: false })
     await expect(fetchRecommendations({ type: 'video', category: 'animations' }, { fetcher })).resolves.toMatchObject({
       items: [{ type: 'VIDEO' }]
     })
@@ -116,7 +116,7 @@ describe('recommendations api', () => {
   })
 
   it('declares the click report silent: a failed report never shows a notice', async () => {
-    const fetcher = vi.fn(async () => (Promise.reject(httpFailure(503, "api.unavailable")))) as unknown as Fetcher
+    const fetcher = vi.fn(async () => (Promise.reject(httpFailure(503, 'api.unavailable')))) as unknown as Fetcher
 
     await expect(reportRecommendationExposure({ batchId: '11111111-1111-4111-8111-111111111111' }, ['42'], true, { fetcher })).rejects.toMatchObject({ status: 503, silent: true })
   })
@@ -143,7 +143,7 @@ describe('view history api', () => {
   })
 
   it('declares the automatic view report silent', async () => {
-    const fetcher = vi.fn(async () => (Promise.reject(httpFailure(503, "api.unavailable")))) as unknown as Fetcher
+    const fetcher = vi.fn(async () => (Promise.reject(httpFailure(503, 'api.unavailable')))) as unknown as Fetcher
 
     await expect(recordArticleView('42', { fetcher })).rejects.toMatchObject({ status: 503, silent: true })
   })

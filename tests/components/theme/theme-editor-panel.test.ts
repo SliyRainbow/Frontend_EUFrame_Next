@@ -168,7 +168,7 @@ describe('theme editor sections', () => {
     const wrapper = mount(ThemeLayoutSection, {
       props: {
         sidebar,
-        topbar: { hidden: [] },
+        'topbar': { hidden: [] },
         'onUpdate:sidebar': (next: typeof sidebar) => { sidebar = next; void wrapper.setProps({ sidebar: next }) },
         'onUpdate:topbar': () => {}
       },

@@ -17,9 +17,9 @@ export interface ApiFeedItem {
   title: string
   summary: string
   editorRecommendation?: string | null
-  cover: { id: string | number; url: string; width: number | null; height: number | null } | null
-  author: { id: string | number; displayName: string; avatarUrl: string | null } | null
-  stats: { views: number; likes: number; comments: number; favorites: number }
+  cover: { id: string | number, url: string, width: number | null, height: number | null } | null
+  author: { id: string | number, displayName: string, avatarUrl: string | null } | null
+  stats: { views: number, likes: number, comments: number, favorites: number }
   publishedAt: string
   tags: string[]
   preview: ContentFeedPreview

@@ -66,7 +66,7 @@ watch([() => props.amount, () => props.points, () => props.animated, reducedMoti
     const startTween = (gsap: GsapInstance) => {
       if (cancelled) return
       tween = gsap.to(display, {
-        cents, points: nextPoints, duration: .35, ease: 'power2.out',
+        cents, points: nextPoints, duration: 0.35, ease: 'power2.out',
         onComplete: () => {
           if (!cancelled) settled.value = true
         }

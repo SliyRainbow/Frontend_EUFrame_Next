@@ -116,7 +116,7 @@ test('administrator settings and editor governance persist with separate role pe
       })).status()).toBe(204)
 
       await admin.route('**/api/v1/admin/system/config/upload_policy', route => route.fulfill({
-        status: 503, contentType: 'application/problem+json', body: JSON.stringify(apiProblem(503, "api.unavailable"))
+        status: 503, contentType: 'application/problem+json', body: JSON.stringify(apiProblem(503, 'api.unavailable'))
       }))
       await admin.goto('/admin/system/upload-policy')
       const policy = admin.getByTestId('upload-policy-editor')

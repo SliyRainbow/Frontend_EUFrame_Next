@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /** 详情页正文区块末尾的标签，五类详情页同一种样式；外边距由所在区块给 */
 import { useI18n } from '#imports'
+
 defineProps<{ tags: string[] }>()
 const { t } = useI18n()
 </script>

@@ -22,9 +22,13 @@ useSeo({ title: () => shop.value?.displayName ?? t('pages.market.shop.title'), d
       <StorefrontCatalog :key="shop.id" :merchant-id="shop.id" />
     </template>
     <div v-else data-testid="storefront-shop-skeleton" aria-hidden="true" class="space-y-6">
-      <div class="flex items-center gap-3"><div class="ef-shimmer size-10 rounded-full" /><div class="ef-shimmer h-6 w-48 rounded-full" /></div>
+      <div class="flex items-center gap-3">
+        <div class="ef-shimmer size-10 rounded-full" /><div class="ef-shimmer h-6 w-48 rounded-full" />
+      </div>
       <div class="ef-shimmer h-10 max-w-lg rounded-full" />
-      <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4"><div v-for="index in 4" :key="index" class="ef-shimmer aspect-square rounded-[var(--md-sys-shape-large)]" /></div>
+      <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4">
+        <div v-for="index in 4" :key="index" class="ef-shimmer aspect-square rounded-[var(--md-sys-shape-large)]" />
+      </div>
     </div>
   </div>
 </template>

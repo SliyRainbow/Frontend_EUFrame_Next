@@ -68,7 +68,7 @@ export function buildDownloadManifest(article: ContentArticleDetail): DownloadRe
       const lyrics: DraftResource[] = []
       content.tracks.forEach((track, index) => {
         audio.push(pick(track.source, 'audio', 'download.resource.audio', track.title || `#${track.position || index + 1}`))
-        track.lyrics.forEach(line => {
+        track.lyrics.forEach((line) => {
           if (line.source) lyrics.push(pick(line.source, 'lyrics', 'download.resource.lyrics', line.languageTag || undefined))
         })
       })
@@ -126,7 +126,7 @@ function applyDownloadSettings(article: ContentArticleDetail, groups: DownloadRe
   const settings = article.downloads
   const resources = new Map(settings.resources.map(resource => [resource.assetId, resource]))
   const used = new Set<string>()
-  const result: DownloadResourceGroup[] = groups.map(group => ({ ...group, resources: group.resources.flatMap<DownloadResource>(resource => {
+  const result: DownloadResourceGroup[] = groups.map(group => ({ ...group, resources: group.resources.flatMap<DownloadResource>((resource) => {
     if (resource.ebook) return [{ ...resource, policy: settings.ebookPolicy, allowed: settings.ebookAllowed }]
     const config = resources.get(resource.assetId)
     if (!config || used.has(resource.assetId)) return []

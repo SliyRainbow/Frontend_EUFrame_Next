@@ -80,17 +80,19 @@ const {
     notFound: () => t('literature.detail.notFound')
   },
   authorI18nPrefix: 'literature.detail',
-  sharePayload: (current, isLoaded) => isLoaded ? {
-    kind: 'LITERATURE',
-    title: current.title,
-    coverUrl: current.coverUrl || null,
-    authorName: current.author.nickname,
-    authorAvatarUrl: current.author.avatarUrl,
-    metaBadge: current.chapters.length > 1 ? t('literature.detail.posterChapterCount', { count: current.chapters.length }) : null,
-    summary: current.summary || richTextToPlainText(current.bodyHtml),
-    tags: current.tags,
-    publishedAt: current.publishedAt
-  } : null,
+  sharePayload: (current, isLoaded) => isLoaded
+    ? {
+        kind: 'LITERATURE',
+        title: current.title,
+        coverUrl: current.coverUrl || null,
+        authorName: current.author.nickname,
+        authorAvatarUrl: current.author.avatarUrl,
+        metaBadge: current.chapters.length > 1 ? t('literature.detail.posterChapterCount', { count: current.chapters.length }) : null,
+        summary: current.summary || richTextToPlainText(current.bodyHtml),
+        tags: current.tags,
+        publishedAt: current.publishedAt
+      }
+    : null,
   commentCount: {
     get: current => current.commentCount,
     update: (current, delta) => { current.commentCount += delta }
@@ -120,7 +122,8 @@ const contentDownload = useContentDownload({ identity: id })
       :focus-mode="isRatingRestricted"
       :load-error="loaded ? undefined : error"
       :failure-message="t('literature.detail.loadFailed')" :not-found-message="t('literature.detail.notFound')"
-      :retry="refreshInitialDetail" page-test-id="literature-detail-page" main-test-id="literature-detail-main" sidebar-test-id="literature-detail-sidebar" sidebar-class="hidden lg:block">
+      :retry="refreshInitialDetail" page-test-id="literature-detail-page" main-test-id="literature-detail-main" sidebar-test-id="literature-detail-sidebar" sidebar-class="hidden lg:block"
+    >
       <template #actions>
         <ArticleActionRail :actions="detail.actions" :show-report="!isAuthorSelf" :active-keys="activeKeys" :busy-keys="busyKeys" :loading="showSkeleton" i18n-namespace="literature.detail.actions" @action="p => p.key === 'report' ? report.open({ targetType: 'ARTICLE', targetId: id }) : p.key === 'download' ? contentDownload.open(detail.downloadGroups ?? []) : handleAction(p)" />
       </template>
@@ -144,7 +147,9 @@ const contentDownload = useContentDownload({ identity: id })
           <ContentTagList v-if="detail.tags.length" data-testid="literature-detail-tags" :tags="detail.tags" />
         </section>
         <section v-if="!detail.chapters.length" id="literature-toc" data-testid="literature-toc-section" class="min-w-0 scroll-mt-24 rounded-[var(--md-sys-shape-extra-large)] bg-white p-5 dark:bg-slate-900">
-          <h2 class="mb-4 text-base font-semibold">{{ t('literature.detail.toc') }}</h2>
+          <h2 class="mb-4 text-base font-semibold">
+            {{ t('literature.detail.toc') }}
+          </h2>
           <EmptyState compact icon="i-lucide-book-open" :message="t('literature.detail.noChapters')" />
         </section>
       </template>
@@ -153,7 +158,9 @@ const contentDownload = useContentDownload({ identity: id })
         <ContentDetailHeader loading test-id-prefix="literature-detail" :type="detail.type" />
         <LiteratureReadingGuide :work="detail" loading />
         <AuthorCompactBar :author="detail.author" i18n-prefix="literature.detail" loading />
-        <div class="space-y-4 rounded-[var(--md-sys-shape-extra-large)] bg-white p-5 dark:bg-slate-900"><div class="ef-shimmer h-5 w-16 rounded" /><div class="ef-shimmer h-11 w-full rounded-lg" /></div>
+        <div class="space-y-4 rounded-[var(--md-sys-shape-extra-large)] bg-white p-5 dark:bg-slate-900">
+          <div class="ef-shimmer h-5 w-16 rounded" /><div class="ef-shimmer h-11 w-full rounded-lg" />
+        </div>
       </div>
 
       <LoadErrorState v-if="commentsError" compact :pending="commentsPending" retry-test-id="comments-retry" @retry="retrySection('comments')" />

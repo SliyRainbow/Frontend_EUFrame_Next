@@ -35,7 +35,7 @@ async function geometry(root: Locator, skeleton = false) {
       detailsBelow: details.top >= media.bottom,
       rankingVisible: getComputedStyle(sidebar.querySelector('.literature-feature__choices')!).display !== 'none',
       rankingBeside: ranking.left >= content.right,
-      controlsFit: [...footer.children].every(child => {
+      controlsFit: [...footer.children].every((child) => {
         const bounds = child.getBoundingClientRect()
         if (!bounds.width || !bounds.height) return true
         return bounds.left >= footerBounds.left - 1 && bounds.right <= footerBounds.right + 1
@@ -49,7 +49,7 @@ async function selectStackedCover(page: Page, card: Locator) {
   const button = card.getByTestId('literature-cover-select')
   await button.scrollIntoViewIfNeeded()
   // 点击后层实际露出的部分；卡片中心位于主封面后方。
-  const point = await button.evaluate(element => {
+  const point = await button.evaluate((element) => {
     const bounds = element.getBoundingClientRect()
     for (let y = Math.max(2, bounds.top + 3); y < Math.min(innerHeight - 2, bounds.bottom - 2); y += 3) {
       for (const share of [0.5, 0.35, 0.65, 0.2, 0.8]) {
@@ -72,13 +72,13 @@ for (const scenario of [
   test(`literature hero matches its loading layout and preserves reading controls (${scenario.name})`, async ({ page }, info) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     let releaseFeed!: () => void
-    const pendingFeed = new Promise<void>(resolve => { releaseFeed = resolve })
-    await page.route(/\/api\/v1\/(?:content\/feed|recommendations)(?:\?.*)?$/, async route => {
+    const pendingFeed = new Promise<void>((resolve) => { releaseFeed = resolve })
+    await page.route(/\/api\/v1\/(?:content\/feed|recommendations)(?:\?.*)?$/, async (route) => {
       await pendingFeed
       await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data: { items: books, nextCursor: null, hasMore: false, size: 20 } }) })
     })
     await page.route('**/api/v1/content/taxonomy**', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data: { terms: [] } }) }))
-    await page.route('**/hero-cover-*.svg', route => {
+    await page.route('**/hero-cover-*.svg', (route) => {
       const index = Number(route.request().url().match(/hero-cover-(\d)/)![1])
       const [width, height] = sizes[index]!
       return route.fulfill({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#65577d"/><rect x="8" y="8" width="${width - 16}" height="${height - 16}" rx="20" fill="#e0cbea"/><circle cx="${width / 2}" cy="${height / 2}" r="70" fill="#9c81bc"/></svg>` })
@@ -128,14 +128,14 @@ for (const scenario of [
         await expectCarouselControls(hero)
         const readAction = hero.getByTestId('literature-carousel-read')
         const previousButton = hero.getByTestId('literature-carousel-previous')
-        expect(await readAction.evaluate(element => {
+        expect(await readAction.evaluate((element) => {
           const style = getComputedStyle(element)
           return { color: style.color, background: style.backgroundColor }
         })).toEqual({
           color: theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(56, 30, 114)',
           background: theme === 'light' ? 'rgb(79, 55, 139)' : 'rgb(208, 188, 255)'
         })
-        expect(await previousButton.evaluate(element => {
+        expect(await previousButton.evaluate((element) => {
           const style = getComputedStyle(element)
           return { color: style.color, background: style.backgroundColor, hovered: element.matches(':hover') }
         })).toEqual({
@@ -169,7 +169,7 @@ for (const scenario of [
         const choices = hero.getByTestId('literature-carousel-choice')
         await expect(hero.locator('.ui-carousel-pagination__items')).toHaveCount(0)
         await expect(choices).toHaveCount(6)
-        if (layout.rankingVisible) expect(await choices.evaluateAll(buttons => buttons.every(button => {
+        if (layout.rankingVisible) expect(await choices.evaluateAll(buttons => buttons.every((button) => {
           const bounds = button.getBoundingClientRect()
           return bounds.width >= 24 && bounds.height >= 40
         }))).toBe(true)
@@ -214,7 +214,7 @@ for (const scenario of [
         }
         await hero.screenshot({ path: info.outputPath(`hero-${width}-${theme}.png`), scale: 'css' })
         if (layout.rankingVisible) {
-          expect(await hero.getByTestId('literature-carousel-choice').evaluateAll(items => items.every(item => {
+          expect(await hero.getByTestId('literature-carousel-choice').evaluateAll(items => items.every((item) => {
             const title = item.querySelector('.line-clamp-1')!
             return title.getBoundingClientRect().height <= Number.parseFloat(getComputedStyle(title).lineHeight) + 1
           }))).toBe(true)

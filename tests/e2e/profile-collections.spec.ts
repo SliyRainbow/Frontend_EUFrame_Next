@@ -12,10 +12,14 @@ const types = ['VIDEO', 'MUSIC', 'GALLERY', 'LITERATURE', 'GAME'] as const
 const works = types.map((type, index) => ({ id: String(982600 + index), authorId: '42', type, title: `${type} 个人主页作品`,
   summary: '复用分区卡片', rating: 'GENERAL', authorNickname: profile.nickname, authorAvatar: null,
   tags: ['冒险', '同人'], viewCount: 128, likeCount: 16, createdAt: '2026-11-10T00:00:00Z', updatedAt: '2026-11-10T00:00:00Z',
-  coverUrl: null, preview: type === 'VIDEO' ? { kind: type, durationMs: 60_000 }
-    : type === 'MUSIC' ? { kind: type, artist: '音乐人', album: '专辑', durationMs: 60_000 }
-      : type === 'LITERATURE' ? { kind: type, wordCount: 4200, readingMinutes: 14 }
-        : type === 'GALLERY' ? { kind: type, layoutStyle: 'GRID', aspectRatio: '4:5' }
+  coverUrl: null, preview: type === 'VIDEO'
+    ? { kind: type, durationMs: 60_000 }
+    : type === 'MUSIC'
+      ? { kind: type, artist: '音乐人', album: '专辑', durationMs: 60_000 }
+      : type === 'LITERATURE'
+        ? { kind: type, wordCount: 4200, readingMinutes: 14 }
+        : type === 'GALLERY'
+          ? { kind: type, layoutStyle: 'GRID', aspectRatio: '4:5' }
           : { kind: type, engine: 'Godot' }
 }))
 
@@ -24,13 +28,13 @@ async function mockProfile(page: Page, context: BrowserContext) {
   let signedIn = false
   let visibility = 'PRIVATE'
   let failSave = false
-  await context.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, profile) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
+  await context.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, profile) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, 'api.authentication_required') }))
   await page.route('**/api/v1/users/42', route => fulfill(route, { ...profile, ...(signedIn ? {} : { favoriteCount: 0 }) }))
   await page.route('**/api/v1/content/authors/42/articles?**', route => fulfill(route, resultPage(works)))
   await page.route('**/api/v1/collections/users/42/articles?**', route => fulfill(route, resultPage(signedIn || visibility === 'PUBLIC' ? works : [])))
-  await page.route('**/api/v1/collections/default/settings', route => {
+  await page.route('**/api/v1/collections/default/settings', (route) => {
     if (route.request().method() === 'PUT') {
-      if (failSave) return route.fulfill({ status: 503, contentType: 'application/problem+json', json: apiProblem(503, "api.unavailable") })
+      if (failSave) return route.fulfill({ status: 503, contentType: 'application/problem+json', json: apiProblem(503, 'api.unavailable') })
       visibility = route.request().postDataJSON().visibility
     }
     return fulfill(route, { visibility })
@@ -38,7 +42,7 @@ async function mockProfile(page: Page, context: BrowserContext) {
   await page.route('**/api/v1/me/privacy', route => fulfill(route, {
     followingListPublic: true, followerListPublic: true, birthdayPublic: false, profileVisibility: 'PUBLIC'
   }))
-  await page.route('**/api/v1/auth/login', async route => {
+  await page.route('**/api/v1/auth/login', async (route) => {
     signedIn = true
     await context.addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     return fulfill(route, profile)
@@ -53,7 +57,7 @@ async function mockProfile(page: Page, context: BrowserContext) {
 async function openProfile(page: Page, path: string) {
   await page.goto('/docs')
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
-  await page.evaluate(destination => {
+  await page.evaluate((destination) => {
     history.pushState({}, '', destination)
     window.dispatchEvent(new PopStateEvent('popstate'))
   }, path)

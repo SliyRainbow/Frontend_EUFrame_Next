@@ -15,7 +15,7 @@ it.each(['session', 'kind', 'dispose'] as const)('does not show assets from an o
   const state = scope.run(() => useMediaAssetCatalog({ kind }))!
   let finish!: (page: unknown) => void
   listMediaAssets.mockResolvedValueOnce({ items: [{ id: '1' }], nextCursor: '1' })
-    .mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    .mockReturnValueOnce(new Promise((resolve) => { finish = resolve }))
     .mockResolvedValueOnce({ items: [{ id: '3' }] })
   await state.loadMore()
   const pending = state.loadMore()

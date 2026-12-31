@@ -185,7 +185,9 @@ onMounted(() => { void load() })
         </template>
 
         <template #cell-name="{ row }">
-          <p class="font-medium text-[var(--md-sys-color-on-surface)]">{{ row.name }}</p>
+          <p class="font-medium text-[var(--md-sys-color-on-surface)]">
+            {{ row.name }}
+          </p>
           <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
             {{ kindLabel(row.kind, t) }} · {{ durationLabel(row.durationDays, t) }}
           </p>
@@ -247,7 +249,9 @@ onMounted(() => { void load() })
         {{ t('admin.decorations.deleteConfirm', { name: deleting?.name ?? '' }) }}
       </p>
       <template #actions>
-        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="deleting = null">{{ t('common.cancel') }}</button>
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="deleting = null">
+          {{ t('common.cancel') }}
+        </button>
         <button type="button" data-testid="admin-decorations-delete-confirm" :disabled="deletingBusy" class="ui-dialog-btn ui-dialog-btn--danger" @click="confirmDelete">
           {{ t('admin.decorations.delete') }}
         </button>

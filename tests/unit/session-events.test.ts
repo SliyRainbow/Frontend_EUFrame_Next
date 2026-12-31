@@ -28,7 +28,7 @@ describe('cross-tab session invalidation', () => {
 
   it('never drops an external change queued during an ordinary check', async () => {
     let release!: () => void
-    const refresh = vi.fn().mockImplementationOnce(() => new Promise<void>(resolve => { release = resolve })).mockResolvedValue(null)
+    const refresh = vi.fn().mockImplementationOnce(() => new Promise<void>((resolve) => { release = resolve })).mockResolvedValue(null)
     const close = observeSessionChanges(refresh)
     window.dispatchEvent(new Event('focus'))
     window.dispatchEvent(new StorageEvent('storage', { key: SESSION_CHANGE_STORAGE_KEY, newValue: 'new-session' }))
@@ -41,7 +41,7 @@ describe('cross-tab session invalidation', () => {
 
   it('coalesces concurrent hints, catches a change during a read and detaches on dispose', async () => {
     let release: (() => void) | undefined
-    const refresh = vi.fn().mockImplementationOnce(() => new Promise<void>(resolve => { release = resolve })).mockResolvedValue(null)
+    const refresh = vi.fn().mockImplementationOnce(() => new Promise<void>((resolve) => { release = resolve })).mockResolvedValue(null)
     const close = observeSessionChanges(refresh)
     window.dispatchEvent(new StorageEvent('storage', { key: SESSION_CHANGE_STORAGE_KEY }))
     window.dispatchEvent(new Event('focus'))

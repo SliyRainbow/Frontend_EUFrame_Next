@@ -113,7 +113,7 @@ onMounted(() => {
   })
 })
 
-function statusBadge(status: number): { labelKey: string; tone: StatusTone } {
+function statusBadge(status: number): { labelKey: string, tone: StatusTone } {
   if (status === ACCOUNT_STATUS.ACTIVE) {
     return { labelKey: 'admin.users.status.active', tone: 'success' }
   }

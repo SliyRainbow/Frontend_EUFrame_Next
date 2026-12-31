@@ -288,7 +288,7 @@ export default {
     openFull: 'Open "{title}" in the full-screen player',
     close: 'Close the full-screen player',
     viewWork: 'View the release',
-    viewAuthor: "View {name}'s profile",
+    viewAuthor: 'View {name}\'s profile',
     coverTab: 'Cover',
     lyricsTab: 'Lyrics',
     showLyrics: 'Switch to lyrics view',

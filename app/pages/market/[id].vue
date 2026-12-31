@@ -258,12 +258,18 @@ useSeo({
     <div v-else-if="!detail.product.value" data-testid="market-detail-skeleton" class="product-layout" aria-hidden="true">
       <div class="product-visual space-y-5">
         <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="flex min-w-0 grow basis-44 items-center gap-3"><div class="ef-shimmer size-10 rounded-full" /><div class="ef-shimmer h-4 w-32 rounded-full" /></div>
-          <div class="ml-auto flex gap-2"><div class="ef-shimmer h-10 w-24 rounded-full" /><div class="ef-shimmer h-10 w-24 rounded-full" /></div>
+          <div class="flex min-w-0 grow basis-44 items-center gap-3">
+            <div class="ef-shimmer size-10 rounded-full" /><div class="ef-shimmer h-4 w-32 rounded-full" />
+          </div>
+          <div class="ml-auto flex gap-2">
+            <div class="ef-shimmer h-10 w-24 rounded-full" /><div class="ef-shimmer h-10 w-24 rounded-full" />
+          </div>
         </div>
         <div class="product-gallery-skeleton">
           <div class="ef-shimmer aspect-square rounded-[var(--md-sys-shape-large)]" />
-          <div class="flex gap-2"><div v-for="index in 3" :key="index" class="ef-shimmer size-14 shrink-0 rounded-[var(--md-sys-shape-small)]" /></div>
+          <div class="flex gap-2">
+            <div v-for="index in 3" :key="index" class="ef-shimmer size-14 shrink-0 rounded-[var(--md-sys-shape-small)]" />
+          </div>
         </div>
       </div>
       <div class="product-purchase product-purchase--skeleton space-y-5">
@@ -303,7 +309,9 @@ useSeo({
             <header class="space-y-2">
               <span v-if="detail.product.value.soldOut" data-testid="market-detail-sold-out" class="inline-block rounded-full bg-[var(--md-sys-color-error-container)] px-3 py-1 text-xs font-medium text-[var(--md-sys-color-on-error-container)]">{{ t('pages.market.card.soldOut') }}</span>
               <div class="flex items-start justify-between gap-2.5">
-                <h1 data-testid="market-detail-title" class="min-w-0 flex-1 break-words text-2xl font-bold leading-snug text-[var(--md-sys-color-on-surface)]">{{ detail.product.value.title }}</h1>
+                <h1 data-testid="market-detail-title" class="min-w-0 flex-1 break-words text-2xl font-bold leading-snug text-[var(--md-sys-color-on-surface)]">
+                  {{ detail.product.value.title }}
+                </h1>
                 <button
                   type="button"
                   data-testid="market-detail-share"
@@ -316,7 +324,9 @@ useSeo({
                   <span class="whitespace-nowrap">{{ t('sharePoster.trigger') }}</span>
                 </button>
               </div>
-              <p v-if="detail.product.value.subtitle" class="break-words text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{{ detail.product.value.subtitle }}</p>
+              <p v-if="detail.product.value.subtitle" class="break-words text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+                {{ detail.product.value.subtitle }}
+              </p>
             </header>
           </template>
           <template #rating>
@@ -332,17 +342,25 @@ useSeo({
 
         <div class="product-purchase__options space-y-5">
           <section v-if="detail.product.value.attributes.length" data-testid="market-detail-attributes" class="space-y-2 pt-2" aria-labelledby="product-attributes-title">
-            <h2 id="product-attributes-title" class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('pages.market.detail.attributes') }}</h2>
+            <h2 id="product-attributes-title" class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+              {{ t('pages.market.detail.attributes') }}
+            </h2>
             <dl class="flex flex-wrap gap-x-8 gap-y-2">
               <div v-for="attribute in detail.product.value.attributes" :key="attribute.name" class="flex min-w-0 max-w-full items-baseline gap-2 text-sm">
-                <dt class="max-w-24 shrink-0 break-words text-[var(--md-sys-color-on-surface-variant)]">{{ attribute.name }}</dt>
-                <dd class="min-w-0 break-words font-medium text-[var(--md-sys-color-on-surface)]">{{ attribute.value }}</dd>
+                <dt class="max-w-24 shrink-0 break-words text-[var(--md-sys-color-on-surface-variant)]">
+                  {{ attribute.name }}
+                </dt>
+                <dd class="min-w-0 break-words font-medium text-[var(--md-sys-color-on-surface)]">
+                  {{ attribute.value }}
+                </dd>
               </div>
             </dl>
           </section>
           <section class="space-y-3 border-t border-[var(--md-sys-color-outline-variant)] pt-5" aria-labelledby="product-skus">
             <div class="flex items-center justify-between gap-2">
-              <h2 id="product-skus" class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('pages.market.detail.skus') }}</h2>
+              <h2 id="product-skus" class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+                {{ t('pages.market.detail.skus') }}
+              </h2>
               <div v-if="hasSkuImages" data-testid="market-detail-sku-view-toggle" role="group" :aria-label="t('pages.market.detail.skuView')" class="inline-flex shrink-0 items-center rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] p-0.5 text-xs">
                 <button v-for="mode in (['grid', 'list'] as const)" :key="mode" type="button" :data-testid="`market-detail-sku-view-${mode}`" :aria-pressed="skuViewMode === mode" :class="['rounded-full px-3 py-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-primary)]', skuViewMode === mode ? 'bg-[var(--md-sys-color-secondary-container)] font-medium text-[var(--md-sys-color-on-secondary-container)]' : 'text-[var(--md-sys-color-on-surface-variant)]']" @click="skuViewMode = mode">
                   {{ t(mode === 'grid' ? 'pages.market.detail.viewGrid' : 'pages.market.detail.viewList') }}
@@ -403,16 +421,24 @@ useSeo({
               </button>
             </div>
             <div class="flex flex-wrap items-center gap-3 pt-1">
-              <h3 class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">{{ t('pages.market.detail.quantity') }}</h3>
+              <h3 class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">
+                {{ t('pages.market.detail.quantity') }}
+              </h3>
               <QuantityStepper v-model="quantity" :max="maxQuantity" size="md" test-id="market-detail-quantity" />
-              <p v-if="detail.selectedSku.value" class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ stockLabel(detail.selectedSku.value) }}</p>
+              <p v-if="detail.selectedSku.value" class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                {{ stockLabel(detail.selectedSku.value) }}
+              </p>
             </div>
           </section>
 
           <Teleport :to="footerActionsTarget || 'body'" :disabled="!footerActionsTarget">
             <div data-testid="market-detail-actions" class="product-actions" :class="{ 'product-actions--docked': footerActionsTarget }">
-              <md-filled-tonal-button data-testid="market-detail-add-cart" :disabled="!canPurchase || addingToCart || undefined" @click="addToCart">{{ t('pages.market.detail.addToCart') }}</md-filled-tonal-button>
-              <md-filled-button data-testid="market-detail-buy" :disabled="!canPurchase || undefined" @click="buyNow">{{ t('pages.market.detail.buyNow') }}</md-filled-button>
+              <md-filled-tonal-button data-testid="market-detail-add-cart" :disabled="!canPurchase || addingToCart || undefined" @click="addToCart">
+                {{ t('pages.market.detail.addToCart') }}
+              </md-filled-tonal-button>
+              <md-filled-button data-testid="market-detail-buy" :disabled="!canPurchase || undefined" @click="buyNow">
+                {{ t('pages.market.detail.buyNow') }}
+              </md-filled-button>
               <md-text-button data-testid="market-detail-favorite" :disabled="togglingFavorite || undefined" @click="toggleFavorite">
                 <UIcon slot="icon" :name="favorited ? 'i-lucide-heart-off' : 'i-lucide-heart'" class="size-4" />
                 {{ favorited ? t('pages.market.detail.unfavorite') : t('pages.market.detail.favorite') }}
@@ -425,7 +451,9 @@ useSeo({
       <div data-testid="market-detail-information" class="product-details min-w-0">
         <ProductEvaluationSection :evaluations="evaluations" tabindex="-1" class="product-section" />
         <section v-if="detail.product.value.description" id="product-description" tabindex="-1" data-testid="market-detail-description" class="product-section">
-          <h2 class="mb-4 text-lg font-bold text-[var(--md-sys-color-on-surface)]">{{ t('pages.market.detail.description') }}</h2>
+          <h2 class="mb-4 text-lg font-bold text-[var(--md-sys-color-on-surface)]">
+            {{ t('pages.market.detail.description') }}
+          </h2>
           <RichTextContent :html="detail.product.value.description" class="text-sm text-[var(--md-sys-color-on-surface)]" />
         </section>
       </div>

@@ -37,7 +37,7 @@ function shape(node: unknown): unknown {
 function flatKeys(node: Tree, prefix = ''): string[] {
   if (Array.isArray(node)) return [prefix]
   if (typeof node === 'object' && node !== null) {
-    return Object.keys(node).flatMap((k) => flatKeys((node as Record<string, Tree>)[k]!, prefix ? `${prefix}.${k}` : k))
+    return Object.keys(node).flatMap(k => flatKeys((node as Record<string, Tree>)[k]!, prefix ? `${prefix}.${k}` : k))
   }
   return [prefix]
 }
@@ -51,8 +51,8 @@ describe('i18n locale structures stay mirrored', () => {
     const zhKeys = new Set(flatKeys(zhCN as Tree))
     const enKeys = new Set(flatKeys(enUS as Tree))
 
-    const missingInEn = [...zhKeys].filter((k) => !enKeys.has(k))
-    const missingInZh = [...enKeys].filter((k) => !zhKeys.has(k))
+    const missingInEn = [...zhKeys].filter(k => !enKeys.has(k))
+    const missingInZh = [...enKeys].filter(k => !zhKeys.has(k))
 
     expect(missingInEn).toEqual([])
     expect(missingInZh).toEqual([])
@@ -139,7 +139,7 @@ describe('i18n locale structures stay mirrored', () => {
             parameters: [
               { name: 'limit', in: 'query', schema: { type: 'integer', default: 10, minimum: 1, maximum: 50, enum: ['10', '20'] } }
             ],
-            responses: { '200': { description: 'OK' } }
+            responses: { 200: { description: 'OK' } }
           }
         }
       }

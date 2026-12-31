@@ -75,7 +75,7 @@ describe('video playback integration', () => {
     expect(art.video.textTracks[0]).toBeDefined()
   })
 
-  it.each(['pause', 'load', 'destroy'])('retains rejection semantics for %s cancellations without reporting successful playback', async operation => {
+  it.each(['pause', 'load', 'destroy'])('retains rejection semantics for %s cancellations without reporting successful playback', async (operation) => {
     const art = createPlayer()
     const other = createPlayer()
     const otherPause = vi.spyOn(other.video, 'pause')
@@ -120,7 +120,7 @@ describe('video playback integration', () => {
     expect(art.template.$notice.textContent?.trim()).toBe(art.i18n.get('Play'))
   })
 
-  it.each(['NotAllowedError', 'NotSupportedError'])('preserves a genuine %s failure', async name => {
+  it.each(['NotAllowedError', 'NotSupportedError'])('preserves a genuine %s failure', async (name) => {
     const art = createPlayer()
     const failure = new DOMException('Playback failed', name)
     nativePlay().mockRejectedValueOnce(failure)

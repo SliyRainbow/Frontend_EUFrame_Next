@@ -8,7 +8,7 @@ interface CarouselSwipeOptions {
 /** 横向触摸切换；纵向滚动、缩放和控件点击交由浏览器处理。 */
 export function useCarouselSwipe(options: CarouselSwipeOptions) {
   const interacting = ref(false)
-  let gesture: { id: number; x: number; y: number; element: HTMLElement; horizontal: boolean } | undefined
+  let gesture: { id: number, x: number, y: number, element: HTMLElement, horizontal: boolean } | undefined
   let suppressClickUntil = 0
 
   function cancel() {
@@ -65,7 +65,7 @@ export function useCarouselSwipe(options: CarouselSwipeOptions) {
     if (gesture && event.target === gesture.element && event.pointerId === gesture.id) cancel()
   }
 
-  watch(() => toValue(options.enabled), enabled => { if (!enabled) cancel() })
+  watch(() => toValue(options.enabled), (enabled) => { if (!enabled) cancel() })
   onBeforeUnmount(cancel)
 
   return {

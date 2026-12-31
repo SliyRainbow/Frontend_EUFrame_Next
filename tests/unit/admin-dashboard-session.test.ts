@@ -15,9 +15,9 @@ beforeEach(() => {
   api.queue.mockResolvedValue({ content: [] })
 })
 
-it.each(['session', 'dispose'] as const)('does not publish a dashboard snapshot after %s changes', async change => {
+it.each(['session', 'dispose'] as const)('does not publish a dashboard snapshot after %s changes', async (change) => {
   let resolve!: (value: { totalUsers: number }) => void
-  api.stats.mockReturnValue(new Promise(res => { resolve = res }))
+  api.stats.mockReturnValue(new Promise((res) => { resolve = res }))
   const scope = effectScope()
   const state = scope.run(useAdminDashboard)!
   const pending = state.load()

@@ -71,7 +71,7 @@ describe('UploadPolicyEditor', () => {
 
   it('does not refresh public settings after a save from a previous account', async () => {
     let resolve!: () => void
-    api.saveAdminSystemConfig.mockReturnValue(new Promise<void>(res => { resolve = res }))
+    api.saveAdminSystemConfig.mockReturnValue(new Promise<void>((res) => { resolve = res }))
     const wrapper = await mountEditor()
     await wrapper.get('form').trigger('submit')
     useAuthSession().invalidateSession()

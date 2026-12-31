@@ -143,7 +143,7 @@ it('does not finish an old platform decision in a new session', async () => {
   api.fetchAdminAfterSales.mockResolvedValue(pageOf([]))
   const wrapper = await openFromAddressBar(detailOf(afterSale()))
   let finish!: (value: AfterSale) => void
-  api.upholdAfterSale.mockReturnValue(new Promise(resolve => { finish = resolve }))
+  api.upholdAfterSale.mockReturnValue(new Promise((resolve) => { finish = resolve }))
   await wrapper.get('[data-testid="admin-after-sale-uphold"]').trigger('click')
   await wrapper.get('[data-testid="admin-after-sale-confirm"]').trigger('click')
   useAuthSession().invalidateSession()

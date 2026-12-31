@@ -52,7 +52,7 @@ export interface AdminOrderQuery {
   size: number
 }
 
-type CashPaymentApiView = Omit<CashPayment, 'orderId' | 'amount'> & { orderId: ApiId; amount: ApiAmount }
+type CashPaymentApiView = Omit<CashPayment, 'orderId' | 'amount'> & { orderId: ApiId, amount: ApiAmount }
 
 interface AdminOrderDetailApiView {
   order: OrderApiView
@@ -119,7 +119,7 @@ export async function fetchAdminOrder(
  * 系统会自动退回；还留在这里的，是还没轮到、或自动退回没成功的。
  */
 export async function fetchRefundsDue(
-  params: { page: number; size: number },
+  params: { page: number, size: number },
   options: AdminOrderRequestOptions = {}
 ): Promise<CashPaymentPage> {
   const fetcher = options.fetcher ?? getDefaultFetcher()

@@ -110,8 +110,12 @@ watch(() => props.open, async (open) => {
               <UIcon :name="icon" class="size-4" />
             </span>
             <div class="min-w-0 flex-1">
-              <h2 class="truncate text-base font-bold text-[var(--md-sys-color-on-surface)]">{{ title }}</h2>
-              <p v-if="subtitle" class="truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ subtitle }}</p>
+              <h2 class="truncate text-base font-bold text-[var(--md-sys-color-on-surface)]">
+                {{ title }}
+              </h2>
+              <p v-if="subtitle" class="truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                {{ subtitle }}
+              </p>
             </div>
             <div class="flex shrink-0 items-center gap-1">
               <slot name="header-actions" />

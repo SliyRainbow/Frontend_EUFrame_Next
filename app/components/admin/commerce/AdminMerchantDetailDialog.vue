@@ -61,7 +61,7 @@ const shopReads = useRequestScope(identity)
 const fundReads = useRequestScope(identity)
 const eventReads = useRequestScope(identity)
 
-const tierByCode = computed(() => new Map(props.tiers.map((tier) => [tier.code, tier])))
+const tierByCode = computed(() => new Map(props.tiers.map(tier => [tier.code, tier])))
 
 const title = computed(() => {
   if (shop.value) return t(`${PAGE}.detail.title`, { name: shop.value.displayName })
@@ -184,7 +184,9 @@ function time(iso: string | null): string {
       <!-- 资金：可提现、提现中、已提现在前，累计与待结算在后 -->
       <section class="space-y-3" data-testid="admin-merchant-funds">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3 class="font-medium text-[var(--md-sys-color-on-surface)]">{{ t(`${PAGE}.funds.title`) }}</h3>
+          <h3 class="font-medium text-[var(--md-sys-color-on-surface)]">
+            {{ t(`${PAGE}.funds.title`) }}
+          </h3>
           <NuxtLink
             to="/admin/commerce/withdrawals"
             data-testid="admin-merchant-funds-desk"
@@ -207,38 +209,68 @@ function time(iso: string | null): string {
         <template v-else-if="funds">
           <dl class="grid gap-2 sm:grid-cols-3">
             <div class="rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-surface-container)] p-3">
-              <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.funds.available`) }}</dt>
-              <dd data-testid="admin-merchant-funds-available" class="text-lg font-semibold tabular-nums">{{ money(funds.availableAmount) }}</dd>
+              <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                {{ t(`${PAGE}.funds.available`) }}
+              </dt>
+              <dd data-testid="admin-merchant-funds-available" class="text-lg font-semibold tabular-nums">
+                {{ money(funds.availableAmount) }}
+              </dd>
             </div>
             <div class="rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-surface-container)] p-3">
-              <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.funds.withdrawing`) }}</dt>
-              <dd data-testid="admin-merchant-funds-withdrawing" class="text-lg font-semibold tabular-nums">{{ money(funds.withdrawingAmount) }}</dd>
+              <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                {{ t(`${PAGE}.funds.withdrawing`) }}
+              </dt>
+              <dd data-testid="admin-merchant-funds-withdrawing" class="text-lg font-semibold tabular-nums">
+                {{ money(funds.withdrawingAmount) }}
+              </dd>
             </div>
             <div class="rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-surface-container)] p-3">
-              <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.funds.withdrawn`) }}</dt>
-              <dd data-testid="admin-merchant-funds-withdrawn" class="text-lg font-semibold tabular-nums">{{ money(funds.withdrawnAmount) }}</dd>
+              <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                {{ t(`${PAGE}.funds.withdrawn`) }}
+              </dt>
+              <dd data-testid="admin-merchant-funds-withdrawn" class="text-lg font-semibold tabular-nums">
+                {{ money(funds.withdrawnAmount) }}
+              </dd>
             </div>
           </dl>
           <dl class="grid gap-x-4 gap-y-1.5 sm:grid-cols-[9rem_minmax(0,1fr)]">
-            <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.funds.settledNet`) }}</dt>
+            <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t(`${PAGE}.funds.settledNet`) }}
+            </dt>
             <dd data-testid="admin-merchant-funds-settled" class="tabular-nums">
               {{ money(funds.settledNetAmount) }}
               <span class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.funds.settledOrders`, { count: funds.settledOrders }) }}</span>
             </dd>
-            <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.funds.commission`) }}</dt>
-            <dd data-testid="admin-merchant-funds-commission" class="tabular-nums">{{ money(funds.settledCommissionAmount) }}</dd>
-            <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.funds.pending`) }}</dt>
-            <dd data-testid="admin-merchant-funds-pending" class="tabular-nums">{{ money(funds.pendingAmount) }} · {{ points(funds.pendingPoints) }}</dd>
-            <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.funds.settledPoints`) }}</dt>
-            <dd data-testid="admin-merchant-funds-points" class="tabular-nums">{{ points(funds.settledPoints) }}</dd>
+            <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t(`${PAGE}.funds.commission`) }}
+            </dt>
+            <dd data-testid="admin-merchant-funds-commission" class="tabular-nums">
+              {{ money(funds.settledCommissionAmount) }}
+            </dd>
+            <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t(`${PAGE}.funds.pending`) }}
+            </dt>
+            <dd data-testid="admin-merchant-funds-pending" class="tabular-nums">
+              {{ money(funds.pendingAmount) }} · {{ points(funds.pendingPoints) }}
+            </dd>
+            <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t(`${PAGE}.funds.settledPoints`) }}
+            </dt>
+            <dd data-testid="admin-merchant-funds-points" class="tabular-nums">
+              {{ points(funds.settledPoints) }}
+            </dd>
           </dl>
-          <p class="text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.funds.hint`) }}</p>
+          <p class="text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t(`${PAGE}.funds.hint`) }}
+          </p>
         </template>
       </section>
 
       <!-- 处置记录：谁、何时、为什么，把什么改成了什么 -->
       <section class="space-y-3" data-testid="admin-merchant-history">
-        <h3 class="font-medium text-[var(--md-sys-color-on-surface)]">{{ t(`${PAGE}.history.title`) }}</h3>
+        <h3 class="font-medium text-[var(--md-sys-color-on-surface)]">
+          {{ t(`${PAGE}.history.title`) }}
+        </h3>
         <div v-if="eventsPending" class="grid min-h-24 place-items-center">
           <md-circular-progress indeterminate :aria-label="t('admin.common.loading')" />
         </div>
@@ -261,14 +293,20 @@ function time(iso: string | null): string {
             <p class="mt-0.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">
               {{ event.actorName ?? t('admin.commerce.userId', { id: event.actorUserId }) }} · {{ time(event.createdAt) }}
             </p>
-            <p v-if="event.reason" class="mt-1 whitespace-pre-line break-words leading-6">{{ event.reason }}</p>
+            <p v-if="event.reason" class="mt-1 whitespace-pre-line break-words leading-6">
+              {{ event.reason }}
+            </p>
           </li>
         </ol>
-        <p v-else class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.history.empty`) }}</p>
+        <p v-else class="text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t(`${PAGE}.history.empty`) }}
+        </p>
       </section>
     </div>
     <template #actions>
-      <button type="button" data-testid="admin-merchant-detail-close" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">{{ t(`${PAGE}.detail.close`) }}</button>
+      <button type="button" data-testid="admin-merchant-detail-close" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">
+        {{ t(`${PAGE}.detail.close`) }}
+      </button>
     </template>
   </ModalDialog>
 </template>

@@ -7,35 +7,35 @@
  * 2. 组件声明：跨路由壳层、抽屉与弹窗组件通过 `useMaterialWebGroups` 按需声明依赖分组。
  */
 
-export type MaterialWebGroupKey =
-  | 'outlined-button'
-  | 'outlined-text-field'
-  | 'select'
-  | 'menu'
-  | 'chips'
-  | 'checkbox'
-  | 'switch'
-  | 'radio'
-  | 'tabs'
-  | 'list'
-  | 'progress'
-  | 'slider'
-  | 'divider'
+export type MaterialWebGroupKey
+  = | 'outlined-button'
+    | 'outlined-text-field'
+    | 'select'
+    | 'menu'
+    | 'chips'
+    | 'checkbox'
+    | 'switch'
+    | 'radio'
+    | 'tabs'
+    | 'list'
+    | 'progress'
+    | 'slider'
+    | 'divider'
 
 export const MATERIAL_WEB_GROUP_TAGS: Readonly<Record<MaterialWebGroupKey, readonly string[]>> = {
   'outlined-button': ['md-outlined-button'],
   'outlined-text-field': ['md-outlined-text-field'],
-  select: ['md-outlined-select', 'md-select-option'],
-  menu: ['md-menu', 'md-menu-item'],
-  chips: ['md-chip-set', 'md-filter-chip', 'md-input-chip', 'md-assist-chip'],
-  checkbox: ['md-checkbox'],
-  switch: ['md-switch'],
-  radio: ['md-radio'],
-  tabs: ['md-tabs', 'md-secondary-tab'],
-  list: ['md-list', 'md-list-item'],
-  progress: ['md-circular-progress', 'md-linear-progress'],
-  slider: ['md-slider'],
-  divider: ['md-divider']
+  'select': ['md-outlined-select', 'md-select-option'],
+  'menu': ['md-menu', 'md-menu-item'],
+  'chips': ['md-chip-set', 'md-filter-chip', 'md-input-chip', 'md-assist-chip'],
+  'checkbox': ['md-checkbox'],
+  'switch': ['md-switch'],
+  'radio': ['md-radio'],
+  'tabs': ['md-tabs', 'md-secondary-tab'],
+  'list': ['md-list', 'md-list-item'],
+  'progress': ['md-circular-progress', 'md-linear-progress'],
+  'slider': ['md-slider'],
+  'divider': ['md-divider']
 }
 
 const TAG_TO_GROUP: ReadonlyMap<string, MaterialWebGroupKey> = new Map(

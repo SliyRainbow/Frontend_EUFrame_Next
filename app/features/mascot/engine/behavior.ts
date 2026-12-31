@@ -77,12 +77,12 @@ export class MascotBehaviorController {
   private gaze = { x: 0, y: 0 }
   private head = { x: 0, y: 0 }
   private body = { x: 0, y: 0 }
-  private overlays: Record<string, { value: number; weight: number }> = {}
+  private overlays: Record<string, { value: number, weight: number }> = {}
   private drivers: Record<string, number> = {}
   private offsets: Record<string, number> = Object.fromEntries(MOTION_AXES.map(id => [id, 0]))
   private expression = 0
-  private speech: (SpeechTimeline & { start: number; until: number; priority: number }) | null = null
-  private activeGesture: { name: MascotGesture; start: number; duration: number } | null = null
+  private speech: (SpeechTimeline & { start: number, until: number, priority: number }) | null = null
+  private activeGesture: { name: MascotGesture, start: number, duration: number } | null = null
 
   constructor(playback: CubismPlaybackInstance, definitions: CubismParameterDefinition[]) {
     this.playback = playback
@@ -121,7 +121,7 @@ export class MascotBehaviorController {
     this.activeGesture = null
   }
 
-  step(dt: number, options: { tracking?: boolean; trackingStrength?: number; physicsScale?: number; reducedMotion?: boolean; curious?: boolean } = {}): Record<string, number> {
+  step(dt: number, options: { tracking?: boolean, trackingStrength?: number, physicsScale?: number, reducedMotion?: boolean, curious?: boolean } = {}): Record<string, number> {
     const trackingEnabled = options.tracking ?? true
     const trackingStrength = options.trackingStrength ?? 1
     const physicsScale = options.physicsScale ?? 1

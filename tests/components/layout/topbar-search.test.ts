@@ -515,7 +515,7 @@ describe('TopbarSearch', () => {
     // 商品名留在站内搜索的联想面板里，点下去只会搜出一片空。
     // 面板本身不消失——输入的原词始终作为"就搜这个"的第一条留着。
     const entries = wrapper.findAll('[data-testid^="topbar-search-suggestion-"]')
-    expect(entries.map((entry) => entry.text())).toEqual(['小皮'])
+    expect(entries.map(entry => entry.text())).toEqual(['小皮'])
   })
 
   // ------------------------------------------------------------------

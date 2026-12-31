@@ -40,12 +40,16 @@ function remove(index: number) {
     class="rounded-[var(--md-sys-shape-large)] px-4 py-4 sm:px-5"
   >
     <div class="flex flex-wrap items-baseline justify-between gap-2">
-      <h2 class="text-base font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('admin.contentTags.options.title') }}</h2>
+      <h2 class="text-base font-semibold text-[var(--md-sys-color-on-surface)]">
+        {{ t('admin.contentTags.options.title') }}
+      </h2>
       <span class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
         {{ t('admin.contentTags.options.count', { count: options.length, max: MAX_INTEREST_OPTIONS }) }}
       </span>
     </div>
-    <p class="mt-1 text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.contentTags.options.hint') }}</p>
+    <p class="mt-1 text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+      {{ t('admin.contentTags.options.hint') }}
+    </p>
 
     <p v-if="options.length === 0" class="mt-3 text-sm text-[var(--md-sys-color-on-surface-variant)]">
       {{ t('admin.contentTags.options.empty') }}

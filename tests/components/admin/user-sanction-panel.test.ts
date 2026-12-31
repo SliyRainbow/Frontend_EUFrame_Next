@@ -9,7 +9,7 @@ import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
 import type { AdminSanctionRecord } from '../../../app/features/moderation/api/sanctionAdmin'
 
 const api = vi.hoisted(() => ({ fetchUserSanctions: vi.fn(), muteUser: vi.fn(), unmuteUser: vi.fn() }))
-vi.mock('../../../app/features/moderation/api/sanctionAdmin', async (importOriginal) => ({
+vi.mock('../../../app/features/moderation/api/sanctionAdmin', async importOriginal => ({
   ...(await importOriginal<typeof import('../../../app/features/moderation/api/sanctionAdmin')>()),
   ...api
 }))
@@ -37,7 +37,7 @@ describe('UserSanctionPanel', () => {
   it('discards a delayed mute after changing the administrator session', async () => {
     api.fetchUserSanctions.mockResolvedValue([])
     let finish!: (value: AdminSanctionRecord) => void
-    api.muteUser.mockReturnValue(new Promise(resolve => { finish = resolve }))
+    api.muteUser.mockReturnValue(new Promise((resolve) => { finish = resolve }))
     const wrapper = mount(UserSanctionPanel, { props: { userId: '9' }, global })
     await flushPromises()
     await typeReason(wrapper, 'audit')

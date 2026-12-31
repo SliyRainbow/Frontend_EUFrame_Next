@@ -8,7 +8,6 @@ import ArticleActionRail from '../../../app/components/content/common/ArticleAct
 import AuthorCompactBar from '../../../app/components/content/detail/AuthorCompactBar.vue'
 import type { ContentRecommendationItem } from '../../../app/types/content'
 
-
 const global = {
   stubs: {
     UIcon: { props: ['name'], template: '<span :name="name" />' },
@@ -143,7 +142,7 @@ describe('video detail visual density', () => {
     await flushPromises()
 
     const exposed = wrapper.vm as unknown as {
-      injectRemoteDanmaku?: (payload: { text: string; color?: string; mode?: 0 | 1 | 2; time?: number }) => void
+      injectRemoteDanmaku?: (payload: { text: string, color?: string, mode?: 0 | 1 | 2, time?: number }) => void
       getCurrentTime?: () => number
     }
     expect(typeof exposed.injectRemoteDanmaku).toBe('function')
@@ -271,7 +270,7 @@ describe('video detail visual density', () => {
     await flushPromises()
 
     const opts = (globalThis as Record<string, unknown>).__lastDanmukuOptions as Record<string, unknown> | undefined
-    const beforeEmit = opts?.beforeEmit as ((danmu: { text?: string; color?: string; mode?: number }) => boolean | Promise<boolean>) | undefined
+    const beforeEmit = opts?.beforeEmit as ((danmu: { text?: string, color?: string, mode?: number }) => boolean | Promise<boolean>) | undefined
     expect(typeof beforeEmit).toBe('function')
 
     // 全屏发射器顶部的颜色 / 位置选择条会把 color/mode 也写进 danmu 对象，
@@ -453,7 +452,7 @@ describe('video detail visual density', () => {
     })
     const like = wrapper.get('[data-action-key="like"]')
     const share = wrapper.get('[data-action-key="share"]')
-    expect(like.attributes()).toMatchObject({ 'aria-pressed': 'true', 'aria-busy': 'true', 'aria-disabled': 'true', disabled: '' })
+    expect(like.attributes()).toMatchObject({ 'aria-pressed': 'true', 'aria-busy': 'true', 'aria-disabled': 'true', 'disabled': '' })
     expect(share.attributes('aria-pressed')).toBeUndefined()
     expect(share.attributes('aria-disabled')).toBe('true')
     await like.trigger('click')
@@ -958,7 +957,7 @@ describe('autoplay toggle, player ended/seek, and danmaku shield/display setting
       config: ReturnType<typeof vi.fn>
     }
     const exposed = wrapper.vm as unknown as {
-      injectRemoteDanmaku: (payload: { text: string; color?: string; mode?: 0 | 1 | 2; time?: number }) => void
+      injectRemoteDanmaku: (payload: { text: string, color?: string, mode?: 0 | 1 | 2, time?: number }) => void
     }
 
     await wrapper.get('[data-testid="danmaku-settings-toggle"]').trigger('click')
@@ -1089,4 +1088,3 @@ describe('autoplay toggle, player ended/seek, and danmaku shield/display setting
     expect(ariaLabel?.trim().length).toBeGreaterThan(0)
   })
 })
-

@@ -66,7 +66,9 @@ function visibleNote(event: AfterSaleEvent): string | null {
           :class="index === events.length - 1 ? 'bg-[var(--md-sys-color-primary)]' : 'bg-slate-300 dark:bg-slate-600'"
           aria-hidden="true"
         />
-        <p class="text-xs font-medium text-[var(--md-sys-color-on-surface)] sm:text-sm">{{ title(event) }}</p>
+        <p class="text-xs font-medium text-[var(--md-sys-color-on-surface)] sm:text-sm">
+          {{ title(event) }}
+        </p>
         <p class="mt-0.5 flex flex-wrap gap-x-2.5 gap-y-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">
           <time class="tabular-nums" :datetime="event.createdAt">{{ formatAfterSaleTime(event.createdAt, locale) }}</time>
           <span data-testid="after-sale-event-actor">{{ t(`pages.afterSales.actor.${event.actor.toLowerCase()}`) }}</span>
@@ -86,6 +88,8 @@ function visibleNote(event: AfterSaleEvent): string | null {
         />
       </li>
     </ol>
-    <p v-else class="mt-3.5 text-xs text-[var(--md-sys-color-on-surface-variant)] sm:text-sm">{{ t('pages.afterSales.timeline.empty') }}</p>
+    <p v-else class="mt-3.5 text-xs text-[var(--md-sys-color-on-surface-variant)] sm:text-sm">
+      {{ t('pages.afterSales.timeline.empty') }}
+    </p>
   </section>
 </template>

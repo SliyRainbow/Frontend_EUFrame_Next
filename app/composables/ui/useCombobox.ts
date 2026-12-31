@@ -1,7 +1,7 @@
 import { computed, ref, toValue, useId, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
 
 export interface ComboboxInputAttrs {
-  role: 'combobox'
+  'role': 'combobox'
   'aria-autocomplete': 'list'
   'aria-expanded': 'true' | 'false'
   'aria-controls'?: string
@@ -14,13 +14,13 @@ export interface ComboboxListboxAttrs {
 }
 
 export interface ComboboxOptionAttrs {
-  id: string
-  role: 'option'
+  'id': string
+  'role': 'option'
   'aria-selected': 'true' | 'false'
 }
 
 export interface ComboboxGroupAttrs {
-  role: 'group'
+  'role': 'group'
   'aria-labelledby': string
 }
 
@@ -114,7 +114,7 @@ export function useCombobox(options: UseComboboxOptions): UseComboboxReturn {
   const inputAttrs = computed<ComboboxInputAttrs>(() => {
     const expanded = resolvedOpen.value
     const attrs: ComboboxInputAttrs = {
-      role: 'combobox',
+      'role': 'combobox',
       'aria-autocomplete': 'list',
       'aria-expanded': expanded ? 'true' : 'false'
     }
@@ -136,15 +136,15 @@ export function useCombobox(options: UseComboboxOptions): UseComboboxReturn {
 
   function optionAttrs(index: number): ComboboxOptionAttrs {
     return {
-      id: optionId(index),
-      role: 'option',
+      'id': optionId(index),
+      'role': 'option',
       'aria-selected': activeIndex.value === index ? 'true' : 'false'
     }
   }
 
   function groupAttrs(key: string | number): ComboboxGroupAttrs {
     return {
-      role: 'group',
+      'role': 'group',
       'aria-labelledby': groupLabelId(key)
     }
   }

@@ -57,7 +57,7 @@ describe('account theme page', () => {
   it('clears the private theme and ignores a late pause result after logout', async () => {
     api.fetchMyTheme.mockResolvedValue(stored(true))
     let resolve!: (value: ReturnType<typeof stored>) => void
-    api.saveMyTheme.mockReturnValue(new Promise(res => { resolve = res }))
+    api.saveMyTheme.mockReturnValue(new Promise((res) => { resolve = res }))
     const wrapper = await mountPage()
     await wrapper.get('[data-testid="account-theme-toggle"]').trigger('click')
     useAuthSession().invalidateSession()

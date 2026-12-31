@@ -50,7 +50,8 @@ export function useVideoSubtitles(identity: MaybeRefOrGetter<string>, player: ()
     } catch (failure) {
       if (request.current() && art && player() === art) {
         art.notice.show = t(failure instanceof MediaFileLoadError && failure.reason === 'too-large'
-          ? 'video.detail.subtitles.tooLarge' : 'video.detail.subtitles.loadFailed')
+          ? 'video.detail.subtitles.tooLarge'
+          : 'video.detail.subtitles.loadFailed')
       }
     } finally {
       if (url) URL.revokeObjectURL(url)
@@ -76,8 +77,10 @@ export function useVideoSubtitles(identity: MaybeRefOrGetter<string>, player: ()
     }
     const owner = toValue(identity)
     const labels = subtitles.map(subtitle => escapeHtml(subtitle.label))
-    const selectedIndex = selected === null ? -1 : Math.max(0,
-      subtitles.findIndex(subtitle => subtitle.url === selected?.url && subtitle.type === selected?.type))
+    const selectedIndex = selected === null
+      ? -1
+      : Math.max(0,
+          subtitles.findIndex(subtitle => subtitle.url === selected?.url && subtitle.type === selected?.type))
     art.setting.update({
       name: 'subtitle', html: t('video.detail.subtitles.label'),
       tooltip: labels[selectedIndex] ?? t('video.detail.subtitles.off'), width: 240,

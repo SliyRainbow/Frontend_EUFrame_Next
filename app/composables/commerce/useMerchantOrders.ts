@@ -15,7 +15,7 @@ import { useRequestScope } from '../ui/useRequestScope'
 export interface UseMerchantOrdersOptions {
   pageSize?: number
   /** 测试注入用；生产走默认 fetcher。 */
-  loader?: (params: { status?: OrderStatus | null; page: number; size: number }, signal?: AbortSignal) => Promise<MerchantOrderPage>
+  loader?: (params: { status?: OrderStatus | null, page: number, size: number }, signal?: AbortSignal) => Promise<MerchantOrderPage>
   shipper?: (orderId: string, input: ShipOrderInput, signal?: AbortSignal) => Promise<Order>
 }
 

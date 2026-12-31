@@ -12,7 +12,7 @@ import type { DecorationItem, DecorationKind } from '../../features/decoration/m
 export interface UseDecorationShopOptions {
   pageSize?: number
   /** 测试注入用；生产走默认 fetcher。 */
-  loader?: (params: { kind: DecorationKind; page: number; size: number }) => Promise<DecorationShopPage>
+  loader?: (params: { kind: DecorationKind, page: number, size: number }) => Promise<DecorationShopPage>
 }
 
 const DEFAULT_PAGE_SIZE = 24

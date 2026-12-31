@@ -6,16 +6,16 @@
  */
 export const BUSINESS_TIME_ZONE = 'Asia/Shanghai'
 
-export type BusinessDatePreset =
-  | 'date'
-  | 'dateTime'
-  | 'shortDateTime'
-  | 'mediumDateTime'
-  | 'shortMonthDate'
-  | 'shortMonthDateTime'
-  | 'compactMonthDayTime'
-  | 'isoDate'
-  | 'isoDateTime'
+export type BusinessDatePreset
+  = | 'date'
+    | 'dateTime'
+    | 'shortDateTime'
+    | 'mediumDateTime'
+    | 'shortMonthDate'
+    | 'shortMonthDateTime'
+    | 'compactMonthDayTime'
+    | 'isoDate'
+    | 'isoDateTime'
 
 export type BusinessDateInvalidFallback = 'fallback' | 'raw'
 

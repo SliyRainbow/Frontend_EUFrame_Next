@@ -14,7 +14,7 @@ import { useCarouselSwipe } from '../../../composables/ui/useCarouselSwipe'
 import { useCarouselAutoplay } from '../../../composables/ui/useCarouselAutoplay'
 import CarouselProgress from '../common/CarouselProgress.vue'
 
-const props = withDefaults(defineProps<{ items: VideoCardData[]; loading?: boolean }>(), { loading: false })
+const props = withDefaults(defineProps<{ items: VideoCardData[], loading?: boolean }>(), { loading: false })
 const activeIndex = defineModel<number>('activeIndex', { default: 0 })
 const { t } = useI18n()
 const slides = computed(() => props.items.slice(0, 5))
@@ -52,8 +52,11 @@ async function onThumbnailKey(event: KeyboardEvent, index: number) {
   if (!keys.includes(event.key)) return
   event.preventDefault()
   event.stopPropagation()
-  const next = event.key === 'Home' ? 0 : event.key === 'End' ? slides.value.length - 1
-    : (index + (event.key === 'ArrowRight' ? 1 : -1) + slides.value.length) % slides.value.length
+  const next = event.key === 'Home'
+    ? 0
+    : event.key === 'End'
+      ? slides.value.length - 1
+      : (index + (event.key === 'ArrowRight' ? 1 : -1) + slides.value.length) % slides.value.length
   select(next)
   await nextTick()
   thumbnails.value?.querySelectorAll<HTMLButtonElement>('button')[next]?.focus({ preventScroll: true })
@@ -80,8 +83,6 @@ watch(() => slides.value.map(item => item.id), (ids, previous) => {
 })
 </script>
 
-
-
 <template>
   <section
     v-if="loading || active"
@@ -103,7 +104,8 @@ watch(() => slides.value.map(item => item.id), (ids, previous) => {
               <img
                 v-if="hasCover(item)" v-image-failure="onCoverError" :data-testid="index === activeIndex ? 'video-hero-cover' : undefined"
                 class="video-feature-carousel__image" :src="safeImageUrl(item.coverUrl)" alt="" draggable="false"
-                decoding="async">
+                decoding="async"
+              >
               <div v-else :data-testid="index === activeIndex ? 'video-hero-empty-cover' : undefined">
                 <ContentCoverPlaceholder kind="video" :title="item.title" />
               </div>
@@ -117,7 +119,9 @@ watch(() => slides.value.map(item => item.id), (ids, previous) => {
           <template v-if="loading">
             <div class="video-feature-carousel__title-skeleton ef-shimmer rounded" aria-hidden="true" />
             <div class="video-feature-carousel__tags" aria-hidden="true">
-              <div class="flex gap-1.5"><span v-for="index in 3" :key="index" class="ef-shimmer h-6 w-16 shrink-0 rounded-full" /></div>
+              <div class="flex gap-1.5">
+                <span v-for="index in 3" :key="index" class="ef-shimmer h-6 w-16 shrink-0 rounded-full" />
+              </div>
             </div>
             <div class="ef-shimmer h-6 w-2/3 rounded" aria-hidden="true" />
             <div class="video-feature-carousel__summary ef-shimmer rounded" aria-hidden="true" />
@@ -136,7 +140,9 @@ watch(() => slides.value.map(item => item.id), (ids, previous) => {
               <span class="inline-flex shrink-0 items-center gap-1"><UIcon name="i-lucide-eye" class="size-3.5" />{{ active.plays }}</span>
               <span data-testid="video-hero-likes" :aria-label="t('videoCarousel.likes', { count: active.likes?.trim() || '0' })" class="inline-flex shrink-0 items-center gap-1"><UIcon name="i-lucide-heart" class="size-3.5" aria-hidden="true" />{{ active.likes?.trim() || '0' }}</span>
             </div>
-            <p v-if="active.editorRecommendation?.trim()" :key="`summary-${active.id}`" data-testid="video-hero-summary" class="video-feature-carousel__summary video-feature-carousel__text text-xs leading-5">{{ active.editorRecommendation.trim() }}</p>
+            <p v-if="active.editorRecommendation?.trim()" :key="`summary-${active.id}`" data-testid="video-hero-summary" class="video-feature-carousel__summary video-feature-carousel__text text-xs leading-5">
+              {{ active.editorRecommendation.trim() }}
+            </p>
             <NuxtLink :to="detailHref" data-testid="video-hero-link" class="video-feature-carousel__watch ui-carousel-action text-sm font-semibold">
               <UIcon name="i-lucide-play" class="size-4 shrink-0" />{{ t('videoCarousel.watch') }}
               <md-ripple />
@@ -154,7 +160,8 @@ watch(() => slides.value.map(item => item.id), (ids, previous) => {
             v-for="(item, index) in loading ? [] : slides" :key="item.id" type="button"
             :data-testid="`video-hero-thumbnail-${index}`" class="video-feature-carousel__thumbnail"
             :aria-label="t('videoCarousel.select', { title: item.title })" :title="item.title" :aria-pressed="index === activeIndex"
-            @click="select(index)" @keydown="onThumbnailKey($event, index)">
+            @click="select(index)" @keydown="onThumbnailKey($event, index)"
+          >
             <img v-if="hasCover(item)" v-image-failure="onCoverError" :src="safeImageUrl(item.coverUrl)" alt="" draggable="false" loading="lazy">
             <ContentCoverPlaceholder v-else kind="video" :title="item.title" />
             <CarouselProgress v-if="index === activeIndex" :progress="autoplayProgress" variant="outline" />

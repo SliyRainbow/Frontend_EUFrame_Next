@@ -123,7 +123,9 @@ function toggle(key: PrivacySwitchKey, event: Event) {
 
 <template>
   <section data-testid="account-privacy" class="ef-account-panel @container p-5 sm:p-6">
-    <h1 class="sr-only">{{ t('account.tabs.privacy') }}</h1>
+    <h1 class="sr-only">
+      {{ t('account.tabs.privacy') }}
+    </h1>
 
     <div v-if="privacy.pending.value" data-testid="privacy-skeleton" class="grid gap-x-10 gap-y-6 @min-[600px]:grid-cols-2" aria-hidden="true">
       <div v-for="key in keys" :key="key" class="flex h-14 items-center justify-between gap-4">
@@ -210,8 +212,12 @@ function toggle(key: PrivacySwitchKey, event: Event) {
     </div>
 
     <div v-if="!privacy.pending.value && (blockedUsers.length > 0 || blocksLoadError)" data-testid="privacy-blocked-users" class="mt-8 border-t border-[var(--md-sys-color-outline-variant)] pt-6">
-      <h2 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('account.privacy.blockedUsersTitle') }}</h2>
-      <p class="mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('account.privacy.blockedUsersHint') }}</p>
+      <h2 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+        {{ t('account.privacy.blockedUsersTitle') }}
+      </h2>
+      <p class="mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+        {{ t('account.privacy.blockedUsersHint') }}
+      </p>
       <LoadErrorState
         v-if="blocksLoadError"
         compact
@@ -238,6 +244,8 @@ function toggle(key: PrivacySwitchKey, event: Event) {
     </div>
 
     <LoadErrorState v-if="privacy.error.value" compact :message="privacy.error.value" :pending="privacy.saving.value !== null || undefined" @retry="privacy.load" />
-    <p v-else-if="privacy.saving.value || privacy.saved.value" class="mt-4 text-xs text-[var(--md-sys-color-on-surface-variant)]" role="status">{{ privacy.saving.value ? t('common.saving') : t('account.privacy.saved') }}</p>
+    <p v-else-if="privacy.saving.value || privacy.saved.value" class="mt-4 text-xs text-[var(--md-sys-color-on-surface-variant)]" role="status">
+      {{ privacy.saving.value ? t('common.saving') : t('account.privacy.saved') }}
+    </p>
   </section>
 </template>

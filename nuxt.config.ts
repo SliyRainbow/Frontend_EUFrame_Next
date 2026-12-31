@@ -57,43 +57,7 @@ const initialCspWsSocketOrigin = initialCspWsHttpOrigin.replace(/^http/, 'ws')
 const servesHttps = configuredSiteUrl.startsWith('https://')
 
 export default defineNuxtConfig({
-  compatibilityDate: '2025-07-15',
-  buildDir: configuredBuildDir,
-  ignore: ['.euframe-cache/**'],
-  devtools: { enabled: true },
-  sourcemap: { client: false, server: false },
-  // Match package.json's Node runtime; monetary values use native bigint in SSR too.
-  nitro: {
-    esbuild: { options: { target: 'node24' } },
-    hooks: {
-      async compiled(nitro) {
-        if (nitro.options.dev) return
-        const modelDir = resolve(nitro.options.output.publicDir, 'mascot/model')
-        let rawManifest: string
-        try {
-          rawManifest = await readFile(resolve(modelDir, 'manifest.json'), 'utf8')
-        } catch {
-          // Optional mascot asset bundle: webmasters disabling or removing default Live2D assets can still build cleanly.
-          return
-        }
-        const manifest: MascotManifest = JSON.parse(rawManifest)
-        for (const entry of Object.values(manifest.files).flat()) {
-          const bytes = await readFile(resolve(modelDir, entry.path))
-          if (bytes.length !== entry.bytes || createHash('sha256').update(bytes).digest('hex') !== entry.sha256) {
-            throw new Error(`Built mascot asset does not match manifest: ${entry.path}`)
-          }
-        }
-      }
-    }
-  },
   modules: ['@nuxtjs/color-mode', '@nuxtjs/i18n', '@pinia/nuxt', '@nuxt/eslint', 'nuxt-security'],
-  // The HTTPS address exposed by a development reverse proxy is a valid origin
-  // even though the internal Nuxt listener itself uses HTTP on loopback.
-  devServer: {
-    cors: {
-      origin: [configuredSiteUrl, /^https?:\/\/(?:(?:[^:]+\.)?localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/]
-    }
-  },
   components: [
     { path: '~/components/ui', pathPrefix: false },
     '~/components'
@@ -101,7 +65,7 @@ export default defineNuxtConfig({
   imports: {
     dirs: ['composables/ui']
   },
-  css: ['~/assets/css/main.css'],
+  devtools: { enabled: true },
   app: {
     // layout 使用 out-in，避免两个 h-screen AppShell 同时参与布局。跨 layout 切换由 app.vue 驱动浏览器原生
     // View Transitions API 实现顶栏/侧栏锚定与主区共享轴动画，不支持的环境回退至全局 CSS 与 GSAP 进入；
@@ -137,6 +101,15 @@ export default defineNuxtConfig({
       ]
     }
   },
+  css: ['~/assets/css/main.css'],
+  colorMode: {
+    preference: 'system',
+    fallback: 'light',
+    classSuffix: '',
+    // Cookie 让 SSR 与客户端读取相同的主题偏好；项目专用 key 避免与其他站点冲突。
+    storage: 'cookie',
+    storageKey: 'euframe_color_mode_v2'
+  },
   /**
    * 浏览器 API 默认同源，由服务端运行时中间件 `server/middleware/apiProxy.ts`
    * 按白名单动态转发至 `runtimeConfig.apiProxyTarget`（支持启动期 `NUXT_API_PROXY_TARGET` 覆盖）。
@@ -153,6 +126,112 @@ export default defineNuxtConfig({
       siteUrl: configuredSiteUrl
     }
   },
+  buildDir: configuredBuildDir,
+  ignore: ['.euframe-cache/**'],
+  /**
+   * 静态路由规则仅保留重定向与敏感页面缓存头；
+   * 后端 API 反向代理已移至 `server/middleware/apiProxy.ts` 在运行时解析上游地址，
+   * 避免将构建期环境地址固化进 Nitro 编译产物。
+   */
+  routeRules: (() => {
+    const rules: Record<string, {
+      redirect?: { to: string, statusCode: 301 }
+      headers?: Record<string, string>
+    }> = {}
+    // 保留旧商户入口、通行证订单入口与旧版接口文档路径的永久重定向。
+    rules['/account/shop/products'] = { redirect: { to: '/merchant/products', statusCode: 301 } }
+    rules['/account/pass-orders'] = { redirect: { to: '/account/orders', statusCode: 301 } }
+    rules['/docs/api-reference'] = { redirect: { to: '/docs/reference', statusCode: 301 } }
+    // 以下页面通过 URL 接收一次性 OAuth 票据或授权参数，禁止缓存与 Referer 外泄。
+    for (const route of ['/auth/qq/bind', '/auth/qq/complete', '/oauth/authorize', '/account/applications']) {
+      rules[route] = { headers: { 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } }
+    }
+    return rules
+  })(),
+  sourcemap: { client: false, server: false },
+  // The HTTPS address exposed by a development reverse proxy is a valid origin
+  // even though the internal Nuxt listener itself uses HTTP on loopback.
+  devServer: {
+    cors: {
+      origin: [configuredSiteUrl, /^https?:\/\/(?:(?:[^:]+\.)?localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/]
+    }
+  },
+  compatibilityDate: '2025-07-15',
+  // Match package.json's Node runtime; monetary values use native bigint in SSR too.
+  nitro: {
+    esbuild: { options: { target: 'node24' } },
+    hooks: {
+      async compiled(nitro) {
+        if (nitro.options.dev) return
+        const modelDir = resolve(nitro.options.output.publicDir, 'mascot/model')
+        let rawManifest: string
+        try {
+          rawManifest = await readFile(resolve(modelDir, 'manifest.json'), 'utf8')
+        } catch {
+          // Optional mascot asset bundle: webmasters disabling or removing default Live2D assets can still build cleanly.
+          return
+        }
+        const manifest: MascotManifest = JSON.parse(rawManifest)
+        for (const entry of Object.values(manifest.files).flat()) {
+          const bytes = await readFile(resolve(modelDir, entry.path))
+          if (bytes.length !== entry.bytes || createHash('sha256').update(bytes).digest('hex') !== entry.sha256) {
+            throw new Error(`Built mascot asset does not match manifest: ${entry.path}`)
+          }
+        }
+      }
+    }
+  },
+  /** Vite 开发服务器仅允许明确的本地调试来源；生产 Nitro 服务不使用此规则。 */
+  vite: {
+    plugins: [tailwindcss()],
+    vue: {
+      template: {
+        compilerOptions: {
+          isCustomElement: (tag: string) => tag.startsWith('md-')
+        }
+      }
+    },
+    server: {
+      allowedHosts: ['nextdev.eqmemory.cn', 'localhost', '127.0.0.1']
+    }
+  },
+  /**
+   * 应用类型检查排除使用模拟 Nuxt 导入的测试目录。
+   * 测试通过 tsconfig.tests.json 独立检查，并纳入相同的质量门禁。
+   */
+  hooks: {
+    'prepare:types'({ tsConfig }: { tsConfig: { exclude?: string[] } }) {
+      const exclude = tsConfig.exclude ?? (tsConfig.exclude = [])
+      if (!exclude.includes(testsFromBuildDir)) exclude.push(testsFromBuildDir)
+      if (!exclude.includes(`${testsFromBuildDir}/**/*`)) exclude.push(`${testsFromBuildDir}/**/*`)
+    }
+  },
+  eslint: {
+    config: {
+      stylistic: {
+        indent: 2,
+        quotes: 'single',
+        semi: false,
+        commaDangle: 'never',
+        braceStyle: '1tbs'
+      }
+    }
+  },
+  i18n: {
+    restructureDir: '.',
+    strategy: 'no_prefix',
+    defaultLocale: 'zh-CN',
+    detectBrowserLanguage: {
+      useCookie: true,
+      cookieKey: 'euframe_locale',
+      redirectOn: 'root'
+    },
+    locales: [
+      { code: 'zh-CN', language: 'zh-CN', name: '简体中文' },
+      { code: 'en-US', language: 'en-US', name: 'English' }
+    ],
+    vueI18n: 'i18n.config.ts'
+  },
   /**
    * CSP 使用请求 nonce 授权脚本；媒体存储来源由服务端插件补充。
    */
@@ -161,21 +240,21 @@ export default defineNuxtConfig({
     headers: {
       crossOriginEmbedderPolicy: false,
       contentSecurityPolicy: {
-        'default-src': ["'self'"],
+        'default-src': ['\'self\''],
         // wasm-unsafe-eval 仅供看板娘 Live2D Cubism Core 5 编译 WebAssembly 模块，不开放通用 unsafe-eval
-        'script-src': ["'self'", "'strict-dynamic'", "'nonce-{{nonce}}'", "'wasm-unsafe-eval'"],
-        'script-src-attr': ["'none'"],
-        'worker-src': ["'self'", 'blob:'],
-        'style-src': ["'self'", "'unsafe-inline'"],
-        'img-src': ["'self'", 'data:', 'blob:', 'https:'],
-        'font-src': ["'self'", 'data:'],
+        'script-src': ['\'self\'', '\'strict-dynamic\'', '\'nonce-{{nonce}}\'', '\'wasm-unsafe-eval\''],
+        'script-src-attr': ['\'none\''],
+        'worker-src': ['\'self\'', 'blob:'],
+        'style-src': ['\'self\'', '\'unsafe-inline\''],
+        'img-src': ['\'self\'', 'data:', 'blob:', 'https:'],
+        'font-src': ['\'self\'', 'data:'],
         // 外部存储来源与运行时覆盖的实时通道来源由 server/plugins/storageOrigins.ts 动态并入
-        'connect-src': ["'self'", 'blob:', initialCspWsHttpOrigin, initialCspWsSocketOrigin],
-        'media-src': ["'self'", 'blob:', 'https:'],
-        'object-src': ["'none'"],
-        'frame-ancestors': ["'none'"],
-        'base-uri': ["'self'"],
-        'form-action': ["'self'"],
+        'connect-src': ['\'self\'', 'blob:', initialCspWsHttpOrigin, initialCspWsSocketOrigin],
+        'media-src': ['\'self\'', 'blob:', 'https:'],
+        'object-src': ['\'none\''],
+        'frame-ancestors': ['\'none\''],
+        'base-uri': ['\'self\''],
+        'form-action': ['\'self\''],
         // 仅 HTTPS 站点启用请求升级；本地 HTTP 入口不能被强制升级到未提供的 TLS 端口。
         'upgrade-insecure-requests': servesHttps
       },
@@ -196,73 +275,5 @@ export default defineNuxtConfig({
     corsHandler: false,
     allowedMethodsRestricter: false,
     removeLoggers: false
-  },
-  /**
-   * 静态路由规则仅保留重定向与敏感页面缓存头；
-   * 后端 API 反向代理已移至 `server/middleware/apiProxy.ts` 在运行时解析上游地址，
-   * 避免将构建期环境地址固化进 Nitro 编译产物。
-   */
-  routeRules: (() => {
-    const rules: Record<string, {
-      redirect?: { to: string; statusCode: 301 }
-      headers?: Record<string, string>
-    }> = {}
-    // 保留旧商户入口、通行证订单入口与旧版接口文档路径的永久重定向。
-    rules['/account/shop/products'] = { redirect: { to: '/merchant/products', statusCode: 301 } }
-    rules['/account/pass-orders'] = { redirect: { to: '/account/orders', statusCode: 301 } }
-    rules['/docs/api-reference'] = { redirect: { to: '/docs/reference', statusCode: 301 } }
-    // 以下页面通过 URL 接收一次性 OAuth 票据或授权参数，禁止缓存与 Referer 外泄。
-    for (const route of ['/auth/qq/bind', '/auth/qq/complete', '/oauth/authorize', '/account/applications']) {
-      rules[route] = { headers: { 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } }
-    }
-    return rules
-  })(),
-  /**
-   * 应用类型检查排除使用模拟 Nuxt 导入的测试目录。
-   * 测试通过 tsconfig.tests.json 独立检查，并纳入相同的质量门禁。
-   */
-  hooks: {
-    'prepare:types' ({ tsConfig }: { tsConfig: { exclude?: string[] } }) {
-      const exclude = tsConfig.exclude ?? (tsConfig.exclude = [])
-      if (!exclude.includes(testsFromBuildDir)) exclude.push(testsFromBuildDir)
-      if (!exclude.includes(`${testsFromBuildDir}/**/*`)) exclude.push(`${testsFromBuildDir}/**/*`)
-    }
-  },
-  /** Vite 开发服务器仅允许明确的本地调试来源；生产 Nitro 服务不使用此规则。 */
-  vite: {
-    plugins: [tailwindcss()],
-    vue: {
-      template: {
-        compilerOptions: {
-          isCustomElement: (tag: string) => tag.startsWith('md-')
-        }
-      }
-    },
-    server: {
-      allowedHosts: ['nextdev.eqmemory.cn', 'localhost', '127.0.0.1']
-    }
-  },
-  colorMode: {
-    preference: 'system',
-    fallback: 'light',
-    classSuffix: '',
-    // Cookie 让 SSR 与客户端读取相同的主题偏好；项目专用 key 避免与其他站点冲突。
-    storage: 'cookie',
-    storageKey: 'euframe_color_mode_v2'
-  },
-  i18n: {
-    restructureDir: '.',
-    strategy: 'no_prefix',
-    defaultLocale: 'zh-CN',
-    detectBrowserLanguage: {
-      useCookie: true,
-      cookieKey: 'euframe_locale',
-      redirectOn: 'root'
-    },
-    locales: [
-      { code: 'zh-CN', language: 'zh-CN', name: '简体中文' },
-      { code: 'en-US', language: 'en-US', name: 'English' }
-    ],
-    vueI18n: 'i18n.config.ts'
   }
 })

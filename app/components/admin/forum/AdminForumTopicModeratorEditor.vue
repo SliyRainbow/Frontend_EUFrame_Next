@@ -185,7 +185,9 @@ defineExpose({ triggerSave: submit, focusNote, status })
         <header class="editor-card__header">
           <div class="flex items-center gap-2.5">
             <span class="editor-card__badge"><UIcon name="i-lucide-file-pen-line" class="size-4" /></span>
-            <h3 class="m-0 text-sm font-bold">{{ t(`${ED}.contentHeading`) }}</h3>
+            <h3 class="m-0 text-sm font-bold">
+              {{ t(`${ED}.contentHeading`) }}
+            </h3>
           </div>
           <StatusBadge
             size="sm"
@@ -221,7 +223,9 @@ defineExpose({ triggerSave: submit, focusNote, status })
               :value="access"
               :display-text="t(`admin.forum.topics.drawer.viewAccess.${access}`)"
             >
-              <div slot="headline">{{ t(`admin.forum.topics.drawer.viewAccess.${access}`) }}</div>
+              <div slot="headline">
+                {{ t(`admin.forum.topics.drawer.viewAccess.${access}`) }}
+              </div>
             </md-select-option>
           </md-outlined-select>
         </div>
@@ -313,7 +317,9 @@ defineExpose({ triggerSave: submit, focusNote, status })
       <section class="editor-card">
         <header class="flex items-center gap-2.5">
           <span class="editor-card__badge"><UIcon name="i-lucide-clipboard-check" class="size-4" /></span>
-          <h3 class="m-0 text-sm font-bold">{{ t(`${ED}.note`) }}</h3>
+          <h3 class="m-0 text-sm font-bold">
+            {{ t(`${ED}.note`) }}
+          </h3>
         </header>
 
         <div class="context-grid">
@@ -373,6 +379,7 @@ defineExpose({ triggerSave: submit, focusNote, status })
 </template>
 
 <style scoped src="../../../assets/css/moderator-editor.css" />
+
 <style scoped>
 .title-access-grid {
   display: grid;

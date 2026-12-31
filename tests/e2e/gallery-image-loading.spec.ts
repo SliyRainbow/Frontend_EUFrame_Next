@@ -43,7 +43,7 @@ async function openGallery(page: Page, detail: ApiContentArticleDetail, options:
   await page.route(`**/api/v1/recommendations/related/${articleId}?**`, route => fulfill(route, []))
   await page.route('**/api/v1/users/42', route => fulfill(route, { id: '42', nickname: '图集发布者', role: 'USER', level: 1 }))
   await page.route('**/gallery-loading-cover.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"><rect width="800" height="600" fill="#40545e"/></svg>' }))
-  await page.route('**/gallery-loading-image-*.svg', async route => {
+  await page.route('**/gallery-loading-image-*.svg', async (route) => {
     const index = Number(route.request().url().match(/gallery-loading-image-(\d+)/)![1])
     const attempt = (requests.get(index) ?? 0) + 1
     requests.set(index, attempt)
@@ -71,11 +71,11 @@ for (const layout of ['MASONRY', 'GRID'] as const) {
       test.setTimeout(60_000)
       await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: theme })
       let release!: () => void
-      const gate = new Promise<void>(resolve => { release = resolve })
+      const gate = new Promise<void>((resolve) => { release = resolve })
       const { requests, errors } = await openGallery(page, article(layout), { gate, delay: index => index > 0 })
       const pictures = page.getByTestId('gallery-detail-image')
       const widths = info.project.name.includes('mobile') ? [412, 320] : [1440, 1024]
-      const knownSizes = new Map<string, { width: number; height: number }>()
+      const knownSizes = new Map<string, { width: number, height: number }>()
       try {
         await expect(pictures.first().locator('img')).toHaveJSProperty('naturalWidth', 800)
         await expect(pictures.first().getByTestId('gallery-image-skeleton')).toHaveCount(0)
@@ -84,7 +84,7 @@ for (const layout of ['MASONRY', 'GRID'] as const) {
         await expect(page.getByTestId('gallery-detail-metadata').locator(':scope > *')).toHaveText(['GALLERY', '2026/11/19', '1280', '36'])
         for (const width of widths) {
           await page.setViewportSize({ width, height: 1000 })
-          await page.getByTestId('app-content').evaluate(element => { element.scrollTop = 0 })
+          await page.getByTestId('app-content').evaluate((element) => { element.scrollTop = 0 })
           for (let index = 0; index < 8; index++) {
             const frame = (await pictures.nth(index).getByTestId('gallery-image-frame').boundingBox())!
             expect(frame.width).toBeGreaterThan(0)
@@ -108,7 +108,7 @@ for (const layout of ['MASONRY', 'GRID'] as const) {
       await expect(page.getByTestId('gallery-image-skeleton')).toHaveCount(0)
       for (const width of widths) {
         await page.setViewportSize({ width, height: 1000 })
-        await page.getByTestId('app-content').evaluate(element => { element.scrollTop = 0 })
+        await page.getByTestId('app-content').evaluate((element) => { element.scrollTop = 0 })
         for (let index = 0; index < 8; index += 2) {
           const frame = (await pictures.nth(index).getByTestId('gallery-image-frame').boundingBox())!
           expect(frame.height).toBeCloseTo(knownSizes.get(`${width}:${index}`)!.height, 0)
@@ -123,7 +123,7 @@ for (const layout of ['MASONRY', 'GRID'] as const) {
 
 test('large galleries defer images beyond the first 24 until requested', async ({ page }) => {
   let release!: () => void
-  const gate = new Promise<void>(resolve => { release = resolve })
+  const gate = new Promise<void>((resolve) => { release = resolve })
   const { requests } = await openGallery(page, article('MASONRY', 30), { gate, delay: index => index > 0 })
   try {
     await expect(page.getByTestId('gallery-detail-image')).toHaveCount(24)
@@ -139,7 +139,7 @@ test('large galleries defer images beyond the first 24 until requested', async (
 
 test('failed images retry in place while loaded neighbors remain available', async ({ page }) => {
   let release!: () => void
-  const gate = new Promise<void>(resolve => { release = resolve })
+  const gate = new Promise<void>((resolve) => { release = resolve })
   const { requests, errors } = await openGallery(page, article('GRID', 3), { gate, delay: (index, attempt) => index === 1 && attempt > 1, fail: (index, attempt) => index === 1 && attempt === 1 })
   const failed = page.getByTestId('gallery-detail-image').nth(1)
   try {

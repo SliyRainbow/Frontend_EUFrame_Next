@@ -37,11 +37,11 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  close: []
+  'close': []
   'update:keyword': [value: string]
-  search: [keyword: string]
-  select: [id: string]
-  deselect: [id: string]
+  'search': [keyword: string]
+  'select': [id: string]
+  'deselect': [id: string]
 }>()
 
 const { t, n } = useI18n()

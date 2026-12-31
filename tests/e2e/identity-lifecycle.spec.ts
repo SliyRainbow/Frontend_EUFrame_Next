@@ -13,7 +13,7 @@ async function emailCode(request: APIRequestContext, email: string, subject: str
       headers: { 'X-Test-Inbox': process.env.EUFRAME_E2E_MAILBOX_TOKEN! }
     })
     expect(response.ok()).toBe(true)
-    const messages = await response.json() as { recipients: string[]; subject: string; body: string }[]
+    const messages = await response.json() as { recipients: string[], subject: string, body: string }[]
     text = messages.find(message => message.recipients.includes(email) && message.subject.includes(subject))?.body ?? ''
     return /验证码：(\d{6})/.test(text)
   }).toBe(true)

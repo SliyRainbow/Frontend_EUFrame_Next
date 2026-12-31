@@ -54,8 +54,8 @@ interface WardrobeItemApiView {
 }
 
 export interface AppearanceApiView {
-  avatarFrame?: { itemId: ApiId; name: string; imageUrl: string } | null
-  title?: { itemId: ApiId; name: string; text: string; color: string } | null
+  avatarFrame?: { itemId: ApiId, name: string, imageUrl: string } | null
+  title?: { itemId: ApiId, name: string, text: string, color: string } | null
 }
 
 interface PurchaseReceiptApiView {
@@ -124,7 +124,7 @@ function mapWardrobeItem(view: WardrobeItemApiView): WardrobeItem {
 
 /** 在卖的装扮。kind 为 null 是全部种类。 */
 export async function fetchShopItems(
-  params: { kind: DecorationKind | null; page: number; size: number },
+  params: { kind: DecorationKind | null, page: number, size: number },
   options: DecorationRequestOptions = {}
 ): Promise<DecorationShopPage> {
   const fetcher = options.fetcher ?? getDefaultFetcher()

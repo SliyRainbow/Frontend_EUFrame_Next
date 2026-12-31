@@ -20,7 +20,7 @@ describe('navigationGroups', () => {
   it('defines the confirmed sidebar groups and entries', () => {
     expect(navigationGroups).toHaveLength(2)
     expect(navigationGroups[0]?.key).toBe('explore')
-    expect(navigationGroups[0]?.items.map((item) => item.key)).toEqual([
+    expect(navigationGroups[0]?.items.map(item => item.key)).toEqual([
       'home',
       'video',
       'music',
@@ -30,18 +30,18 @@ describe('navigationGroups', () => {
     ])
     expect(navigationGroups[1]?.key).toBe('community')
     // 装扮商城在用户中心里，不进侧栏
-    expect(navigationGroups[1]?.items.map((item) => item.key)).toEqual([
+    expect(navigationGroups[1]?.items.map(item => item.key)).toEqual([
       'discussions',
       'market'
     ])
   })
 
   it('uses normalized icon names instead of emoji icons', () => {
-    const icons = navigationGroups.flatMap((group) => group.items.map((item) => item.icon))
+    const icons = navigationGroups.flatMap(group => group.items.map(item => item.icon))
 
     expect(icons.length).toBeGreaterThan(0)
-    expect(icons.every((icon) => icon.startsWith('i-lucide-'))).toBe(true)
-    expect(icons.every((icon) => !emojiPattern.test(icon))).toBe(true)
+    expect(icons.every(icon => icon.startsWith('i-lucide-'))).toBe(true)
+    expect(icons.every(icon => !emojiPattern.test(icon))).toBe(true)
   })
 
   it('keeps forum boards inside the community instead of duplicating them in global navigation', () => {
@@ -51,9 +51,9 @@ describe('navigationGroups', () => {
   })
 
   it('uses i18n keys for all labels', () => {
-    const labelKeys = navigationGroups.flatMap((group) => [
+    const labelKeys = navigationGroups.flatMap(group => [
       group.labelKey,
-      ...group.items.map((item) => item.labelKey)
+      ...group.items.map(item => item.labelKey)
     ])
 
     for (const key of labelKeys) {

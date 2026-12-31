@@ -63,7 +63,7 @@ const saving = ref(false)
 const ready = computed(() => isReturnAddressComplete(form.value))
 
 /** 字段的顺序、长度上限与是否必填，与后端 ReturnAddressRequest 一一对应。 */
-const FIELDS: ReadonlyArray<{ key: keyof AddressForm; max: number; required: boolean; wide?: boolean }> = [
+const FIELDS: ReadonlyArray<{ key: keyof AddressForm, max: number, required: boolean, wide?: boolean }> = [
   { key: 'receiverName', max: RECEIVER_NAME_MAX_LENGTH, required: true },
   { key: 'receiverPhone', max: RECEIVER_PHONE_MAX_LENGTH, required: true },
   { key: 'province', max: REGION_MAX_LENGTH, required: true },

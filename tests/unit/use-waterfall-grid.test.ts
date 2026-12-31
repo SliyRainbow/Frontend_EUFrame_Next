@@ -71,12 +71,15 @@ describe('useWaterfallGrid', () => {
       constructor(cb: ResizeObserverCallback) {
         resizeCallback = cb
       }
+
       observe(target: Element) {
         observeSpy(target)
       }
+
       unobserve(target: Element) {
         unobserveSpy(target)
       }
+
       disconnect() {}
     })
   })

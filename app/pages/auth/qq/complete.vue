@@ -33,6 +33,8 @@ onMounted(async () => {
 <template>
   <div class="mx-auto max-w-md p-6" role="status">
     <p>{{ failed ? t('feedback.loginExpired') : t('common.loading') }}</p>
-    <button v-if="failed" type="button" @click="openAuthDialog('login')">{{ t('auth.login.submit') }}</button>
+    <button v-if="failed" type="button" @click="openAuthDialog('login')">
+      {{ t('auth.login.submit') }}
+    </button>
   </div>
 </template>

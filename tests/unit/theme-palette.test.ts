@@ -12,7 +12,7 @@ function contrastRatio(foreground: string, background: string): number {
   function luminance(hex: string): number {
     const channels = /^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(hex)
     if (!channels) throw new Error(`Invalid generated color: ${hex}`)
-    const [r, g, b] = channels.slice(1).map(channel => {
+    const [r, g, b] = channels.slice(1).map((channel) => {
       const value = Number.parseInt(channel, 16) / 255
       return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
     }) as [number, number, number]

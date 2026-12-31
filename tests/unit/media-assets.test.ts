@@ -168,8 +168,8 @@ describe('useMediaAssetAccess', () => {
   })
 
   it('deduplicates concurrent access requests without localStorage or Pinia', async () => {
-    let complete!: (value: { data: { url: string; expiresAt: string } }) => void
-    const fetcher = vi.fn(() => new Promise(resolve => { complete = resolve }))
+    let complete!: (value: { data: { url: string, expiresAt: string } }) => void
+    const fetcher = vi.fn(() => new Promise((resolve) => { complete = resolve }))
     const scope = effectScope()
     const first = scope.run(() => useMediaAssetAccess({ fetcher: fetcher as never, expirySkewMs: 0 }))!
     const second = scope.run(() => useMediaAssetAccess({ fetcher: fetcher as never, expirySkewMs: 0 }))!

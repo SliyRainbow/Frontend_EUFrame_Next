@@ -82,17 +82,17 @@ function stubLoaders() {
   const calls: Record<MaterialWebGroupKey, number> = {
     'outlined-button': 0,
     'outlined-text-field': 0,
-    select: 0,
-    menu: 0,
-    chips: 0,
-    checkbox: 0,
-    switch: 0,
-    radio: 0,
-    tabs: 0,
-    list: 0,
-    progress: 0,
-    slider: 0,
-    divider: 0
+    'select': 0,
+    'menu': 0,
+    'chips': 0,
+    'checkbox': 0,
+    'switch': 0,
+    'radio': 0,
+    'tabs': 0,
+    'list': 0,
+    'progress': 0,
+    'slider': 0,
+    'divider': 0
   }
   const loaders = Object.fromEntries(
     (Object.keys(MATERIAL_WEB_GROUP_TAGS) as MaterialWebGroupKey[]).map(group => [

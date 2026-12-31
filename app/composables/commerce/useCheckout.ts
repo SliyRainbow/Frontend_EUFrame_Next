@@ -42,19 +42,19 @@ import { normalizeAmount } from '../../utils/amount'
 import { resolveErrorMessage } from '../../utils/errorMessage'
 
 /** 结算从哪来：购物车勾选，或商品页的立即购买（弹窗里还能换规格、改数量）。 */
-export type CheckoutSource =
-  | { kind: 'cart'; items: CartItem[] }
-  | { kind: 'direct'; product: StorefrontProduct; skuId: string; quantity: number }
+export type CheckoutSource
+  = | { kind: 'cart', items: CartItem[] }
+    | { kind: 'direct', product: StorefrontProduct, skuId: string, quantity: number }
 
 /** 提交按钮为什么是灰的；界面按它给出去处，而不是让按钮无声地不可点。 */
-export type CheckoutBlocker =
-  | { kind: 'empty' }
-  | { kind: 'soldOut' }
-  | { kind: 'address' }
-  | { kind: 'unpayable'; merchantName: string | null }
-  | { kind: 'noMethod' }
+export type CheckoutBlocker
+  = | { kind: 'empty' }
+    | { kind: 'soldOut' }
+    | { kind: 'address' }
+    | { kind: 'unpayable', merchantName: string | null }
+    | { kind: 'noMethod' }
   /** 报价失败（库存不足、店铺暂停……）：message 是后端给的原因。 */
-  | { kind: 'quote'; message: string }
+    | { kind: 'quote', message: string }
 
 /** 改数量连点时，停手这么久才重新报价。 */
 const QUOTE_DEBOUNCE_MS = 300
@@ -104,7 +104,7 @@ export function useCheckout(options: UseCheckoutOptions = {}) {
   const quantity = ref(1)
 
   const product = computed(() => (source.value?.kind === 'direct' ? source.value.product : null))
-  const selectedSku = computed(() => product.value?.skus.find((sku) => sku.id === skuId.value) ?? null)
+  const selectedSku = computed(() => product.value?.skus.find(sku => sku.id === skuId.value) ?? null)
   const maxQuantity = computed(() => purchaseLimit(selectedSku.value))
 
   const sourceGroups = computed<CheckoutGroup[]>(() => {
@@ -127,7 +127,7 @@ export function useCheckout(options: UseCheckoutOptions = {}) {
     const current = source.value
     if (!current) return null
     if (current.kind === 'cart') {
-      return current.items.length > 0 ? { cartItemIds: current.items.map((item) => item.itemId) } : null
+      return current.items.length > 0 ? { cartItemIds: current.items.map(item => item.itemId) } : null
     }
     return skuId.value ? { items: [{ skuId: skuId.value, quantity: quantity.value }] } : null
   })
@@ -198,7 +198,7 @@ export function useCheckout(options: UseCheckoutOptions = {}) {
 
   /** 行价按报价里的成交单价写：限时折扣可能刚好开始或结束、店主可能刚改了价。 */
   const groups = computed<CheckoutGroup[]>(() => applyQuotes(sourceGroups.value, orderQuotes.value))
-  const lines = computed(() => groups.value.flatMap((group) => group.lines))
+  const lines = computed(() => groups.value.flatMap(group => group.lines))
   const totalItems = computed(() => itemCount(groups.value))
 
   // ---------------------------------------------------------------------------
@@ -209,7 +209,7 @@ export function useCheckout(options: UseCheckoutOptions = {}) {
   const addressesLoaded = ref(false)
   const selectedAddressId = ref<string | null>(null)
   const selectedAddress = computed(() =>
-    addresses.value.find((address) => address.id === selectedAddressId.value) ?? null)
+    addresses.value.find(address => address.id === selectedAddressId.value) ?? null)
 
   async function refreshAddresses() {
     const request = openingRequests.begin()
@@ -217,7 +217,7 @@ export function useCheckout(options: UseCheckoutOptions = {}) {
       const result = await loadAddresses(request.signal)
       if (!request.current()) return
       addresses.value = result
-      selectedAddressId.value = addresses.value.find((address) => address.defaultAddress)?.id
+      selectedAddressId.value = addresses.value.find(address => address.defaultAddress)?.id
         ?? addresses.value[0]?.id
         ?? null
     } catch (failure) {
@@ -237,8 +237,8 @@ export function useCheckout(options: UseCheckoutOptions = {}) {
   /** 在结算弹窗内联新增收货地址后就地注册并选中，不重新报价、不丢当前规格/数量/付法。 */
   function registerAddress(created: ShippingAddress) {
     const others = addresses.value
-      .filter((address) => address.id !== created.id)
-      .map((address) => (created.defaultAddress && address.defaultAddress ? { ...address, defaultAddress: false } : address))
+      .filter(address => address.id !== created.id)
+      .map(address => (created.defaultAddress && address.defaultAddress ? { ...address, defaultAddress: false } : address))
     addresses.value = created.defaultAddress ? [created, ...others] : [...others, created]
     selectedAddressId.value = created.id
     addressesLoaded.value = true
@@ -263,18 +263,18 @@ export function useCheckout(options: UseCheckoutOptions = {}) {
   const combinedCashCheckout = computed(() => payMethod.value === 'CASH' && cashOrderCount.value > 1)
   /** 所选付法下的应付；报价对不上眼下的数量时为 null（界面显示计算中）。 */
   const quote = computed(() => (quoteFresh.value
-    ? payOptions.value.find((option) => option.method === payMethod.value)?.quote ?? null
+    ? payOptions.value.find(option => option.method === payMethod.value)?.quote ?? null
     : null))
 
   // 换了规格/数量、余额取回来之后，已选的方式可能不再可用：退回默认，而不是停在一个灰掉的选项上
   watch([payOptions, payOptionsReady], () => {
     if (!payOptionsReady.value) return
-    const current = payOptions.value.find((option) => option.method === payMethod.value)
+    const current = payOptions.value.find(option => option.method === payMethod.value)
     if (!current?.available) payMethod.value = defaultPayMethod(payOptions.value)
   })
 
   function choosePayMethod(method: CheckoutPayMethod) {
-    if (payOptions.value.find((option) => option.method === method)?.available) payMethod.value = method
+    if (payOptions.value.find(option => option.method === method)?.available) payMethod.value = method
   }
 
   // ---------------------------------------------------------------------------
@@ -283,7 +283,7 @@ export function useCheckout(options: UseCheckoutOptions = {}) {
 
   /** 换规格时数量回到 1：把旧规格的数量带到新规格上，库存语义就对不上了（与商品页一致）。 */
   function selectSku(id: string) {
-    const sku = product.value?.skus.find((candidate) => candidate.id === id)
+    const sku = product.value?.skus.find(candidate => candidate.id === id)
     if (!sku || !skuInStock(sku)) return
     skuId.value = id
     quantity.value = 1
@@ -374,7 +374,7 @@ export function useCheckout(options: UseCheckoutOptions = {}) {
     const current = source.value!
     const addressId = selectedAddressId.value
     const body: QuoteInput & { addressId: string | null } = current.kind === 'cart'
-      ? { cartItemIds: current.items.map((item) => item.itemId), addressId }
+      ? { cartItemIds: current.items.map(item => item.itemId), addressId }
       : { items: [{ skuId: skuId.value ?? '', quantity: quantity.value }], addressId }
     const signature = JSON.stringify(body)
     let key = idempotencyKeys.get(signature)
@@ -382,7 +382,7 @@ export function useCheckout(options: UseCheckoutOptions = {}) {
       key = crypto.randomUUID()
       idempotencyKeys.set(signature, key)
     }
-    const confirmedTotals = (orderQuotes.value ?? []).map((quote) => ({
+    const confirmedTotals = (orderQuotes.value ?? []).map(quote => ({
       merchantId: quote.merchantId,
       totalAmount: quote.totalAmount,
       totalPoints: quote.totalPoints

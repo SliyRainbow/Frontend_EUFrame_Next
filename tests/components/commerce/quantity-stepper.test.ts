@@ -7,7 +7,7 @@
 import { mount } from '@vue/test-utils'
 import QuantityStepper from '../../../app/components/commerce/QuantityStepper.vue'
 
-function stepper(props: { modelValue: number; max?: number | null; disabled?: boolean }) {
+function stepper(props: { modelValue: number, max?: number | null, disabled?: boolean }) {
   return mount(QuantityStepper, { props: { testId: 'qty', ...props } })
 }
 

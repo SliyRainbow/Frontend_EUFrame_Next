@@ -16,12 +16,16 @@ function update(index: number, field: keyof SiteQuote, event: Event) {
 <template>
   <div data-testid="quote-library-editor" class="space-y-3">
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <p class="text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.system.quotes.count', { count: modelValue.length, max: SITE_QUOTE_LIMITS.entries }) }}</p>
+      <p class="text-sm text-[var(--md-sys-color-on-surface-variant)]">
+        {{ t('admin.system.quotes.count', { count: modelValue.length, max: SITE_QUOTE_LIMITS.entries }) }}
+      </p>
       <md-outlined-button type="button" data-testid="quote-add" :disabled="disabled || modelValue.length >= SITE_QUOTE_LIMITS.entries" @click="emit('update:modelValue', [...modelValue, { text: '', source: '' }])">
         <UIcon slot="icon" name="i-lucide-plus" />{{ t('admin.system.quotes.add') }}
       </md-outlined-button>
     </div>
-    <p v-if="!modelValue.length" class="rounded-xl bg-[var(--md-sys-color-surface-container)] p-4 text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.system.quotes.empty') }}</p>
+    <p v-if="!modelValue.length" class="rounded-xl bg-[var(--md-sys-color-surface-container)] p-4 text-sm text-[var(--md-sys-color-on-surface-variant)]">
+      {{ t('admin.system.quotes.empty') }}
+    </p>
     <div v-for="(entry, index) in modelValue" :key="index" class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 rounded-xl bg-[var(--md-sys-color-surface-container)] p-3 sm:grid-cols-[minmax(0,1fr)_12rem_auto]">
       <md-outlined-text-field
         :data-testid="`quote-text-${index}`" class="col-span-2 min-w-0 w-full sm:col-span-1" type="textarea" rows="2"

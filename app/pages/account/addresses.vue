@@ -144,7 +144,9 @@ useSeo({
 <template>
   <section data-testid="account-addresses-page" class="ef-account-panel space-y-5 p-5 sm:p-6">
     <header class="flex flex-wrap items-center justify-between gap-3">
-      <h1 class="sr-only">{{ t('account.addresses.title') }}</h1>
+      <h1 class="sr-only">
+        {{ t('account.addresses.title') }}
+      </h1>
       <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
         {{ t('account.addresses.description') }}
       </p>
@@ -206,7 +208,9 @@ useSeo({
                 {{ t('account.addresses.default') }}
               </span>
             </p>
-            <p class="leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{{ formatAddressLine(address) }}</p>
+            <p class="leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+              {{ formatAddressLine(address) }}
+            </p>
             <p v-if="address.postalCode" class="text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
               {{ t('account.addresses.postalCode') }} {{ address.postalCode }}
             </p>

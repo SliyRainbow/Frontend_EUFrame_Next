@@ -3,7 +3,7 @@ import { useI18n } from '#imports'
 import ReviewEmptyState from './ReviewEmptyState.vue'
 import { formatBusinessTimestamp } from '../../../utils/dateTime'
 
-defineProps<{ events: T[]; testPrefix: string; emptyMessage: string }>()
+defineProps<{ events: T[], testPrefix: string, emptyMessage: string }>()
 const { locale } = useI18n()
 </script>
 

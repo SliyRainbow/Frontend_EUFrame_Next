@@ -11,13 +11,13 @@ export type PassMethod = 'LEGACY_VIP' | 'ADMIN_GRANT' | 'PURCHASE'
 export type PassChange = 'GRANT' | 'EXTEND' | 'UPGRADE'
 
 /** 这一档为什么不能买。 */
-export type UnavailableReason =
-  | 'ALREADY_PERMANENT'
-  | 'HIGHER_RATING_HELD'
-  | 'PERMANENT_LOWER_HELD'
-  | 'RENEWAL_LIMIT'
-  | 'UNDER_AGE'
-  | 'PLAN_RETIRED'
+export type UnavailableReason
+  = | 'ALREADY_PERMANENT'
+    | 'HIGHER_RATING_HELD'
+    | 'PERMANENT_LOWER_HELD'
+    | 'RENEWAL_LIMIT'
+    | 'UNDER_AGE'
+    | 'PLAN_RETIRED'
 
 /** 自己的通行证（未撤销的那一张，可能已到期）。 */
 export interface MyPass {

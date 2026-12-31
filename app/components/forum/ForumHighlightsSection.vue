@@ -2,7 +2,7 @@
 import ForumHighlightCarousel from './ForumHighlightCarousel.vue'
 import type { ForumHighlight } from '../../features/forum/model/highlight'
 
-defineProps<{ items: ForumHighlight[]; loading: boolean }>()
+defineProps<{ items: ForumHighlight[], loading: boolean }>()
 </script>
 
 <template>

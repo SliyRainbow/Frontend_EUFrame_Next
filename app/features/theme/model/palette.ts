@@ -79,7 +79,7 @@ const CONTRAST_TONES: Record<Exclude<Contrast, 'STANDARD'>, Record<Mode, Readonl
 }
 
 /** 各调色板由主色推出时：相对主色的色相偏移、彩度比例与上限（LCh 彩度）。 */
-const DERIVED: Record<TonalPalette, { hueShift: number; chromaRatio: number; chromaCap: number }> = {
+const DERIVED: Record<TonalPalette, { hueShift: number, chromaRatio: number, chromaCap: number }> = {
   primary: { hueShift: 0, chromaRatio: 1, chromaCap: 52 },
   secondary: { hueShift: 0, chromaRatio: 1 / 3, chromaCap: 16 },
   tertiary: { hueShift: 60, chromaRatio: 1 / 2, chromaCap: 24 },
@@ -106,7 +106,7 @@ export function themeColors(palette: ThemePalette): ThemeColors | null {
   const primary = hexToLch(palette.primary)
   if (!primary) return null
   const neutral = palette.neutral ? hexToLch(palette.neutral) : null
-  const sources: Record<TonalPalette, { hue: number; chroma: number }> = {
+  const sources: Record<TonalPalette, { hue: number, chroma: number }> = {
     primary: derived(primary, 'primary'),
     secondary: chosen(palette.secondary, 'secondary') ?? derived(primary, 'secondary'),
     tertiary: chosen(palette.tertiary, 'tertiary') ?? derived(primary, 'tertiary'),
@@ -121,17 +121,17 @@ export function themeColors(palette: ThemePalette): ThemeColors | null {
   }
 }
 
-function derived(primary: Lch, palette: TonalPalette): { hue: number; chroma: number } {
+function derived(primary: Lch, palette: TonalPalette): { hue: number, chroma: number } {
   const shape = DERIVED[palette]
   return { hue: primary.h + shape.hueShift, chroma: Math.min(primary.c * shape.chromaRatio, shape.chromaCap) }
 }
 
-function chosen(seed: string | null, palette: 'secondary' | 'tertiary'): { hue: number; chroma: number } | null {
+function chosen(seed: string | null, palette: 'secondary' | 'tertiary'): { hue: number, chroma: number } | null {
   const source = seed ? hexToLch(seed) : null
   return source ? { hue: source.h, chroma: Math.min(source.c, CHOSEN_CHROMA_CAP[palette]) } : null
 }
 
-function rolesFor(mode: Mode, sources: Record<TonalPalette, { hue: number; chroma: number }>, contrast: Contrast): Record<string, string> {
+function rolesFor(mode: Mode, sources: Record<TonalPalette, { hue: number, chroma: number }>, contrast: Contrast): Record<string, string> {
   const shifted = contrast === 'STANDARD' ? {} : CONTRAST_TONES[contrast][mode]
   const colors: Record<string, string> = {}
   for (const [token, palette, tone] of ROLES[mode]) {

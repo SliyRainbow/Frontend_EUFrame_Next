@@ -42,7 +42,7 @@ function draftBody(draft: CatalogDraft) {
 }
 
 export async function fetchCatalog(
-  params: { kind: DecorationKind | null; page: number; size: number },
+  params: { kind: DecorationKind | null, page: number, size: number },
   options: DecorationRequestOptions = {}
 ): Promise<CatalogPage> {
   const fetcher = options.fetcher ?? getDefaultFetcher()

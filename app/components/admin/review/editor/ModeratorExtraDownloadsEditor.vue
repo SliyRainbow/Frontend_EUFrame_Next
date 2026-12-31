@@ -36,7 +36,7 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
   'update:extraFiles': [files: ModeratorExtraDownloadItem[]]
   'update:ebookPolicy': [policy: DownloadPolicy]
-  'asset-uploaded': [asset: { assetId: string; filename: string }]
+  'asset-uploaded': [asset: { assetId: string, filename: string }]
 }>()
 
 const SECTION = 'admin.content.review.moderatorEditor.downloads'
@@ -113,7 +113,9 @@ function pickExtraFromLibrary() {
       <div class="flex min-w-0 flex-[1_1_16rem] items-center gap-2.5">
         <span class="editor-card__badge"><UIcon name="i-lucide-download" class="size-4" /></span>
         <div class="flex min-w-0 flex-1 items-center gap-2">
-          <h3 class="min-w-0 flex-1">{{ t(`${SECTION}.${articleType === 'LITERATURE' ? 'literatureHeading' : 'heading'}`) }}</h3>
+          <h3 class="min-w-0 flex-1">
+            {{ t(`${SECTION}.${articleType === 'LITERATURE' ? 'literatureHeading' : 'heading'}`) }}
+          </h3>
           <span v-if="extraFiles.length" class="count-pill">{{ extraFiles.length }}</span>
         </div>
       </div>
@@ -158,7 +160,9 @@ function pickExtraFromLibrary() {
         @change="onEbookChange"
       >
         <md-select-option v-for="opt in policyOptions" :key="opt.value" :value="opt.value" :display-text="opt.label">
-          <div slot="headline">{{ opt.label }}</div>
+          <div slot="headline">
+            {{ opt.label }}
+          </div>
         </md-select-option>
       </md-outlined-select>
     </div>
@@ -196,7 +200,9 @@ function pickExtraFromLibrary() {
           @change="onExtraPolicyChange(item.assetId, $event)"
         >
           <md-select-option v-for="opt in policyOptions" :key="opt.value" :value="opt.value" :display-text="opt.label">
-            <div slot="headline">{{ opt.label }}</div>
+            <div slot="headline">
+              {{ opt.label }}
+            </div>
           </md-select-option>
         </md-outlined-select>
       </article>
@@ -208,7 +214,9 @@ function pickExtraFromLibrary() {
       :message="t(`${SECTION}.emptyExtra`)"
     />
 
-    <p v-if="uploadMessage" class="upload-status" aria-live="polite">{{ uploadMessage }}</p>
+    <p v-if="uploadMessage" class="upload-status" aria-live="polite">
+      {{ uploadMessage }}
+    </p>
   </section>
 </template>
 

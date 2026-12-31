@@ -45,7 +45,9 @@ onMounted(() => { void interests.load() })
             <UIcon name="i-lucide-sparkles" class="size-4 text-orange-500" aria-hidden="true" />
             {{ t('recommendation.onboarding.title') }}
           </h2>
-          <p class="text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('recommendation.onboarding.hint') }}</p>
+          <p class="text-sm text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t('recommendation.onboarding.hint') }}
+          </p>
         </div>
         <md-text-button
           data-testid="interest-onboarding-skip"

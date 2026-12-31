@@ -33,7 +33,7 @@ const props = withDefaults(defineProps<{
 }>(), {
   allowDownload: true
 })
-const emit = defineEmits<{ close: []; select: [index: number] }>()
+const emit = defineEmits<{ close: [], select: [index: number] }>()
 const { t } = useI18n()
 const reducedMotion = useReducedMotion()
 const dialog = ref<HTMLDialogElement | null>(null)
@@ -45,7 +45,7 @@ const multiple = computed(() => props.images.length > 1)
 const showThumbnails = ref(false)
 const scale = ref(1)
 const offset = ref({ x: 0, y: 0 })
-const fingers = new Map<number, { x: number; y: number }>()
+const fingers = new Map<number, { x: number, y: number }>()
 const failed = ref(false)
 const activeReady = ref(false)
 const downloading = ref(false)
@@ -60,7 +60,7 @@ const blobRevokeTimers = new Map<string, ReturnType<typeof setTimeout>>()
 const warmThumbnails = shallowRef(new Set<string>())
 const stripScrollLeft = ref(0)
 const stripViewportWidth = ref(672)
-const pixels = ref<{ width: number; height: number } | null>(null)
+const pixels = ref<{ width: number, height: number } | null>(null)
 
 let opener: HTMLElement | null = null
 let priorityTimer: ReturnType<typeof setTimeout> | null = null
@@ -239,7 +239,7 @@ function pointerUp(event: PointerEvent) {
   const dy = event.clientY - start.y
   suppressClick = wasPinched || Math.abs(dx) + Math.abs(dy) > 8
   if (!wasPinched && event.type === 'pointerup' && event.pointerType !== 'mouse'
-      && scale.value === 1 && Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5) select(dx > 0 ? -1 : 1)
+    && scale.value === 1 && Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5) select(dx > 0 ? -1 : 1)
 }
 
 function onCancel(event: Event) {
@@ -367,7 +367,7 @@ function onStripWheel(event: WheelEvent) {
 }
 
 watch(() => active.value?.id, reset)
-watch(showThumbnails, openState => {
+watch(showThumbnails, (openState) => {
   if (openState) void nextTick(() => centerActiveThumbnail(false))
 })
 watch(() => props.index, () => {
@@ -473,14 +473,20 @@ onBeforeUnmount(() => {
               <UIcon name="i-lucide-rotate-ccw" aria-hidden="true" />
             </button>
           </template>
-          <button type="button" autofocus class="image-lightbox__control" :aria-label="t('gallery.detail.close')" :title="t('gallery.detail.close')" @click="emit('close')"><UIcon name="i-lucide-x" aria-hidden="true" /></button>
+          <button type="button" autofocus class="image-lightbox__control" :aria-label="t('gallery.detail.close')" :title="t('gallery.detail.close')" @click="emit('close')">
+            <UIcon name="i-lucide-x" aria-hidden="true" />
+          </button>
         </div>
       </div>
     </div>
 
     <template v-if="multiple">
-      <button type="button" class="image-lightbox__control image-lightbox__step previous" :aria-label="t('gallery.detail.previous')" @click="select(-1)"><UIcon name="i-lucide-chevron-left" /></button>
-      <button type="button" class="image-lightbox__control image-lightbox__step next" :aria-label="t('gallery.detail.next')" @click="select(1)"><UIcon name="i-lucide-chevron-right" /></button>
+      <button type="button" class="image-lightbox__control image-lightbox__step previous" :aria-label="t('gallery.detail.previous')" @click="select(-1)">
+        <UIcon name="i-lucide-chevron-left" />
+      </button>
+      <button type="button" class="image-lightbox__control image-lightbox__step next" :aria-label="t('gallery.detail.next')" @click="select(1)">
+        <UIcon name="i-lucide-chevron-right" />
+      </button>
     </template>
 
     <div
@@ -533,7 +539,9 @@ onBeforeUnmount(() => {
     </div>
 
     <div v-if="multiple || active?.caption" class="image-lightbox__footer">
-      <p v-if="active?.caption" class="image-lightbox__caption">{{ active.caption }}</p>
+      <p v-if="active?.caption" class="image-lightbox__caption">
+        {{ active.caption }}
+      </p>
       <button
         v-if="multiple"
         type="button"

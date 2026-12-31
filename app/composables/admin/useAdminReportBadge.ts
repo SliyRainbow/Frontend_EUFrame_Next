@@ -4,8 +4,8 @@ import { fetchAdminReportSummary } from '../../features/moderation/api/reportAdm
 import { useAuthSession } from '../auth/useAuthSession'
 
 const REFRESH_THROTTLE_MS = 30_000
-interface BadgeState { sessionKey: string; openTotal: number; loaded: boolean; lastLoadedAt: number }
-const requests = new WeakMap<object, { sessionKey: string; promise: Promise<void> }>()
+interface BadgeState { sessionKey: string, openTotal: number, loaded: boolean, lastLoadedAt: number }
+const requests = new WeakMap<object, { sessionKey: string, promise: Promise<void> }>()
 const emptyState = (): BadgeState => ({ sessionKey: '', openTotal: 0, loaded: false, lastLoadedAt: 0 })
 
 /** Shared within one Nuxt application, with responses fenced to the initiating session. */
@@ -63,6 +63,7 @@ export function useAdminReportBadge() {
     ensureLoaded: () => loaded.value ? Promise.resolve() : load(),
     refresh: load,
     refreshIfStale: () => !loaded.value || Date.now() - state.value.lastLoadedAt >= REFRESH_THROTTLE_MS
-      ? load() : Promise.resolve()
+      ? load()
+      : Promise.resolve()
   }
 }

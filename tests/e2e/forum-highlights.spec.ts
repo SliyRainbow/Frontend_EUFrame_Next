@@ -14,7 +14,7 @@ const highlights = [
 ]
 async function enter(page: Page, data = highlights) {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.route('**/api/v1/me/profile', route => route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
+  await page.route('**/api/v1/me/profile', route => route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, 'api.authentication_required') }))
   await page.route('**/api/v1/system/settings', route => fulfill(route, {}))
   await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { terms: [] }))
   await page.route('**/api/v1/forum/highlights', route => fulfill(route, data))
@@ -53,7 +53,7 @@ test('highlights support keyboard, swipe and fallback images without moving the 
     await page.emulateMedia({ colorScheme: theme })
     for (const width of info.project.name.includes('mobile') ? [412, 320] : [1920, 1440, 1024]) {
       await page.setViewportSize({ width, height: 1000 })
-      await page.getByTestId('app-content').evaluate(element => { element.scrollTop = 0 })
+      await page.getByTestId('app-content').evaluate((element) => { element.scrollTop = 0 })
       expect(await carousel.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
       await page.screenshot({ path: info.outputPath(`forum-highlights-${width}-${theme}.png`), animations: 'disabled', scale: 'css' })
     }
@@ -145,7 +145,7 @@ test('editors curate, reorder and schedule community highlights in the unified c
   let signedIn = false
   const user = { id: '42', username: 'editor', nickname: '内容编辑', role: 'EDITOR', level: 1, experience: 0 }
   await page.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, user) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, 'api.authentication_required') }))
-  await page.route('**/api/v1/auth/login', async route => {
+  await page.route('**/api/v1/auth/login', async (route) => {
     signedIn = true
     await page.context().addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     return fulfill(route, user)
@@ -159,7 +159,7 @@ test('editors curate, reorder and schedule community highlights in the unified c
   let slots: ForumHighlightSlot[] = Array.from({ length: 5 }, (_, i) => ({ position: i + 1, topicId: null, title: null, coverImage: '', available: false, recommendation: '', enabled: false, startsAt: null, endsAt: null, version: 0 }))
   const writes: ForumHighlightWrite[][] = []
   let conflict = false
-  await page.route('**/api/v1/admin/forum/highlights', async route => {
+  await page.route('**/api/v1/admin/forum/highlights', async (route) => {
     if (route.request().method() === 'PUT') {
       const next = route.request().postDataJSON().slots as ForumHighlightWrite[]
       writes.push(next)

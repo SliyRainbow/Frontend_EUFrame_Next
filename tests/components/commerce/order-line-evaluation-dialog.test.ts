@@ -182,7 +182,7 @@ describe('OrderLineEvaluationDialog', () => {
 
   it.each(['logout', 'order', 'line', 'reopen', 'unmount'])('discards an old evaluation after %s', async (change) => {
     let finish!: (result: unknown) => void
-    evaluationApi.submitEvaluation.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    evaluationApi.submitEvaluation.mockReturnValueOnce(new Promise((resolve) => { finish = resolve }))
     const wrapper = mount(OrderLineEvaluationDialog, { props: { orderId: '42', line: line() }, global })
     await wrapper.get('[data-testid="evaluation-star-4"]').trigger('click')
     await typeInto(wrapper, 'order-evaluation-content', '旧订单评价')
@@ -205,7 +205,7 @@ describe('OrderLineEvaluationDialog', () => {
 
   it('does not add an old photo to another line or continue uploading the old selection', async () => {
     let finish!: (url: string) => void
-    uploader.upload.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    uploader.upload.mockReturnValueOnce(new Promise((resolve) => { finish = resolve }))
     const wrapper = mount(OrderLineEvaluationDialog, { props: { orderId: '42', line: line() }, global })
     await pickFiles(wrapper, [image('old.png'), image('never-upload.png')])
     await wrapper.setProps({ line: line({ id: '1002' }) })

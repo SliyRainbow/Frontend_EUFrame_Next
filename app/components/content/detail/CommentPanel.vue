@@ -173,9 +173,11 @@ function changeSort(key: string) {
   emit('sort-change', key)
 }
 const creationAllowed = computed(() => props.allowCreation !== false)
-const placeholder = computed(() => !creationAllowed.value ? t(`${prefix.value}.comments.closed`) : isAuthenticated.value
-  ? t(`${prefix.value}.comments.placeholder`)
-  : t(`${prefix.value}.comments.placeholderGuest`))
+const placeholder = computed(() => !creationAllowed.value
+  ? t(`${prefix.value}.comments.closed`)
+  : isAuthenticated.value
+    ? t(`${prefix.value}.comments.placeholder`)
+    : t(`${prefix.value}.comments.placeholderGuest`))
 // ---------- 贴图与代码块（仅论坛的多行编辑框） ----------
 
 const { uploading, upload, accept: imageAccept } = useFileUpload()
@@ -397,7 +399,6 @@ watch(
   () => { void locateTargetComment() },
   { immediate: true }
 )
-
 </script>
 
 <template>
@@ -415,289 +416,295 @@ watch(
           :data-testid="`comment-sort-${tab.key}`"
           :aria-pressed="tab.key === activeSort ? 'true' : 'false'"
           @click="changeSort(tab.key)"
-        >{{ tab.label }}</button>
+        >
+          {{ tab.label }}
+        </button>
       </div>
     </div>
 
     <div v-if="loading" data-testid="comment-skeleton" class="space-y-5" aria-hidden="true">
-      <div class="flex gap-3"><div class="size-11 shrink-0 animate-pulse rounded-full bg-slate-200 dark:bg-slate-800" /><div class="h-11 min-w-0 flex-1 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-800" /></div>
-      <div v-for="n in 3" :key="n" class="flex gap-3"><div class="size-11 shrink-0 animate-pulse rounded-full bg-slate-200 dark:bg-slate-800" /><div class="min-w-0 flex-1 space-y-2"><div class="h-3 w-24 animate-pulse rounded bg-slate-200 dark:bg-slate-800" /><div class="h-4 w-full animate-pulse rounded bg-slate-200 dark:bg-slate-800" /><div class="h-3 w-20 animate-pulse rounded bg-slate-200 dark:bg-slate-800" /></div></div>
-    </div>
-    <template v-else>
-    <p
-      v-if="!creationAllowed"
-      data-testid="comment-closed-status"
-      role="status"
-      class="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-700 dark:border-amber-900/70 dark:bg-amber-950/30 dark:text-amber-200"
-    >
-      {{ t(`${prefix}.comments.closed`) }}
-    </p>
-
-    <!-- 主输入框：未登录且允许评论时渲染全局统一的禁用引导条；已登录或全局关闭时渲染标准编辑框 -->
-    <div
-      data-testid="comment-input-row"
-      class="mb-6 flex gap-3"
-      :class="{ 'items-center': !isAuthenticated && creationAllowed }"
-    >
-      <div v-if="isAuthenticated && currentUserAvatarUrl" data-testid="comment-input-avatar" class="size-11 shrink-0 overflow-hidden rounded-full">
-        <img v-image-failure="src => { failedInputAvatar = src }" loading="lazy" decoding="async" :src="currentUserAvatarUrl" :alt="currentUser?.nickname" class="h-full w-full object-cover">
+      <div class="flex gap-3">
+        <div class="size-11 shrink-0 animate-pulse rounded-full bg-slate-200 dark:bg-slate-800" /><div class="h-11 min-w-0 flex-1 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-800" />
       </div>
-      <div v-else data-testid="comment-input-avatar-fallback" class="grid size-11 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800">
-        <UIcon name="i-lucide-user" class="size-5" />
-      </div>
-
-      <div
-        v-if="!isAuthenticated && creationAllowed"
-        data-testid="comment-guest-prompt"
-        class="comment-guest-bar min-w-0 flex-1"
-      >
-        <span>{{ t('common.commentEditor.guestPrefix') }}</span>
-        <button
-          type="button"
-          data-testid="comment-guest-login"
-          class="comment-guest-login"
-          @click="openAuthDialog('login')"
-        >
-          {{ t('common.commentEditor.guestLogin') }}
-        </button>
-        <span>{{ t('common.commentEditor.guestSuffix') }}</span>
-      </div>
-
-      <div
-        v-else
-        data-testid="comment-composer"
-        :class="[
-          'min-w-0 flex-1 rounded-xl border transition-colors',
-          creationAllowed
-            ? 'border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-950'
-            : 'border-slate-200 bg-slate-50 opacity-70 dark:border-slate-800 dark:bg-slate-900'
-        ]"
-      >
-        <!-- 多行模式下 Enter 是换行，发送走 Ctrl/⌘+Enter；单行模式保持 Enter 直接发送 -->
-        <textarea
-          v-if="multiline"
-          ref="draftTextareaRef"
-          v-model="draft"
-          data-testid="comment-input"
-          rows="1"
-          :aria-label="placeholder"
-          :placeholder="placeholder"
-          :readonly="!isAuthenticated"
-          :disabled="!creationAllowed || isSubmitting"
-          class="w-full resize-none bg-transparent px-4 pt-3 pb-2 text-sm leading-relaxed text-slate-700 outline-none placeholder:text-slate-400 disabled:cursor-not-allowed dark:text-slate-100"
-          @keydown.enter.ctrl.exact.prevent="!isBusy && submit()"
-          @keydown.enter.meta.exact.prevent="!isBusy && submit()"
-          @click="handleInputClick"
-        />
-        <input
-          v-else
-          v-model="draft"
-          data-testid="comment-input"
-          type="text"
-          :aria-label="placeholder"
-          :placeholder="placeholder"
-          :readonly="!isAuthenticated"
-          :disabled="!creationAllowed || isSubmitting"
-          class="w-full bg-transparent px-4 pt-3 pb-2 text-sm text-slate-700 outline-none placeholder:text-slate-400 disabled:cursor-not-allowed dark:text-slate-100"
-          @keyup.enter="!isBusy && submit()"
-          @click="handleInputClick"
-        >
-
-        <!-- 待发送的贴图：缩略图 + 移除，发出后由 commentTextToHtml 拼成 <img loading="lazy" decoding="async"> 块 -->
-        <ul v-if="attachments.length" data-testid="comment-attachments" class="flex flex-wrap gap-2 px-4 pt-2 pb-1">
-          <li v-for="url in attachments" :key="url" class="relative">
-            <img loading="lazy" decoding="async" :src="url" alt="" class="size-16 rounded-lg object-cover">
-            <IconButton
-              data-testid="comment-attachment-remove"
-              size="compact"
-              variant="overlay"
-              :disabled="isSubmitting"
-              :label="t('common.commentEditor.removeImage')"
-              class="absolute -right-1.5 -top-1.5"
-              @click="attachments = attachments.filter(item => item !== url)"
-            >
-              <UIcon name="i-lucide-x" class="size-3" aria-hidden="true" />
-            </IconButton>
-          </li>
-        </ul>
-
-        <div class="flex items-center gap-1 px-2.5 pb-2">
-          <SmileyPicker v-if="creationAllowed" :disabled="!creationAllowed || isSubmitting" @select="insertSmiley" />
-          <!-- 贴图与代码块跟着 multiline 走：论坛回复与文章评论都开，两边能力一致 -->
-          <template v-if="multiline && isAuthenticated">
-            <button
-              type="button"
-              data-testid="comment-attach-image"
-              :disabled="!creationAllowed || uploading || isSubmitting"
-              :title="t('common.commentEditor.attachImage')"
-              :aria-label="t('common.commentEditor.attachImage')"
-              class="grid size-8 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:bg-slate-800"
-              @click="fileInputRef?.click()"
-            >
-              <UIcon :name="uploading ? 'i-lucide-loader-2' : 'i-lucide-image'" :class="['size-5', uploading && 'animate-spin']" />
-            </button>
-            <input
-              ref="fileInputRef"
-              type="file"
-              :accept="imageAccept"
-              multiple
-              class="hidden"
-              @change="pickImages"
-            >
-            <button
-              type="button"
-              data-testid="comment-insert-code"
-              :disabled="!creationAllowed || isSubmitting"
-              :title="t('common.commentEditor.insertCode')"
-              :aria-label="t('common.commentEditor.insertCode')"
-              class="grid size-8 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:bg-slate-800"
-              @click="insertCodeFence"
-            >
-              <UIcon name="i-lucide-code" class="size-5" />
-            </button>
-          </template>
-          <!-- 与举报按钮同一套口径：未登录不显示，别让人点开选完人才发现要先登录 -->
-          <template v-if="mentionable && isAuthenticated">
-            <button
-              ref="mentionButton"
-              type="button"
-              data-testid="comment-mention"
-              :disabled="!creationAllowed || isSubmitting"
-              :title="t('creator.editor.richText.mention')"
-              :aria-label="t('creator.editor.richText.mention')"
-              :aria-expanded="mentionPickerOpen"
-              class="grid size-8 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:bg-slate-800"
-              @click="!isSubmitting && (mentionPickerOpen = !mentionPickerOpen)"
-            >
-              <UIcon name="i-lucide-at-sign" class="size-5" />
-            </button>
-            <MentionPicker :open="mentionPickerOpen && !isSubmitting" :anchor="mentionButton" @select="pickMention" @close="mentionPickerOpen = false" />
-          </template>
-          <md-filled-button
-            data-testid="comment-submit"
-            type="button"
-            class="comment-submit ml-auto"
-            :disabled="buttonDisabled"
-            @click="submit"
-          >
-            {{ isSubmitting ? t(`${prefix}.comments.submitting`) : t(`${prefix}.comments.submit`) }}
-          </md-filled-button>
+      <div v-for="n in 3" :key="n" class="flex gap-3">
+        <div class="size-11 shrink-0 animate-pulse rounded-full bg-slate-200 dark:bg-slate-800" /><div class="min-w-0 flex-1 space-y-2">
+          <div class="h-3 w-24 animate-pulse rounded bg-slate-200 dark:bg-slate-800" /><div class="h-4 w-full animate-pulse rounded bg-slate-200 dark:bg-slate-800" /><div class="h-3 w-20 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
         </div>
       </div>
     </div>
-    <FormErrorAlert
-      :id="commentErrorId"
-      :message="errorMessage"
-      :announcement-key="errorSequence"
-      variant="inline"
-      :test-id="errorMessage ? 'comment-error' : undefined"
-      :class="errorMessage ? 'mb-4' : undefined"
-    />
-
-    <!-- 精彩回复：整帖的一个切面，只在第一屏给一次，不跟着翻页重复 -->
-    <section
-      v-if="highlightedComments?.length"
-      data-testid="comment-highlighted"
-      class="mb-5 rounded-xl border-amber-200/70 bg-amber-50/50 p-4 dark:border-amber-900/50 dark:bg-amber-950/20"
-    >
-      <p class="mb-3 inline-flex items-center gap-1.5 text-sm font-semibold text-amber-700 dark:text-amber-300">
-        <UIcon name="i-lucide-sparkles" class="size-4" />
-        {{ t(`${prefix}.comments.highlighted`) }}
+    <template v-else>
+      <p
+        v-if="!creationAllowed"
+        data-testid="comment-closed-status"
+        role="status"
+        class="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-700 dark:border-amber-900/70 dark:bg-amber-950/30 dark:text-amber-200"
+      >
+        {{ t(`${prefix}.comments.closed`) }}
       </p>
+
+      <!-- 主输入框：未登录且允许评论时渲染全局统一的禁用引导条；已登录或全局关闭时渲染标准编辑框 -->
+      <div
+        data-testid="comment-input-row"
+        class="mb-6 flex gap-3"
+        :class="{ 'items-center': !isAuthenticated && creationAllowed }"
+      >
+        <div v-if="isAuthenticated && currentUserAvatarUrl" data-testid="comment-input-avatar" class="size-11 shrink-0 overflow-hidden rounded-full">
+          <img v-image-failure="src => { failedInputAvatar = src }" loading="lazy" decoding="async" :src="currentUserAvatarUrl" :alt="currentUser?.nickname" class="h-full w-full object-cover">
+        </div>
+        <div v-else data-testid="comment-input-avatar-fallback" class="grid size-11 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800">
+          <UIcon name="i-lucide-user" class="size-5" />
+        </div>
+
+        <div
+          v-if="!isAuthenticated && creationAllowed"
+          data-testid="comment-guest-prompt"
+          class="comment-guest-bar min-w-0 flex-1"
+        >
+          <span>{{ t('common.commentEditor.guestPrefix') }}</span>
+          <button
+            type="button"
+            data-testid="comment-guest-login"
+            class="comment-guest-login"
+            @click="openAuthDialog('login')"
+          >
+            {{ t('common.commentEditor.guestLogin') }}
+          </button>
+          <span>{{ t('common.commentEditor.guestSuffix') }}</span>
+        </div>
+
+        <div
+          v-else
+          data-testid="comment-composer"
+          :class="[
+            'min-w-0 flex-1 rounded-xl border transition-colors',
+            creationAllowed
+              ? 'border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-950'
+              : 'border-slate-200 bg-slate-50 opacity-70 dark:border-slate-800 dark:bg-slate-900'
+          ]"
+        >
+          <!-- 多行模式下 Enter 是换行，发送走 Ctrl/⌘+Enter；单行模式保持 Enter 直接发送 -->
+          <textarea
+            v-if="multiline"
+            ref="draftTextareaRef"
+            v-model="draft"
+            data-testid="comment-input"
+            rows="1"
+            :aria-label="placeholder"
+            :placeholder="placeholder"
+            :readonly="!isAuthenticated"
+            :disabled="!creationAllowed || isSubmitting"
+            class="w-full resize-none bg-transparent px-4 pt-3 pb-2 text-sm leading-relaxed text-slate-700 outline-none placeholder:text-slate-400 disabled:cursor-not-allowed dark:text-slate-100"
+            @keydown.enter.ctrl.exact.prevent="!isBusy && submit()"
+            @keydown.enter.meta.exact.prevent="!isBusy && submit()"
+            @click="handleInputClick"
+          />
+          <input
+            v-else
+            v-model="draft"
+            data-testid="comment-input"
+            type="text"
+            :aria-label="placeholder"
+            :placeholder="placeholder"
+            :readonly="!isAuthenticated"
+            :disabled="!creationAllowed || isSubmitting"
+            class="w-full bg-transparent px-4 pt-3 pb-2 text-sm text-slate-700 outline-none placeholder:text-slate-400 disabled:cursor-not-allowed dark:text-slate-100"
+            @keyup.enter="!isBusy && submit()"
+            @click="handleInputClick"
+          >
+
+          <!-- 待发送的贴图：缩略图 + 移除，发出后由 commentTextToHtml 拼成 <img loading="lazy" decoding="async"> 块 -->
+          <ul v-if="attachments.length" data-testid="comment-attachments" class="flex flex-wrap gap-2 px-4 pt-2 pb-1">
+            <li v-for="url in attachments" :key="url" class="relative">
+              <img loading="lazy" decoding="async" :src="url" alt="" class="size-16 rounded-lg object-cover">
+              <IconButton
+                data-testid="comment-attachment-remove"
+                size="compact"
+                variant="overlay"
+                :disabled="isSubmitting"
+                :label="t('common.commentEditor.removeImage')"
+                class="absolute -right-1.5 -top-1.5"
+                @click="attachments = attachments.filter(item => item !== url)"
+              >
+                <UIcon name="i-lucide-x" class="size-3" aria-hidden="true" />
+              </IconButton>
+            </li>
+          </ul>
+
+          <div class="flex items-center gap-1 px-2.5 pb-2">
+            <SmileyPicker v-if="creationAllowed" :disabled="!creationAllowed || isSubmitting" @select="insertSmiley" />
+            <!-- 贴图与代码块跟着 multiline 走：论坛回复与文章评论都开，两边能力一致 -->
+            <template v-if="multiline && isAuthenticated">
+              <button
+                type="button"
+                data-testid="comment-attach-image"
+                :disabled="!creationAllowed || uploading || isSubmitting"
+                :title="t('common.commentEditor.attachImage')"
+                :aria-label="t('common.commentEditor.attachImage')"
+                class="grid size-8 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:bg-slate-800"
+                @click="fileInputRef?.click()"
+              >
+                <UIcon :name="uploading ? 'i-lucide-loader-2' : 'i-lucide-image'" :class="['size-5', uploading && 'animate-spin']" />
+              </button>
+              <input
+                ref="fileInputRef"
+                type="file"
+                :accept="imageAccept"
+                multiple
+                class="hidden"
+                @change="pickImages"
+              >
+              <button
+                type="button"
+                data-testid="comment-insert-code"
+                :disabled="!creationAllowed || isSubmitting"
+                :title="t('common.commentEditor.insertCode')"
+                :aria-label="t('common.commentEditor.insertCode')"
+                class="grid size-8 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:bg-slate-800"
+                @click="insertCodeFence"
+              >
+                <UIcon name="i-lucide-code" class="size-5" />
+              </button>
+            </template>
+            <!-- 与举报按钮同一套口径：未登录不显示，别让人点开选完人才发现要先登录 -->
+            <template v-if="mentionable && isAuthenticated">
+              <button
+                ref="mentionButton"
+                type="button"
+                data-testid="comment-mention"
+                :disabled="!creationAllowed || isSubmitting"
+                :title="t('creator.editor.richText.mention')"
+                :aria-label="t('creator.editor.richText.mention')"
+                :aria-expanded="mentionPickerOpen"
+                class="grid size-8 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:bg-slate-800"
+                @click="!isSubmitting && (mentionPickerOpen = !mentionPickerOpen)"
+              >
+                <UIcon name="i-lucide-at-sign" class="size-5" />
+              </button>
+              <MentionPicker :open="mentionPickerOpen && !isSubmitting" :anchor="mentionButton" @select="pickMention" @close="mentionPickerOpen = false" />
+            </template>
+            <md-filled-button
+              data-testid="comment-submit"
+              type="button"
+              class="comment-submit ml-auto"
+              :disabled="buttonDisabled"
+              @click="submit"
+            >
+              {{ isSubmitting ? t(`${prefix}.comments.submitting`) : t(`${prefix}.comments.submit`) }}
+            </md-filled-button>
+          </div>
+        </div>
+      </div>
+      <FormErrorAlert
+        :id="commentErrorId"
+        :message="errorMessage"
+        :announcement-key="errorSequence"
+        variant="inline"
+        :test-id="errorMessage ? 'comment-error' : undefined"
+        :class="errorMessage ? 'mb-4' : undefined"
+      />
+
+      <!-- 精彩回复：整帖的一个切面，只在第一屏给一次，不跟着翻页重复 -->
+      <section
+        v-if="highlightedComments?.length"
+        data-testid="comment-highlighted"
+        class="mb-5 rounded-xl border-amber-200/70 bg-amber-50/50 p-4 dark:border-amber-900/50 dark:bg-amber-950/20"
+      >
+        <p class="mb-3 inline-flex items-center gap-1.5 text-sm font-semibold text-amber-700 dark:text-amber-300">
+          <UIcon name="i-lucide-sparkles" class="size-4" />
+          {{ t(`${prefix}.comments.highlighted`) }}
+        </p>
+        <CommentThreadItem
+          v-for="comment in highlightedComments"
+          :key="`highlighted-${comment.id}`"
+          v-model:reply-draft="replyDraft"
+          :comment="comment"
+          :prefix="prefix"
+          :target-comment-id="targetCommentId"
+          :creation-allowed="false"
+          :liking-ids="likingIds ?? []"
+          :replying-to-id="null"
+          :moderating="moderating"
+          :current-user-id="currentUser ? String(currentUser.id) : undefined"
+          :appearances="appearances"
+          @view-user="emit('view-user', $event)"
+          @like="handleLike"
+          @highlight="emit('comment-highlight', { commentId: $event.id, highlighted: !$event.highlighted })"
+        />
+      </section>
+
+      <!-- 回复列表重载失败：保留已加载列表并在上方给出紧凑重试条，同时抑制空态 -->
+      <LoadErrorState
+        v-if="repliesError"
+        class="mb-4"
+        compact
+        :message="repliesError"
+        :pending="loadingMore"
+        retry-test-id="comment-replies-retry"
+        @retry="emit('retry-replies')"
+      />
+
+      <!-- 空态 -->
+      <div v-if="!comments.length && !repliesError" data-testid="comment-empty" class="rounded-lg bg-slate-50 px-5 py-8 text-center text-sm text-slate-400 dark:bg-slate-950 dark:text-slate-500">
+        {{ t(`${prefix}.comments.empty`) }}
+      </div>
+
+      <!-- 评论列表 -->
       <CommentThreadItem
-        v-for="comment in highlightedComments"
-        :key="`highlighted-${comment.id}`"
+        v-for="comment in comments"
+        :key="comment.id"
         v-model:reply-draft="replyDraft"
         :comment="comment"
         :prefix="prefix"
         :target-comment-id="targetCommentId"
-        :creation-allowed="false"
+        :creation-allowed="creationAllowed"
         :liking-ids="likingIds ?? []"
-        :replying-to-id="null"
+        :expanding-ids="expandingIds ?? []"
+        :pinnable="pinnable"
+        :editable="editable"
+        :pinning-ids="pinningIds"
+        :editing-ids="editingIds"
+        :replying-to-id="replyingToId"
+        :submitting="isSubmitting"
+        :acceptable="acceptable"
+        :deletable="deletable"
+        :reportable="reportable && isAuthenticated"
         :moderating="moderating"
+        :mentionable="mentionable && isAuthenticated"
+        :multiline="multiline"
         :current-user-id="currentUser ? String(currentUser.id) : undefined"
         :appearances="appearances"
+        @mention-select="replyMention.insert"
         @view-user="emit('view-user', $event)"
         @like="handleLike"
+        @reply-toggle="startReply"
+        @reply-submit="submitReply"
+        @accept="emit('comment-accept', { commentId: $event.id })"
+        @delete="emit('comment-delete', { commentId: $event.id })"
+        @report="emit('comment-report', { commentId: $event.id })"
         @highlight="emit('comment-highlight', { commentId: $event.id, highlighted: !$event.highlighted })"
+        @expand-children="emit('comment-expand-children', { commentId: $event.id })"
+        @comment-pin="emit('comment-pin', $event)"
+        @comment-edit="emit('comment-edit', $event)"
       />
-    </section>
-
-    <!-- 回复列表重载失败：保留已加载列表并在上方给出紧凑重试条，同时抑制空态 -->
-    <LoadErrorState
-      v-if="repliesError"
-      class="mb-4"
-      compact
-      :message="repliesError"
-      :pending="loadingMore"
-      retry-test-id="comment-replies-retry"
-      @retry="emit('retry-replies')"
-    />
-
-    <!-- 空态 -->
-    <div v-if="!comments.length && !repliesError" data-testid="comment-empty" class="rounded-lg bg-slate-50 px-5 py-8 text-center text-sm text-slate-400 dark:bg-slate-950 dark:text-slate-500">
-      {{ t(`${prefix}.comments.empty`) }}
-    </div>
-
-    <!-- 评论列表 -->
-    <CommentThreadItem
-      v-for="comment in comments"
-      :key="comment.id"
-      v-model:reply-draft="replyDraft"
-      :comment="comment"
-      :prefix="prefix"
-      :target-comment-id="targetCommentId"
-      :creation-allowed="creationAllowed"
-      :liking-ids="likingIds ?? []"
-      :expanding-ids="expandingIds ?? []"
-      :pinnable="pinnable"
-      :editable="editable"
-      :pinning-ids="pinningIds"
-      :editing-ids="editingIds"
-      :replying-to-id="replyingToId"
-      :submitting="isSubmitting"
-      :acceptable="acceptable"
-      :deletable="deletable"
-      :reportable="reportable && isAuthenticated"
-      :moderating="moderating"
-      :mentionable="mentionable && isAuthenticated"
-      :multiline="multiline"
-      :current-user-id="currentUser ? String(currentUser.id) : undefined"
-      :appearances="appearances"
-      @mention-select="replyMention.insert"
-      @view-user="emit('view-user', $event)"
-      @like="handleLike"
-      @reply-toggle="startReply"
-      @reply-submit="submitReply"
-      @accept="emit('comment-accept', { commentId: $event.id })"
-      @delete="emit('comment-delete', { commentId: $event.id })"
-      @report="emit('comment-report', { commentId: $event.id })"
-      @highlight="emit('comment-highlight', { commentId: $event.id, highlighted: !$event.highlighted })"
-      @expand-children="emit('comment-expand-children', { commentId: $event.id })"
-      @comment-pin="emit('comment-pin', $event)"
-      @comment-edit="emit('comment-edit', $event)"
-    />
-    <!-- 分页加载失败时暂停哨兵并展示底部紧凑重试条；否则继续自动加载 -->
-    <LoadErrorState
-      v-if="loadMoreError"
-      class="mt-2"
-      compact
-      :message="loadMoreError"
-      :pending="loadingMore"
-      retry-test-id="comment-load-more-retry"
-      @retry="emit('retry-load-more')"
-    />
-    <InfiniteScrollSentinel
-      v-else-if="hasMore"
-      data-testid="comment-load-sentinel"
-      class="mt-2 text-xs"
-      :has-more="hasMore"
-      :loading-more="loadingMore"
-      @load-more="emit('load-more')"
-    />
+      <!-- 分页加载失败时暂停哨兵并展示底部紧凑重试条；否则继续自动加载 -->
+      <LoadErrorState
+        v-if="loadMoreError"
+        class="mt-2"
+        compact
+        :message="loadMoreError"
+        :pending="loadingMore"
+        retry-test-id="comment-load-more-retry"
+        @retry="emit('retry-load-more')"
+      />
+      <InfiniteScrollSentinel
+        v-else-if="hasMore"
+        data-testid="comment-load-sentinel"
+        class="mt-2 text-xs"
+        :has-more="hasMore"
+        :loading-more="loadingMore"
+        @load-more="emit('load-more')"
+      />
     </template>
-
-
   </section>
 </template>
 
@@ -831,4 +838,3 @@ watch(
   outline-offset: -1px;
 }
 </style>
-

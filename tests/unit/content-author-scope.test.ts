@@ -20,8 +20,8 @@ it('keeps a late follow and author profile from modifying the next detail page',
   resetNuxtImportMocks()
   let finish!: (result: { followed: boolean }) => void
   let profile!: (result: { nickname: string, followed: boolean }) => void
-  api.setFollowing.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
-  api.fetchUserProfile.mockImplementationOnce(() => new Promise(resolve => { profile = resolve }))
+  api.setFollowing.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve }))
+  api.fetchUserProfile.mockImplementationOnce(() => new Promise((resolve) => { profile = resolve }))
     .mockResolvedValue({ nickname: 'current author', followed: false })
   const detail = ref({ author: author('7') })
   let actions!: ReturnType<typeof useContentAuthorActions>

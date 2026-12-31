@@ -30,7 +30,7 @@ useSeo({ title: () => t('decoration.wardrobe.title'), robots: 'noindex,nofollow'
 
 const groups = computed(() => wardrobeByKind(wardrobe.items.value))
 
-function badgeOf(entry: WardrobeItem): { text: string; tone: DecorationCardBadgeTone } | null {
+function badgeOf(entry: WardrobeItem): { text: string, tone: DecorationCardBadgeTone } | null {
   if (!entry.active) return { text: t('decoration.wardrobe.expired'), tone: 'warning' }
   if (entry.equipped) return { text: t('decoration.wardrobe.wearing'), tone: 'primary' }
   return null
@@ -45,7 +45,9 @@ onMounted(() => { void wardrobe.load() })
 
 <template>
   <section data-testid="account-decorations-page" class="ef-account-panel flex flex-col gap-5 p-5 sm:p-6">
-    <h1 class="sr-only">{{ t('decoration.wardrobe.title') }}</h1>
+    <h1 class="sr-only">
+      {{ t('decoration.wardrobe.title') }}
+    </h1>
 
     <LoadErrorState
       v-if="wardrobe.failed.value"
@@ -74,7 +76,9 @@ onMounted(() => { void wardrobe.load() })
         :data-testid="`account-decorations-${kind.toLowerCase()}`"
         class="space-y-3"
       >
-        <h2 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ kindLabel(kind, t) }}</h2>
+        <h2 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+          {{ kindLabel(kind, t) }}
+        </h2>
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <DecorationCard
             v-for="entry in groups[kind]"

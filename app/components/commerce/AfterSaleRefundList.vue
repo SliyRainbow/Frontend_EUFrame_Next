@@ -49,8 +49,12 @@ function needsAttention(refund: Refund): boolean {
       </div>
       <dl class="grid gap-x-4 gap-y-1 text-xs text-[var(--md-sys-color-on-surface-variant)] sm:grid-cols-2">
         <div class="flex min-w-0 gap-2">
-          <dt class="shrink-0">{{ t('pages.afterSales.refunds.refundNo') }}</dt>
-          <dd class="min-w-0 break-all font-mono">{{ refund.refundNo }}</dd>
+          <dt class="shrink-0">
+            {{ t('pages.afterSales.refunds.refundNo') }}
+          </dt>
+          <dd class="min-w-0 break-all font-mono">
+            {{ refund.refundNo }}
+          </dd>
         </div>
         <div class="flex gap-2">
           <dt>{{ t('pages.afterSales.refunds.method') }}</dt>

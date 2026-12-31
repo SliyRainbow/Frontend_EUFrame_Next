@@ -17,7 +17,7 @@ const result = (users: typeof people, page = 1) => ({ content: users.slice((page
   number: page - 1, size: 20, totalElements: users.length, totalPages: Math.ceil(users.length / 20), first: page === 1, last: page * 20 >= users.length })
 
 async function appearance(card: Locator) {
-  return card.evaluate(element => {
+  return card.evaluate((element) => {
     const css = getComputedStyle(element)
     const avatar = element.querySelector('[data-testid="user-card-avatar"]')!
     const name = element.querySelector('[data-testid="user-card-nickname"]')!
@@ -38,21 +38,21 @@ for (const viewport of [{ name: 'narrow', desktop: 1024, mobile: 320 }, { name: 
       await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: theme })
       const errors: string[] = []
       page.on('pageerror', error => errors.push(error.message))
-      await page.route('**/api/v1/me/profile', route => route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
+      await page.route('**/api/v1/me/profile', route => route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, 'api.authentication_required') }))
       await page.route('**/api/v1/system/settings', route => fulfill(route, {}))
       await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { terms: [] }))
       await page.route('**/user-card-avatar.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: avatar }))
       await page.route('**/user-card-broken.png', route => route.fulfill({ status: 404 }))
       await page.route('**/api/v1/search/result?**', route => fulfill(route, result([owner, ...people.slice(0, 3)])))
-      await page.route(/\/api\/v1\/users\/(42|43)$/, route => {
+      await page.route(/\/api\/v1\/users\/(42|43)$/, (route) => {
         const person = route.request().url().endsWith('/42') ? owner : people[0]!
         return fulfill(route, { ...person, role: 'USER', followingCount: 9, followerCount: 21, followingListVisible: true, followerListVisible: true, standing: 'ACTIVE' })
       })
       await page.route('**/api/v1/content/authors/*/articles?**', route => fulfill(route, result([])))
       let release = () => {}
       let holdFollowing = false
-      await page.route('**/api/v1/users/42/following?**', async route => {
-        if (holdFollowing) await new Promise<void>(resolve => { release = resolve })
+      await page.route('**/api/v1/users/42/following?**', async (route) => {
+        if (holdFollowing) await new Promise<void>((resolve) => { release = resolve })
         await fulfill(route, result(people.slice(0, 9)))
       })
       await page.route('**/api/v1/users/42/followers?**', route => fulfill(route, result(people, Number(new URL(route.request().url()).searchParams.get('page')))))

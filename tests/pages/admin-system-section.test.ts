@@ -8,10 +8,11 @@ import { defineComponent, ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks, setMockRoute } from '#imports'
 import SettingsSectionPage from '../../app/pages/admin/system/[section].vue'
+
 const sessionKey = ref('admin-a')
 
 const api = vi.hoisted(() => ({ fetchAllAdminSystemConfigs: vi.fn(), saveAdminSystemConfig: vi.fn() }))
-vi.mock('../../app/features/system/api/admin', async (importOriginal) => ({
+vi.mock('../../app/features/system/api/admin', async importOriginal => ({
   ...(await importOriginal<typeof import('../../app/features/system/api/admin')>()),
   ...api
 }))
@@ -32,7 +33,7 @@ vi.mock('../../app/composables/system/useSiteSettings', async () => {
 })
 
 const mediaApi = vi.hoisted(() => ({ listMediaAssets: vi.fn() }))
-vi.mock('../../app/features/media/api/assets', async (importOriginal) => ({
+vi.mock('../../app/features/media/api/assets', async importOriginal => ({
   ...(await importOriginal<typeof import('../../app/features/media/api/assets')>()),
   ...mediaApi
 }))
@@ -142,7 +143,7 @@ describe('admin system settings section', () => {
 
   it('clears a secret draft on session change and discards an old save before broadcasting settings', async () => {
     let finish!: () => void
-    api.saveAdminSystemConfig.mockReturnValue(new Promise<void>(resolve => { finish = resolve }))
+    api.saveAdminSystemConfig.mockReturnValue(new Promise<void>((resolve) => { finish = resolve }))
     const wrapper = mount(Host, { global })
     await flushPromises()
     await typeInto(wrapper, 'field-smtpPassword', 'private-password')

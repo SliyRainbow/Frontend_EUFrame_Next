@@ -17,9 +17,15 @@ const number = computed(() => new Intl.NumberFormat(locale.value))
 
 <template>
   <section data-testid="creator-interaction-chart" class="rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)] p-4">
-    <h2 class="text-sm font-semibold">{{ t('creator.data.charts.interactions') }}</h2>
-    <p class="mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('creator.data.charts.cumulative') }}</p>
-    <div class="mt-2 h-56"><MaterialChart kind="comparison" :items="rows" :label="t('creator.data.charts.interactions')" /></div>
+    <h2 class="text-sm font-semibold">
+      {{ t('creator.data.charts.interactions') }}
+    </h2>
+    <p class="mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+      {{ t('creator.data.charts.cumulative') }}
+    </p>
+    <div class="mt-2 h-56">
+      <MaterialChart kind="comparison" :items="rows" :label="t('creator.data.charts.interactions')" />
+    </div>
     <dl class="sr-only">
       <div v-for="row in rows" :key="row.key">
         <dt>{{ row.label }}</dt>

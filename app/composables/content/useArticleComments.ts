@@ -51,9 +51,9 @@ export interface ArticleCommentSubmitPayload {
   images?: string[]
 }
 
-export type CommentSubmitResult =
-  | { ok: true }
-  | { ok: false, error?: string }
+export type CommentSubmitResult
+  = | { ok: true }
+    | { ok: false, error?: string }
 
 export interface UseArticleCommentsOptions {
   articleId: MaybeRefOrGetter<string>
@@ -278,7 +278,7 @@ export function useArticleComments(options: UseArticleCommentsOptions) {
         cursor: root.childCursor, size: 20
       })
       if (!request.current()) return
-      options.comments.value = replaceComment(options.comments.value, commentId, comment => {
+      options.comments.value = replaceComment(options.comments.value, commentId, (comment) => {
         const children = [...(comment.children ?? [])]
         const ids = new Set(children.map(child => child.id))
         for (const child of result.items) if (!ids.has(child.id)) children.push(child)

@@ -122,7 +122,7 @@ export function useLiteratureReadingProgress() {
   let localWriteTimer: ReturnType<typeof setTimeout> | undefined
   const pendingLocalWrites = new Map<string, LiteratureReadingProgressEntry>()
   let syncTimer: ReturnType<typeof setTimeout> | undefined
-  let pendingSync: { articleId: string; entry: LiteratureReadingProgressEntry; userId: string } | null = null
+  let pendingSync: { articleId: string, entry: LiteratureReadingProgressEntry, userId: string } | null = null
 
   function payloadKey(chapterId: string, scrollRatio: number): string {
     return `${chapterId}:${scrollRatio}`

@@ -40,7 +40,7 @@ export function formatIntegerAmount(value: ApiAmount): string {
  * 只认最朴素的十进制写法（后端 BigDecimal 的序列化形态），不猜科学计数法。
  * number 仅兼容既有调用方；需要精确值的接口必须传十进制字符串。
  */
-function toScaledInt(amount: string | number): { value: bigint; scale: number } | null {
+function toScaledInt(amount: string | number): { value: bigint, scale: number } | null {
   const text = typeof amount === 'number' ? (Number.isFinite(amount) ? String(amount) : '') : amount.trim()
   const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(text)
   if (!match) return null

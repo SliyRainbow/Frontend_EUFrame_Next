@@ -15,7 +15,7 @@ import {
 export default defineNitroPlugin((nitroApp) => {
   const runtimeConfig = useRuntimeConfig()
   const apiProxyTarget = normalizeApiProxyTarget(runtimeConfig.apiProxyTarget)
-  const publicConfig = (runtimeConfig.public ?? {}) as { wsBase?: unknown; siteUrl?: unknown }
+  const publicConfig = (runtimeConfig.public ?? {}) as { wsBase?: unknown, siteUrl?: unknown }
   const realtimeOrigins = runtimeRealtimeOrigins(publicConfig.wsBase, publicConfig.siteUrl)
   const patch = createBrowserPolicyPatcher()
   let routeRules: Record<string, unknown> | undefined

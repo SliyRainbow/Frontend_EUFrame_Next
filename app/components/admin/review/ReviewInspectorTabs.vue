@@ -4,7 +4,7 @@ import { useTablist } from '../../../composables/ui/useTablist'
 
 const props = withDefaults(defineProps<{
   label: string
-  items: { key: T; label: string; count?: number; testId: string }[]
+  items: { key: T, label: string, count?: number, testId: string }[]
   idPrefix?: string
 }>(), {
   idPrefix: undefined

@@ -51,7 +51,7 @@ describe('useCart', () => {
 
     await cart.refresh()
 
-    expect(cart.groups.value.map((group) => group.merchantId)).toEqual(['41', '42', ''])
+    expect(cart.groups.value.map(group => group.merchantId)).toEqual(['41', '42', ''])
     expect(cart.groups.value[2]?.items[0]?.unavailableReason).toBe('商品已下架')
   })
 
@@ -119,7 +119,7 @@ describe('useCart', () => {
     await cart.remove(['11'])
 
     expect(removed).toEqual([['11']])
-    expect(cart.items.value.map((entry) => entry.itemId)).toEqual(['12'])
+    expect(cart.items.value.map(entry => entry.itemId)).toEqual(['12'])
     expect([...cart.selectedIds.value]).toEqual(['12'])
   })
 

@@ -89,7 +89,7 @@ test('review lists keep titles, metadata and actions accessible across widths', 
   await page.route('**/api/v1/admin/content/reviews**', route => route.fulfill(result(works.map(item => ({
     ...item, submittedAt: createdAt, subject: item.type === 'LITERATURE' ? 'REVISION' : 'SUBMISSION'
   })))))
-  await page.route('**/api/v1/admin/forum/topics?**', route => {
+  await page.route('**/api/v1/admin/forum/topics?**', (route) => {
     const pending = new URL(route.request().url()).searchParams.get('status') === 'PENDING'
     return route.fulfill(result(pending ? topics.map(item => ({ ...item, status: 'PENDING' })) : topics))
   })
@@ -340,7 +340,7 @@ test('review toolbar follows the scroll area without masking its corners or chan
   await expect(empty.locator('svg')).toBeInViewport()
   await capture('article-history-empty')
   await drawer.getByRole('button', { name: '关闭作品信息' }).click()
-  await scroller.evaluate(el => { el.scrollTop = 0 })
+  await scroller.evaluate((el) => { el.scrollTop = 0 })
   await expect(toolbar).not.toHaveAttribute('data-viewport-pinned', 'true')
   await expect.poll(veilOpacity).toBe('0')
   await expect(toolbar).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
@@ -386,7 +386,7 @@ test('video selection fills the card and keeps selection and usage marks clear o
   const filename = (await used.getByText(assets[0]!.originalFilename).boundingBox())!
   expect(badge.y + badge.height).toBeLessThan(filename.y)
   const checkEdges = async () => {
-    const gaps = await library.locator('.media-preview-surface').evaluateAll(frames => frames.map(frame => {
+    const gaps = await library.locator('.media-preview-surface').evaluateAll(frames => frames.map((frame) => {
       const card = frame.closest('[role="option"]')!
       const bounds = card.getBoundingClientRect()
       const area = frame.getBoundingClientRect()
@@ -482,19 +482,19 @@ test('forum inspector keeps overview and history separate from the body and comm
       options: [{ id: '1', label: '雾蓝与雪白', voteCount: 17 }, { id: '2', label: '松绿与暖金', voteCount: 23 }] }
   })))
   const assets = ['home/hero.png', 'auth/panel.webp', 'og-default.png', '', '', 'smilies/小马/cadencesmile.png']
-  await page.route(/\/api\/v1\/media\/61[0125]\/content$/, route => {
+  await page.route(/\/api\/v1\/media\/61[0125]\/content$/, (route) => {
     const id = Number(new URL(route.request().url()).pathname.split('/').at(-2))
     return route.fulfill({ path: 'public/' + assets[id - 610] })
   })
   const historyPages: string[] = []
   const replyRequests: string[] = []
-  await page.route(/\/api\/v1\/admin\/forum\/(?:topics\/\d+\/)?replies(?:[/?]|$)/, route => {
+  await page.route(/\/api\/v1\/admin\/forum\/(?:topics\/\d+\/)?replies(?:[/?]|$)/, (route) => {
     replyRequests.push(route.request().url())
     return route.fulfill(fulfill({ content: [], totalElements: 0, totalPages: 0 }))
   })
   await page.route('**/api/v1/admin/forum/topics/612/history?**', route =>
     route.fulfill(fulfill({ content: [], totalElements: 0, totalPages: 0 })))
-  await page.route('**/api/v1/admin/forum/topics/611/history?**', route => {
+  await page.route('**/api/v1/admin/forum/topics/611/history?**', (route) => {
     const current = new URL(route.request().url()).searchParams.get('page')
     historyPages.push(current ?? '')
     const first = current === '1'
@@ -645,7 +645,7 @@ test('forum revisions pick a cover and ordered inline images from the scoped lib
   await page.route('**/api/v1/admin/forum/boards**', route => route.fulfill(fulfill([])))
   await page.route('**/api/v1/admin/forum/topics?**', route => route.fulfill(fulfill({ content: [], totalElements: 0 })))
   await page.route('**/api/v1/forum/topics/924', route => route.fulfill(fulfill(topic)))
-  await page.route('**/api/v1/admin/forum/topics/924/media**', route => {
+  await page.route('**/api/v1/admin/forum/topics/924/media**', (route) => {
     const scope = new URL(route.request().url()).searchParams.get('scope')
     const ids = scope === 'SELF' ? ['917', '916'] : scope === 'TOPIC' ? ['915'] : []
     return route.fulfill(fulfill({ items: ids.map(id => ({
@@ -656,7 +656,7 @@ test('forum revisions pick a cover and ordered inline images from the scoped lib
   await page.route('**/api/v1/media/*/content', route => route.fulfill({
     path: route.request().url().includes('/916/') ? 'public/home/hero.png' : 'public/og-default.png'
   }))
-  await page.route('**/api/v1/admin/forum/topics/924/revise', route => {
+  await page.route('**/api/v1/admin/forum/topics/924/revise', (route) => {
     const payload = route.request().postDataJSON()
     topic.coverImage = payload.coverImage
     topic.contentHtml = payload.content
@@ -719,7 +719,7 @@ test('forum revisions pick a cover and ordered inline images from the scoped lib
   await expect(summary).toContainText('已改动 2 处')
   await expect(toolbar.getByTestId('review-toolbar-fill-note')).toBeInViewport()
   await expect(page.locator('.md3-toast')).toHaveCount(0, { timeout: 8000 })
-  await page.getByTestId('app-content').evaluate(el => { el.scrollTop = 0 })
+  await page.getByTestId('app-content').evaluate((el) => { el.scrollTop = 0 })
   await expect(toolbar).not.toHaveAttribute('data-viewport-pinned', 'true')
   if (mobile) {
     for (const width of [320, 360, 390]) {
@@ -1180,25 +1180,25 @@ test('forum and content review workbenches consolidate secondary/governance acti
             releaseDate: '2026-12-10',
             notes: '修复第三章雪原光影与手柄震动反馈。',
             position: 0,
-              packages: [{
-                id: '51',
-                label: 'Windows 64位正式版',
-                fileName: 'Snowfield_v1.2.0_Win64.zip',
-                platform: 'WINDOWS',
-                architecture: 'X64',
-                position: 0,
-                source: { id: '8101', url: '/api/v1/media/8101/content', mimeType: 'application/zip', byteSize: 52428800, durationMs: null, width: null, height: null }
-              }],
-              links: [{
-                id: '61',
-                label: '百度网盘',
-                platform: 'WINDOWS',
-                host: 'pan.baidu.com',
-                position: 0,
-                url: 'https://pan.baidu.com/s/1snowfield',
-                downloadPolicy: 'REPLY',
-                extractionCode: '8899'
-              }]
+            packages: [{
+              id: '51',
+              label: 'Windows 64位正式版',
+              fileName: 'Snowfield_v1.2.0_Win64.zip',
+              platform: 'WINDOWS',
+              architecture: 'X64',
+              position: 0,
+              source: { id: '8101', url: '/api/v1/media/8101/content', mimeType: 'application/zip', byteSize: 52428800, durationMs: null, width: null, height: null }
+            }],
+            links: [{
+              id: '61',
+              label: '百度网盘',
+              platform: 'WINDOWS',
+              host: 'pan.baidu.com',
+              position: 0,
+              url: 'https://pan.baidu.com/s/1snowfield',
+              downloadPolicy: 'REPLY',
+              extractionCode: '8899'
+            }]
           }]
         }
       },
@@ -1223,7 +1223,7 @@ test('forum and content review workbenches consolidate secondary/governance acti
     body: 'PK'
   }))
 
-  const grantRequests: Array<{ assetId: string; body: unknown }> = []
+  const grantRequests: Array<{ assetId: string, body: unknown }> = []
   await page.route('**/api/v1/media/*/grants', async (route) => {
     const match = /\/api\/v1\/media\/([^/]+)\/grants/.exec(route.request().url())
     grantRequests.push({
@@ -1316,7 +1316,7 @@ test('forum and content review workbenches consolidate secondary/governance acti
   await expect(page.getByTestId('forum-workbench-title')).toContainText('崔克茜现象')
   if (mobile) {
     await expect(page.getByTestId('forum-workbench-body')).toContainText('巡回魔术表演')
-    await scroller.evaluate(el => { el.scrollTop = 180 })
+    await scroller.evaluate((el) => { el.scrollTop = 180 })
     await expect.poll(() => scroller.evaluate(el => el.scrollTop)).toBeGreaterThan(0)
     await expect(page.getByTestId('review-toolbar')).toHaveAttribute('data-viewport-pinned', 'true')
     await expect(topicToggle).toBeInViewport()
@@ -1369,7 +1369,7 @@ test('forum and content review workbenches consolidate secondary/governance acti
   await expect(topicDrawer).toBeVisible()
   if (mobile) {
     await page.setViewportSize({ width: 390, height: 480 })
-    await topicScroll.evaluate(el => { el.scrollTop = el.scrollHeight })
+    await topicScroll.evaluate((el) => { el.scrollTop = el.scrollHeight })
     await expect.poll(() => topicScroll.evaluate(el => el.scrollTop)).toBeGreaterThan(0)
     await expect(topicBar).not.toHaveCSS('box-shadow', 'none')
     await expect(topicDrawer.getByRole('heading', { name: '帖子信息' })).toBeInViewport()
@@ -1499,7 +1499,7 @@ test('forum and content review workbenches consolidate secondary/governance acti
     await expect.poll(() => body.evaluate(el => el.scrollTop > 0 && el.scrollHeight - el.clientHeight - el.scrollTop < 2)).toBe(true)
     await expect(appBar).not.toHaveCSS('box-shadow', 'none')
     await expect(appBar.getByRole('heading')).toBeInViewport()
-    await body.evaluate(el => { el.scrollTop = 0 })
+    await body.evaluate((el) => { el.scrollTop = 0 })
     await expect(appBar).toHaveCSS('box-shadow', 'none')
     expect((await background.boundingBox())!.y).toBe(start)
   }

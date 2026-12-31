@@ -285,8 +285,7 @@ export default {
       loggedOut: 'Signed out',
       registered: 'Account created. Welcome aboard'
     }
-  }
-,
+  },
   /** Report: shared by articles, topics, replies, comments and users. */
   report: {
     action: 'Report',

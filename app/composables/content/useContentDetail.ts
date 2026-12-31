@@ -210,6 +210,6 @@ export function useContentDetail<T, O extends object = Record<string, unknown>>(
 }
 
 /** 作品基础响应不包含评论与推荐，刷新正文时保留当前已加载的区块。 */
-export function mergeArticleDetailBase<T extends { comments: unknown; recommendations: unknown }>(next: T, current: T): T {
+export function mergeArticleDetailBase<T extends { comments: unknown, recommendations: unknown }>(next: T, current: T): T {
   return { ...next, comments: current.comments, recommendations: current.recommendations }
 }

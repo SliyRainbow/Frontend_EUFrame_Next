@@ -193,14 +193,14 @@ const visibleNavigationGroups = computed<NavigationGroup[]>(() => {
   // 否则（如 admin layout 传入管理导航）按传入集过滤。这样模块开关对两种 layout 都生效。
   const groups = props.navigationGroups ?? defaultGroups
   return groups
-    .map((group) => ({
+    .map(group => ({
       ...group,
       items: group.items.filter((item) => {
         const moduleKey = navItemModuleMap[item.key]
         return !moduleKey || siteSettings.isModuleEnabled(moduleKey)
       })
     }))
-    .filter((group) => group.items.length > 0)
+    .filter(group => group.items.length > 0)
 })
 
 onMounted(() => {

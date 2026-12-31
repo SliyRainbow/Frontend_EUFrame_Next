@@ -139,8 +139,12 @@ onMounted(() => { void load() })
 <template>
   <section data-testid="admin-user-sanctions" class="space-y-4 rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)] p-6">
     <div>
-      <h2 class="m-0 text-base font-bold text-[var(--md-sys-color-on-surface)]">{{ t('admin.sanctions.title') }}</h2>
-      <p class="m-0 mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.sanctions.description') }}</p>
+      <h2 class="m-0 text-base font-bold text-[var(--md-sys-color-on-surface)]">
+        {{ t('admin.sanctions.title') }}
+      </h2>
+      <p class="m-0 mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+        {{ t('admin.sanctions.description') }}
+      </p>
     </div>
 
     <LoadErrorState v-if="failed" compact :pending="loading" :message="t('admin.common.operationFailed')" retry-test-id="admin-sanctions-retry" @retry="load" />
@@ -156,9 +160,13 @@ onMounted(() => { void load() })
         <p class="m-0 font-semibold">
           {{ active.expiresAt ? t('admin.sanctions.activeUntil', { time: formatBusinessTimestamp(active.expiresAt, { locale, preset: 'shortDateTime', emptyFallback: '', invalidFallback: 'raw' }) }) : t('admin.sanctions.activeForever') }}
         </p>
-        <p v-if="active.reason" class="m-0 mt-0.5 break-words text-xs">{{ t('admin.sanctions.activeReason', { reason: active.reason }) }}</p>
+        <p v-if="active.reason" class="m-0 mt-0.5 break-words text-xs">
+          {{ t('admin.sanctions.activeReason', { reason: active.reason }) }}
+        </p>
       </div>
-      <p v-else class="m-0 text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.sanctions.notMuted') }}</p>
+      <p v-else class="m-0 text-[var(--md-sys-color-on-surface-variant)]">
+        {{ t('admin.sanctions.notMuted') }}
+      </p>
       <md-outlined-button v-if="active && !blockedReason" data-testid="admin-user-unmute" :disabled="busy || undefined" @click="unmute">
         {{ t('admin.sanctions.unmute') }}
       </md-outlined-button>
@@ -187,7 +195,9 @@ onMounted(() => { void load() })
     </form>
 
     <div>
-      <h3 class="m-0 text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('admin.sanctions.history') }}</h3>
+      <h3 class="m-0 text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+        {{ t('admin.sanctions.history') }}
+      </h3>
       <p v-if="!loading && records.length === 0" class="m-0 mt-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
         {{ t('admin.sanctions.historyEmpty') }}
       </p>

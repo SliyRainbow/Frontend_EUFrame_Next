@@ -143,7 +143,7 @@ const editingPendingRevision = computed(() => props.detail.pending === 'REVISION
 const editableSource = computed<ContentArticleDetail>(() => reviewedArticle(props.detail))
 const authorName = computed(() => props.detail.author.nickname || props.detail.author.username)
 
-function onAssetRegistered(uploaded: { assetId: string; filename: string; previewUrl?: string }) {
+function onAssetRegistered(uploaded: { assetId: string, filename: string, previewUrl?: string }) {
   assetNames.value = { ...assetNames.value, [uploaded.assetId]: uploaded.filename }
   if (uploaded.previewUrl) {
     assetPreviewUrls.value = { ...assetPreviewUrls.value, [uploaded.assetId]: uploaded.previewUrl }
@@ -254,7 +254,7 @@ const activePrimaryAssetIds = computed<string[]>(() => {
   return [...ordered]
 })
 
-const serializedDownloadResources = computed<Array<{ assetId: string; policy: DownloadPolicy }>>(() => {
+const serializedDownloadResources = computed<Array<{ assetId: string, policy: DownloadPolicy }>>(() => {
   const merged = new Map<string, DownloadPolicy>()
   for (const assetId of activePrimaryAssetIds.value) {
     merged.set(assetId, draft.downloadPolicies[assetId] ?? 'ALLOW')
@@ -939,7 +939,9 @@ defineExpose({ triggerSave: save, focusNote, status })
             <span class="editor-card__badge"><UIcon name="i-lucide-file-pen-line" class="size-4" /></span>
             <div class="min-w-0">
               <h3>{{ t(`${EDITOR}.info.heading`) }}</h3>
-              <p v-if="editingPendingRevision">{{ t(`${EDITOR}.info.pendingRevisionHint`) }}</p>
+              <p v-if="editingPendingRevision">
+                {{ t(`${EDITOR}.info.pendingRevisionHint`) }}
+              </p>
             </div>
           </div>
         </header>
@@ -1119,7 +1121,9 @@ defineExpose({ triggerSave: save, focusNote, status })
                 :value="item.key"
                 :display-text="chapterOptionLabel(item)"
               >
-                <div slot="headline">{{ chapterOptionLabel(item) }}</div>
+                <div slot="headline">
+                  {{ chapterOptionLabel(item) }}
+                </div>
               </md-select-option>
             </md-outlined-select>
 
@@ -1261,6 +1265,7 @@ defineExpose({ triggerSave: save, focusNote, status })
 </template>
 
 <style scoped src="../../../assets/css/moderator-editor.css" />
+
 <style scoped>
 .editor-card__header h3 {
   margin: 0;

@@ -19,19 +19,19 @@ const merchantProductApi = vi.hoisted(() => ({
   createProductWorkspace: vi.fn(),
   updateProductWorkspace: vi.fn()
 }))
-vi.mock('../../app/features/commerce/api/merchantProduct', async (importOriginal) => ({
+vi.mock('../../app/features/commerce/api/merchantProduct', async importOriginal => ({
   ...(await importOriginal<typeof import('../../app/features/commerce/api/merchantProduct')>()),
   ...merchantProductApi
 }))
 
 const storefrontApi = vi.hoisted(() => ({ fetchStorefrontCategories: vi.fn() }))
-vi.mock('../../app/features/commerce/api/storefront', async (importOriginal) => ({
+vi.mock('../../app/features/commerce/api/storefront', async importOriginal => ({
   ...(await importOriginal<typeof import('../../app/features/commerce/api/storefront')>()),
   ...storefrontApi
 }))
 
 const mediaCatalogApi = vi.hoisted(() => ({ listMediaAssets: vi.fn() }))
-vi.mock('../../app/features/media/api/assets', async (importOriginal) => ({
+vi.mock('../../app/features/media/api/assets', async importOriginal => ({
   ...(await importOriginal<typeof import('../../app/features/media/api/assets')>()),
   ...mediaCatalogApi
 }))

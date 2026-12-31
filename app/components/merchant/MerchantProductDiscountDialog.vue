@@ -27,7 +27,7 @@ import { selectedOf } from '../../utils/controlValue'
 
 const props = defineProps<{
   /** 要设折扣的商品；null 即关闭。 */
-  product: { id: string; title: string } | null
+  product: { id: string, title: string } | null
 }>()
 
 const emit = defineEmits<{ close: [] }>()
@@ -55,12 +55,14 @@ const loading = ref(false)
 const failed = ref(false)
 const busy = ref(false)
 
-const problem = computed(() => !ongoing.value && !fromLocalDateTimeInput(endsAt.value) ? 'window' : productDiscountProblem({
-  name: name.value,
-  tenths: tenths.value,
-  startsAt: fromLocalDateTimeInput(startsAt.value),
-  endsAt: ongoing.value ? null : fromLocalDateTimeInput(endsAt.value)
-}, new Date()))
+const problem = computed(() => !ongoing.value && !fromLocalDateTimeInput(endsAt.value)
+  ? 'window'
+  : productDiscountProblem({
+      name: name.value,
+      tenths: tenths.value,
+      startsAt: fromLocalDateTimeInput(startsAt.value),
+      endsAt: ongoing.value ? null : fromLocalDateTimeInput(endsAt.value)
+    }, new Date()))
 const status = computed(() => (current.value
   ? promotionStatus(current.value.startsAt, current.value.endsAt, new Date())
   : null))
@@ -207,7 +209,9 @@ async function end() {
             >
             <span class="shrink-0 text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">{{ t('merchant.promotions.productDiscount.tenthsSuffix') }}</span>
           </label>
-          <p v-if="problem === 'rate'" class="ui-dialog-error">{{ t('merchant.promotions.productDiscount.errors.rate') }}</p>
+          <p v-if="problem === 'rate'" class="ui-dialog-error">
+            {{ t('merchant.promotions.productDiscount.errors.rate') }}
+          </p>
         </div>
         <label class="flex cursor-pointer items-center gap-3 px-0.5 text-sm text-[var(--md-sys-color-on-surface)]">
           <md-switch data-testid="merchant-product-discount-ongoing" :selected="ongoing" @change="ongoing = selectedOf($event)" />
@@ -221,7 +225,9 @@ async function end() {
           v-if="problem && problem !== 'rate'"
           data-testid="merchant-product-discount-problem"
           class="ui-dialog-error"
-        >{{ t(`merchant.promotions.productDiscount.errors.${problem}`, { days: PRODUCT_DISCOUNT_MAX_DAYS }) }}</p>
+        >
+          {{ t(`merchant.promotions.productDiscount.errors.${problem}`, { days: PRODUCT_DISCOUNT_MAX_DAYS }) }}
+        </p>
       </template>
     </div>
 
@@ -236,7 +242,9 @@ async function end() {
       >
         {{ t('merchant.promotions.productDiscount.end') }}
       </button>
-      <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="close">{{ t('common.cancel') }}</button>
+      <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="close">
+        {{ t('common.cancel') }}
+      </button>
       <button
         type="button"
         data-testid="merchant-product-discount-save"

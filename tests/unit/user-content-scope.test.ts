@@ -26,7 +26,7 @@ describe('useUserContent scope and filtering', () => {
 
   it('keeps an old private favorites response out of a new viewer scope', async () => {
     let complete!: (value: unknown) => void
-    api.favorites.mockImplementationOnce(() => new Promise(resolve => { complete = resolve }))
+    api.favorites.mockImplementationOnce(() => new Promise((resolve) => { complete = resolve }))
       .mockResolvedValueOnce({ content: [], totalPages: 0 })
     const state = mountUserContent()
     const old = state.loadFavorites('7')
@@ -85,8 +85,8 @@ describe('useUserContent scope and filtering', () => {
     let resolveVideo!: (value: unknown) => void
     let resolveMusic!: (value: unknown) => void
     api.articles
-      .mockImplementationOnce(() => new Promise(resolve => { resolveVideo = resolve }))
-      .mockImplementationOnce(() => new Promise(resolve => { resolveMusic = resolve }))
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveVideo = resolve }))
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveMusic = resolve }))
     const state = mountUserContent()
 
     const videoReq = state.selectWorksType('7', 'VIDEO')
@@ -180,8 +180,8 @@ describe('useUserContent scope and filtering', () => {
     let resolveViews!: (value: unknown) => void
     let resolveSearch!: (value: unknown) => void
     api.articles
-      .mockImplementationOnce(() => new Promise(resolve => { resolveViews = resolve }))
-      .mockImplementationOnce(() => new Promise(resolve => { resolveSearch = resolve }))
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveViews = resolve }))
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveSearch = resolve }))
     const state = mountUserContent()
 
     const viewsReq = state.selectWorksSort('7', 'VIEWS')

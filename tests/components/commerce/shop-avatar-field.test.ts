@@ -33,7 +33,7 @@ vi.mock('../../../app/composables/ui/useFileUpload', async () => {
 
 const global = { stubs: { UIcon: { props: ['name'], template: '<i :data-icon="name" />' } } }
 
-function field(props: Partial<{ modelValue: string; fallbackUrl: string | null; unsaved: boolean }> = {}) {
+function field(props: Partial<{ modelValue: string, fallbackUrl: string | null, unsaved: boolean }> = {}) {
   return mount(ShopAvatarField, {
     props: { modelValue: '', fallbackUrl: 'https://cdn.example.com/owner.png', shopName: '夜流的小铺', unsaved: false, ...props },
     global
@@ -56,7 +56,7 @@ describe('ShopAvatarField', () => {
     cropper.lastProps = null
   })
 
-  it("previews the owner's avatar while the shop has none, and offers no reset", () => {
+  it('previews the owner\'s avatar while the shop has none, and offers no reset', () => {
     const wrapper = field()
 
     expect(wrapper.get('img').attributes('src')).toBe('https://cdn.example.com/owner.png')

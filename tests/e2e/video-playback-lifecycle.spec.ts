@@ -40,7 +40,7 @@ async function enterVideo(page: Page, mediaReady: Promise<void> = Promise.resolv
     author: { id: '42', displayName: 'Test author', avatarUrl: null },
     stats: { views: 1, likes: 0, comments: 0, favorites: 0 }, content: { kind: 'VIDEO', episodes }
   }))
-  await page.route('**/api/v1/media/*/grants', async route => {
+  await page.route('**/api/v1/media/*/grants', async (route) => {
     if (failFirstGrant) {
       failFirstGrant = false
       return route.fulfill({ status: 503, contentType: 'application/problem+json', json: {
@@ -51,7 +51,7 @@ async function enterVideo(page: Page, mediaReady: Promise<void> = Promise.resolv
     return fulfill(route, { url, method: 'GET', headers: {}, credentials: 'include',
       expiresAt: new Date(Date.now() + 300_000).toISOString() })
   })
-  await page.route('**/api/v1/media/*/content', async route => {
+  await page.route('**/api/v1/media/*/content', async (route) => {
     await mediaReady
     await route.fulfill({ contentType: 'video/mp4', body: playback })
   })
@@ -68,7 +68,6 @@ async function enterVideo(page: Page, mediaReady: Promise<void> = Promise.resolv
   await page.getByTestId('video-hero-title').click()
   await expect(page.getByTestId('video-detail-title')).toHaveText(title)
 }
-
 
 async function startPendingPlayback(page: Page) {
   const host = page.getByTestId('artplayer-host')
@@ -92,7 +91,7 @@ test('pausing a pending play request leaves no unhandled error and playback can 
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
   let release!: () => void
-  const mediaReady = new Promise<void>(resolve => { release = resolve })
+  const mediaReady = new Promise<void>((resolve) => { release = resolve })
   try {
     await enterVideo(page, mediaReady)
     const host = page.getByTestId('artplayer-host')
@@ -116,7 +115,7 @@ test('leaving the video page cancels pending playback and removes the player', a
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
   let release!: () => void
-  const mediaReady = new Promise<void>(resolve => { release = resolve })
+  const mediaReady = new Promise<void>((resolve) => { release = resolve })
   try {
     await enterVideo(page, mediaReady)
     await startPendingPlayback(page)

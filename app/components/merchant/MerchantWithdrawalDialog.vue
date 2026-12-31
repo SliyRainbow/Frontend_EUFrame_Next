@@ -119,21 +119,33 @@ async function submit() {
         data-testid="merchant-withdrawal-account"
         class="space-y-0.5 rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-surface-container)] px-4 py-3 text-sm"
       >
-        <p class="m-0 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${DIALOG}.to`) }}</p>
+        <p class="m-0 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t(`${DIALOG}.to`) }}
+        </p>
         <p class="m-0 font-medium text-[var(--md-sys-color-on-surface)]">
           {{ maskedAccountLabel(account.method, account.accountMask, account.bankName, t) }}
         </p>
-        <p class="m-0 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${DIALOG}.holder`, { name: account.holderName }) }}</p>
+        <p class="m-0 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t(`${DIALOG}.holder`, { name: account.holderName }) }}
+        </p>
       </section>
 
       <dl class="grid grid-cols-2 gap-3 px-0.5 text-sm">
         <div data-testid="merchant-withdrawal-available">
-          <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${DIALOG}.available`) }}</dt>
-          <dd class="font-semibold tabular-nums text-[var(--md-sys-color-on-surface)]">{{ moneyLabel(funds.availableAmount, t) }}</dd>
+          <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t(`${DIALOG}.available`) }}
+          </dt>
+          <dd class="font-semibold tabular-nums text-[var(--md-sys-color-on-surface)]">
+            {{ moneyLabel(funds.availableAmount, t) }}
+          </dd>
         </div>
         <div data-testid="merchant-withdrawal-minimum">
-          <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${DIALOG}.minimum`) }}</dt>
-          <dd class="font-semibold tabular-nums text-[var(--md-sys-color-on-surface)]">{{ moneyLabel(policy.minAmount, t) }}</dd>
+          <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t(`${DIALOG}.minimum`) }}
+          </dt>
+          <dd class="font-semibold tabular-nums text-[var(--md-sys-color-on-surface)]">
+            {{ moneyLabel(policy.minAmount, t) }}
+          </dd>
         </div>
       </dl>
 
@@ -173,11 +185,15 @@ async function submit() {
         </p>
       </div>
 
-      <p class="ui-dialog-field__hint m-0">{{ t(`${DIALOG}.hint`) }}</p>
+      <p class="ui-dialog-field__hint m-0">
+        {{ t(`${DIALOG}.hint`) }}
+      </p>
     </div>
 
     <template #actions>
-      <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">{{ t('common.cancel') }}</button>
+      <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">
+        {{ t('common.cancel') }}
+      </button>
       <button
         type="button"
         data-testid="merchant-withdrawal-submit"

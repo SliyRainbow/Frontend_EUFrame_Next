@@ -126,12 +126,12 @@ export interface LiteratureChapterEntry {
   bodyHtml?: string
 }
 
-export type ArticleTypedContent =
-  | { kind: 'VIDEO'; episodes: VideoEpisode[] }
-  | { kind: 'MUSIC'; albumTitle: string; albumArtist: string; releaseDate: string | null; tracks: MusicTrack[] }
-  | { kind: 'LITERATURE'; wordCount: number; readingMinutes: number; chapters: LiteratureChapterEntry[] }
-  | { kind: 'GALLERY'; layoutStyle: 'MASONRY' | 'GRID' | 'SLIDESHOW'; images: Array<{ id: string; position: number; title: string; caption: string; altText: string; source: MediaSource; thumbnail: MediaSource | null }> }
-  | { kind: 'GAME'; developer: string; engine: string; releaseDate: string | null; releases: GameRelease[]; media?: GameShowcaseMedia[] }
+export type ArticleTypedContent
+  = | { kind: 'VIDEO', episodes: VideoEpisode[] }
+    | { kind: 'MUSIC', albumTitle: string, albumArtist: string, releaseDate: string | null, tracks: MusicTrack[] }
+    | { kind: 'LITERATURE', wordCount: number, readingMinutes: number, chapters: LiteratureChapterEntry[] }
+    | { kind: 'GALLERY', layoutStyle: 'MASONRY' | 'GRID' | 'SLIDESHOW', images: Array<{ id: string, position: number, title: string, caption: string, altText: string, source: MediaSource, thumbnail: MediaSource | null }> }
+    | { kind: 'GAME', developer: string, engine: string, releaseDate: string | null, releases: GameRelease[], media?: GameShowcaseMedia[] }
 
 export interface ContentArticleDetail {
   id: string

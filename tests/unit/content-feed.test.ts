@@ -10,23 +10,23 @@ afterEach(() => { cleanup.splice(0).reverse().forEach(dispose => dispose()) })
 describe('content feed API', () => {
   it('maps the formal typed feed contract', async () => {
     const fetcher = vi.fn(async () => ({ data: {
-        nextCursor: 'cursor-2',
-        hasMore: true,
-        size: 1,
-        items: [{
-          id: '9007199254740993',
-          authorId: '7',
-          type: 'MUSIC',
-          title: 'Track',
-          summary: 'Summary',
-          cover: { id: '8', url: 'https://cdn.example/cover.jpg', width: 1000, height: 1000 },
-          author: { id: '7', displayName: 'Artist account', avatarUrl: null },
-          stats: { views: 20, likes: 8, comments: 2, favorites: 3 },
-          publishedAt: '2026-07-19T00:00:00Z',
-          tags: ['music'],
-          preview: { kind: 'MUSIC', artist: 'Track artist', album: 'Album', durationMs: 185000 }
-        }]
-      } }))
+      nextCursor: 'cursor-2',
+      hasMore: true,
+      size: 1,
+      items: [{
+        id: '9007199254740993',
+        authorId: '7',
+        type: 'MUSIC',
+        title: 'Track',
+        summary: 'Summary',
+        cover: { id: '8', url: 'https://cdn.example/cover.jpg', width: 1000, height: 1000 },
+        author: { id: '7', displayName: 'Artist account', avatarUrl: null },
+        stats: { views: 20, likes: 8, comments: 2, favorites: 3 },
+        publishedAt: '2026-07-19T00:00:00Z',
+        tags: ['music'],
+        preview: { kind: 'MUSIC', artist: 'Track artist', album: 'Album', durationMs: 185000 }
+      }]
+    } }))
 
     const page = await fetchContentFeed(
       { type: 'music', sort: 'latest', size: 1 },
@@ -54,7 +54,7 @@ describe('content feed API', () => {
     const coordinator = createRefreshCoordinator({}, { refresh, onSessionInvalid: invalid })
     cleanup.push(() => coordinator.close(), registerRequestReplayer(coordinator.withRefresh))
     const fetcher = vi.fn<ContentFeedFetcher>()
-      .mockRejectedValueOnce({ data: apiProblem(401, "auth.access_expired") })
+      .mockRejectedValueOnce({ data: apiProblem(401, 'auth.access_expired') })
       .mockResolvedValueOnce({ data: { items: [], nextCursor: null, hasMore: false, size: 20 } })
     const controller = new AbortController()
 

@@ -11,10 +11,14 @@ const items: ContentSummary[] = Array.from({ length: 25 }, (_, index) => {
     title: `混合结果 ${index + 1} ${type}`, summary: '各类型共享分区卡片，按搜索结果顺序排列。',
     coverUrl: null, coverWidth: 600, coverHeight: 900, type, rating: 'GENERAL', tags: ['搜索'],
     viewCount: 1200, likeCount: 12, createdAt: '2026-11-05T00:00:00Z', updatedAt: '2026-11-05T00:00:00Z',
-    preview: type === 'VIDEO' ? { kind: type, durationMs: 125000 }
-      : type === 'MUSIC' ? { kind: type, artist: '搜索歌手', album: '搜索专辑', durationMs: 185000 }
-        : type === 'LITERATURE' ? { kind: type, wordCount: 4200, readingMinutes: 21 }
-          : type === 'GALLERY' ? { kind: type, layoutStyle: 'GRID', aspectRatio: '4:5' }
+    preview: type === 'VIDEO'
+      ? { kind: type, durationMs: 125000 }
+      : type === 'MUSIC'
+        ? { kind: type, artist: '搜索歌手', album: '搜索专辑', durationMs: 185000 }
+        : type === 'LITERATURE'
+          ? { kind: type, wordCount: 4200, readingMinutes: 21 }
+          : type === 'GALLERY'
+            ? { kind: type, layoutStyle: 'GRID', aspectRatio: '4:5' }
             : { kind: type, engine: 'Unity' }
   }
 })
@@ -24,13 +28,13 @@ test('mixed search uses the category cards in a responsive feed and paginates al
   await page.route('**/search-author.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#75678d"/><circle cx="20" cy="20" r="12" fill="#e9d8ac"/></svg>' }))
   const requests: Array<{ type: string, page: number }> = []
   const overviewKeywords: Array<string | null> = []
-  await page.route('**/api/v1/search/overview?**', async route => {
+  await page.route('**/api/v1/search/overview?**', async (route) => {
     overviewKeywords.push(new URL(route.request().url()).searchParams.get('keyword'))
     await route.fulfill({ json: { data: {
       videoCount: 5, musicCount: 5, literatureCount: 5, galleryCount: 5, gameCount: 5, topicCount: 2, userCount: 1
     } } })
   })
-  await page.route('**/api/v1/search/result?**', async route => {
+  await page.route('**/api/v1/search/result?**', async (route) => {
     const params = new URL(route.request().url()).searchParams
     const type = params.get('type') ?? ''
     const number = Number(params.get('page') ?? 1)
@@ -65,7 +69,7 @@ test('mixed search uses the category cards in a responsive feed and paginates al
   await expect(crossDomain.getByRole('button', { name: '社区帖子 (2)' })).toBeVisible()
   await expect(musicTab).toHaveText(musicTabLabel)
 
-  const layout = await feed.evaluate(node => {
+  const layout = await feed.evaluate((node) => {
     const cells = Array.from(node.querySelectorAll<HTMLElement>('[data-masonry-cell]'))
     const bounds = cells.map(cell => cell.getBoundingClientRect())
     const overlaps = bounds.some((a, index) => bounds.slice(index + 1).some(b =>

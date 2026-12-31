@@ -18,12 +18,12 @@ export interface PassOrder {
   createdAt: string
 }
 
-export type AccountOrder = { id: string; kind: 'SHOP'; order: Order } | { id: string; kind: 'CONTENT_PASS'; pass: PassOrder }
-type WirePass = Omit<PassOrder, 'id' | 'paidAmount'> & { id: ApiId; paidAmount: ApiAmount }
-type WireOrder = { id: string; kind: 'SHOP'; order: OrderApiView } | { id: string; kind: 'CONTENT_PASS'; pass: WirePass }
+export type AccountOrder = { id: string, kind: 'SHOP', order: Order } | { id: string, kind: 'CONTENT_PASS', pass: PassOrder }
+type WirePass = Omit<PassOrder, 'id' | 'paidAmount'> & { id: ApiId, paidAmount: ApiAmount }
+type WireOrder = { id: string, kind: 'SHOP', order: OrderApiView } | { id: string, kind: 'CONTENT_PASS', pass: WirePass }
 
 /** The server sorts and pages all order kinds together; no per-source page concatenation. */
-export async function fetchAccountOrders(params: { page: number; size: number; status?: OrderStatus | null; keyword?: string | null }, options: OrderRequestOptions = {}): Promise<SpringPage<AccountOrder>> {
+export async function fetchAccountOrders(params: { page: number, size: number, status?: OrderStatus | null, keyword?: string | null }, options: OrderRequestOptions = {}): Promise<SpringPage<AccountOrder>> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const keyword = normalizeOrderSearchKeyword(params.keyword)
   const result = await unwrap(() => fetcher<SpringPage<WireOrder>>('/api/v1/me/orders', buildOptions({

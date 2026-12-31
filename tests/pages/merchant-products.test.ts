@@ -56,13 +56,13 @@ vi.mock('../../app/composables/commerce/useMerchantProducts', async () => {
 })
 
 const storefrontApi = vi.hoisted(() => ({ fetchStorefrontCategories: vi.fn() }))
-vi.mock('../../app/features/commerce/api/storefront', async (importOriginal) => ({
+vi.mock('../../app/features/commerce/api/storefront', async importOriginal => ({
   ...(await importOriginal<typeof import('../../app/features/commerce/api/storefront')>()),
   ...storefrontApi
 }))
 
 const mediaCatalogApi = vi.hoisted(() => ({ listMediaAssets: vi.fn() }))
-vi.mock('../../app/features/media/api/assets', async (importOriginal) => ({
+vi.mock('../../app/features/media/api/assets', async importOriginal => ({
   ...(await importOriginal<typeof import('../../app/features/media/api/assets')>()),
   ...mediaCatalogApi
 }))

@@ -7,7 +7,7 @@ import { useI18n, useRuntimeConfig } from '#imports'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { fetchContentTaxonomy, type ContentTaxonomyTerm, type ContentType } from '../../../features/content/api/taxonomy'
 
-const props = defineProps<{ type: ContentType; modelValue: string[] }>()
+const props = defineProps<{ type: ContentType, modelValue: string[] }>()
 const emit = defineEmits<{ 'update:modelValue': [value: string[]] }>()
 
 const { locale, t } = useI18n()
@@ -20,7 +20,7 @@ const loading = ref(false)
 const error = ref(false)
 const selected = computed(() => new Set(props.modelValue))
 
-const orderedTerms = computed<Array<{ term: ContentTaxonomyTerm; parentName: string | null }>>(() => {
+const orderedTerms = computed<Array<{ term: ContentTaxonomyTerm, parentName: string | null }>>(() => {
   const byId = new Map(terms.value.map(item => [item.id, item]))
   const roots = terms.value.filter(item => !item.parentId || !byId.has(item.parentId))
   const childrenMap = new Map<string, ContentTaxonomyTerm[]>()
@@ -31,7 +31,7 @@ const orderedTerms = computed<Array<{ term: ContentTaxonomyTerm; parentName: str
       childrenMap.set(item.parentId, list)
     }
   }
-  const flattened: Array<{ term: ContentTaxonomyTerm; parentName: string | null }> = []
+  const flattened: Array<{ term: ContentTaxonomyTerm, parentName: string | null }> = []
   for (const root of roots) {
     flattened.push({ term: root, parentName: null })
     for (const child of childrenMap.get(root.id) ?? []) {

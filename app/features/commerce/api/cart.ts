@@ -51,7 +51,7 @@ export async function fetchCart(options: CartRequestOptions = {}): Promise<CartI
 
 /** 加购。同一规格已在购物车时后端自动合并数量，返回合并后的条目。 */
 export async function addCartItem(
-  input: { skuId: string; quantity: number },
+  input: { skuId: string, quantity: number },
   options: CartRequestOptions = {}
 ): Promise<CartItem> {
   const fetcher = options.fetcher ?? getDefaultFetcher()

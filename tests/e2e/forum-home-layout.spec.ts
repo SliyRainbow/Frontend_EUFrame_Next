@@ -6,7 +6,7 @@ import { mockAuthenticatedBackground } from '../fixtures/authenticated-backgroun
 
 test.use({ locale: 'zh-CN' })
 const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data }) })
-const unavailable = (route: Route) => route.fulfill({ status: 503, contentType: 'application/problem+json', json: apiProblem(503, "api.unavailable", "Unavailable") })
+const unavailable = (route: Route) => route.fulfill({ status: 503, contentType: 'application/problem+json', json: apiProblem(503, 'api.unavailable', 'Unavailable') })
 const boards: ForumBoard[] = [
   { id: '1', slug: 'water', name: '聊天灌水', description: '分享日常、创作与小马故事。', icon: 'i-lucide-messages-square', categorySlug: 'general', categoryName: '综合交流', viewAccess: 'PUBLIC', postAccess: 'SIGNIN', topicCount: 12, replyCount: 206, followCount: 8, followed: false, lastActiveAt: null },
   { id: '2', slug: 'canon', name: '正剧交流', description: '一起聊聊喜欢的剧集。', icon: 'i-lucide-tv', categorySlug: 'pony', categoryName: '小马交流', viewAccess: 'PUBLIC', postAccess: 'SIGNIN', topicCount: 8, replyCount: 20, followCount: 5, followed: false, lastActiveAt: null }
@@ -34,7 +34,7 @@ async function enterCommunity(page: Page) {
   await page.route('**/api/v1/forum/subjects**', route => fulfill(route, []))
   await page.route('**/api/v1/forum/highlights', route => fulfill(route, []))
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.route('**/api/v1/me/profile', route => route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
+  await page.route('**/api/v1/me/profile', route => route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, 'api.authentication_required') }))
   await page.route('**/api/v1/system/settings', route => fulfill(route, {}))
   await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { terms: [] }))
   await page.route('**/forum-home-*.svg', route => route.fulfill({
@@ -67,7 +67,7 @@ test('illustrated discussions and a grouped board directory fit desktop and mobi
     await page.emulateMedia({ colorScheme: theme })
     for (const width of info.project.name.includes('mobile') ? [412, 320] : [2160, 1440, 1024]) {
       await page.setViewportSize({ width, height: 1000 })
-      await page.getByTestId('app-content').evaluate(element => { element.scrollTop = 0 })
+      await page.getByTestId('app-content').evaluate((element) => { element.scrollTop = 0 })
       expect(await forum.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
       const row = forum.getByTestId('forum-topic-list').getByTestId('forum-topic-item').first()
       const title = (await row.getByRole('heading').boundingBox())!
@@ -107,7 +107,7 @@ test('illustrated discussions and a grouped board directory fit desktop and mobi
 test('board, sort and question filters survive history navigation and menus support the keyboard', async ({ page }) => {
   const requests: URLSearchParams[] = []
   await page.route('**/api/v1/forum/boards', route => fulfill(route, boards))
-  await page.route(/\/api\/v1\/forum\/topics(?:\?.*)?$/, route => {
+  await page.route(/\/api\/v1\/forum\/topics(?:\?.*)?$/, (route) => {
     const query = new URL(route.request().url()).searchParams
     requests.push(query)
     return fulfill(route, { ...initial, pinned: [], items: [topic('300', { title: query.get('board') === 'canon' ? '正剧版块的帖子' : '所有版块的帖子' })] })
@@ -170,20 +170,21 @@ test('one initial failure state retries all regions and preserves topics on a la
   let boardCalls = 0
   const queries: Array<string | null> = []
   let release!: () => void
-  const gate = new Promise<void>(resolve => { release = resolve })
-  await page.route('**/api/v1/forum/boards', async route => {
+  const gate = new Promise<void>((resolve) => { release = resolve })
+  await page.route('**/api/v1/forum/boards', async (route) => {
     boardCalls++
     if (!recovering) return unavailable(route)
     await gate
     return fulfill(route, boards)
   })
-  await page.route(/\/api\/v1\/forum\/topics(?:\?.*)?$/, async route => {
+  await page.route(/\/api\/v1\/forum\/topics(?:\?.*)?$/, async (route) => {
     const cursor = new URL(route.request().url()).searchParams.get('cursor')
     queries.push(cursor)
     if (!recovering) return unavailable(route)
     await gate
     if (cursor && !nextReady) return unavailable(route)
-    return fulfill(route, cursor ? { pinned: [], items: [topic('302')], hasMore: false, nextCursor: null }
+    return fulfill(route, cursor
+      ? { pinned: [], items: [topic('302')], hasMore: false, nextCursor: null }
       : { pinned: [], items: [topic('300')], hasMore: true, nextCursor: 'next' })
   })
   await enterCommunity(page)
@@ -214,7 +215,7 @@ test('one initial failure state retries all regions and preserves topics on a la
 test('global navigation has one community entry and local board navigation shares the directory', async ({ page }, info) => {
   let boardCalls = 0
   await page.setViewportSize({ width: info.project.name.includes('mobile') ? 412 : 1440, height: 1000 })
-  await page.route('**/api/v1/forum/boards', route => {
+  await page.route('**/api/v1/forum/boards', (route) => {
     boardCalls++
     return fulfill(route, boards)
   })
@@ -232,8 +233,7 @@ test('global navigation has one community entry and local board navigation share
     await expect(sidebar).not.toBeInViewport()
     await forum.getByTestId('forum-board-menu').click()
     await page.getByTestId('forum-board-menu-item-canon').click()
-  }
-  else {
+  } else {
     await forum.getByTestId('forum-board-link-canon').click()
     await expect(forum.getByTestId('forum-board-link-canon')).toHaveAttribute('aria-current', 'page')
     const previousWidth = (await forum.boundingBox())!.width
@@ -263,8 +263,8 @@ test('signed-in forum controls remain usable with a long board name on narrow sc
   const user = { id: '42', username: 'forum-tools', nickname: '版主测试', role: 'USER', level: 2, experience: 100 }
   const longBoard = { ...boards[0]!, name: '一起讨论小马的创作、游戏与日常生活' }
   await mockAuthenticatedBackground(context)
-  await page.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, user) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
-  await page.route('**/api/v1/auth/login', async route => {
+  await page.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, user) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, 'api.authentication_required') }))
+  await page.route('**/api/v1/auth/login', async (route) => {
     signedIn = true
     await context.addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     return fulfill(route, user)
@@ -308,8 +308,8 @@ test('the shared discussion row fits profile posts, saved topics and the moderat
     followerCount: 8, followingCount: 12, contentCount: 0, topicCount: 1, favoriteTopicCount: 1, favoriteProductCount: 0 }
   let signedIn = false
   await mockAuthenticatedBackground(context)
-  await page.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, profile) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
-  await page.route('**/api/v1/auth/login', async route => {
+  await page.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, profile) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, 'api.authentication_required') }))
+  await page.route('**/api/v1/auth/login', async (route) => {
     signedIn = true
     await context.addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     return fulfill(route, profile)
@@ -334,7 +334,7 @@ test('the shared discussion row fits profile posts, saved topics and the moderat
   await page.emulateMedia({ reducedMotion: 'reduce' })
   for (const [destination, title] of [['/user/42?tab=posts', '发布的讨论'], ['/user/42?tab=favorites&kind=topics', '收藏的讨论'], ['/community/moderation', '待审核的讨论']] as const) {
     if (!page.url().endsWith(destination)) {
-      await page.evaluate(path => {
+      await page.evaluate((path) => {
         history.pushState({}, '', path)
         window.dispatchEvent(new PopStateEvent('popstate'))
       }, destination)

@@ -304,7 +304,7 @@ export function parseMfraFragments(
   mfraBytes: Uint8Array,
   mfraFileOffset: number,
   header: UnindexedFmp4Header
-): { fragments: Fmp4FragmentRange[]; totalDurationSec: number } | null {
+): { fragments: Fmp4FragmentRange[], totalDurationSec: number } | null {
   const mfraTop = iterateIsoBoxes(mfraBytes)
   const mfraBox = mfraTop.find(b => b.type === 'mfra' && b.end <= mfraBytes.byteLength)
   if (!mfraBox) return null
@@ -313,7 +313,7 @@ export function parseMfraFragments(
   const trackMap = new Map(header.tracks.map(t => [t.trackId, t]))
   const preferredVideoId = header.tracks.find(t => t.handlerType === 'vide')?.trackId ?? null
 
-  interface RawEntry { timeSec: number; moofOffset: number }
+  interface RawEntry { timeSec: number, moofOffset: number }
   let bestEntries: RawEntry[] | null = null
 
   for (const child of iterateIsoBoxes(mfraBytes, mfraBox.offset + mfraBox.headerSize, mfraBox.end)) {

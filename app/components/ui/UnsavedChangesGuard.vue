@@ -58,10 +58,16 @@ onBeforeUnmount(() => {
 
 <template>
   <ModalDialog :open="open" data-testid="unsaved-changes-dialog" icon="i-lucide-triangle-alert" :title="t('common.unsavedChanges.title')" @close="answer(false)">
-    <p class="ui-dialog-lead">{{ t('common.unsavedChanges.message') }}</p>
+    <p class="ui-dialog-lead">
+      {{ t('common.unsavedChanges.message') }}
+    </p>
     <template #actions>
-      <button type="button" data-testid="unsaved-changes-leave" class="ui-dialog-btn ui-dialog-btn--text" @click="answer(true)">{{ t('common.unsavedChanges.leave') }}</button>
-      <button type="button" data-testid="unsaved-changes-stay" class="ui-dialog-btn ui-dialog-btn--primary" @click="answer(false)">{{ t('common.unsavedChanges.stay') }}</button>
+      <button type="button" data-testid="unsaved-changes-leave" class="ui-dialog-btn ui-dialog-btn--text" @click="answer(true)">
+        {{ t('common.unsavedChanges.leave') }}
+      </button>
+      <button type="button" data-testid="unsaved-changes-stay" class="ui-dialog-btn ui-dialog-btn--primary" @click="answer(false)">
+        {{ t('common.unsavedChanges.stay') }}
+      </button>
     </template>
   </ModalDialog>
 </template>

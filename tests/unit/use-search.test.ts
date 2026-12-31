@@ -115,7 +115,7 @@ describe('useSearchSuggestions', () => {
 
   it('invalidates the old response before the next debounce fires', async () => {
     let finish!: (items: string[]) => void
-    const fetchSuggestionsImpl = vi.fn(() => new Promise<string[]>(resolve => { finish = resolve }))
+    const fetchSuggestionsImpl = vi.fn(() => new Promise<string[]>((resolve) => { finish = resolve }))
     const search = useSearchSuggestions({ debounceMs: 200, fetchSuggestionsImpl })
     search.run('old')
     await vi.advanceTimersByTimeAsync(200)
@@ -144,7 +144,7 @@ describe('useSearchResults', () => {
         authorAvatar: null,
         viewCount: 1,
         replyCount: 1,
-        
+
         lastReplyAt: '2026-05-02T12:00:00',
         createdAt: '2026-05-01T12:00:00'
       }]) as never
@@ -199,7 +199,7 @@ describe('useSearchResults', () => {
   it('shares request ownership across mixed and category results, including pending and empty state', async () => {
     let finishMixed!: (value: SearchPage<ContentSummary>) => void
     let finishMusic!: (value: SearchPage<ContentSummary>) => void
-    const fetchResultImpl = vi.fn((request: SearchResultRequest) => new Promise<SearchPage<ContentSummary>>(resolve => {
+    const fetchResultImpl = vi.fn((request: SearchResultRequest) => new Promise<SearchPage<ContentSummary>>((resolve) => {
       if (request.type === 'ALL') finishMixed = resolve
       else finishMusic = resolve
     }))
@@ -220,7 +220,7 @@ describe('useSearchResults', () => {
 
   it('clears the previous category synchronously and cancels requests on disposal', async () => {
     let finish!: (value: SearchPage<ContentSummary>) => void
-    const fetcher = vi.fn(() => new Promise<SearchPage<ContentSummary>>(resolve => { finish = resolve }))
+    const fetcher = vi.fn(() => new Promise<SearchPage<ContentSummary>>((resolve) => { finish = resolve }))
     const scope = effectScope()
     const search = scope.run(() => useSearchResults({ fetchResultImpl: fetcher as never }))!
     search.contentPage.value = makeContentPage([{ id: 'old-video', type: 'VIDEO' } as ContentSummary])
@@ -241,7 +241,7 @@ describe('useSearchResults', () => {
     }
     let finishOverview!: (value: SearchOverviewCounts) => void
     const fetchOverviewImpl = vi.fn<typeof fetchSearchOverview>()
-      .mockImplementation(() => new Promise(resolve => { finishOverview = resolve }))
+      .mockImplementation(() => new Promise((resolve) => { finishOverview = resolve }))
     const fetchResultImpl = vi.fn(async () => makeContentPage([]))
     const search = useSearchResults({ fetchOverviewImpl, fetchResultImpl: fetchResultImpl as never })
 
@@ -308,7 +308,7 @@ describe('useSearchTrending', () => {
 
   it('aborts in-flight trending request on scope disposal', async () => {
     let finish!: (value: TrendingTerm[]) => void
-    const fetchTrendingImpl = vi.fn(() => new Promise<TrendingTerm[]>(resolve => { finish = resolve }))
+    const fetchTrendingImpl = vi.fn(() => new Promise<TrendingTerm[]>((resolve) => { finish = resolve }))
     const scope = effectScope()
     const trending = scope.run(() => useSearchTrending({ fetchTrendingImpl }))!
 

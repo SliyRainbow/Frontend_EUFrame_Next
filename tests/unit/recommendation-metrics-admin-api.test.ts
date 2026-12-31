@@ -10,15 +10,15 @@ describe('recommendation metrics admin api', () => {
     const fetcher = vi.fn(async (url: string, options: FetchOptions = {}) => {
       calls.push({ url, options })
       return { data: {
-          from: '2026-09-20',
-          to: '2026-09-26',
-          totals: [
-            { reason: 'SIMILAR', impressions: 200, clicks: 18 },
-            { reason: 'FRESH', impressions: 0, clicks: 0 },
-            { reason: 'RETIRED', impressions: 5, clicks: 1 }
-          ],
-          days: [{ date: '2026-09-26', reason: 'TITLE', impressions: 40, clicks: 10 }]
-        } }
+        from: '2026-09-20',
+        to: '2026-09-26',
+        totals: [
+          { reason: 'SIMILAR', impressions: 200, clicks: 18 },
+          { reason: 'FRESH', impressions: 0, clicks: 0 },
+          { reason: 'RETIRED', impressions: 5, clicks: 1 }
+        ],
+        days: [{ date: '2026-09-26', reason: 'TITLE', impressions: 40, clicks: 10 }]
+      } }
     }) as unknown as Fetcher
 
     const metrics = await fetchRecommendationMetrics(7, { apiBase: 'https://api.example', fetcher })

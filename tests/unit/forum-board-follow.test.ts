@@ -65,7 +65,7 @@ describe('useForumBoards().setFollowing', () => {
 
   it('sends one request at a time', async () => {
     let release!: () => void
-    const fetcher = vi.fn(() => new Promise(resolve => {
+    const fetcher = vi.fn(() => new Promise((resolve) => {
       release = () => resolve({ data: { followed: true, count: 1 } })
     }))
     ;(globalThis as Record<string, unknown>).$fetch = fetcher

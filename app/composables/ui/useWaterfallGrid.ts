@@ -108,7 +108,7 @@ export function useWaterfallGrid(containerRef: MaybeRefOrGetter<HTMLElement | nu
       return
     }
 
-    const heights = visible.map(child => {
+    const heights = visible.map((child) => {
       const known = cachedHeights.get(child)
       if (known !== undefined && known > 0) return known
       const measured = measureChildHeight(child)

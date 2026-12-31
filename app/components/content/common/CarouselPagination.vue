@@ -7,7 +7,7 @@ import CarouselProgress from './CarouselProgress.vue'
 import type { CarouselAutoplayProgress } from '../../../composables/ui/useCarouselAutoplay'
 
 const props = withDefaults(defineProps<{
-  items?: Array<{ id: string | number; label: string }>
+  items?: Array<{ id: string | number, label: string }>
   activeIndex?: number
   label: string
   showIndicators?: boolean
@@ -28,7 +28,7 @@ const props = withDefaults(defineProps<{
   autoplayPaused: false,
   showPauseToggle: false
 })
-const emit = defineEmits<{ select: [index: number]; togglePause: [] }>()
+const emit = defineEmits<{ select: [index: number], togglePause: [] }>()
 const { t } = useI18n()
 const reducedMotion = useReducedMotion()
 const showPause = computed(() => props.showPauseToggle && !reducedMotion.value && (!props.showIndicators || props.items.length > 1))
@@ -63,7 +63,9 @@ function togglePause() {
         :aria-pressed="index === activeIndex"
         :disabled="disabled"
         @click="select(index)"
-      ><span aria-hidden="true" :class="{ 'has-progress': progress && index === activeIndex }"><CarouselProgress v-if="progress && index === activeIndex" :progress="progress" /></span><md-ripple :disabled="disabled" /></button>
+      >
+        <span aria-hidden="true" :class="{ 'has-progress': progress && index === activeIndex }"><CarouselProgress v-if="progress && index === activeIndex" :progress="progress" /></span><md-ripple :disabled="disabled" />
+      </button>
     </div>
     <slot name="next" />
     <span v-if="showPause" class="ui-carousel-pagination__pause">

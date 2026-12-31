@@ -148,7 +148,7 @@ describe('useMessageCenter', () => {
   it('loads conversation list and history independently when their responses overlap', async () => {
     setSession('tok')
     let finish!: (result: unknown) => void
-    const history = new Promise(resolve => { finish = resolve })
+    const history = new Promise((resolve) => { finish = resolve })
     const fetcher = vi.fn(async (url: string) => {
       if (url === '/api/v1/messages/history') return history
       if (url === '/api/v1/messages/conversations') return { data: [makeConversation({ otherUserId: '7' })] }
@@ -206,7 +206,7 @@ describe('useMessageCenter', () => {
   it('loads older rows while the initial read acknowledgement is still in flight', async () => {
     setSession('tok')
     let finish!: (value: unknown) => void
-    const receipt = new Promise(resolve => { finish = resolve })
+    const receipt = new Promise((resolve) => { finish = resolve })
     const fetcher = vi.fn(async (url: string, options: { query?: { beforeId?: string } }) => {
       if (url.endsWith('/read')) return receipt
       const earlier = Boolean(options.query?.beforeId)
@@ -242,7 +242,7 @@ describe('useMessageCenter', () => {
   it('drops earlier history after closing the conversation', async () => {
     setSession('tok')
     let finish!: (value: unknown) => void
-    const old = new Promise(resolve => { finish = resolve })
+    const old = new Promise((resolve) => { finish = resolve })
     let calls = 0
     const fetcher = vi.fn(async (url: string) => {
       if (url !== '/api/v1/messages/history') return { data: { updated: 0 } }
@@ -296,7 +296,7 @@ describe('useMessageCenter', () => {
     setSession('tok')
     const socket = createFakeSocket()
     let complete!: () => void
-    socket.connect = () => new Promise<void>(resolve => { complete = resolve })
+    socket.connect = () => new Promise<void>((resolve) => { complete = resolve })
     const center = useMessageCenter({ clientOverride: socket, fetcher: fetcherForRoutes({
       '/api/v1/messages/conversations': { data: [makeConversation({ otherUserId: '7' })] },
       '/api/v1/messages/unread': { data: { total: 2 } }
@@ -348,7 +348,7 @@ describe('useMessageCenter', () => {
     setSession('tok-a', '10')
     const socket = createFakeSocket()
     let resolveOld!: (value: unknown) => void
-    const oldConversations = new Promise(resolve => { resolveOld = resolve })
+    const oldConversations = new Promise((resolve) => { resolveOld = resolve })
     const fetcher = vi.fn(async (url: string) => {
       if (url === '/api/v1/messages/conversations' && (useAuthSession().currentUser.value?.id === '10')) {
         return oldConversations as never
@@ -384,7 +384,7 @@ describe('useMessageCenter', () => {
 
     socket.emitMessage(makeMessage({ id: 200, senderId: 7, receiverId: 10, content: '新消息' }))
 
-    const conv = center.conversations.value.find((c) => c.otherUserId === '7')
+    const conv = center.conversations.value.find(c => c.otherUserId === '7')
     expect(conv?.unreadCount).toBe(1)
     expect(conv?.lastMessage).toBe('新消息')
     expect(center.unreadTotal.value).toBe(1)
@@ -426,7 +426,7 @@ describe('useMessageCenter', () => {
     expect(center.unreadTotal.value).toBe(3)
     await center.openConversation(7)
 
-    const conv = center.conversations.value.find((c) => c.otherUserId === '7')
+    const conv = center.conversations.value.find(c => c.otherUserId === '7')
     expect(conv?.unreadCount).toBe(0)
     expect(center.unreadTotal.value).toBe(0)
     expect(center.activeMessages.value).toHaveLength(1)
@@ -446,17 +446,17 @@ describe('useMessageCenter', () => {
       if (url === '/api/v1/messages/history') {
         historyCalls += 1
         return { data: {
-            list: [
-              makeMessage({ id: 1, content: 'a' }),
-              makeMessage({ id: 2, content: 'b' })
-            ],
-            page: 0, size: 30, total: 2, hasMore: false
-          } }
+          list: [
+            makeMessage({ id: 1, content: 'a' }),
+            makeMessage({ id: 2, content: 'b' })
+          ],
+          page: 0, size: 30, total: 2, hasMore: false
+        } }
       }
       if (url === '/api/v1/messages/conversations/7/read') {
         return { data: { updated: 0 } }
       }
-      return Promise.reject(httpFailure(404, "api.not_found", 'not stubbed: ' + url))
+      return Promise.reject(httpFailure(404, 'api.not_found', 'not stubbed: ' + url))
     }) as never
     const center = useMessageCenter({ clientOverride: socket, fetcher })
     await center.ensureReady()
@@ -499,25 +499,25 @@ describe('useMessageCenter', () => {
       '/api/v1/messages/conversations': { data: [makeConversation({ otherUserId: 7 })] },
       '/api/v1/messages/unread': { data: { total: 0 } },
       '/api/v1/messages/history': { data: {
-          list: [
-            makeMessage({ id: 101, senderId: 10, receiverId: 7, status: 1 }),
-            makeMessage({ id: 102, senderId: 10, receiverId: 7, status: 1 }),
-            makeMessage({ id: 103, senderId: 10, receiverId: 7, status: 1 })
-          ],
-          page: 0, size: 30, total: 3, hasMore: false
-        } },
+        list: [
+          makeMessage({ id: 101, senderId: 10, receiverId: 7, status: 1 }),
+          makeMessage({ id: 102, senderId: 10, receiverId: 7, status: 1 }),
+          makeMessage({ id: 103, senderId: 10, receiverId: 7, status: 1 })
+        ],
+        page: 0, size: 30, total: 3, hasMore: false
+      } },
       '/api/v1/messages/conversations/7/read': { data: { updated: 0 } }
     })
     const center = useMessageCenter({ clientOverride: socket, fetcher })
     await center.ensureReady()
     await center.openConversation(7)
 
-    expect(center.activeMessages.value.every((m) => m.status === 1)).toBe(true)
+    expect(center.activeMessages.value.every(m => m.status === 1)).toBe(true)
 
     // 模拟对方在他那一端打开窗口 → 后端 markConversationAsRead → 推送 read-bulk
     socket.emitReadBulk({ readerId: '7', readThroughId: '103' })
 
-    expect(center.activeMessages.value.map((m) => m.status)).toEqual([2, 2, 2])
+    expect(center.activeMessages.value.map(m => m.status)).toEqual([2, 2, 2])
   })
 
   it('sendMessage shows an optimistic pending bubble immediately and replaces it with the server echo (bug #2 regression)', async () => {
@@ -709,13 +709,13 @@ describe('useMessageCenter', () => {
     center.seedConversation(1, 'User_Exist')
     await center.openConversation(1)
     expect(center.activeOtherUserId.value).toBe('1')
-    expect(center.conversations.value.find((c) => c.otherUserId === '1')?.otherUserName).toBe('User_Exist')
+    expect(center.conversations.value.find(c => c.otherUserId === '1')?.otherUserName).toBe('User_Exist')
 
     // 后端那条并发的 loadConversations 现在回来了——返回的是空列表（这俩用户从没聊过）
     await center.loadConversations()
 
     // 占位项必须保留，否则 activeConversation computed 找不到匹配，整个 chat 面板会被 v-if 隐藏
-    const surviving = center.conversations.value.find((c) => c.otherUserId === '1')
+    const surviving = center.conversations.value.find(c => c.otherUserId === '1')
     expect(surviving).toBeDefined()
     expect(surviving?.otherUserName).toBe('User_Exist')
     expect(center.activeOtherUserId.value).toBe('1')
@@ -751,7 +751,7 @@ describe('useMessageCenter', () => {
     it('restores messages persisted during disconnection in the currently open conversation', async () => {
       const socket = createFakeSocket()
       let closed!: () => void
-      socket.onClose = fn => { closed = fn; return () => {} }
+      socket.onClose = (fn) => { closed = fn; return () => {} }
       const { history, center } = inbox(socket)
       await center.ensureReady()
       await center.openConversation('7')
@@ -761,7 +761,7 @@ describe('useMessageCenter', () => {
       socket.fireReady()
       await flushPromises()
       expect(center.connected.value).toBe(true)
-      expect(center.activeMessages.value.map(m => m.id)).toEqual(['10','11'])
+      expect(center.activeMessages.value.map(m => m.id)).toEqual(['10', '11'])
     })
     it('counts redelivery of one persisted message once while the inbox list is open', async () => {
       const { center, socket } = inbox()

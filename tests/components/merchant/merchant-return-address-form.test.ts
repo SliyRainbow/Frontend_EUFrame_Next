@@ -10,7 +10,7 @@ import MerchantReturnAddressForm from '../../../app/components/merchant/Merchant
 import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
 
 const api = vi.hoisted(() => ({ fetchReturnAddress: vi.fn(), saveReturnAddress: vi.fn() }))
-vi.mock('../../../app/features/commerce/api/merchantAfterSale', async (importOriginal) => ({
+vi.mock('../../../app/features/commerce/api/merchantAfterSale', async importOriginal => ({
   ...(await importOriginal<typeof import('../../../app/features/commerce/api/merchantAfterSale')>()),
   ...api
 }))
@@ -98,7 +98,7 @@ describe('MerchantReturnAddressForm', () => {
 
   it('discards a private address read that completes after logout', async () => {
     let finish!: (address: typeof ADDRESS) => void
-    api.fetchReturnAddress.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    api.fetchReturnAddress.mockReturnValueOnce(new Promise((resolve) => { finish = resolve }))
     const wrapper = mount(MerchantReturnAddressForm)
     useAuthSession().invalidateSession()
     finish(ADDRESS)
@@ -110,7 +110,7 @@ describe('MerchantReturnAddressForm', () => {
 
   it('does not restore a saved address or report success after logout', async () => {
     let finish!: (address: typeof ADDRESS) => void
-    api.saveReturnAddress.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    api.saveReturnAddress.mockReturnValueOnce(new Promise((resolve) => { finish = resolve }))
     const wrapper = mount(MerchantReturnAddressForm)
     await flushPromises()
     await wrapper.get('[data-testid="merchant-return-address-form"]').trigger('submit')

@@ -5,10 +5,10 @@ export interface RadiogroupRootAttrs {
 }
 
 export interface RadiogroupOptionAttrs {
-  id: string
-  role: 'radio'
+  'id': string
+  'role': 'radio'
   'aria-checked': 'true' | 'false'
-  tabindex: 0 | -1
+  'tabindex': 0 | -1
 }
 
 export interface UseRadiogroupOptions<T extends string | number = string> {
@@ -147,10 +147,10 @@ export function useRadiogroup<T extends string | number = string>(
     const checked = isChecked(key)
     const tabbable = tabbableKey.value !== undefined && tabbableKey.value === key
     return {
-      id: optionId(key),
-      role: 'radio',
+      'id': optionId(key),
+      'role': 'radio',
       'aria-checked': checked ? 'true' : 'false',
-      tabindex: tabbable ? 0 : -1
+      'tabindex': tabbable ? 0 : -1
     }
   }
 

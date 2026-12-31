@@ -7,7 +7,7 @@ import AuthRegisterForm from '../../../app/components/auth/AuthRegisterForm.vue'
 import { normalizePublicSettings, useSiteSettings } from '../../../app/composables/system/useSiteSettings'
 
 const api = vi.hoisted(() => ({ requestRegistrationCode: vi.fn() }))
-vi.mock('../../../app/services/auth/authService', async (importOriginal) => ({
+vi.mock('../../../app/services/auth/authService', async importOriginal => ({
   ...(await importOriginal<typeof import('../../../app/services/auth/authService')>()),
   ...api
 }))
@@ -48,7 +48,7 @@ describe('AuthRegisterForm', () => {
     expect(session.register).toHaveBeenCalledWith({ username: 'pony-fan', nickname: '小马爱好者', email: 'pony@example.test', password: 'Password123' })
   })
 
-  it.each(['ab', 'a'.repeat(31), '中文用户名'])('rejects an invalid login username before sending a registration: %s', async username => {
+  it.each(['ab', 'a'.repeat(31), '中文用户名'])('rejects an invalid login username before sending a registration: %s', async (username) => {
     const wrapper = mount(AuthRegisterForm, { global })
     await fill(wrapper)
     await wrapper.get('[data-testid="auth-register-username"]').setValue(username)

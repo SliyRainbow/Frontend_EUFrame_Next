@@ -57,12 +57,15 @@ describe('recommendation impressions', () => {
         observerConstructs += 1
         report = (target, ratio) => callback([{ target, isIntersecting: ratio > 0, intersectionRatio: ratio } as IntersectionObserverEntry], this as unknown as IntersectionObserver)
       }
+
       observe(target: Element) {
         observeSpy(target)
       }
+
       unobserve(target: Element) {
         unobserveSpy(target)
       }
+
       disconnect() {
         disconnectSpy()
       }

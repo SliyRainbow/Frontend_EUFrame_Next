@@ -464,7 +464,6 @@ export async function deleteAdminForumReply(
   )
 }
 
-
 // ---------- 版主任免 ----------
 
 export interface AdminForumModerator {

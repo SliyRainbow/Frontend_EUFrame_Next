@@ -68,23 +68,23 @@ export function useAdminGrowth() {
   }
 
   async function persistLevel(rule: AdminLevelRule) {
-    return change(signal => saveAdminLevel(rule, { apiBase, signal }), fetchAdminLevels, value => { levels.value = value })
+    return change(signal => saveAdminLevel(rule, { apiBase, signal }), fetchAdminLevels, (value) => { levels.value = value })
   }
   async function removeLevel(id: number) {
-    return change(signal => deleteAdminLevel(id, { apiBase, signal }), fetchAdminLevels, value => { levels.value = value })
+    return change(signal => deleteAdminLevel(id, { apiBase, signal }), fetchAdminLevels, (value) => { levels.value = value })
   }
 
   async function persistTask(rule: AdminTaskRule) {
-    return change(signal => saveAdminTask(rule, { apiBase, signal }), fetchAdminTasks, value => { tasks.value = value })
+    return change(signal => saveAdminTask(rule, { apiBase, signal }), fetchAdminTasks, (value) => { tasks.value = value })
   }
   async function removeTask(id: number) {
-    return change(signal => deleteAdminTask(id, { apiBase, signal }), fetchAdminTasks, value => { tasks.value = value })
+    return change(signal => deleteAdminTask(id, { apiBase, signal }), fetchAdminTasks, (value) => { tasks.value = value })
   }
 
   /** 签到配置后端 POST 整集替换；调用方传当前完整列表 */
   async function persistSignIn(configs: AdminSignInConfig[]) {
     return change(signal => saveAdminSignInConfigs(configs, { apiBase, signal }), fetchAdminSignInConfigs,
-      value => { signInConfigs.value = value })
+      (value) => { signInConfigs.value = value })
   }
 
   async function change<T>(save: (signal: AbortSignal) => Promise<void>,

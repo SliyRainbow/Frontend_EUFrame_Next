@@ -313,10 +313,14 @@ useSeo({ title: () => t(`${PAGE}.title`), robots: 'noindex,nofollow' })
         aria-labelledby="merchant-finance-overview-heading"
         class="space-y-4 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)] p-5"
       >
-        <h2 id="merchant-finance-overview-heading" class="sr-only">{{ t(`${PAGE}.overview.title`) }}</h2>
+        <h2 id="merchant-finance-overview-heading" class="sr-only">
+          {{ t(`${PAGE}.overview.title`) }}
+        </h2>
         <div class="flex flex-wrap items-end justify-between gap-4">
           <div class="min-w-0 space-y-1">
-            <p class="text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.overview.available`) }}</p>
+            <p class="text-sm text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t(`${PAGE}.overview.available`) }}
+            </p>
             <p data-testid="merchant-finance-available" class="break-all text-4xl font-bold tabular-nums text-[var(--md-sys-color-primary)]">
               {{ moneyLabel(funds.availableAmount, t) }}
             </p>
@@ -344,16 +348,28 @@ useSeo({ title: () => t(`${PAGE}.title`), robots: 'noindex,nofollow' })
 
         <dl class="grid gap-3 border-t border-[var(--md-sys-color-outline-variant)] pt-4 sm:grid-cols-3">
           <div data-testid="merchant-finance-withdrawing">
-            <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.overview.withdrawing`) }}</dt>
-            <dd class="text-lg font-semibold tabular-nums text-[var(--md-sys-color-on-surface)]">{{ moneyLabel(funds.withdrawingAmount, t) }}</dd>
+            <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t(`${PAGE}.overview.withdrawing`) }}
+            </dt>
+            <dd class="text-lg font-semibold tabular-nums text-[var(--md-sys-color-on-surface)]">
+              {{ moneyLabel(funds.withdrawingAmount, t) }}
+            </dd>
           </div>
           <div data-testid="merchant-finance-withdrawn">
-            <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.overview.withdrawn`) }}</dt>
-            <dd class="text-lg font-semibold tabular-nums text-[var(--md-sys-color-on-surface)]">{{ moneyLabel(funds.withdrawnAmount, t) }}</dd>
+            <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t(`${PAGE}.overview.withdrawn`) }}
+            </dt>
+            <dd class="text-lg font-semibold tabular-nums text-[var(--md-sys-color-on-surface)]">
+              {{ moneyLabel(funds.withdrawnAmount, t) }}
+            </dd>
           </div>
           <div data-testid="merchant-finance-pending">
-            <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.overview.pending`) }}</dt>
-            <dd class="text-lg font-semibold tabular-nums text-[var(--md-sys-color-on-surface)]">{{ moneyLabel(funds.pendingAmount, t) }}</dd>
+            <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t(`${PAGE}.overview.pending`) }}
+            </dt>
+            <dd class="text-lg font-semibold tabular-nums text-[var(--md-sys-color-on-surface)]">
+              {{ moneyLabel(funds.pendingAmount, t) }}
+            </dd>
             <dd v-if="funds.pendingPoints > 0" class="text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
               {{ t(`${PAGE}.overview.pendingPoints`, { points: funds.pendingPoints }) }}
             </dd>
@@ -362,24 +378,42 @@ useSeo({ title: () => t(`${PAGE}.title`), robots: 'noindex,nofollow' })
 
         <dl data-testid="merchant-finance-settled" class="grid gap-x-6 gap-y-2 text-xs sm:grid-cols-2 xl:grid-cols-4">
           <div>
-            <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.overview.settledNet`) }}</dt>
-            <dd class="tabular-nums text-[var(--md-sys-color-on-surface)]">{{ moneyLabel(funds.settledNetAmount, t) }}</dd>
+            <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t(`${PAGE}.overview.settledNet`) }}
+            </dt>
+            <dd class="tabular-nums text-[var(--md-sys-color-on-surface)]">
+              {{ moneyLabel(funds.settledNetAmount, t) }}
+            </dd>
           </div>
           <div>
-            <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.overview.settledCommission`) }}</dt>
-            <dd class="tabular-nums text-[var(--md-sys-color-on-surface)]">{{ moneyLabel(funds.settledCommissionAmount, t) }}</dd>
+            <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t(`${PAGE}.overview.settledCommission`) }}
+            </dt>
+            <dd class="tabular-nums text-[var(--md-sys-color-on-surface)]">
+              {{ moneyLabel(funds.settledCommissionAmount, t) }}
+            </dd>
           </div>
           <div>
-            <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.overview.settledPoints`) }}</dt>
-            <dd class="tabular-nums text-[var(--md-sys-color-on-surface)]">{{ pointsLabel(funds.settledPoints, t) }}</dd>
+            <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t(`${PAGE}.overview.settledPoints`) }}
+            </dt>
+            <dd class="tabular-nums text-[var(--md-sys-color-on-surface)]">
+              {{ pointsLabel(funds.settledPoints, t) }}
+            </dd>
           </div>
           <div>
-            <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.overview.settledOrders`) }}</dt>
-            <dd class="tabular-nums text-[var(--md-sys-color-on-surface)]">{{ t(`${PAGE}.overview.settledOrdersValue`, { count: funds.settledOrders }) }}</dd>
+            <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t(`${PAGE}.overview.settledOrders`) }}
+            </dt>
+            <dd class="tabular-nums text-[var(--md-sys-color-on-surface)]">
+              {{ t(`${PAGE}.overview.settledOrdersValue`, { count: funds.settledOrders }) }}
+            </dd>
           </div>
         </dl>
 
-        <p data-testid="merchant-finance-rule" class="text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.rule`) }}</p>
+        <p data-testid="merchant-finance-rule" class="text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t(`${PAGE}.rule`) }}
+        </p>
       </section>
 
       <!-- 收款账户：只有打码后的样子 -->
@@ -393,7 +427,9 @@ useSeo({ title: () => t(`${PAGE}.title`), robots: 'noindex,nofollow' })
             <h2 id="merchant-finance-account-heading" class="text-base font-semibold text-[var(--md-sys-color-on-surface)]">
               {{ t(`${PAGE}.account.title`) }}
             </h2>
-            <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.account.hint`) }}</p>
+            <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t(`${PAGE}.account.hint`) }}
+            </p>
           </div>
           <md-outlined-button data-testid="merchant-finance-account-edit" @click="accountFormOpen = true">
             {{ account ? t(`${PAGE}.account.edit`) : t(`${PAGE}.account.set`) }}
@@ -402,20 +438,36 @@ useSeo({ title: () => t(`${PAGE}.title`), robots: 'noindex,nofollow' })
 
         <dl v-if="account" data-testid="merchant-finance-account-details" class="space-y-2 text-sm">
           <div class="flex items-baseline justify-between gap-3">
-            <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.account.method`) }}</dt>
-            <dd class="min-w-0 break-words text-right text-[var(--md-sys-color-on-surface)]">{{ payoutMethodLabel(account.method, t) }}</dd>
+            <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t(`${PAGE}.account.method`) }}
+            </dt>
+            <dd class="min-w-0 break-words text-right text-[var(--md-sys-color-on-surface)]">
+              {{ payoutMethodLabel(account.method, t) }}
+            </dd>
           </div>
           <div class="flex items-baseline justify-between gap-3">
-            <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.account.holderName`) }}</dt>
-            <dd class="min-w-0 break-words text-right text-[var(--md-sys-color-on-surface)]">{{ account.holderName }}</dd>
+            <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t(`${PAGE}.account.holderName`) }}
+            </dt>
+            <dd class="min-w-0 break-words text-right text-[var(--md-sys-color-on-surface)]">
+              {{ account.holderName }}
+            </dd>
           </div>
           <div class="flex items-baseline justify-between gap-3">
-            <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.account.accountNo`) }}</dt>
-            <dd class="min-w-0 break-words text-right font-mono text-[var(--md-sys-color-on-surface)]">{{ account.accountMask }}</dd>
+            <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t(`${PAGE}.account.accountNo`) }}
+            </dt>
+            <dd class="min-w-0 break-words text-right font-mono text-[var(--md-sys-color-on-surface)]">
+              {{ account.accountMask }}
+            </dd>
           </div>
           <div v-if="account.bankName" class="flex items-baseline justify-between gap-3">
-            <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.account.bankName`) }}</dt>
-            <dd class="min-w-0 break-words text-right text-[var(--md-sys-color-on-surface)]">{{ account.bankName }}</dd>
+            <dt class="shrink-0 text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t(`${PAGE}.account.bankName`) }}
+            </dt>
+            <dd class="min-w-0 break-words text-right text-[var(--md-sys-color-on-surface)]">
+              {{ account.bankName }}
+            </dd>
           </div>
         </dl>
         <p
@@ -549,7 +601,9 @@ useSeo({ title: () => t(`${PAGE}.title`), robots: 'noindex,nofollow' })
         {{ t(`${PAGE}.withdrawals.cancel.hint`, { amount: moneyLabel(cancelling?.amount ?? null, t) }) }}
       </p>
       <template #actions>
-        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="cancelling = null">{{ t('common.cancel') }}</button>
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="cancelling = null">
+          {{ t('common.cancel') }}
+        </button>
         <button type="button" data-testid="merchant-finance-cancel-confirm" :disabled="cancelBusy" class="ui-dialog-btn ui-dialog-btn--danger" @click="confirmCancel">
           {{ t(`${PAGE}.withdrawals.cancel.confirm`) }}
         </button>

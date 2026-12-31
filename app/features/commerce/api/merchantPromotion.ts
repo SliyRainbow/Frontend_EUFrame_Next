@@ -25,7 +25,7 @@ interface ShippingPolicyApiView {
 }
 
 interface SpendDiscountApiView {
-  tiers: { threshold: ApiAmount; discount: ApiAmount }[]
+  tiers: { threshold: ApiAmount, discount: ApiAmount }[]
   startsAt: string | null
   endsAt: string | null
 }
@@ -49,7 +49,7 @@ export function mapShippingPolicy(view: ShippingPolicyApiView): ShippingPolicy {
 
 export function mapSpendDiscount(view: SpendDiscountApiView): SpendDiscount {
   return {
-    tiers: view.tiers.map((tier) => ({
+    tiers: view.tiers.map(tier => ({
       threshold: normalizeAmount(tier.threshold) ?? '0',
       discount: normalizeAmount(tier.discount) ?? '0'
     })),
@@ -146,7 +146,7 @@ export async function fetchProductDiscount(
 /** 设或整份替换商品折扣：rate 是折扣率（0.85 即 8.5 折）。 */
 export async function saveProductDiscount(
   productId: string,
-  input: { name: string | null; rate: string; startsAt: string; endsAt: string | null },
+  input: { name: string | null, rate: string, startsAt: string, endsAt: string | null },
   options: MerchantPromotionRequestOptions = {}
 ): Promise<ProductDiscount> {
   const fetcher = options.fetcher ?? getDefaultFetcher()

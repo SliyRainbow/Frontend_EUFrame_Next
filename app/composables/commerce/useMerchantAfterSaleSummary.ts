@@ -30,7 +30,7 @@ export function useMerchantAfterSaleSummary(options: UseMerchantAfterSaleSummary
   const count = options.counter ?? (async (status: MerchantAfterSaleTodoStatus, signal: AbortSignal) =>
     (await fetchMerchantAfterSales({ status, page: 1, size: 1 }, { apiBase, signal })).totalElements)
 
-  const { value: todo, loaded, refresh, ensureLoaded, reset } = useSessionResource('merchant-after-sale-todo', emptyTodo, async signal => {
+  const { value: todo, loaded, refresh, ensureLoaded, reset } = useSessionResource('merchant-after-sale-todo', emptyTodo, async (signal) => {
     const [requested, returnShipped] = await Promise.all([count('REQUESTED', signal), count('RETURN_SHIPPED', signal)])
     return { REQUESTED: requested, RETURN_SHIPPED: returnShipped }
   })

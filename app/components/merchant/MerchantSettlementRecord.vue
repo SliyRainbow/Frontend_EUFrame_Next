@@ -64,7 +64,9 @@ function commissionLine(settlement: Settlement): string {
       </p>
     </div>
     <div class="shrink-0 text-right">
-      <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.settlements.net`) }}</p>
+      <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+        {{ t(`${PAGE}.settlements.net`) }}
+      </p>
       <p :data-testid="`merchant-settlement-net-${settlement.id}`" class="text-base font-semibold tabular-nums text-[var(--md-sys-color-on-surface)]">
         {{ settlement.points !== null ? pointsLabel(settlement.points, t) : moneyLabel(settlement.netAmount, t) }}
       </p>

@@ -6,7 +6,7 @@ import { safeImageUrl } from '../../../utils/safeUrl'
 import { vImageFailure } from '../../../utils/imageFailure'
 import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
 
-const props = withDefaults(defineProps<{ items: LiteratureBookData[]; activeIndex: number; loading?: boolean }>(), { loading: false })
+const props = withDefaults(defineProps<{ items: LiteratureBookData[], activeIndex: number, loading?: boolean }>(), { loading: false })
 const emit = defineEmits<{ select: [index: number] }>()
 const { t } = useI18n()
 const deck = ref<HTMLElement | null>(null)

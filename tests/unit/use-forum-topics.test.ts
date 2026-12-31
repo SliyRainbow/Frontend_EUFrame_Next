@@ -5,7 +5,7 @@ import { useForumTopics } from '../../app/composables/forum/useForumTopics'
 import { ApiError } from '../../app/services/http'
 import type { ForumTopicFilter, ForumTopicPage, ForumTopicSort, ForumTopicSummary } from '../../app/features/forum/api/forum'
 
-vi.mock('#imports', async original => {
+vi.mock('#imports', async (original) => {
   const imports = await original<typeof import('#imports')>()
   return { ...imports, useAsyncData: (...args: Parameters<typeof imports.useAsyncData>) => {
     const result = imports.useAsyncData(...args)

@@ -27,7 +27,7 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{
   close: []
-  membershipChange: [payload: { collected: boolean; collectionIds: string[] }]
+  membershipChange: [payload: { collected: boolean, collectionIds: string[] }]
 }>()
 
 const { t } = useI18n()

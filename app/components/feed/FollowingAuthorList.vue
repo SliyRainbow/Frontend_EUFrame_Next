@@ -79,8 +79,12 @@ watch([() => currentUser.value?.id, () => props.revision], () => load(1), { imme
     class="rounded-[var(--md-sys-shape-extra-large)] bg-[var(--ef-content-card-surface)] p-3"
   >
     <header class="flex items-baseline justify-between gap-2 px-1.5 pt-1">
-      <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">{{ t('feed.following.authors.title') }}</h2>
-      <p v-if="total" class="text-xs text-slate-500 dark:text-slate-400">{{ t('feed.following.authors.count', { count: total }) }}</p>
+      <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">
+        {{ t('feed.following.authors.title') }}
+      </h2>
+      <p v-if="total" class="text-xs text-slate-500 dark:text-slate-400">
+        {{ t('feed.following.authors.count', { count: total }) }}
+      </p>
     </header>
 
     <div v-if="!loaded" data-testid="following-authors-skeleton" class="mt-2 space-y-1">
@@ -139,7 +143,9 @@ watch([() => currentUser.value?.id, () => props.revision], () => load(1), { imme
           class="mt-1 w-full rounded-xl py-1.5 text-xs font-semibold text-blue-600 transition-colors hover:bg-[var(--md-sys-color-surface-container)] disabled:opacity-60 dark:text-blue-300"
           :disabled="loadingMore"
           @click="load(page + 1)"
-        >{{ t('feed.following.authors.loadMore') }}</button>
+        >
+          {{ t('feed.following.authors.loadMore') }}
+        </button>
       </li>
     </ul>
   </section>

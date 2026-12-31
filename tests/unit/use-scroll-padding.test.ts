@@ -207,7 +207,7 @@ describe('AppShell scroll-padding offset registry (WCAG 2.2 SC 2.4.11 / C43)', (
         const barRef = ref<HTMLElement | null>(null)
         useScrollPaddingOffset(barRef)
         return () => h('header', {
-          ref: (el) => {
+          'ref': (el) => {
             barRef.value = el as HTMLElement | null
             if (barRef.value) setElementHeight(barRef.value, props.height)
           },
@@ -282,7 +282,7 @@ describe('AppShell scroll-padding offset registry (WCAG 2.2 SC 2.4.11 / C43)', (
         const barRef = ref<HTMLElement | null>(null)
         useScrollPaddingOffset(barRef, { mediaQuery: '(max-width: 639px)' })
         return () => h('div', {
-          ref: (el) => {
+          'ref': (el) => {
             barRef.value = el as HTMLElement | null
             if (barRef.value) setElementHeight(barRef.value, 48)
           },
@@ -430,7 +430,7 @@ describe('AppShell scroll-padding offset registry (WCAG 2.2 SC 2.4.11 / C43)', (
         const barRef = ref<HTMLElement | null>(null)
         useScrollPaddingOffset(barRef)
         return () => h('header', {
-          ref: (el) => {
+          'ref': (el) => {
             barRef.value = el as HTMLElement | null
             if (barRef.value) setElementHeight(barRef.value, 50)
           },

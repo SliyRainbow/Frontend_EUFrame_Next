@@ -182,7 +182,7 @@ describe('messages page user blocking', () => {
   })
 
   it('ignores stale fetchBlockStatus responses after switching threads', async () => {
-    const deferred: Array<{ userId: string; resolve: (value: { blocked: boolean }) => void }> = []
+    const deferred: Array<{ userId: string, resolve: (value: { blocked: boolean }) => void }> = []
     blockApi.fetchBlockStatus.mockImplementation((targetUserId: string) => new Promise((resolve) => {
       deferred.push({ userId: targetUserId, resolve })
     }))

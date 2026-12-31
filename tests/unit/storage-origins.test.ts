@@ -64,7 +64,7 @@ describe('exactStorageOrigins', () => {
       'https://evil.test script-src',
       'https://user@file.eqmemory.cn',
       'https://file.eqmemory.cn:443',
-      "'self'",
+      '\'self\'',
       'blob:',
       42,
       null
@@ -156,7 +156,7 @@ describe('createStorageOrigins', () => {
 describe('createBrowserPolicyPatcher', () => {
   it('replaces frozen rules instead of editing them, without piling sources up', () => {
     const configured = deepFreeze({
-      headers: { contentSecurityPolicy: { 'default-src': ["'self'"], 'connect-src': ["'self'", 'blob:'] } },
+      headers: { contentSecurityPolicy: { 'default-src': ['\'self\''], 'connect-src': ['\'self\'', 'blob:'] } },
       nonce: true
     })
     const rules: Record<string, unknown> = { '/**': configured, '/plain': { headers: { xFrameOptions: 'DENY' } } }
@@ -169,35 +169,35 @@ describe('createBrowserPolicyPatcher', () => {
       nonce: true,
       headers: {
         contentSecurityPolicy: {
-          'default-src': ["'self'"],
-          'connect-src': ["'self'", 'blob:', 'https://file.eqmemory.cn', 'https://acct.r2.cloudflarestorage.com']
+          'default-src': ['\'self\''],
+          'connect-src': ['\'self\'', 'blob:', 'https://file.eqmemory.cn', 'https://acct.r2.cloudflarestorage.com']
         }
       }
     })
-    expect(configured.headers.contentSecurityPolicy['connect-src']).toEqual(["'self'", 'blob:'])
+    expect(configured.headers.contentSecurityPolicy['connect-src']).toEqual(['\'self\'', 'blob:'])
     expect(rules['/plain']).toEqual({ headers: { xFrameOptions: 'DENY' } })
 
     patch(rules, [])
-    expect(rules['/**']).toMatchObject({ headers: { contentSecurityPolicy: { 'connect-src': ["'self'", 'blob:'] } } })
+    expect(rules['/**']).toMatchObject({ headers: { contentSecurityPolicy: { 'connect-src': ['\'self\'', 'blob:'] } } })
   })
 
   it('keeps payment destinations separate from storage and revokes a replaced gateway', () => {
     const rules = { '/**': { headers: { contentSecurityPolicy: {
-      'connect-src': ["'self'"], 'form-action': ["'self'"]
+      'connect-src': ['\'self\''], 'form-action': ['\'self\'']
     } } } }
     const patch = createBrowserPolicyPatcher()
     patch(rules, ['https://storage.example.test'], ['https://pay.example.test'])
     patch(rules, ['https://storage.example.test'], ['https://newpay.example.test'])
-    expect(rules['/**'].headers.contentSecurityPolicy['form-action']).toEqual(["'self'", 'https://newpay.example.test'])
-    expect(rules['/**'].headers.contentSecurityPolicy['connect-src']).toEqual(["'self'", 'https://storage.example.test'])
+    expect(rules['/**'].headers.contentSecurityPolicy['form-action']).toEqual(['\'self\'', 'https://newpay.example.test'])
+    expect(rules['/**'].headers.contentSecurityPolicy['connect-src']).toEqual(['\'self\'', 'https://storage.example.test'])
     patch(rules, [], [])
-    expect(rules['/**'].headers.contentSecurityPolicy['form-action']).toEqual(["'self'"])
+    expect(rules['/**'].headers.contentSecurityPolicy['form-action']).toEqual(['\'self\''])
   })
 
   it('leaves rules without connect-src alone, since those fall back to default-src', () => {
-    const rules: Record<string, unknown> = { '/**': { headers: { contentSecurityPolicy: { 'default-src': ["'self'"] } } } }
+    const rules: Record<string, unknown> = { '/**': { headers: { contentSecurityPolicy: { 'default-src': ['\'self\''] } } } }
     createBrowserPolicyPatcher()(rules, ['https://file.eqmemory.cn'])
-    expect(rules['/**']).toEqual({ headers: { contentSecurityPolicy: { 'default-src': ["'self'"] } } })
+    expect(rules['/**']).toEqual({ headers: { contentSecurityPolicy: { 'default-src': ['\'self\''] } } })
   })
 })
 
@@ -273,7 +273,7 @@ describe('storage origins plugin', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
     expect(fetchMock).toHaveBeenCalledWith('http://backend.test/api/v1/system/storage/origins', { timeout: 5000 })
     const csp = await renderPage(nitroApp)
-    expect(csp).toContain("form-action 'self' https://pay.example.test;")
+    expect(csp).toContain('form-action \'self\' https://pay.example.test;')
     expect(csp).not.toMatch(/form-action[^;]*[ *]https:[ ;]/)
     expect(csp).toMatch(/connect-src 'self' blob: \S+ \S+ https:\/\/file\.eqmemory\.cn;/)
     expect(csp).not.toMatch(/connect-src[^;]* https:[ ;]/)

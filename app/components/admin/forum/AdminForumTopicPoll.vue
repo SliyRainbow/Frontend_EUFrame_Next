@@ -72,7 +72,9 @@ const options = computed(() => props.poll.options.map((option, index) => {
         <time v-if="poll.endAt" :datetime="poll.endAt">{{ deadline }}</time>
         <span v-else>{{ deadline }}</span>
       </div>
-      <p v-if="multiple && hasVotes" class="m-0">{{ t(`${NS}.voteShare`) }}</p>
+      <p v-if="multiple && hasVotes" class="m-0">
+        {{ t(`${NS}.voteShare`) }}
+      </p>
     </footer>
   </section>
 </template>

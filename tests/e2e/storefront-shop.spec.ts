@@ -21,7 +21,7 @@ async function mockShop(page: Page) {
   page.on('pageerror', error => errors.push(error.message))
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await mockAuthenticatedBackground(page)
-  await page.route('**/api/v1/me/profile', route => route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
+  await page.route('**/api/v1/me/profile', route => route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, 'api.authentication_required') }))
   await page.route('**/api/v1/system/settings', route => fulfill(route, {}))
   await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { terms: [] }))
   await page.route(`**/api/v1/commerce/storefront/products/${productId}`, route => fulfill(route, product()))
@@ -36,7 +36,7 @@ async function mockShop(page: Page) {
     shipping: { feeAmount: '0', feePoints: 0, freeOverAmount: null, freeOverPoints: null }, spendDiscount: null
   }))
   await page.route('**/api/v1/commerce/storefront/categories', route => fulfill(route, [{ id: '1', parentId: null, slug: 'physical', displayName: '实物周边', description: null }]))
-  await page.route('**/api/v1/commerce/storefront/products?**', route => {
+  await page.route('**/api/v1/commerce/storefront/products?**', (route) => {
     const query = new URL(route.request().url()).searchParams
     queries.push(query)
     const pageNumber = Number(query.get('page'))
@@ -62,7 +62,7 @@ test('shop navigation shares the catalogue and retains merchant scope through se
   const store = page.getByTestId('storefront-shop-page')
   await expect(store.getByRole('heading', { name: shop.displayName })).toBeVisible()
   await expect(store.getByTestId('product-card')).toHaveCount(20)
-  await page.getByTestId('app-content').evaluate(element => { element.scrollTop = element.scrollHeight })
+  await page.getByTestId('app-content').evaluate((element) => { element.scrollTop = element.scrollHeight })
   await expect(store.getByTestId('product-card')).toHaveCount(23)
   await store.getByTestId('shop-search').fill('纪念')
   await store.getByRole('button', { name: '搜索', exact: true }).click()
@@ -75,7 +75,7 @@ test('shop navigation shares the catalogue and retains merchant scope through se
     await page.emulateMedia({ colorScheme: theme })
     for (const width of info.project.name.includes('mobile') ? [412, 320] : [1440, 1024]) {
       await page.setViewportSize({ width, height: 1000 })
-      await page.getByTestId('app-content').evaluate(element => { element.scrollTop = 0 })
+      await page.getByTestId('app-content').evaluate((element) => { element.scrollTop = 0 })
       expect(await store.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
       await page.screenshot({ path: info.outputPath(`shop-${width}-${theme}.png`), scale: 'css' })
     }
@@ -87,7 +87,8 @@ test('a failed shop profile supports retry without showing unrelated products', 
   await mockShop(page)
   let failed = true
   await page.route(`**/api/v1/commerce/storefront/shops/${shopId}`, route => failed
-    ? route.fulfill({ status: 503, contentType: 'application/problem+json', json: apiProblem(503, "api.unavailable") }) : fulfill(route, shop))
+    ? route.fulfill({ status: 503, contentType: 'application/problem+json', json: apiProblem(503, 'api.unavailable') })
+    : fulfill(route, shop))
   await openProduct(page)
   await page.getByTestId('shop-visit').click()
   const store = page.getByTestId('storefront-shop-page')
@@ -105,11 +106,11 @@ test('guest support preserves the shop and product after login, and product info
   let contactCalls = 0
   const unexpectedResponses: string[] = []
   const failedRequests: string[] = []
-  page.on('requestfailed', request => {
+  page.on('requestfailed', (request) => {
     const path = new URL(request.url()).pathname
     if (path.startsWith('/api/')) failedRequests.push(`${request.failure()?.errorText} ${path}`)
   })
-  page.on('response', response => {
+  page.on('response', (response) => {
     const url = new URL(response.url())
     if (url.pathname.startsWith('/api/') && response.status() >= 400 && !['/api/v1/me/profile', '/api/v1/auth/socket/ticket'].includes(url.pathname)) {
       unexpectedResponses.push(`${response.status()} ${url.pathname}`)
@@ -118,9 +119,10 @@ test('guest support preserves the shop and product after login, and product info
   await page.route('**/api/v1/me/theme', route => fulfill(route, null))
   await page.route('**/api/v1/messages/notifications/unread', route => fulfill(route, { total: 0 }))
   await page.route('**/api/v1/commerce/favorites/contains**', route => fulfill(route, []))
-  await page.route('**/api/v1/me/profile', route => authenticated ? fulfill(route, account)
-    : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
-  await page.route('**/api/v1/auth/login', async route => {
+  await page.route('**/api/v1/me/profile', route => authenticated
+    ? fulfill(route, account)
+    : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, 'api.authentication_required') }))
+  await page.route('**/api/v1/auth/login', async (route) => {
     authenticated = true
     await page.context().addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     return fulfill(route, { token: '', user: account })
@@ -130,8 +132,9 @@ test('guest support preserves the shop and product after login, and product info
   await page.route('**/api/v1/messages/history?**', route => fulfill(route, { list: [], page: 0, size: 30, total: 0, hasMore: false }))
   await page.route('**/api/v1/messages/conversations/*/read', route => fulfill(route, { updated: 0 }))
   await page.route('**/api/v1/me/blocks/994811', route => route.request().method() === 'GET'
-    ? fulfill(route, { blocked: false }) : route.fallback())
-  await page.route(`**/api/v1/commerce/shops/${shopId}/contact?**`, route => {
+    ? fulfill(route, { blocked: false })
+    : route.fallback())
+  await page.route(`**/api/v1/commerce/shops/${shopId}/contact?**`, (route) => {
     contactCalls++
     expect(new URL(route.request().url()).searchParams.get('productId')).toBe(productId)
     return fulfill(route, { shop, userId: '994811', displayName: '小铺店主', avatarUrl: null, product: { id: productId, title: product().title, coverUrl: null } })
@@ -174,7 +177,7 @@ test('switching shops replaces the cached catalogue and keeps unavailable shops 
   const secondShopId = '994901'
   await page.route('**/api/v1/commerce/storefront/products/995001', route => fulfill(route, { ...product('995001'), merchantId: secondShopId, merchantName: '另一间小铺' }))
   await page.route(`**/api/v1/commerce/storefront/shops/${secondShopId}`, route => fulfill(route, { ...shop, id: secondShopId, displayName: '另一间小铺' }))
-  await page.route('**/api/v1/commerce/storefront/products?**', route => {
+  await page.route('**/api/v1/commerce/storefront/products?**', (route) => {
     const merchantId = new URL(route.request().url()).searchParams.get('merchantId')
     return fulfill(route, { content: [{ ...product('995001'), title: merchantId === shopId ? '第一间店商品' : '第二间店商品', merchantId }], totalElements: 1, totalPages: 1, number: 0, size: 20 })
   })
@@ -191,7 +194,7 @@ test('switching shops replaces the cached catalogue and keeps unavailable shops 
 
 test('a closed shop displays a not-found state without empty-catalogue messaging', async ({ page }) => {
   await mockShop(page)
-  await page.route(`**/api/v1/commerce/storefront/shops/${shopId}`, route => route.fulfill({ status: 404, contentType: 'application/problem+json', json: apiProblem(404, "api.not_found") }))
+  await page.route(`**/api/v1/commerce/storefront/shops/${shopId}`, route => route.fulfill({ status: 404, contentType: 'application/problem+json', json: apiProblem(404, 'api.not_found') }))
   await openProduct(page)
   await page.getByTestId('shop-visit').click()
   await expect(page.getByTestId('storefront-shop-page')).toContainText('店铺不存在或暂未营业')

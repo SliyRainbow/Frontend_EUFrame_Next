@@ -24,7 +24,7 @@ const withdrawalApi = vi.hoisted(() => ({
   rejectWithdrawal: vi.fn()
 }))
 // isWithdrawalStale 用真的：409 / 404 算不算「页面过时了」正是要钉住的行为
-vi.mock('../../app/features/commerce/api/withdrawalAdmin', async (importOriginal) => ({
+vi.mock('../../app/features/commerce/api/withdrawalAdmin', async importOriginal => ({
   ...(await importOriginal<typeof import('../../app/features/commerce/api/withdrawalAdmin')>()),
   ...withdrawalApi
 }))
@@ -132,7 +132,7 @@ function storedEverywhere(): string {
 describe('AdminCommerceWithdrawalsPage', () => {
   it('discards a full payout account arriving after the administrator session changes', async () => {
     let finish!: (value: WithdrawalPayout) => void
-    withdrawalApi.startWithdrawalPayout.mockReturnValue(new Promise(resolve => { finish = resolve }))
+    withdrawalApi.startWithdrawalPayout.mockReturnValue(new Promise((resolve) => { finish = resolve }))
     const wrapper = await mountOn('PROCESSING', [mine()])
     await click(wrapper, 'admin-withdrawals-continue-7001')
     const loads = withdrawalApi.fetchAdminWithdrawals.mock.calls.length
@@ -148,7 +148,7 @@ describe('AdminCommerceWithdrawalsPage', () => {
 
   it('does not reload withdrawals or announce an old rejection after logout', async () => {
     let finish!: (value: AdminWithdrawal) => void
-    withdrawalApi.rejectWithdrawal.mockReturnValue(new Promise(resolve => { finish = resolve }))
+    withdrawalApi.rejectWithdrawal.mockReturnValue(new Promise((resolve) => { finish = resolve }))
     const wrapper = await mountOn(null, [withdrawal()])
     await click(wrapper, 'admin-withdrawals-reject-7001')
     await typeInto(wrapper, 'admin-withdrawals-reject-reason', '核对不符')
@@ -204,7 +204,7 @@ describe('AdminCommerceWithdrawalsPage', () => {
     expect(withdrawalApi.fetchAdminWithdrawals).toHaveBeenLastCalledWith({ status: 'PROCESSING', page: 1, size: 20 }, expect.anything())
     expect(useRouter().replace).toHaveBeenLastCalledWith({ query: { status: 'PROCESSING', page: undefined } })
 
-    const next = wrapper.findAll('md-outlined-button').find((button) => button.text().includes('下一页'))!
+    const next = wrapper.findAll('md-outlined-button').find(button => button.text().includes('下一页'))!
     await next.trigger('click')
     await flushPromises()
 

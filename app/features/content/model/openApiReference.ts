@@ -42,19 +42,19 @@ export interface RawOpenApiRequestBody {
 
 export interface RawOpenApiResponse {
   description?: string
-  headers?: Record<string, { description?: string; schema?: RawOpenApiSchema }>
+  headers?: Record<string, { description?: string, schema?: RawOpenApiSchema }>
   content?: Record<string, RawOpenApiMediaType>
 }
 
 export interface RawOpenApiOperation {
-  tags?: string[]
-  summary?: string
-  description?: string
-  operationId?: string
-  parameters?: RawOpenApiParameter[]
-  requestBody?: RawOpenApiRequestBody
-  responses?: Record<string, RawOpenApiResponse>
-  security?: Array<Record<string, string[]>>
+  'tags'?: string[]
+  'summary'?: string
+  'description'?: string
+  'operationId'?: string
+  'parameters'?: RawOpenApiParameter[]
+  'requestBody'?: RawOpenApiRequestBody
+  'responses'?: Record<string, RawOpenApiResponse>
+  'security'?: Array<Record<string, string[]>>
   'x-audience'?: string
   'x-url-access'?: string
   'x-api-contract'?: string
@@ -62,8 +62,8 @@ export interface RawOpenApiOperation {
 }
 
 export interface RawOpenApiTag {
-  name: string
-  description?: string
+  'name': string
+  'description'?: string
   'x-domain'?: string
 }
 

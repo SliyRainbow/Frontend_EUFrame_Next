@@ -71,8 +71,8 @@ describe('checkout grouping', () => {
       cartItem({ itemId: '13', skuId: '23', productTitle: '徽章' })
     ])
 
-    expect(groups.map((g) => g.merchantId)).toEqual(['41', '42'])
-    expect(groups[0]!.lines.map((l) => l.key)).toEqual(['11', '13'])
+    expect(groups.map(g => g.merchantId)).toEqual(['41', '42'])
+    expect(groups[0]!.lines.map(l => l.key)).toEqual(['11', '13'])
     expect(groups[0]!.lines[0]).toMatchObject({ skuId: '21', unitAmount: '39.90', imageUrl: 'https://cdn.example.com/a.png' })
     expect(itemCount(groups)).toBe(6)
   })
@@ -141,7 +141,7 @@ describe('checkout payability and quotes', () => {
 
     const [priced] = applyQuotes([shop], [quote])
     // 限时折扣刚开始：报价里的折后价顶替页面早先拿到的价；报价里没有的行照旧
-    expect(priced!.lines.map((item) => [item.unitAmount, item.unitPoints])).toEqual([['31.92', 320], ['9.90', null]])
+    expect(priced!.lines.map(item => [item.unitAmount, item.unitPoints])).toEqual([['31.92', 320], ['9.90', null]])
     expect(applyQuotes([shop], null)).toEqual([shop])
   })
 
@@ -171,7 +171,7 @@ describe('checkout payability and quotes', () => {
     // 现金类付法下只收积分的组照旧付积分
     expect([settlementCurrency(pointsOnly, 'CASH'), settlementCurrency(pointsOnly, 'POINTS')]).toEqual(['points', 'points'])
     expect([settlementCurrency(cashOnly, 'CASH'), settlementCurrency(cashOnly, 'POINTS')]).toEqual(['cash', null])
-    expect(CHECKOUT_PAY_METHODS.map((method) => settlementCurrency(mixed, method))).toEqual([null, null, null])
+    expect(CHECKOUT_PAY_METHODS.map(method => settlementCurrency(mixed, method))).toEqual([null, null, null])
   })
 })
 
@@ -182,7 +182,7 @@ describe('pay method options', () => {
   it('greys out the wallet when the balance is short and falls back to online payment', () => {
     const options = payMethodOptions(cashOnly, cashQuotes, { balance: '39.99', points: 1000 })
 
-    expect(options.map((o) => [o.method, o.available, o.reason])).toEqual([
+    expect(options.map(o => [o.method, o.available, o.reason])).toEqual([
       ['BALANCE', false, 'insufficient'],
       ['CASH', true, null],
       ['POINTS', false, 'unsupported']

@@ -25,16 +25,16 @@ function product(overrides: Partial<StorefrontProduct> = {}): StorefrontProduct 
   }
 }
 
-async function openProduct(page: Page, detail = product(), options: { failImage?: () => boolean; failProduct?: () => boolean; delayProduct?: Promise<void>; reducedMotion?: 'reduce' | 'no-preference'; offers?: ShopOffers } = {}) {
+async function openProduct(page: Page, detail = product(), options: { failImage?: () => boolean, failProduct?: () => boolean, delayProduct?: Promise<void>, reducedMotion?: 'reduce' | 'no-preference', offers?: ShopOffers } = {}) {
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
   await page.emulateMedia({ reducedMotion: options.reducedMotion ?? 'reduce' })
-  await page.route('**/api/v1/me/profile', route => route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
+  await page.route('**/api/v1/me/profile', route => route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, 'api.authentication_required') }))
   await page.route('**/api/v1/system/settings', route => fulfill(route, {}))
   await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { terms: [] }))
-  await page.route(`**/api/v1/commerce/storefront/products/${productId}`, async route => {
+  await page.route(`**/api/v1/commerce/storefront/products/${productId}`, async (route) => {
     await options.delayProduct
-    if (options.failProduct?.()) return route.fulfill({ status: 503, contentType: 'application/problem+json', json: apiProblem(503, "api.unavailable") })
+    if (options.failProduct?.()) return route.fulfill({ status: 503, contentType: 'application/problem+json', json: apiProblem(503, 'api.unavailable') })
     return fulfill(route, detail)
   })
   await page.route(`**/api/v1/commerce/storefront/products/${productId}/evaluations/summary`, route => fulfill(route, {
@@ -45,7 +45,7 @@ async function openProduct(page: Page, detail = product(), options: { failImage?
   await page.route('**/api/v1/commerce/storefront/shops/*/offers', route => fulfill(route, options.offers ?? {
     shipping: { feeAmount: '0.00', feePoints: 0, freeOverAmount: null, freeOverPoints: null }, spendDiscount: null
   }))
-  await page.route('**/product-layout-*.svg', route => {
+  await page.route('**/product-layout-*.svg', (route) => {
     if (options.failImage?.()) return route.fulfill({ status: 503, headers: { 'cache-control': 'no-store' }, body: '' })
     const back = route.request().url().includes('back')
     return route.fulfill({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="${back ? 1000 : 800}"><rect width="100%" height="100%" fill="#e8e3dc"/><rect x="120" y="100" width="560" height="600" rx="10" fill="#b3d0ca"/><path d="M140 500 Q300 80 650 250 L650 680 H140Z" fill="#9482b4"/><circle cx="440" cy="320" r="100" fill="#ead7ac"/><path d="M160 130L650 650M200 100L670 570" stroke="#f9f4e7" stroke-width="8"/></svg>` })
@@ -56,7 +56,7 @@ async function openProduct(page: Page, detail = product(), options: { failImage?
 }
 
 async function expectShippingAligned(page: Page) {
-  const offset = await page.getByTestId('shop-offers-shipping').evaluate(element => {
+  const offset = await page.getByTestId('shop-offers-shipping').evaluate((element) => {
     const labelRange = document.createRange()
     const textRange = document.createRange()
     labelRange.selectNodeContents(element.previousElementSibling!)
@@ -151,7 +151,7 @@ test('product layout balances both columns and keeps mobile purchase actions rea
     await page.emulateMedia({ colorScheme: theme })
     for (const width of info.project.name.includes('mobile') ? [412, 320] : [3440, 2560, 1920, 1440, 1024]) {
       await page.setViewportSize({ width, height: width >= 2560 ? 1440 : 1000 })
-      await page.getByTestId('app-content').evaluate(element => { element.scrollTop = 0 })
+      await page.getByTestId('app-content').evaluate((element) => { element.scrollTop = 0 })
       const bounds = (await page.getByTestId('market-detail-page').boundingBox())!
       const gallery = (await page.getByTestId('product-image-gallery').boundingBox())!
       const seller = (await page.getByTestId('market-detail-seller').boundingBox())!
@@ -159,7 +159,7 @@ test('product layout balances both columns and keeps mobile purchase actions rea
       const information = (await page.getByTestId('market-detail-information').boundingBox())!
       const rail = (await page.getByTestId('market-detail-gallery').boundingBox())!
       const stage = (await page.getByTestId('market-detail-image-stage').boundingBox())!
-      const availableWidth = await page.getByTestId('app-content').evaluate(element => {
+      const availableWidth = await page.getByTestId('app-content').evaluate((element) => {
         const style = getComputedStyle(element)
         return element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
       })
@@ -178,7 +178,7 @@ test('product layout balances both columns and keeps mobile purchase actions rea
         await expect(page.getByTestId('footer-actions').getByTestId('market-detail-buy')).toBeVisible()
       }
       for (const id of ['market-detail-add-cart', 'market-detail-buy']) {
-        const label = await page.getByTestId(id).evaluate(element => {
+        const label = await page.getByTestId(id).evaluate((element) => {
           const text = element.shadowRoot?.querySelector('.label')
           return text ? { width: text.clientWidth, content: text.scrollWidth } : null
         })
@@ -284,7 +284,7 @@ test('sparse and sold-out products keep truthful states and no blank sections', 
 
 test('loading uses the final column widths and a product failure can be retried', async ({ page }) => {
   let release!: () => void
-  const gate = new Promise<void>(resolve => { release = resolve })
+  const gate = new Promise<void>((resolve) => { release = resolve })
   let failed = true
   await openProduct(page, product(), { delayProduct: gate, failProduct: () => failed })
   const skeleton = page.getByTestId('market-detail-skeleton')
@@ -307,7 +307,7 @@ test('long names, many images and enlarged text remain usable', async ({ page },
   await page.setViewportSize({ width: info.project.name.includes('mobile') ? 320 : 1440, height: 1000 })
   const errors = await openProduct(page, detail)
   await expect(page.getByTestId('market-detail-title')).toBeVisible()
-  await page.locator('html').evaluate(element => { element.style.fontSize = '125%' })
+  await page.locator('html').evaluate((element) => { element.style.fontSize = '125%' })
   await expect(page.getByTestId('market-detail-gallery').getByRole('button')).toHaveCount(20)
   expect(await page.getByTestId('market-detail-page').evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
   await page.getByTestId('market-detail-gallery-19').click()
@@ -376,7 +376,7 @@ test('price numbers interpolate in both directions and settle on the latest quan
   expect(changed.down.samples.at(-1)).toBe(17)
   expect(changed.interrupted.samples.at(-1)).toBe(51)
   expect(changed.interrupted.samples.every(value => value >= 17 && value <= 51)).toBe(true)
-  for (const transition of Object.values(changed)) expect(transition.maxDisplacement).toBeLessThan(.5)
+  for (const transition of Object.values(changed)) expect(transition.maxDisplacement).toBeLessThan(0.5)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
   await page.getByTestId('market-detail-quantity-minus').click()

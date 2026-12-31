@@ -41,7 +41,7 @@ describe('content authoring draft payloads', () => {
           title: 'Episode one',
           position: 0,
           videoAssetId: '9223372036854775805',
-          posterAssetId: '9223372036854775804',
+          posterAssetId: '9223372036854775804'
 
         }]
       }

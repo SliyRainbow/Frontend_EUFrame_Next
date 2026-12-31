@@ -27,7 +27,7 @@ import { extname, join, relative, resolve } from 'node:path'
 
 const CARDS_DIR = 'app/components/content/cards'
 
-const FORBIDDEN_CLASSES: Array<{ pattern: RegExp; reason: string }> = [
+const FORBIDDEN_CLASSES: Array<{ pattern: RegExp, reason: string }> = [
   { pattern: /(?:group-)?hover:-?translate-y-[\w.[\]-]+/gu, reason: '悬停上浮' },
   { pattern: /(?:group-)?hover:shadow(?:-[\w.[\](),/-]+)?/gu, reason: '悬停阴影' },
   { pattern: /\btransition-all\b/gu, reason: 'transition-all' }

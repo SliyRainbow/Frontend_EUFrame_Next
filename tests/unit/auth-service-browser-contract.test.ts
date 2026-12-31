@@ -41,7 +41,7 @@ describe('browser auth service contract', () => {
 
   it('does not mistake a 403 for a missing session', async () => {
     // 403 是「登录了但无权」，不是没登录：不能悄悄当成游客
-    const fetcher = vi.fn().mockRejectedValue({ statusCode: 403, data: apiProblem(403, "api.forbidden") })
+    const fetcher = vi.fn().mockRejectedValue({ statusCode: 403, data: apiProblem(403, 'api.forbidden') })
     await expect(fetchCurrentSession({ fetcher })).rejects.toMatchObject({ status: 403 })
   })
 

@@ -242,17 +242,31 @@ function merchantLabel(withdrawal: AdminWithdrawal): string {
         data-testid="admin-withdrawal-payout-warning"
         class="space-y-2 rounded-[var(--md-sys-shape-medium)] bg-[var(--md-custom-color-warning-container)] p-3 leading-6 text-[var(--md-custom-color-on-warning-container)]"
       >
-        <p class="font-semibold">{{ t(`${PAGE}.payout.warningTitle`) }}</p>
+        <p class="font-semibold">
+          {{ t(`${PAGE}.payout.warningTitle`) }}
+        </p>
         <p>{{ t(`${PAGE}.payout.warning`) }}</p>
       </div>
       <dl class="grid gap-x-4 gap-y-1.5 sm:grid-cols-[6rem_minmax(0,1fr)]">
-        <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.payout.fields.withdrawalNo`) }}</dt>
-        <dd class="font-mono text-xs">{{ withdrawal.withdrawalNo }}</dd>
-        <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.payout.fields.merchant`) }}</dt>
+        <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t(`${PAGE}.payout.fields.withdrawalNo`) }}
+        </dt>
+        <dd class="font-mono text-xs">
+          {{ withdrawal.withdrawalNo }}
+        </dd>
+        <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t(`${PAGE}.payout.fields.merchant`) }}
+        </dt>
         <dd>{{ merchantLabel(withdrawal) }}</dd>
-        <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.payout.fields.amount`) }}</dt>
-        <dd class="font-medium tabular-nums">{{ money(withdrawal.amount) }}</dd>
-        <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.payout.fields.account`) }}</dt>
+        <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t(`${PAGE}.payout.fields.amount`) }}
+        </dt>
+        <dd class="font-medium tabular-nums">
+          {{ money(withdrawal.amount) }}
+        </dd>
+        <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t(`${PAGE}.payout.fields.account`) }}
+        </dt>
         <dd>
           {{ t(`admin.commerce.payoutMethod.${withdrawal.payoutMethod}`) }} · <span class="font-mono">{{ withdrawal.accountMask }}</span>
           <span v-if="withdrawal.bankName" class="text-[var(--md-sys-color-on-surface-variant)]"> · {{ withdrawal.bankName }}</span>
@@ -274,13 +288,25 @@ function merchantLabel(withdrawal: AdminWithdrawal): string {
           data-testid="admin-withdrawal-payout-details"
           class="grid gap-x-4 gap-y-2 rounded-[var(--md-sys-shape-medium)] p-3 sm:grid-cols-[6rem_minmax(0,1fr)]"
         >
-          <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.payout.fields.amount`) }}</dt>
-          <dd data-testid="admin-withdrawal-payout-amount" class="text-lg font-semibold tabular-nums">{{ money(payout.withdrawal.amount) }}</dd>
-          <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.payout.fields.method`) }}</dt>
+          <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t(`${PAGE}.payout.fields.amount`) }}
+          </dt>
+          <dd data-testid="admin-withdrawal-payout-amount" class="text-lg font-semibold tabular-nums">
+            {{ money(payout.withdrawal.amount) }}
+          </dd>
+          <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t(`${PAGE}.payout.fields.method`) }}
+          </dt>
           <dd>{{ t(`admin.commerce.payoutMethod.${payout.withdrawal.payoutMethod}`) }}</dd>
-          <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.payout.fields.holder`) }}</dt>
-          <dd data-testid="admin-withdrawal-payout-holder" class="font-medium">{{ payout.holderName }}</dd>
-          <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.payout.fields.accountNo`) }}</dt>
+          <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t(`${PAGE}.payout.fields.holder`) }}
+          </dt>
+          <dd data-testid="admin-withdrawal-payout-holder" class="font-medium">
+            {{ payout.holderName }}
+          </dd>
+          <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t(`${PAGE}.payout.fields.accountNo`) }}
+          </dt>
           <dd>
             <AdminCopyableText
               :value="payout.accountNo"
@@ -289,10 +315,16 @@ function merchantLabel(withdrawal: AdminWithdrawal): string {
             />
           </dd>
           <template v-if="payout.withdrawal.bankName">
-            <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.payout.fields.bank`) }}</dt>
-            <dd data-testid="admin-withdrawal-payout-bank">{{ payout.withdrawal.bankName }}</dd>
+            <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t(`${PAGE}.payout.fields.bank`) }}
+            </dt>
+            <dd data-testid="admin-withdrawal-payout-bank">
+              {{ payout.withdrawal.bankName }}
+            </dd>
           </template>
-          <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.payout.fields.merchant`) }}</dt>
+          <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t(`${PAGE}.payout.fields.merchant`) }}
+          </dt>
           <dd>{{ merchantLabel(payout.withdrawal) }}</dd>
         </dl>
 
@@ -301,20 +333,32 @@ function merchantLabel(withdrawal: AdminWithdrawal): string {
           data-testid="admin-withdrawal-payout-funds"
           class="space-y-2 rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-surface-container)] p-3"
         >
-          <h3 class="text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.payout.funds.title`) }}</h3>
-          <p v-if="fundsPending" class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.payout.funds.loading`) }}</p>
+          <h3 class="text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t(`${PAGE}.payout.funds.title`) }}
+          </h3>
+          <p v-if="fundsPending" class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t(`${PAGE}.payout.funds.loading`) }}
+          </p>
           <p v-else-if="fundsFailed" data-testid="admin-withdrawal-payout-funds-failed" class="text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]">
             {{ t(`${PAGE}.payout.funds.failed`) }}
           </p>
           <template v-else-if="funds">
             <dl class="grid grid-cols-2 gap-3">
               <div>
-                <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.payout.funds.available`) }}</dt>
-                <dd data-testid="admin-withdrawal-payout-available" class="font-medium tabular-nums">{{ money(funds.availableAmount) }}</dd>
+                <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                  {{ t(`${PAGE}.payout.funds.available`) }}
+                </dt>
+                <dd data-testid="admin-withdrawal-payout-available" class="font-medium tabular-nums">
+                  {{ money(funds.availableAmount) }}
+                </dd>
               </div>
               <div>
-                <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.payout.funds.withdrawing`) }}</dt>
-                <dd data-testid="admin-withdrawal-payout-withdrawing" class="font-medium tabular-nums">{{ money(funds.withdrawingAmount) }}</dd>
+                <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                  {{ t(`${PAGE}.payout.funds.withdrawing`) }}
+                </dt>
+                <dd data-testid="admin-withdrawal-payout-withdrawing" class="font-medium tabular-nums">
+                  {{ money(funds.withdrawingAmount) }}
+                </dd>
               </div>
             </dl>
             <p
@@ -324,7 +368,9 @@ function merchantLabel(withdrawal: AdminWithdrawal): string {
             >
               {{ t(`${PAGE}.payout.funds.mismatch`, { withdrawing: money(funds.withdrawingAmount), amount: money(payout.withdrawal.amount) }) }}
             </p>
-            <p v-else class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.payout.funds.match`) }}</p>
+            <p v-else class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t(`${PAGE}.payout.funds.match`) }}
+            </p>
           </template>
         </section>
       </template>
@@ -332,12 +378,22 @@ function merchantLabel(withdrawal: AdminWithdrawal): string {
       <!-- 登记打款：钱已经转出去了，记下流水号 -->
       <template v-else-if="step === 'paid'">
         <dl class="grid gap-x-4 gap-y-1.5 rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-surface-container)] p-3 sm:grid-cols-[6rem_minmax(0,1fr)]">
-          <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.payout.fields.amount`) }}</dt>
-          <dd class="font-medium tabular-nums">{{ money(payout.withdrawal.amount) }}</dd>
-          <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.payout.fields.holder`) }}</dt>
+          <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t(`${PAGE}.payout.fields.amount`) }}
+          </dt>
+          <dd class="font-medium tabular-nums">
+            {{ money(payout.withdrawal.amount) }}
+          </dd>
+          <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t(`${PAGE}.payout.fields.holder`) }}
+          </dt>
           <dd>{{ payout.holderName }}</dd>
-          <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.payout.fields.accountNo`) }}</dt>
-          <dd class="break-all font-mono text-xs">{{ payout.accountNo }}</dd>
+          <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t(`${PAGE}.payout.fields.accountNo`) }}
+          </dt>
+          <dd class="break-all font-mono text-xs">
+            {{ payout.accountNo }}
+          </dd>
         </dl>
         <p
           data-testid="admin-withdrawal-payout-consequence"
@@ -359,7 +415,9 @@ function merchantLabel(withdrawal: AdminWithdrawal): string {
               :aria-label="t(`${PAGE}.payout.paid.reference`)"
             >
           </label>
-          <p class="ui-dialog-field__hint m-0">{{ t(`${PAGE}.payout.paid.referenceHint`, { max: PAYMENT_REFERENCE_MAX_LENGTH }) }}</p>
+          <p class="ui-dialog-field__hint m-0">
+            {{ t(`${PAGE}.payout.paid.referenceHint`, { max: PAYMENT_REFERENCE_MAX_LENGTH }) }}
+          </p>
         </div>
       </template>
 
@@ -369,7 +427,9 @@ function merchantLabel(withdrawal: AdminWithdrawal): string {
           data-testid="admin-withdrawal-payout-consequence"
           class="space-y-2 rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-error-container)] p-3 leading-6 text-[var(--md-sys-color-on-error-container)]"
         >
-          <p class="font-semibold">{{ t(`${PAGE}.payout.rejectWarning`) }}</p>
+          <p class="font-semibold">
+            {{ t(`${PAGE}.payout.rejectWarning`) }}
+          </p>
           <p>{{ t(`${PAGE}.reject.consequence`) }}</p>
         </div>
         <div class="ui-dialog-field-group">
@@ -386,14 +446,18 @@ function merchantLabel(withdrawal: AdminWithdrawal): string {
               :aria-label="t(`${PAGE}.reject.reason`)"
             />
           </label>
-          <p class="ui-dialog-field__hint m-0">{{ t(`${PAGE}.reject.reasonHint`, { max: WITHDRAWAL_REJECT_REASON_MAX_LENGTH }) }}</p>
+          <p class="ui-dialog-field__hint m-0">
+            {{ t(`${PAGE}.reject.reasonHint`, { max: WITHDRAWAL_REJECT_REASON_MAX_LENGTH }) }}
+          </p>
         </div>
       </template>
     </div>
 
     <template #actions>
       <template v-if="step === 'confirm'">
-        <button type="button" data-testid="admin-withdrawal-payout-cancel" class="ui-dialog-btn ui-dialog-btn--text" @click="close">{{ t('common.cancel') }}</button>
+        <button type="button" data-testid="admin-withdrawal-payout-cancel" class="ui-dialog-btn ui-dialog-btn--text" @click="close">
+          {{ t('common.cancel') }}
+        </button>
         <button type="button" data-testid="admin-withdrawal-payout-claim" :disabled="busy" class="ui-dialog-btn ui-dialog-btn--primary" @click="claim">
           {{ t(`${PAGE}.payout.claim`) }}
         </button>
@@ -402,7 +466,9 @@ function merchantLabel(withdrawal: AdminWithdrawal): string {
         {{ t(`${PAGE}.payout.close`) }}
       </button>
       <template v-else-if="step === 'payout'">
-        <button type="button" data-testid="admin-withdrawal-payout-close" class="ui-dialog-btn ui-dialog-btn--text" @click="close">{{ t(`${PAGE}.payout.close`) }}</button>
+        <button type="button" data-testid="admin-withdrawal-payout-close" class="ui-dialog-btn ui-dialog-btn--text" @click="close">
+          {{ t(`${PAGE}.payout.close`) }}
+        </button>
         <button
           type="button"
           class="ui-dialog-btn ui-dialog-btn--danger"

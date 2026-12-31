@@ -91,7 +91,9 @@ async function onFile(event: Event) {
 <template>
   <section data-testid="theme-home-section" class="space-y-6">
     <div class="space-y-3">
-      <p class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">{{ t('theme.home.hero') }}</p>
+      <p class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">
+        {{ t('theme.home.hero') }}
+      </p>
       <ThemeOptionChips
         :model-value="home.hero.display"
         :options="displayOptions"
@@ -110,7 +112,9 @@ async function onFile(event: Event) {
             {{ t('theme.home.heroDefaultImage') }}
           </md-text-button>
         </div>
-        <p v-if="uploadError" role="alert" class="text-sm text-[var(--md-sys-color-error)]">{{ uploadError }}</p>
+        <p v-if="uploadError" role="alert" class="text-sm text-[var(--md-sys-color-error)]">
+          {{ uploadError }}
+        </p>
         <md-outlined-text-field
           data-testid="theme-home-hero-title"
           class="w-full"
@@ -133,7 +137,9 @@ async function onFile(event: Event) {
     </div>
 
     <div class="space-y-3">
-      <p class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">{{ t('theme.home.feeds') }}</p>
+      <p class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">
+        {{ t('theme.home.feeds') }}
+      </p>
       <ThemeOrderList
         :entries="feedEntries"
         :order="home.feeds.order"
@@ -143,7 +149,9 @@ async function onFile(event: Event) {
         @update:order="order => updateFeeds({ order })"
         @update:hidden="hidden => updateFeeds({ hidden })"
       />
-      <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('theme.home.initialFeed') }}</p>
+      <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+        {{ t('theme.home.initialFeed') }}
+      </p>
       <ThemeOptionChips
         :model-value="initial"
         :options="initialOptions"
@@ -154,7 +162,9 @@ async function onFile(event: Event) {
     </div>
 
     <div class="space-y-2">
-      <p class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">{{ t('theme.home.columns') }}</p>
+      <p class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">
+        {{ t('theme.home.columns') }}
+      </p>
       <ThemeOptionChips
         :model-value="home.columns"
         :options="columnOptions"

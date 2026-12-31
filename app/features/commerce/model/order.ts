@@ -125,7 +125,7 @@ export function canCancel(order: Order): boolean {
  * 含现金行的订单只能等现金通道；后端另有 400/409 兜底，这里是按钮该不该亮的判断。
  */
 export function isPointsPayable(order: Order): boolean {
-  return order.lines.length > 0 && order.lines.every((line) => line.unitPricePoints !== null)
+  return order.lines.length > 0 && order.lines.every(line => line.unitPricePoints !== null)
 }
 
 /**
@@ -133,7 +133,7 @@ export function isPointsPayable(order: Order): boolean {
  * 含积分行的订单走现金会被后端 400——现金支付要求整单都是现金行。
  */
 export function isCashPayable(order: Order): boolean {
-  return order.lines.length > 0 && order.lines.every((line) => line.unitPriceAmount !== null)
+  return order.lines.length > 0 && order.lines.every(line => line.unitPriceAmount !== null)
 }
 
 /** 买家能否确认收货：已发货即可。超过确认期限时系统会代为确认。 */

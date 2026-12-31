@@ -30,7 +30,8 @@ export function useMusicLyrics(trackId: MaybeRefOrGetter<string>, source: MaybeR
       if (request.current()) content.value = text
     } catch (failure) {
       if (request.current()) error.value = failure instanceof MediaFileLoadError && failure.reason === 'too-large'
-        ? 'too-large' : 'unavailable'
+        ? 'too-large'
+        : 'unavailable'
     } finally {
       if (request.current()) loading.value = false
       request.finish()

@@ -19,10 +19,14 @@ const items = [...kinds, { type: 'VIDEO' as const }, { type: 'GALLERY' as const 
   author: { id: '42', displayName: '作品发布者', avatarUrl: '/card-tags-cover.svg' },
   stats: { views: 120, likes: 8, comments: 0, favorites: 0 },
   publishedAt: '2026-11-10T00:00:00Z', tags: index === 4 ? [] : [tag, '冒险', '奇幻', '友情', '日常', '很长很长的标签LongTagWithoutAnyWordBreaks'],
-  preview: kind.type === 'VIDEO' ? { kind: kind.type, durationMs: 60_000 }
-    : kind.type === 'MUSIC' ? { kind: kind.type, artist: '音乐人', album: '专辑', durationMs: 60_000 }
-      : kind.type === 'LITERATURE' ? { kind: kind.type, wordCount: 2000, readingMinutes: 7 }
-        : kind.type === 'GALLERY' ? { kind: kind.type, layoutStyle: 'GRID', aspectRatio: '4:5' }
+  preview: kind.type === 'VIDEO'
+    ? { kind: kind.type, durationMs: 60_000 }
+    : kind.type === 'MUSIC'
+      ? { kind: kind.type, artist: '音乐人', album: '专辑', durationMs: 60_000 }
+      : kind.type === 'LITERATURE'
+        ? { kind: kind.type, wordCount: 2000, readingMinutes: 7 }
+        : kind.type === 'GALLERY'
+          ? { kind: kind.type, layoutStyle: 'GRID', aspectRatio: '4:5' }
           : { kind: kind.type, engine: '' }
 }))
 const fulfill = (route: Route, data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data }) })
@@ -100,7 +104,7 @@ test('home cards wrap tags naturally and reduce their count in narrow columns', 
         const card = feed.getByTestId(kind.card).first()
         await expect(card.getByTestId('content-card-tags')).toBeVisible()
         await expect(async () => {
-          const geometry = await card.evaluate(element => {
+          const geometry = await card.evaluate((element) => {
             const row = element.querySelector('[data-testid="content-card-tags"]')!
             const links = [...row.querySelectorAll('a')]
             const controls = [...row.querySelectorAll('a, button')]
@@ -113,7 +117,7 @@ test('home cards wrap tags naturally and reduce their count in narrow columns', 
               overflow: row.scrollWidth > row.clientWidth + 1,
               metaOverflow: meta.scrollWidth > meta.clientWidth + 1,
               statsRightGap: stats ? metaBounds.right - stats.right : 0,
-              linksFit: controls.every(link => {
+              linksFit: controls.every((link) => {
                 const rect = link.getBoundingClientRect()
                 return rect.left >= bounds.left && rect.right <= bounds.right + 1 && rect.top >= bounds.top && rect.bottom <= bounds.bottom + 1
               }) }
@@ -152,10 +156,10 @@ async function expectNoOverlaps(feed: Locator, selector = '[data-masonry-cell]')
 }
 
 async function expectTagsContained(card: Locator) {
-  expect(await card.evaluate(element => {
+  expect(await card.evaluate((element) => {
     const bounds = element.getBoundingClientRect()
     const row = element.querySelector('[data-testid="content-card-tags"]')!
-    return row.scrollWidth <= row.clientWidth + 1 && [...row.querySelectorAll('a, button')].every(link => {
+    return row.scrollWidth <= row.clientWidth + 1 && [...row.querySelectorAll('a, button')].every((link) => {
       const rect = link.getBoundingClientRect()
       return rect.left >= bounds.left && rect.right <= bounds.right + 1 && rect.top >= bounds.top && rect.bottom <= bounds.bottom + 1
         && link.scrollWidth <= link.clientWidth + 1
@@ -174,7 +178,7 @@ test('tags expand inside masonry cards, reflow neighbours and support collapsing
     await more.scrollIntoViewIfNeeded()
     expect(await card.getByTestId('content-card-tags').locator('a').evaluateAll(links => links
       .filter(link => ['冒险', '奇幻', '友情'].includes(link.textContent?.trim() ?? ''))
-      .every(link => {
+      .every((link) => {
         const label = link.querySelector('span')!
         return label.scrollWidth <= label.clientWidth + 1
       }))).toBe(true)
@@ -231,7 +235,7 @@ for (const kind of kinds) {
         const gridTop = gridEl.getBoundingClientRect().top
         return [...gridEl.querySelectorAll<HTMLElement>(`[data-testid="${cardTestId}"]`)]
           .filter(el => el.offsetParent !== null)
-          .map(el => {
+          .map((el) => {
             const r = el.getBoundingClientRect()
             return { top: r.top - gridTop, left: r.left, height: r.height }
           })
@@ -275,9 +279,9 @@ test('mobile video skeleton and loaded cards both use one column without overflo
   await mockContent(page)
   await page.setViewportSize({ width: 320, height: 900 })
   let release!: () => void
-  const gate = new Promise<void>(resolve => { release = resolve })
+  const gate = new Promise<void>((resolve) => { release = resolve })
   const videos = Array.from({ length: 8 }, (_, index) => ({ ...items[0]!, id: String(983000 + index) }))
-  await page.route(/\/api\/v1\/recommendations(?:\?.*)?$/, async route => {
+  await page.route(/\/api\/v1\/recommendations(?:\?.*)?$/, async (route) => {
     await gate
     return fulfill(route, { items: videos, hasMore: false, nextCursor: null, size: 8, seed: 1, personalized: false })
   })
@@ -307,7 +311,7 @@ test('mobile video skeleton and loaded cards both use one column without overflo
 test('recommendation feedback covers tag links and only work navigation records an open', async ({ page }) => {
   await mockContent(page, true)
   const clicks: Array<{ batchId: string, articleIds: string[] }> = []
-  await page.route('**/api/v1/recommendations/exposures', route => {
+  await page.route('**/api/v1/recommendations/exposures', (route) => {
     const report = route.request().postDataJSON()
     if (report.clicked) clicks.push({ batchId: report.batchId, articleIds: report.articleIds })
     return route.fulfill({ status: 204 })
@@ -324,7 +328,7 @@ test('recommendation feedback covers tag links and only work navigation records 
   await expect(dismissed).toBeVisible()
   await expect(card.getByTestId('content-feedback-body')).toHaveAttribute('inert', '')
   await dismissed.scrollIntoViewIfNeeded()
-  expect(await card.getByTestId('content-card-tags').locator('a').first().evaluate(element => {
+  expect(await card.getByTestId('content-card-tags').locator('a').first().evaluate((element) => {
     const bounds = element.getBoundingClientRect()
     return Boolean(document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)?.closest('[data-testid^="recommended-card-dismissed-"]'))
   })).toBe(true)

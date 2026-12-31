@@ -53,8 +53,8 @@ const merchant = useMerchantWorkspace()
 const { sessionKey } = useAuthSession()
 
 /** 顺序即店主的处理动线：先待发货，再在途，其余按生命周期排。 */
-const STATUS_FILTERS: (OrderStatus | null)[] =
-  [null, 'PAID', 'SHIPPED', 'PENDING_PAYMENT', 'FULFILLED', 'CANCELLED', 'REFUNDED']
+const STATUS_FILTERS: (OrderStatus | null)[]
+  = [null, 'PAID', 'SHIPPED', 'PENDING_PAYMENT', 'FULFILLED', 'CANCELLED', 'REFUNDED']
 
 const ORDER_TONES: Record<OrderStatus, StatusTone> = {
   PENDING_PAYMENT: 'neutral',
@@ -431,7 +431,9 @@ useSeo({ title: () => t('merchant.orders.title'), robots: 'noindex,nofollow' })
         </div>
       </form>
       <template #actions>
-        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="shipping = null">{{ t('common.cancel') }}</button>
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="shipping = null">
+          {{ t('common.cancel') }}
+        </button>
         <button
           data-testid="merchant-ship-confirm"
           type="button"

@@ -73,7 +73,7 @@ const failed = computed(() => playingHere.value && Boolean(props.player.error.va
 const hasPlayableTracks = computed(() => props.tracks.length > 0)
 const hasLyricsSource = computed(() => Boolean(props.lyricsSource))
 
-watch(() => props.tracks.length, length => {
+watch(() => props.tracks.length, (length) => {
   if (length < 2) queueOpen.value = false
 })
 </script>
@@ -103,10 +103,16 @@ watch(() => props.tracks.length, length => {
         <div class="music-player__info">
           <div class="min-w-0 flex-1">
             <span v-if="position" data-testid="music-track-position" class="music-player__badge tabular-nums">{{ position }}</span>
-            <h2 data-testid="music-current-title" class="line-clamp-2 text-lg font-bold leading-snug sm:text-xl">{{ trackTitle }}</h2>
-            <p v-if="subtitle" data-testid="music-track-subtitle" class="mt-1 truncate text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ subtitle }}</p>
+            <h2 data-testid="music-current-title" class="line-clamp-2 text-lg font-bold leading-snug sm:text-xl">
+              {{ trackTitle }}
+            </h2>
+            <p v-if="subtitle" data-testid="music-track-subtitle" class="mt-1 truncate text-sm text-[var(--md-sys-color-on-surface-variant)]">
+              {{ subtitle }}
+            </p>
             <EmptyState v-if="!tracks.length" data-testid="music-player-empty" compact icon="i-lucide-music-2" :message="t('music.source.none')" />
-            <p v-if="failed" data-testid="music-player-error" role="alert" class="mt-2 text-sm text-[var(--md-sys-color-error)]">{{ t('music.player.error') }}</p>
+            <p v-if="failed" data-testid="music-player-error" role="alert" class="mt-2 text-sm text-[var(--md-sys-color-error)]">
+              {{ t('music.player.error') }}
+            </p>
           </div>
           <md-icon-button
             v-if="expandable && tracks.length"

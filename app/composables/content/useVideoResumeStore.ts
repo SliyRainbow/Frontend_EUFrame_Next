@@ -126,7 +126,7 @@ function pruneEntries(entries: Record<string, VideoResumeEntry>, maxEntries: num
   const keys = Object.keys(entries)
   if (keys.length <= maxEntries) return entries
   const sorted = keys
-    .map((key) => [key, entries[key]!] as const)
+    .map(key => [key, entries[key]!] as const)
     .sort((a, b) => b[1].updatedAt - a[1].updatedAt)
     .slice(0, Math.max(1, maxEntries))
   return Object.fromEntries(sorted)

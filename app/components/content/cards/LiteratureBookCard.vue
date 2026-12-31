@@ -9,7 +9,7 @@ import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
 import ContentCardTags from '../common/ContentCardTags.vue'
 import ContentCardSummary from '../common/ContentCardSummary.vue'
 
-const props = withDefaults(defineProps<{ data: LiteratureBookData; rank?: number }>(), { rank: 0 })
+const props = withDefaults(defineProps<{ data: LiteratureBookData, rank?: number }>(), { rank: 0 })
 const { t } = useI18n()
 
 const coverFailed = ref(false)
@@ -65,7 +65,9 @@ const detailHref = computed(() => `/literature/${encodeURIComponent(props.data.i
           data-testid="literature-book-card-title"
           :title="data.title"
           class="min-w-0 truncate text-sm font-semibold leading-5 text-slate-900 group-hover:text-blue-600 dark:text-slate-100 dark:group-hover:text-blue-400"
-        >{{ data.title }}</h3>
+        >
+          {{ data.title }}
+        </h3>
 
         <ContentCardSummary data-testid="literature-book-card-summary" :text="data.summary" />
 

@@ -57,7 +57,9 @@ function locked(field: StorageAdapterField) {
       />
     </div>
     <template v-if="secretFields.length">
-      <h4 class="mb-3 mt-6 text-sm font-bold text-[var(--md-sys-color-on-surface)]">{{ t('storageAdmin.credentials') }}</h4>
+      <h4 class="mb-3 mt-6 text-sm font-bold text-[var(--md-sys-color-on-surface)]">
+        {{ t('storageAdmin.credentials') }}
+      </h4>
       <div class="storage-fields">
         <md-outlined-text-field
           v-for="field in secretFields"

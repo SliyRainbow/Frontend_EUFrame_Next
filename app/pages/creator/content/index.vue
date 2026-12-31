@@ -255,7 +255,9 @@ onBeforeUnmount(() => { clearSearchTimer() })
         </span>
         <div class="min-w-0">
           <div class="flex flex-wrap items-center gap-2">
-            <h1 class="text-xl font-bold leading-7">{{ t('creator.works.title') }}</h1>
+            <h1 class="text-xl font-bold leading-7">
+              {{ t('creator.works.title') }}
+            </h1>
             <span
               v-if="works.page.value"
               class="inline-flex h-5 items-center rounded-full bg-[var(--md-sys-color-secondary-container)] px-2 text-xs font-semibold tabular-nums text-[var(--md-sys-color-on-secondary-container)]"
@@ -263,7 +265,9 @@ onBeforeUnmount(() => { clearSearchTimer() })
               {{ n(works.totalElements.value) }}
             </span>
           </div>
-          <p class="mt-0.5 text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('creator.works.description') }}</p>
+          <p class="mt-0.5 text-sm text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t('creator.works.description') }}
+          </p>
         </div>
       </div>
 
@@ -341,149 +345,149 @@ onBeforeUnmount(() => { clearSearchTimer() })
       <section
         v-if="works.items.value.length"
         data-testid="creator-works-list"
-      class="divide-y divide-[var(--md-sys-color-outline-variant)]/50 overflow-hidden rounded-2xl border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)]"
-    >
-      <div class="flex flex-wrap items-center justify-between gap-2 bg-[var(--md-sys-color-surface-container-low)]/60 px-4 py-2.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">
-        <label class="inline-flex cursor-pointer items-center gap-2.5 font-medium text-[var(--md-sys-color-on-surface)]">
-          <md-checkbox
-            data-testid="creator-works-select-all"
-            :checked="works.allSelected.value"
-            :indeterminate="works.indeterminate.value"
-            :disabled="bulkBusy || undefined"
-            :aria-label="t('creator.works.bulk.selectAllPage')"
-            @change="works.toggleSelectAll()"
-          />
-          <span>{{ t('creator.works.bulk.selectAllPage') }}</span>
-        </label>
-        <span class="tabular-nums">
-          {{ works.selectedCount.value > 0
-            ? t('creator.works.bulk.selectedCount', { count: works.selectedCount.value })
-            : t('creator.works.bulk.limitHint', { max: CREATOR_WORKS_BATCH_LIMIT }) }}
-        </span>
-      </div>
-
-      <article
-        v-for="item in works.items.value"
-        :key="item.id"
-        :data-testid="`creator-work-${item.id}`"
-        class="group flex flex-col gap-3.5 px-4 py-3.5 transition-colors hover:bg-[var(--md-sys-color-surface-container-low)]/75 lg:flex-row lg:items-center lg:justify-between lg:gap-5"
+        class="divide-y divide-[var(--md-sys-color-outline-variant)]/50 overflow-hidden rounded-2xl border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)]"
       >
-        <div class="flex min-w-0 flex-1 items-center gap-3.5">
-          <md-checkbox
-            :data-testid="`creator-work-select-${item.id}`"
-            class="shrink-0"
-            :checked="works.isSelected(item.id)"
-            :disabled="bulkBusy || (!works.isSelected(item.id) && works.selectedCount.value >= CREATOR_WORKS_BATCH_LIMIT) || undefined"
-            :aria-label="t('creator.works.bulk.selectItem', { title: item.title })"
-            @change="works.toggleSelection(item.id)"
-          />
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-[var(--md-sys-color-surface-container-low)]/60 px-4 py-2.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+          <label class="inline-flex cursor-pointer items-center gap-2.5 font-medium text-[var(--md-sys-color-on-surface)]">
+            <md-checkbox
+              data-testid="creator-works-select-all"
+              :checked="works.allSelected.value"
+              :indeterminate="works.indeterminate.value"
+              :disabled="bulkBusy || undefined"
+              :aria-label="t('creator.works.bulk.selectAllPage')"
+              @change="works.toggleSelectAll()"
+            />
+            <span>{{ t('creator.works.bulk.selectAllPage') }}</span>
+          </label>
+          <span class="tabular-nums">
+            {{ works.selectedCount.value > 0
+              ? t('creator.works.bulk.selectedCount', { count: works.selectedCount.value })
+              : t('creator.works.bulk.limitHint', { max: CREATOR_WORKS_BATCH_LIMIT }) }}
+          </span>
+        </div>
 
-          <button
-            type="button"
-            class="shrink-0 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]"
-            :aria-label="item.title"
-            @click="openPrimaryWork(item)"
-          >
-            <CreatorWorkCover :cover-url="item.coverUrl" :type="item.type" size="md" show-type-badge :test-id="`creator-work-cover-${item.id}`" />
-          </button>
+        <article
+          v-for="item in works.items.value"
+          :key="item.id"
+          :data-testid="`creator-work-${item.id}`"
+          class="group flex flex-col gap-3.5 px-4 py-3.5 transition-colors hover:bg-[var(--md-sys-color-surface-container-low)]/75 lg:flex-row lg:items-center lg:justify-between lg:gap-5"
+        >
+          <div class="flex min-w-0 flex-1 items-center gap-3.5">
+            <md-checkbox
+              :data-testid="`creator-work-select-${item.id}`"
+              class="shrink-0"
+              :checked="works.isSelected(item.id)"
+              :disabled="bulkBusy || (!works.isSelected(item.id) && works.selectedCount.value >= CREATOR_WORKS_BATCH_LIMIT) || undefined"
+              :aria-label="t('creator.works.bulk.selectItem', { title: item.title })"
+              @change="works.toggleSelection(item.id)"
+            />
 
-          <div class="min-w-0 flex-1 space-y-1">
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span class="inline-flex h-5 items-center gap-1 rounded-md bg-[var(--md-sys-color-surface-container-high)] px-2 text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
-                <UIcon :name="CONTENT_TYPE_ICONS[item.type]" class="size-3 text-[var(--md-sys-color-primary)]" />
-                {{ t(`creator.types.${item.type}.label`) }}
-              </span>
-              <span :class="['inline-flex h-5 items-center rounded-full px-2 text-[11px] font-semibold', statusClass(item.status)]">
-                {{ t(`creator.status.${item.status}`) }}
-              </span>
-              <span
-                v-if="item.revisionStatus"
-                :data-testid="`creator-work-revision-${item.id}`"
-                :class="['inline-flex h-5 items-center rounded-full px-2 text-[11px] font-semibold', revisionClass(item.revisionStatus)]"
+            <button
+              type="button"
+              class="shrink-0 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]"
+              :aria-label="item.title"
+              @click="openPrimaryWork(item)"
+            >
+              <CreatorWorkCover :cover-url="item.coverUrl" :type="item.type" size="md" show-type-badge :test-id="`creator-work-cover-${item.id}`" />
+            </button>
+
+            <div class="min-w-0 flex-1 space-y-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="inline-flex h-5 items-center gap-1 rounded-md bg-[var(--md-sys-color-surface-container-high)] px-2 text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
+                  <UIcon :name="CONTENT_TYPE_ICONS[item.type]" class="size-3 text-[var(--md-sys-color-primary)]" />
+                  {{ t(`creator.types.${item.type}.label`) }}
+                </span>
+                <span :class="['inline-flex h-5 items-center rounded-full px-2 text-[11px] font-semibold', statusClass(item.status)]">
+                  {{ t(`creator.status.${item.status}`) }}
+                </span>
+                <span
+                  v-if="item.revisionStatus"
+                  :data-testid="`creator-work-revision-${item.id}`"
+                  :class="['inline-flex h-5 items-center rounded-full px-2 text-[11px] font-semibold', revisionClass(item.revisionStatus)]"
+                >
+                  {{ t(`creator.revisionStatus.${item.revisionStatus}`) }}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                class="block max-w-full truncate text-left text-sm font-semibold leading-5 text-[var(--md-sys-color-on-surface)] transition-colors hover:text-[var(--md-sys-color-primary)] sm:text-base"
+                @click="openPrimaryWork(item)"
               >
-                {{ t(`creator.revisionStatus.${item.revisionStatus}`) }}
+                {{ item.title }}
+              </button>
+
+              <p class="line-clamp-1 text-xs leading-4 text-[var(--md-sys-color-on-surface-variant)]">
+                {{ item.summary || t('creator.list.noSummary') }}
+              </p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--md-sys-color-outline-variant)]/40 pt-2.5 lg:shrink-0 lg:justify-end lg:gap-5 lg:border-t-0 lg:pt-0">
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+              <span class="inline-flex items-center gap-1 tabular-nums" :title="t('creator.metrics.views')">
+                <UIcon name="i-lucide-eye" class="size-3.5 opacity-75" />
+                {{ n(item.views) }}
+              </span>
+              <span class="inline-flex items-center gap-1 tabular-nums" :title="t('creator.metrics.likes')">
+                <UIcon name="i-lucide-thumbs-up" class="size-3.5 opacity-75" />
+                {{ n(item.likes) }}
+              </span>
+              <span class="inline-flex items-center gap-1 tabular-nums" :title="t('creator.metrics.comments')">
+                <UIcon name="i-lucide-message-square" class="size-3.5 opacity-75" />
+                {{ n(item.comments) }}
+              </span>
+              <span class="inline-flex items-center gap-1 text-[var(--md-sys-color-on-surface-variant)]/85" :title="t('creator.works.columns.updated')">
+                <UIcon name="i-lucide-clock" class="size-3.5 opacity-70" />
+                {{ formatBusinessTimestamp(item.updatedAt, { locale, preset: 'shortMonthDate', emptyFallback: '', invalidFallback: 'raw' }) }}
               </span>
             </div>
 
-            <button
-              type="button"
-              class="block max-w-full truncate text-left text-sm font-semibold leading-5 text-[var(--md-sys-color-on-surface)] transition-colors hover:text-[var(--md-sys-color-primary)] sm:text-base"
-              @click="openPrimaryWork(item)"
-            >
-              {{ item.title }}
-            </button>
-
-            <p class="line-clamp-1 text-xs leading-4 text-[var(--md-sys-color-on-surface-variant)]">
-              {{ item.summary || t('creator.list.noSummary') }}
-            </p>
-          </div>
-        </div>
-
-        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--md-sys-color-outline-variant)]/40 pt-2.5 lg:shrink-0 lg:justify-end lg:gap-5 lg:border-t-0 lg:pt-0">
-          <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">
-            <span class="inline-flex items-center gap-1 tabular-nums" :title="t('creator.metrics.views')">
-              <UIcon name="i-lucide-eye" class="size-3.5 opacity-75" />
-              {{ n(item.views) }}
-            </span>
-            <span class="inline-flex items-center gap-1 tabular-nums" :title="t('creator.metrics.likes')">
-              <UIcon name="i-lucide-thumbs-up" class="size-3.5 opacity-75" />
-              {{ n(item.likes) }}
-            </span>
-            <span class="inline-flex items-center gap-1 tabular-nums" :title="t('creator.metrics.comments')">
-              <UIcon name="i-lucide-message-square" class="size-3.5 opacity-75" />
-              {{ n(item.comments) }}
-            </span>
-            <span class="inline-flex items-center gap-1 text-[var(--md-sys-color-on-surface-variant)]/85" :title="t('creator.works.columns.updated')">
-              <UIcon name="i-lucide-clock" class="size-3.5 opacity-70" />
-              {{ formatBusinessTimestamp(item.updatedAt, { locale, preset: 'shortMonthDate', emptyFallback: '', invalidFallback: 'raw' }) }}
-            </span>
-          </div>
-
-          <div class="flex shrink-0 items-center gap-1.5">
-            <button
-              type="button"
-              :data-testid="`creator-work-edit-${item.id}`"
-              class="inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--md-sys-color-secondary-container)] px-3.5 text-xs font-semibold text-[var(--md-sys-color-on-secondary-container)] transition-opacity hover:opacity-90"
-              @click="editWork(item)"
-            >
-              <UIcon name="i-lucide-pencil" class="size-3.5" />
-              {{ t('creator.works.actions.edit') }}
-            </button>
-            <NuxtLink
-              v-if="viewRoute(item)"
-              :to="viewRoute(item) || ''"
-              :data-testid="`creator-work-view-${item.id}`"
-              class="grid size-9 place-items-center rounded-full text-[var(--md-sys-color-on-surface-variant)] transition-colors hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)]"
-              :title="t('creator.works.actions.view')"
-              :aria-label="t('creator.works.actions.view')"
-            >
-              <UIcon name="i-lucide-eye" class="size-4" />
-            </NuxtLink>
-            <span v-else :title="t('creator.works.actions.viewUnavailable')" class="inline-grid size-9 shrink-0">
+            <div class="flex shrink-0 items-center gap-1.5">
               <button
                 type="button"
-                disabled
-                :data-testid="`creator-work-view-disabled-${item.id}`"
-                :aria-label="t('creator.works.actions.viewUnavailable')"
-                class="grid size-9 cursor-not-allowed place-items-center rounded-full text-[var(--md-sys-color-outline)]/60"
+                :data-testid="`creator-work-edit-${item.id}`"
+                class="inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--md-sys-color-secondary-container)] px-3.5 text-xs font-semibold text-[var(--md-sys-color-on-secondary-container)] transition-opacity hover:opacity-90"
+                @click="editWork(item)"
               >
-                <UIcon name="i-lucide-eye-off" class="size-4" />
+                <UIcon name="i-lucide-pencil" class="size-3.5" />
+                {{ t('creator.works.actions.edit') }}
               </button>
-            </span>
-            <button
-              type="button"
-              :data-testid="`creator-work-delete-${item.id}`"
-              class="grid size-9 place-items-center rounded-full text-[var(--md-sys-color-on-surface-variant)] transition-colors hover:bg-[var(--md-sys-color-error-container)] hover:text-[var(--md-sys-color-error)]"
-              :title="t('creator.works.actions.delete')"
-              :aria-label="t('creator.works.actions.delete')"
-              @click="deleting = item"
-            >
-              <UIcon name="i-lucide-trash-2" class="size-4" />
-            </button>
+              <NuxtLink
+                v-if="viewRoute(item)"
+                :to="viewRoute(item) || ''"
+                :data-testid="`creator-work-view-${item.id}`"
+                class="grid size-9 place-items-center rounded-full text-[var(--md-sys-color-on-surface-variant)] transition-colors hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)]"
+                :title="t('creator.works.actions.view')"
+                :aria-label="t('creator.works.actions.view')"
+              >
+                <UIcon name="i-lucide-eye" class="size-4" />
+              </NuxtLink>
+              <span v-else :title="t('creator.works.actions.viewUnavailable')" class="inline-grid size-9 shrink-0">
+                <button
+                  type="button"
+                  disabled
+                  :data-testid="`creator-work-view-disabled-${item.id}`"
+                  :aria-label="t('creator.works.actions.viewUnavailable')"
+                  class="grid size-9 cursor-not-allowed place-items-center rounded-full text-[var(--md-sys-color-outline)]/60"
+                >
+                  <UIcon name="i-lucide-eye-off" class="size-4" />
+                </button>
+              </span>
+              <button
+                type="button"
+                :data-testid="`creator-work-delete-${item.id}`"
+                class="grid size-9 place-items-center rounded-full text-[var(--md-sys-color-on-surface-variant)] transition-colors hover:bg-[var(--md-sys-color-error-container)] hover:text-[var(--md-sys-color-error)]"
+                :title="t('creator.works.actions.delete')"
+                :aria-label="t('creator.works.actions.delete')"
+                @click="deleting = item"
+              >
+                <UIcon name="i-lucide-trash-2" class="size-4" />
+              </button>
+            </div>
           </div>
-        </div>
-      </article>
-    </section>
+        </article>
+      </section>
 
       <EmptyState v-else plain data-testid="creator-works-empty" icon="i-lucide-files" :title="t('creator.works.emptyTitle')" :message="t('creator.works.emptyDescription')" />
     </template>
@@ -550,17 +554,27 @@ onBeforeUnmount(() => { clearSearchTimer() })
     <PaginationBar :current="works.currentPage.value" :total-pages="works.totalPages.value" :total-elements="works.totalElements.value" :disabled="bulkBusy" @change="goToPage" />
 
     <ModalDialog :open="deleting !== null" data-testid="creator-work-delete-dialog" icon="i-lucide-trash-2" :title="t('creator.works.deleteDialog.title')" @close="deleting = null">
-      <p class="ui-dialog-lead">{{ t('creator.works.deleteDialog.message', { title: deleting?.title ?? '' }) }}</p>
+      <p class="ui-dialog-lead">
+        {{ t('creator.works.deleteDialog.message', { title: deleting?.title ?? '' }) }}
+      </p>
       <template #actions>
-        <button type="button" :disabled="deletePending" class="ui-dialog-btn ui-dialog-btn--text" @click="deleting = null">{{ t('creator.works.deleteDialog.cancel') }}</button>
-        <button type="button" data-testid="creator-work-delete-confirm" :disabled="deletePending" class="ui-dialog-btn ui-dialog-btn--danger" @click="confirmDelete">{{ t('creator.works.deleteDialog.confirm') }}</button>
+        <button type="button" :disabled="deletePending" class="ui-dialog-btn ui-dialog-btn--text" @click="deleting = null">
+          {{ t('creator.works.deleteDialog.cancel') }}
+        </button>
+        <button type="button" data-testid="creator-work-delete-confirm" :disabled="deletePending" class="ui-dialog-btn ui-dialog-btn--danger" @click="confirmDelete">
+          {{ t('creator.works.deleteDialog.confirm') }}
+        </button>
       </template>
     </ModalDialog>
 
     <ModalDialog :open="bulkAction !== null" data-testid="creator-works-bulk-dialog" :icon="bulkDialogMeta.icon" :title="bulkDialogMeta.title" @close="closeBulkDialog">
-      <p class="ui-dialog-lead">{{ bulkDialogMeta.message }}</p>
+      <p class="ui-dialog-lead">
+        {{ bulkDialogMeta.message }}
+      </p>
       <template #actions>
-        <button type="button" :disabled="works.batchPending.value" class="ui-dialog-btn ui-dialog-btn--text" @click="closeBulkDialog">{{ t('common.cancel') }}</button>
+        <button type="button" :disabled="works.batchPending.value" class="ui-dialog-btn ui-dialog-btn--text" @click="closeBulkDialog">
+          {{ t('common.cancel') }}
+        </button>
         <button
           type="button"
           data-testid="creator-works-bulk-confirm"

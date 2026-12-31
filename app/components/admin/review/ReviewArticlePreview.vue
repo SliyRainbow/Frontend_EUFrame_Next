@@ -85,7 +85,7 @@ watch(episode, () => {
         >
           <div
             v-bind="videoEpisodes.length > 1
-              ? { id: activeEpisodeIds.panelId, role: 'tabpanel', 'aria-labelledby': activeEpisodeIds.tabId }
+              ? { 'id': activeEpisodeIds.panelId, 'role': 'tabpanel', 'aria-labelledby': activeEpisodeIds.tabId }
               : undefined"
           >
             <VideoPlayerPanel v-if="videoPlayer" preview :player="videoPlayer" :max-height="PLAYER_MAX_HEIGHT" />
@@ -149,7 +149,9 @@ watch(episode, () => {
           reveal-hidden-rules
           data-testid="review-article-body"
         >
-          <template #empty>{{ t(`${PREVIEW}.bodyEmpty`) }}</template>
+          <template #empty>
+            {{ t(`${PREVIEW}.bodyEmpty`) }}
+          </template>
         </RichTextContent>
         <ReviewEmptyState
           v-else

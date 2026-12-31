@@ -2401,11 +2401,11 @@ export default {
         'site-basics': { title: '站点基础', desc: '站点名称、品牌、备案与版权信息' },
         'site-quotes': { title: '底栏一言', desc: '维护站内句库，在页脚展示句子与可选出处；空句库自动隐藏' },
         'feature-modules': { title: '功能模块', desc: '控制公开站点的内容模块入口' },
-        storage: { title: '存储', desc: '上传、CDN 与对象存储配置' },
-        mail: { title: '邮件', desc: '验证码与通知的 SMTP 服务配置' },
+        'storage': { title: '存储', desc: '上传、CDN 与对象存储配置' },
+        'mail': { title: '邮件', desc: '验证码与通知的 SMTP 服务配置' },
         'third-party-login': { title: '第三方登录', desc: '配置 QQ OAuth 登录与已有账号绑定' },
-        announcement: { title: '公告', desc: '配置面向全站用户的公告内容' },
-        maintenance: { title: '维护', desc: '配置维护模式与维护提示' }
+        'announcement': { title: '公告', desc: '配置面向全站用户的公告内容' },
+        'maintenance': { title: '维护', desc: '配置维护模式与维护提示' }
       },
       quotes: {
         add: '添加句子', count: '{count} / {max} 条', text: '第 {number} 句', source: '出处（选填）',
@@ -2576,7 +2576,7 @@ export default {
           epayGateway: '易支付网关地址',
           epayPid: '商户号（PID）',
           epayMerchantPrivateKey: '商户 RSA 私钥',
-          epayPlatformPublicKey: '平台 RSA 公钥',
+          epayPlatformPublicKey: '平台 RSA 公钥'
         },
         storage_config: {
           mediaUploadProvider: '投稿媒体上传存储',
@@ -2660,7 +2660,7 @@ export default {
           rechargePresetAmounts: '按展示顺序填写，用逗号分隔。最多 12 项，金额须在 0.01 至 50000 元之间，最多两位小数且不能重复。留空仅显示自定义金额。', rechargeNotice: '支持多行纯文本，最多 500 字；留空隐藏提醒。',
           epayGateway: '易支付兼容接口的网关地址（不含末尾斜杠），同步回跳与异步通知地址由后端自动拼接。',
           epayMerchantPrivateKey: '用于 SHA256WithRSA 请求签名，支持 PEM 或 Base64，至少 2048 位。加密保存，留空保留原值。',
-          epayPlatformPublicKey: '填写支付平台公钥，用于验证支付通知和接口响应；不是商户公钥。',
+          epayPlatformPublicKey: '填写支付平台公钥，用于验证支付通知和接口响应；不是商户公钥。'
         },
         storage_config: {
           mediaUploadProvider: '切换后仅影响新建上传会话；已有会话继续使用创建时绑定的存储服务。凭据通过服务端环境变量配置。',

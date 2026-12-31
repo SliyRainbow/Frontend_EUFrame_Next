@@ -186,15 +186,23 @@ defineExpose({ reload: load, pending: loading, isDirty })
 <!-- Material Web components expose native named slots. -->
 <template>
   <section data-testid="upload-policy-editor" class="admin-surface-card space-y-5 p-5 sm:p-6">
-    <p class="text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.system.upload.intro') }}</p>
+    <p class="text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+      {{ t('admin.system.upload.intro') }}
+    </p>
 
-    <p v-if="loading" data-testid="upload-policy-loading" class="text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.system.upload.loading') }}</p>
+    <p v-if="loading" data-testid="upload-policy-loading" class="text-sm text-[var(--md-sys-color-on-surface-variant)]">
+      {{ t('admin.system.upload.loading') }}
+    </p>
     <LoadErrorState v-else-if="loadFailed" compact :pending="loading" :message="t('admin.system.upload.loadFailed')" @retry="load" />
 
     <form v-else-if="loaded" class="space-y-5" @submit.prevent="save">
       <fieldset class="min-w-0 space-y-3 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container)] p-4">
-        <legend class="sr-only">{{ t('admin.system.upload.globalFormats') }}</legend>
-        <h3 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('admin.system.upload.globalFormats') }}</h3>
+        <legend class="sr-only">
+          {{ t('admin.system.upload.globalFormats') }}
+        </legend>
+        <h3 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+          {{ t('admin.system.upload.globalFormats') }}
+        </h3>
         <md-outlined-select
           class="w-full sm:w-64"
           menu-positioning="fixed"
@@ -204,16 +212,22 @@ defineExpose({ reload: load, pending: loading, isDirty })
           @change="setMode"
         >
           <md-select-option value="ALLOWLIST" :display-text="t('admin.system.upload.allowlist')">
-            <div slot="headline">{{ t('admin.system.upload.allowlist') }}</div>
+            <div slot="headline">
+              {{ t('admin.system.upload.allowlist') }}
+            </div>
           </md-select-option>
           <md-select-option value="BLOCKLIST" :display-text="t('admin.system.upload.blocklist')">
-            <div slot="headline">{{ t('admin.system.upload.blocklist') }}</div>
+            <div slot="headline">
+              {{ t('admin.system.upload.blocklist') }}
+            </div>
           </md-select-option>
         </md-outlined-select>
         <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
           {{ t(extensionMode === 'ALLOWLIST' ? 'admin.system.upload.allowlistHelp' : 'admin.system.upload.blocklistHelp') }}
         </p>
-        <p class="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">{{ formatsLabel }}</p>
+        <p class="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">
+          {{ formatsLabel }}
+        </p>
         <md-chip-set :aria-label="formatsLabel">
           <md-filter-chip
             v-for="format in supportedFormats"
@@ -239,11 +253,17 @@ defineExpose({ reload: load, pending: loading, isDirty })
           :data-testid="'upload-category-' + category.key"
           class="min-w-0 space-y-3 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container)] p-4"
         >
-          <legend class="sr-only">{{ t('admin.system.upload.categories.' + category.key + '.title') }}</legend>
+          <legend class="sr-only">
+            {{ t('admin.system.upload.categories.' + category.key + '.title') }}
+          </legend>
           <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
-              <h3 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('admin.system.upload.categories.' + category.key + '.title') }}</h3>
-              <p class="mt-0.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.system.upload.categories.' + category.key + '.desc') }}</p>
+              <h3 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+                {{ t('admin.system.upload.categories.' + category.key + '.title') }}
+              </h3>
+              <p class="mt-0.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                {{ t('admin.system.upload.categories.' + category.key + '.desc') }}
+              </p>
             </div>
             <md-text-button type="button" class="shrink-0" :data-testid="'upload-reset-' + category.key" @click="sizes[category.key] = category.defaultMaxSizeMb">
               {{ t('admin.system.upload.resetCategory') }}
@@ -264,12 +284,16 @@ defineExpose({ reload: load, pending: loading, isDirty })
             :supporting-text="sizeHelp(category)"
             @input="setSize(category, $event)"
           />
-          <p v-if="category.key === 'image'" class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.system.upload.imageNote') }}</p>
+          <p v-if="category.key === 'image'" class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t('admin.system.upload.imageNote') }}
+          </p>
         </fieldset>
       </div>
 
       <div class="flex items-center justify-end gap-2 pt-2">
-        <md-outlined-button type="button" data-testid="upload-reset-all" :disabled="saving" @click="resetAll">{{ t('admin.system.upload.resetAll') }}</md-outlined-button>
+        <md-outlined-button type="button" data-testid="upload-reset-all" :disabled="saving" @click="resetAll">
+          {{ t('admin.system.upload.resetAll') }}
+        </md-outlined-button>
         <md-filled-button type="submit" data-testid="upload-policy-save" :disabled="saving || invalidSizes.length > 0">
           <UIcon v-if="saving" slot="icon" name="i-lucide-loader-2" class="animate-spin" />
           {{ t('admin.common.save') }}

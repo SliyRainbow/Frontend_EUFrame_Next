@@ -66,7 +66,7 @@ export interface ArticleAuthorView {
   avatarUrl: string
   coverUrl: string
   followed: boolean
-  stats: Array<{ key?: string; label: string; value: string }>
+  stats: Array<{ key?: string, label: string, value: string }>
 }
 
 export interface ArticleActionView {

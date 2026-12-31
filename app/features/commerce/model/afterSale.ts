@@ -19,16 +19,16 @@ export type AfterSaleType = 'REFUND_ONLY' | 'RETURN_AND_REFUND'
  * 店主拒绝 REJECTED → 买家 7 天内可申请平台介入 ESCALATED → 平台支持（同店主同意）或驳回 CLOSED。
  * 退款开始之前买家都能撤回 WITHDRAWN（已寄出退货的除外）。REFUNDED / WITHDRAWN / CLOSED 是终态。
  */
-export type AfterSaleStatus =
-  | 'REQUESTED'
-  | 'REJECTED'
-  | 'ESCALATED'
-  | 'AWAITING_RETURN'
-  | 'RETURN_SHIPPED'
-  | 'REFUNDING'
-  | 'REFUNDED'
-  | 'WITHDRAWN'
-  | 'CLOSED'
+export type AfterSaleStatus
+  = | 'REQUESTED'
+    | 'REJECTED'
+    | 'ESCALATED'
+    | 'AWAITING_RETURN'
+    | 'RETURN_SHIPPED'
+    | 'REFUNDING'
+    | 'REFUNDED'
+    | 'WITHDRAWN'
+    | 'CLOSED'
 
 /**
  * 一笔退款的执行状态。积分、余额在站内一步退完；现金要调支付通道：

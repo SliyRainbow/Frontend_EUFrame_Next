@@ -35,17 +35,21 @@ useSeo({
         :description="categoryDescription"
       />
     </div>
-    <h1 v-else class="sr-only">{{ t('pages.video.title') }}</h1>
+    <h1 v-else class="sr-only">
+      {{ t('pages.video.title') }}
+    </h1>
 
     <ContentDiscoverySection type="VIDEO" :hero="popularFeed">
       <template #hero>
         <div v-if="!activeCategory && heroVisible" data-testid="video-hero">
           <LoadErrorState
             v-if="popularFeed.error.value && !heroSlides.length" data-testid="video-popular-error"
-            :message="t('common.loadFailed')" :pending="popularFeed.pending.value" @retry="popularFeed.loadInitial" />
+            :message="t('common.loadFailed')" :pending="popularFeed.pending.value" @retry="popularFeed.loadInitial"
+          />
           <VideoFeatureCarousel
             v-else v-model:active-index="activeHeroIndex" :items="heroSlides"
-            :loading="!popularFeed.loaded.value && !heroSlides.length" />
+            :loading="!popularFeed.loaded.value && !heroSlides.length"
+          />
         </div>
       </template>
     </ContentDiscoverySection>

@@ -17,8 +17,8 @@ const { t } = useI18n()
 
 const failed = ref<ReadonlySet<string>>(new Set())
 const photos = computed(() => props.urls
-  .map((url) => safeImageUrl(url))
-  .filter((url) => url && !failed.value.has(url)))
+  .map(url => safeImageUrl(url))
+  .filter(url => url && !failed.value.has(url)))
 
 const lightboxImages = computed<LightboxImageItem[]>(() => photos.value.map((url, index) => ({
   id: `evaluation-photo-${index}-${url}`,

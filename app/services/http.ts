@@ -72,7 +72,7 @@ export class ApiError extends Error {
 /** The HTTP status is authoritative. The problem code identifies a domain-specific recovery action. */
 export function toApiError(error: unknown, fallback: string): ApiError {
   if (error instanceof ApiError) return error
-  const failure = error as { data?: Partial<ApiProblem>; status?: number; statusCode?: number; response?: { status?: number } } | null
+  const failure = error as { data?: Partial<ApiProblem>, status?: number, statusCode?: number, response?: { status?: number } } | null
   const value = failure?.data
   const status = failure?.response?.status ?? failure?.statusCode ?? failure?.status ?? value?.status ?? 0
   const problem = typeof value?.code === 'string' && typeof value.detail === 'string' && typeof value.status === 'number'
@@ -192,7 +192,7 @@ function silentCopy(error: ApiError): ApiError {
 
 function isAbortError(err: unknown): boolean {
   if (!err || typeof err !== 'object') return false
-  const candidate = err as { name?: unknown; cause?: { name?: unknown } | null }
+  const candidate = err as { name?: unknown, cause?: { name?: unknown } | null }
   return candidate.name === 'AbortError' || candidate.cause?.name === 'AbortError'
 }
 
@@ -255,7 +255,6 @@ export interface SpringPage<T> {
   empty: boolean
   numberOfElements?: number
 }
-
 
 export type RepresentationFetcher = <T>(url: string, options: FetchOptions) => Promise<T>
 export interface ResourceRequest extends BuildOptionsArgs { fetcher?: RepresentationFetcher }

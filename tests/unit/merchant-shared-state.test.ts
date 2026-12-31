@@ -14,7 +14,7 @@ import { useMerchantWorkspace } from '../../app/composables/commerce/useMerchant
 import type { MerchantOrderSummary } from '../../app/features/commerce/api/merchantOrder'
 
 const nuxt = vi.hoisted(() => ({ app: {} as object, requestFetch: vi.fn() }))
-vi.mock('#imports', async (importOriginal) => ({
+vi.mock('#imports', async importOriginal => ({
   ...(await importOriginal<typeof import('#imports')>()),
   useNuxtApp: () => nuxt.app,
   useRequestFetch: () => nuxt.requestFetch
@@ -24,7 +24,7 @@ vi.mock('#imports', async (importOriginal) => ({
 function deferredLoader<T>(value: T) {
   const releases: Array<() => void> = []
   const loader = vi.fn(() => new Promise<T>((resolve) => { releases.push(() => resolve(value)) }))
-  return { loader, releaseAll: () => releases.forEach((release) => release()) }
+  return { loader, releaseAll: () => releases.forEach(release => release()) }
 }
 
 describe('merchant shared state', () => {
@@ -45,9 +45,9 @@ describe('merchant shared state', () => {
     const globalFetch = vi.fn()
     vi.stubGlobal('$fetch', globalFetch)
     nuxt.requestFetch.mockResolvedValue({ data: {
-        merchantId: 11, displayName: '夜流的小铺', summary: null, logoUrl: null, avatarUrl: null,
-        status: 'ACTIVE', tierCode: 'STANDARD', active: true
-      } })
+      merchantId: 11, displayName: '夜流的小铺', summary: null, logoUrl: null, avatarUrl: null,
+      status: 'ACTIVE', tierCode: 'STANDARD', active: true
+    } })
     const merchant = useMerchantWorkspace()
 
     await merchant.refresh()
@@ -119,7 +119,7 @@ describe('merchant shared state', () => {
 
     // 每次刷新数两个状态：同一请求内共用一次，另一个请求自己再数一次
     expect(counter).toHaveBeenCalledTimes(4)
-    releases.forEach((release) => release())
+    releases.forEach(release => release())
     await Promise.all([first, sameRequest, otherRequest])
   })
 })

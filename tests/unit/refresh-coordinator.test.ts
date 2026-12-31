@@ -6,11 +6,11 @@ import { createRefreshCoordinator, type RefreshScope } from '../../app/services/
 import { ApiError } from '../../app/services/http'
 
 function expiredError(): ApiError {
-  return new ApiError(401, '登录状态已过期', "auth.access_expired")
+  return new ApiError(401, '登录状态已过期', 'auth.access_expired')
 }
 
 function rejectedError(): ApiError {
-  return new ApiError(401, '登录状态已失效，请重新登录', "auth.refresh_rejected")
+  return new ApiError(401, '登录状态已失效，请重新登录', 'auth.refresh_rejected')
 }
 
 function makeDeps(refreshImpl: () => Promise<'refreshed' | 'rejected'>) {
@@ -122,14 +122,14 @@ describe('createRefreshCoordinator', () => {
     const { deps } = makeDeps(() => Promise.resolve('refreshed'))
     const coordinator = createRefreshCoordinator({}, deps)
 
-    const forbidden = new ApiError(403, 'forbidden', "api.forbidden")
+    const forbidden = new ApiError(403, 'forbidden', 'api.forbidden')
     await expect(coordinator.withRefresh(async () => { throw forbidden }))
       .rejects.toBe(forbidden)
     expect(deps.refresh).not.toHaveBeenCalled()
   })
 
   it('propagates refresh infrastructure failures without replaying', async () => {
-    const { deps, onSessionInvalid } = makeDeps(() => Promise.reject(new ApiError(503, '服务暂不可用', "api.unavailable")))
+    const { deps, onSessionInvalid } = makeDeps(() => Promise.reject(new ApiError(503, '服务暂不可用', 'api.unavailable')))
     const coordinator = createRefreshCoordinator({}, deps)
 
     const request = vi.fn(async () => { throw expiredError() })

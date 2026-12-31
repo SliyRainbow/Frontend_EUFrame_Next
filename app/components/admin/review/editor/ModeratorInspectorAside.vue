@@ -62,7 +62,7 @@ const emit = defineEmits<{
   'toggle-term': [termId: string]
   'update:tags': [tags: string[]]
   'update:note': [note: string]
-  'asset-uploaded': [asset: { assetId: string; filename: string; previewUrl?: string }]
+  'asset-uploaded': [asset: { assetId: string, filename: string, previewUrl?: string }]
   'cancel': []
   'save': []
 }>()
@@ -199,7 +199,9 @@ defineExpose({ focusNote })
       <header class="inspector-card__head">
         <div class="flex min-w-0 items-center gap-2">
           <span class="inspector-card__icon"><UIcon name="i-lucide-clipboard-check" class="size-4" /></span>
-          <h3 class="inspector-card__title">{{ t(`${EDITOR}.inspector.submitHeading`) }}</h3>
+          <h3 class="inspector-card__title">
+            {{ t(`${EDITOR}.inspector.submitHeading`) }}
+          </h3>
         </div>
         <span v-if="editingPendingRevision" class="pending-merge-pill">
           {{ t(`${EDITOR}.inspector.pendingRevisionBadge`) }}
@@ -254,7 +256,9 @@ defineExpose({ focusNote })
         @upload="uploadNewCover"
         @clear="emit('update:coverAssetId', null)"
       />
-      <p v-if="uploadMessage" class="upload-status" aria-live="polite">{{ uploadMessage }}</p>
+      <p v-if="uploadMessage" class="upload-status" aria-live="polite">
+        {{ uploadMessage }}
+      </p>
     </section>
 
     <!-- 3. 公开范围、内容分级与展示版式 -->
@@ -263,7 +267,9 @@ defineExpose({ focusNote })
         <div class="flex min-w-0 items-center gap-2">
           <span class="inspector-card__icon"><UIcon name="i-lucide-sliders-horizontal" class="size-4" /></span>
           <div class="min-w-0">
-            <h3 class="inspector-card__title">{{ t(`${EDITOR}.inspector.publishingHeading`) }}</h3>
+            <h3 class="inspector-card__title">
+              {{ t(`${EDITOR}.inspector.publishingHeading`) }}
+            </h3>
           </div>
         </div>
       </header>
@@ -284,7 +290,9 @@ defineExpose({ focusNote })
             :value="option.value"
             :display-text="option.label"
           >
-            <div slot="headline">{{ option.label }}</div>
+            <div slot="headline">
+              {{ option.label }}
+            </div>
           </md-select-option>
         </md-outlined-select>
 
@@ -303,7 +311,9 @@ defineExpose({ focusNote })
             :value="option.value"
             :display-text="option.label"
           >
-            <div slot="headline">{{ option.label }}</div>
+            <div slot="headline">
+              {{ option.label }}
+            </div>
           </md-select-option>
         </md-outlined-select>
 
@@ -323,7 +333,9 @@ defineExpose({ focusNote })
               :value="option.value"
               :display-text="option.label"
             >
-              <div slot="headline">{{ option.label }}</div>
+              <div slot="headline">
+                {{ option.label }}
+              </div>
             </md-select-option>
           </md-outlined-select>
         </div>
@@ -335,7 +347,9 @@ defineExpose({ focusNote })
       <header class="inspector-card__head">
         <div class="flex min-w-0 items-center gap-2">
           <span class="inspector-card__icon"><UIcon name="i-lucide-tags" class="size-4" /></span>
-          <h3 class="inspector-card__title">{{ t(`${EDITOR}.inspector.classificationHeading`) }}</h3>
+          <h3 class="inspector-card__title">
+            {{ t(`${EDITOR}.inspector.classificationHeading`) }}
+          </h3>
         </div>
         <span v-if="selectedTermIds.length" class="count-pill">
           {{ t(`${EDITOR}.inspector.selectedTerms`, { count: selectedTermIds.length }) }}
@@ -600,5 +614,4 @@ defineExpose({ focusNote })
   color: var(--md-sys-color-on-secondary-container);
   font-size: 12px;
 }
-
 </style>

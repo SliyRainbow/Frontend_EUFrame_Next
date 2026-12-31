@@ -10,7 +10,7 @@ import { useI18n } from '#imports'
 import DynamicImageGrid from './DynamicImageGrid.vue'
 import type { FollowingTopicItem } from '../../features/discovery/model/followingTimeline'
 
-const props = defineProps<{ topic: FollowingTopicItem; href: string }>()
+const props = defineProps<{ topic: FollowingTopicItem, href: string }>()
 const { t } = useI18n()
 
 const images = computed(() => props.topic.images.length

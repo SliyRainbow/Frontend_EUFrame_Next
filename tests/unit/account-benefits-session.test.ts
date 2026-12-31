@@ -13,7 +13,7 @@ vi.mock('../../app/composables/user/useCurrentUserProfile', () => ({ useCurrentU
 
 function deferred<T>() {
   let resolve!: (value: T) => void
-  const promise = new Promise<T>(res => { resolve = res })
+  const promise = new Promise<T>((res) => { resolve = res })
   return { promise, resolve }
 }
 
@@ -47,7 +47,7 @@ it('clears wardrobe on logout and ignores a late private list', async () => {
 
 it('does not apply an old equip request to the next session', async () => {
   const scope = effectScope()
-  const delayed = deferred<{ title: null; avatarFrame: null }>()
+  const delayed = deferred<{ title: null, avatarFrame: null }>()
   api.fetchWardrobe.mockResolvedValue([ENTRY])
   api.equipDecoration.mockReturnValue(delayed.promise)
   const wardrobe = scope.run(() => useWardrobe())!

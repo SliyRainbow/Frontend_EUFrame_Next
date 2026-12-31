@@ -17,23 +17,23 @@ test('privacy tab contains persistent switches, preserves mutual-only scope and 
   const settings = { followingListPublic: true, followerListPublic: true, birthdayPublic: false, profileVisibility: 'FRIENDS' }
   let collection = 'PRIVATE'
   const changes: unknown[] = []
-  await context.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, account) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
-  await page.route('**/api/v1/me/privacy', async route => {
+  await context.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, account) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, 'api.authentication_required') }))
+  await page.route('**/api/v1/me/privacy', async (route) => {
     if (route.request().method() === 'PATCH') {
       changes.push(route.request().postDataJSON())
-      if (failed) return route.fulfill({ status: 503, contentType: 'application/problem+json', json: apiProblem(503, "api.unavailable") })
+      if (failed) return route.fulfill({ status: 503, contentType: 'application/problem+json', json: apiProblem(503, 'api.unavailable') })
       Object.assign(settings, route.request().postDataJSON())
-    } else if (delayRead) await new Promise<void>(resolve => { releaseRead = resolve })
+    } else if (delayRead) await new Promise<void>((resolve) => { releaseRead = resolve })
     return fulfill(route, settings)
   })
-  await page.route('**/api/v1/collections/default/settings', route => {
+  await page.route('**/api/v1/collections/default/settings', (route) => {
     if (route.request().method() === 'PUT') collection = route.request().postDataJSON().visibility
     return fulfill(route, { visibility: collection })
   })
   await page.route('**/api/v1/system/settings', route => fulfill(route, {}))
   await page.route('**/api/v1/messages/unread', route => fulfill(route, { total: 0 }))
   await page.route('**/api/v1/messages/notifications/unread', route => fulfill(route, { total: 0 }))
-  await page.route('**/api/v1/auth/login', async route => {
+  await page.route('**/api/v1/auth/login', async (route) => {
     signedIn = true
     await context.addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     return fulfill(route, account)
@@ -84,7 +84,7 @@ test('privacy tab contains persistent switches, preserves mutual-only scope and 
       expect(await section.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
       for (const control of await section.locator('md-switch').all()) {
         await expect(control).toBeVisible()
-        expect(await control.evaluate(element => {
+        expect(await control.evaluate((element) => {
           const label = element.closest('label')!.getBoundingClientRect()
           const rect = element.getBoundingClientRect()
           return rect.right <= label.right + 1 && rect.left >= label.left
@@ -103,8 +103,8 @@ test('private social lists are explained without requesting their members', asyn
   await mockAuthenticatedBackground(context)
   let signedIn = false
   const visitor = { id: '43', username: 'privacy-visitor', nickname: '访客', role: 'USER' }
-  await context.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, visitor) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
-  await page.route('**/api/v1/auth/login', async route => {
+  await context.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, visitor) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, 'api.authentication_required') }))
+  await page.route('**/api/v1/auth/login', async (route) => {
     signedIn = true
     await context.addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     return fulfill(route, visitor)
@@ -113,9 +113,9 @@ test('private social lists are explained without requesting their members', asyn
   await page.route('**/api/v1/messages/notifications/unread', route => fulfill(route, { total: 0 }))
   let listRequests = 0
   await page.route('**/api/v1/users/42', route => fulfill(route, { ...account, followingListVisible: false, followerListVisible: false, birthday: null, birthdayMonthDay: null }))
-  await page.route(/\/api\/v1\/users\/42\/(following|followers)(?:\?.*)?$/, route => {
+  await page.route(/\/api\/v1\/users\/42\/(following|followers)(?:\?.*)?$/, (route) => {
     listRequests++
-    return route.fulfill({ status: 403, contentType: 'application/problem+json', json: apiProblem(403, "api.forbidden") })
+    return route.fulfill({ status: 403, contentType: 'application/problem+json', json: apiProblem(403, 'api.forbidden') })
   })
   await gotoWithLoginDialog(page, '/user/42?tab=following')
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')

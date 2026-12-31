@@ -31,12 +31,12 @@ async function mockForum(page: Page, detail: ForumTopicDetail, options: {
   const coverRequests: string[] = []
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
-  page.on('requestfailed', request => {
+  page.on('requestfailed', (request) => {
     const path = new URL(request.url()).pathname
     if (request.failure()?.errorText === 'net::ERR_ABORTED' && /\/api\/v1\/forum\/topics\/\d+\/related$/.test(path)) return
     if (path.startsWith('/api/')) errors.push(`${request.failure()?.errorText} ${path}`)
   })
-  page.on('response', response => {
+  page.on('response', (response) => {
     const path = new URL(response.url()).pathname
     if (path.startsWith('/api/') && path !== '/api/v1/me/profile' && response.status() >= 400) errors.push(`${response.status()} ${path}`)
   })
@@ -56,11 +56,11 @@ async function mockForum(page: Page, detail: ForumTopicDetail, options: {
   await page.route(/\/api\/v1\/forum\/topics\/\d+\/related(?:\?.*)?$/, route => fulfill(route, options.next ? [summary(options.next)] : []))
   await page.route('**/api/v1/users/994609', route => fulfill(route, { id: '994609', username: 'cover-fixture', nickname: '旅行记录员', role: 'USER',
     avatar: '', banner: '', bio: '记录旅途中的故事。', level: 1, experience: 0, followed: false, contentCount: 2, followingCount: 0, followerCount: 0 }))
-  await page.route(`**${coverUrl}`, async route => {
+  await page.route(`**${coverUrl}`, async (route) => {
     coverRequests.push(route.request().url())
     if (options.failCover?.()) return route.fulfill({ status: 404, headers: { 'cache-control': 'no-store' }, body: '' })
     const [width, height] = options.size ?? [1600, 900]
-    await route.fulfill({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#40545e"/><circle cx="75%" cy="25%" r="15%" fill="#eddaa7"/><path d="M0 ${height} L${width * .35} ${height * .4} L${width * .7} ${height} Z" fill="#9dbab0"/></svg>` })
+    await route.fulfill({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#40545e"/><circle cx="75%" cy="25%" r="15%" fill="#eddaa7"/><path d="M0 ${height} L${width * 0.35} ${height * 0.4} L${width * 0.7} ${height} Z" fill="#9dbab0"/></svg>` })
   })
   await page.goto('/docs')
   await expect(page.locator('html')).toHaveAttribute('data-euframe-hydrated', 'true')
@@ -93,7 +93,7 @@ for (const size of [[1600, 900], [600, 900], [120, 80], [600, 2400]] as Array<[n
         const height = width === 320 ? 650 : width === 2560 ? 1440 : 1000
         await page.setViewportSize({ width, height })
         await page.locator('html').evaluate((element, enlarged) => { element.style.fontSize = enlarged ? '125%' : '' }, width === 2560)
-        await page.getByTestId('app-content').evaluate(element => { element.scrollTop = 0 })
+        await page.getByTestId('app-content').evaluate((element) => { element.scrollTop = 0 })
         const bounds = (await cover.boundingBox())!
         const main = (await page.getByTestId('forum-topic-main').boundingBox())!
         const heading = (await page.getByTestId('forum-topic-heading').boundingBox())!
@@ -194,7 +194,7 @@ test('topic context uses the desktop sidebar and precedes replies when the layou
     await page.emulateMedia({ colorScheme: theme })
     for (const width of info.project.name.includes('mobile') ? [412, 320] : [1920, 1440, 1280, 1024]) {
       await page.setViewportSize({ width, height: 1000 })
-      await page.getByTestId('app-content').evaluate(element => { element.scrollTop = 0 })
+      await page.getByTestId('app-content').evaluate((element) => { element.scrollTop = 0 })
       const bodyBounds = (await page.getByTestId('forum-topic-body').boundingBox())!
       const boardBounds = (await board.boundingBox())!
       const relatedBounds = (await related.boundingBox())!
@@ -223,8 +223,10 @@ test('topic context uses the desktop sidebar and precedes replies when the layou
 
 for (const state of ['missing', 'masked', 'restricted'] as const) {
   test(`forum covers respect the ${state} content state`, async ({ page }) => {
-    const overrides: Partial<ForumTopicDetail> = state === 'missing' ? { coverImage: '' }
-      : state === 'masked' ? { contentMasked: true, authorBanned: true, contentHtml: '', title: '' }
+    const overrides: Partial<ForumTopicDetail> = state === 'missing'
+      ? { coverImage: '' }
+      : state === 'masked'
+        ? { contentMasked: true, authorBanned: true, contentHtml: '', title: '' }
         : { accessible: false, viewAccess: 'SIGNIN', contentHtml: '' }
     const { coverRequests, errors } = await mockForum(page, topic(topicId, overrides))
     if (state === 'restricted') {

@@ -362,7 +362,9 @@ async function openNotification(item: NotificationItem) {
       class="mx-auto mt-10 max-w-md rounded-[var(--md-sys-shape-extra-large)] bg-white p-8 text-center dark:bg-slate-900"
     >
       <UIcon name="i-lucide-message-circle" class="mx-auto size-10 text-slate-300 dark:text-slate-600" />
-      <p class="mt-3 text-sm text-slate-500 dark:text-slate-400">{{ t('messages.guestHint') }}</p>
+      <p class="mt-3 text-sm text-slate-500 dark:text-slate-400">
+        {{ t('messages.guestHint') }}
+      </p>
       <button
         data-testid="messages-guest-login"
         type="button"
@@ -429,7 +431,9 @@ async function openNotification(item: NotificationItem) {
             <li v-if="center.pending.value && center.conversations.value.length === 0" class="px-4 py-6 text-center text-xs text-slate-400">
               {{ t('messages.loading') }}
             </li>
-            <li v-else-if="center.error.value"><LoadErrorState compact :message="t('messages.loadFailed')" :pending="center.pending.value" retry-test-id="messages-list-retry" @retry="center.ensureReady().then(() => center.loadConversations())" /></li>
+            <li v-else-if="center.error.value">
+              <LoadErrorState compact :message="t('messages.loadFailed')" :pending="center.pending.value" retry-test-id="messages-list-retry" @retry="center.ensureReady().then(() => center.loadConversations())" />
+            </li>
             <li v-else-if="center.conversations.value.length === 0" data-testid="messages-empty">
               <EmptyState compact icon="i-lucide-message-circle" :message="t('messages.empty')" />
             </li>
@@ -644,7 +648,9 @@ async function openNotification(item: NotificationItem) {
         ]"
       >
         <LoadErrorState v-if="contactError" compact :message="t('pages.market.shop.contactFailed')" :pending="contactPending" retry-test-id="shop-contact-retry" @retry="retryContact" />
-        <p v-else-if="contactPending" role="status" class="p-4 text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('messages.loading') }}</p>
+        <p v-else-if="contactPending" role="status" class="p-4 text-sm text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t('messages.loading') }}
+        </p>
         <header
           v-if="activeConversation"
           data-testid="messages-chat-header"
@@ -674,7 +680,9 @@ async function openNotification(item: NotificationItem) {
             <UIcon name="i-lucide-user" class="size-5" />
           </span>
           <div class="min-w-0 flex-1">
-            <p class="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{{ activeConversation.otherUserName }}</p>
+            <p class="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">
+              {{ activeConversation.otherUserName }}
+            </p>
             <p class="text-[11px] text-slate-400">
               <span v-if="center.connected.value" class="text-emerald-500">●</span>
               <span v-else class="text-slate-300">●</span>
@@ -699,7 +707,9 @@ async function openNotification(item: NotificationItem) {
         >
           <div class="text-center">
             <UIcon name="i-lucide-message-circle" class="mx-auto size-10 text-slate-300 dark:text-slate-600" />
-            <p class="mt-3 text-xs">{{ t('messages.placeholder') }}</p>
+            <p class="mt-3 text-xs">
+              {{ t('messages.placeholder') }}
+            </p>
           </div>
         </div>
 
@@ -777,7 +787,9 @@ async function openNotification(item: NotificationItem) {
                     <UIcon name="i-lucide-image-off" class="size-6" />
                   </span>
                 </button>
-                <p v-if="msg.content" class="whitespace-pre-wrap break-words"><SmileyText :text="msg.content" /></p>
+                <p v-if="msg.content" class="whitespace-pre-wrap break-words">
+                  <SmileyText :text="msg.content" />
+                </p>
                 <p
                   :class="[
                     'mt-1 flex items-center gap-1.5 text-[10px]',
@@ -802,7 +814,8 @@ async function openNotification(item: NotificationItem) {
                     <button
                       v-else-if="msg.status === -1 || msg.unconfirmed" type="button"
                       :disabled="!center.connected.value" class="inline-flex items-center gap-1 underline disabled:opacity-60"
-                      @click="center.retryMessage(msg)">
+                      @click="center.retryMessage(msg)"
+                    >
                       {{ t(msg.unconfirmed ? 'messages.unconfirmed' : 'messages.sendFailed') }} · {{ t('messages.retrySend') }}
                     </button>
                     <template v-else-if="msg.pending">

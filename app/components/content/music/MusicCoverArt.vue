@@ -7,7 +7,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { safeImageUrl } from '../../../utils/safeUrl'
 
-const props = defineProps<{ url: string; alt: string }>()
+const props = defineProps<{ url: string, alt: string }>()
 const failed = ref(false)
 const imageEl = ref<HTMLImageElement | null>(null)
 const source = computed(() => (failed.value ? '' : safeImageUrl(props.url)))

@@ -36,6 +36,6 @@ export function useVideoDetailPresentation(
     hasEpisodes,
     hasRecommendations,
     hasDescription,
-    showSkeleton,
+    showSkeleton
   }
 }

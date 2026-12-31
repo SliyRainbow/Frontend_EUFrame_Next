@@ -19,7 +19,7 @@ describe('nuxt runtime configuration', () => {
     vi.stubGlobal('defineNuxtConfig', (config: unknown) => config)
     const { default: config } = await import('../../nuxt.config')
     const nuxtConfig = config as unknown as {
-      app?: { layoutTransition?: { name?: string; mode?: string } }
+      app?: { layoutTransition?: { name?: string, mode?: string } }
     }
     const { readFile } = await import('node:fs/promises')
     const { resolve } = await import('node:path')
@@ -70,7 +70,7 @@ describe('nuxt runtime configuration', () => {
       }
       routeRules?: Record<string, {
         proxy?: unknown
-        redirect?: { to?: string; statusCode?: number }
+        redirect?: { to?: string, statusCode?: number }
         headers?: Record<string, string>
       }>
     }
@@ -113,10 +113,10 @@ describe('nuxt runtime configuration', () => {
 
     expect(nuxtConfig.modules).toContain('nuxt-security')
     expect(nuxtConfig.security?.nonce).toBe(true)
-    expect(scriptSources).toContain("'nonce-{{nonce}}'")
-    expect(scriptSources).toContain("'wasm-unsafe-eval'")
-    expect(scriptSources).not.toContain("'unsafe-eval'")
-    expect(scriptSources).not.toContain("'unsafe-inline'")
+    expect(scriptSources).toContain('\'nonce-{{nonce}}\'')
+    expect(scriptSources).toContain('\'wasm-unsafe-eval\'')
+    expect(scriptSources).not.toContain('\'unsafe-eval\'')
+    expect(scriptSources).not.toContain('\'unsafe-inline\'')
     expect(nuxtConfig.security?.headers?.permissionsPolicy?.fullscreen).toEqual(['self'])
   })
 
@@ -186,7 +186,7 @@ describe('nuxt runtime configuration', () => {
       const { default: config } = await import('../../nuxt.config')
       const sources = (config as unknown as { security?: { headers?: { contentSecurityPolicy?: Record<string, string[]> } } })
         .security?.headers?.contentSecurityPolicy?.['connect-src']
-      expect(sources).toEqual(["'self'", 'blob:', expect.stringMatching(/^https?:\/\//), expect.stringMatching(/^wss?:\/\//)])
+      expect(sources).toEqual(['\'self\'', 'blob:', expect.stringMatching(/^https?:\/\//), expect.stringMatching(/^wss?:\/\//)])
     } finally {
       vi.unstubAllEnvs()
       vi.resetModules()

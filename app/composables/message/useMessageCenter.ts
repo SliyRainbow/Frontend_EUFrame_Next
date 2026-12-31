@@ -114,7 +114,7 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
   }
 
   function buildServiceOptions() {
-    const result: { fetcher?: MessageFetcher; apiBase?: string } = {}
+    const result: { fetcher?: MessageFetcher, apiBase?: string } = {}
     if (runtime.fetcher) result.fetcher = runtime.fetcher
     if (runtime.apiBase) result.apiBase = runtime.apiBase
     return result
@@ -218,7 +218,7 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
     const generation = ++runtime.subscriptionGeneration
     const peerId = store.activeOtherUserId
     const anchor = store.activeMessages.findLast(message => isValidId(message.id))?.id
-    runtime.messagesSub = client.subscribeMessages(message => {
+    runtime.messagesSub = client.subscribeMessages((message) => {
       if (generation === runtime.subscriptionGeneration) handleIncomingMessage(message, id, client)
     }, () => {
       if (generation !== runtime.subscriptionGeneration) return
@@ -324,7 +324,7 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
         lastMessage: formatRestConversationPreview(item, accountId)
       }))
       if (epoch !== runtime.accountEpoch || accountId !== currentAccountId()
-          || requestToken !== runtime.conversationLoadToken) return
+        || requestToken !== runtime.conversationLoadToken) return
       if (inboxRevision !== runtime.inboxRevision) scheduleInboxRefresh()
       store.conversationPage = page
       store.hasMoreConversations = fresh.length === CONVERSATION_PAGE_SIZE
@@ -344,10 +344,10 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
       store.conversations = fresh
     } catch (error) {
       if (epoch === runtime.accountEpoch && accountId === currentAccountId()
-          && requestToken === runtime.conversationLoadToken) store.error = error
+        && requestToken === runtime.conversationLoadToken) store.error = error
     } finally {
       if (epoch === runtime.accountEpoch && accountId === currentAccountId()
-          && requestToken === runtime.conversationLoadToken) store.pending = false
+        && requestToken === runtime.conversationLoadToken) store.pending = false
     }
   }
 
@@ -524,7 +524,7 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
         || existing.otherUserName === `用户 ${normalizedOtherUserId}`
         || existing.otherUserName === `User ${normalizedOtherUserId}`
       if ((displayName && hasPlaceholderName)
-          || (avatar && !existing.otherUserAvatar)) {
+        || (avatar && !existing.otherUserAvatar)) {
         store.conversations = store.conversations.map(c => c.otherUserId === normalizedOtherUserId
           ? { ...c, ...(displayName ? { otherUserName: displayName } : {}), ...(avatar ? { otherUserAvatar: avatar } : {}) }
           : c)

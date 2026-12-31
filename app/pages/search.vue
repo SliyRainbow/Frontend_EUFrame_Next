@@ -120,7 +120,8 @@ useSeo({
 })
 
 const currentResults = computed(() => activeTab.value === 'user'
-  ? search.userPage.value : activeTab.value === 'topic' ? search.topicPage.value : search.contentPage.value)
+  ? search.userPage.value
+  : activeTab.value === 'topic' ? search.topicPage.value : search.contentPage.value)
 const hasResults = computed(() => (currentResults.value?.content.length ?? 0) > 0)
 const totalPages = computed(() => currentResults.value?.totalPages ?? 0)
 const totalElements = computed(() => currentResults.value?.totalElements ?? 0)
@@ -326,7 +327,7 @@ function reload() {
 // Keep a stable result region; fast requests never flash a skeleton or an empty music container.
 const showLoading = ref(false)
 let loadingTimer: ReturnType<typeof setTimeout> | undefined
-watch(() => search.pending.value, pending => {
+watch(() => search.pending.value, (pending) => {
   clearTimeout(loadingTimer)
   showLoading.value = false
   if (pending && typeof window !== 'undefined') loadingTimer = setTimeout(() => { showLoading.value = true }, 160)
@@ -403,8 +404,8 @@ onMounted(() => {
         :data-testid="`search-tab-${tab.key}`"
         :data-active="String(tab.key === activeTab)"
         :class="['inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-semibold transition',
-          tab.key === activeTab ? 'bg-blue-600 text-white dark:bg-blue-300 dark:text-[var(--md-sys-color-on-primary)] dark:hover:bg-blue-200 dark:hover:text-[var(--md-sys-color-on-primary-container)]'
-            : 'bg-white text-slate-500 ring-1 ring-slate-100 hover:text-blue-600 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-800 dark:hover:text-blue-300']"
+                 tab.key === activeTab ? 'bg-blue-600 text-white dark:bg-blue-300 dark:text-[var(--md-sys-color-on-primary)] dark:hover:bg-blue-200 dark:hover:text-[var(--md-sys-color-on-primary-container)]'
+                 : 'bg-white text-slate-500 ring-1 ring-slate-100 hover:text-blue-600 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-800 dark:hover:text-blue-300']"
         @click="gotoTab(tab.key)"
       >
         <UIcon :name="tab.icon" class="size-3.5" />
@@ -656,7 +657,9 @@ onMounted(() => {
       <LoadErrorState v-else-if="search.error.value" data-testid="search-error" :pending="search.pending.value" :message="t('search.loadFailed')" retry-test-id="search-retry" @retry="reload" />
       <div v-else-if="!search.loaded.value" data-testid="search-loading" class="min-h-48">
         <CardList v-if="showLoading && activeTab === 'user'" :items="[1, 2, 3, 4, 5, 6]" variant="grid" grid-gap-class="gap-5" aria-hidden="true">
-          <template #default><UserCardSkeleton /></template>
+          <template #default>
+            <UserCardSkeleton />
+          </template>
         </CardList>
         <p v-else-if="showLoading" role="status" class="flex min-h-48 items-center justify-center gap-2 text-sm text-slate-500 dark:text-slate-400">
           <UIcon name="i-lucide-loader-circle" class="size-4 animate-spin motion-reduce:animate-none" />{{ t('common.loading') }}
@@ -669,7 +672,9 @@ onMounted(() => {
           <ForumSearchResultRow v-for="topic in search.topicPage.value?.content" :key="topic.id" :data="topic" />
         </div>
         <CardList v-else :items="search.userPage.value?.content ?? []" variant="grid" grid-gap-class="gap-5">
-          <template #default="{ item }"><UserCard :data="(item as SearchUser)" /></template>
+          <template #default="{ item }">
+            <UserCard :data="(item as SearchUser)" />
+          </template>
         </CardList>
       </template>
     </section>

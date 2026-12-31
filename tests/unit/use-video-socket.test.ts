@@ -6,7 +6,7 @@ import type { VideoEpisodeWatching } from '../../app/features/content/model/vide
 
 function deferred<T>() {
   let resolve!: (value: T) => void
-  const promise = new Promise<T>(done => { resolve = done })
+  const promise = new Promise<T>((done) => { resolve = done })
   return { promise, resolve }
 }
 

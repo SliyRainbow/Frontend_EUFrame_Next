@@ -43,7 +43,7 @@ export interface MessageSocketSubscriptionHandle {
   unsubscribe(): void
 }
 
-export interface ConversationReadReceipt { readerId: string; readThroughId: string }
+export interface ConversationReadReceipt { readerId: string, readThroughId: string }
 
 export interface MessageSocketErrorReceipt {
   clientId?: string
@@ -75,9 +75,9 @@ export interface MessageSocketClient {
 export type { RawStompClientLike } from '../../../services/stompTypes'
 
 const EPHEMERAL_USER_QUEUE_HEADERS: Record<string, string> = {
-  durable: 'false',
+  'durable': 'false',
   'auto-delete': 'true',
-  exclusive: 'true',
+  'exclusive': 'true',
   'x-expires': '600000'
 }
 
@@ -93,11 +93,13 @@ const defaultClientFactory: MessageSocketClientFactory = async (options) => {
   return createRawStompClient({
     sockJsUrl: resolveSockJsUrl(options.wsBase),
     connectHeaders,
-    getConnectHeaders: options.prepareAuthToken ? async () => {
-      const ticket = await options.prepareAuthToken!()
-      if (!ticket) throw new Error('WebSocket ticket is unavailable')
-      return { Authorization: bearerHeader(ticket) }
-    } : undefined,
+    getConnectHeaders: options.prepareAuthToken
+      ? async () => {
+        const ticket = await options.prepareAuthToken!()
+        if (!ticket) throw new Error('WebSocket ticket is unavailable')
+        return { Authorization: bearerHeader(ticket) }
+      }
+      : undefined,
     reconnectDelayMs: options.reconnectDelay
   })
 }
@@ -193,7 +195,6 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
         } catch { /* malformed receipt */ }
         return
       }
-
     }, EPHEMERAL_USER_QUEUE_HEADERS)
     return { unsubscribe: () => sub.unsubscribe() }
   }
@@ -225,7 +226,7 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
       throw new Error('MessageSocket is not connected; cannot subscribe to error receipts')
     }
     const sub = raw.subscribe('/user/exchange/amq.direct/errors', (frame) => {
-      const payload = parseStompJsonBody<{ clientId?: unknown; code?: unknown; message?: unknown }>(
+      const payload = parseStompJsonBody<{ clientId?: unknown, code?: unknown, message?: unknown }>(
         frame.body,
         MESSAGE_PARSE_WARNING_PREFIX,
         'error'
@@ -253,7 +254,7 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
     if (content.length > 2000) {
       throw new Error('api.message.contentTooLong')
     }
-    const body: { receiverId: string; content: string; clientId?: string; mediaAssetId?: string } = {
+    const body: { receiverId: string, content: string, clientId?: string, mediaAssetId?: string } = {
       receiverId: normalizeId(payload.receiverId, 'receiver id'),
       content
     }

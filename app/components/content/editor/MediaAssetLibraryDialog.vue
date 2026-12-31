@@ -338,84 +338,84 @@ onBeforeUnmount(() => {
 
       <!-- 多类型允许时的类型筛选胶囊（例如游戏展映图片/视频、独立附加下载全类型） -->
       <div v-bind="hasScopeTabs ? scopePanelAttrs() : undefined" class="flex flex-col gap-3.5">
-      <div v-if="showKindFilter" class="library-kind-pills">
-        <button
-          type="button"
-          data-testid="media-library-kind-ALL"
-          class="library-kind-pill"
-          :class="{ 'library-kind-pill--active': activeKindFilter === '' }"
-          @click="switchKindFilter('')"
-        >
-          {{ t('creator.mediaAsset.library.allKinds') }}
-        </button>
-        <button
-          v-for="itemKind in allowedKinds"
-          :key="itemKind"
-          type="button"
-          :data-testid="`media-library-kind-${itemKind}`"
-          class="library-kind-pill"
-          :class="{ 'library-kind-pill--active': activeKindFilter === itemKind }"
-          @click="switchKindFilter(itemKind)"
-        >
-          {{ t(`creator.mediaAsset.kind.${itemKind}`) }}
-        </button>
-      </div>
-
-      <p class="ui-dialog-lead !mb-0 text-xs">
-        {{ leadText }}
-      </p>
-
-      <div
-        v-if="catalog.items.value.length"
-        role="listbox"
-        :aria-label="dialogTitle"
-        :aria-multiselectable="multiple"
-        class="grid"
-        :class="isImageGrid ? 'grid-cols-3 gap-2 sm:grid-cols-4 sm:gap-3 lg:grid-cols-5' : 'grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3'"
-      >
-        <MediaAssetLibraryOption
-          v-for="asset in catalog.items.value"
-          :key="asset.id"
-          :asset="asset"
-          :order="orderOf(asset)"
-          :multiple="multiple"
-          :used="used.has(asset.id)"
-          :blocked="full && !orderOf(asset)"
-          :compact-row="Boolean(effectiveKinds === undefined || effectiveKinds.length > 1)"
-          @toggle="toggle(asset)"
-          @activate="activate(asset)"
-        />
-      </div>
-
-      <div v-else-if="catalog.pending.value" class="grid min-h-60 place-items-center" aria-live="polite">
-        <div class="flex items-center gap-2 text-sm text-[var(--md-sys-color-on-surface-variant)]">
-          <span class="size-5 animate-spin rounded-full border-2 border-current border-r-transparent" />
-          {{ t('creator.mediaAsset.library.loading') }}
+        <div v-if="showKindFilter" class="library-kind-pills">
+          <button
+            type="button"
+            data-testid="media-library-kind-ALL"
+            class="library-kind-pill"
+            :class="{ 'library-kind-pill--active': activeKindFilter === '' }"
+            @click="switchKindFilter('')"
+          >
+            {{ t('creator.mediaAsset.library.allKinds') }}
+          </button>
+          <button
+            v-for="itemKind in allowedKinds"
+            :key="itemKind"
+            type="button"
+            :data-testid="`media-library-kind-${itemKind}`"
+            class="library-kind-pill"
+            :class="{ 'library-kind-pill--active': activeKindFilter === itemKind }"
+            @click="switchKindFilter(itemKind)"
+          >
+            {{ t(`creator.mediaAsset.kind.${itemKind}`) }}
+          </button>
         </div>
-      </div>
 
-      <LoadErrorState v-else-if="catalog.error.value" compact :pending="catalog.pending.value" :message="t('creator.mediaAsset.library.failed')" @retry="catalog.reload" />
+        <p class="ui-dialog-lead !mb-0 text-xs">
+          {{ leadText }}
+        </p>
 
-      <EmptyState
-        v-else
-        plain
-        icon="i-lucide-library"
-        :message="activeKeyword ? t('creator.mediaAsset.library.emptySearch') : t('creator.mediaAsset.library.empty')"
-      />
-
-      <div v-if="catalog.items.value.length && catalog.hasMore.value" class="flex justify-center pt-1">
-        <button
-          type="button"
-          data-testid="media-library-load-more"
-          :disabled="catalog.pending.value"
-          class="ui-dialog-btn ui-dialog-btn--text border border-[var(--md-sys-color-outline-variant)]"
-          @click="catalog.loadMore"
+        <div
+          v-if="catalog.items.value.length"
+          role="listbox"
+          :aria-label="dialogTitle"
+          :aria-multiselectable="multiple"
+          class="grid"
+          :class="isImageGrid ? 'grid-cols-3 gap-2 sm:grid-cols-4 sm:gap-3 lg:grid-cols-5' : 'grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3'"
         >
-          <span v-if="catalog.pending.value" class="size-4 animate-spin rounded-full border-2 border-current border-r-transparent" />
-          <UIcon v-else name="i-lucide-chevron-down" class="size-4" />
-          {{ catalog.pending.value ? t('creator.mediaAsset.library.loading') : t('creator.mediaAsset.library.loadMore') }}
-        </button>
-      </div>
+          <MediaAssetLibraryOption
+            v-for="asset in catalog.items.value"
+            :key="asset.id"
+            :asset="asset"
+            :order="orderOf(asset)"
+            :multiple="multiple"
+            :used="used.has(asset.id)"
+            :blocked="full && !orderOf(asset)"
+            :compact-row="Boolean(effectiveKinds === undefined || effectiveKinds.length > 1)"
+            @toggle="toggle(asset)"
+            @activate="activate(asset)"
+          />
+        </div>
+
+        <div v-else-if="catalog.pending.value" class="grid min-h-60 place-items-center" aria-live="polite">
+          <div class="flex items-center gap-2 text-sm text-[var(--md-sys-color-on-surface-variant)]">
+            <span class="size-5 animate-spin rounded-full border-2 border-current border-r-transparent" />
+            {{ t('creator.mediaAsset.library.loading') }}
+          </div>
+        </div>
+
+        <LoadErrorState v-else-if="catalog.error.value" compact :pending="catalog.pending.value" :message="t('creator.mediaAsset.library.failed')" @retry="catalog.reload" />
+
+        <EmptyState
+          v-else
+          plain
+          icon="i-lucide-library"
+          :message="activeKeyword ? t('creator.mediaAsset.library.emptySearch') : t('creator.mediaAsset.library.empty')"
+        />
+
+        <div v-if="catalog.items.value.length && catalog.hasMore.value" class="flex justify-center pt-1">
+          <button
+            type="button"
+            data-testid="media-library-load-more"
+            :disabled="catalog.pending.value"
+            class="ui-dialog-btn ui-dialog-btn--text border border-[var(--md-sys-color-outline-variant)]"
+            @click="catalog.loadMore"
+          >
+            <span v-if="catalog.pending.value" class="size-4 animate-spin rounded-full border-2 border-current border-r-transparent" />
+            <UIcon v-else name="i-lucide-chevron-down" class="size-4" />
+            {{ catalog.pending.value ? t('creator.mediaAsset.library.loading') : t('creator.mediaAsset.library.loadMore') }}
+          </button>
+        </div>
       </div>
     </div>
 

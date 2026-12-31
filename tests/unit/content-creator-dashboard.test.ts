@@ -132,7 +132,7 @@ describe('creator composables', () => {
   it('discards account statistics if the session changes while the request is in flight', async () => {
     let resolve!: (value: CreatorDashboard) => void
     const scope = effectScope()
-    const state = scope.run(() => useCreatorDashboard({ fetchDashboard: () => new Promise(settle => { resolve = settle }) }))!
+    const state = scope.run(() => useCreatorDashboard({ fetchDashboard: () => new Promise((settle) => { resolve = settle }) }))!
     const pending = state.load()
     useAuthSession().invalidateSession()
     resolve(dashboard)
@@ -220,7 +220,7 @@ describe('creator composables', () => {
     const signals: Array<AbortSignal | undefined> = []
     const fetchWorks = vi.fn((_query, options) => {
       signals.push(options?.signal)
-      return new Promise<SpringPage<CreatorWorkItem>>(resolve => {
+      return new Promise<SpringPage<CreatorWorkItem>>((resolve) => {
         resolvers.push(resolve)
       })
     })
@@ -282,7 +282,7 @@ describe('creator composables', () => {
     let resolveSecond!: (value: SpringPage<CreatorWorkItem>) => void
     const fetchWorks = vi.fn()
       .mockResolvedValueOnce(pageOf([workInitial]))
-      .mockImplementationOnce(() => new Promise<SpringPage<CreatorWorkItem>>(resolve => {
+      .mockImplementationOnce(() => new Promise<SpringPage<CreatorWorkItem>>((resolve) => {
         resolveSecond = resolve
       }))
     const scope = effectScope()
@@ -390,7 +390,7 @@ describe('creator dashboard page states', () => {
     try {
       const workA: CreatorWorkItem = { ...work, id: '201', status: 'PUBLISHED', title: 'Alpha Video', version: 2 }
       const workB: CreatorWorkItem = { ...work, id: '202', status: 'ARCHIVED', title: 'Beta Draft', version: 5 }
-      const fetchMock = vi.fn((url: string, options?: { method?: string; query?: Record<string, unknown>; body?: unknown }) => {
+      const fetchMock = vi.fn((url: string, options?: { method?: string, query?: Record<string, unknown>, body?: unknown }) => {
         if (url === '/api/v1/content/creator/works') {
           return Promise.resolve({ data: pageOf([workA, workB]) })
         }

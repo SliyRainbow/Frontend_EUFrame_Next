@@ -75,7 +75,7 @@ const busy = ref(false)
 
 const tiers = ref<MerchantTier[]>([])
 const tiersFailed = ref(false)
-const tierByCode = computed(() => new Map(tiers.value.map((tier) => [tier.code, tier])))
+const tierByCode = computed(() => new Map(tiers.value.map(tier => [tier.code, tier])))
 
 const acting = ref<{ merchant: AdminMerchant, action: StatusAction } | null>(null)
 const reason = ref('')
@@ -99,7 +99,7 @@ watch(sessionKey, () => {
   reason.value = ''; tierReason.value = ''; tierCode.value = ''; closeAcknowledged.value = false
 }, { flush: 'sync' })
 
-const tabs = computed<AdminToolbarTab[]>(() => FILTERS.map((key) => ({
+const tabs = computed<AdminToolbarTab[]>(() => FILTERS.map(key => ({
   key,
   label: key === 'ALL' ? t(`${PAGE}.filters.all`) : t(`admin.commerce.merchantStatus.${key}`)
 })))
@@ -120,7 +120,7 @@ const actionValid = computed(() => {
   return acting.value?.action !== 'CLOSE' || closeAcknowledged.value
 })
 
-const tierOptions = computed(() => tiers.value.filter((tier) => tier.code !== tiering.value?.tierCode))
+const tierOptions = computed(() => tiers.value.filter(tier => tier.code !== tiering.value?.tierCode))
 const tierValid = computed(() => tierCode.value !== '' && tierCode.value !== tiering.value?.tierCode
   && tierReason.value.trim().length <= MERCHANT_REASON_MAX_LENGTH)
 
@@ -309,11 +309,15 @@ onMounted(() => {
           <div class="flex min-w-0 items-center gap-3 py-1">
             <MerchantAvatar :src="(row as AdminMerchant).avatarUrl" :name="(row as AdminMerchant).displayName" size="md" />
             <div class="min-w-0">
-              <p class="font-medium text-[var(--md-sys-color-on-surface)]">{{ (row as AdminMerchant).displayName }}</p>
+              <p class="font-medium text-[var(--md-sys-color-on-surface)]">
+                {{ (row as AdminMerchant).displayName }}
+              </p>
               <p v-if="(row as AdminMerchant).summary" class="line-clamp-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">
                 {{ (row as AdminMerchant).summary }}
               </p>
-              <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.shopId`, { id: (row as AdminMerchant).id }) }}</p>
+              <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                {{ t(`${PAGE}.shopId`, { id: (row as AdminMerchant).id }) }}
+              </p>
             </div>
           </div>
         </template>
@@ -354,8 +358,12 @@ onMounted(() => {
         </template>
 
         <template #cell-tier="{ row }">
-          <p class="text-sm">{{ tierLabel(row as AdminMerchant) }}</p>
-          <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ commissionLabel((row as AdminMerchant).commissionRate) }}</p>
+          <p class="text-sm">
+            {{ tierLabel(row as AdminMerchant) }}
+          </p>
+          <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+            {{ commissionLabel((row as AdminMerchant).commissionRate) }}
+          </p>
         </template>
 
         <template #cell-actions="{ row }">
@@ -435,7 +443,9 @@ onMounted(() => {
           data-testid="admin-merchants-close-warning"
           class="space-y-2 rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-error-container)] p-3 leading-6 text-[var(--md-sys-color-on-error-container)]"
         >
-          <p class="font-semibold">{{ t(`${PAGE}.actions.CLOSE.warningTitle`) }}</p>
+          <p class="font-semibold">
+            {{ t(`${PAGE}.actions.CLOSE.warningTitle`) }}
+          </p>
           <p>{{ t(`${PAGE}.actions.CLOSE.hint`) }}</p>
         </div>
         <p v-else class="leading-6 text-[var(--md-sys-color-on-surface-variant)]">
@@ -456,7 +466,9 @@ onMounted(() => {
               :aria-label="reasonRequired ? t(`${PAGE}.reasonRequired`) : t(`${PAGE}.reasonOptional`)"
             />
           </label>
-          <p class="ui-dialog-field__hint m-0">{{ t(`${PAGE}.reasonHint`) }}</p>
+          <p class="ui-dialog-field__hint m-0">
+            {{ t(`${PAGE}.reasonHint`) }}
+          </p>
         </div>
 
         <label v-if="acting.action === 'CLOSE'" class="flex items-start gap-2">
@@ -469,7 +481,9 @@ onMounted(() => {
         </label>
       </div>
       <template #actions>
-        <button type="button" data-testid="admin-merchants-action-cancel" class="ui-dialog-btn ui-dialog-btn--text" @click="acting = null">{{ t('common.cancel') }}</button>
+        <button type="button" data-testid="admin-merchants-action-cancel" class="ui-dialog-btn ui-dialog-btn--text" @click="acting = null">
+          {{ t('common.cancel') }}
+        </button>
         <button
           type="button"
           data-testid="admin-merchants-action-confirm"
@@ -494,7 +508,9 @@ onMounted(() => {
         <p class="m-0 px-0.5 text-[var(--md-sys-color-on-surface-variant)]">
           {{ t(`${PAGE}.tier.current`, { tier: tierLabel(tiering), commission: commissionLabel(tiering.commissionRate) }) }}
         </p>
-        <p class="ui-dialog-lead">{{ t(`${PAGE}.tier.hint`) }}</p>
+        <p class="ui-dialog-lead">
+          {{ t(`${PAGE}.tier.hint`) }}
+        </p>
         <p v-if="tiersFailed && !tiers.length" data-testid="admin-merchants-tiers-failed" class="ui-dialog-error">
           {{ t(`${PAGE}.tier.loadFailed`) }}
         </p>
@@ -534,7 +550,9 @@ onMounted(() => {
         </div>
       </div>
       <template #actions>
-        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="tiering = null">{{ t('common.cancel') }}</button>
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="tiering = null">
+          {{ t('common.cancel') }}
+        </button>
         <button
           type="button"
           data-testid="admin-merchants-tier-confirm"

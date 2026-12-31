@@ -68,7 +68,7 @@ export async function fetchSettlementSummary(
 
 /** 本店的结算记录，新的在前；size 不超过 60（后端上限）。 */
 export async function fetchSettlements(
-  params: { page: number; size: number },
+  params: { page: number, size: number },
   options: MerchantFinanceRequestOptions = {}
 ): Promise<SettlementPage> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
@@ -139,7 +139,7 @@ export async function fetchWithdrawalPolicy(
 
 /** 本店的提现，新的在前。 */
 export async function fetchWithdrawals(
-  params: { page: number; size: number },
+  params: { page: number, size: number },
   options: MerchantFinanceRequestOptions = {}
 ): Promise<WithdrawalPage> {
   const fetcher = options.fetcher ?? getDefaultFetcher()

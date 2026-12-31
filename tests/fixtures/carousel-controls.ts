@@ -21,7 +21,7 @@ export async function expectCarouselControls(root: Locator) {
     return
   }
   await expect(controls).toBeVisible()
-  expect(await controls.evaluate(element => {
+  expect(await controls.evaluate((element) => {
     const buttons = [...element.querySelectorAll<HTMLButtonElement>(':scope > button')]
     const items = element.querySelector<HTMLElement>('.ui-carousel-pagination__items')
     const dots = [...(items?.querySelectorAll<HTMLButtonElement>('button') ?? [])]
@@ -33,7 +33,7 @@ export async function expectCarouselControls(root: Locator) {
     return (indicators ? previous.right <= indicators.left && next.left >= indicators.right : previous.right <= next.left)
       && Math.abs(previous.top + previous.height / 2 - next.top - next.height / 2) <= 1
       && (!items || items.scrollWidth <= items.clientWidth + 1)
-      && [...buttons, ...dots].every(button => {
+      && [...buttons, ...dots].every((button) => {
         const rect = button.getBoundingClientRect()
         return rect.width >= 24 && rect.height >= 40 && rect.left >= bounds.left && rect.right <= bounds.right + 1
       })

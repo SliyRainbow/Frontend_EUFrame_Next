@@ -15,7 +15,7 @@ import type { AfterSaleType } from '../../../app/features/commerce/model/afterSa
 import type { Order } from '../../../app/features/commerce/model/order'
 
 const afterSaleApi = vi.hoisted(() => ({ requestAfterSale: vi.fn() }))
-vi.mock('../../../app/features/commerce/api/afterSale', async (importOriginal) => ({
+vi.mock('../../../app/features/commerce/api/afterSale', async importOriginal => ({
   ...(await importOriginal<typeof import('../../../app/features/commerce/api/afterSale')>()),
   ...afterSaleApi
 }))
@@ -37,7 +37,7 @@ function order(overrides: Partial<Order> = {}): Order {
   }
 }
 
-function mountDialog(props: { types?: AfterSaleType[]; order?: Order; remaining?: number; open?: boolean } = {}) {
+function mountDialog(props: { types?: AfterSaleType[], order?: Order, remaining?: number, open?: boolean } = {}) {
   return mount(AfterSaleRequestDialog, {
     props: {
       open: props.open ?? true,
@@ -131,7 +131,7 @@ describe('AfterSaleRequestDialog', () => {
   })
 
   it('does not ask for a reload on other failures', async () => {
-    afterSaleApi.requestAfterSale.mockRejectedValue(new ApiError(400, '请写明申请售后的原因', "api.invalid_request"))
+    afterSaleApi.requestAfterSale.mockRejectedValue(new ApiError(400, '请写明申请售后的原因', 'api.invalid_request'))
     const wrapper = mountDialog({ types: ['REFUND_ONLY'] })
 
     await typeReason(wrapper, '拍错了')
@@ -154,7 +154,7 @@ describe('AfterSaleRequestDialog', () => {
 
   it.each(['logout', 'order', 'reopen', 'unmount'])('ignores an old submission after %s', async (change) => {
     let finish!: (result: unknown) => void
-    afterSaleApi.requestAfterSale.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    afterSaleApi.requestAfterSale.mockReturnValueOnce(new Promise((resolve) => { finish = resolve }))
     const wrapper = mountDialog({ types: ['REFUND_ONLY'] })
     await typeReason(wrapper, '旧订单的原因')
     await submitButton(wrapper).trigger('click')

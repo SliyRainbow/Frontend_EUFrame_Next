@@ -16,7 +16,7 @@ describe('fetchDownloadUrl', () => {
 
   it('surfaces a rejected request as an ApiError so 401/429 reach the global toast', async () => {
     const fetcher = vi.fn(async () => {
-      throw Object.assign(new Error('too many'), { data: apiProblem(429, "api.rate_limited", '下载过于频繁') })
+      throw Object.assign(new Error('too many'), { data: apiProblem(429, 'api.rate_limited', '下载过于频繁') })
     })
     await expect(fetchDownloadUrl('9', { fetcher: fetcher as never })).rejects.toBeInstanceOf(ApiError)
   })

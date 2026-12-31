@@ -44,15 +44,24 @@ async function bind() {
   }
 }
 </script>
+
 <template>
   <section class="mx-auto max-w-md rounded-[var(--md-sys-shape-extra-large)] bg-white p-6 dark:bg-slate-900">
-    <h1 class="text-xl font-bold">{{ t('auth.qqBind.title') }}</h1>
-    <p class="mt-2 text-sm text-slate-500">{{ t('auth.qqBind.subtitle') }}</p>
+    <h1 class="text-xl font-bold">
+      {{ t('auth.qqBind.title') }}
+    </h1>
+    <p class="mt-2 text-sm text-slate-500">
+      {{ t('auth.qqBind.subtitle') }}
+    </p>
     <form class="mt-5 space-y-3" @submit.prevent="bind">
       <input v-model="account" data-testid="qq-bind-account" autocomplete="username" maxlength="100" required :aria-label="t('auth.qqBind.account')" class="h-10 w-full rounded border px-3" :placeholder="t('auth.qqBind.account')">
       <input v-model="password" data-testid="qq-bind-password" type="password" autocomplete="current-password" minlength="6" maxlength="100" required :aria-label="t('auth.qqBind.password')" class="h-10 w-full rounded border px-3" :placeholder="t('auth.qqBind.password')">
-      <p v-if="error" data-testid="qq-bind-error" role="alert" class="text-sm text-red-500">{{ error }}</p>
-      <button data-testid="qq-bind-submit" :disabled="pending || !ticket" class="ui-surface--primary h-10 w-full rounded font-semibold transition-colors disabled:opacity-50">{{ pending ? t('auth.qqBind.submitting') : t('auth.qqBind.submit') }}</button>
+      <p v-if="error" data-testid="qq-bind-error" role="alert" class="text-sm text-red-500">
+        {{ error }}
+      </p>
+      <button data-testid="qq-bind-submit" :disabled="pending || !ticket" class="ui-surface--primary h-10 w-full rounded font-semibold transition-colors disabled:opacity-50">
+        {{ pending ? t('auth.qqBind.submitting') : t('auth.qqBind.submit') }}
+      </button>
     </form>
   </section>
 </template>

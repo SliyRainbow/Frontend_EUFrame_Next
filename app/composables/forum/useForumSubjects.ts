@@ -26,13 +26,15 @@ export function useForumSubjects(selectedId: Ref<string | null>) {
       try {
         const [items, result] = await Promise.all([
           fetchForumSubjects('', options),
-          selected ? fetchForumSubject(selected, options).catch(reason => {
-            if (reason instanceof ApiError && (reason.status === 404 || reason.status === 400)) {
-              reason.silent = true
-              return null
-            }
-            throw reason
-          }) : Promise.resolve(null)
+          selected
+            ? fetchForumSubject(selected, options).catch((reason) => {
+                if (reason instanceof ApiError && (reason.status === 404 || reason.status === 400)) {
+                  reason.silent = true
+                  return null
+                }
+                throw reason
+              })
+            : Promise.resolve(null)
         ])
         return { owner, items, selected: result, unavailable: Boolean(selected && !result) }
       } catch (reason) {

@@ -17,7 +17,7 @@ import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
 import CarouselProgress from '../common/CarouselProgress.vue'
 import ContentMetricGrid from '../common/ContentMetricGrid.vue'
 
-const props = withDefaults(defineProps<{ items: LiteratureBookData[]; loading?: boolean }>(), { loading: false })
+const props = withDefaults(defineProps<{ items: LiteratureBookData[], loading?: boolean }>(), { loading: false })
 const { t } = useI18n()
 const activeIndex = ref(0)
 const hovered = ref(false)
@@ -92,7 +92,9 @@ watch(() => books.value.map(book => book.id), (ids, previous) => {
           <template v-if="loading">
             <div class="flex flex-col gap-3" aria-hidden="true">
               <div data-testid="literature-popular-skeleton-title" class="literature-feature__title-skeleton ef-shimmer w-3/4 rounded-[var(--md-sys-shape-large)] text-xl leading-snug sm:text-2xl" />
-              <div class="flex items-center gap-1.5"><span class="ef-shimmer size-6 rounded-full" /><span class="ef-shimmer h-4 w-1/3 rounded" /></div>
+              <div class="flex items-center gap-1.5">
+                <span class="ef-shimmer size-6 rounded-full" /><span class="ef-shimmer h-4 w-1/3 rounded" />
+              </div>
               <div data-testid="literature-popular-skeleton-summary" class="literature-feature__summary ef-shimmer w-full rounded-[var(--md-sys-shape-large)]" />
               <div class="literature-feature__tags ef-shimmer h-6 w-2/3 rounded-full" />
             </div>
@@ -101,7 +103,9 @@ watch(() => books.value.map(book => book.id), (ids, previous) => {
             </ContentMetricGrid>
             <div class="literature-feature__footer" aria-hidden="true">
               <div class="ui-carousel-action ef-shimmer h-10 w-28 rounded-full" />
-              <div class="literature-feature__navigation ui-carousel-controls"><span class="literature-feature__compact-progress ef-shimmer" /><div class="ef-shimmer h-10 w-20 rounded-full" /></div>
+              <div class="literature-feature__navigation ui-carousel-controls">
+                <span class="literature-feature__compact-progress ef-shimmer" /><div class="ef-shimmer h-10 w-20 rounded-full" />
+              </div>
             </div>
           </template>
           <template v-else-if="activeBook">
@@ -115,31 +119,51 @@ watch(() => books.value.map(book => book.id), (ids, previous) => {
                 <ContentPublisherAvatar :src="activeBook.avatarUrl" loading="eager" />
                 <span class="truncate font-medium">{{ activeBook.author }}</span>
               </p>
-              <p v-if="activeBook.editorRecommendation?.trim()" data-testid="literature-carousel-summary" class="literature-feature__summary line-clamp-2 break-words text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]">{{ activeBook.editorRecommendation.trim() }}</p>
+              <p v-if="activeBook.editorRecommendation?.trim()" data-testid="literature-carousel-summary" class="literature-feature__summary line-clamp-2 break-words text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]">
+                {{ activeBook.editorRecommendation.trim() }}
+              </p>
               <ContentCardTags :key="activeBook.id" class="literature-feature__tags" :tags="activeBook.tags" @open-change="tagsOpen = $event" />
             </div>
 
             <ContentMetricGrid :key="`metrics-${activeBook.id}`" data-testid="literature-carousel-metrics" class="literature-feature__metrics literature-feature__metrics--animated">
               <div class="literature-feature__metric">
-                <dt class="flex items-center gap-1.5 text-xs text-[var(--md-sys-color-on-surface-variant)]"><UIcon name="i-lucide-file-text" class="size-3.5 shrink-0" />{{ t('pages.literature.metrics.words') }}</dt>
-                <dd class="mt-1 truncate text-sm font-semibold">{{ activeBook.words || '—' }}</dd>
+                <dt class="flex items-center gap-1.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                  <UIcon name="i-lucide-file-text" class="size-3.5 shrink-0" />{{ t('pages.literature.metrics.words') }}
+                </dt>
+                <dd class="mt-1 truncate text-sm font-semibold">
+                  {{ activeBook.words || '—' }}
+                </dd>
               </div>
               <div class="literature-feature__metric">
-                <dt class="flex items-center gap-1.5 text-xs text-[var(--md-sys-color-on-surface-variant)]"><UIcon name="i-lucide-clock-3" class="size-3.5 shrink-0" />{{ t('pages.literature.metrics.readingTime') }}</dt>
-                <dd class="mt-1 truncate text-sm font-semibold">{{ activeBook.readingMinutes > 0 ? t('pages.literature.readingMinutes', { count: activeBook.readingMinutes }) : '—' }}</dd>
+                <dt class="flex items-center gap-1.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                  <UIcon name="i-lucide-clock-3" class="size-3.5 shrink-0" />{{ t('pages.literature.metrics.readingTime') }}
+                </dt>
+                <dd class="mt-1 truncate text-sm font-semibold">
+                  {{ activeBook.readingMinutes > 0 ? t('pages.literature.readingMinutes', { count: activeBook.readingMinutes }) : '—' }}
+                </dd>
               </div>
               <div class="literature-feature__metric">
-                <dt class="flex items-center gap-1.5 text-xs text-[var(--md-sys-color-on-surface-variant)]"><UIcon name="i-lucide-eye" class="size-3.5 shrink-0" />{{ t('pages.literature.metrics.views') }}</dt>
-                <dd class="mt-1 truncate text-sm font-semibold tabular-nums">{{ activeBook.views }}</dd>
+                <dt class="flex items-center gap-1.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                  <UIcon name="i-lucide-eye" class="size-3.5 shrink-0" />{{ t('pages.literature.metrics.views') }}
+                </dt>
+                <dd class="mt-1 truncate text-sm font-semibold tabular-nums">
+                  {{ activeBook.views }}
+                </dd>
               </div>
               <div class="literature-feature__metric">
-                <dt class="flex items-center gap-1.5 text-xs text-[var(--md-sys-color-on-surface-variant)]"><UIcon name="i-lucide-heart" class="size-3.5 shrink-0" />{{ t('pages.literature.metrics.likes') }}</dt>
-                <dd class="mt-1 truncate text-sm font-semibold tabular-nums">{{ activeBook.likes }}</dd>
+                <dt class="flex items-center gap-1.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                  <UIcon name="i-lucide-heart" class="size-3.5 shrink-0" />{{ t('pages.literature.metrics.likes') }}
+                </dt>
+                <dd class="mt-1 truncate text-sm font-semibold tabular-nums">
+                  {{ activeBook.likes }}
+                </dd>
               </div>
             </ContentMetricGrid>
 
             <div class="literature-feature__footer">
-              <ActionLink :to="detailHref" class="ui-carousel-action" data-testid="literature-carousel-read" icon="i-lucide-book-open-text">{{ t('pages.literature.shelves.popular.viewWork') }}</ActionLink>
+              <ActionLink :to="detailHref" class="ui-carousel-action" data-testid="literature-carousel-read" icon="i-lucide-book-open-text">
+                {{ t('pages.literature.shelves.popular.viewWork') }}
+              </ActionLink>
               <div v-if="books.length > 1" class="literature-feature__navigation ui-carousel-controls">
                 <span class="literature-feature__compact-progress" aria-hidden="true"><CarouselProgress :progress="autoplayProgress" /></span>
                 <CarouselPagination :show-indicators="false" :label="t('pages.literature.shelves.popular.covers')" :autoplay-paused="autoplayPaused" :show-pause-toggle="!loading && books.length > 1 && !reducedMotion" @toggle-pause="toggleAutoplayPause">

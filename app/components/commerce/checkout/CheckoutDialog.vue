@@ -109,12 +109,12 @@ const isDirect = computed(() => checkout.product.value !== null)
  */
 const groupCurrencies = computed(() => {
   const method = checkout.payMethod.value ?? 'CASH'
-  return new Map(checkout.groups.value.map((group) => [group.merchantId, settlementCurrency(group, method)]))
+  return new Map(checkout.groups.value.map(group => [group.merchantId, settlementCurrency(group, method)]))
 })
 
 /** 每张单的报价，按店铺取。 */
 const quotesByMerchant = computed(() =>
-  new Map<string, OrderQuote>((checkout.orderQuotes.value ?? []).map((quote) => [quote.merchantId, quote])))
+  new Map<string, OrderQuote>((checkout.orderQuotes.value ?? []).map(quote => [quote.merchantId, quote])))
 
 function lineTotalLabel(line: CheckoutLine, currency: SettlementCurrency | null): string {
   if (currency === 'cash') return priceOptionsLabel(lineAmount(line), null, t)
@@ -218,13 +218,17 @@ function blockerMessage(blocker: CheckoutBlocker): string {
             <!-- 标题与小计一行、单价与数量一行（对齐京东）：窄屏上标题不会被右侧一整列挤成两三个字宽 -->
             <div class="min-w-0 flex-1 text-sm">
               <div class="flex items-start justify-between gap-3">
-                <p class="line-clamp-2 min-w-0 font-medium leading-snug text-[var(--md-sys-color-on-surface)]">{{ line.title }}</p>
+                <p class="line-clamp-2 min-w-0 font-medium leading-snug text-[var(--md-sys-color-on-surface)]">
+                  {{ line.title }}
+                </p>
                 <span
                   :data-testid="`checkout-line-total-${line.key}`"
                   class="shrink-0 font-semibold tabular-nums text-[var(--md-sys-color-primary)]"
                 >{{ lineTotalLabel(line, groupCurrencies.get(group.merchantId) ?? null) }}</span>
               </div>
-              <p v-if="line.skuName" class="mt-0.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ line.skuName }}</p>
+              <p v-if="line.skuName" class="mt-0.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                {{ line.skuName }}
+              </p>
               <div class="mt-1.5 flex items-center justify-between gap-2">
                 <p class="min-w-0 text-xs text-[var(--md-sys-color-on-surface-variant)]">
                   {{ t('pages.checkout.unitPrice', { price: unitPriceLabel(line) }) }}
@@ -251,7 +255,9 @@ function blockerMessage(blocker: CheckoutBlocker): string {
 
         <!-- 立即购买：在弹窗里就能换规格（对齐京东），不必关掉回商品页重选 -->
         <section v-if="checkout.product.value && checkout.product.value.skus.length > 1" data-testid="checkout-skus" class="space-y-2">
-          <h3 class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">{{ t('pages.checkout.sku') }}</h3>
+          <h3 class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">
+            {{ t('pages.checkout.sku') }}
+          </h3>
           <div class="flex flex-wrap gap-2">
             <md-filter-chip
               v-for="sku in checkout.product.value.skus"
@@ -279,7 +285,9 @@ function blockerMessage(blocker: CheckoutBlocker): string {
               data-testid="checkout-quote-retry"
               class="shrink-0 font-medium underline underline-offset-2"
               @click="checkout.retryQuote"
-            >{{ t('common.retry') }}</button>
+            >
+              {{ t('common.retry') }}
+            </button>
           </li>
         </ul>
       </div>
@@ -305,7 +313,9 @@ function blockerMessage(blocker: CheckoutBlocker): string {
         >
           {{ t('pages.checkout.combinedPaymentHint', { count: checkout.cashOrderCount.value }) }}
         </p>
-        <p class="text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.checkout.previewHint') }}</p>
+        <p class="text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t('pages.checkout.previewHint') }}
+        </p>
       </aside>
     </div>
 
@@ -335,13 +345,17 @@ function blockerMessage(blocker: CheckoutBlocker): string {
       </template>
       <template v-else>
         <div class="mr-auto min-w-0 self-center">
-          <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.checkout.itemCount', { count: checkout.totalItems.value }) }}</p>
+          <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t('pages.checkout.itemCount', { count: checkout.totalItems.value }) }}
+          </p>
           <p class="text-sm text-[var(--md-sys-color-on-surface)]">
             {{ t('pages.checkout.payable') }}
             <strong data-testid="checkout-payable" class="ml-1 text-xl font-bold tabular-nums text-[var(--md-sys-color-primary)]">{{ payableLabel }}</strong>
           </p>
         </div>
-        <button type="button" data-testid="checkout-cancel" class="ui-dialog-btn ui-dialog-btn--text self-center" @click="emit('close')">{{ t('common.cancel') }}</button>
+        <button type="button" data-testid="checkout-cancel" class="ui-dialog-btn ui-dialog-btn--text self-center" @click="emit('close')">
+          {{ t('common.cancel') }}
+        </button>
         <button
           type="button"
           class="ui-dialog-btn ui-dialog-btn--primary self-center"

@@ -121,7 +121,9 @@ async function search(value: string) {
       </p>
     </div>
     <template #actions>
-      <button type="button" :disabled="merging" class="ui-dialog-btn ui-dialog-btn--text" @click="!merging && emit('close')">{{ t('common.cancel') }}</button>
+      <button type="button" :disabled="merging" class="ui-dialog-btn ui-dialog-btn--text" @click="!merging && emit('close')">
+        {{ t('common.cancel') }}
+      </button>
       <button
         type="button"
         data-testid="admin-tag-merge-confirm"

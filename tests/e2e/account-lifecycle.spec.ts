@@ -59,7 +59,13 @@ test('profile, premium purchases, unified records and personal theme persist thr
       const response = await admin.request.get('/api/v1/admin/passes/plans')
       expect(response.status()).toBe(200)
       const catalogue = (await response.json()).data as Array<{
-        id: string; name: string; maxRating: string; durationDays: number; pricePoints: number; priceAmount: string | null; listed: boolean
+        id: string
+        name: string
+        maxRating: string
+        durationDays: number
+        pricePoints: number
+        priceAmount: string | null
+        listed: boolean
       }>
       const listed = catalogue.filter(plan => plan.listed)
       expect(listed).toHaveLength(2)
@@ -97,7 +103,7 @@ test('profile, premium purchases, unified records and personal theme persist thr
       await page.reload()
       await expect(page.getByTestId('content-pass-status-badge')).toBeVisible()
       await expect(page.getByTestId('content-pass-status')).toContainText('高级通行证')
-      return [first, second] as Array<{ purchaseNo: string; expiresAt: string }>
+      return [first, second] as Array<{ purchaseNo: string, expiresAt: string }>
     })
 
     await test.step('purchases appear in my orders and point debits appear in wallet records', async () => {

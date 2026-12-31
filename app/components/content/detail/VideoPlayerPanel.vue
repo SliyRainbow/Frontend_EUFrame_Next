@@ -399,7 +399,9 @@ defineExpose({
                 </label>
 
                 <div class="space-y-1">
-                  <div class="text-xs">{{ t('video.detail.danmakuSettings.displayArea') }}</div>
+                  <div class="text-xs">
+                    {{ t('video.detail.danmakuSettings.displayArea') }}
+                  </div>
                   <div class="grid grid-cols-4 gap-1">
                     <button
                       v-for="area in DANMAKU_DISPLAY_AREA_OPTIONS"
@@ -477,43 +479,47 @@ defineExpose({
               class="absolute bottom-full left-0 z-20 mb-2 w-64 space-y-3 rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] p-3 focus:outline-none"
               @keydown="handleStylePanelKeydown"
             >
-            <div>
-              <div class="mb-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">{{ t('video.detail.styleModeLabel') }}</div>
-              <div class="grid grid-cols-3 gap-1.5">
-                <button
-                  v-for="opt in DANMAKU_MODES"
-                  :key="opt.value"
-                  :data-testid="`danmaku-mode-${opt.value}`"
-                  type="button"
-                  :aria-pressed="danmakuMode === opt.value"
-                  class="danmaku-mode flex flex-col items-center gap-1 rounded-md py-2 text-xs font-medium transition"
-                  @click="setDanmakuMode(opt.value)"
-                >
-                  <UIcon :name="opt.icon" class="size-4" />
-                  <span>{{ opt.label }}</span>
-                </button>
+              <div>
+                <div class="mb-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  {{ t('video.detail.styleModeLabel') }}
+                </div>
+                <div class="grid grid-cols-3 gap-1.5">
+                  <button
+                    v-for="opt in DANMAKU_MODES"
+                    :key="opt.value"
+                    :data-testid="`danmaku-mode-${opt.value}`"
+                    type="button"
+                    :aria-pressed="danmakuMode === opt.value"
+                    class="danmaku-mode flex flex-col items-center gap-1 rounded-md py-2 text-xs font-medium transition"
+                    @click="setDanmakuMode(opt.value)"
+                  >
+                    <UIcon :name="opt.icon" class="size-4" />
+                    <span>{{ opt.label }}</span>
+                  </button>
+                </div>
               </div>
-            </div>
-            <div>
-              <div class="mb-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">{{ t('video.detail.styleColorLabel') }}</div>
-              <div class="grid grid-cols-7 gap-1.5">
-                <button
-                  v-for="hex in DANMAKU_COLORS"
-                  :key="hex"
-                  :data-testid="`danmaku-color-${hex.toLowerCase()}`"
-                  type="button"
-                  :aria-pressed="danmakuColor === hex"
-                  :aria-label="hex"
-                  :title="hex"
-                  class="size-6 rounded-full border transition"
-                  :class="danmakuColor === hex
-                    ? 'ring-2 ring-blue-500 ring-offset-1 dark:ring-offset-slate-900'
-                    : 'border-slate-200 dark:border-slate-700 hover:scale-110'"
-                  :style="{ backgroundColor: hex }"
-                  @click="setDanmakuColor(hex)"
-                />
+              <div>
+                <div class="mb-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  {{ t('video.detail.styleColorLabel') }}
+                </div>
+                <div class="grid grid-cols-7 gap-1.5">
+                  <button
+                    v-for="hex in DANMAKU_COLORS"
+                    :key="hex"
+                    :data-testid="`danmaku-color-${hex.toLowerCase()}`"
+                    type="button"
+                    :aria-pressed="danmakuColor === hex"
+                    :aria-label="hex"
+                    :title="hex"
+                    class="size-6 rounded-full border transition"
+                    :class="danmakuColor === hex
+                      ? 'ring-2 ring-blue-500 ring-offset-1 dark:ring-offset-slate-900'
+                      : 'border-slate-200 dark:border-slate-700 hover:scale-110'"
+                    :style="{ backgroundColor: hex }"
+                    @click="setDanmakuColor(hex)"
+                  />
+                </div>
               </div>
-            </div>
             </div>
           </Transition>
         </div>
@@ -529,7 +535,9 @@ defineExpose({
               type="button"
               class="danmaku-auth-link"
               @click="requestAuth('login')"
-            >{{ t('video.detail.loginLink') }}</button>
+            >
+              {{ t('video.detail.loginLink') }}
+            </button>
             <span v-if="registrationAllowed">{{ t('video.detail.danmakuPlaceholderGuestSuffix') }}</span>
             <button
               v-if="registrationAllowed"
@@ -537,7 +545,9 @@ defineExpose({
               type="button"
               class="danmaku-auth-link"
               @click="requestAuth('register')"
-            >{{ t('video.detail.registerLink') }}</button>
+            >
+              {{ t('video.detail.registerLink') }}
+            </button>
           </div>
           <button
             data-testid="danmaku-send-button"

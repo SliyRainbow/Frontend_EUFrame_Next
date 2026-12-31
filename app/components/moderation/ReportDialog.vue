@@ -44,10 +44,14 @@ watch(() => props.open, (open) => {
     @close="emit('close')"
   >
     <div class="ui-dialog-form">
-      <p v-if="targetLabel" class="ui-dialog-lead truncate">{{ targetLabel }}</p>
+      <p v-if="targetLabel" class="ui-dialog-lead truncate">
+        {{ targetLabel }}
+      </p>
 
       <div class="flex flex-col gap-2">
-        <p class="ui-dialog-field-label m-0">{{ t('report.reasonLabel') }}</p>
+        <p class="ui-dialog-field-label m-0">
+          {{ t('report.reasonLabel') }}
+        </p>
         <div class="flex flex-wrap gap-1.5">
           <button
             v-for="key in REPORT_REASONS"

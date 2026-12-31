@@ -313,7 +313,7 @@ describe('admin channel hero picks page', () => {
       number: 0
     })
     forumHighlightsApi.saveForumHighlightSlots.mockImplementation(async payload =>
-      payload.map((slot: { position: number; topicId: string | null; recommendation: string; enabled: boolean; startsAt: string | null; endsAt: string | null; version: number }) => ({
+      payload.map((slot: { position: number, topicId: string | null, recommendation: string, enabled: boolean, startsAt: string | null, endsAt: string | null, version: number }) => ({
         ...slot,
         title: slot.topicId === '995802' ? '剧集重温观后感合集' : slot.topicId === '995801' ? '社区冬日绘画接力讨论帖' : null,
         coverImage: '',

@@ -19,7 +19,7 @@ export function productDiscountLabel(discount: Pick<ActiveProductDiscount, 'rate
 /** 满减的几档，从低到高：「满 100 减 10 · 满 200 减 30」。 */
 export function spendDiscountTiersLabel(discount: SpendDiscount, t: Translate): string {
   return sortTiers(discount.tiers)
-    .map((tier) => t('pages.market.offers.tier', {
+    .map(tier => t('pages.market.offers.tier', {
       threshold: compactMoney(tier.threshold),
       discount: compactMoney(tier.discount)
     }))
@@ -34,7 +34,7 @@ export function spendDiscountTiersLabel(discount: SpendDiscount, t: Translate): 
  */
 export function shippingOfferLabel(
   policy: ShippingPolicy,
-  accepts: { cash: boolean; points: boolean },
+  accepts: { cash: boolean, points: boolean },
   t: Translate,
   includeLabel = true
 ): string {

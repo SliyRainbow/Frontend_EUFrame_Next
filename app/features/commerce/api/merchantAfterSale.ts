@@ -33,7 +33,7 @@ function afterSalePath(afterSaleId: string, action?: string): string {
 
 /** 本店的售后，新的在前。status 不传即全部；待答复是 REQUESTED，待确认收到退货是 RETURN_SHIPPED。 */
 export async function fetchMerchantAfterSales(
-  params: { status?: AfterSaleStatus | null; page: number; size: number },
+  params: { status?: AfterSaleStatus | null, page: number, size: number },
   options: MerchantAfterSaleRequestOptions = {}
 ): Promise<AfterSalePage> {
   const fetcher = options.fetcher ?? getDefaultFetcher()

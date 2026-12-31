@@ -215,7 +215,9 @@ function onReject() {
             @click="runMenuAction(() => { editing = true })"
           >
             <UIcon slot="start" name="i-lucide-pencil" class="size-4" />
-            <div slot="headline">{{ t(`${WORKBENCH}.startEditing`) }}</div>
+            <div slot="headline">
+              {{ t(`${WORKBENCH}.startEditing`) }}
+            </div>
           </md-menu-item>
 
           <md-menu-item
@@ -225,7 +227,9 @@ function onReject() {
             @click="runMenuAction(() => emit('moderate', 'takeDown', noteValue))"
           >
             <UIcon slot="start" name="i-lucide-archive-restore" class="size-4" />
-            <div slot="headline">{{ t(`${WORKBENCH}.takeDown`) }}</div>
+            <div slot="headline">
+              {{ t(`${WORKBENCH}.takeDown`) }}
+            </div>
           </md-menu-item>
 
           <md-divider v-if="compactActions && (canRevise || canWithdraw)" />
@@ -236,7 +240,9 @@ function onReject() {
             @click="runMenuAction(() => emit('moderate', 'delete', noteValue))"
           >
             <UIcon slot="start" name="i-lucide-trash-2" class="size-4 text-[var(--md-sys-color-error)]" />
-            <div slot="headline" class="text-[var(--md-sys-color-error)]">{{ t(`${WORKBENCH}.delete`) }}</div>
+            <div slot="headline" class="text-[var(--md-sys-color-error)]">
+              {{ t(`${WORKBENCH}.delete`) }}
+            </div>
           </md-menu-item>
         </md-menu>
       </div>
@@ -378,5 +384,4 @@ function onReject() {
     gap: 14px;
   }
 }
-
 </style>

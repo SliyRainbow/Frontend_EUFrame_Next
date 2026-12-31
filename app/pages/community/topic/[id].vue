@@ -133,7 +133,6 @@ const canAccept = computed(() => !!topic.value && topic.value.type === 'QUESTION
   && !topic.value.solved && (isTopicAuthor.value || canModerateTopic.value))
 const board = computed(() => findBySlug(topic.value?.boardSlug))
 
-
 // ---------- 左侧操作栏（复用 ArticleActionRail，i18n 走 forum.topic.actions） ----------
 // 帖子评分就是这里的「顶 / 踩」——它不该在正文下面再单独摆一块面板，
 // 所以做成操作栏里的投票组：△ 加分 · 总分 · ▽ 扣分。
@@ -524,146 +523,149 @@ const typeBadge = computed(() => {
 
       <!-- 主列 -->
       <template v-if="topic">
-      <header class="space-y-2.5">
-        <ForumBreadcrumb
-          :board-slug="topic.boardSlug"
-          :board-name="topic.boardName"
-          :board-icon="board?.icon"
-          :board-category-name="board?.categoryName"
-        />
-        <div data-testid="forum-topic-heading" class="flex flex-wrap items-center gap-x-2 gap-y-2">
-          <h1 class="min-w-0 max-w-full break-words text-[1.75rem] font-extrabold leading-tight text-[var(--md-sys-color-on-surface)]">{{ displayTitle }}</h1>
-          <div v-if="typeBadge || topic.featured" data-testid="forum-topic-badges" class="flex flex-wrap items-center gap-1.5">
-            <span v-if="typeBadge" :class="['whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold', typeBadge.cls]">{{ typeBadge.label }}</span>
-            <span v-if="topic.featured" class="whitespace-nowrap rounded-full bg-[var(--md-sys-color-primary-container)] px-2.5 py-1 text-xs font-semibold text-[var(--md-sys-color-on-primary-container)]">{{ t('forum.badge.featured') }}</span>
+        <header class="space-y-2.5">
+          <ForumBreadcrumb
+            :board-slug="topic.boardSlug"
+            :board-name="topic.boardName"
+            :board-icon="board?.icon"
+            :board-category-name="board?.categoryName"
+          />
+          <div data-testid="forum-topic-heading" class="flex flex-wrap items-center gap-x-2 gap-y-2">
+            <h1 class="min-w-0 max-w-full break-words text-[1.75rem] font-extrabold leading-tight text-[var(--md-sys-color-on-surface)]">
+              {{ displayTitle }}
+            </h1>
+            <div v-if="typeBadge || topic.featured" data-testid="forum-topic-badges" class="flex flex-wrap items-center gap-1.5">
+              <span v-if="typeBadge" :class="['whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold', typeBadge.cls]">{{ typeBadge.label }}</span>
+              <span v-if="topic.featured" class="whitespace-nowrap rounded-full bg-[var(--md-sys-color-primary-container)] px-2.5 py-1 text-xs font-semibold text-[var(--md-sys-color-on-primary-container)]">{{ t('forum.badge.featured') }}</span>
+            </div>
           </div>
-        </div>
-        <div class="flex flex-wrap items-center gap-3 text-sm text-[var(--md-sys-color-on-surface-variant)]">
-          <time v-if="topic.createdAt" :datetime="topic.createdAt">{{ formatContentDate(topic.createdAt) }}</time>
-          <span class="inline-flex items-center gap-1"><UIcon name="i-lucide-eye" class="size-4" />{{ topic.viewCount }}</span>
-          <!-- 楼主：编辑 / 删除。举报不在这里——它和文章详情页一样收在左侧操作栏。 -->
-          <template v-if="isTopicAuthor">
-            <md-text-button
-              type="button"
-              data-testid="forum-topic-edit"
-              class="topic-meta-action"
-              @click="handleEditTopic"
-            >
-              <UIcon slot="icon" name="i-lucide-pencil" class="size-4" />{{ t('forum.topic.edit') }}
-            </md-text-button>
-            <md-text-button
-              type="button"
-              data-testid="forum-topic-delete"
-              class="topic-meta-action topic-meta-action--danger"
-              @click="confirmTarget = 'topic'"
-            >
-              <UIcon slot="icon" name="i-lucide-trash-2" class="size-4" />{{ t('forum.topic.delete') }}
-            </md-text-button>
-          </template>
-          <!-- 版主/管理员的治理动作：收在 ⋯ 菜单里，与楼主动作同一行同一量级 -->
-          <ForumModeratorMenu
-            :topic="topic"
-            @changed="refreshDetail"
-            @removed="navigateTo('/community')"
-            @edit="handleEditTopic"
+          <div class="flex flex-wrap items-center gap-3 text-sm text-[var(--md-sys-color-on-surface-variant)]">
+            <time v-if="topic.createdAt" :datetime="topic.createdAt">{{ formatContentDate(topic.createdAt) }}</time>
+            <span class="inline-flex items-center gap-1"><UIcon name="i-lucide-eye" class="size-4" />{{ topic.viewCount }}</span>
+            <!-- 楼主：编辑 / 删除。举报不在这里——它和文章详情页一样收在左侧操作栏。 -->
+            <template v-if="isTopicAuthor">
+              <md-text-button
+                type="button"
+                data-testid="forum-topic-edit"
+                class="topic-meta-action"
+                @click="handleEditTopic"
+              >
+                <UIcon slot="icon" name="i-lucide-pencil" class="size-4" />{{ t('forum.topic.edit') }}
+              </md-text-button>
+              <md-text-button
+                type="button"
+                data-testid="forum-topic-delete"
+                class="topic-meta-action topic-meta-action--danger"
+                @click="confirmTarget = 'topic'"
+              >
+                <UIcon slot="icon" name="i-lucide-trash-2" class="size-4" />{{ t('forum.topic.delete') }}
+              </md-text-button>
+            </template>
+            <!-- 版主/管理员的治理动作：收在 ⋯ 菜单里，与楼主动作同一行同一量级 -->
+            <ForumModeratorMenu
+              :topic="topic"
+              @changed="refreshDetail"
+              @removed="navigateTo('/community')"
+              @edit="handleEditTopic"
+            />
+            <template v-for="label in topic.labels" :key="label.id">
+              <ForumSubjectLink v-if="label.kind === 'TOPIC'" :id="label.id" :name="label.name" />
+              <span v-else class="rounded-full bg-[var(--md-sys-color-surface-container-high)] px-2.5 py-0.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ label.name }}</span>
+            </template>
+          </div>
+        </header>
+
+        <template v-if="coverUrl">
+          <LoadErrorState
+            v-if="coverFailed"
+            data-testid="forum-topic-cover-error"
+            compact
+            :pending="pending"
+            :message="t('forum.topic.coverLoadFailed')"
+            retry-test-id="forum-topic-cover-retry"
+            @retry="coverFailed = false"
           />
-          <template v-for="label in topic.labels" :key="label.id">
-            <ForumSubjectLink v-if="label.kind === 'TOPIC'" :id="label.id" :name="label.name" />
-            <span v-else class="rounded-full bg-[var(--md-sys-color-surface-container-high)] px-2.5 py-0.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ label.name }}</span>
-          </template>
-        </div>
-      </header>
-
-      <template v-if="coverUrl">
-        <LoadErrorState
-          v-if="coverFailed"
-          data-testid="forum-topic-cover-error"
-          compact
-          :pending="pending"
-          :message="t('forum.topic.coverLoadFailed')"
-          retry-test-id="forum-topic-cover-retry"
-          @retry="coverFailed = false"
-        />
-        <button
-          v-else
-          :key="`${topic.id}:${coverUrl}`"
-          type="button"
-          data-testid="forum-topic-cover-open"
-          class="block w-full cursor-zoom-in rounded-[var(--md-sys-shape-large)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-primary)]"
-          :aria-label="t('forum.topic.coverExpand')"
-          @click="coverPreviewOpen = true"
-        >
-          <ContentCoverBanner
-            data-testid="forum-topic-cover"
-            variant="banner"
-            :url="coverUrl"
-            :alt="t('forum.topic.coverAlt', { title: displayTitle })"
-            @error="coverFailed = true; coverPreviewOpen = false"
+          <button
+            v-else
+            :key="`${topic.id}:${coverUrl}`"
+            type="button"
+            data-testid="forum-topic-cover-open"
+            class="block w-full cursor-zoom-in rounded-[var(--md-sys-shape-large)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-primary)]"
+            :aria-label="t('forum.topic.coverExpand')"
+            @click="coverPreviewOpen = true"
+          >
+            <ContentCoverBanner
+              data-testid="forum-topic-cover"
+              variant="banner"
+              :url="coverUrl"
+              :alt="t('forum.topic.coverAlt', { title: displayTitle })"
+              @error="coverFailed = true; coverPreviewOpen = false"
+            />
+          </button>
+          <ImageLightbox
+            v-if="coverPreviewOpen && !coverFailed"
+            data-testid="forum-topic-cover-preview"
+            :title="displayTitle"
+            :images="coverPreviewImages"
+            :index="0"
+            @close="coverPreviewOpen = false"
           />
-        </button>
-        <ImageLightbox
-          v-if="coverPreviewOpen && !coverFailed"
-          data-testid="forum-topic-cover-preview"
-          :title="displayTitle"
-          :images="coverPreviewImages"
-          :index="0"
-          @close="coverPreviewOpen = false"
-        />
-      </template>
+        </template>
 
-      <!-- 只对作者说"仅你自己可见"；版主看到的是同一篇帖子，那句话对他不成立 -->
-      <p v-if="topic.status === 'PENDING' && isTopicAuthor" class="rounded-xl bg-orange-50 px-4 py-3 text-sm text-orange-600 dark:bg-orange-950/40 dark:text-orange-300">
-        {{ t('forum.topic.pendingTip') }}
-      </p>
-      <!-- 版主/管理员看得到封禁作者的原文：提醒一句，其他人看到的是屏蔽提示 -->
-      <p
-        v-if="topic.authorBanned && !topic.contentMasked"
-        data-testid="forum-topic-banned-notice"
-        class="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-600 dark:bg-red-950/40 dark:text-red-300"
-      >
-        {{ t('common.bannedAuthor.moderatorNotice') }}
-      </p>
-
-
-      <!-- 封禁作者的帖子：正文换成屏蔽提示，别人的回复照常显示在下面 -->
-      <div
-        v-if="topic.contentMasked"
-        data-testid="forum-topic-masked"
-        class="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-slate-50/60 py-10 text-center dark:border-slate-700 dark:bg-slate-800/40"
-      >
-        <UIcon name="i-lucide-ban" class="size-8 text-slate-400" />
-        <p class="text-sm text-slate-500 dark:text-slate-400">{{ t('common.bannedAuthor.masked') }}</p>
-      </div>
-
-      <!-- 帖子级阅读门槛未满足：正文替换为解锁引导 -->
-      <div
-        v-else-if="!topic.accessible"
-        data-testid="forum-topic-gate"
-        class="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-slate-50/60 py-10 text-center dark:border-slate-700 dark:bg-slate-800/40"
-      >
-        <UIcon name="i-lucide-lock" class="size-8 text-slate-400" />
-        <p class="text-sm text-slate-500 dark:text-slate-400">
-          {{ t(`forum.topic.gate.${topic.viewAccess}`) }}
+        <!-- 只对作者说"仅你自己可见"；版主看到的是同一篇帖子，那句话对他不成立 -->
+        <p v-if="topic.status === 'PENDING' && isTopicAuthor" class="rounded-xl bg-orange-50 px-4 py-3 text-sm text-orange-600 dark:bg-orange-950/40 dark:text-orange-300">
+          {{ t('forum.topic.pendingTip') }}
         </p>
-        <md-filled-button
-          v-if="!isAuthenticated"
-          type="button"
-          @click="openAuthDialog('login')"
+        <!-- 版主/管理员看得到封禁作者的原文：提醒一句，其他人看到的是屏蔽提示 -->
+        <p
+          v-if="topic.authorBanned && !topic.contentMasked"
+          data-testid="forum-topic-banned-notice"
+          class="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-600 dark:bg-red-950/40 dark:text-red-300"
         >
-          {{ t('forum.topic.gate.signinAction') }}
-        </md-filled-button>
-      </div>
+          {{ t('common.bannedAuthor.moderatorNotice') }}
+        </p>
 
-      <section v-else data-testid="forum-topic-body" class="rounded-[var(--md-sys-shape-extra-large)] bg-white p-5 sm:p-6 dark:bg-slate-900">
-        <ForumRichText :html="topic.contentHtml" variant="reading" />
-        <ForumPollPanel
-          v-if="topic.poll"
-          :poll="topic.poll"
-          :can-vote="isAuthenticated && topic.status === 'PUBLISHED'"
-          :submitting="togglingAction === 'poll'"
-          @vote="optionIds => votePoll(optionIds)"
-        />
-      </section>
+        <!-- 封禁作者的帖子：正文换成屏蔽提示，别人的回复照常显示在下面 -->
+        <div
+          v-if="topic.contentMasked"
+          data-testid="forum-topic-masked"
+          class="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-slate-50/60 py-10 text-center dark:border-slate-700 dark:bg-slate-800/40"
+        >
+          <UIcon name="i-lucide-ban" class="size-8 text-slate-400" />
+          <p class="text-sm text-slate-500 dark:text-slate-400">
+            {{ t('common.bannedAuthor.masked') }}
+          </p>
+        </div>
+
+        <!-- 帖子级阅读门槛未满足：正文替换为解锁引导 -->
+        <div
+          v-else-if="!topic.accessible"
+          data-testid="forum-topic-gate"
+          class="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-slate-50/60 py-10 text-center dark:border-slate-700 dark:bg-slate-800/40"
+        >
+          <UIcon name="i-lucide-lock" class="size-8 text-slate-400" />
+          <p class="text-sm text-slate-500 dark:text-slate-400">
+            {{ t(`forum.topic.gate.${topic.viewAccess}`) }}
+          </p>
+          <md-filled-button
+            v-if="!isAuthenticated"
+            type="button"
+            @click="openAuthDialog('login')"
+          >
+            {{ t('forum.topic.gate.signinAction') }}
+          </md-filled-button>
+        </div>
+
+        <section v-else data-testid="forum-topic-body" class="rounded-[var(--md-sys-shape-extra-large)] bg-white p-5 sm:p-6 dark:bg-slate-900">
+          <ForumRichText :html="topic.contentHtml" variant="reading" />
+          <ForumPollPanel
+            v-if="topic.poll"
+            :poll="topic.poll"
+            :can-vote="isAuthenticated && topic.status === 'PUBLISHED'"
+            :submitting="togglingAction === 'poll'"
+            @vote="optionIds => votePoll(optionIds)"
+          />
+        </section>
       </template>
 
       <!-- 首屏/切换骨架：结构对齐真实布局避免加载完跳动 -->

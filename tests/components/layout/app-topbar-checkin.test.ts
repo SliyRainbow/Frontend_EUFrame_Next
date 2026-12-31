@@ -23,8 +23,8 @@ function makeCalendar(overrides: Partial<SignInCalendarVO> = {}): SignInCalendar
     year: 2026,
     month: 5,
     daysInMonth: 31,
-    firstDayOfWeekMonday: 5,    // 2026-05-01 是周五
-    firstDayOfWeekSunday: 6,    // 周日 = 1，所以周五 = 6
+    firstDayOfWeekMonday: 5, // 2026-05-01 是周五
+    firstDayOfWeekSunday: 6, // 周日 = 1，所以周五 = 6
     todayDay: 15,
     signedDays: [1, 2, 5, 12],
     signedToday: false,
@@ -257,10 +257,10 @@ describe('CheckInPopover', () => {
     // 5 个填充 (offset = firstDayOfWeekSunday - 1 = 5) + 31 天 = 36
     expect(cells).toHaveLength(36)
 
-    const signedCells = cells.filter((c) => c.classes().includes('is-checked'))
-    expect(signedCells.map((c) => c.attributes('data-day'))).toEqual(['1', '2', '5', '12'])
+    const signedCells = cells.filter(c => c.classes().includes('is-checked'))
+    expect(signedCells.map(c => c.attributes('data-day'))).toEqual(['1', '2', '5', '12'])
 
-    const todayCell = cells.find((c) => c.attributes('data-day') === '15')!
+    const todayCell = cells.find(c => c.attributes('data-day') === '15')!
     // 今日未签 → 蓝色 ring 高亮
     expect(todayCell.classes()).toEqual(expect.arrayContaining(['ring-2', 'ring-blue-500']))
 
@@ -298,7 +298,7 @@ describe('CheckInPopover', () => {
 
     // 今日已签的格子应该是实心蓝色 + 浅环
     const cells = wrapper.findAll('[data-testid="signin-day"]')
-    const todayCell = cells.find((c) => c.attributes('data-day') === '15')!
+    const todayCell = cells.find(c => c.attributes('data-day') === '15')!
     expect(todayCell.classes()).toContain('is-checked')
     expect(todayCell.classes()).toEqual(expect.arrayContaining(['bg-blue-600', 'text-white']))
   })

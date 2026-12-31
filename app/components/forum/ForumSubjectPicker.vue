@@ -7,7 +7,7 @@ import { useForumSubjectSearch } from '../../composables/forum/useForumSubjectSe
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { FORUM_SUBJECT_MAX_LENGTH } from '../../features/forum/model/subject'
 
-const props = withDefaults(defineProps<{ modelValue: string; disabled?: boolean }>(), { disabled: false })
+const props = withDefaults(defineProps<{ modelValue: string, disabled?: boolean }>(), { disabled: false })
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 const { t, n } = useI18n()
 const { sessionKey } = useAuthSession()
@@ -32,7 +32,7 @@ async function begin() {
   queryInput.value?.focus({ preventScroll: true })
 }
 watch(sessionKey, () => { open.value = false; query.value = '' }, { flush: 'sync' })
-watch(() => props.disabled, disabled => { if (disabled) open.value = false })
+watch(() => props.disabled, (disabled) => { if (disabled) open.value = false })
 </script>
 
 <template>
@@ -93,12 +93,20 @@ watch(() => props.disabled, disabled => { if (disabled) open.value = false })
           </button>
         </li>
       </ul>
-      <p v-else class="forum-subject-dialog__empty">{{ t('forum.subject.noResults') }}</p>
-      <p v-if="name" class="forum-subject-dialog__hint">{{ t('forum.subject.creationHint') }}</p>
+      <p v-else class="forum-subject-dialog__empty">
+        {{ t('forum.subject.noResults') }}
+      </p>
+      <p v-if="name" class="forum-subject-dialog__hint">
+        {{ t('forum.subject.creationHint') }}
+      </p>
     </form>
     <template #actions>
-      <button v-if="modelValue" type="button" data-testid="forum-subject-clear" class="ui-dialog-btn ui-dialog-btn--text" @click="choose('')">{{ t('forum.subject.clear') }}</button>
-      <button type="button" :disabled="!name || disabled" data-testid="forum-subject-confirm" class="ui-dialog-btn ui-dialog-btn--primary" @click="choose(name)">{{ t('forum.subject.useName') }}</button>
+      <button v-if="modelValue" type="button" data-testid="forum-subject-clear" class="ui-dialog-btn ui-dialog-btn--text" @click="choose('')">
+        {{ t('forum.subject.clear') }}
+      </button>
+      <button type="button" :disabled="!name || disabled" data-testid="forum-subject-confirm" class="ui-dialog-btn ui-dialog-btn--primary" @click="choose(name)">
+        {{ t('forum.subject.useName') }}
+      </button>
     </template>
   </ModalDialog>
 </template>

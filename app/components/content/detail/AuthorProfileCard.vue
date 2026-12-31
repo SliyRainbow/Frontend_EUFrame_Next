@@ -66,8 +66,14 @@ function statLabel(stat: ArticleAuthorView['stats'][number]): string {
         <div class="mx-auto -mt-12 size-24 animate-pulse rounded-full bg-slate-200 ring-4 ring-white dark:bg-slate-800 dark:ring-slate-900" />
         <div class="mx-auto mt-3 h-5 w-28 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
         <div class="mx-auto mt-2 h-3 w-3/4 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
-        <div class="mt-4 grid grid-cols-3 gap-2"><div v-for="n in 3" :key="n" class="space-y-1.5"><div class="mx-auto h-5 w-10 animate-pulse rounded bg-slate-200 dark:bg-slate-800" /><div class="mx-auto h-3 w-8 animate-pulse rounded bg-slate-200 dark:bg-slate-800" /></div></div>
-        <div class="mt-4 grid grid-cols-2 gap-2"><div class="h-9 animate-pulse rounded-md bg-slate-200 dark:bg-slate-800" /><div class="h-9 animate-pulse rounded-md bg-slate-200 dark:bg-slate-800" /></div>
+        <div class="mt-4 grid grid-cols-3 gap-2">
+          <div v-for="n in 3" :key="n" class="space-y-1.5">
+            <div class="mx-auto h-5 w-10 animate-pulse rounded bg-slate-200 dark:bg-slate-800" /><div class="mx-auto h-3 w-8 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
+          </div>
+        </div>
+        <div class="mt-4 grid grid-cols-2 gap-2">
+          <div class="h-9 animate-pulse rounded-md bg-slate-200 dark:bg-slate-800" /><div class="h-9 animate-pulse rounded-md bg-slate-200 dark:bg-slate-800" />
+        </div>
       </div>
     </div>
     <template v-else>
@@ -84,7 +90,9 @@ function statLabel(stat: ArticleAuthorView['stats'][number]): string {
             <UIcon name="i-lucide-user" class="size-10" />
           </div>
           <div class="mt-3 flex flex-wrap items-center justify-center gap-1.5">
-            <h2 class="text-base font-bold text-slate-900 transition-colors group-hover:text-blue-600 dark:text-slate-100 dark:group-hover:text-blue-400">{{ author.nickname }}</h2>
+            <h2 class="text-base font-bold text-slate-900 transition-colors group-hover:text-blue-600 dark:text-slate-100 dark:group-hover:text-blue-400">
+              {{ author.nickname }}
+            </h2>
             <LevelBadge :level="author.level" size="sm" />
           </div>
         </button>
@@ -94,12 +102,18 @@ function statLabel(stat: ArticleAuthorView['stats'][number]): string {
             'mt-2 line-clamp-2 text-xs leading-relaxed',
             author.bio ? 'text-slate-600 dark:text-slate-300' : 'text-slate-400'
           ]"
-        >{{ author.bio || t('user.emptyBio') }}</p>
+        >
+          {{ author.bio || t('user.emptyBio') }}
+        </p>
 
         <div class="mt-4 grid grid-cols-3 gap-2 border-y border-slate-100 py-3 dark:border-slate-800">
           <div v-for="stat in author.stats" :key="stat.key ?? stat.label">
-            <div class="font-bold text-slate-900 tabular-nums dark:text-slate-100 text-sm">{{ stat.value }}</div>
-            <div class="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">{{ statLabel(stat) }}</div>
+            <div class="font-bold text-slate-900 tabular-nums dark:text-slate-100 text-sm">
+              {{ stat.value }}
+            </div>
+            <div class="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
+              {{ statLabel(stat) }}
+            </div>
           </div>
         </div>
 

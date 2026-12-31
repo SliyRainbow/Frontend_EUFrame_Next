@@ -114,7 +114,7 @@ describe('which after-sale an order can ask for', () => {
 describe('who can do what with an after-sale', () => {
   it('knows which requests are still open', () => {
     expect(isAfterSaleOpen('REFUNDING')).toBe(true)
-    expect(['REFUNDED', 'WITHDRAWN', 'CLOSED'].map((s) => isAfterSaleOpen(s as AfterSaleStatus)))
+    expect(['REFUNDED', 'WITHDRAWN', 'CLOSED'].map(s => isAfterSaleOpen(s as AfterSaleStatus)))
       .toEqual([false, false, false])
   })
 

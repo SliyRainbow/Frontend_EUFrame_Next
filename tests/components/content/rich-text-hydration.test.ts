@@ -20,7 +20,7 @@ function compiledComponent(isProd: boolean, ssr: boolean) {
   if (compiled.errors.length) throw new Error(compiled.errors.map(String).join('\n'))
   const code = transformSync(compiled.code, { format: 'cjs', platform: 'node' }).code
   const module = { exports: {} as Pick<Vue.ComponentOptions, 'render' | 'ssrRender'> }
-  const modules: Record<string, unknown> = { vue: Vue, 'vue/server-renderer': serverRenderer }
+  const modules: Record<string, unknown> = { 'vue': Vue, 'vue/server-renderer': serverRenderer }
   new Function('require', 'module', 'exports', code)((name: string) => {
     if (!Object.hasOwn(modules, name)) throw new Error(`Unexpected SSR import: ${name}`)
     return modules[name]
@@ -36,11 +36,11 @@ const cases = [
   { name: 'empty', html: '', variant: 'default', plain: false, rootClass: null }
 ] as const
 
-describe.each([false, true])('RichTextContent SSR attributes (production: %s)', isProd => {
+describe.each([false, true])('RichTextContent SSR attributes (production: %s)', (isProd) => {
   const server = compiledComponent(isProd, true)
   const clientComponent = compiledComponent(isProd, false)
   it.each(cases)('hydrates $name with the caller attributes intact', async ({ html, variant, plain, rootClass }) => {
-    const props = { html, variant, plain, id: 'rich-root', 'data-testid': 'caller-rich-text', class: 'mt-1 text-sm caller-style', 'aria-label': '内容' }
+    const props = { html, variant, plain, 'id': 'rich-root', 'data-testid': 'caller-rich-text', 'class': 'mt-1 text-sm caller-style', 'aria-label': '内容' }
     const rendered = await serverRenderer.renderToString(Vue.createSSRApp(server, props))
     const container = document.createElement('div')
     container.innerHTML = rendered

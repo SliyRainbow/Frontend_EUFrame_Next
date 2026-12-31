@@ -6,11 +6,11 @@
  * 并将连续未变更长段落折叠为上下文摘要块，便于审核员在万字章节中直接定位改动段落。
  */
 
-export type ChapterDiffSegment =
-  | { kind: 'unchanged'; lines: string[] }
-  | { kind: 'collapsed'; lines: string[] }
-  | { kind: 'removed'; lines: string[] }
-  | { kind: 'added'; lines: string[] }
+export type ChapterDiffSegment
+  = | { kind: 'unchanged', lines: string[] }
+    | { kind: 'collapsed', lines: string[] }
+    | { kind: 'removed', lines: string[] }
+    | { kind: 'added', lines: string[] }
 
 interface RawDiffOp {
   kind: 'equal' | 'remove' | 'add'
@@ -187,7 +187,7 @@ function computeAnchoredLinearOps(before: string[], after: string[]): RawDiffOp[
 }
 
 function groupAndCollapseOps(ops: RawDiffOp[]): ChapterDiffSegment[] {
-  const rawGroups: Array<{ kind: 'equal' | 'remove' | 'add'; lines: string[] }> = []
+  const rawGroups: Array<{ kind: 'equal' | 'remove' | 'add', lines: string[] }> = []
   for (const op of ops) {
     const last = rawGroups[rawGroups.length - 1]
     if (last && last.kind === op.kind) {

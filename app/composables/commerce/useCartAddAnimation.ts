@@ -60,7 +60,7 @@ export function useCartAddAnimation(identity: MaybeRefOrGetter<string>, reducedM
     if (!target || !end || typeof target.animate !== 'function') return
     const acknowledge = () => {
       if (!target.isConnected || toValue(reducedMotion)) return
-      pulse = target.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.16)', offset: .45 }, { transform: 'scale(1)' }],
+      pulse = target.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.16)', offset: 0.45 }, { transform: 'scale(1)' }],
         { duration: 240, easing: 'ease-out' })
     }
     const start = visibleCenter(source.image) ?? visibleCenter(source.trigger)
@@ -80,13 +80,13 @@ export function useCartAddAnimation(identity: MaybeRefOrGetter<string>, reducedM
     })
     flight = thumbnail
     document.body.append(thumbnail)
-    const control = { x: start.x + (end.x - start.x) * .35, y: Math.max(16, Math.min(start.y, end.y) - 96) }
+    const control = { x: start.x + (end.x - start.x) * 0.35, y: Math.max(16, Math.min(start.y, end.y) - 96) }
     const frames = Array.from({ length: 25 }, (_, index) => {
       const t = index / 24
       const x = (1 - t) ** 2 * start.x + 2 * (1 - t) * t * control.x + t ** 2 * end.x
       const y = (1 - t) ** 2 * start.y + 2 * (1 - t) * t * control.y + t ** 2 * end.y
-      return { offset: t, transform: `translate3d(${x - size / 2}px, ${y - size / 2}px, 0) scale(${1 - .82 * t})`,
-        opacity: t < .8 ? 1 : (1 - t) / .2 }
+      return { offset: t, transform: `translate3d(${x - size / 2}px, ${y - size / 2}px, 0) scale(${1 - 0.82 * t})`,
+        opacity: t < 0.8 ? 1 : (1 - t) / 0.2 }
     })
     motion = thumbnail.animate(frames, { duration: 640, easing: 'cubic-bezier(.35,0,.65,1)', fill: 'forwards' })
     motion.onfinish = () => { cancel(); acknowledge() }
@@ -95,7 +95,7 @@ export function useCartAddAnimation(identity: MaybeRefOrGetter<string>, reducedM
   }
 
   watch(() => toValue(identity), cancel, { flush: 'sync' })
-  watch(() => toValue(reducedMotion), value => { if (value) cancel() }, { flush: 'sync' })
+  watch(() => toValue(reducedMotion), (value) => { if (value) cancel() }, { flush: 'sync' })
   if (getCurrentScope()) onScopeDispose(() => { if (typeof window !== 'undefined') cancel() })
   return { capture, play }
 }

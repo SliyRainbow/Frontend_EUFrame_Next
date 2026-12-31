@@ -23,7 +23,7 @@ const feedback = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: 
 vi.mock('../../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
 
 const wallet = vi.hoisted(() => ({
-  current: null as { points: number; balance: string; avatar: string | null; nickname: string } | null,
+  current: null as { points: number, balance: string, avatar: string | null, nickname: string } | null,
   load: vi.fn(async () => null),
   refresh: vi.fn(async () => null),
   setDecorations: vi.fn()
@@ -75,7 +75,7 @@ describe('DecorationPurchaseDialog', () => {
 
   it('drops a purchase result after the same item has been closed and reopened', async () => {
     let resolve!: (receipt: typeof RECEIPT) => void
-    api.purchaseDecoration.mockReturnValue(new Promise(res => { resolve = res }))
+    api.purchaseDecoration.mockReturnValue(new Promise((res) => { resolve = res }))
     const wrapper = mountDialog()
     await wrapper.get('[data-testid="decoration-purchase-confirm"]').trigger('click')
     await wrapper.setProps({ item: null })
@@ -90,8 +90,8 @@ describe('DecorationPurchaseDialog', () => {
 
   it('never applies the previous account appearance after the session changes', async () => {
     api.purchaseDecoration.mockResolvedValue(RECEIPT)
-    let resolve!: (appearance: { avatarFrame: null; title: null }) => void
-    api.equipDecoration.mockReturnValue(new Promise(res => { resolve = res }))
+    let resolve!: (appearance: { avatarFrame: null, title: null }) => void
+    api.equipDecoration.mockReturnValue(new Promise((res) => { resolve = res }))
     const wrapper = mountDialog()
     await wrapper.get('[data-testid="decoration-purchase-confirm"]').trigger('click')
     await flushPromises()

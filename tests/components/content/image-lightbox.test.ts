@@ -11,7 +11,7 @@ const global = {
 }
 
 function mountLightbox(overrides: Partial<{
-  images: Array<{ id: string; src: string; alt: string; thumbnail?: string; caption?: string }>
+  images: Array<{ id: string, src: string, alt: string, thumbnail?: string, caption?: string }>
   index: number
   title: string
   allowDownload?: boolean
@@ -61,7 +61,7 @@ describe('ImageLightbox download button', () => {
 
     const createObjectUrlSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock-image-url')
     const revokeObjectUrlSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
-    const clickedAnchors: Array<{ href: string; download: string; rel: string }> = []
+    const clickedAnchors: Array<{ href: string, download: string, rel: string }> = []
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
       clickedAnchors.push({
         href: this.getAttribute('href') ?? '',
@@ -331,4 +331,3 @@ describe('ImageLightbox pan, zoom, and keyboard controls', () => {
     expect(wrapper.get('[data-testid="image-lightbox-zoom-status"]').text()).toBe('缩放已还原为 100%')
   })
 })
-

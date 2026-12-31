@@ -18,7 +18,7 @@ const item = (id: string): MediaAssetSummary => ({ id, originalFilename: `${id}.
   width: 100, height: 100, durationMs: null, status: 'READY', createdAt: '2026-11-06T00:00:00Z', previewable: true })
 function deferred<T>() {
   let resolve!: (value: T) => void
-  const promise = new Promise<T>(done => { resolve = done })
+  const promise = new Promise<T>((done) => { resolve = done })
   return { promise, resolve }
 }
 function setup() {

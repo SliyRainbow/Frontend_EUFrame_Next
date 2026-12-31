@@ -85,7 +85,7 @@ test('merchant approval, listing, purchase, fulfillment, evaluation and refund p
     await gotoHydrated(buyer, '/account/addresses')
     await buyer.getByTestId('account-addresses-create').click()
     for (const [suffix, value] of Object.entries({ 'receiver-name': '验收买家', 'receiver-phone': '13800000000',
-      province: '浙江省', city: '杭州市', district: '西湖区', detail: '隔离测试地址 1 号' })) {
+      'province': '浙江省', 'city': '杭州市', 'district': '西湖区', 'detail': '隔离测试地址 1 号' })) {
       await field(buyer, `account-address-${suffix}`, value)
     }
     await buyer.getByTestId('account-address-submit').click()
@@ -275,7 +275,9 @@ test('merchant approval, listing, purchase, fulfillment, evaluation and refund p
         data: {
           ...quoteResponse.request().postDataJSON(),
           confirmedTotals: quotes.map(({ merchantId, totalAmount, totalPoints }: {
-            merchantId: string | number; totalAmount: string | number; totalPoints: string | number
+            merchantId: string | number
+            totalAmount: string | number
+            totalPoints: string | number
           }) => ({ merchantId, totalAmount, totalPoints }))
         }
       })

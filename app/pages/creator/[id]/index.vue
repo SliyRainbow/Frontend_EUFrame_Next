@@ -38,7 +38,9 @@ useSeo({
     </div>
     <LoadErrorState v-else-if="error || !draft" data-testid="creator-edit-error" :message="t('creator.edit.loadFailed')" :pending="pending" @retry="refresh()">
       <template #actions>
-        <md-text-button @click="router.push('/creator')">{{ t('creator.actions.back') }}</md-text-button>
+        <md-text-button @click="router.push('/creator')">
+          {{ t('creator.actions.back') }}
+        </md-text-button>
       </template>
     </LoadErrorState>
     <ContentEditorShell v-else :key="`${draft.id}:${draft.version}`" :initial-draft="draft" />

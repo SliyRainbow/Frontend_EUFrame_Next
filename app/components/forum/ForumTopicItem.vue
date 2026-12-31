@@ -8,7 +8,7 @@ import { vImageFailure } from '../../utils/imageFailure'
 import type { ForumTopicSummary } from '../../features/forum/api/forum'
 import { formatForumScore, forumScoreIcon } from '../../features/forum/presentation/score'
 
-const props = withDefaults(defineProps<{ topic: ForumTopicSummary; compact?: boolean; showBoard?: boolean }>(), { compact: false, showBoard: true })
+const props = withDefaults(defineProps<{ topic: ForumTopicSummary, compact?: boolean, showBoard?: boolean }>(), { compact: false, showBoard: true })
 const { t, n } = useI18n()
 const failedCover = ref('')
 const cover = computed(() => safeImageUrl(props.topic.coverImage))
@@ -16,7 +16,7 @@ const activityAt = computed(() => props.topic.lastReplyAt || props.topic.created
 const activityLabel = computed(() => t(props.topic.replyCount > 0 ? 'forum.feed.lastReply' : 'forum.feed.published'))
 
 const badges = computed(() => {
-  const list: Array<{ key: string; label: string; icon: string }> = []
+  const list: Array<{ key: string, label: string, icon: string }> = []
   if (props.topic.pinnedScope !== 'NONE' && !props.compact) {
     list.push({ key: 'pinned', label: t('forum.badge.pinned'), icon: 'i-lucide-pin' })
   }

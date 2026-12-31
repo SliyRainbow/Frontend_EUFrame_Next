@@ -19,10 +19,10 @@ import { useAuthSession } from '../auth/useAuthSession'
 import { useRequestScope } from '../ui/useRequestScope'
 import { resolveErrorMessage } from '../../utils/errorMessage'
 
-export type DeveloperApplicationAction =
-  | { kind: 'register', name: string, confidential: boolean, redirectUris: string[] }
-  | { kind: 'update', id: string, name: string, redirectUris: string[] }
-  | { kind: 'rotate' | 'delete', id: string }
+export type DeveloperApplicationAction
+  = | { kind: 'register', name: string, confidential: boolean, redirectUris: string[] }
+    | { kind: 'update', id: string, name: string, redirectUris: string[] }
+    | { kind: 'rotate' | 'delete', id: string }
 
 export function useDeveloperApplications() {
   const { t } = useI18n()

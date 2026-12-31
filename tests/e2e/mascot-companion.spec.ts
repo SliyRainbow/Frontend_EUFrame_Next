@@ -16,31 +16,31 @@ test('mascot companion defaults to left-sidebar peeking cat pose, tracks sidebar
   await page.route('**/api/v1/search/result**', route => route.fulfill({
     contentType: 'application/json',
     body: JSON.stringify({ data: {
-        content: [
-          {
-            id: '424',
-            type: 'MUSIC',
-            title: 'CODE PHANTOM (feat. Blackened Blue)',
-            summary: 'MLP 金属核同人单曲',
-            coverUrl: null,
-            authorId: '397',
-            authorNickname: '叨叨jess',
-            authorAvatar: null,
-            views: 148,
-            likes: 3,
-            comments: 2,
-            favorites: 1,
-            publishedAt: '2024-02-03T00:00:00Z',
-            tags: ['金属核']
-          }
-        ],
-        totalElements: 1,
-        totalPages: 1,
-        number: 0,
-        size: 4,
-        first: true,
-        last: true
-      } })
+      content: [
+        {
+          id: '424',
+          type: 'MUSIC',
+          title: 'CODE PHANTOM (feat. Blackened Blue)',
+          summary: 'MLP 金属核同人单曲',
+          coverUrl: null,
+          authorId: '397',
+          authorNickname: '叨叨jess',
+          authorAvatar: null,
+          views: 148,
+          likes: 3,
+          comments: 2,
+          favorites: 1,
+          publishedAt: '2024-02-03T00:00:00Z',
+          tags: ['金属核']
+        }
+      ],
+      totalElements: 1,
+      totalPages: 1,
+      number: 0,
+      size: 4,
+      first: true,
+      last: true
+    } })
   }))
 
   if (!isMobile) {

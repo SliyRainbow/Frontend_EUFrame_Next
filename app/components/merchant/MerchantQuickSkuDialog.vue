@@ -82,8 +82,12 @@ function submit() {
   >
     <form id="merchant-quick-sku-form" class="ui-dialog-form" @submit.prevent="submit">
       <div v-if="product && sku" class="rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-surface-container-low)] px-3.5 py-2.5 text-xs">
-        <p class="m-0 font-semibold text-[var(--md-sys-color-on-surface)]">{{ product.title }}</p>
-        <p class="m-0 mt-0.5 text-[var(--md-sys-color-on-surface-variant)]">{{ sku.displayName }}</p>
+        <p class="m-0 font-semibold text-[var(--md-sys-color-on-surface)]">
+          {{ product.title }}
+        </p>
+        <p class="m-0 mt-0.5 text-[var(--md-sys-color-on-surface-variant)]">
+          {{ sku.displayName }}
+        </p>
       </div>
 
       <p class="ui-dialog-lead">

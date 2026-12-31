@@ -21,7 +21,7 @@ import { quoteForGroup } from '../../fixtures/checkout-quotes'
 import type { StorefrontProduct } from '../../../app/features/commerce/model/storefront'
 
 const profileState = vi.hoisted(() => ({
-  profile: { value: null as { balance?: string; points?: number } | null },
+  profile: { value: null as { balance?: string, points?: number } | null },
   refresh: vi.fn()
 }))
 vi.mock('../../../app/composables/user/useCurrentUserProfile', () => ({
@@ -74,7 +74,7 @@ function product(overrides: Partial<StorefrontProduct> = {}): StorefrontProduct 
   }
 }
 
-function order(id: string): Order & { cashPayable: boolean; pointsPayable: boolean } {
+function order(id: string): Order & { cashPayable: boolean, pointsPayable: boolean } {
   return {
     cashPayable: true, pointsPayable: false,
     id, orderNo: `EU${id}`, buyerUserId: '7', merchantId: '41', merchantName: '夜流的小铺', merchantAvatarUrl: null, status: 'PENDING_PAYMENT',
@@ -98,8 +98,8 @@ function quotesFor(input: QuoteInput): OrderQuote[] {
   const source = currentSource!
   const groups = source.kind === 'direct'
     ? groupsFromProduct(source.product, input.items![0]!.skuId, input.items![0]!.quantity)
-    : groupsFromCart(source.items.filter((item) => input.cartItemIds!.includes(item.itemId)))
-  return groups.map((group) => quoteForGroup(group, charges))
+    : groupsFromCart(source.items.filter(item => input.cartItemIds!.includes(item.itemId)))
+  return groups.map(group => quoteForGroup(group, charges))
 }
 
 async function open(source: CheckoutSource) {

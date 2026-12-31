@@ -26,7 +26,7 @@ const api = vi.hoisted(() => ({
   receiveAfterSaleReturn: vi.fn()
 }))
 // 只替换发请求的函数；isReturnAddressMissingError 用真的，页面认错误的口径才算被测到
-vi.mock('../../app/features/commerce/api/merchantAfterSale', async (importOriginal) => ({
+vi.mock('../../app/features/commerce/api/merchantAfterSale', async importOriginal => ({
   ...(await importOriginal<typeof import('../../app/features/commerce/api/merchantAfterSale')>()),
   ...api
 }))
@@ -73,8 +73,8 @@ function shop(overrides: Partial<MerchantWorkspace>): MerchantWorkspace {
 }
 
 /** 列表与角标走同一个接口：size=1 的是角标在数「有几张」，其余是列表本身。 */
-function serveList(list: AfterSale[], counts: { REQUESTED: number; RETURN_SHIPPED: number } = { REQUESTED: 2, RETURN_SHIPPED: 1 }) {
-  api.fetchMerchantAfterSales.mockImplementation(async (params: { status?: string | null; size: number }) =>
+function serveList(list: AfterSale[], counts: { REQUESTED: number, RETURN_SHIPPED: number } = { REQUESTED: 2, RETURN_SHIPPED: 1 }) {
+  api.fetchMerchantAfterSales.mockImplementation(async (params: { status?: string | null, size: number }) =>
     params.size === 1
       ? pageOf([], counts[params.status as 'REQUESTED' | 'RETURN_SHIPPED'] ?? 0)
       : pageOf(list))
@@ -318,7 +318,7 @@ describe('MerchantAfterSaleDetailPage', () => {
 
   it('does not restore a private detail from a read completing after logout', async () => {
     let finish!: (value: AfterSaleDetail) => void
-    api.fetchMerchantAfterSale.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    api.fetchMerchantAfterSale.mockReturnValueOnce(new Promise((resolve) => { finish = resolve }))
     const wrapper = mount(MerchantAfterSaleDetailPage, { global })
     useAuthSession().invalidateSession()
     finish(detail(afterSale()))
@@ -330,7 +330,7 @@ describe('MerchantAfterSaleDetailPage', () => {
 
   it('does not reload or report an approval from a previous account', async () => {
     let finish!: (value: AfterSale) => void
-    api.approveAfterSale.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    api.approveAfterSale.mockReturnValueOnce(new Promise((resolve) => { finish = resolve }))
     const wrapper = await mountWith(detail(afterSale()))
     await wrapper.get('[data-testid="merchant-after-sale-approve"]').trigger('click')
     await wrapper.get('[data-testid="merchant-after-sale-approve-confirm"]').trigger('click')

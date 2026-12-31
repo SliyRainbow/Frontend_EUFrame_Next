@@ -20,7 +20,9 @@ const charges = computed(() => orderChargePrices(props.order))
 <template>
   <dl data-testid="order-amount-summary" class="space-y-1 text-sm">
     <div class="flex items-baseline justify-between gap-4">
-      <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.orders.charges.goods') }}</dt>
+      <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+        {{ t('pages.orders.charges.goods') }}
+      </dt>
       <dd class="font-medium tabular-nums text-[var(--md-sys-color-on-surface)]">
         <OrderPrice v-bind="charges.goods" />
       </dd>
@@ -34,10 +36,14 @@ const charges = computed(() => orderChargePrices(props.order))
       </dd>
     </div>
     <div class="flex items-baseline justify-between gap-4">
-      <dt class="text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.orders.charges.shipping') }}</dt>
+      <dt class="text-[var(--md-sys-color-on-surface-variant)]">
+        {{ t('pages.orders.charges.shipping') }}
+      </dt>
       <dd data-testid="order-amount-shipping" class="tabular-nums text-[var(--md-sys-color-on-surface)]">
         <OrderPrice v-if="charges.shipping" v-bind="charges.shipping" />
-        <template v-else>{{ t('pages.orders.charges.freeShipping') }}</template>
+        <template v-else>
+          {{ t('pages.orders.charges.freeShipping') }}
+        </template>
       </dd>
     </div>
   </dl>

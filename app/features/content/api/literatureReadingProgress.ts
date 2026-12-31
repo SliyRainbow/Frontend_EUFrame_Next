@@ -82,7 +82,7 @@ export async function saveLiteratureReadingProgress(
 ): Promise<LiteratureReadingProgressDTO> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const updatedAt = formatUpdatedAt(request.updatedAt)
-  const body: { chapterId: string; scrollRatio: number; updatedAt?: string } = {
+  const body: { chapterId: string, scrollRatio: number, updatedAt?: string } = {
     chapterId: normalizeId(request.chapterId, 'chapter id'),
     scrollRatio: clampScrollRatio(request.scrollRatio),
     ...(updatedAt ? { updatedAt } : {})

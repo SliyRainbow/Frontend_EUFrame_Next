@@ -16,6 +16,7 @@ describe('InfiniteScrollSentinel', () => {
           this as unknown as IntersectionObserver
         )
       }
+
       observe() {}
       disconnect() {}
     })

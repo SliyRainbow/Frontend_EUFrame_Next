@@ -28,7 +28,7 @@ function initialState(): ImageLightboxState {
 export function useImageLightbox() {
   const lightbox = useState<ImageLightboxState>('image-lightbox', initialState)
 
-  function openImageLightbox(options: { title: string; images: LightboxImageItem[]; index?: number }) {
+  function openImageLightbox(options: { title: string, images: LightboxImageItem[], index?: number }) {
     const validImages: LightboxImageItem[] = []
     let mappedIndex = 0
     const requestedIndex = options.index ?? 0

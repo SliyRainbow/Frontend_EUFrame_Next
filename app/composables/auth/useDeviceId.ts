@@ -19,7 +19,7 @@ function generateId(): string {
   } else {
     for (let i = 0; i < arr.length; i++) arr[i] = Math.floor(Math.random() * 256)
   }
-  return Array.from(arr, (b) => b.toString(36).padStart(2, '0')).join('').slice(0, 16)
+  return Array.from(arr, b => b.toString(36).padStart(2, '0')).join('').slice(0, 16)
 }
 
 /**

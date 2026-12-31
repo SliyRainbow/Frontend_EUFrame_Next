@@ -64,7 +64,7 @@ export function mapAfterSalePage(page: AfterSalePageApiView): AfterSalePage {
 
 /** 我的售后，新的在前。 */
 export async function fetchMyAfterSales(
-  params: { page: number; size: number },
+  params: { page: number, size: number },
   options: AfterSaleRequestOptions = {}
 ): Promise<AfterSalePage> {
   const fetcher = options.fetcher ?? getDefaultFetcher()

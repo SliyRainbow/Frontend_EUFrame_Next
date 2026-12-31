@@ -98,7 +98,7 @@ describe('useDialogFocusTrap', () => {
           tabindex: '-1',
           onKeydown: handleKeydown
         }, [
-          h('md-icon-button', { id: 'first-md', 'aria-label': 'Close' }),
+          h('md-icon-button', { 'id': 'first-md', 'aria-label': 'Close' }),
           h('button', { id: 'disabled-btn', disabled: true }, 'Disabled'),
           h('div', { inert: true }, [h('button', { id: 'inert-btn' }, 'Inert')]),
           h('a', { id: 'mid-link', href: '/explore' }, 'Explore'),

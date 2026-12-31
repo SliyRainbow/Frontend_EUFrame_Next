@@ -39,7 +39,7 @@ const emit = defineEmits<{
   'update:releases': [releases: GameReleaseDraft[]]
   'update:showcaseMedia': [media: GameShowcaseMediaDraft[]]
   'update:policy': [assetId: string, policy: DownloadPolicy]
-  'asset-uploaded': [asset: { assetId: string; filename: string; previewUrl?: string }]
+  'asset-uploaded': [asset: { assetId: string, filename: string, previewUrl?: string }]
 }>()
 
 const SECTION = 'admin.content.review.moderatorEditor.gameResources'
@@ -440,7 +440,9 @@ function removeLink(releaseIndex: number, linkIndex: number) {
                     @change="patchPackage(relIdx, pkgIdx, { platform: textOf($event) as GamePlatform })"
                   >
                     <md-select-option v-for="plat in platformOptions" :key="plat.value" :value="plat.value" :display-text="plat.label">
-                      <div slot="headline">{{ plat.label }}</div>
+                      <div slot="headline">
+                        {{ plat.label }}
+                      </div>
                     </md-select-option>
                   </md-outlined-select>
                   <md-outlined-select
@@ -451,7 +453,9 @@ function removeLink(releaseIndex: number, linkIndex: number) {
                     @change="patchPackage(relIdx, pkgIdx, { architecture: textOf($event) as GameArchitecture })"
                   >
                     <md-select-option v-for="arch in architectureOptions" :key="arch.value" :value="arch.value" :display-text="arch.label">
-                      <div slot="headline">{{ arch.label }}</div>
+                      <div slot="headline">
+                        {{ arch.label }}
+                      </div>
                     </md-select-option>
                   </md-outlined-select>
                   <md-outlined-select
@@ -463,7 +467,9 @@ function removeLink(releaseIndex: number, linkIndex: number) {
                     @change="setPolicy(pkg.assetId, $event)"
                   >
                     <md-select-option v-for="opt in policyOptions" :key="opt.value" :value="opt.value" :display-text="opt.label">
-                      <div slot="headline">{{ opt.label }}</div>
+                      <div slot="headline">
+                        {{ opt.label }}
+                      </div>
                     </md-select-option>
                   </md-outlined-select>
                 </div>
@@ -529,7 +535,9 @@ function removeLink(releaseIndex: number, linkIndex: number) {
                     @change="patchLink(relIdx, linkIdx, { platform: textOf($event) as GamePlatform })"
                   >
                     <md-select-option v-for="plat in platformOptions" :key="plat.value" :value="plat.value" :display-text="plat.label">
-                      <div slot="headline">{{ plat.label }}</div>
+                      <div slot="headline">
+                        {{ plat.label }}
+                      </div>
                     </md-select-option>
                   </md-outlined-select>
                   <md-outlined-select
@@ -541,7 +549,9 @@ function removeLink(releaseIndex: number, linkIndex: number) {
                     @change="patchLink(relIdx, linkIdx, { downloadPolicy: textOf($event) as DownloadPolicy })"
                   >
                     <md-select-option v-for="opt in policyOptions" :key="opt.value" :value="opt.value" :display-text="opt.label">
-                      <div slot="headline">{{ opt.label }}</div>
+                      <div slot="headline">
+                        {{ opt.label }}
+                      </div>
                     </md-select-option>
                   </md-outlined-select>
                 </div>
@@ -551,7 +561,9 @@ function removeLink(releaseIndex: number, linkIndex: number) {
         </article>
       </div>
 
-      <p v-if="uploadMessage" class="upload-status" aria-live="polite">{{ uploadMessage }}</p>
+      <p v-if="uploadMessage" class="upload-status" aria-live="polite">
+        {{ uploadMessage }}
+      </p>
     </section>
   </div>
 </template>

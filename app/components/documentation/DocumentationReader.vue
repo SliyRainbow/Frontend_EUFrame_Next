@@ -11,7 +11,7 @@ import RichTextContent from '../shared/RichTextContent.vue'
 import DocumentationMobileSheet from './DocumentationMobileSheet.vue'
 
 const DEVELOPER_GUIDE_SLUGS = new Set(['openapi', 'oauth', 'integrations'])
-const props = defineProps<{ document: DocumentDetail; related: DocumentSummary[] }>()
+const props = defineProps<{ document: DocumentDetail, related: DocumentSummary[] }>()
 const { t, locale } = useI18n()
 
 const isDeveloperGuide = computed(() =>

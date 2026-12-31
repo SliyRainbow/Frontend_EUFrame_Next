@@ -73,15 +73,15 @@ export function useUserContent() {
   const config = useRuntimeConfig()
   const apiBase = config.public.apiBase as string | undefined
 
-  const works     = createSlot<UserContentItem>()
+  const works = createSlot<UserContentItem>()
   /** 帖子 tab 接论坛域（cursor 分页），page/totalPages 字段闲置，游标另存 */
-  const posts     = createSlot<ForumTopicSummary>()
+  const posts = createSlot<ForumTopicSummary>()
   const favorites = createSlot<UserContentItem>()
-  const comments  = createSlot<UserCommentVO>()
+  const comments = createSlot<UserCommentVO>()
   const followers = createSlot<UserProfileVO>()
   const following = createSlot<UserProfileVO>()
   /** 收藏 tab 的另外两组，仅自己可见 */
-  const favoriteTopics   = createSlot<ForumTopicSummary>()
+  const favoriteTopics = createSlot<ForumTopicSummary>()
   const favoriteProducts = createSlot<StorefrontProduct>()
   const worksType = ref<WorksTypeFilter>('ALL')
   const worksSort = ref<WorksSortOption>('LATEST')
@@ -170,7 +170,7 @@ export function useUserContent() {
     return raw ? raw.trim().slice(0, AUTHOR_WORKS_MAX_KEYWORD_LENGTH) : ''
   }
 
-  function currentWorksFilter(): { type: WorksTypeFilter; sort: WorksSortOption; keyword: string } {
+  function currentWorksFilter(): { type: WorksTypeFilter, sort: WorksSortOption, keyword: string } {
     return {
       type: worksType.value,
       sort: worksSort.value,
@@ -180,7 +180,7 @@ export function useUserContent() {
 
   async function loadWorksPage(
     userId: number | string,
-    filter: { type: WorksTypeFilter; sort: WorksSortOption; keyword: string },
+    filter: { type: WorksTypeFilter, sort: WorksSortOption, keyword: string },
     page: number,
     replaceScope: boolean
   ): Promise<void> {
@@ -225,7 +225,7 @@ export function useUserContent() {
   function normalizeFavoritesFilter(
     input?: string | null | FavoritesFilterOptions,
     fallbackCurrent = false
-  ): { collectionId: string | null; type: CollectionArticleType | null; keyword: string } {
+  ): { collectionId: string | null, type: CollectionArticleType | null, keyword: string } {
     if (input === undefined) {
       return fallbackCurrent
         ? {
@@ -257,7 +257,7 @@ export function useUserContent() {
 
   async function loadFavoritesPage(
     userId: number | string,
-    filter: { collectionId: string | null; type: CollectionArticleType | null; keyword: string },
+    filter: { collectionId: string | null, type: CollectionArticleType | null, keyword: string },
     page: number,
     replaceScope: boolean
   ): Promise<void> {
@@ -416,13 +416,13 @@ export function useUserContent() {
       await loadSlot(followers, (page, size) => fetchFollowers(userId, { page, size }, { apiBase }), followers.page.value + 1)
     },
 
-    hasMoreWorks:            () => hasMore(works),
-    hasMorePosts:            () => postsHasMore.value,
-    hasMoreFavorites:        () => hasMore(favorites),
-    hasMoreFavoriteTopics:   () => favoriteTopicsHasMore.value,
+    hasMoreWorks: () => hasMore(works),
+    hasMorePosts: () => postsHasMore.value,
+    hasMoreFavorites: () => hasMore(favorites),
+    hasMoreFavoriteTopics: () => favoriteTopicsHasMore.value,
     hasMoreFavoriteProducts: () => hasMore(favoriteProducts),
-    hasMoreComments:         () => hasMore(comments),
-    hasMoreFollowers:        () => hasMore(followers),
+    hasMoreComments: () => hasMore(comments),
+    hasMoreFollowers: () => hasMore(followers),
     async loadFollowing(userId: number | string) {
       if (following.loaded.value) return
       await loadSlot(following, (page, size) => fetchFollowing(userId, { page, size }, { apiBase }), 1)

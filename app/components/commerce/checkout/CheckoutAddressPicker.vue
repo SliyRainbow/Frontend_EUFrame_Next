@@ -24,7 +24,7 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 const expanded = ref(false)
-const selected = computed(() => props.addresses.find((address) => address.id === props.selectedId) ?? null)
+const selected = computed(() => props.addresses.find(address => address.id === props.selectedId) ?? null)
 const atLimit = computed(() => props.addresses.length >= MAX_ADDRESSES_PER_USER)
 
 // 地址簿重新取回（例如弹窗再次打开）时回到收起状态
@@ -70,7 +70,9 @@ function choose(addressId: string) {
     </div>
 
     <div v-else-if="addresses.length === 0" data-testid="checkout-address-empty" class="space-y-2.5 px-4 py-3 text-sm">
-      <p class="text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.checkout.address.empty') }}</p>
+      <p class="text-[var(--md-sys-color-on-surface-variant)]">
+        {{ t('pages.checkout.address.empty') }}
+      </p>
       <div class="flex flex-wrap items-center gap-3">
         <md-filled-tonal-button data-testid="checkout-address-add" @click="emit('add')">
           {{ t('pages.checkout.address.add') }}
@@ -121,7 +123,9 @@ function choose(addressId: string) {
       <p class="font-medium text-[var(--md-sys-color-on-surface)]">
         {{ selected.receiverName }} {{ maskPhone(selected.receiverPhone) }}
       </p>
-      <p class="mt-0.5 break-words text-[var(--md-sys-color-on-surface-variant)]">{{ formatAddressLine(selected) }}</p>
+      <p class="mt-0.5 break-words text-[var(--md-sys-color-on-surface-variant)]">
+        {{ formatAddressLine(selected) }}
+      </p>
       <NuxtLink
         v-if="atLimit"
         to="/account/addresses"

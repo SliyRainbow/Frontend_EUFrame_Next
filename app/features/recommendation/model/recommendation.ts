@@ -131,10 +131,10 @@ export interface InterestProfile {
  * 「不感兴趣」能对着说的东西：这部作品、它的作者、它的某个标签。
  * 作者与标签带上名字，撤销、提示时不必再查一次。
  */
-export type NotInterestedTarget =
-  | { kind: 'article', id: string }
-  | { kind: 'author', id: string, name: string }
-  | { kind: 'tag', id: string, name: string }
+export type NotInterestedTarget
+  = | { kind: 'article', id: string }
+    | { kind: 'author', id: string, name: string }
+    | { kind: 'tag', id: string, name: string }
 
 /** 一张推荐卡片的「不感兴趣」菜单：作者是他本人时为 null；标签只给与他兴趣对上的，最多三个。 */
 export interface NotInterestedOptions {

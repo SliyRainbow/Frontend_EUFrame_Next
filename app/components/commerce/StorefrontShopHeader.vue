@@ -39,8 +39,12 @@ function contact(event: MouseEvent, navigate: (event: MouseEvent) => unknown) {
           <span class="truncate">{{ name ?? t('pages.market.card.unknownSeller') }}</span>
           <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0" aria-hidden="true" />
         </NuxtLink>
-        <h1 v-else class="break-words text-xl font-bold text-[var(--md-sys-color-on-surface)]">{{ name }}</h1>
-        <p v-if="summary" class="mt-1 whitespace-pre-line break-words text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ summary }}</p>
+        <h1 v-else class="break-words text-xl font-bold text-[var(--md-sys-color-on-surface)]">
+          {{ name }}
+        </h1>
+        <p v-if="summary" class="mt-1 whitespace-pre-line break-words text-sm text-[var(--md-sys-color-on-surface-variant)]">
+          {{ summary }}
+        </p>
       </div>
     </div>
     <div class="ml-auto flex shrink-0 items-center gap-2">

@@ -56,7 +56,9 @@ function accessBadges(board: ForumBoard): string[] {
 
     <template v-else>
       <section v-for="group in groups" :key="group.slug || 'uncategorized'" class="mt-6">
-        <h2 class="px-1 text-sm font-semibold text-[var(--md-sys-color-on-surface-variant)]">{{ group.name || t('forum.boards.uncategorized') }}</h2>
+        <h2 class="px-1 text-sm font-semibold text-[var(--md-sys-color-on-surface-variant)]">
+          {{ group.name || t('forum.boards.uncategorized') }}
+        </h2>
         <div class="mt-2.5 grid gap-3 sm:grid-cols-2">
           <NuxtLink
             v-for="board in group.boards"

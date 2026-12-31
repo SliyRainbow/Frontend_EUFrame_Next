@@ -28,24 +28,26 @@ const galleryArtworkSizes = [{ width: 640, height: 800 }, { width: 1200, height:
 
 async function mockFeatured(page: Page, type: 'GAME' | 'GALLERY', limit?: number, tags = ['冒险', '友情', '同人', '创作', '社区']) {
   let release!: () => void
-  const gate = new Promise<void>(resolve => { release = resolve })
-  await page.route('**/api/v1/content/taxonomy**', route => route.fulfill({ contentType: 'application/json', body: "{\"data\":{\"dimensions\":[]}}" }))
-  await page.route(/\/api\/v1\/(?:content\/feed|recommendations)(?:\?.*)?$/, async route => {
+  const gate = new Promise<void>((resolve) => { release = resolve })
+  await page.route('**/api/v1/content/taxonomy**', route => route.fulfill({ contentType: 'application/json', body: '{"data":{"dimensions":[]}}' }))
+  await page.route(/\/api\/v1\/(?:content\/feed|recommendations)(?:\?.*)?$/, async (route) => {
     await gate
     const size = Number(new URL(route.request().url()).searchParams.get('size') ?? 20)
     const items = Array.from({ length: limit ? Math.min(limit, size) : size }, (_, index) => ({
       id: String(986000 + index), authorId: '42', type, title: `向着光与远方：一次奇妙的冒险 ${index + 1}`,
       summary: '与朋友一起寻找藏在群山中的故事，踏上关于勇气与友情的旅途。',
       editorRecommendation: '编辑推荐：从独特的画面与色彩里发现友情和旅途的片刻，把故事留在每一次驻足之间。',
-      cover: index === 5 || (type === 'GALLERY' && index === 1) ? null : { id: String(index + 1), url: `/featured-art-${index % 5}.svg`,
-        width: type === 'GALLERY' ? galleryArtworkSizes[index % 5]!.width : 800, height: type === 'GALLERY' ? galleryArtworkSizes[index % 5]!.height : 450 },
+      cover: index === 5 || (type === 'GALLERY' && index === 1)
+        ? null
+        : { id: String(index + 1), url: `/featured-art-${index % 5}.svg`,
+            width: type === 'GALLERY' ? galleryArtworkSizes[index % 5]!.width : 800, height: type === 'GALLERY' ? galleryArtworkSizes[index % 5]!.height : 450 },
       author: { id: '42', displayName: '创作者', avatarUrl: type === 'GALLERY' && index < 5 ? '/featured-author.svg' : null }, publishedAt: '2026-11-10T00:00:00Z',
       stats: { views: 302, likes: 12, comments: 0, favorites: 0 }, tags,
       preview: type === 'GAME' ? { kind: type, engine: 'Unity' } : { kind: type, layoutStyle: 'MASONRY', aspectRatio: '1:1' }
     }))
     await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data: { items, nextCursor: null, hasMore: false, size } }) })
   })
-  await page.route('**/featured-art-*.svg', route => {
+  await page.route('**/featured-art-*.svg', (route) => {
     const index = Number(route.request().url().match(/featured-art-(\d)/)![1])
     const width = type === 'GALLERY' ? galleryArtworkSizes[index]!.width : 800
     const height = type === 'GALLERY' ? galleryArtworkSizes[index]!.height : 450
@@ -151,7 +153,7 @@ test('gallery featured strip aligns large covers and visible captions with acces
   await expect(hero).toHaveAttribute('aria-busy', 'true')
   await expect(hero.locator('h2')).toHaveCount(0)
   const widths = info.project.name.includes('mobile') ? [412, 320] : [2560, 1920, 1440, 1024]
-  const loading = new Map<number, { width: number; height: number; regionHeight: number }>()
+  const loading = new Map<number, { width: number, height: number, regionHeight: number }>()
   try {
     for (const width of widths) {
       await page.setViewportSize({ width, height: 1000 })
@@ -163,12 +165,12 @@ test('gallery featured strip aligns large covers and visible captions with acces
   } finally { release() }
   const cards = hero.getByTestId('gallery-feature-card')
   await expect(cards).toHaveCount(6)
-  const opacity = await cards.first().evaluate(element => {
+  const opacity = await cards.first().evaluate((element) => {
     const animations = element.getAnimations().filter(animation => animation instanceof CSSAnimation && animation.animationName.startsWith('gallery-card-enter'))
     if (!animations.length) throw new Error('Missing gallery entrance animation')
     animations.forEach(animation => animation.pause())
-    const samples = [0, 150, 450].map(time => {
-      animations.forEach(animation => { animation.currentTime = time })
+    const samples = [0, 150, 450].map((time) => {
+      animations.forEach((animation) => { animation.currentTime = time })
       return Number(getComputedStyle(element).opacity)
     })
     return samples
@@ -188,7 +190,7 @@ test('gallery featured strip aligns large covers and visible captions with acces
       await expect(cards.first()).toHaveClass(/is-active/)
       await expect.poll(async () => (await cards.first().boundingBox())!.width).toBeCloseTo(loading.get(width)!.width, 0)
       const bounds = (await cards.first().boundingBox())!
-      expect(await cards.first().evaluate(element => {
+      expect(await cards.first().evaluate((element) => {
         const artwork = element.querySelector('[data-testid="gallery-feature-artwork"]')!.getBoundingClientRect()
         const control = element.querySelector('[data-testid="gallery-feature-browse"]')!
         const action = control.getBoundingClientRect()
@@ -282,7 +284,7 @@ test('gallery featured strip aligns large covers and visible captions with acces
   await page.emulateMedia({ reducedMotion: 'reduce' })
   for (const width of widths) {
     await page.setViewportSize({ width, height: 650 })
-    await page.getByTestId('app-content').evaluate(element => { element.scrollTop = 0 })
+    await page.getByTestId('app-content').evaluate((element) => { element.scrollTop = 0 })
     await expect(page.getByTestId('content-feed-heading')).toBeInViewport({ ratio: 0.99 })
     await page.screenshot({ path: info.outputPath(`gallery-short-${width}.png`), scale: 'css' })
   }
@@ -318,7 +320,7 @@ test('gallery adapts one to six works to its strip or mobile mosaic without over
     const hero = page.getByTestId('gallery-feature-showcase')
     const cards = hero.getByTestId('gallery-feature-card')
     await expect(cards).toHaveCount(count)
-    const bounds = await cards.filter({ visible: true }).evaluateAll(elements => elements.map(element => {
+    const bounds = await cards.filter({ visible: true }).evaluateAll(elements => elements.map((element) => {
       const { x, y, width, height } = element.getBoundingClientRect()
       return { x, y, width, height }
     }))
@@ -419,7 +421,7 @@ test('mobile gallery mosaic keeps each work once and supports tile selection, sw
   const row = hero.getByTestId('gallery-feature-scroll')
   await expect(cards).toHaveCount(6)
   const checkMosaic = async () => {
-    await expect.poll(() => hero.evaluate(element => {
+    await expect.poll(() => hero.evaluate((element) => {
       const viewport = element.querySelector('[data-testid="gallery-feature-scroll"]')!.getBoundingClientRect()
       const cards = [...element.querySelectorAll('[data-gallery-original]')]
       const bounds = cards.map(item => item.getBoundingClientRect())
@@ -434,7 +436,7 @@ test('mobile gallery mosaic keeps each work once and supports tile selection, sw
   }
   await checkMosaic()
   // 在触摸选择前暂停布局动画，使几何采样不依赖链接的导航等待时间。
-  await hero.evaluate(element => {
+  await hero.evaluate((element) => {
     const original = Element.prototype.animate
     const target = element as HTMLElement & { restoreAnimation?: () => void }
     target.restoreAnimation = () => { Element.prototype.animate = original }
@@ -442,7 +444,7 @@ test('mobile gallery mosaic keeps each work once and supports tile selection, sw
       const animation = original.call(this, keyframes, options)
       if (this.hasAttribute('data-gallery-original')) {
         animation.pause()
-        this.getAnimations({ subtree: true }).forEach(candidate => {
+        this.getAnimations({ subtree: true }).forEach((candidate) => {
           if (candidate instanceof CSSAnimation && candidate.animationName === 'gallery-caption-enter') candidate.pause()
         })
       }
@@ -452,7 +454,7 @@ test('mobile gallery mosaic keeps each work once and supports tile selection, sw
   await cards.nth(1).getByTestId('gallery-feature-link').tap()
   await expect(page).toHaveURL(/\/gallery$/)
   await expect(cards.nth(1)).toHaveAttribute('data-active', 'true')
-  const motion = await hero.evaluate(element => {
+  const motion = await hero.evaluate((element) => {
     const target = element as HTMLElement & { restoreAnimation?: () => void }
     target.restoreAnimation?.()
     const moves = element.getAnimations({ subtree: true }).filter(animation => animation.id === 'gallery-mosaic-move')
@@ -461,8 +463,8 @@ test('mobile gallery mosaic keeps each work once and supports tile selection, sw
     moves.forEach(animation => animation.pause())
     caption.pause()
     const active = element.querySelector('[data-active="true"]')!
-    const samples = [0, 200, 400].map(time => {
-      moves.forEach(animation => { animation.currentTime = time })
+    const samples = [0, 200, 400].map((time) => {
+      moves.forEach((animation) => { animation.currentTime = time })
       caption.currentTime = Math.min(time, 320)
       return { width: active.getBoundingClientRect().width, opacity: Number(getComputedStyle(active.querySelector('.gallery-feature__caption')!).opacity) }
     })

@@ -9,7 +9,7 @@ import { fetchFollowingTimeline, fetchSuggestedCreators } from '../../app/featur
 import type { Fetcher } from '../../app/services/http'
 
 function recordingFetcher<T>(data: T) {
-  const calls: Array<{ url: string; options: { query?: Record<string, unknown> } }> = []
+  const calls: Array<{ url: string, options: { query?: Record<string, unknown> } }> = []
   const fetcher = vi.fn(async (url: string, options: unknown) => {
     calls.push({ url, options: options as { query?: Record<string, unknown> } })
     return { data }

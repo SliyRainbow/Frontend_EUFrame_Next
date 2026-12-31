@@ -19,7 +19,7 @@ vi.mock('../../app/composables/auth/useAuthSession', async () => {
   return { useAuthSession: () => session }
 })
 
-type SessionStub = { isAuthenticated: Ref<boolean>; sessionKey: Ref<string> }
+type SessionStub = { isAuthenticated: Ref<boolean>, sessionKey: Ref<string> }
 const session = useAuthSession() as unknown as SessionStub
 
 function contentEntry(id: string, likeCount = 0): FollowingEntry {

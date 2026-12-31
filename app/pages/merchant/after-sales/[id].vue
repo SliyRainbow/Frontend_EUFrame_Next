@@ -222,7 +222,9 @@ useSeo({ title: () => t('merchant.afterSales.detailTitle'), robots: 'noindex,nof
       <header class="flex flex-wrap items-center justify-between gap-4 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-low)] p-4 sm:p-5">
         <div class="min-w-0 space-y-1.5">
           <div class="flex flex-wrap items-center gap-2">
-            <h1 class="text-lg font-bold text-[var(--md-sys-color-on-surface)]">{{ t('merchant.afterSales.detailTitle') }}</h1>
+            <h1 class="text-lg font-bold text-[var(--md-sys-color-on-surface)]">
+              {{ t('merchant.afterSales.detailTitle') }}
+            </h1>
             <span
               data-testid="merchant-after-sale-status"
               class="rounded-full px-2.5 py-0.5 text-xs font-semibold"
@@ -258,7 +260,9 @@ useSeo({ title: () => t('merchant.afterSales.detailTitle'), robots: 'noindex,nof
 
       <!-- 这一步在等谁、期限，以及店主能做的事 -->
       <div class="space-y-3 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)] p-4 sm:p-5">
-        <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface)]">{{ afterSaleStatusHint(afterSale.status, 'merchant', t) }}</p>
+        <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface)]">
+          {{ afterSaleStatusHint(afterSale.status, 'merchant', t) }}
+        </p>
         <p
           v-if="afterSaleDeadlineHint(afterSale, 'merchant', locale, t)"
           data-testid="merchant-after-sale-deadline"
@@ -287,7 +291,9 @@ useSeo({ title: () => t('merchant.afterSales.detailTitle'), robots: 'noindex,nof
         data-testid="merchant-after-sale-address-missing"
         class="flex flex-wrap items-center justify-between gap-3 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-error-container)] px-4 py-3 text-sm text-[var(--md-sys-color-on-error-container)]"
       >
-        <p class="min-w-0 flex-1 leading-relaxed">{{ t('merchant.afterSales.addressMissing') }}</p>
+        <p class="min-w-0 flex-1 leading-relaxed">
+          {{ t('merchant.afterSales.addressMissing') }}
+        </p>
         <NuxtLink
           to="/merchant/settings#return-address"
           data-testid="merchant-after-sale-go-settings"
@@ -299,15 +305,23 @@ useSeo({ title: () => t('merchant.afterSales.detailTitle'), robots: 'noindex,nof
       </div>
 
       <div v-if="afterSale.resolutionNote" data-testid="merchant-after-sale-resolution" class="space-y-1 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)] p-4 sm:p-5">
-        <h2 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ resolutionLabel }}</h2>
-        <p class="whitespace-pre-line break-words text-sm text-[var(--md-sys-color-on-surface)]">{{ afterSale.resolutionNote }}</p>
+        <h2 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+          {{ resolutionLabel }}
+        </h2>
+        <p class="whitespace-pre-line break-words text-sm text-[var(--md-sys-color-on-surface)]">
+          {{ afterSale.resolutionNote }}
+        </p>
       </div>
 
       <div class="grid items-start gap-4 lg:grid-cols-2">
         <!-- 买家要什么、为什么 -->
         <div data-testid="merchant-after-sale-request" class="space-y-2 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)] p-4 sm:p-5">
-          <h2 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('merchant.afterSales.buyerReason') }}</h2>
-          <p data-testid="merchant-after-sale-reason" class="whitespace-pre-line break-words text-sm text-[var(--md-sys-color-on-surface)]">{{ afterSale.reason }}</p>
+          <h2 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+            {{ t('merchant.afterSales.buyerReason') }}
+          </h2>
+          <p data-testid="merchant-after-sale-reason" class="whitespace-pre-line break-words text-sm text-[var(--md-sys-color-on-surface)]">
+            {{ afterSale.reason }}
+          </p>
           <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
             <time :datetime="afterSale.createdAt">{{ formatAfterSaleTime(afterSale.createdAt, locale) }}</time>
           </p>
@@ -315,13 +329,19 @@ useSeo({ title: () => t('merchant.afterSales.detailTitle'), robots: 'noindex,nof
 
         <!-- 要退多少、退到哪 -->
         <div data-testid="merchant-after-sale-refund" class="space-y-2 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)] p-4 sm:p-5">
-          <h2 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('merchant.afterSales.refundTitle') }}</h2>
+          <h2 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+            {{ t('merchant.afterSales.refundTitle') }}
+          </h2>
           <p data-testid="merchant-after-sale-refund-value" class="text-xl font-bold tabular-nums text-[var(--md-sys-color-primary)]">
             {{ refundValueLabel(afterSaleRefundValue(afterSale), t) }}
           </p>
-          <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ refundRouteLabel(afterSale.paymentMethod, 'merchant', t) }}</p>
+          <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+            {{ refundRouteLabel(afterSale.paymentMethod, 'merchant', t) }}
+          </p>
           <div v-if="detail.refunds.length" class="border-t border-[var(--md-sys-color-outline-variant)] pt-3">
-            <h3 class="mb-2 text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">{{ t('pages.afterSales.refunds.title') }}</h3>
+            <h3 class="mb-2 text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t('pages.afterSales.refunds.title') }}
+            </h3>
             <AfterSaleRefundList :refunds="detail.refunds" />
           </div>
         </div>
@@ -334,13 +354,23 @@ useSeo({ title: () => t('merchant.afterSales.detailTitle'), robots: 'noindex,nof
         class="grid gap-4 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)] p-4 text-sm sm:grid-cols-2 sm:p-5"
       >
         <div v-if="afterSale.returnReceiverAddress" class="space-y-1">
-          <h2 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('merchant.afterSales.returnTo.title') }}</h2>
-          <p class="text-[var(--md-sys-color-on-surface)]">{{ afterSale.returnReceiverName }} {{ afterSale.returnReceiverPhone }}</p>
-          <p class="break-words text-[var(--md-sys-color-on-surface)]">{{ afterSale.returnReceiverAddress }}</p>
-          <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('merchant.afterSales.returnTo.hint') }}</p>
+          <h2 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+            {{ t('merchant.afterSales.returnTo.title') }}
+          </h2>
+          <p class="text-[var(--md-sys-color-on-surface)]">
+            {{ afterSale.returnReceiverName }} {{ afterSale.returnReceiverPhone }}
+          </p>
+          <p class="break-words text-[var(--md-sys-color-on-surface)]">
+            {{ afterSale.returnReceiverAddress }}
+          </p>
+          <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t('merchant.afterSales.returnTo.hint') }}
+          </p>
         </div>
         <div v-if="afterSale.returnTrackingNo" data-testid="merchant-after-sale-return-shipment" class="space-y-1">
-          <h2 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('merchant.afterSales.returnShipment.title') }}</h2>
+          <h2 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+            {{ t('merchant.afterSales.returnShipment.title') }}
+          </h2>
           <p class="text-[var(--md-sys-color-on-surface)]">
             <TrackingLink :carrier="afterSale.returnCarrier" :tracking-no="afterSale.returnTrackingNo" />
           </p>
@@ -367,7 +397,9 @@ useSeo({ title: () => t('merchant.afterSales.detailTitle'), robots: 'noindex,nof
           : t('merchant.afterSales.approve.refundOnly', { refund: refundSummary }) }}
       </p>
       <template #actions>
-        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="dialog = null">{{ t('common.cancel') }}</button>
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="dialog = null">
+          {{ t('common.cancel') }}
+        </button>
         <button type="button" data-testid="merchant-after-sale-approve-confirm" :disabled="busy" class="ui-dialog-btn ui-dialog-btn--primary" @click="confirmApprove">
           {{ t('merchant.afterSales.approve.confirm') }}
         </button>
@@ -383,7 +415,9 @@ useSeo({ title: () => t('merchant.afterSales.detailTitle'), robots: 'noindex,nof
       @close="dialog = null"
     >
       <div class="ui-dialog-form">
-        <p class="ui-dialog-lead">{{ t('merchant.afterSales.reject.hint') }}</p>
+        <p class="ui-dialog-lead">
+          {{ t('merchant.afterSales.reject.hint') }}
+        </p>
         <div class="ui-dialog-field-group">
           <span class="ui-dialog-field-label">{{ t('merchant.afterSales.reject.note') }}</span>
           <label class="ui-dialog-field ui-dialog-field--textarea">
@@ -414,7 +448,9 @@ useSeo({ title: () => t('merchant.afterSales.detailTitle'), robots: 'noindex,nof
         />
       </div>
       <template #actions>
-        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="dialog = null">{{ t('common.cancel') }}</button>
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="dialog = null">
+          {{ t('common.cancel') }}
+        </button>
         <button type="button" data-testid="merchant-after-sale-reject-confirm" :disabled="!rejectReady || busy" class="ui-dialog-btn ui-dialog-btn--danger" @click="confirmReject">
           {{ t('merchant.afterSales.reject.confirm') }}
         </button>
@@ -432,7 +468,9 @@ useSeo({ title: () => t('merchant.afterSales.detailTitle'), robots: 'noindex,nof
         {{ t('merchant.afterSales.receive.hint', { refund: refundSummary }) }}
       </p>
       <template #actions>
-        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="dialog = null">{{ t('common.cancel') }}</button>
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="dialog = null">
+          {{ t('common.cancel') }}
+        </button>
         <button type="button" data-testid="merchant-after-sale-receive-confirm" :disabled="busy" class="ui-dialog-btn ui-dialog-btn--primary" @click="confirmReceive">
           {{ t('merchant.afterSales.receive.confirm') }}
         </button>

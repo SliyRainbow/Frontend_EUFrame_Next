@@ -20,7 +20,7 @@ import {
 } from '../../../app/features/commerce/model/settlement'
 
 const api = vi.hoisted(() => ({ savePayoutAccount: vi.fn() }))
-vi.mock('../../../app/features/commerce/api/merchantFinance', async (importOriginal) => ({
+vi.mock('../../../app/features/commerce/api/merchantFinance', async importOriginal => ({
   ...(await importOriginal<typeof import('../../../app/features/commerce/api/merchantFinance')>()),
   ...api
 }))

@@ -10,7 +10,7 @@ import { useRequestScope } from '../ui/useRequestScope'
 export interface UseMerchantEvaluationsOptions {
   pageSize?: number
   /** 测试注入用；生产走默认 fetcher。 */
-  loader?: (params: { replied: EvaluationReplyFilter; page: number; size: number }, signal: AbortSignal) => Promise<EvaluationPage<PublicEvaluation>>
+  loader?: (params: { replied: EvaluationReplyFilter, page: number, size: number }, signal: AbortSignal) => Promise<EvaluationPage<PublicEvaluation>>
   replier?: (evaluationId: string, content: string, signal: AbortSignal) => Promise<PublicEvaluation>
 }
 
@@ -99,7 +99,7 @@ export function useMerchantEvaluations(options: UseMerchantEvaluationsOptions = 
       if (!request.current()) return false
       reads.invalidate()
       pending.value = false
-      evaluations.value = evaluations.value.map((item) => (item.id === evaluationId ? updated : item))
+      evaluations.value = evaluations.value.map(item => (item.id === evaluationId ? updated : item))
       return true
     } catch (failure) {
       if (request.current()) throw failure

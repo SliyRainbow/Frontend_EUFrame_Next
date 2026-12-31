@@ -37,7 +37,7 @@ const BASE_PATH = '/api/v1/admin/commerce/refunds'
 
 /** 待人工处理的退款，先到的在前。 */
 export async function fetchAdminRefunds(
-  params: { status: ManualRefundStatus; page: number; size: number },
+  params: { status: ManualRefundStatus, page: number, size: number },
   options: AdminRefundRequestOptions = {}
 ): Promise<AdminRefundPage> {
   const fetcher = options.fetcher ?? getDefaultFetcher()

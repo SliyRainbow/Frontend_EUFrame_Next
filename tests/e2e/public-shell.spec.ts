@@ -29,7 +29,7 @@ test('public shell renders with baseline security headers', async ({ page }) => 
   expect(headers['x-frame-options']).toBe('DENY')
   expect(headers['x-content-type-options']).toBe('nosniff')
   const csp = headers['content-security-policy'] ?? ''
-  expect(csp).toContain("frame-ancestors 'none'")
+  expect(csp).toContain('frame-ancestors \'none\'')
   expect(csp).not.toMatch(/script-src[^;]*'unsafe-inline'/)
   const nonce = csp.match(/script-src[^;]*'nonce-([^']+)'/)?.[1]
   expect(nonce).toBeTruthy()
@@ -74,7 +74,7 @@ test('slow feed APIs do not block sidebar route entry', async ({ page }) => {
   const initialDocumentLoads = await page.evaluate(() => sessionStorage.getItem('euframe-e2e-slow-navigation-loads'))
 
   let releaseFeed!: () => void
-  const pendingFeed = new Promise<void>(resolve => { releaseFeed = resolve })
+  const pendingFeed = new Promise<void>((resolve) => { releaseFeed = resolve })
   let waitingFeeds = 0
   let completedFeeds = 0
   await page.route(/\/api\/v1\/(?:content\/feed|recommendations)(?:\?.*)?$/, async (route) => {

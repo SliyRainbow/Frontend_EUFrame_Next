@@ -60,10 +60,10 @@ watch(sessionKey, () => {
   form.value = { slug: '', displayName: '', description: '', parentId: '', position: 0 }
 }, { flush: 'sync' })
 
-const byId = computed(() => new Map(categories.value.map((category) => [category.id, category])))
+const byId = computed(() => new Map(categories.value.map(category => [category.id, category])))
 
 const parentOptions = computed<AdminProductCategory[]>(() =>
-  categories.value.filter((category) =>
+  categories.value.filter(category =>
     category.parentId === null
     && (editing.value === null || editing.value === 'create' || category.id !== editing.value.id))
 )
@@ -392,10 +392,14 @@ onMounted(() => { void load() })
             @change="selectParent"
           >
             <md-select-option value="">
-              <div slot="headline">{{ t('admin.categories.form.root') }}</div>
+              <div slot="headline">
+                {{ t('admin.categories.form.root') }}
+              </div>
             </md-select-option>
             <md-select-option v-for="option in parentOptions" :key="option.id" :value="option.id">
-              <div slot="headline">{{ option.displayName }}</div>
+              <div slot="headline">
+                {{ option.displayName }}
+              </div>
             </md-select-option>
           </md-outlined-select>
           <div class="ui-dialog-field-group">
@@ -415,7 +419,9 @@ onMounted(() => { void load() })
         </div>
       </div>
       <template #actions>
-        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="editing = null">{{ t('common.cancel') }}</button>
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="editing = null">
+          {{ t('common.cancel') }}
+        </button>
         <button
           type="button"
           data-testid="admin-categories-form-confirm"
@@ -439,7 +445,9 @@ onMounted(() => { void load() })
         {{ t('admin.categories.deleteHint', { name: deleting?.displayName ?? '' }) }}
       </p>
       <template #actions>
-        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="deleting = null">{{ t('common.cancel') }}</button>
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="deleting = null">
+          {{ t('common.cancel') }}
+        </button>
         <button
           type="button"
           class="ui-dialog-btn ui-dialog-btn--danger"

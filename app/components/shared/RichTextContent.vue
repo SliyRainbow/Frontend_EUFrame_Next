@@ -102,9 +102,13 @@ function handleRichTextClick(event: MouseEvent) {
 <template>
   <!-- eslint-disable vue/no-v-html -- safeHtml is produced by the shared rich-text allow-list. -->
   <div v-if="isEmpty" data-testid="article-rich-text-empty">
-    <EmptyState v-if="$slots.empty" compact icon="i-lucide-file-text"><slot name="empty" /></EmptyState>
+    <EmptyState v-if="$slots.empty" compact icon="i-lucide-file-text">
+      <slot name="empty" />
+    </EmptyState>
   </div>
-  <p v-else-if="plain" data-testid="article-rich-text-plain" class="whitespace-pre-line">{{ safeHtml }}</p>
+  <p v-else-if="plain" data-testid="article-rich-text-plain" class="whitespace-pre-line">
+    {{ safeHtml }}
+  </p>
   <div
     v-else
     data-testid="article-rich-text"

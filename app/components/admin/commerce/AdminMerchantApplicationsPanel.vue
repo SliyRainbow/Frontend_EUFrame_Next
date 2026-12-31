@@ -218,7 +218,9 @@ onMounted(() => { void load() })
         <template #cell-review="{ row }">
           <div v-if="row.reviewedAt" class="space-y-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">
             <p>{{ t('admin.merchantApplications.reviewedBy', { uid: row.reviewerUserId ?? '-' }) }}</p>
-            <p v-if="row.reviewNote" class="line-clamp-2">{{ row.reviewNote }}</p>
+            <p v-if="row.reviewNote" class="line-clamp-2">
+              {{ row.reviewNote }}
+            </p>
           </div>
           <span v-else class="text-sm text-[var(--md-sys-color-on-surface-variant)]">—</span>
         </template>
@@ -291,17 +293,27 @@ onMounted(() => { void load() })
           </NuxtLink>
         </div>
         <div class="rounded-xl bg-[var(--md-sys-color-surface-container)] p-4">
-          <p class="text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.merchantApplications.columns.intendedProducts') }}</p>
-          <p class="mt-1.5 whitespace-pre-line break-words leading-relaxed text-[var(--md-sys-color-on-surface)]">{{ viewing.intendedProducts }}</p>
+          <p class="text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t('admin.merchantApplications.columns.intendedProducts') }}
+          </p>
+          <p class="mt-1.5 whitespace-pre-line break-words leading-relaxed text-[var(--md-sys-color-on-surface)]">
+            {{ viewing.intendedProducts }}
+          </p>
         </div>
         <dl v-if="viewing.reviewedAt" class="grid gap-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">
-          <dt class="font-semibold">{{ t('admin.merchantApplications.columns.review') }}</dt>
+          <dt class="font-semibold">
+            {{ t('admin.merchantApplications.columns.review') }}
+          </dt>
           <dd>{{ t('admin.merchantApplications.reviewedBy', { uid: viewing.reviewerUserId ?? '-' }) }} · {{ formatBusinessTimestamp(viewing.reviewedAt, { locale, preset: 'mediumDateTime', invalidFallback: 'raw' }) }}</dd>
-          <dd v-if="viewing.reviewNote" class="whitespace-pre-line break-words text-[var(--md-sys-color-on-surface)]">{{ viewing.reviewNote }}</dd>
+          <dd v-if="viewing.reviewNote" class="whitespace-pre-line break-words text-[var(--md-sys-color-on-surface)]">
+            {{ viewing.reviewNote }}
+          </dd>
         </dl>
       </div>
       <template #actions>
-        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="viewing = null">{{ t('admin.products.detail.close') }}</button>
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="viewing = null">
+          {{ t('admin.products.detail.close') }}
+        </button>
       </template>
     </ModalDialog>
 
@@ -332,7 +344,9 @@ onMounted(() => { void load() })
         </div>
       </div>
       <template #actions>
-        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="rejecting = null">{{ t('common.cancel') }}</button>
+        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="rejecting = null">
+          {{ t('common.cancel') }}
+        </button>
         <button
           type="button"
           class="ui-dialog-btn ui-dialog-btn--danger"

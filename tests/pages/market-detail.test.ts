@@ -68,7 +68,7 @@ const detail = {
 const detailApi = {
   ...detail,
   selectedSku: computed(() =>
-    detail.product.value?.skus.find((s) => s.id === detail.selectedSkuId.value) ?? null)
+    detail.product.value?.skus.find(s => s.id === detail.selectedSkuId.value) ?? null)
 }
 vi.mock('../../app/composables/commerce/useStorefrontProduct', () => ({
   useStorefrontProduct: () => detailApi
@@ -112,7 +112,7 @@ const evaluationApi = vi.hoisted(() => ({
 }))
 vi.mock('../../app/features/commerce/api/productEvaluation', () => evaluationApi)
 const shopApi = vi.hoisted(() => ({ fetchShopOffers: vi.fn() }))
-vi.mock('../../app/features/commerce/api/storefront', async (importOriginal) => ({
+vi.mock('../../app/features/commerce/api/storefront', async importOriginal => ({
   ...(await importOriginal<typeof import('../../app/features/commerce/api/storefront')>()), ...shopApi
 }))
 
@@ -447,7 +447,7 @@ describe('MarketDetailPage', () => {
     const wrapper = mount(MarketDetailPage, { global })
     await flushPromises()
     const current = () => wrapper.findAll('[data-testid^="market-detail-gallery-"]')
-      .map((tile) => tile.attributes('aria-current') === 'true')
+      .map(tile => tile.attributes('aria-current') === 'true')
 
     // 没选规格图时主图落在图册首张上，那一张就该是高亮的
     expect(current()).toEqual([true, false])
@@ -515,8 +515,8 @@ describe('MarketDetailPage', () => {
 
     const table = wrapper.get('[data-testid="market-detail-attributes"]')
     // 顺序是商户排的，展示层不重排
-    expect(table.findAll('dt').map((cell) => cell.text())).toEqual(['材质', '尺寸'])
-    expect(table.findAll('dd').map((cell) => cell.text())).toEqual(['亚克力', '3.5-11.5cm'])
+    expect(table.findAll('dt').map(cell => cell.text())).toEqual(['材质', '尺寸'])
+    expect(table.findAll('dd').map(cell => cell.text())).toEqual(['亚克力', '3.5-11.5cm'])
   })
 
   it('falls back to a text tile when a sku image fails to load', async () => {

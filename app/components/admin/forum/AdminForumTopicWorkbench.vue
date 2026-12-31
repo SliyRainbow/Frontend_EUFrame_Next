@@ -221,7 +221,9 @@ function onSaveRevision(payload: AdminForumTopicRevisionPayload) {
               @click="runMenuAction(() => { editing = true })"
             >
               <UIcon slot="start" name="i-lucide-pencil" class="size-4" />
-              <div slot="headline">{{ t(`${WB}.startEditing`) }}</div>
+              <div slot="headline">
+                {{ t(`${WB}.startEditing`) }}
+              </div>
             </md-menu-item>
 
             <md-divider v-if="compactActions && canEdit && topic.status === 'PUBLISHED'" />
@@ -233,7 +235,9 @@ function onSaveRevision(payload: AdminForumTopicRevisionPayload) {
               @click="runMenuAction(() => emit('togglePin', topic))"
             >
               <UIcon slot="start" name="i-lucide-pin" class="size-4" />
-              <div slot="headline">{{ pinMenuActionLabel }}</div>
+              <div slot="headline">
+                {{ pinMenuActionLabel }}
+              </div>
             </md-menu-item>
 
             <md-menu-item
@@ -269,7 +273,9 @@ function onSaveRevision(payload: AdminForumTopicRevisionPayload) {
               @click="runMenuAction(() => emit('takeDown', topic))"
             >
               <UIcon slot="start" name="i-lucide-archive-restore" class="size-4" />
-              <div slot="headline">{{ t('admin.forum.topics.actions.takeDown') }}</div>
+              <div slot="headline">
+                {{ t('admin.forum.topics.actions.takeDown') }}
+              </div>
             </md-menu-item>
 
             <md-menu-item

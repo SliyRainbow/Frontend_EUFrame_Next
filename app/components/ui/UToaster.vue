@@ -19,8 +19,12 @@ function triggerAction(toast: Md3Toast) {
     <article v-for="toast in toasts" :key="toast.id" role="status" class="md3-toast">
       <div class="md3-toast__content">
         <div class="md3-toast__text">
-          <div class="md3-toast__title">{{ toast.title }}</div>
-          <div v-if="toast.description" class="md3-toast__description">{{ toast.description }}</div>
+          <div class="md3-toast__title">
+            {{ toast.title }}
+          </div>
+          <div v-if="toast.description" class="md3-toast__description">
+            {{ toast.description }}
+          </div>
         </div>
         <div class="md3-toast__actions">
           <button

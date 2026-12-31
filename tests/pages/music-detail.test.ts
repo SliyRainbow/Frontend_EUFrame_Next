@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import { resetNuxtImportMocks, setMockRoute, useRouter } from '#imports'
 import { createEmptyMusicDetail, type MusicDetailDTO } from '../../app/features/content/model/musicDetail'
+
 const state = { detail: ref<MusicDetailDTO | null>(null), loaded: ref(true), commentsPending: ref(false), recommendationsPending: ref(false), error: ref<unknown>(null), load: vi.fn(async () => {}), loadDeferred: vi.fn(async () => {}) }
 const auth = { authToken: ref<string | null>(null), sessionKey: ref('guest:1'), isAuthenticated: ref(false), currentUser: ref<{ id: string } | null>(null) }
 const openAuthDialog = vi.fn()

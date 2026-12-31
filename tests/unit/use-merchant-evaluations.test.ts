@@ -34,13 +34,13 @@ function pageOf(items: PublicEvaluation[]): EvaluationPage<PublicEvaluation> {
 
 function deferred<T>() {
   let resolve!: (value: T) => void
-  const promise = new Promise<T>(done => { resolve = done })
+  const promise = new Promise<T>((done) => { resolve = done })
   return { promise, resolve }
 }
 
 describe('useMerchantEvaluations', () => {
   it('starts unloaded and passes the reply filter through from the first page', async () => {
-    const seen: Array<{ replied: EvaluationReplyFilter; page: number }> = []
+    const seen: Array<{ replied: EvaluationReplyFilter, page: number }> = []
     const evaluations = useMerchantEvaluations({
       loader: async (params) => {
         seen.push({ replied: params.replied, page: params.page })
@@ -71,7 +71,7 @@ describe('useMerchantEvaluations', () => {
     expect(await evaluations.replyTo('2', '已为你补发')).toBe(true)
 
     expect(replier).toHaveBeenCalledWith('2', '已为你补发', expect.any(AbortSignal))
-    expect(evaluations.evaluations.value.map((item) => item.id)).toEqual(['1', '2'])
+    expect(evaluations.evaluations.value.map(item => item.id)).toEqual(['1', '2'])
     expect(evaluations.evaluations.value[1]?.reply?.content).toBe('已为你补发')
     expect(loader).toHaveBeenCalledTimes(1)
     expect(evaluations.busyId.value).toBeNull()

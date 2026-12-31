@@ -24,7 +24,7 @@ const props = withDefaults(defineProps<{
   items: T[]
   animated?: boolean
   /** 响应式列数：从大到小匹配，默认手机一列、宽屏最多五列。 */
-  columnBreakpoints?: Array<{ minWidth: number; columns: number }>
+  columnBreakpoints?: Array<{ minWidth: number, columns: number }>
   /** 列间距，px。默认 8（对齐 tailwind gap-2）。 */
   gap?: number
 }>(), {
@@ -385,7 +385,7 @@ defineExpose({ relayout })
       feedEntering ? 'masonry-feed-entering' : ''
     ]"
     :style="{
-      height: containerHeight + 'px',
+      'height': containerHeight + 'px',
       '--masonry-cols': String(activeCols),
       '--masonry-gap': gap + 'px'
     }"
@@ -399,9 +399,9 @@ defineExpose({ relayout })
         class="masonry-cell absolute"
         :class="layout[String(item.id)]?.primed ? 'is-primed' : ''"
         :style="{
-          top: (layout[String(item.id)]?.top ?? 0) + 'px',
-          left: (layout[String(item.id)]?.left ?? 0) + 'px',
-          width: (layout[String(item.id)]?.width ?? 0) + 'px',
+          'top': (layout[String(item.id)]?.top ?? 0) + 'px',
+          'left': (layout[String(item.id)]?.left ?? 0) + 'px',
+          'width': (layout[String(item.id)]?.width ?? 0) + 'px',
           '--cell-col': String(layout[String(item.id)]?.col ?? 0)
         }"
       >

@@ -76,11 +76,15 @@ const PAGE = 'merchant.finance'
       <p v-if="withdrawal.rejectReason" class="whitespace-pre-line break-words">
         {{ t(`${PAGE}.withdrawals.rejectReason`, { reason: withdrawal.rejectReason }) }}
       </p>
-      <p class="text-xs">{{ t(`${PAGE}.withdrawals.returned`) }}</p>
+      <p class="text-xs">
+        {{ t(`${PAGE}.withdrawals.returned`) }}
+      </p>
     </div>
 
     <div v-if="merchantCanCancelWithdrawal(withdrawal)" class="flex flex-wrap items-center justify-between gap-2">
-      <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t(`${PAGE}.withdrawals.queued`) }}</p>
+      <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+        {{ t(`${PAGE}.withdrawals.queued`) }}
+      </p>
       <md-text-button
         :data-testid="`merchant-withdrawal-cancel-${withdrawal.id}`"
         :disabled="cancelDisabled || undefined"

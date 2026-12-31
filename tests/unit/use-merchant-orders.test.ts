@@ -55,9 +55,10 @@ describe('useMerchantOrders', () => {
   it('keeps the newest filter and ignores a late list from the previous filter', async () => {
     const scope = effectScope()
     let release!: (page: MerchantOrderPage) => void
-    const stale = new Promise<MerchantOrderPage>(resolve => { release = resolve })
+    const stale = new Promise<MerchantOrderPage>((resolve) => { release = resolve })
     const state = scope.run(() => useMerchantOrders({ loader: async ({ status }) => status === 'SHIPPED'
-      ? pageOf([{ order: order('2', 'SHIPPED'), buyerName: 'Current' }]) : stale }))!
+      ? pageOf([{ order: order('2', 'SHIPPED'), buyerName: 'Current' }])
+      : stale }))!
     try {
       const first = state.refresh()
       await state.filterBy('SHIPPED')
@@ -70,7 +71,7 @@ describe('useMerchantOrders', () => {
   it('clears private addresses immediately and discards shipping from a previous session', async () => {
     const scope = effectScope()
     let release!: (value: Order) => void
-    const stale = new Promise<Order>(resolve => { release = resolve })
+    const stale = new Promise<Order>((resolve) => { release = resolve })
     const state = scope.run(() => useMerchantOrders({
       loader: async () => pageOf([{ order: order('1'), buyerName: 'Private' }]), shipper: () => stale
     }))!
@@ -112,7 +113,7 @@ describe('useMerchantOrders', () => {
   })
 
   it('passes the status filter through and resets to the first page', async () => {
-    const seen: Array<{ status?: OrderStatus | null; page: number }> = []
+    const seen: Array<{ status?: OrderStatus | null, page: number }> = []
     const merchantOrders = useMerchantOrders({
       loader: async (params) => {
         seen.push({ status: params.status, page: params.page })
@@ -135,7 +136,7 @@ describe('useMerchantOrders', () => {
         { order: order('42'), buyerName: '阿绫' },
         { order: order('43'), buyerName: '赫星' }
       ]),
-      shipper: async (orderId) => ({
+      shipper: async orderId => ({
         ...order(orderId, 'SHIPPED'),
         shipment: { ...order(orderId).shipment!, carrier: '顺丰速运', trackingNo: 'SF1', shippedAt: '2026-09-22T09:00:00Z' }
       })

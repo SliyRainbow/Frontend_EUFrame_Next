@@ -2410,11 +2410,11 @@ export default {
         'site-basics': { title: 'Site basics', desc: 'Site identity, branding, filings and copyright' },
         'site-quotes': { title: 'Footer quotes', desc: 'Manage local quotes and optional sources; an empty library stays hidden' },
         'feature-modules': { title: 'Feature modules', desc: 'Control public content module entry points' },
-        storage: { title: 'Storage', desc: 'Uploads, CDN and object storage configuration' },
-        mail: { title: 'Mail', desc: 'SMTP service for verification and notifications' },
+        'storage': { title: 'Storage', desc: 'Uploads, CDN and object storage configuration' },
+        'mail': { title: 'Mail', desc: 'SMTP service for verification and notifications' },
         'third-party-login': { title: 'Third-party login', desc: 'Configure QQ OAuth login and account binding' },
-        announcement: { title: 'Announcement', desc: 'Configure the site-wide user announcement' },
-        maintenance: { title: 'Maintenance', desc: 'Configure maintenance mode and notice' }
+        'announcement': { title: 'Announcement', desc: 'Configure the site-wide user announcement' },
+        'maintenance': { title: 'Maintenance', desc: 'Configure maintenance mode and notice' }
       },
       quotes: {
         add: 'Add quote', count: '{count} / {max} quotes', text: 'Quote {number}', source: 'Source (optional)',
@@ -2585,7 +2585,7 @@ export default {
           epayGateway: 'Epay gateway URL',
           epayPid: 'Merchant ID (PID)',
           epayMerchantPrivateKey: 'Merchant RSA private key',
-          epayPlatformPublicKey: 'Platform RSA public key',
+          epayPlatformPublicKey: 'Platform RSA public key'
         },
         storage_config: {
           mediaUploadProvider: 'Contribution media storage',
@@ -2670,7 +2670,7 @@ export default {
           rechargePresetAmounts: 'Enter up to 12 distinct amounts in display order, separated by commas. Use 0.01–50000 CNY and up to two decimal places. Leave blank for custom amounts only.', rechargeNotice: 'Plain text, up to 500 characters. New lines are preserved. Leave blank to hide the notice.',
           epayGateway: 'The epay-compatible gateway URL without a trailing slash; return and notify URLs are built from it by the backend.',
           epayMerchantPrivateKey: 'Signs SHA256WithRSA requests. PEM or Base64, at least 2048 bits. Stored encrypted; leave blank to keep.',
-          epayPlatformPublicKey: 'Use the payment platform public key to verify notifications and responses, not the merchant public key.',
+          epayPlatformPublicKey: 'Use the payment platform public key to verify notifications and responses, not the merchant public key.'
         },
         storage_config: {
           mediaUploadProvider: 'Changes apply to new upload sessions only. Existing sessions retain their provider. Credentials are configured through server environment variables.',

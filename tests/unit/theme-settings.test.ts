@@ -70,7 +70,7 @@ describe('theme settings', () => {
       'javascript:alert(1)', 'data:image/png;base64,AAAA', 'http://cdn.example.com/a.png', '//evil.example.com/a.png',
       '/api/v1/media/0/content', '/api/v1/media/1234567890123456789/content', '/api/v1/media/12/content?x=1',
       '/api/uploads/../secret.png', '/elsewhere/a.png', 'https://cdn.example.com', 'https://cdn.example.com/a.png")}body{x:y',
-      'https://cdn.example.com/a b.png', "https://cdn.example.com/a'.png", 'https://cdn.example.com/a(1).png',
+      'https://cdn.example.com/a b.png', 'https://cdn.example.com/a\'.png', 'https://cdn.example.com/a(1).png',
       'https://user:pw@cdn.example.com/a.png', 'HTTPS://cdn.example.com/a.png'
     ]) expect(isThemeImageUrl(url), url).toBe(false)
   })

@@ -13,7 +13,7 @@ import { ACCOUNT_STATUS, type AdminUserView } from '../../app/features/user/api/
 
 const authState = {
   isAdministrator: ref(false),
-  currentUser: ref<{ id: string; role: string } | null>({ id: '900', role: 'EDITOR' }),
+  currentUser: ref<{ id: string, role: string } | null>({ id: '900', role: 'EDITOR' }),
   sessionKey: ref('editor-session')
 }
 vi.mock('../../app/composables/auth/useAuthSession', () => ({
@@ -26,12 +26,12 @@ const api = vi.hoisted(() => ({
   updateAdminUser: vi.fn(),
   updateAdminUserWallet: vi.fn()
 }))
-vi.mock('../../app/features/user/api/admin', async (importOriginal) => ({
+vi.mock('../../app/features/user/api/admin', async importOriginal => ({
   ...(await importOriginal<typeof import('../../app/features/user/api/admin')>()),
   ...api
 }))
 const sanctions = vi.hoisted(() => ({ fetchUserSanctions: vi.fn(async () => []) }))
-vi.mock('../../app/features/moderation/api/sanctionAdmin', async (importOriginal) => ({
+vi.mock('../../app/features/moderation/api/sanctionAdmin', async importOriginal => ({
   ...(await importOriginal<typeof import('../../app/features/moderation/api/sanctionAdmin')>()),
   ...sanctions
 }))

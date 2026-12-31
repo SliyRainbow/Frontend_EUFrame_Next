@@ -81,8 +81,7 @@ vi.mock('../../../app/composables/media/useMediaAssetAccess', async () => {
         url, expiresAt: ref<string | null>(null), pending, error: ref(null),
         resolve: async (assetId: string) => {
           pending.value = true
-          try { url.value = await resolveMediaAccess(assetId); return url.value }
-          finally { pending.value = false }
+          try { url.value = await resolveMediaAccess(assetId); return url.value } finally { pending.value = false }
         },
         peek: vi.fn(() => null), clear: () => { url.value = null }
       }
@@ -180,7 +179,7 @@ describe('MediaAssetField', () => {
 
   it('does not restore asset metadata from a previous session', async () => {
     let finish!: (value: MediaAssetSummary[]) => void
-    lookupMediaAssets.mockReturnValue(new Promise(resolve => { finish = resolve }))
+    lookupMediaAssets.mockReturnValue(new Promise((resolve) => { finish = resolve }))
     const wrapper = mountField({ modelValue: '1' })
     useAuthSession().invalidateSession()
     finish([asset({ id: '1', originalFilename: 'private.png' })])
@@ -193,7 +192,7 @@ describe('MediaAssetField', () => {
   it.each(['session', 'kind', 'unmount'] as const)('does not select a completed upload after %s changes', async (change) => {
     let finish!: () => void
     const file = new File(['video'], 'private.mp4', { type: 'video/mp4' })
-    const task = { id: 'delayed', file, start: vi.fn(() => new Promise<void>(resolve => { finish = resolve })),
+    const task = { id: 'delayed', file, start: vi.fn(() => new Promise<void>((resolve) => { finish = resolve })),
       completion: { assetId: 'private' } }
     createTask.mockImplementation(() => {
       uploadTasks.value = [{ id: task.id, task, fileName: file.name, byteSize: file.size }]

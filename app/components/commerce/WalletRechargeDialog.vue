@@ -8,8 +8,8 @@ import { formatMoneyAmount } from '../../utils/amount'
 import ModalDialog from '../ui/ModalDialog.vue'
 import PaymentChannelPicker from './PaymentChannelPicker.vue'
 
-const props = defineProps<{ open: boolean; busy: boolean }>()
-const emit = defineEmits<{ close: []; confirm: [amount: string, channel: OnlinePaymentChannel] }>()
+const props = defineProps<{ open: boolean, busy: boolean }>()
+const emit = defineEmits<{ close: [], confirm: [amount: string, channel: OnlinePaymentChannel] }>()
 const { t } = useI18n()
 const { settings, ensureLoaded } = useSiteSettings()
 const recharge = computed(() => settings.value.recharge)
@@ -18,7 +18,7 @@ const channel = ref<OnlinePaymentChannel | null>(null)
 const valid = computed(() => isRechargeAmount(amount.value))
 const formatted = computed(() => valid.value ? formatMoneyAmount(amount.value) : '')
 
-watch(() => props.open, open => {
+watch(() => props.open, (open) => {
   if (open) {
     amount.value = ''
     channel.value = null
@@ -39,12 +39,16 @@ function submit() {
   >
     <div class="space-y-5">
       <fieldset v-if="recharge.presetAmounts.length" :disabled="busy" class="min-w-0">
-        <legend class="mb-2 text-sm font-medium">{{ t('account.wallet.recharge.presets') }}</legend>
+        <legend class="mb-2 text-sm font-medium">
+          {{ t('account.wallet.recharge.presets') }}
+        </legend>
         <div class="preset-grid">
           <button
             v-for="preset in recharge.presetAmounts" :key="preset" type="button"
             class="preset" :aria-pressed="formatted === formatMoneyAmount(preset)" @click="amount = preset"
-          ><span class="text-xs">¥</span>{{ preset }}</button>
+          >
+            <span class="text-xs">¥</span>{{ preset }}
+          </button>
         </div>
       </fieldset>
       <div class="ui-dialog-field-group">
@@ -63,14 +67,20 @@ function submit() {
             @input="amount = ($event.target as HTMLInputElement).value.trim()"
           >
         </div>
-        <p class="ui-dialog-field__hint m-0">{{ t('account.wallet.recharge.amountHint') }}</p>
+        <p class="ui-dialog-field__hint m-0">
+          {{ t('account.wallet.recharge.amountHint') }}
+        </p>
       </div>
       <PaymentChannelPicker v-if="open" v-model="channel" :disabled="busy" />
       <aside v-if="recharge.notice" :aria-label="t('account.wallet.recharge.notice')" class="recharge-notice">
         <UIcon name="i-lucide-info" class="mt-0.5 size-4 shrink-0" />
         <div class="min-w-0">
-          <h3 class="text-sm font-semibold">{{ t('account.wallet.recharge.notice') }}</h3>
-          <p class="mt-1 whitespace-pre-wrap break-words text-sm">{{ recharge.notice }}</p>
+          <h3 class="text-sm font-semibold">
+            {{ t('account.wallet.recharge.notice') }}
+          </h3>
+          <p class="mt-1 whitespace-pre-wrap break-words text-sm">
+            {{ recharge.notice }}
+          </p>
         </div>
       </aside>
     </div>
@@ -81,7 +91,9 @@ function submit() {
         data-testid="account-wallet-recharge-confirm"
         :disabled="!valid || !channel || busy"
         @click="submit"
-      >{{ formatted ? t('account.wallet.recharge.payAmount', { amount: formatted }) : t('account.wallet.recharge.confirm') }}</button>
+      >
+        {{ formatted ? t('account.wallet.recharge.payAmount', { amount: formatted }) : t('account.wallet.recharge.confirm') }}
+      </button>
     </template>
   </ModalDialog>
 </template>

@@ -169,7 +169,9 @@ function previewCover() {
       </NuxtLink>
 
       <div v-else class="inspector-author">
-        <div class="author-avatar">{{ displayAuthorName.slice(0, 1).toUpperCase() }}</div>
+        <div class="author-avatar">
+          {{ displayAuthorName.slice(0, 1).toUpperCase() }}
+        </div>
         <div class="min-w-0 flex-1">
           <strong :title="displayAuthorName" class="block truncate text-[13.5px] font-bold text-[var(--md-sys-color-on-surface)]">{{ displayAuthorName }}</strong>
           <time v-if="createdAt" :datetime="createdAt" class="text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]">{{ formattedDate }}</time>

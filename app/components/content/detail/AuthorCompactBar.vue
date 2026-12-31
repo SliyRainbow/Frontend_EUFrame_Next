@@ -65,10 +65,14 @@ function markImageFailed(source: string) {
         </div>
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-1.5">
-            <h2 class="truncate text-sm font-bold text-slate-900 transition-colors group-hover:text-blue-600 dark:text-slate-100 dark:group-hover:text-blue-400">{{ author.nickname }}</h2>
+            <h2 class="truncate text-sm font-bold text-slate-900 transition-colors group-hover:text-blue-600 dark:text-slate-100 dark:group-hover:text-blue-400">
+              {{ author.nickname }}
+            </h2>
             <LevelBadge :level="author.level" size="sm" />
           </div>
-          <p class="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">{{ author.bio || t('user.emptyBio') }}</p>
+          <p class="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
+            {{ author.bio || t('user.emptyBio') }}
+          </p>
         </div>
       </button>
 

@@ -12,7 +12,7 @@ defineProps<{
   item: DecorationItem
   /** 名字下面那一行：标价或有效期 */
   meta: string
-  badge?: { text: string; tone: DecorationCardBadgeTone } | null
+  badge?: { text: string, tone: DecorationCardBadgeTone } | null
   avatarUrl?: string | null
   nickname?: string | null
 }>()
@@ -39,8 +39,12 @@ const BADGE_TONES: Record<DecorationCardBadgeTone, string> = {
       >{{ badge.text }}</span>
     </div>
     <div class="flex flex-1 flex-col gap-1 p-3">
-      <h3 class="truncate text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ item.name }}</h3>
-      <p data-testid="decoration-card-meta" class="text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]">{{ meta }}</p>
+      <h3 class="truncate text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+        {{ item.name }}
+      </h3>
+      <p data-testid="decoration-card-meta" class="text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
+        {{ meta }}
+      </p>
       <p v-if="item.description" class="line-clamp-2 text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
         {{ item.description }}
       </p>

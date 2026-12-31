@@ -25,7 +25,7 @@ interface RecordedOptions {
 }
 
 function recordingFetcher<T>(data: T) {
-  const calls: Array<{ url: string; options: RecordedOptions }> = []
+  const calls: Array<{ url: string, options: RecordedOptions }> = []
   const fetcher = vi.fn(async (url: string, options: RecordedOptions) => {
     calls.push({ url, options })
     return data === undefined ? undefined : { data }

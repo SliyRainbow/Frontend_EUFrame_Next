@@ -150,14 +150,14 @@ export function useSearchResults(options: UseSearchResultsOptions = {}) {
   function loadByType(request: SearchResultRequest) {
     if (request.type === 'USER') {
       return load(signal => resultImpl<SearchUser>(request, { apiBase: options.apiBase, fetcher: options.fetcher, signal }),
-        result => { userPage.value = result })
+        (result) => { userPage.value = result })
     }
     if (request.type === 'TOPIC') {
       return load(signal => resultImpl<SearchTopicItem>(request, { apiBase: options.apiBase, fetcher: options.fetcher, signal }),
-        result => { topicPage.value = result })
+        (result) => { topicPage.value = result })
     }
     return load(signal => resultImpl<ContentSummary>(request, { apiBase: options.apiBase, fetcher: options.fetcher, signal }),
-      result => { contentPage.value = result })
+      (result) => { contentPage.value = result })
   }
 
   async function loadOverview(keyword: string) {

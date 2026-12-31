@@ -14,10 +14,10 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  select: []
-  move: [direction: -1 | 1]
+  'select': []
+  'move': [direction: -1 | 1]
   'set-cover': []
-  remove: []
+  'remove': []
 }>()
 
 const { t } = useI18n()
@@ -38,10 +38,18 @@ const described = computed(() => Boolean(props.image.title.trim() || props.image
     <UIcon v-else-if="described" name="i-lucide-message-square-text" class="gallery-image-card__badge right-2 size-6 p-1" :aria-label="t('creator.gallery.hasDetails')" />
 
     <figcaption class="gallery-image-card__actions">
-      <button type="button" class="gallery-image-card__action" :disabled="index === 0" :title="t('creator.gallery.moveBefore')" :aria-label="t('creator.gallery.moveBefore')" @click="emit('move', -1)"><UIcon name="i-lucide-arrow-left" class="size-4" /></button>
-      <button type="button" class="gallery-image-card__action" :disabled="index === count - 1" :title="t('creator.gallery.moveAfter')" :aria-label="t('creator.gallery.moveAfter')" @click="emit('move', 1)"><UIcon name="i-lucide-arrow-right" class="size-4" /></button>
-      <button :data-testid="`gallery-image-set-cover-${index}`" type="button" class="gallery-image-card__action" :disabled="cover" :title="t('creator.gallery.setCover')" :aria-label="t('creator.gallery.setCover')" @click="emit('set-cover')"><UIcon name="i-lucide-star" class="size-4" /></button>
-      <button :data-testid="`gallery-image-remove-${index}`" type="button" class="gallery-image-card__action text-[var(--md-sys-color-error)]" :title="t('creator.gallery.remove')" :aria-label="t('creator.gallery.remove')" @click="emit('remove')"><UIcon name="i-lucide-trash-2" class="size-4" /></button>
+      <button type="button" class="gallery-image-card__action" :disabled="index === 0" :title="t('creator.gallery.moveBefore')" :aria-label="t('creator.gallery.moveBefore')" @click="emit('move', -1)">
+        <UIcon name="i-lucide-arrow-left" class="size-4" />
+      </button>
+      <button type="button" class="gallery-image-card__action" :disabled="index === count - 1" :title="t('creator.gallery.moveAfter')" :aria-label="t('creator.gallery.moveAfter')" @click="emit('move', 1)">
+        <UIcon name="i-lucide-arrow-right" class="size-4" />
+      </button>
+      <button :data-testid="`gallery-image-set-cover-${index}`" type="button" class="gallery-image-card__action" :disabled="cover" :title="t('creator.gallery.setCover')" :aria-label="t('creator.gallery.setCover')" @click="emit('set-cover')">
+        <UIcon name="i-lucide-star" class="size-4" />
+      </button>
+      <button :data-testid="`gallery-image-remove-${index}`" type="button" class="gallery-image-card__action text-[var(--md-sys-color-error)]" :title="t('creator.gallery.remove')" :aria-label="t('creator.gallery.remove')" @click="emit('remove')">
+        <UIcon name="i-lucide-trash-2" class="size-4" />
+      </button>
     </figcaption>
   </figure>
 </template>

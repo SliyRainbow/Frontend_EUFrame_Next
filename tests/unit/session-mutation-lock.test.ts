@@ -14,7 +14,7 @@ describe('cookie mutation exclusion', () => {
   it('serializes manual operations locally and releases the queue after failure', async () => {
     vi.stubGlobal('navigator', {})
     let release: (() => void) | undefined
-    const first = withSessionMutationLock(() => new Promise<void>(resolve => { release = resolve }))
+    const first = withSessionMutationLock(() => new Promise<void>((resolve) => { release = resolve }))
     const operation = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce('signed-in')
     const second = withSessionMutationLock(operation)
     const rejected = expect(second).rejects.toThrow('offline')

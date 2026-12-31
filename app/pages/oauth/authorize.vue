@@ -194,7 +194,9 @@ watch(
         role="status"
       >
         <span class="size-8 animate-spin rounded-full border-2 border-[var(--md-sys-color-primary)] border-t-transparent" />
-        <p class="text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('developer.oauth.validating') }}</p>
+        <p class="text-sm text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t('developer.oauth.validating') }}
+        </p>
       </div>
 
       <div v-else-if="!isAuthenticated" class="space-y-5">
@@ -220,7 +222,9 @@ watch(
           <UIcon name="i-lucide-shield-alert" class="size-6" />
         </div>
         <div class="space-y-1.5">
-          <h1 class="text-lg font-bold text-[var(--md-sys-color-on-surface)]">{{ t('developer.oauth.invalidTitle') }}</h1>
+          <h1 class="text-lg font-bold text-[var(--md-sys-color-on-surface)]">
+            {{ t('developer.oauth.invalidTitle') }}
+          </h1>
           <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
             {{ inspectError || t('developer.oauth.invalidRequest') }}
           </p>
@@ -291,7 +295,9 @@ watch(
         </div>
 
         <div class="space-y-1 text-center text-xs text-[var(--md-sys-color-on-surface-variant)]">
-          <p class="break-all font-mono">{{ t('developer.oauth.callbackOrigin', { target: callbackTargetLabel }) }}</p>
+          <p class="break-all font-mono">
+            {{ t('developer.oauth.callbackOrigin', { target: callbackTargetLabel }) }}
+          </p>
           <p v-if="prompt.previouslyAuthorized" class="text-[var(--md-sys-color-primary)]">
             {{ t('developer.oauth.previouslyAuthorized') }}
           </p>

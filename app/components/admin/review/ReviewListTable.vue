@@ -82,7 +82,9 @@ watch(() => props.rows, () => failedCovers.clear())
           referrerpolicy="no-referrer"
         >
         <div class="min-w-0 space-y-0.5">
-          <p class="line-clamp-2 font-semibold [overflow-wrap:anywhere]" :title="row.title">{{ row.title }}</p>
+          <p class="line-clamp-2 font-semibold [overflow-wrap:anywhere]" :title="row.title">
+            {{ row.title }}
+          </p>
           <div v-if="row.scale || row.summary || row.flags?.length" class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">
             <span v-if="row.scale" class="inline-flex items-center gap-1" :data-testid="`${queue ? 'queue' : 'work'}-literature-scale-${row.id}`">
               <UIcon name="i-lucide-book-open-text" class="size-3 shrink-0" />

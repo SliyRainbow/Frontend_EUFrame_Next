@@ -26,7 +26,7 @@ vi.mock('../../app/features/forum/api/admin', () => ({
   takeDownAdminForumTopic: targets.takeDownAdminForumTopic,
   deleteAdminForumReply: targets.deleteAdminForumReply
 }))
-vi.mock('../../app/features/moderation/api/sanctionAdmin', async (importOriginal) => ({
+vi.mock('../../app/features/moderation/api/sanctionAdmin', async importOriginal => ({
   ...(await importOriginal<typeof import('../../app/features/moderation/api/sanctionAdmin')>()),
   muteUser: targets.muteUser
 }))
@@ -65,7 +65,7 @@ async function typeNote(wrapper: ReturnType<typeof mount>, value: string) {
 describe('AdminReportsPage handling', () => {
   it('stops the content-removal, report-resolution and sanction chain after logout', async () => {
     let finish!: () => void
-    targets.deleteModerationComment.mockReturnValue(new Promise<void>(resolve => { finish = resolve }))
+    targets.deleteModerationComment.mockReturnValue(new Promise<void>((resolve) => { finish = resolve }))
     const wrapper = await mountWith(report())
     await wrapper.get('[data-testid="admin-report-resolve"]').trigger('click')
     await wrapper.get('[data-testid="admin-report-target-toggle"]').trigger('change')

@@ -314,7 +314,9 @@ async function copyValue(key: string, raw: string | null | undefined) {
               </span>
             </div>
             <p class="deliverables__meta">
-              <template v-if="packageMetaPrefix(item)">{{ packageMetaPrefix(item) }} · </template>
+              <template v-if="packageMetaPrefix(item)">
+                {{ packageMetaPrefix(item) }} ·
+              </template>
               <template v-if="packageStatus(item.source.id) !== 'READY'">
                 <em class="deliverables__status--error">
                   {{ translated(`${INSPECTOR}.mediaStatus.${packageStatus(item.source.id)}`, packageStatus(item.source.id)) }}
@@ -379,7 +381,9 @@ async function copyValue(key: string, raw: string | null | undefined) {
               </span>
             </div>
             <p class="deliverables__meta">
-              <template v-if="linkMetaPrefix(link)">{{ linkMetaPrefix(link) }} · </template>
+              <template v-if="linkMetaPrefix(link)">
+                {{ linkMetaPrefix(link) }} ·
+              </template>
               <em
                 :data-testid="`review-game-link-policy-${link.position}`"
                 :class="['deliverables__policy', { 'deliverables__policy--restricted': linkPolicy(link) !== 'ALLOW' }]"

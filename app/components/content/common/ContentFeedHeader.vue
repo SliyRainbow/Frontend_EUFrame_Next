@@ -12,7 +12,7 @@ const props = defineProps<{
   refreshing?: boolean
   stuck?: boolean
 }>()
-const emit = defineEmits<{ navigate: []; refresh: [event: MouseEvent] }>()
+const emit = defineEmits<{ navigate: [], refresh: [event: MouseEvent] }>()
 const { t, locale } = useI18n()
 const router = useRouter()
 const headerRef = ref<HTMLElement | null>(null)

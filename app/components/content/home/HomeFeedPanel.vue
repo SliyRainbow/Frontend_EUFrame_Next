@@ -22,7 +22,7 @@ import { prefersReducedMotion } from '../../../composables/ui/useReducedMotion'
 
 // loadMore 骨架作为合成 item 追加到真实卡片尾部，和内容共用 MasonryGrid 的
 // 最矮列算法。每个 panel 使用独立前缀，避免两个常驻频道之间出现调试歧义。
-type FeedSkeletonItem = { id: string; __skeleton: true; skelIndex: number }
+type FeedSkeletonItem = { id: string, __skeleton: true, skelIndex: number }
 type FeedItem = ContentFeedItem | FeedSkeletonItem
 
 type HomeFeedChannel = 'recommended' | 'latest'

@@ -30,7 +30,7 @@ const BASE_PATH = '/api/v1/admin/commerce/claims'
 
 /** 售后单，新的在前。status 不传即全部；等平台裁定的是 ESCALATED。 */
 export async function fetchAdminAfterSales(
-  params: { status?: AfterSaleStatus | null; page: number; size: number },
+  params: { status?: AfterSaleStatus | null, page: number, size: number },
   options: AdminAfterSaleRequestOptions = {}
 ): Promise<AdminAfterSalePage> {
   const fetcher = options.fetcher ?? getDefaultFetcher()

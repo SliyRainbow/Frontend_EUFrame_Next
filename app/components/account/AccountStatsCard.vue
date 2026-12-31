@@ -41,12 +41,12 @@ const stats = computed(() => {
 function cells(p: UserProfileVO | null): StatCell[] {
   return [
     // contentCount 由服务端汇总全品类已发布作品总数，避免前端硬编码品类求和
-    { key: 'articles',  labelKey: 'account.stats.articles',  value: p?.contentCount ?? 0,   tab: 'works' },
-    { key: 'posts',     labelKey: 'account.stats.posts',     value: p?.postCount ?? 0,      tab: 'posts' },
-    { key: 'favorites', labelKey: 'account.stats.favorites', value: totalFavoriteCount(p),  tab: 'favorites' },
+    { key: 'articles', labelKey: 'account.stats.articles', value: p?.contentCount ?? 0, tab: 'works' },
+    { key: 'posts', labelKey: 'account.stats.posts', value: p?.postCount ?? 0, tab: 'posts' },
+    { key: 'favorites', labelKey: 'account.stats.favorites', value: totalFavoriteCount(p), tab: 'favorites' },
     // 累计获赞无独立列表视图，保持只读统计态
-    { key: 'likes',     labelKey: 'account.stats.likes',     value: p?.likeCount ?? 0 },
-    { key: 'followers', labelKey: 'account.stats.followers', value: p?.followerCount ?? 0,  tab: 'followers' }
+    { key: 'likes', labelKey: 'account.stats.likes', value: p?.likeCount ?? 0 },
+    { key: 'followers', labelKey: 'account.stats.followers', value: p?.followerCount ?? 0, tab: 'followers' }
   ]
 }
 </script>

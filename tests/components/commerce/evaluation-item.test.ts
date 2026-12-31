@@ -95,7 +95,7 @@ describe('EvaluationItem', () => {
     })
 
     // 不安全的地址直接不画
-    expect(wrapper.findAll('[data-testid^="evaluation-photo-"]').filter((node) => node.element.tagName === 'BUTTON')).toHaveLength(2)
+    expect(wrapper.findAll('[data-testid^="evaluation-photo-"]').filter(node => node.element.tagName === 'BUTTON')).toHaveLength(2)
 
     await wrapper.get('[data-testid="evaluation-photo-1"]').trigger('click')
     const viewer = wrapper.get('[data-testid="evaluation-photo-viewer"]')
@@ -142,6 +142,6 @@ describe('EvaluationItem', () => {
     await wrapper.get('[data-testid="evaluation-photo-0"] img').trigger('error')
 
     const thumbnails = wrapper.findAll('[data-testid="evaluation-photos"] button img')
-    expect(thumbnails.map((img) => img.attributes('src'))).toEqual(['https://cdn.example.com/ok.png'])
+    expect(thumbnails.map(img => img.attributes('src'))).toEqual(['https://cdn.example.com/ok.png'])
   })
 })

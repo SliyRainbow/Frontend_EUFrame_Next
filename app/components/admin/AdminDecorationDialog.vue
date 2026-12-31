@@ -37,7 +37,7 @@ const props = defineProps<{
   editing: CatalogItem | null
 }>()
 
-const emit = defineEmits<{ close: []; saved: [item: CatalogItem] }>()
+const emit = defineEmits<{ close: [], saved: [item: CatalogItem] }>()
 
 const { t } = useI18n()
 const feedback = useFeedback()
@@ -138,7 +138,9 @@ async function save() {
     <div class="grid gap-5 md:grid-cols-[1fr_12rem]">
       <div class="space-y-4">
         <div v-if="!editing" class="space-y-2">
-          <p class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">{{ t('admin.decorations.form.kind') }}</p>
+          <p class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">
+            {{ t('admin.decorations.form.kind') }}
+          </p>
           <div class="flex flex-wrap gap-2">
             <md-filter-chip
               v-for="value in DECORATION_KINDS"
@@ -157,15 +159,21 @@ async function save() {
         <ListingFields v-model:form="form" :problem="shownProblem" test-id-prefix="admin-decoration" points-only>
           <div v-if="kind === 'AVATAR_FRAME'" class="flex flex-col gap-2">
             <span class="ui-dialog-field-label">{{ t('admin.decorations.form.image') }}</span>
-            <p class="ui-dialog-field__hint m-0 leading-relaxed">{{ t('admin.decorations.form.imageHint') }}</p>
+            <p class="ui-dialog-field__hint m-0 leading-relaxed">
+              {{ t('admin.decorations.form.imageHint') }}
+            </p>
             <div class="flex flex-wrap items-center gap-2">
               <button type="button" data-testid="admin-decoration-upload" :disabled="uploader.uploading.value" class="ui-dialog-btn ui-dialog-btn--tonal" @click="pickImage">
                 {{ uploader.uploading.value ? t('admin.decorations.form.uploading') : t(form.imageUrl ? 'admin.decorations.form.changeImage' : 'admin.decorations.form.uploadImage') }}
               </button>
               <input ref="fileInput" type="file" class="hidden" :accept="uploader.accept.value" @change="onImagePicked">
             </div>
-            <p v-if="uploadError" role="alert" class="ui-dialog-error">{{ uploadError }}</p>
-            <p v-else-if="shownProblem === 'image'" class="ui-dialog-error">{{ t('admin.decorations.errors.image') }}</p>
+            <p v-if="uploadError" role="alert" class="ui-dialog-error">
+              {{ uploadError }}
+            </p>
+            <p v-else-if="shownProblem === 'image'" class="ui-dialog-error">
+              {{ t('admin.decorations.errors.image') }}
+            </p>
           </div>
 
           <FormField
@@ -222,7 +230,9 @@ async function save() {
       </div>
 
       <aside :aria-label="t('admin.decorations.form.preview')" class="space-y-2 self-start">
-        <p class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">{{ t('admin.decorations.form.preview') }}</p>
+        <p class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">
+          {{ t('admin.decorations.form.preview') }}
+        </p>
         <div class="grid h-40 place-items-center rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container)]">
           <DecorationPreview :item="preview" />
         </div>
@@ -230,7 +240,9 @@ async function save() {
     </div>
 
     <template #actions>
-      <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">{{ t('common.cancel') }}</button>
+      <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="emit('close')">
+        {{ t('common.cancel') }}
+      </button>
       <button type="button" data-testid="admin-decoration-save" :disabled="saving || uploader.uploading.value" class="ui-dialog-btn ui-dialog-btn--primary" @click="save">
         {{ t('common.save') }}
       </button>

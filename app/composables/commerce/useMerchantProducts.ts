@@ -12,7 +12,7 @@ import { useRequestScope } from '../ui/useRequestScope'
 
 export interface UseMerchantProductsOptions {
   pageSize?: number
-  loader?: (params: { status?: ProductStatus; page: number; size: number }, signal?: AbortSignal) => Promise<ProductPage>
+  loader?: (params: { status?: ProductStatus, page: number, size: number }, signal?: AbortSignal) => Promise<ProductPage>
   creator?: (input: ProductListingInput, signal?: AbortSignal) => Promise<Product>
   updater?: (productId: string, input: ProductListingInput, signal?: AbortSignal) => Promise<Product>
   submitter?: (productId: string, signal?: AbortSignal) => Promise<Product>
@@ -140,7 +140,7 @@ export function useMerchantProducts(options: UseMerchantProductsOptions = {}) {
   async function createDraft(input: ProductListingInput): Promise<Product | null> {
     if (creating.value) return null
     creating.value = true
-    return write(signal => create(input, signal), created => {
+    return write(signal => create(input, signal), (created) => {
       if (status.value === null || status.value === 'DRAFT') {
         products.value = [created, ...products.value].slice(0, pageSize)
         totalElements.value += 1
@@ -152,7 +152,7 @@ export function useMerchantProducts(options: UseMerchantProductsOptions = {}) {
   async function mutate(productId: string, action: (signal: AbortSignal) => Promise<Product>): Promise<Product | null> {
     if (busyId.value) return null
     busyId.value = productId
-    return write(action, updated => {
+    return write(action, (updated) => {
       const index = products.value.findIndex(item => item.id === productId)
       if (index >= 0) products.value[index] = updated
     }, () => { busyId.value = null })

@@ -155,7 +155,7 @@ const baseMediaItems = computed(() => {
 
 const mediaTabCount = computed(() => baseMediaItems.value.length + gameDeliverableInfo.value.count)
 
-const tabItems = computed<Array<{ key: InspectorTab; label: string; count?: number; testId: string }>>(() => [
+const tabItems = computed<Array<{ key: InspectorTab, label: string, count?: number, testId: string }>>(() => [
   { key: 'overview', label: t(`${INSPECTOR}.tabs.overview`), testId: 'review-inspector-tab-overview' },
   { key: 'media', label: t(`${INSPECTOR}.tabs.media`), count: mediaTabCount.value, testId: 'review-inspector-tab-media' },
   { key: 'history', label: t(`${INSPECTOR}.tabs.history`), count: props.detail.history.length || undefined, testId: 'review-inspector-tab-history' }
@@ -551,7 +551,9 @@ function eventReasonCode(event: ReviewEvent): string {
                   <UIcon slot="icon" name="i-lucide-arrow-up-right" class="size-3" />
                 </md-text-button>
               </span>
-              <template v-else>{{ spec.value }}</template>
+              <template v-else>
+                {{ spec.value }}
+              </template>
             </dd>
           </div>
         </dl>
@@ -613,7 +615,9 @@ function eventReasonCode(event: ReviewEvent): string {
               <UIcon :name="item.icon" class="prop-row__icon" />
               <span>{{ t(`${INSPECTOR}.basics.${item.key}`) }}</span>
             </dt>
-            <dd :class="['tabular-nums', { 'prop-row__muted': item.muted }]">{{ item.value }}</dd>
+            <dd :class="['tabular-nums', { 'prop-row__muted': item.muted }]">
+              {{ item.value }}
+            </dd>
           </div>
 
           <div
@@ -628,7 +632,9 @@ function eventReasonCode(event: ReviewEvent): string {
             </dt>
             <dd>
               <ul :class="['work-labels', { 'work-labels--stacked': article.tags.length > 3 }]">
-                <li v-for="tag in article.tags" :key="tag" class="work-chip">#{{ tag }}</li>
+                <li v-for="tag in article.tags" :key="tag" class="work-chip">
+                  #{{ tag }}
+                </li>
               </ul>
             </dd>
           </div>
@@ -700,11 +706,15 @@ function eventReasonCode(event: ReviewEvent): string {
       <template v-if="filteredMedia.length">
         <ul class="compact-media-list">
           <li v-for="media in visibleMedia" :key="`${media.role}-${media.id}`">
-            <div class="compact-media-list__icon"><UIcon :name="mediaIcon(media)" class="size-4" /></div>
+            <div class="compact-media-list__icon">
+              <UIcon :name="mediaIcon(media)" class="size-4" />
+            </div>
             <div class="min-w-0 flex-1">
               <strong class="compact-media-list__title" :title="mediaName(media)">{{ mediaName(media) }}</strong>
               <p class="compact-media-list__meta">
-                {{ translated(`${INSPECTOR}.roles.${media.role}`, media.role) }}<template v-if="media.byteSize"> · {{ formatFileSize(media.byteSize) }}</template>
+                {{ translated(`${INSPECTOR}.roles.${media.role}`, media.role) }}<template v-if="media.byteSize">
+                  · {{ formatFileSize(media.byteSize) }}
+                </template>
                 · <em :class="{ 'media-status--error': media.status !== 'READY' }">{{ translated(`${INSPECTOR}.mediaStatus.${media.status}`, media.status) }}</em>
                 <template v-if="downloadPoliciesByAssetId.get(media.id)">
                   · <em :class="['media-policy', { 'media-policy--restricted': downloadPoliciesByAssetId.get(media.id) !== 'ALLOW' }]">
@@ -770,7 +780,9 @@ function eventReasonCode(event: ReviewEvent): string {
         <template #default="{ event }">
           <p>
             {{ event.reviewerName || t(`${INSPECTOR}.history.reviewerFallback`, { id: event.reviewerId }) }}
-            <template v-if="eventTransition(event)"> · {{ eventTransition(event) }}</template>
+            <template v-if="eventTransition(event)">
+              · {{ eventTransition(event) }}
+            </template>
           </p>
           <p v-if="eventReasonCode(event) || event.reason" class="timeline__reason">
             {{ [eventReasonCode(event), event.reason].filter(Boolean).join('：') }}

@@ -161,10 +161,10 @@ interface TabDef {
   icon: string
 }
 const allTabs: TabDef[] = [
-  { key: 'works',     labelKey: 'userHome.tabs.works',     icon: 'i-lucide-layout-grid' },
-  { key: 'posts',     labelKey: 'userHome.tabs.posts',     icon: 'i-lucide-message-square-text' },
+  { key: 'works', labelKey: 'userHome.tabs.works', icon: 'i-lucide-layout-grid' },
+  { key: 'posts', labelKey: 'userHome.tabs.posts', icon: 'i-lucide-message-square-text' },
   { key: 'favorites', labelKey: 'userHome.tabs.favorites', icon: 'i-lucide-bookmark' },
-  { key: 'comments',  labelKey: 'userHome.tabs.comments',  icon: 'i-lucide-message-square' },
+  { key: 'comments', labelKey: 'userHome.tabs.comments', icon: 'i-lucide-message-square' },
   { key: 'following', labelKey: 'userHome.stats.following', icon: 'i-lucide-users' },
   { key: 'followers', labelKey: 'userHome.tabs.followers', icon: 'i-lucide-users' }
 ]
@@ -244,11 +244,11 @@ function worksTypeCount(type: WorksTypeFilter): number | null {
   const p = profile.value
   if (!p) return null
   switch (type) {
-    case 'ALL':        return typeof p.contentCount === 'number' ? Math.max(0, p.contentCount) : null
-    case 'VIDEO':      return typeof p.videoCount === 'number' ? Math.max(0, p.videoCount) : null
-    case 'MUSIC':      return typeof p.musicCount === 'number' ? Math.max(0, p.musicCount) : null
-    case 'GALLERY':    return typeof p.galleryCount === 'number' ? Math.max(0, p.galleryCount) : null
-    case 'GAME':       return typeof p.gameCount === 'number' ? Math.max(0, p.gameCount) : null
+    case 'ALL': return typeof p.contentCount === 'number' ? Math.max(0, p.contentCount) : null
+    case 'VIDEO': return typeof p.videoCount === 'number' ? Math.max(0, p.videoCount) : null
+    case 'MUSIC': return typeof p.musicCount === 'number' ? Math.max(0, p.musicCount) : null
+    case 'GALLERY': return typeof p.galleryCount === 'number' ? Math.max(0, p.galleryCount) : null
+    case 'GAME': return typeof p.gameCount === 'number' ? Math.max(0, p.gameCount) : null
     case 'LITERATURE': return typeof p.literatureCount === 'number' ? Math.max(0, p.literatureCount) : null
   }
 }
@@ -482,7 +482,7 @@ function closeFolderForm() {
   folderFormError.value = null
 }
 
-async function handleFolderFormSubmit(payload: { name: string; description: string; visibility: CollectionVisibility }) {
+async function handleFolderFormSubmit(payload: { name: string, description: string, visibility: CollectionVisibility }) {
   folderFormError.value = null
   try {
     if (folderFormMode.value === 'create') {
@@ -547,17 +547,18 @@ function tabCount(key: UserContentTabKey): number | null {
   const p = profile.value
   if (!p) return 0
   switch (key) {
-    case 'works':     return Math.max(0, p.contentCount ?? 0)
-    case 'posts':     return p.postCount ?? 0
+    case 'works': return Math.max(0, p.contentCount ?? 0)
+    case 'posts': return p.postCount ?? 0
     case 'favorites': return isSelf.value ? totalFavoriteCount(p) : null
-    case 'comments':  return p.commentCount ?? 0
+    case 'comments': return p.commentCount ?? 0
     case 'followers': return p.followerCount ?? 0
     case 'following': return p.followingCount ?? 0
   }
 }
 
 const socialListPrivate = computed(() => !isSelf.value && (
-  activeTab.value === 'following' ? profile.value?.followingListVisible === false
+  activeTab.value === 'following'
+    ? profile.value?.followingListVisible === false
     : activeTab.value === 'followers' && profile.value?.followerListVisible === false
 ))
 
@@ -598,10 +599,10 @@ async function loadTab(key: UserContentTabKey, id: number | string) {
   if (restricted.value) return
   if ((key === 'following' || key === 'followers') && (!profile.value || socialListPrivate.value)) return
   switch (key) {
-    case 'works':     return content.loadWorks(id)
-    case 'posts':     return content.loadPosts(id)
+    case 'works': return content.loadWorks(id)
+    case 'posts': return content.loadPosts(id)
     case 'favorites': return loadFavoriteKind(id)
-    case 'comments':  return content.loadComments(id)
+    case 'comments': return content.loadComments(id)
     case 'followers': return content.loadFollowers(id)
     case 'following': return content.loadFollowing(id)
   }
@@ -613,7 +614,7 @@ async function loadFavoriteKind(id: number | string) {
   // profileResolved 变化时 watch 会再来一次，那时才分得清该取哪一份。
   if (!profile.value && queryValue(route.query.kind)) return
   switch (favoriteKind.value) {
-    case 'topics':   return content.loadFavoriteTopics()
+    case 'topics': return content.loadFavoriteTopics()
     case 'products': return content.loadFavoriteProducts()
     default:
       void userFolders.load(id)
@@ -646,10 +647,10 @@ async function loadMoreActive() {
   const id = userId.value
   if (!id) return
   switch (activeTab.value) {
-    case 'works':     return content.loadMoreWorks(id)
-    case 'posts':     return content.loadMorePosts(id)
+    case 'works': return content.loadMoreWorks(id)
+    case 'posts': return content.loadMorePosts(id)
     case 'favorites': return loadMoreFavoriteKind(id)
-    case 'comments':  return content.loadMoreComments(id)
+    case 'comments': return content.loadMoreComments(id)
     case 'followers': return content.loadMoreFollowers(id)
     case 'following': return content.loadMoreFollowing(id)
   }
@@ -657,28 +658,28 @@ async function loadMoreActive() {
 
 async function loadMoreFavoriteKind(id: number | string) {
   switch (favoriteKind.value) {
-    case 'topics':   return content.loadMoreFavoriteTopics()
+    case 'topics': return content.loadMoreFavoriteTopics()
     case 'products': return content.loadMoreFavoriteProducts()
-    default:         return content.loadMoreFavorites(id)
+    default: return content.loadMoreFavorites(id)
   }
 }
 
 /** 收藏 tab 当前分组对应的槽，其余 tab 一一对应 */
 const favoriteSlot = computed(() => {
   switch (favoriteKind.value) {
-    case 'topics':   return content.favoriteTopics
+    case 'topics': return content.favoriteTopics
     case 'products': return content.favoriteProducts
-    default:         return content.favorites
+    default: return content.favorites
   }
 })
 
 /** 当前 tab 的状态切片，模板里读这个判定 loading/empty/list 三态 */
 const activeSlot = computed(() => {
   switch (activeTab.value) {
-    case 'works':     return content.works
-    case 'posts':     return content.posts
+    case 'works': return content.works
+    case 'posts': return content.posts
     case 'favorites': return favoriteSlot.value
-    case 'comments':  return content.comments
+    case 'comments': return content.comments
     case 'followers': return content.followers
     case 'following': return content.following
     default: return content.works
@@ -693,17 +694,17 @@ type PanelKind = 'content' | 'topics' | 'products' | 'comments' | 'followers'
 
 const panelKind = computed<PanelKind>(() => {
   switch (activeTab.value) {
-    case 'posts':     return 'topics'
-    case 'comments':  return 'comments'
+    case 'posts': return 'topics'
+    case 'comments': return 'comments'
     case 'followers': return 'followers'
     case 'following': return 'followers'
     case 'favorites': return favoriteKind.value === 'articles' ? 'content' : favoriteKind.value
-    default:          return 'content'
+    default: return 'content'
   }
 })
 
 const showTabSkeleton = computed(() => activeSlot.value.pending.value && !activeSlot.value.loaded.value)
-const showTabEmpty    = computed(() => activeSlot.value.loaded.value && activeSlot.value.items.value.length === 0)
+const showTabEmpty = computed(() => activeSlot.value.loaded.value && activeSlot.value.items.value.length === 0)
 const activeTabErrorMessage = computed(() =>
   activeSlot.value.error.value
     ? resolveErrorMessage(activeSlot.value.error.value, t, 'common.loadFailed')
@@ -712,10 +713,10 @@ const activeTabErrorMessage = computed(() =>
 
 const hasMoreActive = computed(() => {
   switch (activeTab.value) {
-    case 'works':     return content.hasMoreWorks()
-    case 'posts':     return content.hasMorePosts()
+    case 'works': return content.hasMoreWorks()
+    case 'posts': return content.hasMorePosts()
     case 'favorites': return hasMoreFavoriteKind()
-    case 'comments':  return content.hasMoreComments()
+    case 'comments': return content.hasMoreComments()
     case 'followers': return content.hasMoreFollowers()
     case 'following': return content.hasMoreFollowing()
     default: return false
@@ -724,9 +725,9 @@ const hasMoreActive = computed(() => {
 
 function hasMoreFavoriteKind(): boolean {
   switch (favoriteKind.value) {
-    case 'topics':   return content.hasMoreFavoriteTopics()
+    case 'topics': return content.hasMoreFavoriteTopics()
     case 'products': return content.hasMoreFavoriteProducts()
-    default:         return content.hasMoreFavorites()
+    default: return content.hasMoreFavorites()
   }
 }
 
@@ -976,285 +977,289 @@ function onMessage() {
           接口也只认登录态，别人来看这里就只有公开的作品收藏，不必多一排空壳按钮。
         -->
         <div v-bind="profilePanelAttrs()">
-        <div
-          v-if="activeTab === 'works'"
-          data-testid="works-controls"
-          class="space-y-2.5 px-4 pt-3 pb-0 sm:px-6"
-        >
           <div
-            role="group"
-            data-testid="works-type-filters"
-            :aria-label="t('userHome.worksFilter.typeLabel')"
-            class="flex flex-wrap items-center gap-1.5"
+            v-if="activeTab === 'works'"
+            data-testid="works-controls"
+            class="space-y-2.5 px-4 pt-3 pb-0 sm:px-6"
           >
-            <button
-              v-for="type in WORKS_TYPE_OPTIONS"
-              :key="type"
-              type="button"
-              :data-testid="`works-type-chip-${type.toLowerCase()}`"
-              :aria-pressed="content.worksType.value === type ? 'true' : 'false'"
-              :class="[
-                'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors',
-                content.worksType.value === type
-                  ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'
-                  : 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)] dark:bg-[var(--md-sys-color-surface-container)]'
-              ]"
-              @click="onSelectWorksType(type)"
-            >
-              {{ t(`userHome.worksFilter.types.${type}`) }}
-              <span
-                v-if="worksTypeCount(type) !== null"
-                :data-testid="`works-type-count-${type.toLowerCase()}`"
-                :class="[
-                  'inline-flex h-4 min-w-[1.125rem] items-center justify-center rounded-full px-1 text-[0.6875rem] font-bold tabular-nums',
-                  content.worksType.value === type
-                    ? 'bg-[var(--md-sys-color-on-secondary-container)]/15 text-[var(--md-sys-color-on-secondary-container)]'
-                    : 'bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface-variant)] dark:bg-[var(--md-sys-color-surface-container-high)]'
-                ]"
-              >
-                {{ worksTypeCount(type) }}
-              </span>
-            </button>
-          </div>
-
-          <div class="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
             <div
               role="group"
-              data-testid="works-sort-filters"
-              :aria-label="t('userHome.worksFilter.sortLabel')"
+              data-testid="works-type-filters"
+              :aria-label="t('userHome.worksFilter.typeLabel')"
               class="flex flex-wrap items-center gap-1.5"
             >
               <button
-                v-for="sort in WORKS_SORT_OPTIONS"
-                :key="sort"
+                v-for="type in WORKS_TYPE_OPTIONS"
+                :key="type"
                 type="button"
-                :data-testid="`works-sort-chip-${sort.toLowerCase()}`"
-                :aria-pressed="content.worksSort.value === sort ? 'true' : 'false'"
+                :data-testid="`works-type-chip-${type.toLowerCase()}`"
+                :aria-pressed="content.worksType.value === type ? 'true' : 'false'"
                 :class="[
-                  'inline-flex h-7 shrink-0 items-center rounded-full px-3 text-xs font-semibold transition-colors',
-                  content.worksSort.value === sort
+                  'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors',
+                  content.worksType.value === type
                     ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'
                     : 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)] dark:bg-[var(--md-sys-color-surface-container)]'
                 ]"
-                @click="onSelectWorksSort(sort)"
+                @click="onSelectWorksType(type)"
               >
-                {{ t(`userHome.worksFilter.sorts.${sort}`) }}
+                {{ t(`userHome.worksFilter.types.${type}`) }}
+                <span
+                  v-if="worksTypeCount(type) !== null"
+                  :data-testid="`works-type-count-${type.toLowerCase()}`"
+                  :class="[
+                    'inline-flex h-4 min-w-[1.125rem] items-center justify-center rounded-full px-1 text-[0.6875rem] font-bold tabular-nums',
+                    content.worksType.value === type
+                      ? 'bg-[var(--md-sys-color-on-secondary-container)]/15 text-[var(--md-sys-color-on-secondary-container)]'
+                      : 'bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface-variant)] dark:bg-[var(--md-sys-color-surface-container-high)]'
+                  ]"
+                >
+                  {{ worksTypeCount(type) }}
+                </span>
               </button>
             </div>
 
-            <SearchField
-              :model-value="worksKeywordInput"
-              test-id="works-search-input"
-              :maxlength="AUTHOR_WORKS_MAX_KEYWORD_LENGTH"
-              :placeholder="t('userHome.worksFilter.searchPlaceholder')"
-              :aria-label="t('userHome.worksFilter.searchLabel')"
-              @update:model-value="onWorksKeywordInput"
-              @search="onWorksKeywordSubmit"
-            />
+            <div class="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+              <div
+                role="group"
+                data-testid="works-sort-filters"
+                :aria-label="t('userHome.worksFilter.sortLabel')"
+                class="flex flex-wrap items-center gap-1.5"
+              >
+                <button
+                  v-for="sort in WORKS_SORT_OPTIONS"
+                  :key="sort"
+                  type="button"
+                  :data-testid="`works-sort-chip-${sort.toLowerCase()}`"
+                  :aria-pressed="content.worksSort.value === sort ? 'true' : 'false'"
+                  :class="[
+                    'inline-flex h-7 shrink-0 items-center rounded-full px-3 text-xs font-semibold transition-colors',
+                    content.worksSort.value === sort
+                      ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'
+                      : 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)] dark:bg-[var(--md-sys-color-surface-container)]'
+                  ]"
+                  @click="onSelectWorksSort(sort)"
+                >
+                  {{ t(`userHome.worksFilter.sorts.${sort}`) }}
+                </button>
+              </div>
+
+              <SearchField
+                :model-value="worksKeywordInput"
+                test-id="works-search-input"
+                :maxlength="AUTHOR_WORKS_MAX_KEYWORD_LENGTH"
+                :placeholder="t('userHome.worksFilter.searchPlaceholder')"
+                :aria-label="t('userHome.worksFilter.searchLabel')"
+                @update:model-value="onWorksKeywordInput"
+                @search="onWorksKeywordSubmit"
+              />
+            </div>
           </div>
-        </div>
 
-        <div
-          v-if="activeTab === 'favorites' && isSelf && visibleFavoriteKinds.length > 1"
-          data-testid="user-home-favorite-kinds"
-          class="flex gap-2 px-4 pt-2.5 pb-0 sm:px-6"
-        >
-          <button
-            v-for="kind in visibleFavoriteKinds"
-            :key="kind"
-            type="button"
-            :data-testid="`user-home-favorite-kind-${kind}`"
-            :aria-pressed="favoriteKind === kind ? 'true' : 'false'"
-            :class="[
-              'inline-flex h-8 items-center rounded-full px-3.5 text-xs font-semibold transition-colors',
-              favoriteKind === kind
-                ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'
-                : 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)] dark:bg-[var(--md-sys-color-surface-container)]'
-            ]"
-            @click="selectFavoriteKind(kind)"
+          <div
+            v-if="activeTab === 'favorites' && isSelf && visibleFavoriteKinds.length > 1"
+            data-testid="user-home-favorite-kinds"
+            class="flex gap-2 px-4 pt-2.5 pb-0 sm:px-6"
           >
-            {{ t(`userHome.favoriteKinds.${kind}`) }}
-          </button>
-        </div>
+            <button
+              v-for="kind in visibleFavoriteKinds"
+              :key="kind"
+              type="button"
+              :data-testid="`user-home-favorite-kind-${kind}`"
+              :aria-pressed="favoriteKind === kind ? 'true' : 'false'"
+              :class="[
+                'inline-flex h-8 items-center rounded-full px-3.5 text-xs font-semibold transition-colors',
+                favoriteKind === kind
+                  ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'
+                  : 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)] dark:bg-[var(--md-sys-color-surface-container)]'
+              ]"
+              @click="selectFavoriteKind(kind)"
+            >
+              {{ t(`userHome.favoriteKinds.${kind}`) }}
+            </button>
+          </div>
 
-        <CollectionFolderBar
-          v-if="activeTab === 'favorites' && favoriteKind === 'articles'"
-          :folders="userFolders.folders.value"
-          :selected-folder-id="selectedFolderId"
-          :is-self="isSelf"
-          :pending="userFolders.pending.value"
-          :busy-folder-id="userFolders.busyFolderId.value"
-          :selected-type="collectionType"
-          :keyword="collectionKeyword"
-          @select="selectFolder"
-          @create="openCreateFolder"
-          @edit="openEditFolder"
-          @toggle-visibility="handleToggleFolderVisibility"
-          @delete="requestDeleteFolder"
-          @update:type="selectCollectionType"
-          @update:keyword="updateCollectionKeyword"
-        />
-
-        <!-- @container：作品/收藏的骨架按面板宽度分列，与 MasonryGrid 的分档同一把尺子 -->
-        <div :key="`${activeTab}:${favoriteKind}:${selectedFolderId ?? 'all'}`" class="user-tab-panel @container p-4 sm:px-6 sm:pb-6 sm:pt-4">
-          <EmptyState v-if="socialListPrivate" plain :message="t(`userHome.privateList.${activeTab}`)" />
-          <template v-else-if="showTabSkeleton">
-            <div v-if="panelKind === 'comments'" class="grid gap-3.5 lg:grid-cols-2">
-              <CommentItemSkeleton v-for="i in 4" :key="i" />
-            </div>
-            <CardList v-else-if="panelKind === 'followers'" :items="[1, 2, 3, 4, 5, 6]" variant="grid" grid-gap-class="gap-5" aria-hidden="true">
-              <template #default><UserCardSkeleton /></template>
-            </CardList>
-            <div v-else-if="panelKind === 'products'" class="product-grid">
-              <ProductCardSkeleton v-for="i in 8" :key="i" />
-            </div>
-            <div v-else-if="panelKind === 'topics'" class="grid gap-3.5 lg:grid-cols-2">
-              <UserTopicCardSkeleton v-for="i in 4" :key="i" />
-            </div>
-            <!-- 异构骨架轮换视频/文学/图集三种形态，提前告诉用户"这是混排的"，落地时跳变更小 -->
-            <div v-else class="content-card-columns">
-              <MixedContentCardSkeleton v-for="i in 8" :key="i" :index="i" />
-            </div>
-          </template>
-
-          <EmptyState
-            v-else-if="showTabEmpty && activeTab === 'works' && hasActiveWorksFilters"
-            plain
-            icon="i-lucide-search-x"
-            data-testid="works-empty-filtered"
-            :message="content.worksKeyword.value ? t('userHome.worksFilter.emptySearch') : t('userHome.worksFilter.emptyFiltered')"
-          >
-            <template #actions>
-              <button
-                type="button"
-                data-testid="works-reset-filter"
-                class="inline-flex h-8 items-center rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-4 text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition hover:bg-[var(--md-sys-color-surface-container)]"
-                @click="onResetWorksFilters"
-              >
-                {{ t('userHome.worksFilter.reset') }}
-              </button>
-            </template>
-          </EmptyState>
-
-          <EmptyState
-            v-else-if="showTabEmpty && activeTab === 'favorites' && favoriteKind === 'articles' && hasActiveCollectionFilters"
-            plain
-            icon="i-lucide-search-x"
-            data-testid="collection-empty-filtered"
-            :message="t('collections.filters.emptyFiltered')"
-          >
-            <template #actions>
-              <button
-                type="button"
-                data-testid="collection-reset-filters"
-                class="inline-flex h-8 items-center rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-4 text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition hover:bg-[var(--md-sys-color-surface-container)]"
-                @click="resetCollectionFilters"
-              >
-                {{ t('collections.filters.resetFilters') }}
-              </button>
-            </template>
-          </EmptyState>
-
-          <EmptyState
-            v-else-if="showTabEmpty"
-            plain
-            :message="activeTab === 'favorites' && favoriteKind === 'articles' && selectedFolderId
-              ? t('collections.manage.emptyFolder')
-              : t(activeTab === 'favorites' && !isSelf ? 'userHome.empty.publicFavorites' : `userHome.empty.${activeTab}`)"
+          <CollectionFolderBar
+            v-if="activeTab === 'favorites' && favoriteKind === 'articles'"
+            :folders="userFolders.folders.value"
+            :selected-folder-id="selectedFolderId"
+            :is-self="isSelf"
+            :pending="userFolders.pending.value"
+            :busy-folder-id="userFolders.busyFolderId.value"
+            :selected-type="collectionType"
+            :keyword="collectionKeyword"
+            @select="selectFolder"
+            @create="openCreateFolder"
+            @edit="openEditFolder"
+            @toggle-visibility="handleToggleFolderVisibility"
+            @delete="requestDeleteFolder"
+            @update:type="selectCollectionType"
+            @update:keyword="updateCollectionKeyword"
           />
 
-          <LoadErrorState
-            v-else-if="activeSlot.error.value && activeSlot.items.value.length === 0"
-            data-testid="user-tab-error"
-            retry-test-id="user-tab-retry"
-            :message="activeTabErrorMessage"
-            :pending="activeSlot.pending.value"
-            @retry="retryActiveTab"
-          />
+          <!-- @container：作品/收藏的骨架按面板宽度分列，与 MasonryGrid 的分档同一把尺子 -->
+          <div :key="`${activeTab}:${favoriteKind}:${selectedFolderId ?? 'all'}`" class="user-tab-panel @container p-4 sm:px-6 sm:pb-6 sm:pt-4">
+            <EmptyState v-if="socialListPrivate" plain :message="t(`userHome.privateList.${activeTab}`)" />
+            <template v-else-if="showTabSkeleton">
+              <div v-if="panelKind === 'comments'" class="grid gap-3.5 lg:grid-cols-2">
+                <CommentItemSkeleton v-for="i in 4" :key="i" />
+              </div>
+              <CardList v-else-if="panelKind === 'followers'" :items="[1, 2, 3, 4, 5, 6]" variant="grid" grid-gap-class="gap-5" aria-hidden="true">
+                <template #default>
+                  <UserCardSkeleton />
+                </template>
+              </CardList>
+              <div v-else-if="panelKind === 'products'" class="product-grid">
+                <ProductCardSkeleton v-for="i in 8" :key="i" />
+              </div>
+              <div v-else-if="panelKind === 'topics'" class="grid gap-3.5 lg:grid-cols-2">
+                <UserTopicCardSkeleton v-for="i in 4" :key="i" />
+              </div>
+              <!-- 异构骨架轮换视频/文学/图集三种形态，提前告诉用户"这是混排的"，落地时跳变更小 -->
+              <div v-else class="content-card-columns">
+                <MixedContentCardSkeleton v-for="i in 8" :key="i" :index="i" />
+              </div>
+            </template>
 
-          <template v-else>
-            <!--
+            <EmptyState
+              v-else-if="showTabEmpty && activeTab === 'works' && hasActiveWorksFilters"
+              plain
+              icon="i-lucide-search-x"
+              data-testid="works-empty-filtered"
+              :message="content.worksKeyword.value ? t('userHome.worksFilter.emptySearch') : t('userHome.worksFilter.emptyFiltered')"
+            >
+              <template #actions>
+                <button
+                  type="button"
+                  data-testid="works-reset-filter"
+                  class="inline-flex h-8 items-center rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-4 text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition hover:bg-[var(--md-sys-color-surface-container)]"
+                  @click="onResetWorksFilters"
+                >
+                  {{ t('userHome.worksFilter.reset') }}
+                </button>
+              </template>
+            </EmptyState>
+
+            <EmptyState
+              v-else-if="showTabEmpty && activeTab === 'favorites' && favoriteKind === 'articles' && hasActiveCollectionFilters"
+              plain
+              icon="i-lucide-search-x"
+              data-testid="collection-empty-filtered"
+              :message="t('collections.filters.emptyFiltered')"
+            >
+              <template #actions>
+                <button
+                  type="button"
+                  data-testid="collection-reset-filters"
+                  class="inline-flex h-8 items-center rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-4 text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition hover:bg-[var(--md-sys-color-surface-container)]"
+                  @click="resetCollectionFilters"
+                >
+                  {{ t('collections.filters.resetFilters') }}
+                </button>
+              </template>
+            </EmptyState>
+
+            <EmptyState
+              v-else-if="showTabEmpty"
+              plain
+              :message="activeTab === 'favorites' && favoriteKind === 'articles' && selectedFolderId
+                ? t('collections.manage.emptyFolder')
+                : t(activeTab === 'favorites' && !isSelf ? 'userHome.empty.publicFavorites' : `userHome.empty.${activeTab}`)"
+            />
+
+            <LoadErrorState
+              v-else-if="activeSlot.error.value && activeSlot.items.value.length === 0"
+              data-testid="user-tab-error"
+              retry-test-id="user-tab-retry"
+              :message="activeTabErrorMessage"
+              :pending="activeSlot.pending.value"
+              @retry="retryActiveTab"
+            />
+
+            <template v-else>
+              <!--
               作品/收藏是异构列表（视频、文学、游戏、图集、音乐混在一起），各分区卡片高度天生不同，
               必须走瀑布流。等高的 CSS grid 会把同一行拉成一样高——横版文学卡被撑出大片空白，
               视频/游戏卡的 h-full 也跟着被拉长。gap 与首页信息流一致。
             -->
-            <MasonryGrid
-              v-if="panelKind === 'content'"
-              :items="(activeSlot.items.value as UserContentItem[])"
-              :gap="contentCardGap"
-              :column-breakpoints="CONTENT_CARD_COLUMNS"
-              data-testid="user-home-content-masonry"
-            >
-              <template #default="{ item }">
-                <CollectionArticleCard
-                  v-if="activeTab === 'favorites' && favoriteKind === 'articles' && isSelf"
-                  :item="item"
-                  :can-manage="isSelf"
-                  :in-specific-folder="Boolean(selectedFolderId)"
-                  :busy="isCardBusy(item.id)"
-                  @remove="handleRemoveFavoriteArticle"
-                  @move="openMoveArticleDialog"
-                />
-                <MixedContentCard v-else :item="item" />
-              </template>
-            </MasonryGrid>
-
-            <!-- 个人主页动态与帖子收藏共用双列 MD3 动态卡：动态页去重本人头像，收藏页展示原作者 -->
-            <div v-else-if="panelKind === 'topics'" data-testid="user-home-topics-grid" class="grid gap-3.5 lg:grid-cols-2">
-              <UserTopicCard
-                v-for="r in (activeSlot.items.value as ForumTopicSummary[])"
-                :key="r.id"
-                :topic="r"
-                :show-author="activeTab === 'favorites'"
-              />
-            </div>
-
-            <!-- 收藏的商品：复用店面的商品卡，下架商品后端已经滤掉 -->
-            <div v-else-if="panelKind === 'products'" class="product-grid">
-              <ProductCard
-                v-for="r in (activeSlot.items.value as StorefrontProduct[])"
-                :key="r.id"
-                :data="r"
-              />
-            </div>
-
-            <div v-else-if="panelKind === 'comments'" data-testid="user-home-comments-grid" class="grid gap-3.5 lg:grid-cols-2">
-              <UserCommentCard
-                v-for="c in (activeSlot.items.value as UserCommentVO[])"
-                :key="c.id"
-                :comment="c"
-                :author-name="profile.nickname || profile.username"
-                :author-avatar="profile.avatar"
-              />
-            </div>
-
-            <CardList v-else-if="panelKind === 'followers'" :items="(activeSlot.items.value as UserProfileVO[])" variant="grid" grid-gap-class="gap-5" data-testid="user-home-people">
-              <template #default="{ item }"><UserCard :data="item" /></template>
-            </CardList>
-
-            <LoadErrorState
-              v-if="activeSlot.error.value"
-              data-testid="user-tab-load-more-error"
-              retry-test-id="user-tab-load-more-retry"
-              compact
-              class="mt-5"
-              :message="activeTabErrorMessage"
-              :pending="activeSlot.pending.value"
-              @retry="loadMoreActive"
-            />
-            <div v-else-if="hasMoreActive" class="mt-5 flex justify-center">
-              <button
-                type="button"
-                data-testid="user-home-load-more"
-                class="inline-flex h-9 items-center justify-center rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-5 text-sm font-semibold text-[var(--md-sys-color-on-surface)] transition hover:bg-[var(--md-sys-color-surface-container)] disabled:cursor-not-allowed disabled:opacity-60"
-                :disabled="activeSlot.pending.value"
-                @click="loadMoreActive"
+              <MasonryGrid
+                v-if="panelKind === 'content'"
+                :items="(activeSlot.items.value as UserContentItem[])"
+                :gap="contentCardGap"
+                :column-breakpoints="CONTENT_CARD_COLUMNS"
+                data-testid="user-home-content-masonry"
               >
-                {{ activeSlot.pending.value ? t('common.loading') : t('userHome.loadMore') }}
-              </button>
-            </div>
-          </template>
-        </div>
+                <template #default="{ item }">
+                  <CollectionArticleCard
+                    v-if="activeTab === 'favorites' && favoriteKind === 'articles' && isSelf"
+                    :item="item"
+                    :can-manage="isSelf"
+                    :in-specific-folder="Boolean(selectedFolderId)"
+                    :busy="isCardBusy(item.id)"
+                    @remove="handleRemoveFavoriteArticle"
+                    @move="openMoveArticleDialog"
+                  />
+                  <MixedContentCard v-else :item="item" />
+                </template>
+              </MasonryGrid>
+
+              <!-- 个人主页动态与帖子收藏共用双列 MD3 动态卡：动态页去重本人头像，收藏页展示原作者 -->
+              <div v-else-if="panelKind === 'topics'" data-testid="user-home-topics-grid" class="grid gap-3.5 lg:grid-cols-2">
+                <UserTopicCard
+                  v-for="r in (activeSlot.items.value as ForumTopicSummary[])"
+                  :key="r.id"
+                  :topic="r"
+                  :show-author="activeTab === 'favorites'"
+                />
+              </div>
+
+              <!-- 收藏的商品：复用店面的商品卡，下架商品后端已经滤掉 -->
+              <div v-else-if="panelKind === 'products'" class="product-grid">
+                <ProductCard
+                  v-for="r in (activeSlot.items.value as StorefrontProduct[])"
+                  :key="r.id"
+                  :data="r"
+                />
+              </div>
+
+              <div v-else-if="panelKind === 'comments'" data-testid="user-home-comments-grid" class="grid gap-3.5 lg:grid-cols-2">
+                <UserCommentCard
+                  v-for="c in (activeSlot.items.value as UserCommentVO[])"
+                  :key="c.id"
+                  :comment="c"
+                  :author-name="profile.nickname || profile.username"
+                  :author-avatar="profile.avatar"
+                />
+              </div>
+
+              <CardList v-else-if="panelKind === 'followers'" :items="(activeSlot.items.value as UserProfileVO[])" variant="grid" grid-gap-class="gap-5" data-testid="user-home-people">
+                <template #default="{ item }">
+                  <UserCard :data="item" />
+                </template>
+              </CardList>
+
+              <LoadErrorState
+                v-if="activeSlot.error.value"
+                data-testid="user-tab-load-more-error"
+                retry-test-id="user-tab-load-more-retry"
+                compact
+                class="mt-5"
+                :message="activeTabErrorMessage"
+                :pending="activeSlot.pending.value"
+                @retry="loadMoreActive"
+              />
+              <div v-else-if="hasMoreActive" class="mt-5 flex justify-center">
+                <button
+                  type="button"
+                  data-testid="user-home-load-more"
+                  class="inline-flex h-9 items-center justify-center rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-5 text-sm font-semibold text-[var(--md-sys-color-on-surface)] transition hover:bg-[var(--md-sys-color-surface-container)] disabled:cursor-not-allowed disabled:opacity-60"
+                  :disabled="activeSlot.pending.value"
+                  @click="loadMoreActive"
+                >
+                  {{ activeSlot.pending.value ? t('common.loading') : t('userHome.loadMore') }}
+                </button>
+              </div>
+            </template>
+          </div>
         </div>
       </section>
     </template>
@@ -1313,6 +1318,7 @@ function onMessage() {
     />
   </div>
 </template>
+
 <style scoped>
 .user-tab-panel{animation:user-tab-in .18s ease-out both}@keyframes user-tab-in{from{opacity:0;transform:translateY(.35rem)}to{opacity:1;transform:translateY(0)}}@media(prefers-reduced-motion:reduce){.user-tab-panel{animation:none}}
 </style>

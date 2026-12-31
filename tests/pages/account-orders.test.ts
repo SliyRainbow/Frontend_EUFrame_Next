@@ -20,6 +20,7 @@ import { ApiError } from '../../app/services/http'
 import { useAuthSession } from '../../app/composables/auth/useAuthSession'
 import type { AfterSale } from '../../app/features/commerce/model/afterSale'
 import type { Order, OrderLine } from '../../app/features/commerce/model/order'
+
 vi.mock('../../app/features/commerce/api/paymentSubmit', () => ({ submitPaymentForm: vi.fn() }))
 
 vi.mock('../../app/features/commerce/api/paymentChannels', () => ({ fetchPaymentChannels: vi.fn(async () => ['ALIPAY', 'WECHAT']) }))
@@ -40,7 +41,7 @@ vi.mock('../../app/features/commerce/api/accountOrders', () => ({
   }
 }))
 
-vi.mock('../../app/features/commerce/api/order', async (importOriginal) => ({
+vi.mock('../../app/features/commerce/api/order', async importOriginal => ({
   ...(await importOriginal<typeof import('../../app/features/commerce/api/order')>()),
   ...orderApi
 }))
@@ -62,7 +63,7 @@ vi.mock('../../app/composables/ui/useFileUpload', () => ({
 
 // 售后：默认这张单一次也没申请过
 const afterSaleApi = vi.hoisted(() => ({ fetchOrderAfterSales: vi.fn(), requestAfterSale: vi.fn() }))
-vi.mock('../../app/features/commerce/api/afterSale', async (importOriginal) => ({
+vi.mock('../../app/features/commerce/api/afterSale', async importOriginal => ({
   ...(await importOriginal<typeof import('../../app/features/commerce/api/afterSale')>()),
   ...afterSaleApi
 }))
@@ -193,7 +194,7 @@ describe('AccountOrdersPage', () => {
 
   it('discards an old list after a filter change and exposes retry on failure', async () => {
     let finish!: (value: ReturnType<typeof pageOf>) => void
-    orderApi.fetchOrders.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    orderApi.fetchOrders.mockReturnValueOnce(new Promise((resolve) => { finish = resolve }))
     const wrapper = mount(OrdersPage, { global })
     orderApi.fetchOrders.mockRejectedValueOnce(new Error('offline'))
     await wrapper.get('[data-testid="orders-filter-paid"]').trigger('click')
@@ -210,7 +211,7 @@ describe('AccountOrdersPage', () => {
 
   it('clears private orders and ignores a payment completing after logout', async () => {
     let finish!: (value: unknown) => void
-    orderApi.payOrder.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    orderApi.payOrder.mockReturnValueOnce(new Promise((resolve) => { finish = resolve }))
     const wrapper = mount(OrdersPage, { global })
     await flushPromises()
     await wrapper.get('[data-testid="orders-pay-42"]').trigger('click')

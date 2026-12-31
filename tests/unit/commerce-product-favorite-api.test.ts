@@ -14,7 +14,7 @@ import {
 import type { Fetcher } from '../../app/services/http'
 
 function recordingFetcher<T>(data: T) {
-  const calls: Array<{ url: string; options: unknown }> = []
+  const calls: Array<{ url: string, options: unknown }> = []
   const fetcher = vi.fn(async (url: string, options: unknown) => {
     calls.push({ url, options })
     return { data }

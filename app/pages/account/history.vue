@@ -29,7 +29,7 @@ import { useAuthSession } from '../../composables/auth/useAuthSession'
 definePageMeta({ middleware: 'auth' })
 
 const SEARCH_DEBOUNCE_MS = 300
-const TYPE_FILTER_OPTIONS: ReadonlyArray<{ key: 'ALL' | ViewHistoryMediaType; value: ViewHistoryMediaType | null }> = [
+const TYPE_FILTER_OPTIONS: ReadonlyArray<{ key: 'ALL' | ViewHistoryMediaType, value: ViewHistoryMediaType | null }> = [
   { key: 'ALL', value: null },
   ...VIEW_HISTORY_MEDIA_TYPES.map(value => ({ key: value, value }))
 ]
@@ -117,7 +117,9 @@ useSeo({
 <template>
   <section data-testid="account-history-page" class="ef-account-panel space-y-5 p-5 sm:p-6">
     <header class="flex flex-wrap items-center justify-between gap-3">
-      <h1 class="sr-only">{{ t('account.history.title') }}</h1>
+      <h1 class="sr-only">
+        {{ t('account.history.title') }}
+      </h1>
       <p class="text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
         {{ t('account.history.description') }}
       </p>
@@ -226,8 +228,12 @@ useSeo({
     >
       <span class="text-xs font-medium sm:text-sm">{{ t('account.history.page', { page: history.page.value }) }}</span>
       <div class="flex gap-2">
-        <md-outlined-button data-testid="account-history-previous" :disabled="navigationDisabled || history.page.value <= 1 || undefined" @click="changePage(history.page.value - 1)">{{ t('common.pagination.prev') }}</md-outlined-button>
-        <md-outlined-button data-testid="account-history-next" :disabled="navigationDisabled || !history.hasMore.value || undefined" @click="changePage(history.page.value + 1)">{{ t('common.pagination.next') }}</md-outlined-button>
+        <md-outlined-button data-testid="account-history-previous" :disabled="navigationDisabled || history.page.value <= 1 || undefined" @click="changePage(history.page.value - 1)">
+          {{ t('common.pagination.prev') }}
+        </md-outlined-button>
+        <md-outlined-button data-testid="account-history-next" :disabled="navigationDisabled || !history.hasMore.value || undefined" @click="changePage(history.page.value + 1)">
+          {{ t('common.pagination.next') }}
+        </md-outlined-button>
       </div>
     </nav>
 

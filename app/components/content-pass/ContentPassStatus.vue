@@ -40,14 +40,20 @@ const { t, locale } = useI18n()
           ]"
         >{{ pass.active ? t('contentPass.status.active') : t('contentPass.status.expired') }}</span>
       </p>
-      <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ pass.active ? t('contentPass.ratings.ADULT.hint') : t('contentPass.status.noneHint') }}</p>
+      <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+        {{ pass.active ? t('contentPass.ratings.ADULT.hint') : t('contentPass.status.noneHint') }}
+      </p>
       <p data-testid="content-pass-status-expiry" class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
         {{ expiryLabel(pass.expiresAt, pass.active, locale, t) }} · {{ methodLabel(pass.method, t) }}
       </p>
     </div>
     <div v-else class="min-w-0 flex-1 space-y-0.5">
-      <p class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('contentPass.status.none') }}</p>
-      <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('contentPass.status.noneHint') }}</p>
+      <p class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+        {{ t('contentPass.status.none') }}
+      </p>
+      <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+        {{ t('contentPass.status.noneHint') }}
+      </p>
     </div>
   </section>
 </template>

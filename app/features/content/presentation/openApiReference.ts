@@ -103,7 +103,7 @@ function extractRefName(ref: string | undefined): string {
 function derefSchema(
   schema: RawOpenApiSchema | undefined,
   schemas: Record<string, RawOpenApiSchema>
-): { resolved: RawOpenApiSchema | undefined; refName: string } {
+): { resolved: RawOpenApiSchema | undefined, refName: string } {
   if (!schema) return { resolved: undefined, refName: '' }
   const refName = extractRefName(schema.$ref)
   if (!refName) return { resolved: schema, refName: '' }
@@ -279,7 +279,7 @@ function buildSampleValue(
 function unwrapApiDataEnvelope(
   schema: RawOpenApiSchema | undefined,
   schemas: Record<string, RawOpenApiSchema>
-): { unwrapped: RawOpenApiSchema | undefined; schemaName: string; isEnvelope: boolean } {
+): { unwrapped: RawOpenApiSchema | undefined, schemaName: string, isEnvelope: boolean } {
   const { resolved, refName } = derefSchema(schema, schemas)
   if (resolved?.properties && 'data' in resolved.properties && (refName.startsWith('ApiData') || Object.keys(resolved.properties).length === 1)) {
     const inner = resolved.properties.data

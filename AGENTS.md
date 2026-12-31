@@ -21,3 +21,23 @@
 
 - `feature` 为开发分支，`main` 为主线；上线时同步经过验证的源码，保留可追溯的部署记录。
 - 项目仍处于 Dev 阶段，不自动创建 GitHub Release，也不因修复部署擅自增加版本号或标签。
+
+## 本地质量检查与 CI 对齐
+
+提交前请在本地执行与 `.github/workflows/quality.yml` 一致的检查命令。生产构建与部分 Nuxt 命令需要显式注入服务地址环境变量（本地无后端时可使用与 CI 相同的占位值）：
+
+```bash
+export NUXT_API_PROXY_TARGET=http://127.0.0.1:8080
+export NUXT_PUBLIC_API_BASE=''
+export NUXT_PUBLIC_WS_BASE=http://127.0.0.1:8080
+export NUXT_PUBLIC_SITE_URL=https://ci.invalid
+```
+
+- 依赖安全审计：`npm run audit:dependencies`
+- 代码规范与格式检查（零警告 + `@nuxt/eslint` 样式规则）：`npm run lint`（自动修复可执行 `npm run lint:fix`；若更新了 `nuxt.config.ts` 中的 ESLint 配置，请先执行 `rm -f .nuxt/eslint.config.mjs && npx nuxt prepare`）
+- 应用与测试类型检查：`NODE_OPTIONS=--max-old-space-size=3072 npm run typecheck`
+- 单元测试与覆盖率门禁：`npm run test:coverage`（日常快速验证可先运行 `npm run test:unit`，推送前请确认覆盖率达标）
+- 清理构建目录后的生产构建：`rm -rf .nuxt && NUXT_PUBLIC_SITE_URL=http://127.0.0.1:3100 npm run build`
+- 端到端浏览器测试：`npm run test:e2e`（已提前构建 `.output` 时，可通过 `EUFRAME_E2E_SKIP_BUILD=1 npm run test:e2e` 复用现有产物跳过重复构建）
+- 本地预提交钩子（Lefthook）：执行 `npm install` 时会通过 `prepare` 自动安装 Git 钩子，也可手动运行 `npx lefthook install` 或 `npx lefthook run pre-commit` 对暂存文件执行严格 ESLint 检查。
+

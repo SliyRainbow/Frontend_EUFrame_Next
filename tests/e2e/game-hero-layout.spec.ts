@@ -18,7 +18,7 @@ const games = Array.from({ length: 6 }, (_, index) => ({
 
 test('direct game listing requests hydrate the server-rendered page', async ({ page }) => {
   const warnings: string[] = []
-  page.on('console', message => {
+  page.on('console', (message) => {
     if (/hydration.*mismatch|mismatch.*hydration/i.test(message.text())) warnings.push(message.text())
   })
   const response = await page.goto('/games')
@@ -47,13 +47,13 @@ async function selectGame(page: Page, index: number) {
 }
 
 async function mockGames(page: Page, gate = Promise.resolve(), requests: string[] = []) {
-  await page.route(/\/api\/v1\/(?:content\/feed|recommendations)(?:\?.*)?$/, async route => {
+  await page.route(/\/api\/v1\/(?:content\/feed|recommendations)(?:\?.*)?$/, async (route) => {
     requests.push(route.request().url())
     await gate
     await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data: { items: games, nextCursor: null, hasMore: false, size: 20 } }) })
   })
-  await page.route('**/api/v1/content/taxonomy**', route => route.fulfill({ contentType: 'application/json', body: "{\"data\":{\"dimensions\":[]}}" }))
-  await page.route('**/game-hero-cover-*.svg', route => {
+  await page.route('**/api/v1/content/taxonomy**', route => route.fulfill({ contentType: 'application/json', body: '{"data":{"dimensions":[]}}' }))
+  await page.route('**/game-hero-cover-*.svg', (route) => {
     const index = Number(route.request().url().match(/game-hero-cover-(\d)/)![1])
     return route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450"><rect width="800" height="450" fill="' + ['#455a79', '#65577d', '#42675f', '#a55c6b', '#87722f'][index] + '"/><circle cx="620" cy="110" r="65" fill="#eedbb0"/><path d="M180 450L480 80L720 450Z" fill="#9f8cb3"/><path d="M400 450L680 230L800 400V450Z" fill="#46505f"/><rect x="20" y="75" width="450" height="210" rx="12" fill="#fafafa"/><text x="40" y="145" font-family="sans-serif" font-size="48" font-weight="bold" fill="#181818">TEST GAME</text><text x="40" y="195" font-family="sans-serif" font-size="28" fill="#181818">Start / Continue</text><text x="40" y="245" font-family="sans-serif" font-size="24" fill="#181818">Settings / Exit</text></svg>' })
   })
@@ -65,7 +65,7 @@ test('game Hero keeps its desktop showcase and uses spacious portrait cards on m
   test.setTimeout(60000)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   let release!: () => void
-  const gate = new Promise<void>(resolve => { release = resolve })
+  const gate = new Promise<void>((resolve) => { release = resolve })
   const requests: string[] = []
   await mockGames(page, gate, requests)
   const widths = info.project.name.includes('mobile') ? [412, 320, 768] : [1920, 1440, 1024]
@@ -183,8 +183,8 @@ test('mobile game swipes slide the whole poster and publisher metadata in the sw
   await openGames(page)
   const hero = page.getByTestId('game-feature-showcase')
   await expect(hero.locator('.game-poster-enter-active, .game-poster-leave-active')).toHaveCount(0)
-  const frames = hero.evaluate(element => new Promise<Array<Array<{ opacity: number; x: number }>>>(resolve => {
-    const phases: Array<Array<{ opacity: number; x: number }>> = []
+  const frames = hero.evaluate(element => new Promise<Array<Array<{ opacity: number, x: number }>>>((resolve) => {
+    const phases: Array<Array<{ opacity: number, x: number }>> = []
     let sampling = false
     const observer = new MutationObserver(() => {
       if (sampling) return
@@ -196,8 +196,8 @@ test('mobile game swipes slide the whole poster and publisher metadata in the sw
         if (!transitions.length) { sampling = false; return }
         transitions.forEach(animation => animation.pause())
         const duration = Math.max(...transitions.map(animation => Number(animation.effect!.getComputedTiming().duration)))
-        phases.push([0, duration / 2, duration].map(time => {
-          transitions.forEach(animation => { animation.currentTime = time })
+        phases.push([0, duration / 2, duration].map((time) => {
+          transitions.forEach((animation) => { animation.currentTime = time })
           return { opacity: Number(getComputedStyle(current).opacity), x: new DOMMatrixReadOnly(getComputedStyle(current).transform).m41 }
         }))
         sampling = false

@@ -290,7 +290,9 @@ function onShotError(url: string) {
         data-testid="game-card-title"
         :title="data.title"
         class="min-w-0 truncate text-sm font-semibold leading-5 text-slate-900 group-hover:text-blue-600 dark:text-slate-100 dark:group-hover:text-blue-400"
-      >{{ data.title }}</h3>
+      >
+        {{ data.title }}
+      </h3>
       <ContentCardSummary data-testid="game-card-summary" :text="data.summary" />
       <ContentCardTags :tags="data.tags" class="mt-1.5" />
 

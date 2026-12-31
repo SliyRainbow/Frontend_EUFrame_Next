@@ -11,11 +11,11 @@ async function signIn(page: Page, context: BrowserContext, target: string) {
   await mockAuthenticatedBackground(context)
   let signedIn = false
   const profile = { id: '42', username: 'native-author', nickname: 'Native author', role: 'USER', level: 1, experience: 0 }
-  await context.route('**/api/v1/me/profile', route => signedIn ? response(route, profile) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
+  await context.route('**/api/v1/me/profile', route => signedIn ? response(route, profile) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, 'api.authentication_required') }))
   await context.route('**/api/v1/messages/unread', route => response(route, { total: 0 }))
   await context.route('**/api/v1/messages/notifications/unread', route => response(route, { total: 0 }))
   await context.route('**/api/v1/me/history/**', route => response(route, { recorded: true }))
-  await context.route('**/api/v1/auth/login', async route => {
+  await context.route('**/api/v1/auth/login', async (route) => {
     signedIn = true
     await context.addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     await response(route, profile)
@@ -41,7 +41,7 @@ test('authors create, rename and save native disclosures and spoilers', async ({
   await page.route('**/api/v1/content/articles/678/edit', route => response(route, { article: current, revision: null, rejectionReason: null }))
   await page.route('**/api/v1/content/taxonomy?**', route => response(route, { terms: [] }))
   let saved = ''
-  await page.route('**/api/v1/content/articles/678', route => {
+  await page.route('**/api/v1/content/articles/678', (route) => {
     saved = route.request().postDataJSON().bodyHtml
     current.bodyHtml = saved
     current.version++

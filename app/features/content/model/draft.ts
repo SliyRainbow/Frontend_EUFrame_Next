@@ -391,16 +391,16 @@ function gameContentEqual(a: GameContent, b: GameContent): boolean {
           && leftPkg.platform === rightPkg.platform
           && leftPkg.architecture === rightPkg.architecture
         ))
-      && arrayEqual(left.links, right.links, (leftLink, rightLink) =>
-        leftLink === rightLink || (
-          leftLink.key === rightLink.key
-          && leftLink.linkId === rightLink.linkId
-          && leftLink.label === rightLink.label
-          && leftLink.url === rightLink.url
-          && leftLink.downloadPolicy === rightLink.downloadPolicy
-          && leftLink.extractionCode === rightLink.extractionCode
-          && leftLink.platform === rightLink.platform
-        ))
+        && arrayEqual(left.links, right.links, (leftLink, rightLink) =>
+          leftLink === rightLink || (
+            leftLink.key === rightLink.key
+            && leftLink.linkId === rightLink.linkId
+            && leftLink.label === rightLink.label
+            && leftLink.url === rightLink.url
+            && leftLink.downloadPolicy === rightLink.downloadPolicy
+            && leftLink.extractionCode === rightLink.extractionCode
+            && leftLink.platform === rightLink.platform
+          ))
     ))
 }
 

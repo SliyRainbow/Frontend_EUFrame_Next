@@ -42,7 +42,7 @@ describe('StorefrontCatalog sort query forwarding', () => {
     return { mockFetch, productCalls }
   }
 
-  it.each<{ mode: string; props: { merchantId?: string }; expectedMerchantId?: string }>([
+  it.each<{ mode: string, props: { merchantId?: string }, expectedMerchantId?: string }>([
     { mode: 'mall', props: {}, expectedMerchantId: undefined },
     { mode: 'shopfront', props: { merchantId: '42' }, expectedMerchantId: '42' }
   ])('passes exact sales_desc and rating_desc sort params to the storefront products endpoint in $mode mode', async ({ props, expectedMerchantId }) => {

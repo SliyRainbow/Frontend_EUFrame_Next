@@ -15,9 +15,10 @@ test('shared confirmation keeps its theme, focus and pending action at all viewp
   await mockAuthenticatedBackground(page)
   let signedIn = false
   const user = { id: '43', username: 'ui-viewer', nickname: '组件测试用户', role: 'USER', level: 2, experience: 100 }
-  await page.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, user)
-    : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
-  await page.route('**/api/v1/auth/login', async route => {
+  await page.route('**/api/v1/me/profile', route => signedIn
+    ? fulfill(route, user)
+    : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, 'api.authentication_required') }))
+  await page.route('**/api/v1/auth/login', async (route) => {
     signedIn = true
     await page.context().addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     await fulfill(route, user)
@@ -31,9 +32,9 @@ test('shared confirmation keeps its theme, focus and pending action at all viewp
     favoriteCount: 0, scoreTotal: 0, lastReplyAt: '', createdAt: '2026-11-10T00:00:00Z' }
   await page.route(/\/api\/v1\/forum\/topics\/mine(?:\?.*)?$/, route => fulfill(route, { items: [topic], pinned: [], nextCursor: null, hasMore: false }))
   let release!: () => void
-  const pending = new Promise<void>(resolve => { release = resolve })
+  const pending = new Promise<void>((resolve) => { release = resolve })
   let deletions = 0
-  await page.route('**/api/v1/forum/topics/998801', async route => {
+  await page.route('**/api/v1/forum/topics/998801', async (route) => {
     deletions++
     await pending
     await fulfill(route, null)
@@ -60,12 +61,12 @@ test('shared confirmation keeps its theme, focus and pending action at all viewp
       await expect(cancel.locator('button')).toBeFocused()
       await page.keyboard.press('Shift+Tab')
       await expect(confirm.locator('button')).toBeFocused()
-      expect(await dialog.evaluate(element => {
+      expect(await dialog.evaluate((element) => {
         const bounds = element.getBoundingClientRect()
         return bounds.left >= 0 && bounds.right <= innerWidth && bounds.top >= 0 && bounds.bottom <= innerHeight
           && element.scrollWidth <= element.clientWidth + 1
       })).toBe(true)
-      expect(await confirm.evaluate(element => {
+      expect(await confirm.evaluate((element) => {
         const style = getComputedStyle(element)
         return style.getPropertyValue('--md-filled-button-container-color').trim() === style.getPropertyValue('--md-sys-color-error').trim()
       })).toBe(true)

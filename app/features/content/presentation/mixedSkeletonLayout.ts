@@ -106,7 +106,7 @@ export function resolveItemSkeletonAnatomy(item: RecommendedFeedItem): MixedSkel
 /** 按与 MasonryGrid 一致的断点表解析当前容器宽度对应的列数。 */
 export function pickMasonryColumns(
   width: number,
-  breakpoints: ReadonlyArray<{ minWidth: number; columns: number }>
+  breakpoints: ReadonlyArray<{ minWidth: number, columns: number }>
 ): number {
   for (const breakpoint of breakpoints) {
     if (width >= breakpoint.minWidth) return breakpoint.columns

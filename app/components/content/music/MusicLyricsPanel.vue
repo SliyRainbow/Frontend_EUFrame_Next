@@ -92,7 +92,9 @@ onBeforeUnmount(() => {
     </p>
     <div v-else-if="error" data-testid="music-lyrics-error" class="music-lyrics__state">
       <span>{{ t(error === 'too-large' ? 'music.lyrics.tooLarge' : 'music.lyrics.loadFailed') }}</span>
-      <md-text-button v-if="error !== 'too-large'" @click="load">{{ t('music.lyrics.retry') }}</md-text-button>
+      <md-text-button v-if="error !== 'too-large'" @click="load">
+        {{ t('music.lyrics.retry') }}
+      </md-text-button>
     </div>
     <p v-else-if="!parsed.lines.length" data-testid="music-lyrics-empty" class="music-lyrics__state music-lyrics__state--empty">
       <UIcon name="i-lucide-music" class="music-lyrics__empty-icon shrink-0" />
@@ -126,11 +128,15 @@ onBeforeUnmount(() => {
           <span v-if="line.interlude" class="music-lyrics__interlude" aria-hidden="true">
             <i /><i /><i />
           </span>
-          <template v-else>{{ line.text || '…' }}</template>
+          <template v-else>
+            {{ line.text || '…' }}
+          </template>
         </button>
       </template>
       <template v-else>
-        <p v-for="line in parsed.lines" :key="line.id" class="music-lyrics__line">{{ line.text }}</p>
+        <p v-for="line in parsed.lines" :key="line.id" class="music-lyrics__line">
+          {{ line.text }}
+        </p>
       </template>
     </div>
     <md-filled-tonal-button

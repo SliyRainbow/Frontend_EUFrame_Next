@@ -83,7 +83,7 @@ export async function fetchRecommendations(
 
 /** 实际可见曝光及点击共用服务端批次校验；业务失败不影响浏览。 */
 export async function reportRecommendationExposure(tracking: RecommendationTracking, articleIds: string[], clicked = false,
-                                                    options: RecommendationRequestOptions = {}): Promise<void> {
+  options: RecommendationRequestOptions = {}): Promise<void> {
   await requestNoContent(
     '/api/v1/recommendations/exposures',
     { ...options, method: 'POST', body: { ...tracking, articleIds, clicked } },

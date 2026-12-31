@@ -9,7 +9,7 @@ import ContentDiscoveryFeed from './ContentDiscoveryFeed.vue'
 import LoadErrorState from '../../ui/LoadErrorState.vue'
 import { usePageLoadState } from '../../../composables/ui/usePageLoadState'
 
-const props = defineProps<{ type: ContentType; hero: ContentFeedHandle }>()
+const props = defineProps<{ type: ContentType, hero: ContentFeedHandle }>()
 const { t } = useI18n()
 const { category } = useContentDiscovery(props.type)
 const size = props.type === 'MUSIC' ? 12 : props.type === 'GALLERY' ? 24 : 20
@@ -18,8 +18,10 @@ const heroActive = computed(() => !category.value)
 const { pending, showPageError, retry } = usePageLoadState(() => [
   { key: `${props.type}:${category.value}:feed`, pending: feed.pending.value, loaded: feed.loaded.value,
     error: feed.error.value, hasContent: feed.items.value.length > 0, refresh: () => feed.loadInitial() },
-  ...(heroActive.value ? [{ key: `${props.type}:hero`, pending: props.hero.pending.value, loaded: props.hero.loaded.value,
-    error: props.hero.error.value, hasContent: props.hero.items.value.length > 0, refresh: () => props.hero.loadInitial() }] : [])
+  ...(heroActive.value
+    ? [{ key: `${props.type}:hero`, pending: props.hero.pending.value, loaded: props.hero.loaded.value,
+        error: props.hero.error.value, hasContent: props.hero.items.value.length > 0, refresh: () => props.hero.loadInitial() }]
+    : [])
 ])
 </script>
 

@@ -30,13 +30,13 @@ const merchantOrderApi = vi.hoisted(() => ({
 vi.mock('../../app/features/commerce/api/merchantOrder', () => merchantOrderApi)
 
 const financeApi = vi.hoisted(() => ({ fetchSettlementSummary: vi.fn() }))
-vi.mock('../../app/features/commerce/api/merchantFinance', async (importOriginal) => ({
+vi.mock('../../app/features/commerce/api/merchantFinance', async importOriginal => ({
   ...(await importOriginal<typeof import('../../app/features/commerce/api/merchantFinance')>()),
   ...financeApi
 }))
 
 const returnAddressApi = vi.hoisted(() => ({ fetchReturnAddress: vi.fn(), saveReturnAddress: vi.fn() }))
-vi.mock('../../app/features/commerce/api/merchantAfterSale', async (importOriginal) => ({
+vi.mock('../../app/features/commerce/api/merchantAfterSale', async importOriginal => ({
   ...(await importOriginal<typeof import('../../app/features/commerce/api/merchantAfterSale')>()),
   ...returnAddressApi
 }))
@@ -262,7 +262,7 @@ describe('MerchantSettingsPage', () => {
     expect(feedback.success).toHaveBeenCalledOnce()
   })
 
-  it("previews the owner's own avatar while the shop has none, and saves an uploaded one with the form", async () => {
+  it('previews the owner\'s own avatar while the shop has none, and saves an uploaded one with the form', async () => {
     workspaceApi.updateShopProfile.mockResolvedValue(workspace({ logoUrl: '/api/uploads/2026/09/24/shop.jpg' }))
     const wrapper = mount(MerchantSettingsPage, { global })
     await flushPromises()

@@ -23,8 +23,12 @@ const { t } = useI18n()
         <UIcon :name="board.icon || 'i-lucide-message-square'" class="size-5" />
       </span>
       <div class="min-w-0 flex-1">
-        <h2 class="truncate text-base font-semibold text-slate-800 dark:text-slate-100">{{ board.name }}</h2>
-        <p class="mt-0.5 line-clamp-2 text-xs text-slate-500 dark:text-slate-400">{{ board.description }}</p>
+        <h2 class="truncate text-base font-semibold text-slate-800 dark:text-slate-100">
+          {{ board.name }}
+        </h2>
+        <p class="mt-0.5 line-clamp-2 text-xs text-slate-500 dark:text-slate-400">
+          {{ board.description }}
+        </p>
       </div>
     </div>
 

@@ -72,7 +72,7 @@ export interface ProductCategoryOption {
 export interface StorefrontDiscovery {
   arrivals: StorefrontProduct[]
   promotions: StorefrontProduct[]
-  departments: Array<{ category: ProductCategoryOption; products: StorefrontProduct[] }>
+  departments: Array<{ category: ProductCategoryOption, products: StorefrontProduct[] }>
 }
 
 /**
@@ -106,9 +106,9 @@ export interface StorefrontFilterState {
 
 export type StorefrontPriceRangeError = 'invalid' | 'negative' | 'inverted'
 
-export type StorefrontPriceRangeValidation =
-  | { valid: true; minPrice: number | null; maxPrice: number | null }
-  | { valid: false; error: StorefrontPriceRangeError }
+export type StorefrontPriceRangeValidation
+  = | { valid: true, minPrice: number | null, maxPrice: number | null }
+    | { valid: false, error: StorefrontPriceRangeError }
 
 function firstQueryString(raw: unknown): string | undefined {
   const value = Array.isArray(raw) ? raw[0] : raw
@@ -152,7 +152,7 @@ export function parseStorefrontFilters(query: Record<string, unknown>): Storefro
   }
 }
 
-function parsePriceDraft(raw: string): { ok: true; value: number | null } | { ok: false; error: 'invalid' | 'negative' } {
+function parsePriceDraft(raw: string): { ok: true, value: number | null } | { ok: false, error: 'invalid' | 'negative' } {
   const trimmed = raw.trim()
   if (!trimmed) return { ok: true, value: null }
   const parsed = Number(trimmed)
@@ -177,7 +177,7 @@ export function validateStorefrontPriceRange(minRaw: string, maxRaw: string): St
 
 /** 顶层分类：店面把它们摆成一排筛选。 */
 export function rootCategories(all: ProductCategoryOption[]): ProductCategoryOption[] {
-  return all.filter((category) => category.parentId === null)
+  return all.filter(category => category.parentId === null)
 }
 
 /**
@@ -185,7 +185,7 @@ export function rootCategories(all: ProductCategoryOption[]): ProductCategoryOpt
  * 顺序直接沿用接口下发的（position asc, id asc），展示层不再重排。
  */
 export function childCategories(all: ProductCategoryOption[], rootId: string): ProductCategoryOption[] {
-  return all.filter((category) => category.parentId === rootId)
+  return all.filter(category => category.parentId === rootId)
 }
 
 /**

@@ -164,211 +164,223 @@ async function copySpecUrl() {
     </div>
 
     <div class="grid items-start gap-7 lg:grid-cols-[15rem_minmax(0,1fr)]">
-    <div class="openapi-sidebar hidden min-w-0 lg:sticky lg:top-0 lg:block">
-      <NuxtLink to="/docs" class="inline-flex items-center gap-2 text-sm font-medium text-[var(--md-sys-color-primary)]">
-        <UIcon name="i-lucide-arrow-left" class="size-4" />
-        {{ t('documentation.back') }}
-      </NuxtLink>
+      <div class="openapi-sidebar hidden min-w-0 lg:sticky lg:top-0 lg:block">
+        <NuxtLink to="/docs" class="inline-flex items-center gap-2 text-sm font-medium text-[var(--md-sys-color-primary)]">
+          <UIcon name="i-lucide-arrow-left" class="size-4" />
+          {{ t('documentation.back') }}
+        </NuxtLink>
 
-      <!-- Desktop sidebar navigation -->
-      <div class="mt-6 space-y-6">
-        <nav v-if="guides.length" class="space-y-1" :aria-label="t('documentation.apiReference.guidesHeading')">
-          <p class="mb-2.5 px-3 text-xs font-semibold tracking-wide text-[var(--md-sys-color-on-surface-variant)]">
-            {{ t('documentation.apiReference.guidesHeading') }}
-          </p>
-          <NuxtLink
-            v-for="guide in guides"
-            :key="guide.id"
-            :to="`/docs/${guide.slug}`"
-            class="block rounded-xl px-3 py-2 text-sm text-[var(--md-sys-color-on-surface-variant)] transition-colors hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)]"
-          >{{ guide.title }}</NuxtLink>
-          <NuxtLink
-            :to="documentationRoutes.reference"
-            aria-current="page"
-            class="block rounded-xl bg-[var(--md-sys-color-secondary-container)] px-3 py-2 text-sm font-medium text-[var(--md-sys-color-on-secondary-container)]"
-          >{{ t('documentation.apiReference.entryTitle') }}</NuxtLink>
-        </nav>
+        <!-- Desktop sidebar navigation -->
+        <div class="mt-6 space-y-6">
+          <nav v-if="guides.length" class="space-y-1" :aria-label="t('documentation.apiReference.guidesHeading')">
+            <p class="mb-2.5 px-3 text-xs font-semibold tracking-wide text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t('documentation.apiReference.guidesHeading') }}
+            </p>
+            <NuxtLink
+              v-for="guide in guides"
+              :key="guide.id"
+              :to="`/docs/${guide.slug}`"
+              class="block rounded-xl px-3 py-2 text-sm text-[var(--md-sys-color-on-surface-variant)] transition-colors hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)]"
+            >{{ guide.title }}</NuxtLink>
+            <NuxtLink
+              :to="documentationRoutes.reference"
+              aria-current="page"
+              class="block rounded-xl bg-[var(--md-sys-color-secondary-container)] px-3 py-2 text-sm font-medium text-[var(--md-sys-color-on-secondary-container)]"
+            >{{ t('documentation.apiReference.entryTitle') }}</NuxtLink>
+          </nav>
 
-        <nav class="space-y-1" :aria-label="t('documentation.apiReference.domainsHeading')">
-          <p class="mb-2.5 px-3 text-xs font-semibold tracking-wide text-[var(--md-sys-color-on-surface-variant)]">
-            {{ t('documentation.apiReference.domainsHeading') }}
-          </p>
-          <button
-            type="button"
-            data-testid="openapi-domain-all"
-            class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm transition-colors"
-            :class="!selectedDomain ? 'bg-[var(--md-sys-color-primary-container)] font-medium text-[var(--md-sys-color-on-primary-container)]' : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)]'"
-            @click="selectedDomain = ''"
-          >
-            <span>{{ t('documentation.apiReference.allDomains') }}</span>
-            <span class="rounded-full bg-[var(--md-sys-color-surface-container-lowest)] px-2 py-0.5 text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
-              {{ catalog.totalEndpoints }}
-            </span>
-          </button>
-          <button
-            v-for="domain in catalog.domains"
-            :key="domain.key"
-            type="button"
-            :data-testid="`openapi-domain-${domain.key}`"
-            class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm transition-colors"
-            :class="selectedDomain === domain.key ? 'bg-[var(--md-sys-color-primary-container)] font-medium text-[var(--md-sys-color-on-primary-container)]' : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)]'"
-            @click="selectedDomain = selectedDomain === domain.key ? '' : domain.key"
-          >
-            <span class="truncate">{{ domain.title }}</span>
-            <span class="shrink-0 text-xs tabular-nums opacity-80">{{ domainCounts[domain.key] ?? 0 }}</span>
-          </button>
-        </nav>
-      </div>
-    </div>
-
-    <article class="min-w-0 overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-lowest)]">
-      <header class="openapi-hero-header space-y-4 px-5 pt-5 pb-5 sm:px-8 sm:pt-7 sm:pb-6">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="inline-flex items-center gap-1.5 rounded-full bg-[var(--md-sys-color-primary-container)] px-3 py-1 text-xs font-semibold text-[var(--md-sys-color-on-primary-container)]">
-              {{ t('documentation.apiReference.specBadge', { openapi: catalog.openapiVersion, version: catalog.apiVersion }) }}
-            </span>
-            <span class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
-              {{ hasActiveFilter
-                ? t('documentation.apiReference.filteredStats', { matched: matchedEndpointCount, total: catalog.totalEndpoints })
-                : t('documentation.apiReference.stats', { domains: catalog.domains.length, endpoints: catalog.totalEndpoints }) }}
-            </span>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-2">
+          <nav class="space-y-1" :aria-label="t('documentation.apiReference.domainsHeading')">
+            <p class="mb-2.5 px-3 text-xs font-semibold tracking-wide text-[var(--md-sys-color-on-surface-variant)]">
+              {{ t('documentation.apiReference.domainsHeading') }}
+            </p>
             <button
               type="button"
-              data-testid="openapi-copy-spec-url"
-              class="ui-action ui-action--tonal text-xs"
-              @click="copySpecUrl"
+              data-testid="openapi-domain-all"
+              class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm transition-colors"
+              :class="!selectedDomain ? 'bg-[var(--md-sys-color-primary-container)] font-medium text-[var(--md-sys-color-on-primary-container)]' : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)]'"
+              @click="selectedDomain = ''"
             >
-              <UIcon name="i-lucide-link" class="size-4" />
-              {{ t('documentation.apiReference.copySpecUrl') }}
+              <span>{{ t('documentation.apiReference.allDomains') }}</span>
+              <span class="rounded-full bg-[var(--md-sys-color-surface-container-lowest)] px-2 py-0.5 text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
+                {{ catalog.totalEndpoints }}
+              </span>
             </button>
-            <a
-              href="/api/v1/openapi.json"
-              download="euframe-openapi-v1.json"
-              target="_blank"
-              rel="noopener noreferrer"
-              data-testid="openapi-download-json"
-              class="ui-action ui-action--filled text-xs no-underline"
+            <button
+              v-for="domain in catalog.domains"
+              :key="domain.key"
+              type="button"
+              :data-testid="`openapi-domain-${domain.key}`"
+              class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm transition-colors"
+              :class="selectedDomain === domain.key ? 'bg-[var(--md-sys-color-primary-container)] font-medium text-[var(--md-sys-color-on-primary-container)]' : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)]'"
+              @click="selectedDomain = selectedDomain === domain.key ? '' : domain.key"
             >
-              <UIcon name="i-lucide-download" class="size-4" />
-              {{ t('documentation.apiReference.downloadJson') }}
-            </a>
-          </div>
-        </div>
-
-        <div class="space-y-2">
-          <h1 class="break-words text-2xl font-bold leading-snug sm:text-3xl">{{ t('documentation.apiReference.title') }}</h1>
-          <p class="text-sm leading-6 text-[var(--md-sys-color-on-surface-variant)]">
-            {{ catalog.description || t('documentation.apiReference.subtitle') }}
-          </p>
-        </div>
-      </header>
-
-      <div class="space-y-6 px-5 pt-6 pb-6 sm:px-8 sm:pt-7 sm:pb-8">
-      <!-- Search & Filter Bar -->
-      <div class="space-y-2.5">
-        <div class="relative">
-          <UIcon name="i-lucide-search" class="pointer-events-none absolute left-4 top-3 size-5 text-[var(--md-sys-color-on-surface-variant)]" />
-          <input
-            v-model="keyword"
-            data-testid="openapi-search-input"
-            type="search"
-            maxlength="120"
-            :aria-label="t('documentation.apiReference.searchPlaceholder')"
-            :placeholder="t('documentation.apiReference.searchPlaceholder')"
-            class="h-11 w-full rounded-full border-0 bg-[var(--md-sys-color-surface-container)] pl-11 pr-4 text-sm outline-none transition-shadow focus:ring-2 focus:ring-[var(--md-sys-color-primary)]"
-          >
-        </div>
-
-        <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-          <div class="openapi-chip-rail" role="group" :aria-label="t('documentation.apiReference.methodAll')">
-            <button
-              type="button"
-              class="openapi-chip"
-              :aria-pressed="!selectedMethod"
-              @click="selectedMethod = ''"
-            >{{ t('documentation.apiReference.methodAll') }}</button>
-            <button
-              v-for="method in METHODS"
-              :key="method"
-              type="button"
-              :data-testid="`openapi-filter-method-${method}`"
-              class="openapi-chip font-mono"
-              :aria-pressed="selectedMethod === method"
-              @click="selectedMethod = selectedMethod === method ? '' : method"
-            >{{ method }}</button>
-          </div>
-
-          <div class="openapi-chip-rail" role="group" :aria-label="t('documentation.apiReference.accessLabel')">
-            <button
-              type="button"
-              class="openapi-chip"
-              :aria-pressed="!selectedAccess"
-              @click="selectedAccess = ''"
-            >{{ t('documentation.apiReference.accessAll') }}</button>
-            <button
-              v-for="access in ACCESS_FILTERS"
-              :key="access"
-              type="button"
-              :data-testid="`openapi-filter-access-${access}`"
-              class="openapi-chip"
-              :aria-pressed="selectedAccess === access"
-              @click="selectedAccess = selectedAccess === access ? '' : access"
-            >{{ t(`documentation.apiReference.access.${access}`) }}</button>
-          </div>
-        </div>
-      </div>
-
-      <p class="rounded-2xl bg-[var(--md-sys-color-surface-container-low)] px-4 py-3 text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]">
-        {{ t('documentation.apiReference.problemNote') }}
-      </p>
-
-      <!-- Domain Sections -->
-      <div v-if="!filteredDomains.length" class="py-6">
-        <EmptyState plain icon="i-lucide-search-x" :message="t('documentation.apiReference.noMatches')">
-          <template #actions>
-            <button type="button" class="ui-action ui-action--tonal" @click="resetFilters">
-              {{ t('documentation.apiReference.clearFilters') }}
+              <span class="truncate">{{ domain.title }}</span>
+              <span class="shrink-0 text-xs tabular-nums opacity-80">{{ domainCounts[domain.key] ?? 0 }}</span>
             </button>
-          </template>
-        </EmptyState>
+          </nav>
+        </div>
       </div>
 
-      <div v-else class="space-y-9">
-        <section
-          v-for="domain in filteredDomains"
-          :id="`domain-${domain.key}`"
-          :key="domain.key"
-          :data-testid="`openapi-section-${domain.key}`"
-          class="space-y-3 scroll-mt-6"
-        >
-          <div class="space-y-1">
-            <div class="flex items-center gap-2.5">
-              <h2 class="text-xl font-bold">{{ domain.title }}</h2>
-              <span class="rounded-full bg-[var(--md-sys-color-surface-container-high)] px-2.5 py-0.5 text-xs font-medium tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
-                {{ domain.endpoints.length }}
+      <article class="min-w-0 overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-lowest)]">
+        <header class="openapi-hero-header space-y-4 px-5 pt-5 pb-5 sm:px-8 sm:pt-7 sm:pb-6">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="inline-flex items-center gap-1.5 rounded-full bg-[var(--md-sys-color-primary-container)] px-3 py-1 text-xs font-semibold text-[var(--md-sys-color-on-primary-container)]">
+                {{ t('documentation.apiReference.specBadge', { openapi: catalog.openapiVersion, version: catalog.apiVersion }) }}
+              </span>
+              <span class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                {{ hasActiveFilter
+                  ? t('documentation.apiReference.filteredStats', { matched: matchedEndpointCount, total: catalog.totalEndpoints })
+                  : t('documentation.apiReference.stats', { domains: catalog.domains.length, endpoints: catalog.totalEndpoints }) }}
               </span>
             </div>
-            <p v-if="domain.description" class="text-sm text-[var(--md-sys-color-on-surface-variant)]">
-              {{ domain.description }}
-            </p>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                data-testid="openapi-copy-spec-url"
+                class="ui-action ui-action--tonal text-xs"
+                @click="copySpecUrl"
+              >
+                <UIcon name="i-lucide-link" class="size-4" />
+                {{ t('documentation.apiReference.copySpecUrl') }}
+              </button>
+              <a
+                href="/api/v1/openapi.json"
+                download="euframe-openapi-v1.json"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid="openapi-download-json"
+                class="ui-action ui-action--filled text-xs no-underline"
+              >
+                <UIcon name="i-lucide-download" class="size-4" />
+                {{ t('documentation.apiReference.downloadJson') }}
+              </a>
+            </div>
           </div>
 
-          <div class="space-y-2.5">
-            <OpenApiEndpointCard
-              v-for="endpoint in domain.endpoints"
-              :key="endpoint.id"
-              :endpoint="endpoint"
-              :schemas="catalog.schemas"
-            />
+          <div class="space-y-2">
+            <h1 class="break-words text-2xl font-bold leading-snug sm:text-3xl">
+              {{ t('documentation.apiReference.title') }}
+            </h1>
+            <p class="text-sm leading-6 text-[var(--md-sys-color-on-surface-variant)]">
+              {{ catalog.description || t('documentation.apiReference.subtitle') }}
+            </p>
           </div>
-        </section>
-      </div>
-      </div>
-    </article>
+        </header>
+
+        <div class="space-y-6 px-5 pt-6 pb-6 sm:px-8 sm:pt-7 sm:pb-8">
+          <!-- Search & Filter Bar -->
+          <div class="space-y-2.5">
+            <div class="relative">
+              <UIcon name="i-lucide-search" class="pointer-events-none absolute left-4 top-3 size-5 text-[var(--md-sys-color-on-surface-variant)]" />
+              <input
+                v-model="keyword"
+                data-testid="openapi-search-input"
+                type="search"
+                maxlength="120"
+                :aria-label="t('documentation.apiReference.searchPlaceholder')"
+                :placeholder="t('documentation.apiReference.searchPlaceholder')"
+                class="h-11 w-full rounded-full border-0 bg-[var(--md-sys-color-surface-container)] pl-11 pr-4 text-sm outline-none transition-shadow focus:ring-2 focus:ring-[var(--md-sys-color-primary)]"
+              >
+            </div>
+
+            <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+              <div class="openapi-chip-rail" role="group" :aria-label="t('documentation.apiReference.methodAll')">
+                <button
+                  type="button"
+                  class="openapi-chip"
+                  :aria-pressed="!selectedMethod"
+                  @click="selectedMethod = ''"
+                >
+                  {{ t('documentation.apiReference.methodAll') }}
+                </button>
+                <button
+                  v-for="method in METHODS"
+                  :key="method"
+                  type="button"
+                  :data-testid="`openapi-filter-method-${method}`"
+                  class="openapi-chip font-mono"
+                  :aria-pressed="selectedMethod === method"
+                  @click="selectedMethod = selectedMethod === method ? '' : method"
+                >
+                  {{ method }}
+                </button>
+              </div>
+
+              <div class="openapi-chip-rail" role="group" :aria-label="t('documentation.apiReference.accessLabel')">
+                <button
+                  type="button"
+                  class="openapi-chip"
+                  :aria-pressed="!selectedAccess"
+                  @click="selectedAccess = ''"
+                >
+                  {{ t('documentation.apiReference.accessAll') }}
+                </button>
+                <button
+                  v-for="access in ACCESS_FILTERS"
+                  :key="access"
+                  type="button"
+                  :data-testid="`openapi-filter-access-${access}`"
+                  class="openapi-chip"
+                  :aria-pressed="selectedAccess === access"
+                  @click="selectedAccess = selectedAccess === access ? '' : access"
+                >
+                  {{ t(`documentation.apiReference.access.${access}`) }}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <p class="rounded-2xl bg-[var(--md-sys-color-surface-container-low)] px-4 py-3 text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t('documentation.apiReference.problemNote') }}
+          </p>
+
+          <!-- Domain Sections -->
+          <div v-if="!filteredDomains.length" class="py-6">
+            <EmptyState plain icon="i-lucide-search-x" :message="t('documentation.apiReference.noMatches')">
+              <template #actions>
+                <button type="button" class="ui-action ui-action--tonal" @click="resetFilters">
+                  {{ t('documentation.apiReference.clearFilters') }}
+                </button>
+              </template>
+            </EmptyState>
+          </div>
+
+          <div v-else class="space-y-9">
+            <section
+              v-for="domain in filteredDomains"
+              :id="`domain-${domain.key}`"
+              :key="domain.key"
+              :data-testid="`openapi-section-${domain.key}`"
+              class="space-y-3 scroll-mt-6"
+            >
+              <div class="space-y-1">
+                <div class="flex items-center gap-2.5">
+                  <h2 class="text-xl font-bold">
+                    {{ domain.title }}
+                  </h2>
+                  <span class="rounded-full bg-[var(--md-sys-color-surface-container-high)] px-2.5 py-0.5 text-xs font-medium tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
+                    {{ domain.endpoints.length }}
+                  </span>
+                </div>
+                <p v-if="domain.description" class="text-sm text-[var(--md-sys-color-on-surface-variant)]">
+                  {{ domain.description }}
+                </p>
+              </div>
+
+              <div class="space-y-2.5">
+                <OpenApiEndpointCard
+                  v-for="endpoint in domain.endpoints"
+                  :key="endpoint.id"
+                  :endpoint="endpoint"
+                  :schemas="catalog.schemas"
+                />
+              </div>
+            </section>
+          </div>
+        </div>
+      </article>
     </div>
 
     <!-- Mobile Bottom Sheet: API Domains & Developer Guides -->

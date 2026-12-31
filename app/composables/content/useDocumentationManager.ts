@@ -16,7 +16,7 @@ export function useDocumentationManager() {
   const categories = ref<DocumentCategory[]>([]), documents = ref<DocumentSummary[]>([])
   const loading = ref(true), failed = ref(false), saving = ref(false), categoryOpen = ref(false)
   const showFilters = ref(false)
-  const pendingDelete = ref<{ kind: 'category'; item: DocumentCategory } | { kind: 'document'; item: DocumentSummary } | null>(null)
+  const pendingDelete = ref<{ kind: 'category', item: DocumentCategory } | { kind: 'document', item: DocumentSummary } | null>(null)
   let mounted = false
   const categoryId = ref<string | null>(null)
   const categoryForm = reactive<DocumentCategoryWrite>({ slug: '', title: '', description: '', position: 0, version: 0 })
@@ -34,8 +34,7 @@ export function useDocumentationManager() {
       categories.value = catalog; documents.value = result.content; totalPages.value = result.totalPages; totalElements.value = result.totalElements
       // Keep navigation for empty filtered results, but hide it until a catalog is available.
       showFilters.value = result.totalElements > 0 || Boolean(keyword.value.trim() || selectedCategory.value)
-    } catch (error) { if (request.current()) { failed.value = true; feedback.error(error instanceof Error ? error : t('documentation.requestFailed')) } }
-    finally { if (request.current()) loading.value = false; request.finish() }
+    } catch (error) { if (request.current()) { failed.value = true; feedback.error(error instanceof Error ? error : t('documentation.requestFailed')) } } finally { if (request.current()) loading.value = false; request.finish() }
   }
   function editCategory(category?: DocumentCategory) {
     if (saving.value) return
@@ -53,8 +52,7 @@ export function useDocumentationManager() {
       if (category) categoryOpen.value = false
       onSuccess?.()
       await load()
-    } catch (error) { if (request.current()) feedback.error(error instanceof Error ? error : t('documentation.requestFailed')) }
-    finally { if (request.current()) saving.value = false; request.finish() }
+    } catch (error) { if (request.current()) feedback.error(error instanceof Error ? error : t('documentation.requestFailed')) } finally { if (request.current()) saving.value = false; request.finish() }
   }
   const saveCategory = () => mutate(signal => saveDocumentCategory(categoryId.value, { ...categoryForm }, { apiBase, signal }), true)
   function removeCategory(category: DocumentCategory) {

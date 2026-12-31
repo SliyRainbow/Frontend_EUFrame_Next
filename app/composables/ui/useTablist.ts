@@ -3,21 +3,21 @@ import { computed, nextTick, ref, toValue, useId, type ComputedRef, type MaybeRe
 export type TablistOrientation = 'horizontal' | 'vertical' | 'grid'
 
 export interface TablistTabAttrs {
-  id: string
-  role: 'tab'
+  'id': string
+  'role': 'tab'
   'aria-selected': 'true' | 'false'
-  tabindex: 0 | -1
+  'tabindex': 0 | -1
   'aria-controls'?: string
 }
 
 export interface TablistPanelAttrs {
-  id: string
-  role: 'tabpanel'
+  'id': string
+  'role': 'tabpanel'
   'aria-labelledby': string
 }
 
 export interface TablistRootAttrs {
-  role: 'tablist'
+  'role': 'tablist'
   'aria-orientation'?: 'vertical'
 }
 
@@ -164,7 +164,7 @@ export function useTablist<T extends string | number = string>(
 
   const tablistAttrs = computed<TablistRootAttrs>(() => (
     resolvedOrientation.value === 'vertical'
-      ? { role: 'tablist', 'aria-orientation': 'vertical' }
+      ? { 'role': 'tablist', 'aria-orientation': 'vertical' }
       : { role: 'tablist' }
   ))
 
@@ -173,10 +173,10 @@ export function useTablist<T extends string | number = string>(
     const mounted = options.isPanelMounted ? options.isPanelMounted(key) : true
     const controlledId = mounted ? panelId(key) : undefined
     const attrs: TablistTabAttrs = {
-      id: tabId(key),
-      role: 'tab',
+      'id': tabId(key),
+      'role': 'tab',
       'aria-selected': active ? 'true' : 'false',
-      tabindex: active ? 0 : -1
+      'tabindex': active ? 0 : -1
     }
     if (controlledId) {
       attrs['aria-controls'] = controlledId
@@ -187,8 +187,8 @@ export function useTablist<T extends string | number = string>(
   function panelAttrs(key?: T): TablistPanelAttrs {
     const targetKey = key !== undefined ? key : resolvedActiveKey.value
     return {
-      id: panelId(targetKey),
-      role: 'tabpanel',
+      'id': panelId(targetKey),
+      'role': 'tabpanel',
       'aria-labelledby': tabId(targetKey)
     }
   }

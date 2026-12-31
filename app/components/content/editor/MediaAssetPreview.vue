@@ -106,7 +106,9 @@ onBeforeUnmount(() => observer?.disconnect())
         {{ asset.originalFilename }}
       </p>
       <p class="mt-0.5 truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">
-        {{ kindLabel }}<template v-if="detailText"> · {{ detailText }}</template>
+        {{ kindLabel }}<template v-if="detailText">
+          · {{ detailText }}
+        </template>
       </p>
     </div>
   </div>
@@ -158,17 +160,19 @@ onBeforeUnmount(() => observer?.disconnect())
 
     <div class="flex min-w-0 items-start gap-3 px-3 py-2.5">
       <div class="min-w-0 flex-1">
-      <p class="truncate text-sm font-semibold text-[var(--md-sys-color-on-surface)]" :title="asset.originalFilename">
-        {{ asset.originalFilename }}
-      </p>
-      <p class="mt-0.5 truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">
-        {{ kindLabel }} · {{ asset.mimeType }}
-      </p>
-      <p v-if="detailText" class="mt-0.5 truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">
-        {{ detailText }}
-      </p>
+        <p class="truncate text-sm font-semibold text-[var(--md-sys-color-on-surface)]" :title="asset.originalFilename">
+          {{ asset.originalFilename }}
+        </p>
+        <p class="mt-0.5 truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">
+          {{ kindLabel }} · {{ asset.mimeType }}
+        </p>
+        <p v-if="detailText" class="mt-0.5 truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">
+          {{ detailText }}
+        </p>
       </div>
-      <div v-if="$slots.actions" class="shrink-0"><slot name="actions" /></div>
+      <div v-if="$slots.actions" class="shrink-0">
+        <slot name="actions" />
+      </div>
     </div>
   </div>
 </template>

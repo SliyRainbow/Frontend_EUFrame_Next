@@ -75,7 +75,7 @@ export function useMessagesPage() {
     && !imageUploading.value
     && (draft.value.trim().length > 0 || Boolean(pendingMediaAssetId.value))
   )
-  const tabs: { key: MessageCenterTab; labelKey: string; icon: string }[] = [
+  const tabs: { key: MessageCenterTab, labelKey: string, icon: string }[] = [
     { key: 'chats', labelKey: 'messages.tabs.chats', icon: 'i-lucide-message-circle' },
     { key: 'system', labelKey: 'messages.tabs.system', icon: 'i-lucide-megaphone' },
     { key: 'interactions', labelKey: 'messages.tabs.interactions', icon: 'i-lucide-heart' }

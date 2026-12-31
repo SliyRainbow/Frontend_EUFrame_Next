@@ -60,8 +60,7 @@ export function useDocumentationEditor(id: MaybeRefOrGetter<string>) {
       if (!request.current()) return
       assign(document)
       feedback.success(t('documentation.saved'))
-    } catch (error) { if (request.current()) feedback.error(error instanceof Error ? error : t('documentation.requestFailed')) }
-    finally { if (request.current()) saving.value = false; request.finish() }
+    } catch (error) { if (request.current()) feedback.error(error instanceof Error ? error : t('documentation.requestFailed')) } finally { if (request.current()) saving.value = false; request.finish() }
   }
   watch(() => `${sessionKey.value}:${toValue(id)}`, load, { immediate: true })
   onMounted(() => { mounted = true; void load() })

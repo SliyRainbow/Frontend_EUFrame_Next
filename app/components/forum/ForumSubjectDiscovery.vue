@@ -5,7 +5,7 @@ import LoadErrorState from '../ui/LoadErrorState.vue'
 import { useForumSubjectSearch } from '../../composables/forum/useForumSubjectSearch'
 import { forumSubjectRoute, FORUM_SUBJECT_MAX_LENGTH, type ForumSubject } from '../../features/forum/model/subject'
 
-const props = withDefaults(defineProps<{ items: ForumSubject[]; loaded?: boolean; pending: boolean; error: unknown; activeId: string | null }>(), { loaded: true })
+const props = withDefaults(defineProps<{ items: ForumSubject[], loaded?: boolean, pending: boolean, error: unknown, activeId: string | null }>(), { loaded: true })
 const emit = defineEmits<{ retry: [] }>()
 const { t, n } = useI18n()
 const query = ref('')
@@ -29,7 +29,9 @@ function retry() { if (searching.value) void results.retry(); else emit('retry')
       <input v-model="query" type="search" :maxlength="FORUM_SUBJECT_MAX_LENGTH" :aria-label="t('forum.subject.search')" :placeholder="t('forum.subject.search')" data-testid="forum-subject-discovery-search">
     </label>
     <LoadErrorState v-if="error" compact :message="t('common.loadFailed')" :pending="pending" @retry="retry" />
-    <div v-else-if="showLoading" class="space-y-2" aria-hidden="true"><div v-for="i in 4" :key="i" class="ef-shimmer h-10 rounded-[var(--md-sys-shape-medium)]" /></div>
+    <div v-else-if="showLoading" class="space-y-2" aria-hidden="true">
+      <div v-for="i in 4" :key="i" class="ef-shimmer h-10 rounded-[var(--md-sys-shape-medium)]" />
+    </div>
     <ul v-else-if="rows.length" class="forum-subjects__list">
       <li v-for="(item, index) in rows" :key="item.id">
         <NuxtLink :to="forumSubjectRoute(item.id)" :aria-current="item.id === activeId ? 'page' : undefined" class="forum-subjects__item" :data-testid="`forum-subject-discovery-${item.id}`">
@@ -45,7 +47,9 @@ function retry() { if (searching.value) void results.retry(); else emit('retry')
         </NuxtLink>
       </li>
     </ul>
-    <p v-else class="px-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('forum.subject.noResults') }}</p>
+    <p v-else class="px-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">
+      {{ t('forum.subject.noResults') }}
+    </p>
   </section>
 </template>
 

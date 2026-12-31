@@ -35,7 +35,7 @@ const api = vi.hoisted(() => ({
   cancelWithdrawal: vi.fn()
 }))
 // 只替换发请求的函数；isWithdrawalStale 用真的，页面认「过时」的口径才算被测到
-vi.mock('../../app/features/commerce/api/merchantFinance', async (importOriginal) => ({
+vi.mock('../../app/features/commerce/api/merchantFinance', async importOriginal => ({
   ...(await importOriginal<typeof import('../../app/features/commerce/api/merchantFinance')>()),
   ...api
 }))
@@ -78,7 +78,7 @@ function settlement(overrides: Partial<Settlement> = {}): Settlement {
   }
 }
 
-function pageOf<T>(content: T[], overrides: { totalElements?: number; totalPages?: number; number?: number } = {}) {
+function pageOf<T>(content: T[], overrides: { totalElements?: number, totalPages?: number, number?: number } = {}) {
   return { content, totalElements: content.length, totalPages: content.length ? 1 : 0, number: 0, size: 20, ...overrides }
 }
 
@@ -154,7 +154,7 @@ describe('MerchantFinancePage', () => {
 
   it('clears financial data on logout and ignores a pending private overview', async () => {
     let resolve!: (value: MerchantFunds) => void
-    api.fetchSettlementSummary.mockReturnValue(new Promise(res => { resolve = res }))
+    api.fetchSettlementSummary.mockReturnValue(new Promise((res) => { resolve = res }))
     const wrapper = mount(MerchantFinancePage, { global })
     await flushPromises()
     useAuthSession().invalidateSession()
@@ -169,7 +169,7 @@ describe('MerchantFinancePage', () => {
   it('does not send follow-up finance reads for the previous account after cancellation returns', async () => {
     serve({ withdrawals: [withdrawal()] })
     let resolve!: (value: Withdrawal) => void
-    api.cancelWithdrawal.mockReturnValue(new Promise(res => { resolve = res }))
+    api.cancelWithdrawal.mockReturnValue(new Promise((res) => { resolve = res }))
     const wrapper = await mountPage()
     await wrapper.get('[data-testid="merchant-withdrawal-cancel-5"]').trigger('click')
     await wrapper.get('[data-testid="merchant-finance-cancel-confirm"]').trigger('click')
@@ -185,7 +185,7 @@ describe('MerchantFinancePage', () => {
 
   it('clears a payout form on logout and ignores the previous save result', async () => {
     let resolve!: (value: PayoutAccount) => void
-    api.savePayoutAccount.mockReturnValue(new Promise(res => { resolve = res }))
+    api.savePayoutAccount.mockReturnValue(new Promise((res) => { resolve = res }))
     const wrapper = await mountPage()
     await wrapper.get('[data-testid="merchant-finance-account-edit"]').trigger('click')
     await fill(wrapper, 'merchant-payout-account-holder', '旧账户')

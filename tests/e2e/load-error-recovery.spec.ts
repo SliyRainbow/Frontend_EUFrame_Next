@@ -29,21 +29,25 @@ for (const section of sections) {
     test.setTimeout(60_000)
     await page.emulateMedia({ reducedMotion: 'reduce' })
     const externalIcons: string[] = []
-    page.on('request', request => { if (/iconify\.(design|net)/.test(request.url())) externalIcons.push(request.url()) })
+    page.on('request', (request) => { if (/iconify\.(design|net)/.test(request.url())) externalIcons.push(request.url()) })
     await page.route('**/api/v1/content/taxonomy**', route => fulfill(route, { terms: [] }))
     await page.route('**/api/v1/system/settings', route => fulfill(route, {}))
     await page.route('**/api/v1/forum/boards**', route => fulfill(route, []))
     await page.route('**/api/v1/content/feed**', route => fulfill(route, { items: [], hasMore: false, nextCursor: null, size: 20 }))
     let requests = 0
     let failing = true
-    await page.route(/\/api\/v1\/recommendations(?:\?.*)?$/, route => {
+    await page.route(/\/api\/v1\/recommendations(?:\?.*)?$/, (route) => {
       requests++
-      if (failing) return route.fulfill({ status: 503, contentType: 'application/problem+json', json: apiProblem(503, "api.unavailable", "Unavailable") })
+      if (failing) return route.fulfill({ status: 503, contentType: 'application/problem+json', json: apiProblem(503, 'api.unavailable', 'Unavailable') })
       const type = section.type
-      const preview = type === 'VIDEO' ? { kind: type, durationMs: 60000 }
-        : type === 'MUSIC' ? { kind: type, artist: '', album: '', durationMs: 60000 }
-          : type === 'LITERATURE' ? { kind: type, wordCount: 2000, readingMinutes: 7 }
-            : type === 'GALLERY' ? { kind: type, layoutStyle: 'MASONRY', aspectRatio: '16:9' }
+      const preview = type === 'VIDEO'
+        ? { kind: type, durationMs: 60000 }
+        : type === 'MUSIC'
+          ? { kind: type, artist: '', album: '', durationMs: 60000 }
+          : type === 'LITERATURE'
+            ? { kind: type, wordCount: 2000, readingMinutes: 7 }
+            : type === 'GALLERY'
+              ? { kind: type, layoutStyle: 'MASONRY', aspectRatio: '16:9' }
               : { kind: type, engine: '' }
       return fulfill(route, { items: [{
         id: '987654', authorId: '42', type, title: '恢复后的作品', summary: '作品介绍', cover: null,
@@ -61,7 +65,7 @@ for (const section of sections) {
     for (const width of widths) {
       await page.setViewportSize({ width, height: 960 })
       for (const theme of ['light', 'dark', 'custom']) {
-        await page.evaluate(theme => {
+        await page.evaluate((theme) => {
           document.documentElement.classList.toggle('dark', theme === 'dark')
           if (theme === 'custom') document.documentElement.style.setProperty('--md-sys-color-primary', '#6c386f')
           else document.documentElement.style.removeProperty('--md-sys-color-primary')

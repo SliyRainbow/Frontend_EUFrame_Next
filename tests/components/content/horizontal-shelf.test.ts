@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils'
 import HorizontalShelf from '../../../app/components/content/common/HorizontalShelf.vue'
+
 const global = { stubs: { UIcon: { template: '<span />' } } }
 describe('HorizontalShelf', () => {
   it('renders title, subtitle, native scroller, slots and disabled boundaries', () => {

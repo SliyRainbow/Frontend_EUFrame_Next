@@ -16,9 +16,9 @@ test.beforeEach(async ({ context }) => {
   let signedIn = false
   await context.route('**/api/v1/me/profile', route => route.fulfill({
     status: signedIn ? 200 : 401, contentType: 'application/json',
-    body: JSON.stringify(signedIn ? { data: profile } : apiProblem(401, "api.authentication_required"))
+    body: JSON.stringify(signedIn ? { data: profile } : apiProblem(401, 'api.authentication_required'))
   }))
-  await context.route('**/api/v1/auth/login', async route => {
+  await context.route('**/api/v1/auth/login', async (route) => {
     signedIn = true
     await route.fulfill({ contentType: 'application/json', headers: { 'set-cookie': 'euframe_session_hint=1; Path=/; SameSite=Lax' },
       body: JSON.stringify({ data: profile }) })
@@ -34,12 +34,12 @@ async function loginAndReturn(page: Page, returnPath: string) {
 
 test('a failed payment query stays retryable and does not ask for another payment', async ({ page }) => {
   let queries = 0
-  await page.route('**/api/v1/commerce/orders/42/payment/sync', async route => {
+  await page.route('**/api/v1/commerce/orders/42/payment/sync', async (route) => {
     queries++
     expect(route.request().method()).toBe('POST')
     expect(route.request().headers()['x-euframe-csrf']).toBe('1')
     if (queries === 1) {
-      await route.fulfill({ status: 502, contentType: 'application/problem+json', body: JSON.stringify(apiProblem(502, "api.unavailable")) })
+      await route.fulfill({ status: 502, contentType: 'application/problem+json', body: JSON.stringify(apiProblem(502, 'api.unavailable')) })
       return
     }
     await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data: {
@@ -63,14 +63,14 @@ test('recharge return retains its reference through failure and confirms the sam
       content: [], number: 0, size: 20, totalElements: 0, totalPages: 0, first: true, last: true, empty: true
     } })
   }))
-  await page.route('**/api/v1/commerce/payments/recharges/R42/sync', async route => {
+  await page.route('**/api/v1/commerce/payments/recharges/R42/sync', async (route) => {
     queries++
     expect(route.request().method()).toBe('POST')
     await route.fulfill(queries === 1
-      ? { status: 502, contentType: 'application/json', body: JSON.stringify(apiProblem(502, "api.unavailable")) }
+      ? { status: 502, contentType: 'application/json', body: JSON.stringify(apiProblem(502, 'api.unavailable')) }
       : { contentType: 'application/json', body: JSON.stringify({ data: {
-        payNo: 'R42', status: 'PAID', amount: '0.10', paidAt: '2026-09-21T12:00:00Z'
-      } }) })
+          payNo: 'R42', status: 'PAID', amount: '0.10', paidAt: '2026-09-21T12:00:00Z'
+        } }) })
   })
   await loginAndReturn(page, '/account/wallet?payNo=R42')
   await expect(page.getByTestId('account-wallet-recharge-retry')).toBeVisible()
@@ -91,15 +91,17 @@ test('a full document return with matching payment references confirms after ses
   let queries = 0
   await page.route('**/api/v1/me/wallet/records?**', route => route.fulfill({
     contentType: 'application/json', body: JSON.stringify({ data: {
-      content: credited ? [{ id: 'ENTRY:12', userId: '42', type: 'BALANCE', amount: '0.01', description: `账户充值 ${payNo}`,
-        createTime: '2026-09-21T15:23:22Z', recharge: { payNo, status: 'PAID', amount: '0.01', channel: 'EPAY' } }] : [],
+      content: credited
+        ? [{ id: 'ENTRY:12', userId: '42', type: 'BALANCE', amount: '0.01', description: `账户充值 ${payNo}`,
+            createTime: '2026-09-21T15:23:22Z', recharge: { payNo, status: 'PAID', amount: '0.01', channel: 'EPAY' } }]
+        : [],
       number: 0, size: 20, totalElements: credited ? 1 : 0, totalPages: credited ? 1 : 0, first: true, last: true, empty: !credited
     } })
   }))
   await context.route('**/api/v1/auth/refresh', route => route.fulfill({
     contentType: 'application/json', body: JSON.stringify({ data: { refreshed: true } })
   }))
-  await page.route(`**/api/v1/commerce/payments/recharges/${payNo}/sync`, async route => {
+  await page.route(`**/api/v1/commerce/payments/recharges/${payNo}/sync`, async (route) => {
     expect(route.request().method()).toBe('POST')
     queries++
     credited = true
@@ -175,18 +177,19 @@ for (const theme of ['dark', 'light']) {
   })
 }
 
-
 test('the buyer chooses WeChat on the site before posting the signed recharge form', async ({ page, context, baseURL, isMobile }, info) => {
   await context.addCookies([{ name: 'euframe_color_mode_v2', value: isMobile ? 'light' : 'dark', url: baseURL! }])
   // This suite mocks the backend, including its configured payment origin. Keep the fixture CSP exact.
-  await page.route(url => ['/', '/account/wallet'].includes(url.pathname), async route => {
+  await page.route(url => ['/', '/account/wallet'].includes(url.pathname), async (route) => {
     if (route.request().resourceType() !== 'document') { await route.fallback(); return }
     const response = await route.fetch()
     const headers = response.headers()
     const policy = headers['content-security-policy']
-    await route.fulfill({ response, headers: { ...headers, ...(policy ? {
-      'content-security-policy': policy.replace(/form-action[^;]*;/, "form-action 'self' https://pay.example.test;")
-    } : {}) } })
+    await route.fulfill({ response, headers: { ...headers, ...(policy
+      ? {
+          'content-security-policy': policy.replace(/form-action[^;]*;/, 'form-action \'self\' https://pay.example.test;')
+        }
+      : {}) } })
   })
 
   await page.route('**/api/v1/me/wallet/records?**', route => route.fulfill({ json: { data: {
@@ -196,12 +199,12 @@ test('the buyer chooses WeChat on the site before posting the signed recharge fo
     recharge: { presetAmounts: ['10', '20', '50', '80', '100', '500'], notice: '请核对充值金额。\n到账后可在余额记录中查看。' }
   } } }))
   await page.route('**/api/v1/commerce/payments/channels', route => route.fulfill({ json: { data: ['ALIPAY', 'WECHAT'] } }))
-  await page.route('**/api/v1/commerce/payments/recharges', async route => {
+  await page.route('**/api/v1/commerce/payments/recharges', async (route) => {
     expect(route.request().postDataJSON()).toEqual({ amount: '0.10', channel: 'WECHAT' })
     expect(route.request().headers()['x-euframe-csrf']).toBe('1')
     await route.fulfill({ json: { data: { payNo: 'RCHANNEL', amount: '0.10', payment: paymentForm({ type: 'wxpay', out_trade_no: 'RCHANNEL' }) } } })
   })
-  await page.route('https://pay.example.test/**', async route => {
+  await page.route('https://pay.example.test/**', async (route) => {
     expect(route.request().method()).toBe('POST')
     expect(new URL(route.request().url()).search).toBe('')
     const fields = Object.fromEntries(new URLSearchParams(route.request().postData() ?? ''))

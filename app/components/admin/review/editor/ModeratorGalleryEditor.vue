@@ -26,7 +26,7 @@ const emit = defineEmits<{
   'update:images': [images: GalleryImageDraft[]]
   'update:policy': [assetId: string, policy: DownloadPolicy]
   'batch-policy': [assetIds: string[], policy: DownloadPolicy]
-  'asset-uploaded': [asset: { assetId: string; filename: string; previewUrl?: string }]
+  'asset-uploaded': [asset: { assetId: string, filename: string, previewUrl?: string }]
 }>()
 
 const SECTION = 'admin.content.review.moderatorEditor.galleryImages'
@@ -143,7 +143,9 @@ function replaceImageFromLibrary(index: number) {
             @change="batchPolicy = textOf($event) as DownloadPolicy"
           >
             <md-select-option v-for="opt in policyOptions" :key="opt.value" :value="opt.value" :display-text="opt.label">
-              <div slot="headline">{{ opt.label }}</div>
+              <div slot="headline">
+                {{ opt.label }}
+              </div>
             </md-select-option>
           </md-outlined-select>
           <md-text-button
@@ -254,7 +256,9 @@ function replaceImageFromLibrary(index: number) {
               @change="setPolicy(image.assetId, $event)"
             >
               <md-select-option v-for="opt in policyOptions" :key="opt.value" :value="opt.value" :display-text="opt.label">
-                <div slot="headline">{{ opt.label }}</div>
+                <div slot="headline">
+                  {{ opt.label }}
+                </div>
               </md-select-option>
             </md-outlined-select>
             <md-icon-button
@@ -282,7 +286,9 @@ function replaceImageFromLibrary(index: number) {
       </article>
     </div>
 
-    <p v-if="uploadMessage" class="upload-status" aria-live="polite">{{ uploadMessage }}</p>
+    <p v-if="uploadMessage" class="upload-status" aria-live="polite">
+      {{ uploadMessage }}
+    </p>
   </section>
 </template>
 

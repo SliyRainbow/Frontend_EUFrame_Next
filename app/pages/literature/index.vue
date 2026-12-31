@@ -25,7 +25,9 @@ useSeo({
 
 <template>
   <div>
-    <h1 v-if="!activeCategory" class="sr-only">{{ t('pages.literature.title') }}</h1>
+    <h1 v-if="!activeCategory" class="sr-only">
+      {{ t('pages.literature.title') }}
+    </h1>
     <div v-if="activeCategory" class="mx-auto w-full max-w-[96rem]">
       <ContentCategoryHeader
         :back-to="section.path"
@@ -34,7 +36,6 @@ useSeo({
         :description="categoryDescription"
       />
     </div>
-
 
     <ContentDiscoverySection type="LITERATURE" :hero="popular">
       <template #hero>

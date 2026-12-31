@@ -27,34 +27,34 @@ describe('root entry lazy-loading regression guards', () => {
     const source = readAppFile('app/app.vue')
     expect(source).not.toMatch(/^\s*import\s+[^\n]*MusicImmersiveOverlay\.vue/m)
     expect(source).not.toMatch(/^\s*import\s+[^\n]*AuthDialog\.vue/m)
-    expect(source).toContain("defineAsyncComponent(() => import('./components/content/music/MusicImmersiveOverlay.vue'))")
-    expect(source).toContain("defineAsyncComponent(() => import('./components/auth/AuthDialog.vue'))")
+    expect(source).toContain('defineAsyncComponent(() => import(\'./components/content/music/MusicImmersiveOverlay.vue\'))')
+    expect(source).toContain('defineAsyncComponent(() => import(\'./components/auth/AuthDialog.vue\'))')
     expect(source).not.toMatch(/^\s*await\s+/m)
   })
 
   it('keeps AdminCommandPalette out of static imports in AppTopbar.vue', () => {
     const source = readAppFile('app/components/layout/AppTopbar.vue')
     expect(source).not.toMatch(/^\s*import\s+[^\n]*AdminCommandPalette\.vue/m)
-    expect(source).toContain("defineAsyncComponent(() => import('./AdminCommandPalette.vue'))")
+    expect(source).toContain('defineAsyncComponent(() => import(\'./AdminCommandPalette.vue\'))')
   })
 
   it('keeps ImageLightbox out of static imports in ImageLightboxHost.vue', () => {
     const source = readAppFile('app/components/content/common/ImageLightboxHost.vue')
     expect(source).not.toMatch(/^\s*import\s+[^\n]*ImageLightbox\.vue/m)
-    expect(source).toContain("defineAsyncComponent(() => import('./ImageLightbox.vue'))")
+    expect(source).toContain('defineAsyncComponent(() => import(\'./ImageLightbox.vue\'))')
   })
 
   it('keeps SignInCalendar and popover body out of static imports in CheckInPopover.vue', () => {
     const source = readAppFile('app/components/layout/CheckInPopover.vue')
     expect(source).not.toMatch(/^\s*import\s+[^\n]*SignInCalendar\.vue/m)
     expect(source).not.toMatch(/^\s*import\s+[^\n]*CheckInPopoverPanel\.vue/m)
-    expect(source).toContain("defineAsyncComponent(() => import('./CheckInPopoverPanel.vue'))")
+    expect(source).toContain('defineAsyncComponent(() => import(\'./CheckInPopoverPanel.vue\'))')
   })
 
   it('keeps gsap out of static imports in app/utils/routeTransition.ts', () => {
     const source = readAppFile('app/utils/routeTransition.ts')
     expect(source).not.toMatch(/^\s*import\s+(?!type\b)[^\n]*['"]gsap['"]/m)
-    expect(source).toContain("import('gsap')")
+    expect(source).toContain('import(\'gsap\')')
   })
 
   it('keeps gsap out of static imports in HomeFeedPanel.vue and ProductPrice.vue', () => {
@@ -64,20 +64,20 @@ describe('root entry lazy-loading regression guards', () => {
     ]) {
       const source = readAppFile(file)
       expect(source).not.toMatch(/^\s*import\s+(?!type\b)[^\n]*['"]gsap['"]/m)
-      expect(source).toContain("import('gsap')")
+      expect(source).toContain('import(\'gsap\')')
     }
   })
 
   it('keeps extended Lucide icons out of static imports in app/utils/iconRegistry.ts', () => {
     const source = readAppFile('app/utils/iconRegistry.ts')
     expect(source).not.toMatch(/^\s*import\s+[^\n]*lucideIconsExtended/m)
-    expect(source).toContain("import('./lucideIconsExtended')")
+    expect(source).toContain('import(\'./lucideIconsExtended\')')
   })
 
   it('keeps extended MDI icons out of static imports in app/utils/iconRegistry.ts', () => {
     const source = readAppFile('app/utils/iconRegistry.ts')
     expect(source).not.toMatch(/^\s*import\s+[^\n]*mdiIconsExtended/m)
-    expect(source).toContain("import('./mdiIconsExtended')")
+    expect(source).toContain('import(\'./mdiIconsExtended\')')
   })
 
   it('keeps static core icon collections within the 25 KB root bundle byte budget', () => {

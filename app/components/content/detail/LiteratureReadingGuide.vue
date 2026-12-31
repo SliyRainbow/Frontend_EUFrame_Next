@@ -11,7 +11,7 @@ import ActionLink from '../../ui/ActionLink.vue'
 import LiteratureTableOfContents from './LiteratureTableOfContents.vue'
 
 type ReadingWork = Pick<LiteratureDetailDTO, 'id' | 'title' | 'coverUrl' | 'coverWidth' | 'coverHeight' | 'wordCount' | 'readingMinutes' | 'chapters' | 'latestChapterAt'>
-const props = withDefaults(defineProps<{ work: ReadingWork; showCover?: boolean; loading?: boolean }>(), { showCover: false, loading: false })
+const props = withDefaults(defineProps<{ work: ReadingWork, showCover?: boolean, loading?: boolean }>(), { showCover: false, loading: false })
 const emit = defineEmits<{ 'cover-error': [] }>()
 const { t, locale } = useI18n()
 const route = useRoute()
@@ -96,19 +96,29 @@ const metrics = computed(() => [
       </NuxtLink>
       <ContentMetricGrid v-if="loading || work.chapters.length" data-testid="literature-reading-metrics" class="literature-reading-guide__metrics">
         <template v-if="loading">
-          <div v-for="index in 4" :key="index"><div class="ef-shimmer h-4 w-16 max-w-full rounded" /><div class="ef-shimmer mt-1 h-5 w-24 max-w-full rounded" /></div>
+          <div v-for="index in 4" :key="index">
+            <div class="ef-shimmer h-4 w-16 max-w-full rounded" /><div class="ef-shimmer mt-1 h-5 w-24 max-w-full rounded" />
+          </div>
         </template>
         <template v-else>
           <div v-for="metric in metrics" :key="metric.key" :data-testid="`literature-reading-metric-${metric.key}`">
-            <dt class="flex items-center gap-1.5 text-xs text-[var(--md-sys-color-on-surface-variant)]"><UIcon :name="metric.icon" class="size-3.5 shrink-0" />{{ metric.label }}</dt>
-            <dd :data-testid="metric.key === 'chapters' ? 'literature-detail-chapter-count' : undefined" class="mt-1 break-words text-sm font-semibold tabular-nums [overflow-wrap:anywhere]">{{ metric.value }}</dd>
+            <dt class="flex items-center gap-1.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+              <UIcon :name="metric.icon" class="size-3.5 shrink-0" />{{ metric.label }}
+            </dt>
+            <dd :data-testid="metric.key === 'chapters' ? 'literature-detail-chapter-count' : undefined" class="mt-1 break-words text-sm font-semibold tabular-nums [overflow-wrap:anywhere]">
+              {{ metric.value }}
+            </dd>
           </div>
         </template>
       </ContentMetricGrid>
       <nav v-if="loading || primaryReadingPath" class="literature-reading-guide__actions" :aria-label="t('literature.detail.readingGuide')">
-        <template v-if="loading"><div class="ef-shimmer h-10 w-28 rounded-full" /><div class="ef-shimmer h-10 w-20 rounded-full" /></template>
+        <template v-if="loading">
+          <div class="ef-shimmer h-10 w-28 rounded-full" /><div class="ef-shimmer h-10 w-20 rounded-full" />
+        </template>
         <template v-else>
-          <ActionLink data-testid="literature-start-reading" :to="primaryReadingPath" icon="i-lucide-book-open-text">{{ primaryReadingLabel }}</ActionLink>
+          <ActionLink data-testid="literature-start-reading" :to="primaryReadingPath" icon="i-lucide-book-open-text">
+            {{ primaryReadingLabel }}
+          </ActionLink>
           <button ref="contentsToggle" type="button" data-testid="literature-browse-contents" :aria-expanded="contentsOpen" aria-controls="literature-toc" class="ui-action ui-action--tonal" @click="contentsOpen = !contentsOpen" @keydown.esc.stop.prevent="closeContents">
             {{ contentsOpen ? t('literature.detail.collapseToc') : t('literature.detail.toc') }}
             <UIcon :name="contentsOpen ? 'i-lucide-chevron-up' : 'i-lucide-list'" class="size-4 shrink-0" aria-hidden="true" />
@@ -121,7 +131,9 @@ const metrics = computed(() => [
       <div class="literature-reading-contents__body">
         <div class="mt-4 border-t border-[var(--md-sys-color-outline-variant)] pt-4">
           <div class="mb-3 flex items-center justify-between gap-2">
-            <h2 id="literature-guide-toc-title" class="text-sm font-semibold">{{ t('literature.detail.toc') }}</h2>
+            <h2 id="literature-guide-toc-title" class="text-sm font-semibold">
+              {{ t('literature.detail.toc') }}
+            </h2>
             <button
               v-if="work.chapters.length > 1"
               type="button"

@@ -8,10 +8,10 @@ import type { ContentArticleDetail } from '../../app/features/content/model/arti
 describe('正式内容 episode danmaku', () => {
   it('loads history by episode id rather than article id', async () => {
     const fetcher = vi.fn(async () => ({ data: {
-        items: [{ messageId: 'm', episodeId: '11', userId: '9', text: 'hi', time: 1.25, color: '#ff0000', mode: 0 }],
-        nextCursor: null,
-        hasMore: false
-      } }))
+      items: [{ messageId: 'm', episodeId: '11', userId: '9', text: 'hi', time: 1.25, color: '#ff0000', mode: 0 }],
+      nextCursor: null,
+      hasMore: false
+    } }))
 
     const result = await fetchVideoEpisodeDanmaku('11', { fetcher: fetcher as unknown as VideoEpisodeDanmakuFetchOptions['fetcher'] })
 
@@ -28,16 +28,16 @@ describe('正式内容 episode danmaku', () => {
       const cursor = options?.query?.cursor
       if (!cursor) {
         return { data: {
-            items: [{ messageId: 'm1', episodeId: '11', userId: null, text: 'one', time: 1, color: '#ffffff', mode: 0 }],
-            nextCursor: 'cursor-1',
-            hasMore: true
-          } }
+          items: [{ messageId: 'm1', episodeId: '11', userId: null, text: 'one', time: 1, color: '#ffffff', mode: 0 }],
+          nextCursor: 'cursor-1',
+          hasMore: true
+        } }
       }
       return { data: {
-          items: [{ messageId: 'm2', episodeId: '11', userId: null, text: 'two', time: 2, color: '#ffffff', mode: 0 }],
-          nextCursor: null,
-          hasMore: false
-        } }
+        items: [{ messageId: 'm2', episodeId: '11', userId: null, text: 'two', time: 2, color: '#ffffff', mode: 0 }],
+        nextCursor: null,
+        hasMore: false
+      } }
     })
 
     const result = await fetchVideoEpisodeDanmaku('11', {

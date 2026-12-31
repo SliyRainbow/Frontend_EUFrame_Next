@@ -70,7 +70,7 @@ describe('useAudioPlayer', () => {
     const { adapter, controller, tracks } = playbackHarness()
     tracks[0]!.sourceUrl = '/api/v1/media/7/content'
     let finish!: (value: object) => void
-    grants.get.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    grants.get.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve }))
     const playing = controller.playIndex(0)
     controller.pause()
     finish({ url: 'https://objects.example/stale', method: 'GET', headers: {}, credentials: 'omit' })

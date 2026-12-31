@@ -25,7 +25,7 @@ function changeEvent(value: string): Event {
 
 describe('useModeratorMediaEditor', () => {
   it('exposes translated policyOptions and resolves policyOf defaults reactively', () => {
-    const policies = ref<Record<string, DownloadPolicy>>({ '101': 'SIGNIN' })
+    const policies = ref<Record<string, DownloadPolicy>>({ 101: 'SIGNIN' })
     const onPolicyChange = vi.fn<(assetId: string, policy: DownloadPolicy) => void>()
     const { api, wrapper } = setupEditor({
       policies,
@@ -39,7 +39,7 @@ describe('useModeratorMediaEditor', () => {
     expect(api.policyOf('999')).toBe('ALLOW')
     expect(api.policyOf('')).toBe('ALLOW')
 
-    policies.value = { '101': 'PASS' }
+    policies.value = { 101: 'PASS' }
     expect(api.policyOf('101')).toBe('PASS')
     wrapper.unmount()
   })
@@ -64,7 +64,7 @@ describe('useModeratorMediaEditor', () => {
   })
 
   it('resolves assetLabel from assetNames with id and empty fallbacks', () => {
-    const assetNames = ref<Record<string, string>>({ '401': 'episode-01.mp4' })
+    const assetNames = ref<Record<string, string>>({ 401: 'episode-01.mp4' })
     const { api, wrapper } = setupEditor({
       policies: () => ({}),
       assetNames,
@@ -75,13 +75,13 @@ describe('useModeratorMediaEditor', () => {
     expect(api.assetLabel('402')).toBe('#402')
     expect(api.assetLabel('')).toBe('—')
 
-    assetNames.value = { '402': 'cover.png' }
+    assetNames.value = { 402: 'cover.png' }
     expect(api.assetLabel('402')).toBe('cover.png')
     wrapper.unmount()
   })
 
   it('resolves thumbUrl using previewUrls, API fallback, and brokenThumbs state', () => {
-    const previewUrls = ref<Record<string, string>>({ '501': 'blob:preview-501' })
+    const previewUrls = ref<Record<string, string>>({ 501: 'blob:preview-501' })
     const { api, wrapper } = setupEditor({
       policies: () => ({}),
       assetNames: () => ({}),

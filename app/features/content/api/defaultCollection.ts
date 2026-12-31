@@ -2,7 +2,7 @@ import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../
 
 export type CollectionVisibility = 'PUBLIC' | 'PRIVATE'
 export interface DefaultCollectionSettings { visibility: CollectionVisibility }
-interface Options { apiBase?: string; signal?: AbortSignal; fetcher?: Fetcher }
+interface Options { apiBase?: string, signal?: AbortSignal, fetcher?: Fetcher }
 const path = '/api/v1/collections/default/settings'
 
 export function fetchDefaultCollectionSettings(options: Options = {}) {

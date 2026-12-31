@@ -24,7 +24,7 @@ const specifications = {
   'lib/rules/no-internal-modules.js': {
     hash: 'e8e65c1449e1ade45229001595b08f33fc879c4673e0c9be9013dd1df87acd21',
     replacements: [
-      ["import { makeRe } from 'minimatch';", "import { Minimatch } from 'minimatch';", 1],
+      ['import { makeRe } from \'minimatch\';', 'import { Minimatch } from \'minimatch\';', 1],
       ['const allowRegexps =', `${helper}\n        const allowRegexps =`, 1],
       ['.map(p => makeRe(p))', '.map(pattern => createInternalModuleMatcher(pattern, Minimatch))', 2]
     ]
@@ -68,7 +68,7 @@ async function main() {
   const directory = fileURLToPath(new URL('../node_modules/eslint-plugin-import-x/', import.meta.url))
   const manifest = JSON.parse(await readFile(resolve(directory, 'package.json'), 'utf8'))
   if (manifest.version !== '4.17.1') throw new Error('Review the minimatch patch for the new eslint-plugin-import-x version')
-  const files = await Promise.all(Object.keys(specifications).map(async filename => {
+  const files = await Promise.all(Object.keys(specifications).map(async (filename) => {
     const path = resolve(directory, filename)
     const source = await readFile(path, 'utf8')
     return { path, source, patched: patchPluginSource(filename, source) }
@@ -80,7 +80,7 @@ async function main() {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  await main().catch(error => {
+  await main().catch((error) => {
     process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`)
     process.exitCode = 1
   })

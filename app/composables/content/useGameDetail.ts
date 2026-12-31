@@ -32,8 +32,8 @@ export function useGameDetail(id: string | Ref<string>, options: UseGameDetailOp
   const baseFetcher = options.fetcher ?? fetchCanonicalGameDetail
   const recommendationsFetcher = options.recommendationsFetcher ?? fetchCanonicalGameRecommendations
 
-  const { detail, pending, error, loaded, load, loadDeferred, deferredPending, deferredErrors, retrySection } =
-    useContentDetail<GameDetailView, FetchArticleDetailOptions>(id, {
+  const { detail, pending, error, loaded, load, loadDeferred, deferredPending, deferredErrors, retrySection }
+    = useContentDetail<GameDetailView, FetchArticleDetailOptions>(id, {
       fetcher: baseFetcher,
       createEmpty: createEmptyGameDetail,
       requestOptions: { apiBase: options.apiBase, authToken: options.authToken },

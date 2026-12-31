@@ -19,9 +19,9 @@ export type RefundRetryState = 'retry' | 'unknown' | 'processing' | null
 
 export function refundRetryState(afterSale: AfterSale, refunds: readonly Refund[]): RefundRetryState {
   if (afterSale.status !== 'REFUNDING') return null
-  if (refunds.some((refund) => refund.status === 'UNKNOWN')) return 'unknown'
-  if (refunds.some((refund) => refund.status === 'PROCESSING')) return 'processing'
-  return refunds.length > 0 && refunds.every((refund) => refund.status === 'FAILED') ? 'retry' : null
+  if (refunds.some(refund => refund.status === 'UNKNOWN')) return 'unknown'
+  if (refunds.some(refund => refund.status === 'PROCESSING')) return 'processing'
+  return refunds.length > 0 && refunds.every(refund => refund.status === 'FAILED') ? 'retry' : null
 }
 
 /** 人工核对的结论：钱已经退回买家（含在通道后台手工退掉的），或确实没退。 */

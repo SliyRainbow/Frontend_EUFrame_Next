@@ -71,7 +71,9 @@ async function retryLoad() {
     >
       <LoadErrorState v-if="loginRequired" :title="t('contentAccess.login')" icon="i-lucide-lock-keyhole" :message="t('contentAccess.membersOnly')" :retryable="false">
         <template #actions>
-          <md-filled-button data-testid="content-member-login" :disabled="!interactive" @click="openAuthDialog('login')">{{ t('contentAccess.login') }}</md-filled-button>
+          <md-filled-button data-testid="content-member-login" :disabled="!interactive" @click="openAuthDialog('login')">
+            {{ t('contentAccess.login') }}
+          </md-filled-button>
         </template>
       </LoadErrorState>
       <LoadErrorState v-else-if="failed" :message="missing ? notFoundMessage : failureMessage" :pending="retryPending" :retryable="!missing && Boolean(retry)" @retry="retryLoad" />

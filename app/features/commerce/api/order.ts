@@ -38,9 +38,9 @@ export interface CheckoutItemInput {
 }
 
 /** 报价与下单共用一种商品来源。 */
-export type QuoteInput =
-  | { items: CheckoutItemInput[]; cartItemIds?: never }
-  | { cartItemIds: string[]; items?: never }
+export type QuoteInput
+  = | { items: CheckoutItemInput[], cartItemIds?: never }
+    | { cartItemIds: string[], items?: never }
 
 export type CheckoutInput = QuoteInput & {
   /** 省略时使用买家的默认收货地址。 */
@@ -75,7 +75,7 @@ interface OrderQuoteApiView {
   totalPoints: number
   freeShippingOverAmount: ApiAmount
   freeShippingOverPoints: number | null
-  lines: { skuId: ApiId; unitPriceAmount: ApiAmount; unitPricePoints: number | null; quantity: number }[]
+  lines: { skuId: ApiId, unitPriceAmount: ApiAmount, unitPricePoints: number | null, quantity: number }[]
 }
 
 const BASE_PATH = '/api/v1/commerce/orders'
@@ -138,7 +138,7 @@ function mapOrderQuote(view: OrderQuoteApiView): OrderQuote {
     totalPoints: view.totalPoints,
     freeShippingOverAmount: normalizeAmount(view.freeShippingOverAmount),
     freeShippingOverPoints: view.freeShippingOverPoints ?? null,
-    lines: view.lines.map((line) => ({
+    lines: view.lines.map(line => ({
       skuId: normalizeId(line.skuId, 'quote line sku id'),
       unitAmount: normalizeAmount(line.unitPriceAmount),
       unitPoints: line.unitPricePoints ?? null,
@@ -148,7 +148,7 @@ function mapOrderQuote(view: OrderQuoteApiView): OrderQuote {
 }
 
 export async function fetchOrders(
-  params: { page: number; size: number; status?: OrderStatus | null; keyword?: string | null },
+  params: { page: number, size: number, status?: OrderStatus | null, keyword?: string | null },
   options: OrderRequestOptions = {}
 ): Promise<OrderPage> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
@@ -170,7 +170,7 @@ export async function fetchOrderDetail(
 ): Promise<OrderDetail> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const detail = await unwrap(
-    () => fetcher<{ order: OrderApiView; events: OrderEventApiRecord[] }>(
+    () => fetcher<{ order: OrderApiView, events: OrderEventApiRecord[] }>(
       `${BASE_PATH}/${encodeURIComponent(orderId)}`,
       buildOptions({ apiBase: options.apiBase, signal: options.signal })),
     'api.commerce.fetchOrderDetail'
@@ -239,7 +239,7 @@ export async function payOrder(
 ): Promise<PayResult> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const result = await unwrap(
-    () => fetcher<{ order: OrderApiView; payment: PaymentForm | null }>(`${BASE_PATH}/${encodeURIComponent(orderId)}/pay`,
+    () => fetcher<{ order: OrderApiView, payment: PaymentForm | null }>(`${BASE_PATH}/${encodeURIComponent(orderId)}/pay`,
       buildOptions({ apiBase: options.apiBase, method: 'POST', body: { method, ...(options.channel ? { channel: options.channel } : {}) }, signal: options.signal })),
     'api.commerce.payOrder'
   )
@@ -252,7 +252,7 @@ export async function payOrder(
  */
 export async function payOrdersBatch(
   orderIds: readonly string[],
-  options: OrderRequestOptions & { channel: OnlinePaymentChannel; returnTarget?: string }
+  options: OrderRequestOptions & { channel: OnlinePaymentChannel, returnTarget?: string }
 ): Promise<PayBatchResult> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const result = await unwrap(
@@ -274,7 +274,7 @@ export async function payOrdersBatch(
     groupId: normalizeId(result.groupId, 'payment group id'),
     outTradeNo: result.outTradeNo,
     totalAmount: normalizeAmount(result.totalAmount) ?? '0',
-    orderIds: result.orderIds.map((id) => normalizeId(id, 'payment group order id')),
+    orderIds: result.orderIds.map(id => normalizeId(id, 'payment group order id')),
     orders: result.orders.map(mapOrder),
     payment: result.payment,
     launchUrl: result.launchUrl ?? null
@@ -298,7 +298,7 @@ export async function syncPaymentGroup(
     status: result.status,
     totalAmount: normalizeAmount(result.totalAmount) ?? '0',
     paidAt: result.paidAt ?? null,
-    orderIds: result.orderIds.map((id) => normalizeId(id, 'payment group order id')),
+    orderIds: result.orderIds.map(id => normalizeId(id, 'payment group order id')),
     orders: result.orders.map(mapOrder)
   }
 }

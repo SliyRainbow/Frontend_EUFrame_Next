@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { safeImageUrl } from '../../../utils/safeUrl'
 
-const props = withDefaults(defineProps<{ src?: string | null; loading?: 'eager' | 'lazy' }>(), { src: null, loading: 'lazy' })
+const props = withDefaults(defineProps<{ src?: string | null, loading?: 'eager' | 'lazy' }>(), { src: null, loading: 'lazy' })
 const avatarUrl = computed(() => safeImageUrl(props.src))
 const failedUrl = ref('')
 const avatarImage = ref<HTMLImageElement | null>(null)
@@ -20,7 +20,8 @@ function onError(event: Event) {
   <span data-testid="content-publisher-avatar" class="content-publisher-avatar" aria-hidden="true">
     <img
       v-if="avatarUrl && avatarUrl !== failedUrl" :key="avatarUrl" ref="avatarImage" data-testid="content-publisher-avatar-image"
-      :src="avatarUrl" alt="" :loading="loading" decoding="async" @error="onError">
+      :src="avatarUrl" alt="" :loading="loading" decoding="async" @error="onError"
+    >
     <UIcon v-else data-testid="content-publisher-avatar-fallback" name="i-lucide-user-round" class="size-4" />
   </span>
 </template>

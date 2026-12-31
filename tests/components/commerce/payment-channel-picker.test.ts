@@ -1,5 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import PaymentChannelPicker from '../../../app/components/commerce/PaymentChannelPicker.vue'
+
 const channels = vi.hoisted(() => ({ fetch: vi.fn() }))
 vi.mock('../../../app/features/commerce/api/paymentChannels', () => ({ fetchPaymentChannels: channels.fetch }))
 

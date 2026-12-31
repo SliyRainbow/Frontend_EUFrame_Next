@@ -80,10 +80,10 @@ async function handleSubmit() {
   if (!formReady.value) return
   try {
     const saved = await merchant.saveProfile({
-    displayName: form.value.displayName.trim(),
-    // 空串与「没填」在后端是同一件事（会被归一成 null），这里统一送 null 更直白
-    summary: form.value.summary.trim() || null,
-    logoUrl: form.value.logoUrl || null
+      displayName: form.value.displayName.trim(),
+      // 空串与「没填」在后端是同一件事（会被归一成 null），这里统一送 null 更直白
+      summary: form.value.summary.trim() || null,
+      logoUrl: form.value.logoUrl || null
     })
     if (saved) feedback.success(t('merchant.settings.saved'))
   } catch { /* Current request errors are reported by the HTTP feedback hook. */ }
@@ -118,7 +118,9 @@ useSeo({ title: () => t('merchant.settings.title'), robots: 'noindex,nofollow' }
         class="grid gap-3 rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)] p-5 text-sm sm:grid-cols-2"
       >
         <div class="space-y-1">
-          <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('merchant.settings.status') }}</dt>
+          <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t('merchant.settings.status') }}
+          </dt>
           <dd class="text-[var(--md-sys-color-on-surface)]">
             <StatusBadge
               :tone="shopStatusTone(merchant.workspace.value?.status)"
@@ -127,7 +129,9 @@ useSeo({ title: () => t('merchant.settings.title'), robots: 'noindex,nofollow' }
           </dd>
         </div>
         <div class="space-y-1">
-          <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('merchant.settings.tier') }}</dt>
+          <dt class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+            {{ t('merchant.settings.tier') }}
+          </dt>
           <dd class="text-[var(--md-sys-color-on-surface)]">
             <span class="inline-flex items-center rounded-full bg-[var(--md-sys-color-surface-container-high)] px-2.5 py-0.5 font-mono text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
               {{ merchant.workspace.value?.tierCode }}

@@ -7,7 +7,7 @@ import type { SearchUser } from '../../../app/features/discovery/api/search'
 
 const search = vi.hoisted(() => ({ fetchSearchResult: vi.fn() }))
 
-vi.mock('../../../app/features/discovery/api/search', async (importOriginal) => ({
+vi.mock('../../../app/features/discovery/api/search', async importOriginal => ({
   ...await importOriginal<typeof import('../../../app/features/discovery/api/search')>(),
   fetchSearchResult: search.fetchSearchResult
 }))

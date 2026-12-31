@@ -21,7 +21,7 @@ describe('QQ account binding', () => {
 
   it('removes the ticket from history and submits it once with browser CSRF protection', async () => {
     let finish!: (value: unknown) => void
-    const fetcher = vi.fn(() => new Promise(resolve => { finish = resolve }))
+    const fetcher = vi.fn(() => new Promise((resolve) => { finish = resolve }))
     vi.stubGlobal('$fetch', fetcher)
     const page = mount(QqBindPage)
     expect(window.location.search).toBe('')

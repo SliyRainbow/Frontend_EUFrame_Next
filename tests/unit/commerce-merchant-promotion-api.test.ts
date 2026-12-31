@@ -18,8 +18,8 @@ import { fetchShopOffers, mapStorefrontProduct } from '../../app/features/commer
 import type { Fetcher } from '../../app/services/http'
 
 function recordingFetcher<T>(data: T) {
-  const calls: Array<{ url: string; options: { method?: string; body?: unknown } }> = []
-  const fetcher = vi.fn(async (url: string, options: { method?: string; body?: unknown }) => {
+  const calls: Array<{ url: string, options: { method?: string, body?: unknown } }> = []
+  const fetcher = vi.fn(async (url: string, options: { method?: string, body?: unknown }) => {
     calls.push({ url, options })
     return data === undefined ? undefined : { data }
   }) as unknown as Fetcher

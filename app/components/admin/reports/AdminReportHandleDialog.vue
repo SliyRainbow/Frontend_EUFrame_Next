@@ -32,8 +32,8 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  close: []
-  confirm: []
+  'close': []
+  'confirm': []
   'update:note': [value: string]
   'update:actOnTarget': [value: boolean]
   'update:muteAuthor': [value: boolean]
@@ -106,7 +106,9 @@ function pickMuteDays(next: number | null, event: Event) {
         </div>
         <p class="m-0 max-h-28 overflow-y-auto whitespace-pre-line break-words text-sm leading-6 text-[var(--md-sys-color-on-surface)]">
           <SmileyText v-if="handling.report.targetExcerpt" :text="handling.report.targetExcerpt" />
-          <template v-else>{{ t('admin.reports.targetMissing') }}</template>
+          <template v-else>
+            {{ t('admin.reports.targetMissing') }}
+          </template>
         </p>
         <p v-if="handling.report.detail" class="m-0 rounded-lg bg-[var(--md-sys-color-surface-container-high)] px-2.5 py-2 whitespace-pre-line break-words text-[var(--md-sys-color-on-surface-variant)]">
           {{ handling.report.detail }}

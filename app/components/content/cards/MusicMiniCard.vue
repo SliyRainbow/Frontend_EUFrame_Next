@@ -8,7 +8,7 @@ import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
 import ContentCardTags from '../common/ContentCardTags.vue'
 import ContentCardSummary from '../common/ContentCardSummary.vue'
 
-const props = withDefaults(defineProps<{ data: MusicTrackData; rank?: number }>(), { rank: 0 })
+const props = withDefaults(defineProps<{ data: MusicTrackData, rank?: number }>(), { rank: 0 })
 
 const failedCover = ref('')
 const failedAvatar = ref('')
@@ -80,7 +80,9 @@ const hasAvatar = computed(() => Boolean(avatarUrl.value && avatarUrl.value !== 
           data-testid="music-mini-card-title"
           :title="data.title"
           class="line-clamp-3 min-w-0 [overflow-wrap:anywhere] text-sm font-semibold leading-5 text-slate-900 group-hover:text-blue-600 dark:text-slate-100 dark:group-hover:text-blue-400"
-        >{{ data.title }}</h3>
+        >
+          {{ data.title }}
+        </h3>
       </div>
     </div>
 

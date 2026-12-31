@@ -17,7 +17,7 @@ export const QuoteTone = Extension.create({
       attributes: {
         tone: {
           default: 'default',
-          parseHTML: element => {
+          parseHTML: (element) => {
             const value = element.getAttribute('data-tone') ?? ''
             return isQuoteTone(value) ? value : 'default'
           },

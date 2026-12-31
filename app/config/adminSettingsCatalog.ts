@@ -1,12 +1,12 @@
 import type { SettingsSection } from './systemSettingsSchema'
 import { systemSettingsSchema } from './systemSettingsSchema'
 
-export type AdminSettingsCategory =
-  | 'site'
-  | 'user-auth'
-  | 'content-media'
-  | 'community-commerce'
-  | 'infrastructure'
+export type AdminSettingsCategory
+  = | 'site'
+    | 'user-auth'
+    | 'content-media'
+    | 'community-commerce'
+    | 'infrastructure'
 
 export interface AdminSettingsCategoryMeta {
   key: AdminSettingsCategory

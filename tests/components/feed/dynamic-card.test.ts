@@ -17,7 +17,7 @@ const MenuStub = defineComponent({
   emits: ['select'],
   setup(props, { emit }) {
     return () => h('div', { 'data-testid': 'menu' }, (props.items as Array<{ key: string, label: string }>)
-      .map(item => h('button', { 'data-menu-key': item.key, onClick: () => emit('select', item) }, item.label)))
+      .map(item => h('button', { 'data-menu-key': item.key, 'onClick': () => emit('select', item) }, item.label)))
   }
 })
 

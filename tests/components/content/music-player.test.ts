@@ -24,7 +24,7 @@ const global = {
 
 const TRACKS = [musicTrack('a', '何为英雄？', '02:30'), musicTrack('b', '第二首'), musicTrack('c', '第三首')]
 
-function mountPlayer(player: FakeAudioPlayer, props: Partial<{ tracks: MusicPlayableItem[]; artist: string; album: string; releaseDate: string; lyricsSource: { format: 'lrc'; content: string } | null; loading: boolean; expandable: boolean }> = {}) {
+function mountPlayer(player: FakeAudioPlayer, props: Partial<{ tracks: MusicPlayableItem[], artist: string, album: string, releaseDate: string, lyricsSource: { format: 'lrc', content: string } | null, loading: boolean, expandable: boolean }> = {}) {
   return mount(MusicPlayer, {
     props: { title: '【音乐/原创】何为英雄？', artist: '', album: '【音乐/原创】何为英雄？', releaseDate: '', coverUrl: '/api/uploads/cover.png', tracks: TRACKS.slice(0, 1), player, ...props },
     global

@@ -18,11 +18,11 @@ const feeds = vi.hoisted(() => ({
   popular: null as ReturnType<typeof state> | null,
   latest: null as ReturnType<typeof state> | null,
   categoryPopular: null as ReturnType<typeof state> | null,
-  options: {} as Record<string, { immediate?: boolean; category?: string; size?: number }>
+  options: {} as Record<string, { immediate?: boolean, category?: string, size?: number }>
 }))
 const taxonomyMock = vi.hoisted(() => vi.fn<() => Promise<ContentTaxonomyCatalog>>())
 vi.mock('../../app/composables/content/useContentFeed', () => ({
-  useContentFeed: (options: { cacheKey: string; immediate?: boolean; category?: string; size?: number }) => {
+  useContentFeed: (options: { cacheKey: string, immediate?: boolean, category?: string, size?: number }) => {
     feeds.options[options.cacheKey] = options
     if (options.cacheKey === 'music-feed:category-popular') return feeds.categoryPopular
     if (options.cacheKey === 'music-hero') return feeds.popular

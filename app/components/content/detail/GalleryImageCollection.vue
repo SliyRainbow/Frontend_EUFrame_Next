@@ -9,11 +9,11 @@ import { safeImageUrl } from '../../../utils/safeUrl'
 import { vImageFailure } from '../../../utils/imageFailure'
 import type { GalleryDetailDTO, GalleryImageView } from '../../../features/content/model/galleryDetail'
 
-type GalleryImageLoadState =
-  | { status: 'loaded'; width: number; height: number }
-  | { status: 'failed' }
+type GalleryImageLoadState
+  = | { status: 'loaded', width: number, height: number }
+    | { status: 'failed' }
 
-const props = defineProps<{ images: GalleryImageView[]; layoutStyle: GalleryDetailDTO['layoutStyle']; title: string }>()
+const props = defineProps<{ images: GalleryImageView[], layoutStyle: GalleryDetailDTO['layoutStyle'], title: string }>()
 const { t } = useI18n()
 const activeIndex = ref(0)
 const dialogOpen = ref(false)
@@ -21,7 +21,7 @@ const imageStates = shallowRef(new Map<string, GalleryImageLoadState>())
 const visibleCount = ref(24)
 
 /** 预解析图片固定元数据，避免单张图片加载完成时重复序列化与重建基础描述。 */
-const normalizedImages = computed(() => props.images.map(image => {
+const normalizedImages = computed(() => props.images.map((image) => {
   const displayUrl = imageUrl(image, true)
   const sourceUrl = imageUrl(image, false)
   const registeredWidth = image.thumbnailWidth === undefined ? image.width : image.thumbnailWidth
@@ -42,7 +42,7 @@ const visibleSlice = computed(() => normalizedImages.value.slice(0, props.layout
 
 const visibleImages = computed(() => {
   const states = imageStates.value
-  return visibleSlice.value.map(image => {
+  return visibleSlice.value.map((image) => {
     const state = states.get(image.displayUrl)
     const width = state?.status === 'loaded' ? state.width : image.registeredWidth
     const height = state?.status === 'loaded' ? state.height : image.registeredHeight
@@ -207,6 +207,7 @@ watch(() => normalizedImages.value.map(image => `${image.key}::${image.resolvedS
 
     <ImageLightbox
       v-if="dialogOpen && images.length" :title="title" :images="lightboxImages" :index="activeIndex"
-      @select="activeIndex = $event" @close="dialogOpen = false" />
+      @select="activeIndex = $event" @close="dialogOpen = false"
+    />
   </section>
 </template>

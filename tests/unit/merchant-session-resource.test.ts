@@ -12,7 +12,7 @@ const shop = (name: string) => ({ merchantId: name, displayName: name, active: t
 const counts = (paid: number): MerchantOrderSummary => ({ PAID: paid, PENDING_PAYMENT: 0, SHIPPED: 0, FULFILLED: 0, CANCELLED: 0, REFUNDED: 0 })
 function deferred<T>() {
   let resolve!: (value: T) => void
-  const promise = new Promise<T>(done => { resolve = done })
+  const promise = new Promise<T>((done) => { resolve = done })
   return { promise, resolve }
 }
 let scope: ReturnType<typeof effectScope>

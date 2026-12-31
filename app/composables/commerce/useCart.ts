@@ -52,9 +52,9 @@ export function useCart(options: UseCartOptions = {}) {
   const isEmpty = computed(() => loaded.value && items.value.length === 0)
 
   /** 只有可售条目参与勾选与合计。 */
-  const selectableItems = computed(() => items.value.filter((item) => item.available))
+  const selectableItems = computed(() => items.value.filter(item => item.available))
   const selectedItems = computed(() =>
-    selectableItems.value.filter((item) => selectedIds.value.has(item.itemId)))
+    selectableItems.value.filter(item => selectedIds.value.has(item.itemId)))
   const selectedCount = computed(() =>
     selectedItems.value.reduce((total, item) => total + item.quantity, 0))
   const totalAmount = computed(() => sumAmounts(selectedItems.value.map(cartLineAmount)))
@@ -62,7 +62,7 @@ export function useCart(options: UseCartOptions = {}) {
     selectedItems.value.reduce((total, item) => total + (cartLinePoints(item) ?? 0), 0))
   const allSelected = computed(() =>
     selectableItems.value.length > 0
-    && selectableItems.value.every((item) => selectedIds.value.has(item.itemId)))
+    && selectableItems.value.every(item => selectedIds.value.has(item.itemId)))
   const canCheckout = computed(() => !pending.value && selectedItems.value.length > 0
     && selectedItems.value.every(item => !busyIds.value.has(item.itemId)))
 
@@ -81,7 +81,7 @@ export function useCart(options: UseCartOptions = {}) {
   function toggleAll() {
     selectedIds.value = allSelected.value
       ? new Set()
-      : new Set(selectableItems.value.map((item) => item.itemId))
+      : new Set(selectableItems.value.map(item => item.itemId))
   }
 
   async function refresh() {
@@ -95,8 +95,8 @@ export function useCart(options: UseCartOptions = {}) {
       items.value = list
       loaded.value = true
       // 重载后清掉已消失或已失效的选中项：留着它们会把结算带上一个后端必然拒绝的 id
-      const selectable = new Set(list.filter((item) => item.available).map((item) => item.itemId))
-      selectedIds.value = new Set([...selectedIds.value].filter((id) => selectable.has(id)))
+      const selectable = new Set(list.filter(item => item.available).map(item => item.itemId))
+      selectedIds.value = new Set([...selectedIds.value].filter(id => selectable.has(id)))
     } catch {
       if (request.current()) failed.value = true
     } finally {
@@ -121,7 +121,7 @@ export function useCart(options: UseCartOptions = {}) {
 
   async function changeQuantity(item: CartItem, quantity: number) {
     if (quantity < 1) return
-    await mutate([item.itemId], async request => {
+    await mutate([item.itemId], async (request) => {
       const updated = await changeQuantityRemote(item.itemId, quantity, request.signal)
       if (!request.current()) return
       items.value = items.value.map(candidate => candidate.itemId === item.itemId ? updated : candidate)
@@ -130,12 +130,12 @@ export function useCart(options: UseCartOptions = {}) {
   }
 
   async function remove(itemIds: string[]) {
-    await mutate(itemIds, async request => {
+    await mutate(itemIds, async (request) => {
       await removeRemote(itemIds, request.signal)
       if (!request.current()) return
       const removed = new Set(itemIds)
-      items.value = items.value.filter((item) => !removed.has(item.itemId))
-      selectedIds.value = new Set([...selectedIds.value].filter((id) => !removed.has(id)))
+      items.value = items.value.filter(item => !removed.has(item.itemId))
+      selectedIds.value = new Set([...selectedIds.value].filter(id => !removed.has(id)))
     })
   }
 

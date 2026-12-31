@@ -1,13 +1,13 @@
 import { useState } from '#imports'
 
-export type SharePosterKind =
-  | 'VIDEO'
-  | 'MUSIC'
-  | 'GALLERY'
-  | 'LITERATURE'
-  | 'GAME'
-  | 'FORUM'
-  | 'PRODUCT'
+export type SharePosterKind
+  = | 'VIDEO'
+    | 'MUSIC'
+    | 'GALLERY'
+    | 'LITERATURE'
+    | 'GAME'
+    | 'FORUM'
+    | 'PRODUCT'
 
 export type SharePosterTheme = 'light' | 'dark'
 

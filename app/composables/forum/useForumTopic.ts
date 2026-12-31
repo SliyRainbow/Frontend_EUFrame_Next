@@ -37,9 +37,9 @@ interface TopicSnapshot {
   replyPage: ForumReplyPage
 }
 
-export type ForumReplySubmitResult =
-  | { ok: true, reply: ForumReply }
-  | { ok: false, error?: string, aborted?: boolean }
+export type ForumReplySubmitResult
+  = | { ok: true, reply: ForumReply }
+    | { ok: false, error?: string, aborted?: boolean }
 
 interface ReloadRepliesOptions {
   sort?: ForumReplySort
@@ -253,7 +253,7 @@ export function useForumTopic(topicId: MaybeRefOrGetter<string>) {
         content,
         parentReplyId: parent?.replyId,
         replyToUserId: parent?.replyToUserId
-      }, { apiBase, signal }), created => {
+      }, { apiBase, signal }), (created) => {
         if (!authorOnly.value || created.author.id === topic.value?.author.id) insertReply(created, parent?.replyId)
         if (topic.value) patchTopic({ replyCount: topic.value.replyCount + 1 })
       }, () => { submitting.value = false })

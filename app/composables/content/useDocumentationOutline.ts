@@ -23,7 +23,7 @@ export function useDocumentationOutline(
   let scrollTarget: HTMLElement | Window | null = null
   let rafId: number | null = null
   let lastScrollTop = 0
-  let headingElements: Array<{ id: string; element: HTMLElement }> = []
+  let headingElements: Array<{ id: string, element: HTMLElement }> = []
 
   const activeHeading = computed(() =>
     headings.value.find(item => item.id === activeHeadingId.value) ?? null
@@ -111,7 +111,7 @@ export function useDocumentationOutline(
     if (!mounted) return
 
     const elements = [...(bodyRef.value?.querySelectorAll<HTMLElement>('h1,h2,h3') ?? [])]
-    const nextNodes: Array<{ id: string; element: HTMLElement }> = []
+    const nextNodes: Array<{ id: string, element: HTMLElement }> = []
     const nextHeadings: DocumentOutlineHeading[] = []
 
     elements.forEach((element, index) => {

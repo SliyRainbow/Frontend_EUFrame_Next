@@ -215,7 +215,9 @@ async function onFile(event: Event) {
         suffix="px"
         @update:model-value="value => update('blur', value)"
       />
-      <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('theme.background.legibilityHint') }}</p>
+      <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+        {{ t('theme.background.legibilityHint') }}
+      </p>
     </template>
   </section>
 </template>

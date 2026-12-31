@@ -206,7 +206,7 @@ describe('StorageLocationManager', () => {
 
   it('does not refresh or refill secrets after a saved request completes in a different account', async () => {
     let resolve!: (value: StorageLocation) => void
-    api.saveStorageLocation.mockReturnValue(new Promise(res => { resolve = res }))
+    api.saveStorageLocation.mockReturnValue(new Promise((res) => { resolve = res }))
     const wrapper = mount(StorageLocationManager, { global })
     await flushPromises()
     await wrapper.get('form').trigger('submit')

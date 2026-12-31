@@ -13,11 +13,11 @@ async function login(page: Page, target: string) {
   await page.route('**/api/v1/system/settings', route => fulfill(route, {}))
   await page.route('**/api/v1/content/taxonomy', route => fulfill(route, { terms: [] }))
   let signedIn = false
-  await page.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, profile) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, "api.authentication_required") }))
+  await page.route('**/api/v1/me/profile', route => signedIn ? fulfill(route, profile) : route.fulfill({ status: 401, contentType: 'application/problem+json', json: apiProblem(401, 'api.authentication_required') }))
   await page.route('**/api/v1/users/42', route => fulfill(route, profile))
   await page.route('**/api/v1/messages/unread', route => fulfill(route, { total: 0 }))
   await page.route('**/api/v1/messages/notifications/unread', route => fulfill(route, { total: 0 }))
-  await page.route('**/api/v1/auth/login', async route => {
+  await page.route('**/api/v1/auth/login', async (route) => {
     signedIn = true
     await page.context().addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])
     return fulfill(route, profile)
@@ -36,13 +36,15 @@ test('my orders mixes shop and pass orders with one status filter and page contr
     lines: [{ id: '1', productId: '1', skuId: '1', productTitle: '社区纪念册', skuName: '标准', quantity: 1, unitPriceAmount: null, unitPricePoints: 50, lineTotalAmount: '0', lineTotalPoints: 50 }] }
   const pass = { id: '1', purchaseNo: 'PASS-1', name: '高级通行证', durationDays: 30, paymentMethod: 'POINTS', paidPoints: 620,
     paidAmount: null, createdAt: '2026-11-09T02:00:00Z', expiresAt: '2026-12-09T02:00:00Z', expiryKnown: true }
-  await page.route('**/api/v1/me/orders?**', route => {
+  await page.route('**/api/v1/me/orders?**', (route) => {
     const query = new URL(route.request().url()).searchParams
     const status = query.get('status') ?? 'ALL'
     const current = Number(query.get('page'))
     requests.push(`${status}:${current}`)
-    const content = status === 'PENDING_PAYMENT' ? [{ id: 'SHOP:1', kind: 'SHOP', order: shop }]
-      : status === 'FULFILLED' || current === 2 ? [{ id: 'CONTENT_PASS:1', kind: 'CONTENT_PASS', pass }]
+    const content = status === 'PENDING_PAYMENT'
+      ? [{ id: 'SHOP:1', kind: 'SHOP', order: shop }]
+      : status === 'FULFILLED' || current === 2
+        ? [{ id: 'CONTENT_PASS:1', kind: 'CONTENT_PASS', pass }]
         : [{ id: 'SHOP:1', kind: 'SHOP', order: shop }, { id: 'CONTENT_PASS:1', kind: 'CONTENT_PASS', pass }]
     return fulfill(route, { content, totalElements: status === 'ALL' ? 21 : 1, totalPages: status === 'ALL' ? 2 : 1, number: current - 1, size: 20 })
   })
@@ -72,7 +74,7 @@ test('balance records include recharge status once and keep pending amounts unsi
     { id: 'ENTRY:2', userId: '42', type: 'BALANCE', amount: '-2.00', description: '商品消费', createTime: '2026-11-09T01:00:00Z', recharge: null }
   ]
   const requests: string[] = []
-  await page.route('**/api/v1/me/wallet/records?**', route => {
+  await page.route('**/api/v1/me/wallet/records?**', (route) => {
     const asset = new URL(route.request().url()).searchParams.get('type')!
     requests.push(asset)
     return fulfill(route, { content: asset === 'BALANCE' ? records : [], totalElements: asset === 'BALANCE' ? 3 : 0, totalPages: 1, number: 0, size: 20 })
@@ -97,7 +99,7 @@ test('balance records include recharge status once and keep pending amounts unsi
 
 async function mockWalletNavigationRecords(page: Page) {
   const requests: string[] = []
-  await page.route('**/api/v1/me/wallet/records?**', route => {
+  await page.route('**/api/v1/me/wallet/records?**', (route) => {
     const query = new URL(route.request().url()).searchParams
     const asset = query.get('type')!
     const current = Number(query.get('page'))

@@ -145,7 +145,7 @@ describe('AdminDashboardPage · aggregated domain to-dos', () => {
 
   it('discards previous account badge counts after a session change', async () => {
     let resolveBadges!: (value: ReturnType<typeof badgesPayload>) => void
-    badgesApi.fetchAdminDashboardBadges.mockReturnValue(new Promise(res => { resolveBadges = res }))
+    badgesApi.fetchAdminDashboardBadges.mockReturnValue(new Promise((res) => { resolveBadges = res }))
     const wrapper = mount(DashboardPage, { global })
     await flushPromises()
 

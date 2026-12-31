@@ -14,7 +14,7 @@ describe('useArticleActions', () => {
     let finish!: (value: boolean) => void
     const scope = effectScope()
     const state = scope.run(() => useArticleActions({ articleId, actions, isAuthenticated: true,
-      services: { setLike: () => new Promise(resolve => { finish = resolve }),
+      services: { setLike: () => new Promise((resolve) => { finish = resolve }),
         fetchStatus: async () => ({ liked: false, collected: false }) } }))!
     const old = state.handleAction({ key: 'like' })
     articleId.value = '8'
@@ -32,7 +32,7 @@ describe('useArticleActions', () => {
     let finish!: (value: { liked: boolean, collected: boolean }) => void
     const scope = effectScope()
     const state = scope.run(() => useArticleActions({ articleId: '7', actions: ref([]), isAuthenticated: true,
-      services: { fetchStatus: () => new Promise(resolve => { finish = resolve }), setLike: async () => true } }))!
+      services: { fetchStatus: () => new Promise((resolve) => { finish = resolve }), setLike: async () => true } }))!
     const loading = state.refresh()
     await state.handleAction({ key: 'like' })
     finish({ liked: false, collected: false })
@@ -50,7 +50,7 @@ describe('useArticleActions', () => {
   it('optimistically toggles, tracks busy, and keeps the server result', async () => {
     let resolveToggle!: (value: boolean) => void
     const actions = ref<ArticleActionView[]>([{ key: 'like', label: '点赞', icon: 'like', count: '2', toggle: true }])
-    const toggleLike = vi.fn(() => new Promise<boolean>(resolve => { resolveToggle = resolve }))
+    const toggleLike = vi.fn(() => new Promise<boolean>((resolve) => { resolveToggle = resolve }))
     const state = useArticleActions({
       articleId: '7', actions, isAuthenticated: true,
       services: { setLike: toggleLike, fetchStatus: vi.fn(), setCollect: vi.fn() }

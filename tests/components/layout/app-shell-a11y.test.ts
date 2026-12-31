@@ -178,10 +178,10 @@ describe('AppShell, AppTopbar, AppSidebar, and SideSheet accessibility', () => {
         return () => h('div', [
           h('button', { id: 'sheet-opener', onClick: () => { open.value = true } }, 'Open Sheet'),
           h(SideSheet, {
-            open: open.value,
-            title: '主题设置',
+            'open': open.value,
+            'title': '主题设置',
             'data-testid': 'test-sheet',
-            onClose: () => { open.value = false }
+            'onClose': () => { open.value = false }
           }, {
             default: () => h('button', { id: 'sheet-action' }, 'Apply')
           })

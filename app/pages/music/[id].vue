@@ -90,17 +90,19 @@ const {
   viewHistoryOptions: current => ({
     playing: () => player.playing.value && musicRuntime.meta.value?.articleId === current.value.id
   }),
-  sharePayload: (current, isLoaded) => isLoaded ? {
-    kind: 'MUSIC',
-    title: current.title,
-    coverUrl: current.coverUrl || null,
-    authorName: current.artist || current.author.nickname,
-    authorAvatarUrl: current.author.avatarUrl,
-    metaBadge: current.album || (current.audioSources.length > 1 ? t('music.detail.posterTrackCount', { count: current.audioSources.length }) : null),
-    summary: current.summary || richTextToPlainText(current.description),
-    tags: current.tags,
-    publishedAt: current.publishedAt
-  } : null,
+  sharePayload: (current, isLoaded) => isLoaded
+    ? {
+        kind: 'MUSIC',
+        title: current.title,
+        coverUrl: current.coverUrl || null,
+        authorName: current.artist || current.author.nickname,
+        authorAvatarUrl: current.author.avatarUrl,
+        metaBadge: current.album || (current.audioSources.length > 1 ? t('music.detail.posterTrackCount', { count: current.audioSources.length }) : null),
+        summary: current.summary || richTextToPlainText(current.description),
+        tags: current.tags,
+        publishedAt: current.publishedAt
+      }
+    : null,
   seo: current => ({
     title: () => current.value.title || t('seo.music.title'),
     description: () => (current.value.summary.trim() || richTextToPlainText(current.value.description)).slice(0, 155) || t('seo.music.description'),
@@ -156,13 +158,15 @@ const titleLikeCount = computed(() => actionCount('like'))
 const report = useReportDialog()
 const contentDownload = useContentDownload()
 </script>
+
 <template>
   <div>
     <ContentDetailLayout
       :focus-mode="isRatingRestricted"
       :load-error="loaded ? undefined : error"
       :failure-message="t('music.detail.loadFailed')" :not-found-message="t('music.detail.notFound')"
-      :retry="refreshInitialDetail" page-test-id="music-detail-page" sidebar-class="hidden lg:block">
+      :retry="refreshInitialDetail" page-test-id="music-detail-page" sidebar-class="hidden lg:block"
+    >
       <template #actions>
         <ArticleActionRail
           :actions="detail.actions"
@@ -175,8 +179,8 @@ const contentDownload = useContentDownload()
         />
       </template>
 
-        <ContentRatingGate v-if="isRatingRestricted" />
-        <template v-else>
+      <ContentRatingGate v-if="isRatingRestricted" />
+      <template v-else>
         <ContentDetailHeader
           v-if="hasTitle || showSkeleton"
           test-id-prefix="music-detail"
@@ -255,7 +259,7 @@ const contentDownload = useContentDownload()
           @comment-report="({ commentId }) => report.open({ targetType: 'COMMENT', targetId: commentId })"
           @view-user="handleViewUser"
         />
-        </template>
+      </template>
       <template v-if="!isRatingRestricted" #sidebar>
         <AuthorProfileCard
           v-if="showSkeleton || detail.author.id"

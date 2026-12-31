@@ -63,8 +63,8 @@ function defaultLabelForLanguage(languageTag: string): string {
   return t(`creator.video.subtitles.languages.${matched}`)
 }
 
-function languageOptionsFor(currentTag: string): Array<{ value: string; label: string }> {
-  const options: Array<{ value: string; label: string }> = SUBTITLE_LANGUAGE_CODES.map(code => ({
+function languageOptionsFor(currentTag: string): Array<{ value: string, label: string }> {
+  const options: Array<{ value: string, label: string }> = SUBTITLE_LANGUAGE_CODES.map(code => ({
     value: code,
     label: t(`creator.video.subtitles.languages.${code}`)
   }))
@@ -154,7 +154,7 @@ function updateSubtitleLanguage(episodeIndex: number, subtitleIndex: number, nex
 function onSubtitlePicked(
   episodeIndex: number,
   subtitleIndex: number,
-  picked: { id: string; originalFilename: string }
+  picked: { id: string, originalFilename: string }
 ) {
   const episode = props.episodes[episodeIndex]
   const current = episode?.subtitles[subtitleIndex]
@@ -195,8 +195,12 @@ function updateValue(event: Event): string {
   <section data-testid="video-episode-editor" class="space-y-4">
     <header class="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h2 class="text-base font-semibold">{{ t('creator.video.section') }}</h2>
-        <p class="mt-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ t('creator.video.description') }}</p>
+        <h2 class="text-base font-semibold">
+          {{ t('creator.video.section') }}
+        </h2>
+        <p class="mt-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t('creator.video.description') }}
+        </p>
       </div>
       <button data-testid="add-video-episode" type="button" class="inline-flex h-10 items-center gap-2 rounded-full bg-[var(--md-sys-color-secondary-container)] px-4 text-sm font-semibold text-[var(--md-sys-color-on-secondary-container)]" @click="addEpisode">
         <UIcon name="i-lucide-plus" class="size-4" />
@@ -207,15 +211,23 @@ function updateValue(event: Event): string {
     <div v-if="episodes.length" class="divide-y divide-[var(--md-sys-color-surface-container-highest)]">
       <article v-for="(episode, index) in episodes" :key="episode.episodeId ?? `episode-${index}`" :data-testid="`video-episode-${index}`" class="py-5 first:pt-0 last:pb-0">
         <div class="mb-3 flex min-h-10 flex-wrap items-center gap-3">
-          <h3 class="shrink-0 text-sm font-semibold">{{ t('creator.video.episodeNumber', { number: index + 1 }) }}</h3>
+          <h3 class="shrink-0 text-sm font-semibold">
+            {{ t('creator.video.episodeNumber', { number: index + 1 }) }}
+          </h3>
           <label class="order-last w-full min-w-0 sm:order-none sm:w-auto sm:flex-1">
             <span class="sr-only">{{ t('creator.video.episodeTitle') }}</span>
             <input :value="episode.title" :aria-label="t('creator.video.episodeTitle')" :placeholder="t('creator.video.episodeTitle')" maxlength="200" required class="h-10 w-full rounded-lg bg-[var(--md-sys-color-surface-container-high)] px-3 text-sm outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]" @input="updateEpisode(index, { title: updateValue($event) })">
           </label>
           <div class="ml-auto flex shrink-0 items-center gap-1">
-            <button type="button" class="grid size-9 place-items-center rounded-full hover:bg-[var(--md-sys-color-surface-container-high)] disabled:opacity-40" :disabled="index === 0" :title="t('creator.editor.moveUp')" :aria-label="t('creator.editor.moveUp')" @click="moveEpisode(index, -1)"><UIcon name="i-lucide-arrow-up" class="size-4" /></button>
-            <button type="button" class="grid size-9 place-items-center rounded-full hover:bg-[var(--md-sys-color-surface-container-high)] disabled:opacity-40" :disabled="index === episodes.length - 1" :title="t('creator.editor.moveDown')" :aria-label="t('creator.editor.moveDown')" @click="moveEpisode(index, 1)"><UIcon name="i-lucide-arrow-down" class="size-4" /></button>
-            <button type="button" class="grid size-9 place-items-center rounded-full text-[var(--md-sys-color-error)] hover:bg-[var(--md-sys-color-error-container)]" :title="t('creator.video.removeEpisode')" :aria-label="t('creator.video.removeEpisode')" @click="removeEpisode(index)"><UIcon name="i-lucide-trash-2" class="size-4" /></button>
+            <button type="button" class="grid size-9 place-items-center rounded-full hover:bg-[var(--md-sys-color-surface-container-high)] disabled:opacity-40" :disabled="index === 0" :title="t('creator.editor.moveUp')" :aria-label="t('creator.editor.moveUp')" @click="moveEpisode(index, -1)">
+              <UIcon name="i-lucide-arrow-up" class="size-4" />
+            </button>
+            <button type="button" class="grid size-9 place-items-center rounded-full hover:bg-[var(--md-sys-color-surface-container-high)] disabled:opacity-40" :disabled="index === episodes.length - 1" :title="t('creator.editor.moveDown')" :aria-label="t('creator.editor.moveDown')" @click="moveEpisode(index, 1)">
+              <UIcon name="i-lucide-arrow-down" class="size-4" />
+            </button>
+            <button type="button" class="grid size-9 place-items-center rounded-full text-[var(--md-sys-color-error)] hover:bg-[var(--md-sys-color-error-container)]" :title="t('creator.video.removeEpisode')" :aria-label="t('creator.video.removeEpisode')" @click="removeEpisode(index)">
+              <UIcon name="i-lucide-trash-2" class="size-4" />
+            </button>
           </div>
         </div>
 
@@ -260,7 +272,9 @@ function updateValue(event: Event): string {
                   {{ episode.subtitles.length }}
                 </span>
               </div>
-              <p v-if="episode.subtitles.length" class="mt-0.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('creator.video.subtitles.hint') }}</p>
+              <p v-if="episode.subtitles.length" class="mt-0.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                {{ t('creator.video.subtitles.hint') }}
+              </p>
             </div>
             <button
               :data-testid="`add-video-subtitle-${index}`"

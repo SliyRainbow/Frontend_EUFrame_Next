@@ -70,7 +70,9 @@ const access = computed(() => props.detail?.topicViewAccess ?? props.detail?.vie
           <UIcon name="i-lucide-eye" class="prop-row__icon" />
           {{ t(topic.status === 'PENDING' ? `${WB}.info.publishAccess` : `${WB}.info.viewAccess`) }}
         </dt>
-        <dd v-if="access">{{ t(`admin.forum.topics.drawer.viewAccess.${access}`) }}</dd>
+        <dd v-if="access">
+          {{ t(`admin.forum.topics.drawer.viewAccess.${access}`) }}
+        </dd>
         <dd v-else class="ef-shimmer h-3 w-16 rounded" />
       </div>
     </dl>

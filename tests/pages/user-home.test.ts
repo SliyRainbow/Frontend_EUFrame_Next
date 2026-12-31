@@ -81,7 +81,7 @@ let userCollectionFolders: Array<{
 }>
 let favoriteQueries: Array<Record<string, unknown> | undefined>
 let worksQueries: Array<Record<string, unknown> | undefined>
-let collectionMutations: Array<{ url: string; method: string; body?: unknown }>
+let collectionMutations: Array<{ url: string, method: string, body?: unknown }>
 /** 关注接口收到的请求方法，按顺序；failFollow 为真时关注接口报错 */
 let followRequests: string[]
 let failFollow: boolean
@@ -92,7 +92,7 @@ let blockRequests: string[]
 /** 资料接口带的账号状态；缺省是正常账号（接口不带这个字段时同样按正常处理） */
 let standing: string | undefined
 let socialListsVisible = true
-let profileStorefront: { merchantId: string | number; shopName?: string | null; activeProductCount?: number } | null | undefined
+let profileStorefront: { merchantId: string | number, shopName?: string | null, activeProductCount?: number } | null | undefined
 
 function stubFetch() {
   hits = {}
@@ -127,7 +127,7 @@ function stubFetch() {
   profileStorefront = undefined
   const page = (content: unknown[]) => ({ content, totalElements: content.length, totalPages: 1, number: 0, size: 20 })
 
-  ;(globalThis as Record<string, unknown>).$fetch = vi.fn(async (url: string, options?: { method?: string; query?: Record<string, unknown>; body?: Record<string, unknown> }) => {
+  ;(globalThis as Record<string, unknown>).$fetch = vi.fn(async (url: string, options?: { method?: string, query?: Record<string, unknown>, body?: Record<string, unknown> }) => {
     hits[url] = (hits[url] ?? 0) + 1
 
     if (url === '/api/v1/users/7/follow') {
@@ -154,15 +154,15 @@ function stubFetch() {
 
     if (url === '/api/v1/users/7') {
       return { data: {
-          id: '7', nickname: '阿绫', avatar: null, banner: null, bio: null, ipLocation: null,
-          role: 'USER', createdAt: '2026-01-01T00:00:00Z', level: 3, experience: 120,
-          contentCount: 4, videoCount: 2, musicCount: 1, galleryCount: 0, gameCount: 0, literatureCount: 1,
-          postCount: 2, commentCount: 1, likeCount: 9, followerCount: 5,
-          favoriteCount: 3, favoriteTopicCount: 4, favoriteProductCount: 2,
-          followingCount: 12, followed: initialFollowed, followerListVisible: socialListsVisible, followingListVisible: socialListsVisible,
-          ...(standing ? { standing } : {}),
-          ...(profileStorefront !== undefined ? { storefront: profileStorefront } : {})
-        } }
+        id: '7', nickname: '阿绫', avatar: null, banner: null, bio: null, ipLocation: null,
+        role: 'USER', createdAt: '2026-01-01T00:00:00Z', level: 3, experience: 120,
+        contentCount: 4, videoCount: 2, musicCount: 1, galleryCount: 0, gameCount: 0, literatureCount: 1,
+        postCount: 2, commentCount: 1, likeCount: 9, followerCount: 5,
+        favoriteCount: 3, favoriteTopicCount: 4, favoriteProductCount: 2,
+        followingCount: 12, followed: initialFollowed, followerListVisible: socialListsVisible, followingListVisible: socialListsVisible,
+        ...(standing ? { standing } : {}),
+        ...(profileStorefront !== undefined ? { storefront: profileStorefront } : {})
+      } }
     }
     if (url === '/api/v1/content/authors/7/articles') {
       worksQueries.push(options?.query)

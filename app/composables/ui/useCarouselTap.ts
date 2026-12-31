@@ -9,7 +9,7 @@ interface Options {
  *  contents. Native mouse/keyboard clicks and long-press menus stay native. */
 export function useCarouselTap(options: Options = {}) {
   const interacting = ref(false)
-  let press: { control: Control; id: number; x: number; y: number; started: number } | undefined
+  let press: { control: Control, id: number, x: number, y: number, started: number } | undefined
   let tapped: Control | undefined
   function disabled(control: Control) {
     return control.closest('[inert]') || control.getAttribute('aria-disabled') === 'true'

@@ -53,7 +53,6 @@ export function normalizeSearchTags(input?: string | readonly (string | null | u
   return result
 }
 
-
 /**
  * 用户搜索公开投影，只包含卡片展示字段。
  */

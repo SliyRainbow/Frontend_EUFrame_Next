@@ -31,7 +31,9 @@ function update<K extends keyof ThemePalette>(key: K, value: ThemePalette[K]) {
 <template>
   <section data-testid="theme-palette-section" class="space-y-5">
     <div class="space-y-2">
-      <p class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">{{ t('theme.palette.seeds') }}</p>
+      <p class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">
+        {{ t('theme.palette.seeds') }}
+      </p>
       <div class="flex flex-wrap gap-2">
         <button
           type="button"
@@ -65,7 +67,9 @@ function update<K extends keyof ThemePalette>(key: K, value: ThemePalette[K]) {
           <UIcon v-if="palette?.primary === seed" name="i-lucide-check" class="size-4 text-white" aria-hidden="true" />
         </button>
       </div>
-      <p v-if="palette === null" class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('theme.palette.siteHint') }}</p>
+      <p v-if="palette === null" class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+        {{ t('theme.palette.siteHint') }}
+      </p>
     </div>
 
     <template v-if="palette">
@@ -77,8 +81,12 @@ function update<K extends keyof ThemePalette>(key: K, value: ThemePalette[K]) {
       />
 
       <details class="group space-y-3">
-        <summary class="cursor-pointer text-sm font-medium text-[var(--md-sys-color-primary)]">{{ t('theme.palette.more') }}</summary>
-        <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">{{ t('theme.palette.moreHint') }}</p>
+        <summary class="cursor-pointer text-sm font-medium text-[var(--md-sys-color-primary)]">
+          {{ t('theme.palette.more') }}
+        </summary>
+        <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+          {{ t('theme.palette.moreHint') }}
+        </p>
         <ThemeColorField
           :model-value="palette.secondary"
           test-id="theme-palette-secondary"
@@ -103,7 +111,9 @@ function update<K extends keyof ThemePalette>(key: K, value: ThemePalette[K]) {
       </details>
 
       <div class="space-y-2">
-        <p class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">{{ t('theme.palette.contrast') }}</p>
+        <p class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">
+          {{ t('theme.palette.contrast') }}
+        </p>
         <ThemeOptionChips
           :model-value="palette.contrast"
           :options="contrastOptions"

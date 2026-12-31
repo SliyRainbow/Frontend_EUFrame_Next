@@ -23,7 +23,7 @@ const api = vi.hoisted(() => ({
   saveProductDiscount: vi.fn(),
   cancelProductDiscount: vi.fn()
 }))
-vi.mock('../../../app/features/commerce/api/merchantPromotion', async (importOriginal) => ({
+vi.mock('../../../app/features/commerce/api/merchantPromotion', async importOriginal => ({
   ...(await importOriginal<typeof import('../../../app/features/commerce/api/merchantPromotion')>()),
   ...api
 }))
@@ -83,7 +83,7 @@ describe('MerchantShippingForm', () => {
 
   it('discards a shipping policy save after the account changes', async () => {
     let finish!: (policy: unknown) => void
-    api.saveShippingPolicy.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    api.saveShippingPolicy.mockReturnValueOnce(new Promise((resolve) => { finish = resolve }))
     const wrapper = mount(MerchantShippingForm, { global })
     await flushPromises()
     await wrapper.get('[data-testid="merchant-shipping-form"]').trigger('submit')
@@ -173,7 +173,7 @@ describe('MerchantSpendDiscountForm', () => {
   it('discards a cancelled offer response after logout', async () => {
     api.fetchSpendDiscount.mockResolvedValue({ tiers: [{ threshold: '100', discount: '10' }], startsAt: null, endsAt: null })
     let finish!: () => void
-    api.cancelSpendDiscount.mockReturnValueOnce(new Promise<void>(resolve => { finish = resolve }))
+    api.cancelSpendDiscount.mockReturnValueOnce(new Promise<void>((resolve) => { finish = resolve }))
     const wrapper = mount(MerchantSpendDiscountForm, { global })
     await flushPromises()
     await wrapper.get('[data-testid="merchant-spend-discount-withdraw"]').trigger('click')
@@ -269,7 +269,7 @@ describe('MerchantProductDiscountDialog', () => {
   it('does not close a different product when ending the previous product offer completes', async () => {
     api.fetchProductDiscount.mockResolvedValueOnce({ productId: '31', rate: '0.8', startsAt: '2026-10-01T00:00:00Z', endsAt: '2099-10-27T08:00:00Z' })
     let finish!: () => void
-    api.cancelProductDiscount.mockReturnValueOnce(new Promise<void>(resolve => { finish = resolve }))
+    api.cancelProductDiscount.mockReturnValueOnce(new Promise<void>((resolve) => { finish = resolve }))
     const wrapper = mount(MerchantProductDiscountDialog, { props: { product: PRODUCT }, global })
     await flushPromises()
     await wrapper.get('[data-testid="merchant-product-discount-end"]').trigger('click')

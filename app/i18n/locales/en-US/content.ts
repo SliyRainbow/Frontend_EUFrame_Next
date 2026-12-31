@@ -122,12 +122,12 @@ export default {
     common: {
       empty: 'No content to display yet'
     },
-    video:      { title: 'Video',       description: 'A world of moving images, waiting to be discovered', sections: { featured: 'Featured', subtext: 'Editor\'s Pick · Updated Daily' } },
-    gallery:    { title: 'Gallery',     description: 'A picture says more than words, share what you see', shelves: { popular: { title: 'Featured Gallery', subtitle: 'Curated visual art and community favorites', viewWork: 'Browse gallery', previous: 'Previous galleries', next: 'Next galleries', empty: 'No featured galleries yet' }, trending: { title: 'Trending Art', subtitle: 'Discover the most popular illustrations and collections' } }, sections: { allGenres: 'All', explore: 'Explore Galleries', exploreSubtext: 'Browse all image collections and art created by the community' } },
-    music:      { title: 'Music', description: 'Sounds across genres, every note resonates', emptyAll: 'No music has been published yet', fallback: { artist: 'Unknown artist', single: 'Single', untitled: 'Untitled track' }, collections: { back: 'Back to Music', navigation: 'Music list categories', loadFailed: 'The music list could not be loaded. Please try again.', loadMoreFailed: 'More music could not be loaded', retry: 'Try again', popular: { tab: 'Popular', title: 'Popular Music', description: 'The music getting the most community attention', empty: 'No popular music yet' }, latest: { tab: 'Latest', title: 'Latest Music', description: 'Freshly published tracks and releases', empty: 'No recent music yet' } } },
-    games:      { title: 'Games',       description: 'Discover great games and share your highlights', shelves: { popular: { title: 'Featured Games', subtitle: 'Games drawing the most community attention right now', ranking: 'Popular chart', featuredLabel: 'Editor\'s picks', viewsLabel: 'views', likesLabel: 'likes', publisherLabel: 'Publisher', engineLabel: 'Engine', carousel: 'carousel', viewGame: 'Explore game', otherSelections: 'More featured games', previous: 'Previous game', next: 'Next game', selectGame: 'Switch to {title}', empty: 'No popular games yet', error: 'Popular games could not be loaded' } }, sections: { latest: 'Recently added', latestSubtext: 'Recently published and collected game resources', loadFailed: 'The game list could not be loaded. Please try again.', retry: 'Try again', empty: 'No games have been published yet' } },
-    literature: { title: 'Literature',  description: 'From short stories to long sagas, dive into reading', readingMinutes: '{count} min', readingHours: '{count} hr', metrics: { words: 'Length', readingTime: 'Reading time', views: 'Reads', likes: 'Likes' }, shelves: { popular: { title: 'Popular Reads', subtitle: 'Choose your next read from covers, excerpts, and reader interest', ranking: 'Reader chart', covers: 'Book covers', carousel: 'carousel', viewWork: 'Read work', previous: 'Previous work', next: 'Next work', selectBook: 'Switch to {title}', empty: 'No popular literature yet', error: 'Popular literature could not be loaded' } }, sections: { latest: 'Latest works', latestSubtext: 'Freshly published stories, short works, and long reads', loadFailed: 'The literature list could not be loaded. Please try again.', retry: 'Try again', empty: 'No literature has been published yet' } },
-    community:  { title: 'Discussions', description: 'Speak your mind here' },
+    video: { title: 'Video', description: 'A world of moving images, waiting to be discovered', sections: { featured: 'Featured', subtext: 'Editor\'s Pick · Updated Daily' } },
+    gallery: { title: 'Gallery', description: 'A picture says more than words, share what you see', shelves: { popular: { title: 'Featured Gallery', subtitle: 'Curated visual art and community favorites', viewWork: 'Browse gallery', previous: 'Previous galleries', next: 'Next galleries', empty: 'No featured galleries yet' }, trending: { title: 'Trending Art', subtitle: 'Discover the most popular illustrations and collections' } }, sections: { allGenres: 'All', explore: 'Explore Galleries', exploreSubtext: 'Browse all image collections and art created by the community' } },
+    music: { title: 'Music', description: 'Sounds across genres, every note resonates', emptyAll: 'No music has been published yet', fallback: { artist: 'Unknown artist', single: 'Single', untitled: 'Untitled track' }, collections: { back: 'Back to Music', navigation: 'Music list categories', loadFailed: 'The music list could not be loaded. Please try again.', loadMoreFailed: 'More music could not be loaded', retry: 'Try again', popular: { tab: 'Popular', title: 'Popular Music', description: 'The music getting the most community attention', empty: 'No popular music yet' }, latest: { tab: 'Latest', title: 'Latest Music', description: 'Freshly published tracks and releases', empty: 'No recent music yet' } } },
+    games: { title: 'Games', description: 'Discover great games and share your highlights', shelves: { popular: { title: 'Featured Games', subtitle: 'Games drawing the most community attention right now', ranking: 'Popular chart', featuredLabel: 'Editor\'s picks', viewsLabel: 'views', likesLabel: 'likes', publisherLabel: 'Publisher', engineLabel: 'Engine', carousel: 'carousel', viewGame: 'Explore game', otherSelections: 'More featured games', previous: 'Previous game', next: 'Next game', selectGame: 'Switch to {title}', empty: 'No popular games yet', error: 'Popular games could not be loaded' } }, sections: { latest: 'Recently added', latestSubtext: 'Recently published and collected game resources', loadFailed: 'The game list could not be loaded. Please try again.', retry: 'Try again', empty: 'No games have been published yet' } },
+    literature: { title: 'Literature', description: 'From short stories to long sagas, dive into reading', readingMinutes: '{count} min', readingHours: '{count} hr', metrics: { words: 'Length', readingTime: 'Reading time', views: 'Reads', likes: 'Likes' }, shelves: { popular: { title: 'Popular Reads', subtitle: 'Choose your next read from covers, excerpts, and reader interest', ranking: 'Reader chart', covers: 'Book covers', carousel: 'carousel', viewWork: 'Read work', previous: 'Previous work', next: 'Next work', selectBook: 'Switch to {title}', empty: 'No popular literature yet', error: 'Popular literature could not be loaded' } }, sections: { latest: 'Latest works', latestSubtext: 'Freshly published stories, short works, and long reads', loadFailed: 'The literature list could not be loaded. Please try again.', retry: 'Try again', empty: 'No literature has been published yet' } },
+    community: { title: 'Discussions', description: 'Speak your mind here' },
     market: {
       home: {
         discovery: 'Explore the shop', arrivals: 'Recently listed',
@@ -1155,14 +1155,14 @@ export default {
         languages: {
           'zh-CN': 'Simplified Chinese',
           'zh-TW': 'Traditional Chinese',
-          en: 'English',
-          ja: 'Japanese',
-          ko: 'Korean',
-          ru: 'Russian',
-          es: 'Spanish',
-          fr: 'French',
-          de: 'German',
-          und: 'Other language'
+          'en': 'English',
+          'ja': 'Japanese',
+          'ko': 'Korean',
+          'ru': 'Russian',
+          'es': 'Spanish',
+          'fr': 'French',
+          'de': 'German',
+          'und': 'Other language'
         },
         issues: {
           fileRequired: 'Upload or select a subtitle file, or remove this row.',
