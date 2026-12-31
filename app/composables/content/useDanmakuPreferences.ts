@@ -1,4 +1,4 @@
-import { computed, onMounted } from 'vue'
+import { computed, getCurrentInstance, getCurrentScope, onMounted, onScopeDispose } from 'vue'
 import { useState } from '#imports'
 import {
   compileDanmakuRegexes,
@@ -16,9 +16,14 @@ import {
 } from '../../features/content/model/danmakuPreferences'
 
 export const DANMAKU_PREFERENCES_STORAGE_KEY = 'euframe_danmaku_preferences_v1'
+export const DANMAKU_DISPLAY_SAVE_DEBOUNCE_MS = 250
 
 export type AddDanmakuKeywordError = 'empty' | 'duplicate' | 'limit'
 export type AddDanmakuRegexError = DanmakuRegexErrorCode | 'duplicate' | 'limit'
+
+export interface UpdateDanmakuDisplayOptions {
+  immediate?: boolean
+}
 
 function readLocalJson(key: string): unknown {
   if (typeof window === 'undefined') return null
@@ -49,15 +54,68 @@ export function useDanmakuPreferences() {
     createDefaultDanmakuPreferences
   )
 
-  onMounted(() => {
-    const stored = readLocalJson(DANMAKU_PREFERENCES_STORAGE_KEY)
-    preferences.value = stored ? normalizeDanmakuPreferences(stored) : createDefaultDanmakuPreferences()
-  })
+  let persistTimer: ReturnType<typeof setTimeout> | null = null
+  let pendingPersistValue: DanmakuPreferences | null = null
 
-  function persist(next: DanmakuPreferences) {
+  function cancelPendingPersist() {
+    if (persistTimer !== null) {
+      clearTimeout(persistTimer)
+      persistTimer = null
+    }
+    pendingPersistValue = null
+  }
+
+  function flushPreferences() {
+    if (persistTimer !== null) {
+      clearTimeout(persistTimer)
+      persistTimer = null
+    }
+    if (pendingPersistValue !== null) {
+      const toWrite = pendingPersistValue
+      pendingPersistValue = null
+      writeLocalJson(DANMAKU_PREFERENCES_STORAGE_KEY, toWrite)
+    }
+  }
+
+  if (getCurrentInstance()) {
+    onMounted(() => {
+      const stored = readLocalJson(DANMAKU_PREFERENCES_STORAGE_KEY)
+      preferences.value = stored ? normalizeDanmakuPreferences(stored) : createDefaultDanmakuPreferences()
+    })
+  }
+
+  if (getCurrentScope()) {
+    onScopeDispose(() => {
+      flushPreferences()
+    })
+  }
+
+  function persistImmediate(next: DanmakuPreferences, preserve?: 'display' | 'shield') {
+    cancelPendingPersist()
     const normalized = normalizeDanmakuPreferences(next)
-    preferences.value = normalized
-    writeLocalJson(DANMAKU_PREFERENCES_STORAGE_KEY, normalized)
+    const updated: DanmakuPreferences = preserve === 'display'
+      ? { shield: normalized.shield, display: preferences.value.display }
+      : preserve === 'shield'
+        ? { shield: preferences.value.shield, display: normalized.display }
+        : normalized
+    preferences.value = updated
+    writeLocalJson(DANMAKU_PREFERENCES_STORAGE_KEY, updated)
+  }
+
+  function persistDisplayDebounced(next: DanmakuPreferences) {
+    const normalized = normalizeDanmakuPreferences(next)
+    const updated: DanmakuPreferences = {
+      shield: preferences.value.shield,
+      display: normalized.display
+    }
+    preferences.value = updated
+    pendingPersistValue = updated
+    if (persistTimer !== null) {
+      clearTimeout(persistTimer)
+    }
+    persistTimer = setTimeout(() => {
+      flushPreferences()
+    }, DANMAKU_DISPLAY_SAVE_DEBOUNCE_MS)
   }
 
   const compiledRegexes = computed(() => compileDanmakuRegexes(preferences.value.shield.regexes))
@@ -67,7 +125,7 @@ export function useDanmakuPreferences() {
     if (mode === 0) shield.allowScroll = allowed
     else if (mode === 1) shield.allowTop = allowed
     else shield.allowBottom = allowed
-    persist({ ...preferences.value, shield })
+    persistImmediate({ ...preferences.value, shield }, 'display')
   }
 
   function addKeyword(raw: string): { ok: true } | { ok: false; error: AddDanmakuKeywordError } {
@@ -80,24 +138,24 @@ export function useDanmakuPreferences() {
     if (preferences.value.shield.keywords.some(k => k.toLowerCase() === lower)) {
       return { ok: false, error: 'duplicate' }
     }
-    persist({
+    persistImmediate({
       ...preferences.value,
       shield: {
         ...preferences.value.shield,
         keywords: [...preferences.value.shield.keywords, trimmed]
       }
-    })
+    }, 'display')
     return { ok: true }
   }
 
   function removeKeyword(keyword: string) {
-    persist({
+    persistImmediate({
       ...preferences.value,
       shield: {
         ...preferences.value.shield,
         keywords: preferences.value.shield.keywords.filter(item => item !== keyword)
       }
-    })
+    }, 'display')
   }
 
   function addRegex(raw: string): { ok: true } | { ok: false; error: AddDanmakuRegexError } {
@@ -111,38 +169,46 @@ export function useDanmakuPreferences() {
     if (preferences.value.shield.regexes.includes(validated.pattern)) {
       return { ok: false, error: 'duplicate' }
     }
-    persist({
+    persistImmediate({
       ...preferences.value,
       shield: {
         ...preferences.value.shield,
         regexes: [...preferences.value.shield.regexes, validated.pattern]
       }
-    })
+    }, 'display')
     return { ok: true }
   }
 
   function removeRegex(pattern: string) {
-    persist({
+    persistImmediate({
       ...preferences.value,
       shield: {
         ...preferences.value.shield,
         regexes: preferences.value.shield.regexes.filter(item => item !== pattern)
       }
-    })
+    }, 'display')
   }
 
-  function updateDisplay(patch: Partial<DanmakuDisplaySettings>) {
-    persist({
+  function updateDisplay(
+    patch: Partial<DanmakuDisplaySettings>,
+    options: UpdateDanmakuDisplayOptions = {}
+  ) {
+    const next: DanmakuPreferences = {
       ...preferences.value,
       display: {
         ...preferences.value.display,
         ...patch
       }
-    })
+    }
+    if (options.immediate) {
+      persistImmediate(next, 'shield')
+    } else {
+      persistDisplayDebounced(next)
+    }
   }
 
   function resetPreferences() {
-    persist(createDefaultDanmakuPreferences())
+    persistImmediate(createDefaultDanmakuPreferences())
   }
 
   function isDanmakuAllowed(item: { text?: string; mode?: number }): boolean {
@@ -158,6 +224,7 @@ export function useDanmakuPreferences() {
     addRegex,
     removeRegex,
     updateDisplay,
+    flushPreferences,
     resetPreferences,
     isDanmakuAllowed
   }

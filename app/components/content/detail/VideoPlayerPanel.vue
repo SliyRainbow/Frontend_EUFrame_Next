@@ -68,6 +68,7 @@ const {
   setDanmakuSpeed,
   setDanmakuFontSize,
   setDanmakuDisplayArea,
+  flushDanmakuPreferences,
   resetDanmakuSettings,
   submitDanmaku,
   requestAuth,
@@ -357,6 +358,7 @@ defineExpose({
                     :value="danmakuPreferences.display.opacity"
                     class="w-full accent-[var(--md-sys-color-primary)]"
                     @input="setDanmakuOpacity(Number(($event.target as HTMLInputElement).value))"
+                    @change="flushDanmakuPreferences"
                   >
                 </label>
 
@@ -374,6 +376,7 @@ defineExpose({
                     :value="danmakuPreferences.display.speed"
                     class="w-full accent-[var(--md-sys-color-primary)]"
                     @input="setDanmakuSpeed(Number(($event.target as HTMLInputElement).value))"
+                    @change="flushDanmakuPreferences"
                   >
                 </label>
 
@@ -391,6 +394,7 @@ defineExpose({
                     :value="danmakuPreferences.display.fontSize"
                     class="w-full accent-[var(--md-sys-color-primary)]"
                     @input="setDanmakuFontSize(Number(($event.target as HTMLInputElement).value))"
+                    @change="flushDanmakuPreferences"
                   >
                 </label>
 
