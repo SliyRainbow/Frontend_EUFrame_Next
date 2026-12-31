@@ -1324,6 +1324,38 @@ export default {
       emptyFolder: '这个收藏夹里还没有作品',
       noDescription: '暂无简介',
       loadFailed: '收藏夹加载失败'
+    },
+    filters: {
+      typeLabel: '按内容类型筛选收藏',
+      searchLabel: '搜索收藏作品',
+      searchPlaceholder: '搜索标题或标签',
+      emptyFiltered: '没有找到匹配的收藏作品',
+      resetFilters: '清除筛选',
+      types: {
+        ALL: '全部',
+        VIDEO: '视频',
+        MUSIC: '音乐',
+        GALLERY: '图集',
+        GAME: '游戏',
+        LITERATURE: '文学'
+      }
+    },
+    cardActions: {
+      menuLabel: '作品收藏操作',
+      removeFromFolder: '移出收藏夹',
+      removeFromAll: '取消收藏',
+      moveToFolder: '移动到其他收藏夹',
+      removedFromFolder: '已从「{name}」移出',
+      removedFromAll: '已取消收藏该作品',
+      removeFailed: '移出收藏失败，请稍后重试',
+      movedToFolder: '已移动到「{name}」',
+      moveFailed: '移动作品失败，请稍后重试',
+      moveDialogTitle: '移动到收藏夹',
+      moveDialogSubtitle: '将「{title}」移动到以下收藏夹',
+      moveDialogSubtitleFallback: '选择要移动到的目标收藏夹',
+      moveDialogEmpty: '暂无其他收藏夹，先新建一个收藏夹吧',
+      moveDialogCreateFolder: '新建收藏夹',
+      moving: '移动中…'
     }
   }
 }

@@ -60,6 +60,10 @@ let works: unknown[]
 let userTopics: unknown[]
 let userComments: unknown[]
 let favoriteTopics: unknown[]
+let favoriteArticles: unknown[]
+let favoriteTotalPages: number
+let failCollectionMutation: boolean
+let articleMembershipIds: string[]
 let userCollectionFolders: Array<{
   id: string
   name: string
@@ -92,6 +96,10 @@ function stubFetch() {
     { id: '12', content: '这条跳不了', articleType: 'NOT_A_REAL_TYPE', articleId: '3', articleTitle: '未知类型', articleCover: null, createTime: '2026-09-01T00:00:00Z' }
   ]
   favoriteTopics = []
+  favoriteArticles = []
+  favoriteTotalPages = 1
+  failCollectionMutation = false
+  articleMembershipIds = []
   userCollectionFolders = []
   favoriteQueries = []
   collectionMutations = []
@@ -168,13 +176,21 @@ function stubFetch() {
         }
       }
     }
+    if (url.startsWith('/api/v1/collections/articles/') && (!options?.method || options.method === 'GET')) {
+      return { data: { collected: articleMembershipIds.length > 0, collectionIds: [...articleMembershipIds] } }
+    }
+    if (/^\/api\/v1\/collections\/[^/]+\/articles\/[^/]+$/.test(url) && (options?.method === 'PUT' || options?.method === 'DELETE')) {
+      collectionMutations.push({ url, method: options.method })
+      if (failCollectionMutation) throw new Error('collection mutation failed')
+      return { data: true }
+    }
     if (url.startsWith('/api/v1/collections/') && options?.method === 'DELETE') {
       collectionMutations.push({ url, method: 'DELETE' })
       return { data: true }
     }
     if (url === '/api/v1/collections/users/7/articles') {
       favoriteQueries.push(options?.query)
-      return { data: page([]) }
+      return { data: { ...page(favoriteArticles), totalPages: favoriteTotalPages } }
     }
     if (url === '/api/v1/forum/users/7/topics') return { data: { items: userTopics, nextCursor: null, hasMore: false } }
     if (url === '/api/v1/forum/topics/favorites') return { data: { items: favoriteTopics, nextCursor: null, hasMore: false } }
@@ -530,6 +546,146 @@ describe('user home favourites', () => {
     expect(wrapper.find('[data-testid="collection-folder-toggle-visibility"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="collection-folder-delete-btn"]').exists()).toBe(false)
     expect(favoriteQueries.at(-1)).toMatchObject({ collectionId: '101' })
+  })
+
+  it('filters collections by media type and keyword and resets pagination to page 1', async () => {
+    VIEWER.value = { id: '7' }
+    SESSION_KEY.value = 'user-7'
+    userCollectionFolders = [
+      { id: '101', name: '默认收藏夹', description: null, visibility: 'PUBLIC', isDefault: true, itemCount: 25, createdAt: '2026-09-01T00:00:00Z', updatedAt: '2026-09-01T00:00:00Z' }
+    ]
+    favoriteArticles = [
+      {
+        id: '501', authorId: '7', type: 'VIDEO', title: '星空旅途 PV', summary: null, rating: 'GENERAL',
+        authorNickname: '阿绫', authorAvatar: null, tags: ['动画'], viewCount: 10, likeCount: 2,
+        createdAt: '2026-09-01T00:00:00Z', updatedAt: '2026-09-01T00:00:00Z', coverUrl: null
+      }
+    ]
+    favoriteTotalPages = 2
+
+    const wrapper = await renderHome({ tab: 'favorites', folder: '101' })
+    expect(favoriteQueries.at(-1)).toMatchObject({ page: 1, collectionId: '101' })
+
+    // Load page 2 first
+    await wrapper.get('[data-testid="user-home-load-more"]').trigger('click')
+    await flushPromises()
+    expect(favoriteQueries.at(-1)).toMatchObject({ page: 2, collectionId: '101' })
+
+    // Select VIDEO type chip -> resets to page 1 with type=VIDEO
+    await wrapper.get('[data-testid="collection-type-chip-video"]').trigger('click')
+    await flushPromises()
+    expect(favoriteQueries.at(-1)).toMatchObject({ page: 1, collectionId: '101', type: 'VIDEO' })
+
+    // Submit keyword search -> resets to page 1 with type=VIDEO and keyword
+    const searchField = wrapper.get('[data-testid="collection-search-input"]')
+    ;(searchField.element as HTMLInputElement).value = '星空'
+    await searchField.trigger('input')
+    await searchField.trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    expect(favoriteQueries.at(-1)).toMatchObject({ page: 1, collectionId: '101', type: 'VIDEO', keyword: '星空' })
+
+    // Empty filtered result shows filtered empty state and reset button
+    favoriteArticles = []
+    await wrapper.get('[data-testid="collection-type-chip-music"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="collection-empty-filtered"]').exists()).toBe(true)
+
+    await wrapper.get('[data-testid="collection-reset-filters"]').trigger('click')
+    await flushPromises()
+    expect(favoriteQueries.at(-1)).toEqual({ page: 1, size: 20, collectionId: '101' })
+  })
+
+  it('allows owner to remove and move collection items via per-card overflow menu with toast feedback', async () => {
+    VIEWER.value = { id: '7' }
+    SESSION_KEY.value = 'user-7'
+    userCollectionFolders = [
+      { id: '101', name: '默认收藏夹', description: null, visibility: 'PUBLIC', isDefault: true, itemCount: 2, createdAt: '2026-09-01T00:00:00Z', updatedAt: '2026-09-01T00:00:00Z' },
+      { id: '102', name: '音乐精选', description: null, visibility: 'PRIVATE', isDefault: false, itemCount: 1, createdAt: '2026-09-02T00:00:00Z', updatedAt: '2026-09-02T00:00:00Z' }
+    ]
+    favoriteArticles = [
+      {
+        id: '601', authorId: '8', type: 'MUSIC', title: '夜曲', summary: null, rating: 'GENERAL',
+        authorNickname: '乐师', authorAvatar: null, tags: ['钢琴'], viewCount: 20, likeCount: 5,
+        createdAt: '2026-09-01T00:00:00Z', updatedAt: '2026-09-01T00:00:00Z', coverUrl: null
+      },
+      {
+        id: '602', authorId: '8', type: 'GALLERY', title: '晨光插画', summary: null, rating: 'GENERAL',
+        authorNickname: '画师', authorAvatar: null, tags: ['插画'], viewCount: 30, likeCount: 8,
+        createdAt: '2026-09-02T00:00:00Z', updatedAt: '2026-09-02T00:00:00Z', coverUrl: null
+      }
+    ]
+
+    const wrapper = await renderHome({ tab: 'favorites', folder: '101' })
+    expect(wrapper.find('[data-testid="collection-card-menu-601"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="collection-card-menu-602"]').exists()).toBe(true)
+
+    // Remove item 601 from folder 101
+    await wrapper.get('[data-testid="collection-card-menu-601"]').trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-testid="collection-card-menu-601-item-remove"]').trigger('click')
+    await flushPromises()
+
+    expect(collectionMutations).toContainEqual({
+      url: '/api/v1/collections/101/articles/601',
+      method: 'DELETE'
+    })
+    expect(wrapper.find('[data-testid="collection-article-card-601"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="collection-article-card-602"]').exists()).toBe(true)
+    expect(useToast().toasts.value.some(toast => toast.color === 'success' && (toast.description ?? '').includes('默认收藏夹'))).toBe(true)
+
+    // Move item 602 from folder 101 to folder 102
+    await wrapper.get('[data-testid="collection-card-menu-602"]').trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-testid="collection-card-menu-602-item-move"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="collection-move-dialog"]').exists()).toBe(true)
+    // Source folder 101 is excluded from destination options
+    expect(wrapper.find('[data-testid="collection-move-target-101"]').exists()).toBe(false)
+    await wrapper.get('[data-testid="collection-move-target-102"]').trigger('click')
+    await flushPromises()
+
+    expect(collectionMutations).toContainEqual({
+      url: '/api/v1/collections/102/articles/602',
+      method: 'PUT'
+    })
+    expect(collectionMutations).toContainEqual({
+      url: '/api/v1/collections/101/articles/602',
+      method: 'DELETE'
+    })
+    expect(wrapper.find('[data-testid="collection-article-card-602"]').exists()).toBe(false)
+    expect(useToast().toasts.value.some(toast => toast.color === 'success' && (toast.description ?? '').includes('音乐精选'))).toBe(true)
+  })
+
+  it('shows error toast and preserves card when remove action fails, and hides card menu for visitors', async () => {
+    VIEWER.value = { id: '7' }
+    SESSION_KEY.value = 'user-7'
+    userCollectionFolders = [
+      { id: '101', name: '默认收藏夹', description: null, visibility: 'PUBLIC', isDefault: true, itemCount: 1, createdAt: '2026-09-01T00:00:00Z', updatedAt: '2026-09-01T00:00:00Z' }
+    ]
+    favoriteArticles = [
+      {
+        id: '701', authorId: '8', type: 'GAME', title: '像素冒险', summary: null, rating: 'GENERAL',
+        authorNickname: '作者', authorAvatar: null, tags: ['独立游戏'], viewCount: 10, likeCount: 1,
+        createdAt: '2026-09-01T00:00:00Z', updatedAt: '2026-09-01T00:00:00Z', coverUrl: null
+      }
+    ]
+    failCollectionMutation = true
+
+    const ownerWrapper = await renderHome({ tab: 'favorites', folder: '101' })
+    await ownerWrapper.get('[data-testid="collection-card-menu-701"]').trigger('click')
+    await flushPromises()
+    await ownerWrapper.get('[data-testid="collection-card-menu-701-item-remove"]').trigger('click')
+    await flushPromises()
+
+    expect(ownerWrapper.find('[data-testid="collection-article-card-701"]').exists()).toBe(true)
+    expect(useToast().toasts.value.some(toast => toast.color === 'error')).toBe(true)
+
+    // Visitor viewing public favorites does not see owner card overflow menu
+    VIEWER.value = { id: '99' }
+    SESSION_KEY.value = 'user-99'
+    const visitorWrapper = await renderHome({ tab: 'favorites', folder: '101' })
+    expect(visitorWrapper.find('[data-testid="collection-card-menu-701"]').exists()).toBe(false)
   })
 })
 
