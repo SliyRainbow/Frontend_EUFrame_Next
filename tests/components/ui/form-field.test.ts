@@ -107,5 +107,34 @@ describe('AuthFieldShell', () => {
     const input = wrapper.get('input')
     expect(input.element.parentElement?.classList.contains('ui-dialog-field')).toBe(true)
     expect(input.element.parentElement?.classList.contains('ui-dialog-field--with-icon')).toBe(true)
+    expect(input.element.parentElement?.classList.contains('ui-dialog-field--with-trailing')).toBe(false)
+  })
+
+  it('adds ui-dialog-field--with-trailing and toggles visibility for dialog variant with passwordToggle', async () => {
+    const i18n = useI18n()
+    await i18n.setLocale('en-US')
+
+    const wrapper = mount(AuthFieldShell, {
+      props: { variant: 'dialog', label: 'Current password', icon: 'i-lucide-lock-keyhole', passwordToggle: true },
+      slots: {
+        default: ({ id, inputType }: { id: string, inputType: string }) =>
+          h('input', { id, type: inputType, class: 'ui-dialog-field__input' })
+      },
+      global
+    })
+
+    const input = wrapper.get('input')
+    const toggle = wrapper.get('button[type="button"]')
+    expect(input.element.parentElement?.classList.contains('ui-dialog-field')).toBe(true)
+    expect(input.element.parentElement?.classList.contains('ui-dialog-field--with-icon')).toBe(true)
+    expect(input.element.parentElement?.classList.contains('ui-dialog-field--with-trailing')).toBe(true)
+    expect(input.attributes('type')).toBe('password')
+    expect(toggle.attributes('aria-label')).toBe('Show password')
+    expect(toggle.attributes('aria-pressed')).toBe('false')
+
+    await toggle.trigger('click')
+    expect(input.attributes('type')).toBe('text')
+    expect(toggle.attributes('aria-label')).toBe('Hide password')
+    expect(toggle.attributes('aria-pressed')).toBe('true')
   })
 })

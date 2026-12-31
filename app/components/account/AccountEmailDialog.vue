@@ -149,12 +149,18 @@ async function confirm() {
         :described-by="isFieldInvalid('code') ? errorId : undefined"
         @send="sendCode"
       />
-      <AuthFieldShell v-slot="{ id }" variant="dialog" icon="i-lucide-lock-keyhole" :label="t(`${DIALOG}.currentPassword`)">
+      <AuthFieldShell
+        v-slot="{ id, inputType }"
+        variant="dialog"
+        icon="i-lucide-lock-keyhole"
+        :label="t(`${DIALOG}.currentPassword`)"
+        password-toggle
+      >
         <input
           :id="id"
           v-model="password"
           data-testid="account-email-password"
-          type="password"
+          :type="inputType"
           autocomplete="current-password"
           :placeholder="t(`${DIALOG}.currentPassword`)"
           :aria-invalid="isFieldInvalid('password') ? 'true' : undefined"

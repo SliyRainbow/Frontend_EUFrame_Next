@@ -2,6 +2,7 @@
 import { computed, ref, useId } from 'vue'
 import { definePageMeta } from '#imports'
 import AccountEmailDialog from '../../components/account/AccountEmailDialog.vue'
+import AuthFieldShell from '../../components/auth/AuthFieldShell.vue'
 import ConfirmDialog from '../../components/ui/ConfirmDialog.vue'
 import FormErrorAlert from '../../components/ui/FormErrorAlert.vue'
 import LoadErrorState from '../../components/ui/LoadErrorState.vue'
@@ -531,52 +532,67 @@ function triggerHeroAction() {
           {{ t('account.security.password.subtitle') }}
         </p>
 
-        <label class="ui-dialog-field ui-dialog-field--with-icon" for="sec-old">
-          <span class="ui-dialog-field__icon"><UIcon name="i-lucide-lock-keyhole" class="size-5" /></span>
+        <AuthFieldShell
+          id="sec-old"
+          v-slot="{ id, inputType }"
+          variant="dialog"
+          icon="i-lucide-lock-keyhole"
+          :label="t('account.security.password.old')"
+          password-toggle
+        >
           <input
-            id="sec-old"
+            :id="id"
             v-model="form.oldPassword"
-            type="password"
+            :type="inputType"
             autocomplete="current-password"
             :placeholder="t('account.security.password.old')"
-            :aria-label="t('account.security.password.old')"
             :aria-invalid="oldPasswordInvalid ? 'true' : undefined"
             :aria-describedby="oldPasswordInvalid ? passwordAlertId : undefined"
             class="ui-dialog-field__input"
           >
-        </label>
+        </AuthFieldShell>
 
-        <label class="ui-dialog-field ui-dialog-field--with-icon" for="sec-new">
-          <span class="ui-dialog-field__icon"><UIcon name="i-lucide-key-round" class="size-5" /></span>
+        <AuthFieldShell
+          id="sec-new"
+          v-slot="{ id, inputType }"
+          variant="dialog"
+          icon="i-lucide-key-round"
+          :label="t('account.security.password.new')"
+          password-toggle
+        >
           <input
-            id="sec-new"
+            :id="id"
             v-model="form.newPassword"
-            type="password"
+            :type="inputType"
             autocomplete="new-password"
             minlength="6"
             :placeholder="t('account.security.password.new')"
-            :aria-label="t('account.security.password.new')"
             :aria-invalid="newPasswordInvalid ? 'true' : undefined"
             :aria-describedby="newPasswordInvalid ? passwordAlertId : undefined"
             class="ui-dialog-field__input"
           >
-        </label>
+        </AuthFieldShell>
 
-        <label class="ui-dialog-field ui-dialog-field--with-icon" for="sec-confirm">
-          <span class="ui-dialog-field__icon"><UIcon name="i-lucide-shield-check" class="size-5" /></span>
+        <AuthFieldShell
+          id="sec-confirm"
+          v-slot="{ id, inputType }"
+          variant="dialog"
+          icon="i-lucide-shield-check"
+          :label="t('account.security.password.confirm')"
+          password-toggle
+        >
           <input
-            id="sec-confirm"
+            :id="id"
             v-model="form.confirmPassword"
-            type="password"
+            :type="inputType"
             autocomplete="new-password"
             minlength="6"
             :placeholder="t('account.security.password.confirm')"
-            :aria-label="t('account.security.password.confirm')"
             :aria-invalid="confirmPasswordInvalid ? 'true' : undefined"
             :aria-describedby="confirmPasswordInvalid ? passwordAlertId : undefined"
             class="ui-dialog-field__input"
           >
-        </label>
+        </AuthFieldShell>
 
         <FormErrorAlert
           :id="passwordAlertId"

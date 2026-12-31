@@ -369,4 +369,65 @@ describe('AccountSecurityPage', () => {
     expect(enHero.get('ul').attributes('aria-label')).toBe('Security checklist')
     enWrapper.unmount()
   })
+
+  it('toggles old, new, and confirm password visibility independently in the password dialog and resets on close', async () => {
+    const wrapper = mount(SecurityPage, { global })
+    await flushPromises()
+
+    await wrapper.findAll('button').find(btn => btn.text().includes('修改密码'))!.trigger('click')
+    await flushPromises()
+
+    const dialog = wrapper.get('[data-testid="password-dialog"]')
+    const oldInput = dialog.get('#sec-old')
+    const newInput = dialog.get('#sec-new')
+    const confirmInput = dialog.get('#sec-confirm')
+    const toggles = dialog.findAll('button[aria-pressed]')
+
+    expect(toggles).toHaveLength(3)
+    for (const input of [oldInput, newInput, confirmInput]) {
+      expect(input.attributes('type')).toBe('password')
+      expect(input.element.parentElement?.classList.contains('ui-dialog-field')).toBe(true)
+      expect(input.element.parentElement?.classList.contains('ui-dialog-field--with-icon')).toBe(true)
+      expect(input.element.parentElement?.classList.contains('ui-dialog-field--with-trailing')).toBe(true)
+    }
+
+    const [oldToggle, newToggle, confirmToggle] = toggles
+    expect(oldToggle!.attributes('aria-pressed')).toBe('false')
+    expect(oldToggle!.attributes('aria-label')).toBe('显示密码')
+
+    await oldToggle!.trigger('click')
+    expect(oldInput.attributes('type')).toBe('text')
+    expect(oldToggle!.attributes('aria-pressed')).toBe('true')
+    expect(oldToggle!.attributes('aria-label')).toBe('隐藏密码')
+    expect(newInput.attributes('type')).toBe('password')
+    expect(confirmInput.attributes('type')).toBe('password')
+
+    await newToggle!.trigger('click')
+    expect(newInput.attributes('type')).toBe('text')
+    expect(newToggle!.attributes('aria-pressed')).toBe('true')
+    expect(newToggle!.attributes('aria-label')).toBe('隐藏密码')
+    expect(confirmInput.attributes('type')).toBe('password')
+
+    await confirmToggle!.trigger('click')
+    expect(confirmInput.attributes('type')).toBe('text')
+    expect(confirmToggle!.attributes('aria-pressed')).toBe('true')
+    expect(confirmToggle!.attributes('aria-label')).toBe('隐藏密码')
+
+    // Closing and reopening unmounts ModalDialog body and resets all three fields to masked
+    await dialog.findAll('button').find(btn => btn.text().includes('取消'))!.trigger('click')
+    await flushPromises()
+    await wrapper.findAll('button').find(btn => btn.text().includes('修改密码'))!.trigger('click')
+    await flushPromises()
+
+    const reopenedDialog = wrapper.get('[data-testid="password-dialog"]')
+    expect(reopenedDialog.get('#sec-old').attributes('type')).toBe('password')
+    expect(reopenedDialog.get('#sec-new').attributes('type')).toBe('password')
+    expect(reopenedDialog.get('#sec-confirm').attributes('type')).toBe('password')
+    for (const toggle of reopenedDialog.findAll('button[aria-pressed]')) {
+      expect(toggle.attributes('aria-pressed')).toBe('false')
+      expect(toggle.attributes('aria-label')).toBe('显示密码')
+    }
+
+    wrapper.unmount()
+  })
 })
