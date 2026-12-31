@@ -13,10 +13,9 @@ import FormErrorAlert from '../ui/FormErrorAlert.vue'
 import { useResendCooldown } from '../../composables/auth/useResendCooldown'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { useFeedback } from '../../composables/ui/useFeedback'
-import { ApiError } from '../../services/http'
+import { useFormErrorState } from '../../composables/ui/useFormErrorState'
 import { requestPasswordResetCode, resetPasswordWithCode } from '../../services/auth/authService'
 import { validateEmail, validatePassword, validateVerificationCode } from '../../features/user/model/accountValidation'
-import { resolveErrorMessage } from '../../utils/errorMessage'
 
 type ResetField = 'email' | 'code' | 'password' | 'confirmPassword'
 
@@ -32,36 +31,12 @@ const email = ref('')
 const code = ref('')
 const password = ref('')
 const confirmPassword = ref('')
-const error = ref('')
-const errorSequence = ref(0)
-const invalidFields = ref<Set<ResetField>>(new Set())
+const { error, errorSequence, clearFormError, setFormError, isFieldInvalid, showApiError } = useFormErrorState<ResetField>()
 const busy = ref(false)
 const emailErrorId = `auth-reset-email-error-${useId()}`
 const resetErrorId = `auth-reset-confirm-error-${useId()}`
 
 const mailAvailable = computed(() => siteSettings.settings.value.registration.mailAvailable)
-
-function clearFormError() {
-  error.value = ''
-  invalidFields.value = new Set()
-}
-
-function setFormError(message: string, fields: ResetField[]) {
-  error.value = message
-  invalidFields.value = new Set(fields)
-  errorSequence.value += 1
-}
-
-function isFieldInvalid(field: ResetField) {
-  return Boolean(error.value) && invalidFields.value.has(field)
-}
-
-/** 表单内 FormErrorAlert 已展示后端 message；标 silent 让全局钩子跳过 toast，避免重复。 */
-function showError(err: unknown, fields: ResetField[]) {
-  if (!(err instanceof ApiError)) throw err
-  err.silent = true
-  setFormError(resolveErrorMessage(err, t, 'feedback.error.default'), fields)
-}
 
 async function sendCode() {
   clearFormError()
@@ -77,7 +52,7 @@ async function sendCode() {
     cooldown.start()
     step.value = 'reset'
   } catch (err) {
-    showError(err, step.value === 'email' ? ['email'] : ['code'])
+    showApiError(err, step.value === 'email' ? ['email'] : ['code'], t)
   } finally {
     busy.value = false
   }
@@ -107,7 +82,7 @@ async function submitReset() {
     feedback.success(t('auth.reset.done'))
     step.value = 'done'
   } catch (err) {
-    showError(err, ['code', 'password', 'confirmPassword'])
+    showApiError(err, ['code', 'password', 'confirmPassword'], t)
   } finally {
     busy.value = false
   }

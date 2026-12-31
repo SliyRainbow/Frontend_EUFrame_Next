@@ -10,10 +10,9 @@ import AuthFieldShell from '../auth/AuthFieldShell.vue'
 import VerificationCodeField from '../auth/VerificationCodeField.vue'
 import { useResendCooldown } from '../../composables/auth/useResendCooldown'
 import { useFeedback } from '../../composables/ui/useFeedback'
-import { ApiError } from '../../services/http'
+import { useFormErrorState } from '../../composables/ui/useFormErrorState'
 import { changeAccountEmail, requestEmailChangeCode } from '../../features/user/api/email'
 import { validateEmail, validateVerificationCode } from '../../features/user/model/accountValidation'
-import { resolveErrorMessage } from '../../utils/errorMessage'
 
 const DIALOG = 'account.security.emailDialog'
 
@@ -30,29 +29,12 @@ const cooldown = useResendCooldown()
 const email = ref('')
 const code = ref('')
 const password = ref('')
-const error = ref('')
-const errorSequence = ref(0)
-const invalidFields = ref<Set<EmailDialogField>>(new Set())
+const { error, errorSequence, clearFormError, setFormError, isFieldInvalid, showApiError } = useFormErrorState<EmailDialogField>()
 const sending = ref(false)
 const busy = ref(false)
 const errorId = `account-email-error-${useId()}`
 
 const binding = computed(() => !props.currentEmail)
-
-function clearFormError() {
-  error.value = ''
-  invalidFields.value = new Set()
-}
-
-function setFormError(message: string, fields: EmailDialogField[]) {
-  error.value = message
-  invalidFields.value = new Set(fields)
-  errorSequence.value += 1
-}
-
-function isFieldInvalid(field: EmailDialogField) {
-  return Boolean(error.value) && invalidFields.value.has(field)
-}
 
 watch(() => props.open, (open) => {
   if (!open) return
@@ -64,12 +46,6 @@ watch(() => props.open, (open) => {
 
 // 修改目标邮箱地址时重置发送冷却计时，允许立即向新地址发送验证码。
 watch(email, () => cooldown.reset())
-
-function showError(err: unknown, fields: EmailDialogField[]) {
-  if (!(err instanceof ApiError)) throw err
-  err.silent = true
-  setFormError(resolveErrorMessage(err, t, 'feedback.error.default'), fields)
-}
 
 async function sendCode() {
   clearFormError()
@@ -85,7 +61,7 @@ async function sendCode() {
     cooldown.start()
     feedback.success(t('auth.code.sent'))
   } catch (err) {
-    showError(err, ['email'])
+    showApiError(err, ['email'], t)
   } finally {
     sending.value = false
   }
@@ -113,7 +89,7 @@ async function confirm() {
     feedback.success(t(`${DIALOG}.changed`))
     emit('changed', changed)
   } catch (err) {
-    showError(err, ['email', 'code', 'password'])
+    showApiError(err, ['email', 'code', 'password'], t)
   } finally {
     busy.value = false
   }
