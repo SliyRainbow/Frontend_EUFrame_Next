@@ -1,5 +1,4 @@
 import { requestNoContent, buildOptions, getDefaultFetcher, unwrap } from '../../../services/http'
-import { normalizeAmount } from '../../../utils/amount'
 import type { CatalogDraft } from '../model/catalogForm'
 import type { DecorationItem, DecorationKind } from '../model/decoration'
 import { mapDecorationItem, type DecorationItemApiView, type DecorationRequestOptions } from './decoration'
@@ -36,9 +35,9 @@ function mapCatalogItem(view: CatalogItemApiView): CatalogItem {
   return { ...mapDecorationItem(view), listed: view.listed, sortOrder: view.sortOrder, ownerCount: view.ownerCount }
 }
 
-/** 草稿发给后端前的形状：金额保持字符串（后端按 BigDecimal 收），空串当没填。 */
+/** 草稿发给后端前的形状：保留 priceAmount: null 与后端 DTO 对齐。 */
 function draftBody(draft: CatalogDraft) {
-  return { ...draft, priceAmount: normalizeAmount(draft.priceAmount) }
+  return { ...draft, priceAmount: null }
 }
 
 export async function fetchCatalog(

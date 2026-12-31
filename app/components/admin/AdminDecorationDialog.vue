@@ -156,7 +156,7 @@ async function save() {
           {{ t('admin.decorations.form.kindFixed', { kind: kindLabel(kind, t) }) }}
         </p>
 
-        <ListingFields v-model:form="form" :problem="shownProblem" test-id-prefix="admin-decoration" points-only>
+        <ListingFields v-model:form="form" :problem="shownProblem" test-id-prefix="admin-decoration">
           <div v-if="kind === 'AVATAR_FRAME'" class="flex flex-col gap-2">
             <span class="ui-dialog-field-label">{{ t('admin.decorations.form.image') }}</span>
             <p class="ui-dialog-field__hint m-0 leading-relaxed">

@@ -52,17 +52,17 @@ describe('content pass api', () => {
 
     expect(read.calls[0]?.url).toBe('/api/v1/me/pass')
     expect(overview.pass?.rating).toBe('TEEN')
-    expect(overview.plans[0]).toMatchObject({ id: '3', priceAmount: '6', change: 'UPGRADE', shortensCurrent: true })
+    expect(overview.plans[0]).toMatchObject({ id: '3', pricePoints: 500, change: 'UPGRADE', shortensCurrent: true })
   })
 
   it('buys with the key in the header and the consents in the body', async () => {
     const buy = recordingFetcher({
-      purchaseNo: 'P20261005080000abcd1234', planId: 3, rating: 'ADULT', change: 'UPGRADE', paymentMethod: 'BALANCE',
-      paidPoints: null, paidAmount: 6, expiresAt: '2026-11-04T08:00:00Z'
+      purchaseNo: 'P20261005080000abcd1234', planId: 3, rating: 'ADULT', change: 'UPGRADE', paymentMethod: 'POINTS',
+      paidPoints: 500, paidAmount: null, expiresAt: '2026-11-04T08:00:00Z'
     })
 
     const receipt = await purchasePass({
-      planId: '3', paymentMethod: 'BALANCE', confirmedPrice: '6.00', acceptShorterPass: true, ageAttested: true,
+      planId: '3', paymentMethod: 'POINTS', confirmedPrice: '500', acceptShorterPass: true, ageAttested: true,
       idempotencyKey: 'click-1'
     }, { fetcher: buy.fetcher })
 
@@ -70,11 +70,11 @@ describe('content pass api', () => {
       url: '/api/v1/me/pass/purchases',
       options: {
         method: 'POST',
-        body: { planId: '3', paymentMethod: 'BALANCE', confirmedPrice: '6.00', acceptShorterPass: true, ageAttested: true },
+        body: { planId: '3', paymentMethod: 'POINTS', confirmedPrice: '500', acceptShorterPass: true, ageAttested: true },
         headers: { 'Idempotency-Key': 'click-1' }
       }
     })
-    expect(receipt).toMatchObject({ planId: '3', paidAmount: '6', change: 'UPGRADE' })
+    expect(receipt).toMatchObject({ planId: '3', paidPoints: 500, change: 'UPGRADE' })
   })
 
   it('treats a changed price or a changed pass as a stale page, and nothing else', () => {
@@ -89,22 +89,22 @@ describe('content pass api', () => {
 
   it('manages plans with the rating called maxRating on the wire', async () => {
     const view = {
-      id: 9, name: '成人年卡', description: null, maxRating: 'ADULT', durationDays: 365, pricePoints: null, priceAmount: 60,
+      id: 9, name: '成人年卡', description: null, maxRating: 'ADULT', durationDays: 365, pricePoints: 600, priceAmount: null,
       listed: true, sortOrder: 0, purchaseCount: 2
     }
     const list = recordingFetcher([view])
     expect(await fetchPassPlans({ fetcher: list.fetcher })).toEqual([{
-      id: '9', name: '成人年卡', description: null, rating: 'ADULT', durationDays: 365, pricePoints: null, priceAmount: '60',
+      id: '9', name: '成人年卡', description: null, rating: 'ADULT', durationDays: 365, pricePoints: 600,
       listed: true, sortOrder: 0, purchaseCount: 2
     }])
     expect(list.calls[0]?.url).toBe('/api/v1/admin/passes/plans')
 
     const draft = {
-      name: '成人年卡', description: null, rating: 'ADULT' as const, durationDays: 365, pricePoints: null, priceAmount: '60.00',
+      name: '成人年卡', description: null, rating: 'ADULT' as const, durationDays: 365, pricePoints: 600,
       listed: true, sortOrder: 0
     }
-    const wire = { name: '成人年卡', description: null, maxRating: 'ADULT', durationDays: 365, pricePoints: null,
-      priceAmount: '60.00', listed: true, sortOrder: 0 }
+    const wire = { name: '成人年卡', description: null, maxRating: 'ADULT', durationDays: 365, pricePoints: 600,
+      priceAmount: null, listed: true, sortOrder: 0 }
     const create = recordingFetcher(view)
     await createPassPlan(draft, { fetcher: create.fetcher })
     expect(create.calls[0]).toMatchObject({ url: '/api/v1/admin/passes/plans', options: { method: 'POST', body: wire } })

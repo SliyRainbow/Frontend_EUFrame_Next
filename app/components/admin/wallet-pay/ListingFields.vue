@@ -23,8 +23,6 @@ const props = defineProps<{
   /** data-testid 前缀，如 admin-decoration */
   testIdPrefix: string
   nameReadonly?: boolean
-  /** 仅允许积分定价时隐藏余额价输入框，只保留必填的积分价 */
-  pointsOnly?: boolean
 }>()
 
 const emit = defineEmits<{ 'update:form': [form: T] }>()
@@ -86,7 +84,7 @@ function errorText(key: string, params: Record<string, unknown> = {}): string | 
 
     <slot />
 
-    <div :class="pointsOnly ? 'space-y-2' : 'grid gap-3 sm:grid-cols-2'">
+    <div class="space-y-2">
       <div class="ui-dialog-field-group">
         <span class="ui-dialog-field-label">{{ t(`${PREFIX}.form.pricePoints`) }}</span>
         <label class="ui-dialog-field">
@@ -96,7 +94,7 @@ function errorText(key: string, params: Record<string, unknown> = {}): string | 
             :data-testid="`${testIdPrefix}-price-points`"
             :value="form.pricePoints"
             :placeholder="t(`${PREFIX}.form.pricePoints`)"
-            :aria-invalid="problem === 'pricePoints' || (pointsOnly && problem === 'priceRequired') || undefined"
+            :aria-invalid="problem === 'pricePoints' || problem === 'priceRequired' || undefined"
             class="ui-dialog-field__input"
             :aria-label="t(`${PREFIX}.form.pricePoints`)"
             @input="field('pricePoints', textOf($event))"
@@ -106,32 +104,13 @@ function errorText(key: string, params: Record<string, unknown> = {}): string | 
           {{ errorText('pricePoints', { max: MAX_PRICE_POINTS }) }}
         </p>
       </div>
-      <div v-if="!pointsOnly" class="ui-dialog-field-group">
-        <span class="ui-dialog-field-label">{{ t(`${PREFIX}.form.priceAmount`) }}</span>
-        <label class="ui-dialog-field">
-          <input
-            type="text"
-            inputmode="decimal"
-            :data-testid="`${testIdPrefix}-price-amount`"
-            :value="form.priceAmount"
-            :placeholder="t(`${PREFIX}.form.priceAmount`)"
-            :aria-invalid="problem === 'priceAmount' || undefined"
-            class="ui-dialog-field__input"
-            :aria-label="t(`${PREFIX}.form.priceAmount`)"
-            @input="field('priceAmount', textOf($event))"
-          >
-        </label>
-        <p v-if="problem === 'priceAmount'" class="ui-dialog-error">
-          {{ errorText('priceAmount') }}
-        </p>
-      </div>
     </div>
     <p
       :data-testid="`${testIdPrefix}-price-hint`"
       class="ui-dialog-field__hint m-0 leading-relaxed"
       :class="problem === 'priceRequired' ? '!text-[var(--md-sys-color-error)]' : ''"
     >
-      {{ pointsOnly ? t(`${PREFIX}.form.priceHintPointsOnly`, { max: MAX_PRICE_POINTS }) : t(`${PREFIX}.form.priceHint`) }}
+      {{ t(`${PREFIX}.form.priceHintPointsOnly`, { max: MAX_PRICE_POINTS }) }}
     </p>
 
     <slot name="duration">

@@ -45,7 +45,7 @@ const global = {
 
 function offer(overrides: Partial<PassPlanOffer> = {}): PassPlanOffer {
   return {
-    id: '3', name: '高级通行证', description: null, rating: 'ADULT', durationDays: 30, pricePoints: 500, priceAmount: '6.00',
+    id: '3', name: '高级通行证', description: null, rating: 'ADULT', durationDays: 30, pricePoints: 500,
     ageAttestationRequired: true, change: 'EXTEND', resultingExpiresAt: '2026-11-04T08:00:00Z', shortensCurrent: false,
     unavailableReason: null, ...overrides
   }
@@ -179,7 +179,7 @@ describe('ContentPassPurchaseDialog', () => {
   it('explains a points shortfall and directs the buyer to /account/growth instead of wallet recharge', async () => {
     const short = new ApiError(400, 'x', 'wallet.balance_insufficient', apiProblem(400, 'wallet.balance_insufficient', 'x'))
     api.purchasePass.mockRejectedValueOnce(short)
-    const wrapper = mountDialog(offer({ priceAmount: null, shortensCurrent: false }))
+    const wrapper = mountDialog(offer({ shortensCurrent: false }))
     await check(wrapper, 'content-pass-age-attested')
 
     await confirmButton(wrapper).trigger('click')

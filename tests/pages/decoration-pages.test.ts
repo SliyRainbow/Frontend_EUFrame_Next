@@ -49,7 +49,7 @@ const global = {
 function decoration(overrides: Partial<DecorationItem> = {}): DecorationItem {
   return {
     id: '1', kind: 'AVATAR_FRAME', name: '樱花', description: null, imageUrl: '/api/uploads/frames/sakura.png',
-    titleText: null, color: null, pricePoints: 500, priceAmount: null, durationDays: 30, ...overrides
+    titleText: null, color: null, pricePoints: 500, durationDays: 30, ...overrides
   }
 }
 

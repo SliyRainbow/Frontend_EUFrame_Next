@@ -33,7 +33,7 @@ const global = {
 
 function plan(overrides: Partial<PassPlanOffer> = {}): PassPlanOffer {
   return {
-    id: '1', name: '成人月卡', description: null, rating: 'ADULT', durationDays: 30, pricePoints: 500, priceAmount: '6.00',
+    id: '1', name: '成人月卡', description: null, rating: 'ADULT', durationDays: 30, pricePoints: 500,
     ageAttestationRequired: true, change: 'GRANT', resultingExpiresAt: '2026-11-04T08:00:00Z', shortensCurrent: false,
     unavailableReason: null, ...overrides
   }
@@ -62,7 +62,7 @@ describe('account content pass page', () => {
     expect(wrapper.get('[data-testid="content-pass-status-expiry"]').text()).toBe('有效期至 2026/12/01 · 管理员授予')
     const cards = wrapper.findAll('[data-testid="content-pass-plan"]')
     expect(cards).toHaveLength(2)
-    expect(cards[0]!.get('[data-testid="content-pass-plan-price"]').text()).toBe('500 积分 / ¥6.00')
+    expect(cards[0]!.get('[data-testid="content-pass-plan-price"]').text()).toBe('500 积分')
     expect(cards[0]!.get('[data-testid="content-pass-buy-1"]').text()).toBe('续期')
     expect(cards[0]!.get('[data-testid="content-pass-plan-outcome"]').text()).toBe('买下后：有效期至 2026/11/04')
     expect(cards[0]!.find('[data-testid="content-pass-plan-adult"]').exists()).toBe(true)

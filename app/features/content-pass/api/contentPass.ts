@@ -78,7 +78,6 @@ function mapPlanOffer(view: PlanOfferApiView): PassPlanOffer {
     rating: view.rating,
     durationDays: view.durationDays ?? null,
     pricePoints: view.pricePoints ?? null,
-    priceAmount: normalizeAmount(view.priceAmount),
     ageAttestationRequired: view.ageAttestationRequired,
     change: view.change ?? null,
     currentExpiresAt: view.currentExpiresAt ?? null,

@@ -4,8 +4,7 @@
 export default {
   systemShop: {
     price: {
-      points: '{points} 积分',
-      amount: '¥{amount}'
+      points: '{points} 积分'
     },
     duration: {
       permanent: '永久',
@@ -18,20 +17,14 @@ export default {
     },
     method: '付款方式',
     methods: {
-      points: '积分',
-      balance: '余额'
+      points: '积分'
     },
     funds: {
-      points: '现有 {points} 积分',
-      balance: '余额 ¥{amount}'
+      points: '现有 {points} 积分'
     },
     insufficient: {
-      points: '积分不够',
-      balance: '余额不够'
+      points: '积分不够'
     },
-    rechargeHint: '余额不够可以先充值，充值后回来购买。',
-    shortOfFunds: '钱包里的钱刚刚不够了，这次没有扣款。',
-    recharge: '去钱包充值',
     earnPointsHint: '积分不够？可通过每日签到与成长任务赚取积分。',
     shortOfPoints: '积分刚刚不够了，这次没有扣款。',
     earnPoints: '去签到赚积分',

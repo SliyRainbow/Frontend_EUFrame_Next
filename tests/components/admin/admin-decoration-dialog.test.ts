@@ -25,7 +25,7 @@ const global = { stubs: { UIcon: { props: ['name'], template: '<i :data-icon="na
 
 const TITLE_ITEM: CatalogItem = {
   id: '9', kind: 'USER_TITLE', name: '元老', description: null, imageUrl: null, titleText: '元老', color: '#c27c00',
-  pricePoints: 300, priceAmount: null, durationDays: null, listed: true, sortOrder: 2, ownerCount: 4
+  pricePoints: 300, durationDays: null, listed: true, sortOrder: 2, ownerCount: 4
 }
 
 async function type(wrapper: VueWrapper, testId: string, value: string) {
@@ -76,7 +76,7 @@ describe('AdminDecorationDialog', () => {
 
     expect(api.createCatalogItem).toHaveBeenCalledWith('AVATAR_FRAME', {
       name: '樱花', description: null, imageUrl: '/api/uploads/frames/sakura.png', titleText: null, color: null,
-      pricePoints: 500, priceAmount: null, durationDays: 30, listed: false, sortOrder: 0
+      pricePoints: 500, durationDays: 30, listed: false, sortOrder: 0
     }, expect.anything())
     expect(wrapper.emitted('saved')).toHaveLength(1)
   })

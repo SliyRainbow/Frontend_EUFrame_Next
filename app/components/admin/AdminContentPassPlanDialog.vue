@@ -96,7 +96,7 @@ async function save() {
     data-testid="admin-content-pass-plan-dialog"
     @close="emit('close')"
   >
-    <ListingFields v-model:form="form" :problem="shownProblem" test-id-prefix="admin-content-pass-plan" points-only>
+    <ListingFields v-model:form="form" :problem="shownProblem" test-id-prefix="admin-content-pass-plan">
       <div class="space-y-2">
         <span class="ui-dialog-field-label">{{ t('admin.contentPassPlans.form.rating') }}</span>
         <div class="flex flex-wrap gap-2" role="group" :aria-label="t('admin.contentPassPlans.form.rating')">
