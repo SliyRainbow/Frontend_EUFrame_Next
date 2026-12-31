@@ -385,6 +385,115 @@ describe('user home works', () => {
     expect(wrapper.get('[data-testid="works-type-chip-all"]').attributes('aria-pressed')).toBe('true')
     expect(worksQueries.at(-1)).toEqual({ page: 1, size: 20, type: undefined })
   })
+
+  it('supports sorting, debounced/submitted keyword search, clear button, and keeps media-type chip counts catalog-wide', async () => {
+    vi.useFakeTimers()
+    try {
+      works = [work('101', 'VIDEO', '星空旅途'), work('102', 'LITERATURE', '银河笔记')]
+      worksTotalPages = 2
+      const wrapper = await renderHome()
+
+      const sortGroup = wrapper.get('[data-testid="works-sort-filters"]')
+      expect(sortGroup.attributes('role')).toBe('group')
+      expect(sortGroup.attributes('aria-label')).toBe('作品排序方式')
+      expect(wrapper.get('[data-testid="works-sort-chip-latest"]').attributes('aria-pressed')).toBe('true')
+      expect(wrapper.get('[data-testid="works-sort-chip-views"]').attributes('aria-pressed')).toBe('false')
+      expect(wrapper.get('[data-testid="works-sort-chip-likes"]').attributes('aria-pressed')).toBe('false')
+
+      // Load page 2 first
+      await wrapper.get('[data-testid="user-home-load-more"]').trigger('click')
+      await flushPromises()
+      expect(worksQueries.at(-1)).toEqual({ page: 2, size: 20, type: undefined })
+
+      // Switching sort to VIEWS resets pagination to page 1 and passes sort=VIEWS
+      await wrapper.get('[data-testid="works-sort-chip-views"]').trigger('click')
+      await flushPromises()
+      expect(wrapper.get('[data-testid="works-sort-chip-views"]').attributes('aria-pressed')).toBe('true')
+      expect(worksQueries.at(-1)).toEqual({ page: 1, size: 20, type: undefined, sort: 'VIEWS' })
+
+      // Combine with VIDEO type filter
+      await wrapper.get('[data-testid="works-type-chip-video"]').trigger('click')
+      await flushPromises()
+      expect(worksQueries.at(-1)).toEqual({ page: 1, size: 20, type: 'VIDEO', sort: 'VIEWS' })
+
+      // Typing a keyword debounces before querying
+      const countBeforeType = worksQueries.length
+      const searchInput = wrapper.get('[data-testid="works-search-input"]')
+      ;(searchInput.element as HTMLInputElement).value = '星空'
+      await searchInput.trigger('input')
+      expect(worksQueries.length).toBe(countBeforeType)
+
+      vi.advanceTimersByTime(300)
+      await flushPromises()
+      expect(worksQueries.at(-1)).toEqual({ page: 1, size: 20, type: 'VIDEO', sort: 'VIEWS', keyword: '星空' })
+
+      // Media type chip counts stay scoped to the creator's overall public catalog
+      expect(wrapper.get('[data-testid="works-type-count-all"]').text()).toBe('4')
+      expect(wrapper.get('[data-testid="works-type-count-video"]').text()).toBe('2')
+
+      // Submitting via Enter queries immediately with LIKES sort + trimmed keyword
+      await wrapper.get('[data-testid="works-sort-chip-likes"]').trigger('click')
+      await flushPromises()
+      expect(worksQueries.at(-1)).toEqual({ page: 1, size: 20, type: 'VIDEO', sort: 'LIKES', keyword: '星空' })
+
+      works = []
+      ;(searchInput.element as HTMLInputElement).value = '  不存在的作品  '
+      await searchInput.trigger('input')
+      await searchInput.trigger('keydown', { key: 'Enter' })
+      await flushPromises()
+      expect(worksQueries.at(-1)).toEqual({ page: 1, size: 20, type: 'VIDEO', sort: 'LIKES', keyword: '不存在的作品' })
+      expect(wrapper.get('[data-testid="works-empty-filtered"]').text()).toContain('没有找到符合条件的作品')
+
+      // Clear button clears the keyword immediately while keeping active type & sort
+      works = [work('101', 'VIDEO', '星空旅途')]
+      await wrapper.get('[data-testid="works-search-input-clear"]').trigger('click')
+      await flushPromises()
+      expect(worksQueries.at(-1)).toEqual({ page: 1, size: 20, type: 'VIDEO', sort: 'LIKES' })
+
+      // Reset button on filtered empty state resets type, sort, and keyword back to defaults
+      works = []
+      ;(searchInput.element as HTMLInputElement).value = '无结果'
+      await searchInput.trigger('input')
+      await searchInput.trigger('keydown', { key: 'Enter' })
+      await flushPromises()
+      expect(wrapper.find('[data-testid="works-empty-filtered"]').exists()).toBe(true)
+
+      works = [work('101', 'VIDEO', '星空旅途')]
+      await wrapper.get('[data-testid="works-reset-filter"]').trigger('click')
+      await flushPromises()
+      expect(wrapper.get('[data-testid="works-type-chip-all"]').attributes('aria-pressed')).toBe('true')
+      expect(wrapper.get('[data-testid="works-sort-chip-latest"]').attributes('aria-pressed')).toBe('true')
+      expect(worksQueries.at(-1)).toEqual({ page: 1, size: 20, type: undefined })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('resets Works tab sort, type, and pending keyword search when switching profiles', async () => {
+    vi.useFakeTimers()
+    try {
+      works = [work('101', 'VIDEO', '星空旅途')]
+      const wrapper = await renderHome()
+
+      await wrapper.get('[data-testid="works-sort-chip-likes"]').trigger('click')
+      await flushPromises()
+      const searchInput = wrapper.get('[data-testid="works-search-input"]')
+      ;(searchInput.element as HTMLInputElement).value = '待取消关键词'
+      await searchInput.trigger('input')
+
+      // Switch session/profile before debounce fires -> resets all works filters and cancels debounce
+      SESSION_KEY.value = 'switched-viewer'
+      await flushPromises()
+      vi.advanceTimersByTime(400)
+      await flushPromises()
+
+      expect(wrapper.get('[data-testid="works-sort-chip-latest"]').attributes('aria-pressed')).toBe('true')
+      expect(wrapper.get('[data-testid="works-type-chip-all"]').attributes('aria-pressed')).toBe('true')
+      expect(worksQueries.at(-1)).toEqual({ page: 1, size: 20, type: undefined })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
 
 describe('user home comments', () => {

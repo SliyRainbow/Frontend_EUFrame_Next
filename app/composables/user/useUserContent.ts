@@ -6,10 +6,12 @@
 import { ref, type Ref } from 'vue'
 import { useRuntimeConfig } from '#imports'
 import {
+  AUTHOR_WORKS_MAX_KEYWORD_LENGTH,
   COLLECTION_MAX_KEYWORD_LENGTH,
   fetchUserComments,
   fetchUserFavorites,
   fetchUserArticles,
+  type AuthorWorksSort,
   type CollectionArticleType,
   type UserCommentVO,
   type UserContentItem
@@ -28,6 +30,7 @@ import type { SpringPage } from '../../services/http'
 export type UserContentTabKey = 'works' | 'posts' | 'favorites' | 'comments' | 'following' | 'followers'
 
 export type WorksTypeFilter = 'ALL' | CollectionArticleType
+export type WorksSortOption = AuthorWorksSort
 
 /**
  * 收藏 tab 的分组。
@@ -81,6 +84,8 @@ export function useUserContent() {
   const favoriteTopics   = createSlot<ForumTopicSummary>()
   const favoriteProducts = createSlot<StorefrontProduct>()
   const worksType = ref<WorksTypeFilter>('ALL')
+  const worksSort = ref<WorksSortOption>('LATEST')
+  const worksKeyword = ref('')
   const favoritesCollectionId = ref<string | null>(null)
   const favoritesType = ref<CollectionArticleType | null>(null)
   const favoritesKeyword = ref('')
@@ -161,9 +166,21 @@ export function useUserContent() {
     return slot.loaded.value && slot.page.value < slot.totalPages.value
   }
 
+  function normalizeWorksKeyword(raw?: string | null): string {
+    return raw ? raw.trim().slice(0, AUTHOR_WORKS_MAX_KEYWORD_LENGTH) : ''
+  }
+
+  function currentWorksFilter(): { type: WorksTypeFilter; sort: WorksSortOption; keyword: string } {
+    return {
+      type: worksType.value,
+      sort: worksSort.value,
+      keyword: worksKeyword.value
+    }
+  }
+
   async function loadWorksPage(
     userId: number | string,
-    type: WorksTypeFilter,
+    filter: { type: WorksTypeFilter; sort: WorksSortOption; keyword: string },
     page: number,
     replaceScope: boolean
   ): Promise<void> {
@@ -171,7 +188,9 @@ export function useUserContent() {
     const currentGen = generation
     const currentWorksGen = replaceScope ? ++worksGeneration : worksGeneration
     if (replaceScope) {
-      worksType.value = type
+      worksType.value = filter.type
+      worksSort.value = filter.sort
+      worksKeyword.value = filter.keyword
       works.items.value = []
       works.page.value = 0
       works.totalPages.value = 0
@@ -182,7 +201,13 @@ export function useUserContent() {
     try {
       const result = await fetchUserArticles(
         userId,
-        { page, size: PAGE_SIZE, ...(type !== 'ALL' ? { type } : {}) },
+        {
+          page,
+          size: PAGE_SIZE,
+          ...(filter.type !== 'ALL' ? { type: filter.type } : {}),
+          ...(filter.sort !== 'LATEST' ? { sort: filter.sort } : {}),
+          ...(filter.keyword ? { keyword: filter.keyword } : {})
+        },
         { apiBase }
       )
       if (currentGen !== generation || currentWorksGen !== worksGeneration) return
@@ -275,21 +300,39 @@ export function useUserContent() {
   }
 
   return {
-    works, worksType, posts, favorites, comments, followers, following,
+    works, worksType, worksSort, worksKeyword, posts, favorites, comments, followers, following,
     favoriteTopics, favoriteProducts, favoritesCollectionId, favoritesType, favoritesKeyword,
 
     /** 作品 tab 首次加载：正式内容模型当前只包含五类文章。 */
     async loadWorks(userId: number | string) {
       if (works.loaded.value) return
-      await loadWorksPage(userId, worksType.value, 1, false)
+      await loadWorksPage(userId, currentWorksFilter(), 1, false)
     },
     async selectWorksType(userId: number | string, type: WorksTypeFilter) {
       if (type === worksType.value && (works.loaded.value || works.pending.value)) return
-      await loadWorksPage(userId, type, 1, true)
+      await loadWorksPage(userId, { ...currentWorksFilter(), type }, 1, true)
+    },
+    async selectWorksSort(userId: number | string, sort: WorksSortOption) {
+      if (sort === worksSort.value && (works.loaded.value || works.pending.value)) return
+      await loadWorksPage(userId, { ...currentWorksFilter(), sort }, 1, true)
+    },
+    async searchWorks(userId: number | string, keyword: string | null) {
+      const normalized = normalizeWorksKeyword(keyword)
+      if (normalized === worksKeyword.value && (works.loaded.value || works.pending.value)) return
+      await loadWorksPage(userId, { ...currentWorksFilter(), keyword: normalized }, 1, true)
+    },
+    async resetWorksFilters(userId: number | string) {
+      if (worksType.value === 'ALL' && worksSort.value === 'LATEST' && worksKeyword.value === '' && (works.loaded.value || works.pending.value)) {
+        return
+      }
+      await loadWorksPage(userId, { type: 'ALL', sort: 'LATEST', keyword: '' }, 1, true)
+    },
+    async reloadWorks(userId: number | string) {
+      await loadWorksPage(userId, currentWorksFilter(), 1, true)
     },
     async loadMoreWorks(userId: number | string) {
       if (!hasMore(works)) return
-      await loadWorksPage(userId, worksType.value, works.page.value + 1, false)
+      await loadWorksPage(userId, currentWorksFilter(), works.page.value + 1, false)
     },
 
     /** 帖子 tab：论坛域的公开发布帖（/api/v1/forum/users/{id}/topics，cursor 分页） */
@@ -396,6 +439,8 @@ export function useUserContent() {
       worksGeneration += 1
       favoritesGeneration += 1
       worksType.value = 'ALL'
+      worksSort.value = 'LATEST'
+      worksKeyword.value = ''
       favoritesCollectionId.value = null
       favoritesType.value = null
       favoritesKeyword.value = ''

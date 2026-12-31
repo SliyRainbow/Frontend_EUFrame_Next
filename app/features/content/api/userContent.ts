@@ -48,15 +48,20 @@ function mapCommentPage(page: SpringPage<UserCommentApiDTO>): SpringPage<UserCom
 export const COLLECTION_ARTICLE_MEDIA_TYPES = ['VIDEO', 'MUSIC', 'GALLERY', 'GAME', 'LITERATURE'] as const
 export type CollectionArticleType = (typeof COLLECTION_ARTICLE_MEDIA_TYPES)[number]
 export const COLLECTION_MAX_KEYWORD_LENGTH = 100
+export const AUTHOR_WORKS_SORT_OPTIONS = ['LATEST', 'VIEWS', 'LIKES'] as const
+export type AuthorWorksSort = (typeof AUTHOR_WORKS_SORT_OPTIONS)[number]
+export const AUTHOR_WORKS_MAX_KEYWORD_LENGTH = COLLECTION_MAX_KEYWORD_LENGTH
 
 export interface UserContentRequest {
   page?: number
   size?: number
   /** 作品类型；省略或为 ALL 时查询全部五类作品。 */
   type?: ContentSummary['type'] | 'ALL' | null
+  /** 作品排序；省略或为 LATEST 时按最新发布时间倒序，仅用于 fetchUserArticles。 */
+  sort?: AuthorWorksSort | null
   /** 可选收藏夹 ID；仅用于 fetchUserFavorites，省略时返回去重后的全部收藏。 */
   collectionId?: ApiId | null
-  /** 可选关键词（最多 100 字，按标题或标签不区分大小写匹配）；仅用于 fetchUserFavorites。 */
+  /** 可选关键词（最多 100 字，按标题或标签不区分大小写匹配）；用于 fetchUserArticles 和 fetchUserFavorites。 */
   keyword?: string | null
 }
 
@@ -66,6 +71,15 @@ function normalizeCollectionArticleType(raw?: string | null): CollectionArticleT
   if (!normalized || normalized === 'ALL') return undefined
   return (COLLECTION_ARTICLE_MEDIA_TYPES as readonly string[]).includes(normalized)
     ? (normalized as CollectionArticleType)
+    : undefined
+}
+
+function normalizeAuthorWorksSort(raw?: string | null): AuthorWorksSort | undefined {
+  if (!raw) return undefined
+  const normalized = raw.trim().toUpperCase()
+  if (!normalized || normalized === 'LATEST') return undefined
+  return (AUTHOR_WORKS_SORT_OPTIONS as readonly string[]).includes(normalized)
+    ? (normalized as AuthorWorksSort)
     : undefined
 }
 
@@ -92,13 +106,21 @@ export async function fetchUserArticles(
 ): Promise<SpringPage<UserContentItem>> {
   const page = request.page ?? 1
   const size = request.size ?? 20
+  const sort = normalizeAuthorWorksSort(request.sort)
+  const keyword = normalizeCollectionKeyword(request.keyword)
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const result = await unwrap(
     () => fetcher<SpringPage<ContentSummary>>(
       `/api/v1/content/authors/${encodeURIComponent(normalizeId(userId, 'user id'))}/articles`,
       buildOptions({
         apiBase: options.apiBase,
-        query: { page, size, type: normalizeCollectionArticleType(request.type) }
+        query: {
+          page,
+          size,
+          type: normalizeCollectionArticleType(request.type),
+          ...(sort ? { sort } : {}),
+          ...(keyword ? { keyword } : {})
+        }
       })
     ),
     'api.content.fetchUserArticles'

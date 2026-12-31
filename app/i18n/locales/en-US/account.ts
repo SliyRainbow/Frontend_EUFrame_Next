@@ -562,8 +562,17 @@ export default {
     },
     worksFilter: {
       typeLabel: 'Filter works by media type',
+      sortLabel: 'Sort works',
+      searchLabel: 'Search this creator’s works',
+      searchPlaceholder: 'Search titles or tags',
       emptyFiltered: 'No works in this category yet',
+      emptySearch: 'No matching works found',
       reset: 'View all works',
+      sorts: {
+        LATEST: 'Latest',
+        VIEWS: 'Most Viewed',
+        LIKES: 'Most Liked'
+      },
       types: {
         ALL: 'All',
         VIDEO: 'Video',

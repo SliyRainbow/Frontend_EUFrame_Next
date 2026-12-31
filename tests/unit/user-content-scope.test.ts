@@ -2,6 +2,7 @@ import { defineComponent } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
 import { useUserContent } from '../../app/composables/user/useUserContent'
+import { AUTHOR_WORKS_MAX_KEYWORD_LENGTH } from '../../app/features/content/api/userContent'
 
 const api = vi.hoisted(() => ({ favorites: vi.fn(), articles: vi.fn() }))
 vi.mock('../../app/features/content/api/userContent', async () => ({
@@ -131,5 +132,108 @@ describe('useUserContent scope and filtering', () => {
     expect(state.works.items.value).toEqual([{ id: 'fresh' }])
     expect(state.works.loaded.value).toBe(true)
     expect(state.works.pending.value).toBe(false)
+  })
+
+  it('sends sort and keyword on selectWorksSort/searchWorks, preserves them on loadMoreWorks, and resets on reset()', async () => {
+    api.articles
+      .mockResolvedValueOnce({ content: [{ id: 'w1' }], totalPages: 2 })
+      .mockResolvedValueOnce({ content: [{ id: 'w2' }], totalPages: 2 })
+      .mockResolvedValueOnce({ content: [{ id: 'w3' }], totalPages: 2 })
+      .mockResolvedValueOnce({ content: [{ id: 'w4' }], totalPages: 1 })
+    const state = mountUserContent()
+
+    expect(state.worksSort.value).toBe('LATEST')
+    expect(state.worksKeyword.value).toBe('')
+
+    await state.selectWorksSort('7', 'VIEWS')
+    expect(state.worksSort.value).toBe('VIEWS')
+    expect(api.articles).toHaveBeenNthCalledWith(1, '7', { page: 1, size: 20, sort: 'VIEWS' }, expect.any(Object))
+
+    await state.searchWorks('7', '  星空  ')
+    expect(state.worksKeyword.value).toBe('星空')
+    expect(api.articles).toHaveBeenNthCalledWith(2, '7', { page: 1, size: 20, sort: 'VIEWS', keyword: '星空' }, expect.any(Object))
+
+    await state.loadMoreWorks('7')
+    expect(api.articles).toHaveBeenNthCalledWith(3, '7', { page: 2, size: 20, sort: 'VIEWS', keyword: '星空' }, expect.any(Object))
+    expect(state.works.items.value).toEqual([{ id: 'w2' }, { id: 'w3' }])
+
+    // Same keyword (after trimming) is a no-op
+    await state.searchWorks('7', '星空')
+    expect(api.articles).toHaveBeenCalledTimes(3)
+
+    // Reset filters reloads page 1 with defaults
+    await state.resetWorksFilters('7')
+    expect(state.worksType.value).toBe('ALL')
+    expect(state.worksSort.value).toBe('LATEST')
+    expect(state.worksKeyword.value).toBe('')
+    expect(api.articles).toHaveBeenNthCalledWith(4, '7', { page: 1, size: 20 }, expect.any(Object))
+
+    // Profile reset clears sort and keyword
+    state.worksSort.value = 'LIKES'
+    state.worksKeyword.value = 'demo'
+    state.reset()
+    expect(state.worksSort.value).toBe('LATEST')
+    expect(state.worksKeyword.value).toBe('')
+  })
+
+  it('drops stale responses when sort or keyword changes rapidly', async () => {
+    let resolveViews!: (value: unknown) => void
+    let resolveSearch!: (value: unknown) => void
+    api.articles
+      .mockImplementationOnce(() => new Promise(resolve => { resolveViews = resolve }))
+      .mockImplementationOnce(() => new Promise(resolve => { resolveSearch = resolve }))
+    const state = mountUserContent()
+
+    const viewsReq = state.selectWorksSort('7', 'VIEWS')
+    const searchReq = state.searchWorks('7', 'piano')
+
+    resolveSearch({ content: [{ id: 'piano-1' }], totalPages: 1 })
+    await searchReq
+    expect(state.works.items.value).toEqual([{ id: 'piano-1' }])
+    expect(state.works.pending.value).toBe(false)
+
+    resolveViews({ content: [{ id: 'stale-views' }], totalPages: 4 })
+    await viewsReq
+    await flushPromises()
+    expect(state.works.items.value).toEqual([{ id: 'piano-1' }])
+    expect(state.works.totalPages.value).toBe(1)
+  })
+
+  it('normalizes sort and clamps keyword to 100 chars in fetchUserArticles', async () => {
+    const actual = await vi.importActual<typeof import('../../app/features/content/api/userContent')>(
+      '../../app/features/content/api/userContent'
+    )
+    const fetcher = vi.fn().mockResolvedValue({
+      data: {
+        content: [],
+        totalElements: 0,
+        totalPages: 0,
+        number: 0,
+        size: 20
+      }
+    })
+
+    await actual.fetchUserArticles('7', { page: 1, size: 20, sort: 'LATEST', keyword: '   ' }, { fetcher })
+    expect(fetcher).toHaveBeenNthCalledWith(
+      1,
+      '/api/v1/content/authors/7/articles',
+      expect.objectContaining({ query: { page: 1, size: 20, type: undefined } })
+    )
+
+    const longKeyword = `  ${'a'.repeat(AUTHOR_WORKS_MAX_KEYWORD_LENGTH + 25)}  `
+    await actual.fetchUserArticles('7', { page: 2, size: 10, type: 'MUSIC', sort: 'LIKES', keyword: longKeyword }, { fetcher })
+    expect(fetcher).toHaveBeenNthCalledWith(
+      2,
+      '/api/v1/content/authors/7/articles',
+      expect.objectContaining({
+        query: {
+          page: 2,
+          size: 10,
+          type: 'MUSIC',
+          sort: 'LIKES',
+          keyword: 'a'.repeat(AUTHOR_WORKS_MAX_KEYWORD_LENGTH)
+        }
+      })
+    )
   })
 })
