@@ -200,7 +200,7 @@ function triggerHeroAction() {
 
           <p class="mt-1.5 text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
             <template v-if="firstMissingActionKey">
-              <span>{{ t('account.security.hero.title') }}，{{ t('account.security.hero.action') }}</span>
+              <span>{{ t('account.security.hero.prompt') }}</span>
               <span class="font-semibold text-[var(--md-sys-color-on-surface)]">{{ t(firstMissingActionKey) }}</span>
             </template>
             <template v-else>
@@ -209,7 +209,7 @@ function triggerHeroAction() {
           </p>
 
           <!-- 安全项完成度胶囊组 -->
-          <ul class="mt-3 flex flex-wrap items-center gap-2" aria-label="Security checklist">
+          <ul class="mt-3 flex flex-wrap items-center gap-2" :aria-label="t('account.security.hero.checklistLabel')">
             <li
               v-for="item in securityChecks"
               :key="item.key"

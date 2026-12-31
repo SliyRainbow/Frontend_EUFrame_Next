@@ -1,8 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
+import { resetNuxtImportMocks, useI18n } from '#imports'
 import { ApiError, type FetchOptions } from '../../app/services/http'
+import { resolveErrorMessage } from '../../app/utils/errorMessage'
 import {
+  abortMediaUploadSession,
   authorizeMediaUploadPart,
+  completeMediaUploadSession,
   createMediaUploadSession,
+  getMediaUploadSession,
+  listMediaUploadParts,
   uploadProxyMediaPart
 } from '../../app/features/media/api/upload'
 import type {
@@ -204,6 +210,53 @@ describe('media upload API', () => {
     await authorizeMediaUploadPart('a/b', 1, { fetcher: authFetcher as never })
     const authCall = authFetcher.mock.calls[0] as unknown as [string]
     expect(authCall[0]).toContain('a%2Fb')
+  })
+
+  it('emits api.content.* fallback keys that resolve to en-US with zero CJK and preserves problem.detail', async () => {
+    resetNuxtImportMocks()
+    const { setLocale, t } = useI18n()
+    setLocale('en-US')
+    const CJK = /[\u4E00-\u9FFF]/
+
+    const failingFetcher = vi.fn(async () => {
+      throw Object.assign(new Error('Network error'), { statusCode: 500 })
+    })
+
+    const cases: Array<[string, () => Promise<unknown>]> = [
+      ['api.content.getMediaUploadSession', () => getMediaUploadSession('sess-1', { fetcher: failingFetcher as never })],
+      ['api.content.listMediaUploadParts', () => listMediaUploadParts('sess-1', { fetcher: failingFetcher as never })],
+      ['api.content.completeMediaUploadSession', () => completeMediaUploadSession('sess-1', { fetcher: failingFetcher as never })],
+      ['api.content.abortMediaUploadSession', () => abortMediaUploadSession('sess-1', { fetcher: failingFetcher as never })]
+    ]
+
+    for (const [expectedCode, run] of cases) {
+      let caught: unknown
+      try {
+        await run()
+      } catch (error) {
+        caught = error
+      }
+      expect(caught).toBeInstanceOf(ApiError)
+      expect((caught as ApiError).code).toBe(expectedCode)
+      const resolved = resolveErrorMessage(caught, t, 'common.loadFailed')
+      expect(resolved).not.toBe(expectedCode)
+      expect(resolved).not.toMatch(CJK)
+    }
+
+    const problemFetcher = vi.fn(async () => {
+      throw {
+        statusCode: 409,
+        data: { type: 'about:blank', title: 'Conflict', status: 409, detail: 'Upload session already finalized', code: 'UPLOAD_FINALIZED' }
+      }
+    })
+    let problemErr: unknown
+    try {
+      await completeMediaUploadSession('sess-1', { fetcher: problemFetcher as never })
+    } catch (error) {
+      problemErr = error
+    }
+    expect(resolveErrorMessage(problemErr, t, 'common.loadFailed')).toBe('Upload session already finalized')
+    resetNuxtImportMocks()
   })
 })
 

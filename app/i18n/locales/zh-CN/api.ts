@@ -243,8 +243,12 @@ export default {
       withdrawMerchantApplication: "入驻申请撤回失败"
     },
     content: {
+      abortMediaUploadSession: "取消上传失败",
       authorizeMediaUploadPart: "获取分片上传授权失败",
+      completeMediaUploadSession: "完成上传失败",
       createMediaUploadSession: "创建上传会话失败",
+      getMediaUploadSession: "获取上传会话失败",
+      listMediaUploadParts: "获取已上传分片失败",
       fetchContentArticle: "内容详情加载失败",
       fetchContentFeed: "内容列表加载失败",
       fetchContentTaxonomy: "内容分类目录加载失败",
@@ -336,6 +340,22 @@ export default {
     },
     identity: {
       toggleUserFollow: "关注操作失败"
+    },
+    interaction: {
+      collectArticle: "收藏失败",
+      comments: "评论加载失败",
+      deleteComment: "删除评论失败",
+      editComment: "编辑评论失败",
+      fetchCollectionStatus: "获取收藏状态失败",
+      fetchLikeStatus: "获取点赞状态失败",
+      likeArticle: "点赞失败",
+      likeComment: "评论点赞失败",
+      pinComment: "置顶评论失败",
+      postComment: "评论发布失败",
+      uncollectArticle: "取消收藏失败",
+      unlikeArticle: "取消点赞失败",
+      unlikeComment: "取消评论点赞失败",
+      unpinComment: "取消置顶失败"
     },
     message: {
       fetchConversations: "会话列表加载失败",

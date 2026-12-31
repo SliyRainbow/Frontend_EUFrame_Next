@@ -1,8 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
+import { resetNuxtImportMocks, useI18n } from '#imports'
 import {
+  deleteArticleComment,
   editArticleComment,
   fetchArticleActionStatus,
+  fetchArticleCommentReplies,
   fetchArticleComments,
+  fetchArticleCommentThread,
   pinArticleComment,
   postArticleComment,
   setArticleCollected,
@@ -10,6 +14,8 @@ import {
   setCommentLike,
   unpinArticleComment
 } from '../../app/features/content/api/articleActions'
+import { ApiError } from '../../app/services/http'
+import { resolveErrorMessage } from '../../app/utils/errorMessage'
 
 describe('article actions API', () => {
   it('combines interaction and collection status', async () => {
@@ -187,5 +193,86 @@ describe('article actions API', () => {
     expect(fetcher.mock.calls[1]?.[0]).toBe('/api/v1/interaction/articles/7/comments/15/pin')
     expect(fetcher.mock.calls[1]?.[1]?.method).toBe('DELETE')
     expect(unpinned.pinned).toBeUndefined()
+  })
+
+  it('leaves empty comment authors blank instead of prefixing hardcoded Chinese', async () => {
+    const fetcher = vi.fn(async () => ({
+      data: {
+        nextCursor: null,
+        hasMore: false,
+        items: [{
+          id: 31, userId: 77, author: '   ', avatarUrl: null, content: 'Hello',
+          createdAt: '2026-07-19T01:02:03Z', likes: 0, liked: false,
+          replyToUserId: null, replyToUser: null, children: []
+        }]
+      }
+    }))
+
+    const [item] = (await fetchArticleComments('7', { fetcher: fetcher as never })).items
+    expect(item).toMatchObject({ id: '31', userId: '77', author: '' })
+  })
+
+  it('emits api.interaction.* fallback keys that resolve to en-US with zero CJK and preserves problem.detail', async () => {
+    resetNuxtImportMocks()
+    const { setLocale, t } = useI18n()
+    setLocale('en-US')
+    const CJK = /[\u4E00-\u9FFF]/
+
+    const failingFetcher = vi.fn(async () => {
+      throw Object.assign(new Error('Network error'), { statusCode: 500 })
+    })
+
+    const cases: Array<[string, () => Promise<unknown>]> = [
+      ['api.interaction.fetchLikeStatus', () => fetchArticleActionStatus('7', { fetcher: failingFetcher as never })],
+      ['api.interaction.fetchCollectionStatus', () => fetchArticleActionStatus('7', {
+        fetcher: vi.fn(async (url: string) => {
+          if (url.includes('/collections/')) throw Object.assign(new Error('Network error'), { statusCode: 500 })
+          return { data: { liked: false } }
+        }) as never
+      })],
+      ['api.interaction.likeArticle', () => setArticleLike('7', { fetcher: failingFetcher as never }, true)],
+      ['api.interaction.unlikeArticle', () => setArticleLike('7', { fetcher: failingFetcher as never }, false)],
+      ['api.interaction.collectArticle', () => setArticleCollected('7', { fetcher: failingFetcher as never }, true)],
+      ['api.interaction.uncollectArticle', () => setArticleCollected('7', { fetcher: failingFetcher as never }, false)],
+      ['api.interaction.comments', () => fetchArticleComments('7', { fetcher: failingFetcher as never })],
+      ['api.interaction.comments', () => fetchArticleCommentThread('7', '9', { fetcher: failingFetcher as never })],
+      ['api.interaction.comments', () => fetchArticleCommentReplies('7', '9', { fetcher: failingFetcher as never })],
+      ['api.interaction.postComment', () => postArticleComment('7', { content: 'hi' }, { fetcher: failingFetcher as never })],
+      ['api.interaction.likeComment', () => setCommentLike('7', '9', true, { fetcher: failingFetcher as never })],
+      ['api.interaction.unlikeComment', () => setCommentLike('7', '9', false, { fetcher: failingFetcher as never })],
+      ['api.interaction.deleteComment', () => deleteArticleComment('7', '9', { fetcher: failingFetcher as never })],
+      ['api.interaction.editComment', () => editArticleComment('7', '9', 'edit', { fetcher: failingFetcher as never })],
+      ['api.interaction.pinComment', () => pinArticleComment('7', '9', { fetcher: failingFetcher as never })],
+      ['api.interaction.unpinComment', () => unpinArticleComment('7', '9', { fetcher: failingFetcher as never })]
+    ]
+
+    for (const [expectedCode, run] of cases) {
+      let caught: unknown
+      try {
+        await run()
+      } catch (error) {
+        caught = error
+      }
+      expect(caught).toBeInstanceOf(ApiError)
+      expect((caught as ApiError).code).toBe(expectedCode)
+      const resolved = resolveErrorMessage(caught, t, 'common.loadFailed')
+      expect(resolved).not.toBe(expectedCode)
+      expect(resolved).not.toMatch(CJK)
+    }
+
+    const problemFetcher = vi.fn(async () => {
+      throw {
+        statusCode: 403,
+        data: { type: 'about:blank', title: 'Forbidden', status: 403, detail: 'Comments are locked by moderator', code: 'COMMENT_LOCKED' }
+      }
+    })
+    let problemErr: unknown
+    try {
+      await postArticleComment('7', { content: 'hi' }, { fetcher: problemFetcher as never })
+    } catch (error) {
+      problemErr = error
+    }
+    expect(resolveErrorMessage(problemErr, t, 'common.loadFailed')).toBe('Comments are locked by moderator')
+    resetNuxtImportMocks()
   })
 })

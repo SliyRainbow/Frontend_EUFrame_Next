@@ -113,7 +113,7 @@ watch(() => props.open, async (open) => {
 
 /** 昵称与用户名都可能为空（老库迁移账号），兜底用 id 保证提及始终有可读标签。 */
 function displayName(user: SearchUser): string {
-  return user.nickname?.trim() || user.username?.trim() || `用户${user.id}`
+  return user.nickname?.trim() || user.username?.trim() || t('common.userFallback', { id: user.id })
 }
 
 function pick(user: SearchUser) {

@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { resetNuxtImportMocks } from '#imports'
+import { resetNuxtImportMocks, useI18n } from '#imports'
 import CommentPanel from '../../../app/components/content/detail/CommentPanel.vue'
 import type { ArticleCommentView } from '../../../app/features/content/api/articleDetail'
 
@@ -80,5 +80,32 @@ describe('CommentPanel with legacy guest comments', () => {
     const badge = wrapper.get('[data-testid="level-badge"]')
     expect(badge.attributes('data-level')).toBe('5')
     expect(badge.text()).toBe('Lv.5')
+  })
+
+  it('localizes the fallback author label when a comment author is empty', () => {
+    const CJK = /[\u4E00-\u9FFF]/
+    const { setLocale } = useI18n()
+    const emptyAuthorComment = comment({
+      userId: '88',
+      author: '',
+      children: [comment({ id: 'c2', userId: '99', author: '   ' })]
+    })
+
+    setLocale('zh-CN')
+    const zhWrapper = mount(CommentPanel, { global, props: { comments: [emptyAuthorComment] } })
+    expect(zhWrapper.get('[data-testid="comment-item"]').text()).toContain('用户88')
+    expect(zhWrapper.get('[data-testid="comment-reply-item"]').text()).toContain('用户99')
+    zhWrapper.unmount()
+
+    setLocale('en-US')
+    const enWrapper = mount(CommentPanel, { global, props: { comments: [emptyAuthorComment] } })
+    const rootItem = enWrapper.get('[data-testid="comment-item"]')
+    const replyItem = enWrapper.get('[data-testid="comment-reply-item"]')
+    expect(rootItem.text()).toContain('User 88')
+    expect(replyItem.text()).toContain('User 99')
+    expect(rootItem.get('button').attributes('aria-label')).toBe('User 88')
+    expect(replyItem.get('button').attributes('aria-label')).toBe('User 99')
+    expect(rootItem.get('button').attributes('aria-label')).not.toMatch(CJK)
+    enWrapper.unmount()
   })
 })

@@ -197,7 +197,7 @@ function shareProduct() {
     metaBadge: sku?.displayName || null,
     priceLabel: priceOptionsLabel(amount, points, t) || null,
     summary: product.subtitle || richTextToPlainText(product.description),
-    tags: product.attributes.slice(0, 3).map(attr => `${attr.name}：${attr.value}`),
+    tags: product.attributes.slice(0, 3).map(attr => t('sharePoster.attributeTag', { name: attr.name, value: attr.value })),
     publishedAt: product.listedAt ? formatContentDate(product.listedAt) : null
   })
 }

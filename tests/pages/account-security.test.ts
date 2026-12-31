@@ -6,7 +6,7 @@
  */
 import { flushPromises, mount } from '@vue/test-utils'
 import { ref } from 'vue'
-import { resetNuxtImportMocks } from '#imports'
+import { resetNuxtImportMocks, useI18n } from '#imports'
 import SecurityPage from '../../app/pages/account/security.vue'
 import type { ActiveSession } from '../../app/features/user/api/authSessions'
 import type { UserProfileVO } from '../../app/features/user/api/profile'
@@ -345,5 +345,28 @@ describe('AccountSecurityPage', () => {
     expect(dialog.get('#sec-confirm').attributes('aria-invalid')).toBe('true')
 
     wrapper.unmount()
+  })
+
+  it('localizes the security hero prompt and checklist aria-label without hardcoded full-width punctuation in en-US', async () => {
+    const CJK_OR_FULLWIDTH = /[\u4E00-\u9FFF，：]/
+    const { setLocale } = useI18n()
+    profileRef.value = buildProfile({ email: '' })
+
+    setLocale('zh-CN')
+    const zhWrapper = mount(SecurityPage, { global })
+    await flushPromises()
+    const zhHero = zhWrapper.get('[data-testid="account-security-hero"]')
+    expect(zhHero.text()).toContain('为了更好的保障您账号的安全，建议继续完善：')
+    expect(zhHero.get('ul').attributes('aria-label')).toBe('安全项清单')
+    zhWrapper.unmount()
+
+    setLocale('en-US')
+    const enWrapper = mount(SecurityPage, { global })
+    await flushPromises()
+    const enHero = enWrapper.get('[data-testid="account-security-hero"]')
+    expect(enHero.text()).toContain('Improve your account security. Recommended next step:')
+    expect(enHero.text()).not.toMatch(CJK_OR_FULLWIDTH)
+    expect(enHero.get('ul').attributes('aria-label')).toBe('Security checklist')
+    enWrapper.unmount()
   })
 })

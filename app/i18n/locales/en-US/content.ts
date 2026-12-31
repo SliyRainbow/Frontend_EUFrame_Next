@@ -714,7 +714,7 @@ export default {
       words: '{count} words', minutes: 'About {count} min',
       readingGuide: 'Reading guide', collapseToc: 'Hide contents',
       notFound: 'This literary work does not exist', loadFailed: 'The literary work could not be loaded', retry: 'Reload', emptyBody: 'The author has not published the main text yet.',
-      intro: 'About this work', toc: 'Contents', chapterCount: '{count} chapters', chapterWords: '{count} words',
+      intro: 'About this work', toc: 'Contents', chapterCount: '{count} chapters', posterChapterCount: '{count} chapters', chapterWords: '{count} words',
       startReading: 'Start reading', continueReading: 'Continue · Ch. {chapter}',
       latestChapter: 'Updated {date}', updated: 'Last updated', updatedTo: 'Updated to', latest: 'Latest chapter', noChapters: 'No online chapters are available.',
       author: { followed: 'Following', follow: 'Follow', directMessage: 'Message', userCenter: 'Account', composeArticle: 'Publish', stats: { contents: 'Works', following: 'Following', followers: 'Followers' } },
@@ -797,6 +797,7 @@ export default {
     lyrics: { instrumental: 'Instrumental — enjoy the music.', loading: 'Loading lyrics…', loadFailed: 'Lyrics could not be loaded', tooLarge: 'Lyrics exceed the 256 KiB player preview limit. Use a smaller lyrics file.', retry: 'Try again', backToCurrent: 'Back to current line' },
     detail: {
       notFound: 'This music work does not exist',
+      posterTrackCount: '{count} tracks',
       loadFailed: 'Failed to load music details', retry: 'Reload', emptyDescription: 'No description yet',
       author: { followed: 'Following', follow: 'Follow', directMessage: 'Message', userCenter: 'User center', composeArticle: 'New post', stats: { contents: 'Works', following: 'Following', followers: 'Followers' } },
       comments: { closed: 'Comment creation is currently disabled', title: 'Comments', sortHot: 'Popular', sortLatest: 'Latest', placeholder: 'Share your thoughts…', placeholderGuest: 'Sign in to leave a comment', submit: 'Post', submitting: 'Posting…', empty: 'No comments yet. Be the first!', like: 'Like', reply: 'Reply', cancelReply: 'Cancel', replyingTo: 'replying to', replyPlaceholder: 'Reply to {user}:', loadMore: 'Load more comments' },

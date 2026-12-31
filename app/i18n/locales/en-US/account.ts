@@ -322,6 +322,8 @@ export default {
         heading: 'Security score',
         title: 'Improve your account security',
         action: 'Recommended next step:',
+        prompt: 'Improve your account security. Recommended next step: ',
+        checklistLabel: 'Security checklist',
         bindPhone: 'Bind phone',
         bindEmail: 'Bind email',
         setPassword: 'Set a password',
