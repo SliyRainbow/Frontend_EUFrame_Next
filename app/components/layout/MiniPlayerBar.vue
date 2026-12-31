@@ -4,23 +4,57 @@
  * 默认收成贴边的一小块，只露封面（在放时角上有均衡器标记）；点开显示曲名和播放、下一首、收起、关闭，
  * 点曲名打开全屏播放。手机上跟随页脚实际高度避让，页脚收起后贴近底部。
  */
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import { useMusicPlayer } from '../../composables/music/useMusicPlayer'
 import { useMaterialWebGroups } from '../../composables/ui/useMaterialWebGroups'
+import { DEFAULT_SCROLL_PADDING_BUFFER_REM, useScrollPaddingOffset } from '../../composables/ui/useScrollPadding'
 import MusicCoverArt from '../content/music/MusicCoverArt.vue'
 
 const { t } = useI18n()
 const runtime = useMusicPlayer()
 const player = runtime.player
 const expanded = ref(false)
+const playerElement = ref<HTMLElement | null>(null)
+const isDesktopViewport = ref(false)
+let desktopMedia: MediaQueryList | undefined
+
+const DESKTOP_BOTTOM_OFFSET_REM = 3.5
 const visible = computed(() => Boolean(runtime.meta.value) && runtime.queue.value.length > 0)
+const bottomBufferRem = computed(() =>
+  isDesktopViewport.value
+    ? DESKTOP_BOTTOM_OFFSET_REM + DEFAULT_SCROLL_PADDING_BUFFER_REM
+    : DEFAULT_SCROLL_PADDING_BUFFER_REM
+)
+const { sync: syncScrollPadding } = useScrollPaddingOffset(playerElement, {
+  edge: 'bottom',
+  active: visible,
+  bufferRem: bottomBufferRem
+})
+
+function syncDesktopViewport() {
+  isDesktopViewport.value = desktopMedia?.matches ?? false
+}
+
+onMounted(() => {
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    desktopMedia = window.matchMedia('(min-width: 1024px)')
+    syncDesktopViewport()
+    desktopMedia.addEventListener('change', syncDesktopViewport)
+  }
+})
+
+onBeforeUnmount(() => {
+  desktopMedia?.removeEventListener('change', syncDesktopViewport)
+})
+
 const title = computed(() => player.activeTrack.value?.title || runtime.meta.value?.title || '')
 const artist = computed(() => player.activeTrack.value?.artist?.trim() || runtime.meta.value?.artist || '')
 const coverUrl = computed(() => player.activeTrack.value?.coverUrl?.trim() || runtime.meta.value?.coverUrl || '')
 const progress = computed(() => (player.duration.value > 0 ? Math.min(1, player.currentTime.value / player.duration.value) : 0))
 
 watch(visible, value => { if (!value) expanded.value = false })
+watch(expanded, () => { void nextTick(syncScrollPadding) })
 useMaterialWebGroups(['progress'], visible)
 
 function openFullPlayer() {
@@ -30,7 +64,7 @@ function openFullPlayer() {
 
 <template>
   <Transition name="mini-player">
-    <aside v-if="visible" data-testid="mini-player-bar" class="mini-player" :class="{ 'is-expanded': expanded }" :aria-label="t('musicPlayer.region')">
+    <aside v-if="visible" ref="playerElement" data-testid="mini-player-bar" class="mini-player" :class="{ 'is-expanded': expanded }" :aria-label="t('musicPlayer.region')">
       <!-- 球与卡片是同一块位置的两种形态：离场那侧改成绝对定位，两者才不会同时占位把卡片挤歪 -->
       <Transition name="mini-player-panel">
         <button v-if="!expanded" key="tab" type="button" data-testid="mini-player-open" class="mini-player__tab" :aria-label="t('musicPlayer.expand')" @click="expanded = true">

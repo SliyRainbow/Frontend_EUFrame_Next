@@ -4,6 +4,7 @@ import { useI18n, useRequestFetch, useRuntimeConfig, useState } from '#imports'
 import { useSeo } from '../composables/ui/useSeo'
 import { useReducedMotion } from '../composables/ui/useReducedMotion'
 import { useViewportPinnedBar } from '../composables/ui/useViewportPinnedBar'
+import { useScrollPaddingOffset } from '../composables/ui/useScrollPadding'
 import { useRequestScope } from '../composables/ui/useRequestScope'
 import { useTabScrollMemory } from '../composables/ui/useTabScrollMemory'
 import { scrollMainTo, suspendScrollAnchoring } from '../utils/scrollNavigation'
@@ -281,6 +282,7 @@ const {
   fullBleed: true,
   pinAtRest: false
 })
+useScrollPaddingOffset(channelPanelRef)
 
 function scrollContainer(): HTMLElement | null {
   return channelPanelSentinel.value?.closest<HTMLElement>('[data-testid="app-content"]') ?? null

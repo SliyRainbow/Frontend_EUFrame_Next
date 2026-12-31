@@ -23,6 +23,7 @@ import {
   type RichTextImageMode
 } from '../../../features/content/editor/richTextImage'
 import { useRichTextImageUpload } from '../../../composables/content/useRichTextImageUpload'
+import { useScrollPaddingOffset } from '../../../composables/ui/useScrollPadding'
 
 const props = withDefaults(defineProps<{
   modelValue: string
@@ -68,6 +69,8 @@ const limitExceeded = ref(false)
 const linkPanelOpen = ref(false)
 const linkUrl = ref('')
 const linkInput = ref<HTMLInputElement>()
+const toolbarRef = ref<HTMLElement | null>(null)
+useScrollPaddingOffset(toolbarRef, { mediaQuery: '(max-width: 639px)' })
 const toolbarVersion = ref(0)
 const characterCount = ref(0)
 let characterCountFrame: number | null = null
@@ -460,6 +463,7 @@ function insertMention(user: { id: string, label: string }) {
     :class="{ 'rich-text-editor--error': hasError, 'rich-text-editor--disabled': disabled }"
   >
     <div
+      ref="toolbarRef"
       class="rich-text-editor__toolbar"
       role="toolbar"
       :aria-label="t('creator.editor.richText.toolbar')"
