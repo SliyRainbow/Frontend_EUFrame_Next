@@ -1,118 +1,103 @@
-import { computed, onBeforeUnmount, onMounted, onServerPrefetch, ref, watch } from 'vue'
-import { createError, useAsyncData, useI18n, useRequestFetch, useRoute, useRuntimeConfig } from '#imports'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n, useRuntimeConfig } from '#imports'
 import { useVideoDetail } from './useVideoDetail'
+import { useContentDetailPage } from './useContentDetailPage'
 import { useDanmakuWindow } from './useDanmakuWindow'
 import { useVideoAutoplayPreference } from './useVideoAutoplayPreference'
-import { useArticleActions } from './useArticleActions'
-import { useArticleComments } from './useArticleComments'
 import { useVideoSocket } from './useVideoSocket'
-import { useContentAuthorActions } from './useContentAuthorActions'
 import { useVideoDetailPresentation } from './useVideoDetailPresentation'
-import { useAuthSession } from '../auth/useAuthSession'
-import { useAuthDialog } from '../auth/useAuthDialog'
-import { useFeedback } from '../ui/useFeedback'
 import { getOrCreateDeviceId } from '../auth/useDeviceId'
-import { useSiteSettings } from '../system/useSiteSettings'
-import type { FetchVideoDetailOptions, VideoDetailFetcher, VideoEpisodeDTO } from '../../features/content/model/videoDetail'
-import { fetchContentArticle } from '../../features/content/api/article'
-import {
-  fetchArticleActionStatus,
-  setArticleCollected,
-  setArticleLike
-} from '../../features/content/api/articleActions'
+import type { VideoEpisodeDTO } from '../../features/content/model/videoDetail'
 import { mapContentArticleToVideoDetail, playerForEpisode } from '../../features/content/presentation/videoDetail'
 import { richTextToPlainText } from '../../features/content/presentation/richTextSanitizer'
-import { isArticleLoginRequired, isArticleNotFoundError, isArticleRatingRestrictedError, ratingRestrictedErrorPayload } from '../../features/content/api/articleDetail'
-import { useViewHistoryRecording } from '../recommendation/useViewHistoryRecording'
 
 export function useVideoDetailPage() {
-  const { t, locale } = useI18n()
-  const route = useRoute()
+  const { t } = useI18n()
   const config = useRuntimeConfig()
-  const articleId = computed(() => {
-    const raw = (route.params as Record<string, string | string[] | undefined>).id
-    const value = Array.isArray(raw) ? raw[0] : raw
-    return value && value.length > 0 ? value : ''
-  })
-  const targetCommentId = computed(() => {
-    const raw = (route.query as Record<string, string | string[] | undefined>).comment
-    const value = Array.isArray(raw) ? raw[0] : raw
-    return value && /^[0-9]+$/.test(value) ? value : ''
-  })
-
-  const session = useAuthSession()
-  const { authToken, isAuthenticated } = session
-  const { openAuthDialog } = useAuthDialog()
-  const feedback = useFeedback()
-  const siteSettings = useSiteSettings()
-  const apiBase = computed(() => config.public.apiBase as string | undefined)
   const wsBase = computed(() => {
     const value = typeof config.public.wsBase === 'string' ? config.public.wsBase.trim() : ''
     return value || undefined
   })
-  const commentCursor = ref<string | null>(null)
-  const commentHasMore = ref(true)
 
-  async function fetchPageBase(id: string, options: FetchVideoDetailOptions = {}) {
-    const article = await fetchContentArticle(id, {
-      baseURL: options.apiBase,
-      signal: options.signal,
-      fetcher: options.fetcher
-    })
-    const mapped = mapContentArticleToVideoDetail(article, [], locale.value)
-    return mapped
-  }
-
-  const requestFetch = import.meta.server ? useRequestFetch() as VideoDetailFetcher : undefined
-  const asyncDataKey = computed(() => `video-detail:${articleId.value}:${session.sessionKey.value}`)
-  const { data: initialDetail, error: initialError, refresh: refreshInitialDetail } = useAsyncData(
-    asyncDataKey,
-      async (_nuxtApp: unknown, context: { signal: AbortSignal }) => {
-      try {
-        return await fetchPageBase(articleId.value, {
-          apiBase: apiBase.value,
-          fetcher: requestFetch,
-          signal: context.signal
-        })
-      } catch (err) {
-        if (isArticleLoginRequired(err)) throw createError({ statusCode: 401, message: t('contentAccess.membersOnly') })
-        if (isArticleNotFoundError(err)) throw createError({ statusCode: 404, message: t('video.detail.notFound') })
-        // 分级受限要转成带 data.code 的 NuxtError：SSR 序列化只保留 statusCode/message/data，
-        // 原始 ApiError 的业务码过不了 hydration，客户端就渲染不出引导界面。
-        if (isArticleRatingRestrictedError(err)) throw createError(ratingRestrictedErrorPayload(t('ratingGate.title')))
-        throw err
-      }
-    },
-    { dedupe: 'cancel' }
-  )
   const {
+    id: articleId,
+    apiBase,
+    session,
+    isAuthenticated,
+    openAuthDialog,
+    siteSettings,
     detail,
-    error: clientError,
     loaded,
-    commentsPending, commentsError, recommendationsError, retrySection,
+    error,
+    refreshInitialDetail,
+    isRatingRestricted,
+    pageMounted,
+    commentsPending,
     recommendationsPending,
-    loadDeferred
-  } = useVideoDetail(articleId, {
-    apiBase: apiBase.value,
-    initialDetail,
-    viewerKey: session.sessionKey,
-    fetcher: fetchPageBase,
-    danmakuFetcher: async () => [],
-    commentPagination: { cursor: commentCursor, hasMore: commentHasMore },
-    autoLoadOnIdChange: false
+    commentsError,
+    recommendationsError,
+    retrySection,
+    loadDeferred,
+    commentHasMore,
+    targetCommentId,
+    activeKeys: activeActionKeys,
+    busyKeys,
+    actionCount,
+    initializeActions,
+    refreshActions,
+    handleAction,
+    commentSubmitting,
+    commentLoadingMore,
+    commentLikingIds,
+    commentExpandingIds,
+    commentPinningIds,
+    commentEditingIds,
+    expandCommentChildren,
+    commentTotalCount,
+    commentSort,
+    submitComment: handleCommentSubmit,
+    loadMoreComments: handleLoadMoreComments,
+    handleCommentSortChange,
+    toggleCommentLike: handleCommentLike,
+    deleteComment: handleCommentDelete,
+    handleCommentEdit,
+    handleCommentPin,
+    followBusy,
+    isAuthorSelf,
+    composeDisabled,
+    handleFollowToggle,
+    handleDirectMessage,
+    handleComposeArticle,
+    handleViewUserCenter,
+    handleViewAuthor,
+    handleViewUser
+  } = useContentDetailPage({
+    asyncDataKeyPrefix: 'video-detail',
+    mapArticle: (article, currentLocale) => mapContentArticleToVideoDetail(article, [], currentLocale),
+    useDetail: (id, detailOptions) => useVideoDetail(id, {
+      ...detailOptions,
+      danmakuFetcher: async () => []
+    }),
+    messages: {
+      notFound: () => t('video.detail.notFound')
+    },
+    interactionArticleId: 'route',
+    sharePayload: (current, isLoaded) => isLoaded ? {
+      kind: 'VIDEO',
+      title: current.title,
+      coverUrl: current.player.posterUrl || null,
+      authorName: current.author.nickname,
+      authorAvatarUrl: current.author.avatarUrl,
+      metaBadge: current.episodes.length > 1
+        ? `${current.episodes.length}P`
+        : (current.player.duration && current.player.duration !== '00:00' ? current.player.duration : null),
+      summary: current.summary || richTextToPlainText(current.description),
+      tags: current.tags,
+      publishedAt: current.publishedAt
+    } : null,
+    autoSyncLifecycle: false
   })
-  if (import.meta.server) {
-    onServerPrefetch(async () => {
-      if (!initialDetail.value && !initialError.value) await refreshInitialDetail()
-      if (isArticleNotFoundError(initialError.value)) {
-        throw createError({ statusCode: 404, message: t('video.detail.notFound') })
-      }
-    })
-  }
-  const error = computed(() => clientError.value ?? initialError.value)
-  const isRatingRestricted = computed(() => isArticleRatingRestrictedError(error.value))
-  useViewHistoryRecording(() => loaded.value && !isRatingRestricted.value ? detail.value.id : null)
-  const pageMounted = ref(false)
+  const { authToken } = session
   const playerPanelRef = ref<{
     injectRemoteDanmaku?: (payload: { text: string; color?: string; mode?: 0 | 1 | 2; time?: number }) => void
     getCurrentTime?: () => number
@@ -278,91 +263,10 @@ export function useVideoDetailPage() {
     }
   }
 
-  const actions = computed({ get: () => detail.value.actions, set: value => { detail.value.actions = value } })
-  const { activeKeys: activeActionKeys, busyKeys, actionCount, bumpActionCount, initialize: initializeActions, refresh: refreshActions, handleAction } = useArticleActions({
-    articleId,
-    actions,
-    isAuthenticated,
-    apiBase,
-    initialStatus: () => ({ liked: detail.value.liked, collected: detail.value.collected }),
-    onStatusChange: status => { detail.value.liked = status.liked; detail.value.collected = status.collected },
-    title: () => detail.value.title,
-    sharePayload: () => loaded.value ? {
-      kind: 'VIDEO',
-      title: detail.value.title,
-      coverUrl: detail.value.player.posterUrl || null,
-      authorName: detail.value.author.nickname,
-      authorAvatarUrl: detail.value.author.avatarUrl,
-      metaBadge: detail.value.episodes.length > 1
-        ? `${detail.value.episodes.length}P`
-        : (detail.value.player.duration && detail.value.player.duration !== '00:00' ? detail.value.player.duration : null),
-      summary: detail.value.summary || richTextToPlainText(detail.value.description),
-      tags: detail.value.tags,
-      publishedAt: detail.value.publishedAt
-    } : null,
-    services: {
-      fetchStatus: fetchArticleActionStatus,
-      setLike: setArticleLike,
-      setCollect: setArticleCollected
-    }
-  })
   function handlePageAction(key: Parameters<typeof handleAction>[0]) {
     handleAction(key)
   }
   const titleLikeCount = computed(() => actionCount('like'))
-  const comments = computed({ get: () => detail.value.comments, set: value => { detail.value.comments = value } })
-  const commentCount = computed(() => {
-    const count = Number(actionCount('comment'))
-    return Number.isFinite(count) ? count : detail.value.comments.length
-  })
-  const {
-    submitting: commentSubmitting,
-    loadingMore: commentLoadingMore,
-    likingIds: commentLikingIds,
-    expandingIds: commentExpandingIds,
-    pinningIds: commentPinningIds,
-    editingIds: commentEditingIds,
-    expandChildren: expandCommentChildren,
-    totalCount: commentTotalCount,
-    sort: commentSort,
-    submit: handleCommentSubmit,
-    loadMore: handleLoadMoreComments,
-    changeSort: handleCommentSortChange,
-    toggleLike: handleCommentLike,
-    removeComment: handleCommentDelete,
-    editComment: handleCommentEdit,
-    togglePin: handleCommentPin
-  } = useArticleComments({
-    targetCommentId, commentsReady: () => loaded.value && !commentsPending.value,
-    articleId,
-    comments,
-    cursor: commentCursor,
-    hasMore: commentHasMore,
-    apiBase,
-    isAuthenticated,
-    allowCreation: () => siteSettings.settings.value.content.allowComments,
-    count: commentCount,
-    onLoginRequired: () => { void openAuthDialog('login') },
-    onCountChange: delta => bumpActionCount('comment', delta),
-    onSubmitSuccess: ({ pending }) => {
-      feedback.success(t(pending ? 'feedback.actions.commentPendingReview' : 'feedback.actions.commentPosted'))
-      if (!pending) void refreshInitialDetail()
-    },
-    onError: error => feedback.error(error instanceof Error ? error : t('feedback.actions.commentFailed')),
-    onCommentsClosed: () => siteSettings.refresh()
-  })
-
-  const {
-    followBusy,
-    isAuthorSelf,
-    composeDisabled,
-    handleFollowToggle,
-    handleDirectMessage,
-    handleComposeArticle,
-    handleViewUserCenter,
-    handleViewAuthor,
-    handleViewUser
-  } = useContentAuthorActions(detail, apiBase)
 
   const {
     hasTitle,

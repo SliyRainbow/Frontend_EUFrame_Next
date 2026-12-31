@@ -45,7 +45,8 @@ describe('game detail recommendation layout', () => {
     expect(gamePage).not.toContain('GameInfoFacts')
   })
 
-  it('takes recommendationsPending out of useGameDetail so the block can render its skeleton', () => {
-    expect(gamePage).toMatch(/\{[^}]*\brecommendationsPending\b[^}]*\}\s*=\s*useGameDetail\(/)
+  it('takes recommendationsPending out of useContentDetailPage backed by useGameDetail so the block can render its skeleton', () => {
+    expect(gamePage).toMatch(/\{[^}]*\brecommendationsPending\b[^}]*\}\s*=\s*useContentDetailPage\(/)
+    expect(gamePage).toMatch(/useDetail:[^\n]*useGameDetail\(/)
   })
 })
