@@ -6,7 +6,7 @@ import ShowcaseVideoPlayer from '../../media/ShowcaseVideoPlayer.vue'
  *
  * 图片可打开原图检查；处置按钮发出事件，由页面统一执行操作和刷新。
  */
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import { useI18n } from '#imports'
 import ModalDialog from '../../ui/ModalDialog.vue'
 import { safeImageUrl, safeMediaUrl } from '../../../utils/safeUrl'
@@ -26,6 +26,7 @@ const emit = defineEmits<{
 }>()
 
 const { t, locale } = useI18n()
+const skuHeadingId = `admin-product-detail-skus-heading-${useId()}`
 
 /** 加载失败的图按 URL 记下剔掉（与商品详情页同一做法），不改写接口数据。 */
 const failedImages = ref<ReadonlySet<string>>(new Set())
@@ -155,20 +156,20 @@ function stockLabel(sku: ProductSku): string {
           </p>
 
           <section class="space-y-2">
-            <h3 class="font-medium text-[var(--md-sys-color-on-surface)]">
+            <h3 :id="skuHeadingId" class="font-medium text-[var(--md-sys-color-on-surface)]">
               {{ t('admin.products.detail.skus', { count: product.skus.length }) }}
             </h3>
             <p v-if="product.skus.length === 0" class="text-[var(--md-sys-color-on-surface-variant)]">{{ t('admin.products.noSku') }}</p>
             <div v-else class="overflow-x-auto rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-surface-container-low)]">
-              <table data-testid="admin-product-detail-skus" class="w-full text-xs">
+              <table data-testid="admin-product-detail-skus" :aria-labelledby="skuHeadingId" class="w-full text-xs">
                 <thead class="bg-[var(--md-sys-color-surface-container)] text-left text-[var(--md-sys-color-on-surface-variant)]">
                   <tr>
-                    <th class="w-12 px-3 py-2 font-medium">{{ t('admin.products.detail.skuImage') }}</th>
-                    <th class="px-3 py-2 font-medium">{{ t('admin.products.detail.skuName') }}</th>
-                    <th class="px-3 py-2 font-medium">{{ t('admin.products.detail.price') }}</th>
-                    <th class="px-3 py-2 font-medium">{{ t('admin.products.detail.originalPrice') }}</th>
-                    <th class="px-3 py-2 font-medium">{{ t('admin.products.detail.stock') }}</th>
-                    <th class="px-3 py-2 font-medium">{{ t('admin.products.detail.state') }}</th>
+                    <th scope="col" class="w-12 px-3 py-2 font-medium">{{ t('admin.products.detail.skuImage') }}</th>
+                    <th scope="col" class="px-3 py-2 font-medium">{{ t('admin.products.detail.skuName') }}</th>
+                    <th scope="col" class="px-3 py-2 font-medium">{{ t('admin.products.detail.price') }}</th>
+                    <th scope="col" class="px-3 py-2 font-medium">{{ t('admin.products.detail.originalPrice') }}</th>
+                    <th scope="col" class="px-3 py-2 font-medium">{{ t('admin.products.detail.stock') }}</th>
+                    <th scope="col" class="px-3 py-2 font-medium">{{ t('admin.products.detail.state') }}</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-[var(--md-sys-color-surface-container-high)]">

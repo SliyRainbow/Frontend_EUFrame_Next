@@ -1480,6 +1480,7 @@ export default {
       clearSearch: 'Clear search',
       sectionSwitch: 'Section switch',
       statusFilterTabs: 'Status filter',
+      dataTable: 'Data table',
       noPermission: 'Current account is not an admin',
       saveSuccess: 'Saved',
       deleteSuccess: 'Deleted',

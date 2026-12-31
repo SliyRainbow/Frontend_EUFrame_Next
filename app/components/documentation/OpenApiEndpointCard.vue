@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, useId } from 'vue'
 import { useI18n } from '#imports'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import type { OpenApiEndpointItem, RawOpenApiSchema } from '../../features/content/model/openApiReference'
@@ -13,6 +13,9 @@ const props = defineProps<{
 const { t, locale } = useI18n()
 const feedback = useFeedback()
 const expanded = ref(false)
+const headingToken = useId()
+const paramsHeadingId = `openapi-params-heading-${headingToken}`
+const requestBodyHeadingId = `openapi-request-body-heading-${headingToken}`
 
 /** 仅在卡片展开后惰性计算参数与嵌套 Schema 字段树，避免数百个接口同时挂载深层节点。 */
 const detail = computed(() => expanded.value ? resolveOpenApiEndpointDetail(props.endpoint, props.schemas, locale.value) : null)
@@ -102,16 +105,16 @@ async function copyEndpointPath() {
 
       <!-- Parameters -->
       <section v-if="detail.parameters.length" class="space-y-2">
-        <h4 class="text-xs font-semibold tracking-wide text-[var(--md-sys-color-on-surface-variant)]">
+        <h4 :id="paramsHeadingId" class="text-xs font-semibold tracking-wide text-[var(--md-sys-color-on-surface-variant)]">
           {{ t('documentation.apiReference.parameters') }}
         </h4>
         <div class="openapi-table-wrap">
-          <table class="openapi-table">
+          <table class="openapi-table" :aria-labelledby="paramsHeadingId">
             <thead>
               <tr>
-                <th>{{ t('documentation.apiReference.fieldName') }}</th>
-                <th>{{ t('documentation.apiReference.fieldType') }}</th>
-                <th>{{ t('documentation.apiReference.fieldRule') }}</th>
+                <th scope="col">{{ t('documentation.apiReference.fieldName') }}</th>
+                <th scope="col">{{ t('documentation.apiReference.fieldType') }}</th>
+                <th scope="col">{{ t('documentation.apiReference.fieldRule') }}</th>
               </tr>
             </thead>
             <tbody>
@@ -134,7 +137,7 @@ async function copyEndpointPath() {
       <!-- Request Body -->
       <section v-if="detail.requestBody" class="space-y-2">
         <div class="flex flex-wrap items-center gap-2">
-          <h4 class="text-xs font-semibold tracking-wide text-[var(--md-sys-color-on-surface-variant)]">
+          <h4 :id="requestBodyHeadingId" class="text-xs font-semibold tracking-wide text-[var(--md-sys-color-on-surface-variant)]">
             {{ t('documentation.apiReference.requestBody') }}
           </h4>
           <code class="rounded bg-[var(--md-sys-color-surface-container-high)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
@@ -144,12 +147,12 @@ async function copyEndpointPath() {
         </div>
 
         <div v-if="detail.requestBody.fields.length" class="openapi-table-wrap">
-          <table class="openapi-table">
+          <table class="openapi-table" :aria-labelledby="requestBodyHeadingId">
             <thead>
               <tr>
-                <th>{{ t('documentation.apiReference.fieldName') }}</th>
-                <th>{{ t('documentation.apiReference.fieldType') }}</th>
-                <th>{{ t('documentation.apiReference.fieldRule') }}</th>
+                <th scope="col">{{ t('documentation.apiReference.fieldName') }}</th>
+                <th scope="col">{{ t('documentation.apiReference.fieldType') }}</th>
+                <th scope="col">{{ t('documentation.apiReference.fieldRule') }}</th>
               </tr>
             </thead>
             <tbody>
@@ -197,12 +200,15 @@ async function copyEndpointPath() {
           </div>
 
           <div v-if="resp.fields.length" class="openapi-table-wrap">
-            <table class="openapi-table">
+            <table
+              class="openapi-table"
+              :aria-label="`${t('documentation.apiReference.responses')} ${resp.status}`"
+            >
               <thead>
                 <tr>
-                  <th>{{ t('documentation.apiReference.fieldName') }}</th>
-                  <th>{{ t('documentation.apiReference.fieldType') }}</th>
-                  <th>{{ t('documentation.apiReference.fieldRule') }}</th>
+                  <th scope="col">{{ t('documentation.apiReference.fieldName') }}</th>
+                  <th scope="col">{{ t('documentation.apiReference.fieldType') }}</th>
+                  <th scope="col">{{ t('documentation.apiReference.fieldRule') }}</th>
                 </tr>
               </thead>
               <tbody>

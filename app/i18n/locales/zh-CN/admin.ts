@@ -1475,6 +1475,7 @@ export default {
       clearSearch: '清除搜索',
       sectionSwitch: '功能分区切换',
       statusFilterTabs: '状态筛选',
+      dataTable: '数据列表',
       noPermission: '当前账号无管理员权限',
       saveSuccess: '保存成功',
       deleteSuccess: '删除成功',
