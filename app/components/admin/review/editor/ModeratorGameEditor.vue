@@ -4,12 +4,13 @@
  * - 上半区管理 16:9 首屏轮播展示媒体（`PROMOTION` 截图或宣传视频），不再误入废弃的通用「文章附件」；
  * - 下半区按发行版本（v1.2.0...）聚合直传安装包与外部网盘链接，就地完成包体替换、网盘链接/提取码修正与逐项下载门槛设置。
  */
-import { computed, inject, ref } from 'vue'
+import { computed, inject } from 'vue'
 import { useI18n } from '#imports'
 import ReviewEmptyState from '../ReviewEmptyState.vue'
 import { useModeratorAssetUpload } from '../../../../composables/admin/useModeratorAssetUpload'
+import { swapAdjacentItem, useModeratorMediaEditor } from '../../../../composables/admin/useModeratorMediaEditor'
 import { MODERATOR_MEDIA_PICKER_KEY } from '../../../../composables/admin/useModeratorMediaLibrary'
-import { DOWNLOAD_POLICIES, isDownloadPolicy, type DownloadPolicy } from '../../../../features/content/model/downloadSettings'
+import type { DownloadPolicy } from '../../../../features/content/model/downloadSettings'
 import { GAME_ARCHITECTURES, GAME_PLATFORMS, type GameArchitecture, type GamePlatform } from '../../../../features/content/model/game'
 import {
   createGameDownloadLink,
@@ -45,12 +46,12 @@ const SECTION = 'admin.content.review.moderatorEditor.gameResources'
 const { t } = useI18n()
 const { fileInput, acceptAttribute, uploading, uploadMessage, pickAndUpload, onFileSelected } = useModeratorAssetUpload()
 const mediaPicker = inject(MODERATOR_MEDIA_PICKER_KEY, null)
-const brokenThumbs = ref<Record<string, boolean>>({})
-
-const policyOptions = computed(() => DOWNLOAD_POLICIES.map(value => ({
-  value,
-  label: t(`download.settings.policies.${value}`)
-})))
+const { policyOptions, policyOf, setPolicy, assetLabel, brokenThumbs, thumbUrl } = useModeratorMediaEditor({
+  policies: () => props.policies,
+  assetNames: () => props.assetNames,
+  previewUrls: () => props.previewUrls,
+  onPolicyChange: (assetId, policy) => emit('update:policy', assetId, policy)
+})
 
 const platformOptions = computed(() => GAME_PLATFORMS.map(value => ({
   value,
@@ -66,27 +67,6 @@ const totalResourceCount = computed(() => props.releases.reduce(
   (sum, rel) => sum + rel.packages.length + rel.links.length,
   0
 ))
-
-function policyOf(assetId: string): DownloadPolicy {
-  return (assetId && props.policies[assetId]) || 'ALLOW'
-}
-
-function setPolicy(assetId: string, event: Event) {
-  const next = textOf(event)
-  if (assetId && isDownloadPolicy(next)) {
-    emit('update:policy', assetId, next)
-  }
-}
-
-function assetLabel(assetId: string): string {
-  if (!assetId) return '—'
-  return props.assetNames[assetId] || `#${assetId}`
-}
-
-function thumbUrl(assetId: string): string {
-  if (!assetId || brokenThumbs.value[assetId]) return ''
-  return props.previewUrls[assetId] || `/api/v1/media/${encodeURIComponent(assetId)}/content`
-}
 
 function addShowcaseItem() {
   void pickAndUpload(['image', 'video'], (uploaded) => {
@@ -124,15 +104,8 @@ function updateShowcaseLabel(index: number, label: string) {
 }
 
 function moveShowcase(index: number, delta: -1 | 1) {
-  const target = index + delta
-  if (target < 0 || target >= props.showcaseMedia.length) return
-  const next = [...props.showcaseMedia]
-  const cur = next[index]
-  const other = next[target]
-  if (!cur || !other) return
-  next[index] = other
-  next[target] = cur
-  emit('update:showcaseMedia', next)
+  const next = swapAdjacentItem(props.showcaseMedia, index, delta)
+  if (next) emit('update:showcaseMedia', next)
 }
 
 function removeShowcase(index: number) {

@@ -4,11 +4,12 @@
  * - 以分集（P1..Pn）为聚合单元，在同一张分集卡片内直观对照并管理「分集标题 + 视频片源 + 可选分集海报 + 多语字幕轨（VTT/SRT/ASS/SSA）」；
  * - 每项媒体资源右侧直接附带下载门槛选择框，上传新字幕时自动识别格式与双语/语种标签，彻底消除原先扁平媒体表与附件表的割裂感。
  */
-import { computed, inject } from 'vue'
+import { inject } from 'vue'
 import { useI18n } from '#imports'
 import { useModeratorAssetUpload } from '../../../../composables/admin/useModeratorAssetUpload'
+import { swapAdjacentItem, useModeratorMediaEditor } from '../../../../composables/admin/useModeratorMediaEditor'
 import { MODERATOR_MEDIA_PICKER_KEY } from '../../../../composables/admin/useModeratorMediaLibrary'
-import { DOWNLOAD_POLICIES, isDownloadPolicy, type DownloadPolicy } from '../../../../features/content/model/downloadSettings'
+import type { DownloadPolicy } from '../../../../features/content/model/downloadSettings'
 import {
   SUBTITLE_LANGUAGE_CODES,
   createVideoEpisode,
@@ -40,27 +41,11 @@ const SUBTITLE_FORMATS: readonly SubtitleFormat[] = ['ASS', 'SRT', 'VTT', 'SSA']
 const { t } = useI18n()
 const { fileInput, acceptAttribute, uploading, uploadMessage, pickAndUpload, onFileSelected } = useModeratorAssetUpload()
 const mediaPicker = inject(MODERATOR_MEDIA_PICKER_KEY, null)
-
-const policyOptions = computed(() => DOWNLOAD_POLICIES.map(value => ({
-  value,
-  label: t(`download.settings.policies.${value}`)
-})))
-
-function policyOf(assetId: string): DownloadPolicy {
-  return (assetId && props.policies[assetId]) || 'ALLOW'
-}
-
-function setPolicy(assetId: string, event: Event) {
-  const next = textOf(event)
-  if (assetId && isDownloadPolicy(next)) {
-    emit('update:policy', assetId, next)
-  }
-}
-
-function assetLabel(assetId: string): string {
-  if (!assetId) return '—'
-  return props.assetNames[assetId] || `#${assetId}`
-}
+const { policyOptions, policyOf, setPolicy, assetLabel } = useModeratorMediaEditor({
+  policies: () => props.policies,
+  assetNames: () => props.assetNames,
+  onPolicyChange: (assetId, policy) => emit('update:policy', assetId, policy)
+})
 
 function defaultLabelForLanguage(languageTag: string): string {
   const matched = SUBTITLE_LANGUAGE_CODES.find(code => code.toLowerCase() === languageTag.trim().toLowerCase())
@@ -85,15 +70,8 @@ function updateEpisode(index: number, patch: Partial<VideoEpisodeDraft>) {
 }
 
 function moveEpisode(index: number, delta: -1 | 1) {
-  const target = index + delta
-  if (target < 0 || target >= props.episodes.length) return
-  const next = [...props.episodes]
-  const current = next[index]
-  const other = next[target]
-  if (!current || !other) return
-  next[index] = other
-  next[target] = current
-  emit('update:episodes', next)
+  const next = swapAdjacentItem(props.episodes, index, delta)
+  if (next) emit('update:episodes', next)
 }
 
 function removeEpisode(index: number) {

@@ -3,11 +3,12 @@
  * 审核员修订工作区 — 图集图片与下载权限结构化编辑器：
  * - 按展示顺序逐张呈现缩略图、图片标题与图注，就地完成替换图片、调整顺序、移除违规单图（至少保留 1 张）及单图/批量下载门槛设置。
  */
-import { computed, inject, ref } from 'vue'
+import { inject, ref } from 'vue'
 import { useI18n } from '#imports'
 import { useModeratorAssetUpload } from '../../../../composables/admin/useModeratorAssetUpload'
+import { swapAdjacentItem, useModeratorMediaEditor } from '../../../../composables/admin/useModeratorMediaEditor'
 import { MODERATOR_MEDIA_PICKER_KEY } from '../../../../composables/admin/useModeratorMediaLibrary'
-import { DOWNLOAD_POLICIES, isDownloadPolicy, type DownloadPolicy } from '../../../../features/content/model/downloadSettings'
+import type { DownloadPolicy } from '../../../../features/content/model/downloadSettings'
 import { createGalleryImage, type GalleryImageDraft } from '../../../../features/content/model/galleryDraft'
 import { textOf } from '../../../../utils/controlValue'
 
@@ -35,37 +36,16 @@ const { fileInput, acceptAttribute, uploading, uploadMessage, pickAndUpload, onF
 const mediaPicker = inject(MODERATOR_MEDIA_PICKER_KEY, null)
 
 const batchPolicy = ref<DownloadPolicy>('ALLOW')
-const brokenThumbs = ref<Record<string, boolean>>({})
-
-const policyOptions = computed(() => DOWNLOAD_POLICIES.map(value => ({
-  value,
-  label: t(`download.settings.policies.${value}`)
-})))
-
-function policyOf(assetId: string): DownloadPolicy {
-  return (assetId && props.policies[assetId]) || 'ALLOW'
-}
-
-function setPolicy(assetId: string, event: Event) {
-  const next = textOf(event)
-  if (assetId && isDownloadPolicy(next)) {
-    emit('update:policy', assetId, next)
-  }
-}
+const { policyOptions, policyOf, setPolicy, assetLabel, brokenThumbs, thumbUrl } = useModeratorMediaEditor({
+  policies: () => props.policies,
+  assetNames: () => props.assetNames,
+  previewUrls: () => props.previewUrls,
+  onPolicyChange: (assetId, policy) => emit('update:policy', assetId, policy)
+})
 
 function applyBatch() {
   const ids = props.images.map(item => item.assetId).filter(Boolean)
   if (ids.length) emit('batch-policy', ids, batchPolicy.value)
-}
-
-function assetLabel(assetId: string): string {
-  if (!assetId) return '—'
-  return props.assetNames[assetId] || `#${assetId}`
-}
-
-function thumbUrl(assetId: string): string {
-  if (!assetId || brokenThumbs.value[assetId]) return ''
-  return props.previewUrls[assetId] || `/api/v1/media/${encodeURIComponent(assetId)}/content`
 }
 
 function updateImage(index: number, patch: Partial<GalleryImageDraft>) {
@@ -73,15 +53,8 @@ function updateImage(index: number, patch: Partial<GalleryImageDraft>) {
 }
 
 function moveImage(index: number, delta: -1 | 1) {
-  const target = index + delta
-  if (target < 0 || target >= props.images.length) return
-  const next = [...props.images]
-  const current = next[index]
-  const other = next[target]
-  if (!current || !other) return
-  next[index] = other
-  next[target] = current
-  emit('update:images', next)
+  const next = swapAdjacentItem(props.images, index, delta)
+  if (next) emit('update:images', next)
 }
 
 function removeImage(index: number) {
