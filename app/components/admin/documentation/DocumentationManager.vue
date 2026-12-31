@@ -52,8 +52,13 @@ function statusTone(status: DocumentStatus): StatusTone {
       :description="t('documentation.subtitle')"
     >
       <template #actions>
-        <NuxtLink data-testid="document-new" to="/admin/content/documents/new" class="inline-flex shrink-0 no-underline">
-          <md-filled-button type="button">
+        <NuxtLink v-slot="{ href, navigate }" to="/admin/content/documents/new" custom>
+          <md-filled-button
+            data-testid="document-new"
+            class="inline-flex shrink-0 no-underline"
+            :href="href"
+            @click="navigate"
+          >
             <UIcon slot="icon" name="i-lucide-plus" class="size-4" />
             {{ t('documentation.new') }}
           </md-filled-button>
@@ -114,6 +119,7 @@ function statusTone(status: DocumentStatus): StatusTone {
       </div>
       <DataTable
         v-else
+        :aria-label="t('admin.nav.items.documentation')"
         :columns="columns"
         :rows="documents"
         :loading="false"
@@ -160,8 +166,8 @@ function statusTone(status: DocumentStatus): StatusTone {
             >
               <UIcon name="i-lucide-external-link" class="size-4" />
             </md-icon-button>
-            <NuxtLink :to="`/admin/content/documents/${(row as DocumentSummary).id}`" class="inline-flex no-underline">
-              <md-text-button type="button">{{ t('documentation.edit') }}</md-text-button>
+            <NuxtLink v-slot="{ href, navigate }" :to="`/admin/content/documents/${(row as DocumentSummary).id}`" custom>
+              <md-text-button class="inline-flex no-underline" :href="href" @click="navigate">{{ t('documentation.edit') }}</md-text-button>
             </NuxtLink>
             <md-text-button
               v-if="(row as DocumentSummary).status !== 'PUBLISHED'"

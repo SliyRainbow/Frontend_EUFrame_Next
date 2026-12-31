@@ -32,13 +32,22 @@ interface Props {
   rowKey?: (row: TRow, index: number) => string | number
   /** 手机端是否折叠为卡片栈；省略时在列数 >= 4 时自动启用。 */
   mobileCard?: boolean
+  /** 表格标题（视觉隐藏，供屏幕阅读器识别） */
+  caption?: string
+  /** 表格无障碍名称（当未提供 caption 或 ariaLabelledby 时生效） */
+  ariaLabel?: string
+  /** 关联外部标题元素的 id */
+  ariaLabelledby?: string
 }
 
 const props = withDefaults(defineProps<Props>(), {
   loading: false,
   refreshing: false,
   rowKey: undefined,
-  mobileCard: undefined
+  mobileCard: undefined,
+  caption: undefined,
+  ariaLabel: undefined,
+  ariaLabelledby: undefined
 })
 
 defineSlots<Record<string, Slot>>()
@@ -46,6 +55,12 @@ defineSlots<Record<string, Slot>>()
 const { t } = useI18n()
 
 const stackOnMobile = computed(() => props.mobileCard ?? props.columns.length >= 4)
+const captionText = computed(() => props.caption?.trim() || undefined)
+const resolvedAriaLabelledby = computed(() => captionText.value ? undefined : (props.ariaLabelledby?.trim() || undefined))
+const resolvedAriaLabel = computed(() => {
+  if (captionText.value || resolvedAriaLabelledby.value) return undefined
+  return props.ariaLabel?.trim() || t('admin.common.dataTable')
+})
 
 function resolveKey(row: TRow, idx: number): string | number {
   if (props.rowKey) return props.rowKey(row, idx)
@@ -90,12 +105,18 @@ function readCellText(row: TRow, key: string): unknown {
       class="ui-table__progress"
       aria-hidden="true"
     />
-    <table class="w-full text-sm">
+    <table
+      class="w-full text-sm"
+      :aria-label="resolvedAriaLabel"
+      :aria-labelledby="resolvedAriaLabelledby"
+    >
+      <caption v-if="captionText" class="sr-only">{{ captionText }}</caption>
       <thead class="admin-data-table__head text-[var(--md-sys-color-on-surface-variant)]">
         <tr>
           <th
             v-for="col in columns"
             :key="col.key"
+            scope="col"
             :style="colStyle(col)"
             :class="[
               'h-10 whitespace-nowrap px-3 text-xs font-semibold tracking-wide sm:px-4',

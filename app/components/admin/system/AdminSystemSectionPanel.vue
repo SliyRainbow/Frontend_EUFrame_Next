@@ -289,8 +289,8 @@ onMounted(() => {
       :description="activeEntry ? t(activeEntry.descriptionKey) : t('admin.system.subtitle')"
     >
       <template v-if="isAdministrator" #actions>
-        <NuxtLink to="/admin/system" class="hidden xl:inline-flex">
-          <md-text-button type="button">
+        <NuxtLink v-slot="{ href, navigate }" to="/admin/system" custom>
+          <md-text-button class="hidden xl:inline-flex" :href="href" @click="navigate">
             <UIcon slot="icon" name="i-lucide-layout-grid" />
             {{ t('admin.system.allSettings') }}
           </md-text-button>
