@@ -109,6 +109,59 @@ describe('ImageLightbox download button', () => {
     expect(openSpy).toHaveBeenCalledWith('https://cdn.example.com/art/cover.webp', '_blank', 'noopener,noreferrer')
   })
 
+  it('preserves keyboard focus with aria-disabled="true" and blocks duplicate clicks while downloading', async () => {
+    let resolveFetch!: (value: Response) => void
+    const fetchMock = vi.fn(() => new Promise<Response>((resolve) => {
+      resolveFetch = resolve
+    }))
+    vi.stubGlobal('fetch', fetchMock)
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock-focus-url')
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+
+    const wrapper = mount(ImageLightbox, {
+      attachTo: document.body,
+      props: {
+        images: [{ id: 'img-1', src: '/media/starry-sky.png', alt: 'Starry Sky Illustration' }],
+        index: 0,
+        title: 'Gallery Showcase'
+      },
+      global
+    })
+
+    const button = wrapper.get('[data-testid="image-lightbox-download"]')
+    const buttonEl = button.element as HTMLButtonElement
+    buttonEl.focus()
+    expect(document.activeElement).toBe(buttonEl)
+    expect(button.attributes('aria-disabled')).toBeUndefined()
+    expect(button.attributes('disabled')).toBeUndefined()
+
+    await button.trigger('click')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(button.attributes('disabled')).toBeUndefined()
+    expect(button.attributes('aria-disabled')).toBe('true')
+    expect(button.attributes('aria-busy')).toBe('true')
+    expect(document.activeElement).toBe(buttonEl)
+
+    // Duplicate click / keyboard activation while aria-disabled="true" must not trigger another fetch
+    await button.trigger('keydown', { key: 'Enter' })
+    await button.trigger('click')
+    await button.trigger('keydown', { key: ' ' })
+    await button.trigger('click')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    resolveFetch(new Response(new Blob(['png-bytes'], { type: 'image/png' }), {
+      status: 200,
+      headers: { 'content-type': 'image/png' }
+    }))
+    await flushPromises()
+
+    expect(button.attributes('aria-disabled')).toBeUndefined()
+    expect(button.attributes('aria-busy')).toBeUndefined()
+    expect(document.activeElement).toBe(buttonEl)
+    wrapper.unmount()
+  })
+
   it('hides the download button when the image fails to load', async () => {
     const wrapper = mountLightbox()
     expect(wrapper.find('[data-testid="image-lightbox-download"]').exists()).toBe(true)

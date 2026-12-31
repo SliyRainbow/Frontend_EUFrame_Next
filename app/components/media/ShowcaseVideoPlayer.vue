@@ -320,6 +320,7 @@ defineExpose({ pause: pausePlayback })
           :value="Math.round(progressPercent * 10)"
           :disabled="!duration"
           :aria-label="t('common.mediaPlayer.seek')"
+          :aria-valuetext="formattedTime"
           class="showcase-video__slider"
           :style="{ '--seek-progress': `${progressPercent}%` }"
           @input="onSeek"

@@ -1342,6 +1342,7 @@ export default {
     },
     cardActions: {
       menuLabel: 'Collection item actions',
+      menuLabelWithTitle: 'Collection actions for “{title}”',
       removeFromFolder: 'Remove from folder',
       removeFromAll: 'Remove from favorites',
       moveToFolder: 'Move to folder',
