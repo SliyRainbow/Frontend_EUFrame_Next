@@ -195,23 +195,27 @@ function handleCoverError() {
           </p>
 
           <template v-else>
-            <div class="flex flex-wrap gap-2" role="list">
-              <button
+            <ul class="flex flex-wrap gap-2">
+              <li
                 v-for="(chapter, index) in literatureChapters"
                 :key="chapter.key"
-                type="button"
-                :data-testid="`editor-preview-chapter-${index}`"
-                :aria-pressed="selectedChapter?.key === chapter.key"
-                class="inline-flex max-w-full items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-medium transition-colors"
-                :class="selectedChapter?.key === chapter.key
-                  ? 'border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]'
-                  : 'border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)]'"
-                @click="selectedChapterKey = chapter.key"
+                class="max-w-full"
               >
-                <span class="truncate">{{ index + 1 }}. {{ chapter.title.trim() || t('creator.literature.chapters.untitled') }}</span>
-                <span class="shrink-0 opacity-80">· {{ t('creator.literature.chapters.words', { count: literatureChapterWordCount(chapter) }) }}</span>
-              </button>
-            </div>
+                <button
+                  type="button"
+                  :data-testid="`editor-preview-chapter-${index}`"
+                  :aria-pressed="selectedChapter?.key === chapter.key"
+                  class="inline-flex max-w-full items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-medium transition-colors"
+                  :class="selectedChapter?.key === chapter.key
+                    ? 'border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]'
+                    : 'border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)]'"
+                  @click="selectedChapterKey = chapter.key"
+                >
+                  <span class="truncate">{{ index + 1 }}. {{ chapter.title.trim() || t('creator.literature.chapters.untitled') }}</span>
+                  <span class="shrink-0 opacity-80">· {{ t('creator.literature.chapters.words', { count: literatureChapterWordCount(chapter) }) }}</span>
+                </button>
+              </li>
+            </ul>
 
             <div
               v-if="selectedChapter"

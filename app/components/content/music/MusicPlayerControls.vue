@@ -55,6 +55,10 @@ function changeVolume(event: Event) {
 function changeMute(event: Event) {
   if (selectedOf(event) !== props.player.muted.value) props.player.toggleMute()
 }
+
+function changeShuffle(event: Event) {
+  if (selectedOf(event) !== props.player.shuffle.value) props.player.toggleShuffle()
+}
 </script>
 
 <template>
@@ -91,10 +95,12 @@ function changeMute(event: Event) {
           class="music-controls__toggle"
           :class="{ 'is-on': player.shuffle.value }"
           :disabled="trackCount < 2"
-          :aria-label="shuffleLabel"
-          :aria-pressed="player.shuffle.value"
+          toggle
+          :selected="player.shuffle.value"
+          :aria-label="t('music.player.shuffleOff')"
+          :aria-label-selected="t('music.player.shuffleOn')"
           :title="shuffleLabel"
-          @click="player.toggleShuffle()"
+          @change="changeShuffle"
         >
           <UIcon name="i-mdi-shuffle" />
         </md-icon-button>

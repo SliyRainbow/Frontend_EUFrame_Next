@@ -474,9 +474,15 @@ describe('ContentEditorShell', () => {
       expect(dialog?.querySelector('[data-testid="editor-preview-literature-summary"]')?.textContent).toContain('共 2 章')
       expect(dialog?.querySelector('[data-testid="editor-preview-literature-summary"]')?.textContent).toContain('1247 字')
 
-      // Chapter 1 is selected by default with sanitized reading body
+      // Chapter 1 is selected by default with sanitized reading body inside a semantic <ul>/<li> list
       const ch0Btn = dialog?.querySelector<HTMLButtonElement>('[data-testid="editor-preview-chapter-0"]')
       const ch1Btn = dialog?.querySelector<HTMLButtonElement>('[data-testid="editor-preview-chapter-1"]')
+      const chapterList = ch0Btn?.closest('ul')
+      expect(chapterList).not.toBeNull()
+      expect(dialog?.querySelector('[role="list"]')).toBeNull()
+      expect(ch0Btn?.parentElement?.tagName).toBe('LI')
+      expect(ch1Btn?.parentElement?.tagName).toBe('LI')
+      expect(Array.from(chapterList?.children ?? []).map(el => el.tagName)).toEqual(['LI', 'LI'])
       expect(ch0Btn?.getAttribute('aria-pressed')).toBe('true')
       expect(ch0Btn?.textContent).toContain('13 字')
       expect(ch1Btn?.textContent).toContain('1234 字')

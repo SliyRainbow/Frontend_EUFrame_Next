@@ -74,6 +74,38 @@ describe('literature reader preferences model', () => {
     }
   })
 
+  it('meets WCAG 2.2 AA (>= 4.5:1) contrast for primary and muted text across sepia, warm, and dark surfaces including hover', () => {
+    const parseHex = (hex: string): readonly [number, number, number] => {
+      const clean = hex.trim().replace(/^#/, '')
+      return [
+        Number.parseInt(clean.slice(0, 2), 16),
+        Number.parseInt(clean.slice(2, 4), 16),
+        Number.parseInt(clean.slice(4, 6), 16)
+      ]
+    }
+    const luminance = ([r, g, b]: readonly [number, number, number]) => {
+      const [rl, gl, bl] = [r, g, b].map(channel => {
+        const srgb = channel / 255
+        return srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4
+      })
+      return rl! * 0.2126 + gl! * 0.7152 + bl! * 0.0722
+    }
+    const contrastRatio = (fg: string, bg: string) => {
+      const l1 = luminance(parseHex(fg))
+      const l2 = luminance(parseHex(bg))
+      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)
+    }
+
+    const surfaces = ['--reader-surface', '--reader-surface-container', '--reader-surface-container-hover'] as const
+    for (const theme of ['sepia', 'warm', 'dark'] as const) {
+      const vars = resolveReaderTypographyVars({ ...DEFAULT_READER_PREFERENCES, theme })
+      for (const surface of surfaces) {
+        expect(contrastRatio(vars['--reader-on-surface']!, vars[surface]!), `${theme} on-surface vs ${surface}`).toBeGreaterThanOrEqual(4.5)
+        expect(contrastRatio(vars['--reader-on-surface-muted']!, vars[surface]!), `${theme} on-surface-muted vs ${surface}`).toBeGreaterThanOrEqual(4.5)
+      }
+    }
+  })
+
   it('records bounded per-work chapter progress sorted by recency', () => {
     let map = normalizeReadingProgressMap({
       bad: { chapterId: '1', updatedAt: 10 },
