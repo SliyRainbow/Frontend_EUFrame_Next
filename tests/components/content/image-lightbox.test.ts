@@ -134,3 +134,148 @@ describe('ImageLightbox download button', () => {
       .toBe('image.jpg')
   })
 })
+
+function mockStageGeometry(wrapper: ReturnType<typeof mountLightbox>, stageWidth = 400, stageHeight = 300, imageWidth = 400, imageHeight = 300) {
+  const stageEl = wrapper.get('.image-lightbox__stage').element
+  const imgEl = wrapper.get('.image-lightbox__image').element
+  Object.defineProperty(stageEl, 'clientWidth', { value: stageWidth, configurable: true })
+  Object.defineProperty(stageEl, 'clientHeight', { value: stageHeight, configurable: true })
+  Object.defineProperty(imgEl, 'offsetWidth', { value: imageWidth, configurable: true })
+  Object.defineProperty(imgEl, 'offsetHeight', { value: imageHeight, configurable: true })
+}
+
+describe('ImageLightbox pan, zoom, and keyboard controls', () => {
+  beforeEach(() => {
+    resetNuxtImportMocks()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('renders localized zoom controls and announces zoom changes via aria-live="polite"', async () => {
+    const wrapper = mountLightbox()
+    mockStageGeometry(wrapper)
+
+    const zoomOutBtn = wrapper.get('[data-testid="image-lightbox-zoom-out"]')
+    const zoomInBtn = wrapper.get('[data-testid="image-lightbox-zoom-in"]')
+    const resetBtn = wrapper.get('[data-testid="image-lightbox-zoom-reset"]')
+    const status = wrapper.get('[data-testid="image-lightbox-zoom-status"]')
+
+    expect(zoomOutBtn.attributes('aria-label')).toBe('缩小图片')
+    expect(zoomInBtn.attributes('aria-label')).toBe('放大图片')
+    expect(resetBtn.attributes('aria-label')).toBe('还原缩放')
+    expect(status.attributes('aria-live')).toBe('polite')
+    expect(zoomOutBtn.attributes('disabled')).toBeDefined()
+    expect(resetBtn.attributes('disabled')).toBeDefined()
+    expect(wrapper.find('[data-testid="image-lightbox-pan-controls"]').exists()).toBe(false)
+
+    await zoomInBtn.trigger('click')
+    expect(wrapper.get('.image-lightbox__image').attributes('style')).toContain('scale(1.5)')
+    expect(status.text()).toBe('当前缩放 150%')
+    expect(zoomOutBtn.attributes('disabled')).toBeUndefined()
+    expect(resetBtn.attributes('disabled')).toBeUndefined()
+    expect(wrapper.find('[data-testid="image-lightbox-pan-controls"]').exists()).toBe(true)
+
+    await zoomOutBtn.trigger('click')
+    expect(wrapper.get('.image-lightbox__image').attributes('style')).toContain('scale(1)')
+    expect(status.text()).toBe('当前缩放 100%')
+    expect(wrapper.find('[data-testid="image-lightbox-pan-controls"]').exists()).toBe(false)
+
+    await zoomInBtn.trigger('click')
+    await resetBtn.trigger('click')
+    expect(wrapper.get('.image-lightbox__image').attributes('style')).toContain('translate(0px,0px) scale(1)')
+    expect(status.text()).toBe('缩放已还原为 100%')
+
+    const { setLocale } = useI18n()
+    setLocale('en-US')
+    const enWrapper = mountLightbox()
+    mockStageGeometry(enWrapper)
+    expect(enWrapper.get('[data-testid="image-lightbox-zoom-out"]').attributes('aria-label')).toBe('Zoom out')
+    expect(enWrapper.get('[data-testid="image-lightbox-zoom-in"]').attributes('aria-label')).toBe('Zoom in')
+    expect(enWrapper.get('[data-testid="image-lightbox-zoom-reset"]').attributes('aria-label')).toBe('Reset zoom')
+
+    await enWrapper.get('[data-testid="image-lightbox-zoom-in"]').trigger('click')
+    expect(enWrapper.get('[data-testid="image-lightbox-zoom-status"]').text()).toBe('Zoom 150%')
+    expect(enWrapper.get('[data-testid="image-lightbox-pan-up"]').attributes('aria-label')).toBe('Pan up')
+    expect(enWrapper.get('[data-testid="image-lightbox-pan-down"]').attributes('aria-label')).toBe('Pan down')
+    expect(enWrapper.get('[data-testid="image-lightbox-pan-left"]').attributes('aria-label')).toBe('Pan left')
+    expect(enWrapper.get('[data-testid="image-lightbox-pan-right"]').attributes('aria-label')).toBe('Pan right')
+
+    await enWrapper.get('[data-testid="image-lightbox-zoom-reset"]').trigger('click')
+    expect(enWrapper.get('[data-testid="image-lightbox-zoom-status"]').text()).toBe('Zoom reset to 100%')
+  })
+
+  it('pans zoomed image with directional buttons clamped to viewport bounds and hides controls on error', async () => {
+    const wrapper = mountLightbox()
+    mockStageGeometry(wrapper, 400, 300, 400, 300)
+
+    await wrapper.get('[data-testid="image-lightbox-zoom-in"]').trigger('click')
+    // At scale=1.5: roomX = (400*1.5 - 400)/2 = 100, roomY = (300*1.5 - 300)/2 = 75
+    await wrapper.get('[data-testid="image-lightbox-pan-up"]').trigger('click')
+    expect(wrapper.get('.image-lightbox__image').attributes('style')).toContain('translate(0px,64px) scale(1.5)')
+
+    // Second pan up clamps at roomY = 75
+    await wrapper.get('[data-testid="image-lightbox-pan-up"]').trigger('click')
+    expect(wrapper.get('.image-lightbox__image').attributes('style')).toContain('translate(0px,75px) scale(1.5)')
+
+    await wrapper.get('[data-testid="image-lightbox-pan-left"]').trigger('click')
+    expect(wrapper.get('.image-lightbox__image').attributes('style')).toContain('translate(64px,75px) scale(1.5)')
+
+    await wrapper.get('[data-testid="image-lightbox-pan-right"]').trigger('click')
+    expect(wrapper.get('.image-lightbox__image').attributes('style')).toContain('translate(0px,75px) scale(1.5)')
+
+    await wrapper.get('[data-testid="image-lightbox-pan-down"]').trigger('click')
+    expect(wrapper.get('.image-lightbox__image').attributes('style')).toContain('translate(0px,11px) scale(1.5)')
+
+    await wrapper.get('.image-lightbox__image').trigger('error')
+    expect(wrapper.find('[data-testid="image-lightbox-pan-controls"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="image-lightbox-zoom-in"]').exists()).toBe(false)
+  })
+
+  it('switches images with ArrowLeft/ArrowRight at scale 1 and pans/zooms with keyboard when zoomed', async () => {
+    const wrapper = mountLightbox({
+      images: [
+        { id: 'img-1', src: '/media/one.png', alt: 'One' },
+        { id: 'img-2', src: '/media/two.png', alt: 'Two' }
+      ],
+      index: 0
+    })
+    mockStageGeometry(wrapper, 400, 300, 400, 300)
+
+    const dialog = wrapper.get('dialog')
+    await dialog.trigger('keydown', { key: 'ArrowRight' })
+    expect(wrapper.emitted('select')).toEqual([[1]])
+
+    await dialog.trigger('keydown', { key: 'ArrowLeft' })
+    expect(wrapper.emitted('select')).toEqual([[1], [1]])
+
+    // Zoom in with '+' and '='
+    await dialog.trigger('keydown', { key: '+' })
+    expect(wrapper.get('.image-lightbox__image').attributes('style')).toContain('scale(1.5)')
+    await dialog.trigger('keydown', { key: '=' })
+    expect(wrapper.get('.image-lightbox__image').attributes('style')).toContain('scale(2)')
+
+    // Arrows now pan instead of switching images
+    await dialog.trigger('keydown', { key: 'ArrowLeft' })
+    expect(wrapper.emitted('select')).toHaveLength(2)
+    expect(wrapper.get('.image-lightbox__image').attributes('style')).toContain('translate(64px,0px) scale(2)')
+
+    await dialog.trigger('keydown', { key: 'ArrowDown' })
+    expect(wrapper.get('.image-lightbox__image').attributes('style')).toContain('translate(64px,-64px) scale(2)')
+
+    // Zoom out with '-'
+    await dialog.trigger('keydown', { key: '-' })
+    expect(wrapper.get('.image-lightbox__image').attributes('style')).toContain('scale(1.5)')
+
+    // Modifier keys are ignored
+    await dialog.trigger('keydown', { key: '+', ctrlKey: true })
+    expect(wrapper.get('.image-lightbox__image').attributes('style')).toContain('scale(1.5)')
+
+    // Reset with '0'
+    await dialog.trigger('keydown', { key: '0' })
+    expect(wrapper.get('.image-lightbox__image').attributes('style')).toContain('translate(0px,0px) scale(1)')
+    expect(wrapper.get('[data-testid="image-lightbox-zoom-status"]').text()).toBe('缩放已还原为 100%')
+  })
+})
+

@@ -14,6 +14,11 @@ import 'vue-advanced-cropper/dist/style.css'
 import { useI18n } from '#imports'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import ModalDialog from '../ui/ModalDialog.vue'
+import UIcon from '../ui/UIcon.vue'
+
+const CROP_PAN_STEP = 24
+const CROP_ZOOM_IN_FACTOR = 1.2
+const CROP_ZOOM_OUT_FACTOR = 0.8
 
 const props = withDefaults(defineProps<{
   open: boolean
@@ -46,6 +51,7 @@ const feedback = useFeedback()
 const cropperRef = ref<InstanceType<typeof Cropper> | null>(null)
 const objectUrl = ref<string | null>(null)
 const submitting = ref(false)
+const controlsDisabled = computed(() => !objectUrl.value || submitting.value)
 
 const dialogTitle = computed(() => props.title || t('common.cropper.title'))
 onScopeDispose(() => {
@@ -75,6 +81,57 @@ watch(
 
 function close() {
   emit('update:open', false)
+}
+
+function moveCrop(left: number, top: number) {
+  if (controlsDisabled.value) return
+  cropperRef.value?.move(left, top)
+}
+
+function zoomCrop(factor: number) {
+  if (controlsDisabled.value) return
+  cropperRef.value?.zoom(factor)
+}
+
+function resetCrop() {
+  if (controlsDisabled.value) return
+  cropperRef.value?.reset()
+}
+
+function onCropperKeydown(event: KeyboardEvent) {
+  if (controlsDisabled.value || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return
+
+  switch (event.key) {
+    case 'ArrowUp':
+      event.preventDefault()
+      moveCrop(0, -CROP_PAN_STEP)
+      break
+    case 'ArrowDown':
+      event.preventDefault()
+      moveCrop(0, CROP_PAN_STEP)
+      break
+    case 'ArrowLeft':
+      event.preventDefault()
+      moveCrop(-CROP_PAN_STEP, 0)
+      break
+    case 'ArrowRight':
+      event.preventDefault()
+      moveCrop(CROP_PAN_STEP, 0)
+      break
+    case '+':
+    case '=':
+      event.preventDefault()
+      zoomCrop(CROP_ZOOM_IN_FACTOR)
+      break
+    case '-':
+      event.preventDefault()
+      zoomCrop(CROP_ZOOM_OUT_FACTOR)
+      break
+    case '0':
+      event.preventDefault()
+      resetCrop()
+      break
+  }
 }
 
 async function confirm() {
@@ -130,20 +187,118 @@ function canvasToBlob(canvas: HTMLCanvasElement, mime: string, quality: number):
     :close-label="t('common.close')"
     @close="close"
   >
-    <div class="overflow-hidden rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)]">
-      <Cropper
-        v-if="objectUrl"
-        ref="cropperRef"
-        :src="objectUrl"
-        :stencil-props="{ aspectRatio }"
-        class="h-[58vh] max-h-[460px] w-full"
-        image-restriction="stencil"
-      />
+    <div class="space-y-3" @keydown="onCropperKeydown">
       <div
-        v-else
-        class="grid h-[58vh] max-h-[460px] place-items-center text-sm text-[var(--md-sys-color-on-surface-variant)]"
+        tabindex="0"
+        role="region"
+        :aria-label="t('common.cropper.stageLabel')"
+        data-testid="cropper-stage"
+        class="cropper-stage overflow-hidden rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-lowest)]"
       >
-        {{ t('common.cropper.empty') }}
+        <Cropper
+          v-if="objectUrl"
+          ref="cropperRef"
+          :src="objectUrl"
+          :stencil-props="{ aspectRatio }"
+          class="h-[58vh] max-h-[460px] w-full"
+          image-restriction="stencil"
+        />
+        <div
+          v-else
+          class="grid h-[58vh] max-h-[460px] place-items-center text-sm text-[var(--md-sys-color-on-surface-variant)]"
+        >
+          {{ t('common.cropper.empty') }}
+        </div>
+      </div>
+
+      <div
+        role="toolbar"
+        :aria-label="t('common.cropper.controlsLabel')"
+        data-testid="cropper-toolbar"
+        class="flex flex-wrap items-center justify-between gap-2"
+      >
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            data-testid="cropper-move-left"
+            class="cropper-tool-btn"
+            :disabled="controlsDisabled"
+            :aria-label="t('common.cropper.moveLeft')"
+            :title="t('common.cropper.moveLeft')"
+            @click="moveCrop(-CROP_PAN_STEP, 0)"
+          >
+            <UIcon name="i-lucide-arrow-left" class="size-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            data-testid="cropper-move-up"
+            class="cropper-tool-btn"
+            :disabled="controlsDisabled"
+            :aria-label="t('common.cropper.moveUp')"
+            :title="t('common.cropper.moveUp')"
+            @click="moveCrop(0, -CROP_PAN_STEP)"
+          >
+            <UIcon name="i-lucide-arrow-up" class="size-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            data-testid="cropper-move-down"
+            class="cropper-tool-btn"
+            :disabled="controlsDisabled"
+            :aria-label="t('common.cropper.moveDown')"
+            :title="t('common.cropper.moveDown')"
+            @click="moveCrop(0, CROP_PAN_STEP)"
+          >
+            <UIcon name="i-lucide-arrow-down" class="size-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            data-testid="cropper-move-right"
+            class="cropper-tool-btn"
+            :disabled="controlsDisabled"
+            :aria-label="t('common.cropper.moveRight')"
+            :title="t('common.cropper.moveRight')"
+            @click="moveCrop(CROP_PAN_STEP, 0)"
+          >
+            <UIcon name="i-lucide-arrow-right" class="size-4" aria-hidden="true" />
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            data-testid="cropper-zoom-out"
+            class="cropper-tool-btn"
+            :disabled="controlsDisabled"
+            :aria-label="t('common.cropper.zoomOut')"
+            :title="t('common.cropper.zoomOut')"
+            @click="zoomCrop(CROP_ZOOM_OUT_FACTOR)"
+          >
+            <UIcon name="i-lucide-zoom-out" class="size-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            data-testid="cropper-zoom-in"
+            class="cropper-tool-btn"
+            :disabled="controlsDisabled"
+            :aria-label="t('common.cropper.zoomIn')"
+            :title="t('common.cropper.zoomIn')"
+            @click="zoomCrop(CROP_ZOOM_IN_FACTOR)"
+          >
+            <UIcon name="i-lucide-zoom-in" class="size-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            data-testid="cropper-reset"
+            class="cropper-tool-btn"
+            :disabled="controlsDisabled"
+            :aria-label="t('common.cropper.reset')"
+            :title="t('common.cropper.reset')"
+            @click="resetCrop"
+          >
+            <UIcon name="i-lucide-rotate-ccw" class="size-4" aria-hidden="true" />
+          </button>
+        </div>
       </div>
     </div>
 
@@ -153,7 +308,7 @@ function canvasToBlob(canvas: HTMLCanvasElement, mime: string, quality: number):
       </button>
       <button
         type="button"
-        :disabled="!objectUrl || submitting"
+        :disabled="controlsDisabled"
         class="ui-dialog-btn ui-dialog-btn--primary"
         @click="confirm"
       >
@@ -162,3 +317,40 @@ function canvasToBlob(canvas: HTMLCanvasElement, mime: string, quality: number):
     </template>
   </ModalDialog>
 </template>
+
+<style scoped>
+.cropper-stage:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+
+.cropper-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.25rem;
+  min-height: 2.25rem;
+  padding: 0.375rem;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-medium);
+  background: var(--md-sys-color-surface-container);
+  color: var(--md-sys-color-on-surface);
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.cropper-tool-btn:hover:not(:disabled) {
+  background: var(--md-sys-color-surface-container-highest);
+  border-color: var(--md-sys-color-outline);
+}
+
+.cropper-tool-btn:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+
+.cropper-tool-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+</style>

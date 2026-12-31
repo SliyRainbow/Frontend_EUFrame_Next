@@ -20,6 +20,10 @@ const VIRTUAL_THRESHOLD = 24
 const VIRTUAL_OVERSCAN = 6
 const LARGE_GALLERY_THRESHOLD = 12
 const ACTIVE_PRIORITY_TIMEOUT_MS = 360
+const MIN_SCALE = 1
+const MAX_SCALE = 5
+const ZOOM_STEP = 0.5
+const PAN_STEP = 64
 
 const props = withDefaults(defineProps<{
   images: LightboxImageItem[]
@@ -45,6 +49,12 @@ const fingers = new Map<number, { x: number; y: number }>()
 const failed = ref(false)
 const activeReady = ref(false)
 const downloading = ref(false)
+const zoomAnnouncement = ref('')
+const canManipulateImage = computed(() => Boolean(active.value?.src && !failed.value))
+const canZoomIn = computed(() => canManipulateImage.value && scale.value < MAX_SCALE)
+const canZoomOut = computed(() => canManipulateImage.value && scale.value > MIN_SCALE)
+const canResetZoom = computed(() => canManipulateImage.value && (scale.value > MIN_SCALE || offset.value.x !== 0 || offset.value.y !== 0))
+const showPanControls = computed(() => canManipulateImage.value && scale.value > MIN_SCALE)
 const canDownload = computed(() => Boolean(props.allowDownload && active.value?.src && !failed.value))
 const blobRevokeTimers = new Map<string, ReturnType<typeof setTimeout>>()
 const warmThumbnails = shallowRef(new Set<string>())
@@ -155,14 +165,37 @@ function pan(x: number, y: number) {
   offset.value = { x: Math.min(roomX, Math.max(-roomX, x)), y: Math.min(roomY, Math.max(-roomY, y)) }
 }
 
-function zoom(value: number) {
-  scale.value = Math.min(5, Math.max(1, value))
+function panBy(dx: number, dy: number) {
+  if (!showPanControls.value) return
+  pan(offset.value.x + dx, offset.value.y + dy)
+}
+
+function zoom(value: number, options: { announce?: boolean } = {}) {
+  const previous = scale.value
+  const next = Math.min(MAX_SCALE, Math.max(MIN_SCALE, Math.round(value * 100) / 100))
+  scale.value = next
   pan(offset.value.x, offset.value.y)
+  if (options.announce !== false && next !== previous) {
+    zoomAnnouncement.value = t('imageViewer.zoomStatus', { percent: Math.round(next * 100) })
+  }
+}
+
+function zoomBy(delta: number) {
+  if (!canManipulateImage.value) return
+  zoom(scale.value + delta)
+}
+
+function resetZoom() {
+  if (!canManipulateImage.value) return
+  scale.value = MIN_SCALE
+  offset.value = { x: 0, y: 0 }
+  zoomAnnouncement.value = t('imageViewer.zoomResetStatus')
 }
 
 function reset() {
-  scale.value = 1
+  scale.value = MIN_SCALE
   offset.value = { x: 0, y: 0 }
+  zoomAnnouncement.value = ''
   fingers.clear()
   wasPinched = false
   failed.value = false
@@ -216,7 +249,51 @@ function onCancel(event: Event) {
 }
 
 function keydown(event: KeyboardEvent) {
-  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+  if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return
+  if (dialog.value && event.target instanceof Node && !dialog.value.contains(event.target)) return
+
+  if (canManipulateImage.value) {
+    if (event.key === '+' || event.key === '=') {
+      event.preventDefault()
+      zoomBy(ZOOM_STEP)
+      return
+    }
+    if (event.key === '-') {
+      event.preventDefault()
+      zoomBy(-ZOOM_STEP)
+      return
+    }
+    if (event.key === '0') {
+      event.preventDefault()
+      resetZoom()
+      return
+    }
+  }
+
+  if (showPanControls.value) {
+    if (event.key === 'ArrowUp') {
+      event.preventDefault()
+      panBy(0, PAN_STEP)
+      return
+    }
+    if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      panBy(0, -PAN_STEP)
+      return
+    }
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault()
+      panBy(PAN_STEP, 0)
+      return
+    }
+    if (event.key === 'ArrowRight') {
+      event.preventDefault()
+      panBy(-PAN_STEP, 0)
+      return
+    }
+  }
+
+  if (scale.value === MIN_SCALE && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
     event.preventDefault()
     select(event.key === 'ArrowLeft' ? -1 : 1)
   }
@@ -314,6 +391,13 @@ onBeforeUnmount(() => {
 
 <template>
   <dialog ref="dialog" class="image-lightbox" :aria-label="title" @cancel="onCancel" @keydown="keydown">
+    <span
+      class="sr-only"
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+      data-testid="image-lightbox-zoom-status"
+    >{{ zoomAnnouncement }}</span>
     <div
       ref="stage"
       class="image-lightbox__stage"
@@ -348,14 +432,47 @@ onBeforeUnmount(() => {
             class="image-lightbox__control"
             :aria-label="t(downloading ? 'imageViewer.downloading' : 'imageViewer.download')"
             :title="t(downloading ? 'imageViewer.downloading' : 'imageViewer.download')"
+            :aria-busy="downloading || undefined"
             :disabled="downloading"
             @click="downloadActiveImage"
           >
             <UIcon :name="downloading ? 'i-lucide-loader-circle' : 'i-lucide-download'" :class="{ 'motion-safe:animate-spin': downloading }" aria-hidden="true" />
           </button>
-          <button v-if="active?.src && !failed" type="button" class="image-lightbox__control" :aria-label="t(scale === 1 ? 'imageViewer.zoomIn' : 'imageViewer.resetZoom')" :title="t(scale === 1 ? 'imageViewer.zoomIn' : 'imageViewer.resetZoom')" @click="zoom(scale === 1 ? 2 : 1)">
-            <UIcon :name="scale === 1 ? 'i-lucide-zoom-in' : 'i-lucide-zoom-out'" aria-hidden="true" />
-          </button>
+          <template v-if="canManipulateImage">
+            <button
+              type="button"
+              data-testid="image-lightbox-zoom-out"
+              class="image-lightbox__control"
+              :aria-label="t('imageViewer.zoomOut')"
+              :title="t('imageViewer.zoomOut')"
+              :disabled="!canZoomOut"
+              @click="zoomBy(-ZOOM_STEP)"
+            >
+              <UIcon name="i-lucide-zoom-out" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              data-testid="image-lightbox-zoom-in"
+              class="image-lightbox__control"
+              :aria-label="t('imageViewer.zoomIn')"
+              :title="t('imageViewer.zoomIn')"
+              :disabled="!canZoomIn"
+              @click="zoomBy(ZOOM_STEP)"
+            >
+              <UIcon name="i-lucide-zoom-in" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              data-testid="image-lightbox-zoom-reset"
+              class="image-lightbox__control"
+              :aria-label="t('imageViewer.resetZoom')"
+              :title="t('imageViewer.resetZoom')"
+              :disabled="!canResetZoom"
+              @click="resetZoom"
+            >
+              <UIcon name="i-lucide-rotate-ccw" aria-hidden="true" />
+            </button>
+          </template>
           <button type="button" autofocus class="image-lightbox__control" :aria-label="t('gallery.detail.close')" :title="t('gallery.detail.close')" @click="emit('close')"><UIcon name="i-lucide-x" aria-hidden="true" /></button>
         </div>
       </div>
@@ -365,6 +482,55 @@ onBeforeUnmount(() => {
       <button type="button" class="image-lightbox__control image-lightbox__step previous" :aria-label="t('gallery.detail.previous')" @click="select(-1)"><UIcon name="i-lucide-chevron-left" /></button>
       <button type="button" class="image-lightbox__control image-lightbox__step next" :aria-label="t('gallery.detail.next')" @click="select(1)"><UIcon name="i-lucide-chevron-right" /></button>
     </template>
+
+    <div
+      v-if="showPanControls"
+      role="group"
+      :aria-label="t('imageViewer.panControls')"
+      data-testid="image-lightbox-pan-controls"
+      class="image-lightbox__pan-controls"
+    >
+      <button
+        type="button"
+        data-testid="image-lightbox-pan-up"
+        class="image-lightbox__control image-lightbox__pan-btn image-lightbox__pan-up"
+        :aria-label="t('imageViewer.panUp')"
+        :title="t('imageViewer.panUp')"
+        @click="panBy(0, PAN_STEP)"
+      >
+        <UIcon name="i-lucide-arrow-up" aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        data-testid="image-lightbox-pan-left"
+        class="image-lightbox__control image-lightbox__pan-btn image-lightbox__pan-left"
+        :aria-label="t('imageViewer.panLeft')"
+        :title="t('imageViewer.panLeft')"
+        @click="panBy(PAN_STEP, 0)"
+      >
+        <UIcon name="i-lucide-arrow-left" aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        data-testid="image-lightbox-pan-down"
+        class="image-lightbox__control image-lightbox__pan-btn image-lightbox__pan-down"
+        :aria-label="t('imageViewer.panDown')"
+        :title="t('imageViewer.panDown')"
+        @click="panBy(0, -PAN_STEP)"
+      >
+        <UIcon name="i-lucide-arrow-down" aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        data-testid="image-lightbox-pan-right"
+        class="image-lightbox__control image-lightbox__pan-btn image-lightbox__pan-right"
+        :aria-label="t('imageViewer.panRight')"
+        :title="t('imageViewer.panRight')"
+        @click="panBy(-PAN_STEP, 0)"
+      >
+        <UIcon name="i-lucide-arrow-right" aria-hidden="true" />
+      </button>
+    </div>
 
     <div v-if="multiple || active?.caption" class="image-lightbox__footer">
       <p v-if="active?.caption" class="image-lightbox__caption">{{ active.caption }}</p>
@@ -509,6 +675,10 @@ onBeforeUnmount(() => {
   border-color: rgb(255 255 255 / 24%);
 }
 .image-lightbox__control:disabled {
+  cursor: not-allowed;
+  opacity: 0.48;
+}
+.image-lightbox__control[aria-busy="true"]:disabled {
   cursor: wait;
   opacity: 0.72;
 }
@@ -529,6 +699,33 @@ onBeforeUnmount(() => {
 .image-lightbox__step { position: absolute; top: 50%; transform: translateY(-50%); }
 .previous { left: max(0.75rem, env(safe-area-inset-left)); }
 .next { right: max(0.75rem, env(safe-area-inset-right)); }
+
+.image-lightbox__pan-controls {
+  position: fixed;
+  right: max(0.75rem, env(safe-area-inset-right));
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  grid-template-rows: repeat(2, auto);
+  gap: 0.375rem;
+}
+.image-lightbox__pan-up {
+  grid-column: 2;
+  grid-row: 1;
+}
+.image-lightbox__pan-left {
+  grid-column: 1;
+  grid-row: 2;
+}
+.image-lightbox__pan-down {
+  grid-column: 2;
+  grid-row: 2;
+}
+.image-lightbox__pan-right {
+  grid-column: 3;
+  grid-row: 2;
+}
 
 .image-lightbox__footer {
   position: absolute;
