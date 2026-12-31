@@ -341,10 +341,12 @@ export default {
       fetchConversations: "Could not load conversations",
       fetchHistory: "Could not load message history",
       fetchNotifications: "Could not load notifications",
+      fetchNotificationPreferences: "Could not load notification preferences",
       fetchUnreadTotal: "Could not load the unread message count",
       markAllNotificationsRead: "Marking as read failed",
       markConversationAsRead: "Marking as read failed",
-      markNotificationRead: "Marking as read failed"
+      markNotificationRead: "Marking as read failed",
+      updateNotificationPreferences: "Could not save notification preferences"
     },
     moderation: {
       fetchMyReports: "Could not load your reports",

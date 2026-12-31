@@ -131,6 +131,13 @@ export default {
     guestLogin: 'Sign in',
     notifications: {
       markAll: 'Mark all read',
+      settings: 'Notification settings',
+      filters: {
+        all: 'All interactions',
+        replies: 'Replies',
+        mentions: 'Mentions',
+        likes: 'Likes'
+      },
       empty: 'No notifications yet',
       emptySystem: 'No system notifications yet',
       loadMore: 'Load more',

@@ -6,8 +6,15 @@ import { useAccountPrivacy, type PrivacySwitchKey } from '../../composables/acco
 import { useSeo } from '../../composables/ui/useSeo'
 import type { DirectMessagePolicy, ProfileVisibility } from '../../features/user/api/userPrivacy'
 import { fetchBlockedUsers, unblockUser, type BlockedUserItem } from '../../features/user/api/userBlocks'
+import {
+  fetchNotificationPreferences,
+  updateNotificationPreferences,
+  type NotificationPreferences
+} from '../../features/message/api/notifications'
 import { resolveErrorMessage } from '../../utils/errorMessage'
 import { safeImageUrl } from '../../utils/safeUrl'
+
+type NotificationPreferenceKey = keyof NotificationPreferences
 
 const { t } = useI18n()
 const apiBase = useRuntimeConfig().public.apiBase as string | undefined
@@ -52,8 +59,59 @@ async function handleUnblock(userId: string) {
   }
 }
 
+const notificationPreferenceKeys: NotificationPreferenceKey[] = [
+  'muteReplies',
+  'muteMentions',
+  'muteLikes',
+  'muteSystem'
+]
+const notificationPrefs = ref<NotificationPreferences | null>(null)
+const notifPrefsPending = ref(false)
+const notifPrefsLoadError = ref<string | null>(null)
+const notifPrefsSaving = ref<NotificationPreferenceKey | null>(null)
+const notifPrefsSaveError = ref<string | null>(null)
+const notifPrefsSaved = ref(false)
+
+async function loadNotificationPreferences() {
+  if (notifPrefsPending.value) return
+  notifPrefsPending.value = true
+  notifPrefsLoadError.value = null
+  try {
+    notificationPrefs.value = await fetchNotificationPreferences({ apiBase })
+  } catch (err) {
+    notificationPrefs.value = null
+    notifPrefsLoadError.value = resolveErrorMessage(err, t, 'account.privacy.notificationPreferencesLoadFailed')
+  } finally {
+    notifPrefsPending.value = false
+  }
+}
+
+async function saveNotificationPreference(key: NotificationPreferenceKey, nextValue: boolean) {
+  if (notifPrefsPending.value || notifPrefsSaving.value !== null || !notificationPrefs.value) return
+  if (notificationPrefs.value[key] === nextValue) return
+  const previous = { ...notificationPrefs.value }
+  notifPrefsSaving.value = key
+  notifPrefsSaved.value = false
+  notifPrefsSaveError.value = null
+  notificationPrefs.value = { ...previous, [key]: nextValue }
+  try {
+    notificationPrefs.value = await updateNotificationPreferences({ [key]: nextValue }, { apiBase })
+    notifPrefsSaved.value = true
+  } catch {
+    notificationPrefs.value = previous
+    notifPrefsSaveError.value = t('account.privacy.notificationPreferencesSaveFailed')
+  } finally {
+    notifPrefsSaving.value = null
+  }
+}
+
+function toggleNotificationPreference(key: NotificationPreferenceKey, event: Event) {
+  void saveNotificationPreference(key, Boolean((event.target as HTMLElement & { selected?: boolean }).selected))
+}
+
 onMounted(() => {
   void loadBlocks()
+  void loadNotificationPreferences()
 })
 
 useSeo({ title: () => t('account.tabs.privacy'), robots: 'noindex,follow' })
@@ -85,6 +143,70 @@ function toggle(key: PrivacySwitchKey, event: Event) {
     <div v-if="!privacy.pending.value" class="mt-8 grid max-w-2xl gap-5 @min-[600px]:grid-cols-2">
       <UMdSelect :model-value="privacy.profile.value?.profileVisibility ?? ''" :options="profileOptions" :label="t('account.privacy.profileVisibility')" :disabled="privacy.disabled('profileVisibility')" test-id="privacy-profile-visibility" @update:model-value="privacy.save('profileVisibility', $event as ProfileVisibility)" />
       <UMdSelect :model-value="privacy.profile.value?.directMessagePolicy ?? 'ALL'" :options="dmOptions" :label="t('account.privacy.directMessagePolicy')" :disabled="privacy.disabled('directMessagePolicy')" test-id="privacy-direct-message-policy" @update:model-value="privacy.save('directMessagePolicy', $event as DirectMessagePolicy)" />
+    </div>
+
+    <div
+      v-if="!privacy.pending.value"
+      data-testid="privacy-notification-preferences"
+      class="mt-8 border-t border-[var(--md-sys-color-outline-variant)] pt-6"
+    >
+      <h2 class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+        {{ t('account.privacy.notificationPreferencesTitle') }}
+      </h2>
+      <p class="mt-1 text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+        {{ t('account.privacy.notificationPreferencesHint') }}
+      </p>
+      <div
+        v-if="notifPrefsPending && !notificationPrefs"
+        data-testid="privacy-notification-preferences-skeleton"
+        class="mt-4 grid gap-x-10 gap-y-5 @min-[600px]:grid-cols-2"
+        aria-hidden="true"
+      >
+        <div v-for="key in notificationPreferenceKeys" :key="key" class="flex h-14 items-center justify-between gap-4">
+          <div class="ef-shimmer h-4 w-2/3 rounded" /><div class="ef-shimmer h-8 w-12 rounded-full" />
+        </div>
+      </div>
+      <LoadErrorState
+        v-else-if="notifPrefsLoadError"
+        compact
+        class="mt-3"
+        :message="notifPrefsLoadError"
+        :pending="notifPrefsPending"
+        retry-test-id="privacy-notification-preferences-retry"
+        @retry="loadNotificationPreferences"
+      />
+      <div v-else-if="notificationPrefs" class="mt-4 grid gap-x-10 gap-y-5 @min-[600px]:grid-cols-2">
+        <label v-for="key in notificationPreferenceKeys" :key="key" class="flex min-w-0 items-start justify-between gap-4">
+          <span class="min-w-0">
+            <span class="block text-sm font-medium text-[var(--md-sys-color-on-surface)]">{{ t(`account.privacy.${key}`) }}</span>
+            <span class="mt-1 block text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{{ t(`account.privacy.${key}Hint`) }}</span>
+          </span>
+          <md-switch
+            :data-testid="`privacy-notif-${key}`"
+            class="shrink-0"
+            :aria-label="t(`account.privacy.${key}`)"
+            :selected="notificationPrefs[key]"
+            :disabled="notifPrefsSaving !== null || undefined"
+            @change="toggleNotificationPreference(key, $event)"
+          />
+        </label>
+      </div>
+      <p
+        v-if="notifPrefsSaveError"
+        data-testid="privacy-notification-preferences-save-error"
+        class="mt-3 text-xs text-[var(--md-sys-color-error)]"
+        role="alert"
+      >
+        {{ notifPrefsSaveError }}
+      </p>
+      <p
+        v-else-if="notifPrefsSaving || notifPrefsSaved"
+        data-testid="privacy-notification-preferences-status"
+        class="mt-3 text-xs text-[var(--md-sys-color-on-surface-variant)]"
+        role="status"
+      >
+        {{ notifPrefsSaving ? t('common.saving') : t('account.privacy.notificationPreferencesSaved') }}
+      </p>
     </div>
 
     <div v-if="!privacy.pending.value && (blockedUsers.length > 0 || blocksLoadError)" data-testid="privacy-blocked-users" class="mt-8 border-t border-[var(--md-sys-color-outline-variant)] pt-6">

@@ -22,7 +22,11 @@ import { safeImageUrl } from '../utils/safeUrl'
 import { notificationDestination } from '../features/message/presentation/notificationDestination'
 import { commerceNotificationDetails } from '../features/message/presentation/notificationDetails'
 import { collapseSmilies } from '../utils/smilies'
-import type { NotificationItem, NotificationStreamCategory } from '../features/message/api/notifications'
+import type {
+  NotificationInteractionSubCategory,
+  NotificationItem,
+  NotificationStreamCategory
+} from '../features/message/api/notifications'
 
 const DM_IMAGE_ACCEPT = DM_IMAGE_ALLOWED_MIME_TYPES.join(',')
 const DM_IMAGE_ALLOWED_MIME_SET = new Set<string>(DM_IMAGE_ALLOWED_MIME_TYPES)
@@ -196,10 +200,29 @@ function openMessageImageLightbox(msg: ChatMessageDTO) {
     index
   })
 }
-watch([isAuthenticated, sessionKey, activeTab], ([authed, , tab]) => {
+const interactionFilter = ref<NotificationInteractionSubCategory>('interactions')
+
+const interactionFilterOptions = computed<Array<{
+  key: NotificationInteractionSubCategory
+  labelKey: string
+  unreadCount: number
+}>>(() => [
+  { key: 'interactions', labelKey: 'messages.notifications.filters.all', unreadCount: notifications.interactionsUnreadCount.value },
+  { key: 'replies', labelKey: 'messages.notifications.filters.replies', unreadCount: notifications.repliesUnreadCount.value },
+  { key: 'mentions', labelKey: 'messages.notifications.filters.mentions', unreadCount: notifications.mentionsUnreadCount.value },
+  { key: 'likes', labelKey: 'messages.notifications.filters.likes', unreadCount: notifications.likesUnreadCount.value }
+])
+
+watch(sessionKey, () => {
+  interactionFilter.value = 'interactions'
+}, { flush: 'sync' })
+
+watch([isAuthenticated, sessionKey, activeTab, interactionFilter], ([authed, , tab, subFilter]) => {
   if (!authed) return
-  if (tab === 'system' || tab === 'interactions') {
-    void notifications.load(tab)
+  if (tab === 'system') {
+    void notifications.load('system')
+  } else if (tab === 'interactions') {
+    void notifications.load(subFilter)
   } else if (!notifications.system.loaded.value && !notifications.interactions.loaded.value) {
     void notifications.load('system')
   }
@@ -266,7 +289,7 @@ async function toggleBlockActiveUser() {
 }
 
 const activeNotificationCategory = computed<NotificationStreamCategory>(() =>
-  activeTab.value === 'system' ? 'system' : 'interactions'
+  activeTab.value === 'system' ? 'system' : interactionFilter.value
 )
 
 const activeNotifications = computed(() => notifications[activeNotificationCategory.value])
@@ -310,7 +333,18 @@ async function openNotification(item: NotificationItem) {
       icon="i-lucide-bell"
       :title="t('messages.title')"
       :description="t('messages.description')"
-    />
+    >
+      <template v-if="isAuthenticated" #actions>
+        <NuxtLink
+          to="/account/privacy"
+          data-testid="messages-notification-settings"
+          class="inline-flex h-9 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+        >
+          <UIcon name="i-lucide-settings" class="size-3.5" aria-hidden="true" />
+          <span>{{ t('messages.notifications.settings') }}</span>
+        </NuxtLink>
+      </template>
+    </PageHeader>
 
     <div
       v-if="bootRefreshPending"
@@ -466,8 +500,35 @@ async function openNotification(item: NotificationItem) {
             </li>
           </ul>
 
-          <!-- 站内通知：系统通知（activeTab === 'system'）与互动通知（activeTab === 'interactions'）独立流 -->
+          <!-- 站内通知：系统通知（activeTab === 'system'）与互动通知（activeTab === 'interactions'，支持全部/回复/@我/点赞子筛选） -->
           <div v-else data-testid="messages-notifications">
+            <div
+              v-if="activeTab === 'interactions'"
+              data-testid="notifications-interaction-filters"
+              class="flex flex-wrap items-center gap-1.5 border-b border-slate-100 px-3 py-2 dark:border-slate-800"
+            >
+              <button
+                v-for="chip in interactionFilterOptions"
+                :key="chip.key"
+                type="button"
+                :data-testid="`notifications-filter-${chip.key}`"
+                :aria-pressed="interactionFilter === chip.key ? 'true' : 'false'"
+                class="inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold transition"
+                :class="interactionFilter === chip.key
+                  ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-300'
+                  : 'bg-slate-100/80 text-slate-600 hover:bg-slate-100 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-800'"
+                @click="interactionFilter = chip.key"
+              >
+                <span>{{ t(chip.labelKey) }}</span>
+                <span
+                  v-if="chip.unreadCount > 0"
+                  :data-testid="`notifications-filter-${chip.key}-unread`"
+                  class="ui-surface--error grid h-4 min-w-4 place-items-center rounded-full px-1 text-[10px] font-bold leading-none"
+                >
+                  {{ chip.unreadCount > 99 ? '99+' : chip.unreadCount }}
+                </span>
+              </button>
+            </div>
             <div
               v-if="visibleNotifications.length > 0"
               class="flex items-center justify-end border-b border-slate-100 px-3 py-1.5 dark:border-slate-800"

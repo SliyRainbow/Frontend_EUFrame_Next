@@ -67,8 +67,18 @@ export interface NotificationItem {
   createdAt: string
 }
 
-export type NotificationCategory = 'all' | 'system' | 'interactions'
-export type NotificationStreamCategory = 'system' | 'interactions'
+export type NotificationCategory = 'all' | 'system' | 'interactions' | 'replies' | 'mentions' | 'likes'
+export type NotificationInteractionSubCategory = 'interactions' | 'replies' | 'mentions' | 'likes'
+export type NotificationStreamCategory = 'system' | NotificationInteractionSubCategory
+
+export interface NotificationUnreadCount {
+  total: number
+  systemUnreadCount: number
+  interactionsUnreadCount: number
+  repliesUnreadCount: number
+  mentionsUnreadCount: number
+  likesUnreadCount: number
+}
 
 export interface NotificationPage {
   list: NotificationItem[]
@@ -77,7 +87,19 @@ export interface NotificationPage {
   unreadCount: number
   systemUnreadCount?: number
   interactionsUnreadCount?: number
+  repliesUnreadCount?: number
+  mentionsUnreadCount?: number
+  likesUnreadCount?: number
 }
+
+export interface NotificationPreferences {
+  muteReplies: boolean
+  muteMentions: boolean
+  muteLikes: boolean
+  muteSystem: boolean
+}
+
+export type UpdateNotificationPreferencesRequest = Partial<NotificationPreferences>
 
 export interface NotificationServiceOptions {
   apiBase?: string
@@ -94,6 +116,8 @@ type ApiNotificationPage = Omit<NotificationPage, 'list' | 'nextCursor'> & {
   list: ApiNotificationItem[]
   nextCursor: ApiId | null
 }
+type ApiNotificationUnreadCount = Partial<NotificationUnreadCount>
+type ApiNotificationPreferences = Partial<NotificationPreferences>
 
 function toNonNegativeCount(value: unknown): number {
   const numeric = Number(value ?? 0)
@@ -106,6 +130,15 @@ function toOptionalCount(value: unknown): number | undefined {
   return Number.isFinite(numeric) ? Math.max(0, numeric) : undefined
 }
 
+function normalizeNotificationPreferences(value?: ApiNotificationPreferences | null): NotificationPreferences {
+  return {
+    muteReplies: Boolean(value?.muteReplies),
+    muteMentions: Boolean(value?.muteMentions),
+    muteLikes: Boolean(value?.muteLikes),
+    muteSystem: Boolean(value?.muteSystem)
+  }
+}
+
 export function mapNotificationItem(value: ApiNotificationItem): NotificationItem {
   return {
     ...value,
@@ -115,18 +148,32 @@ export function mapNotificationItem(value: ApiNotificationItem): NotificationIte
   }
 }
 
-export async function fetchNotificationUnreadTotal(
+export async function fetchNotificationUnreadCount(
   options: NotificationServiceOptions = {}
-): Promise<number> {
+): Promise<NotificationUnreadCount> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const result = await unwrap(
-    () => fetcher<{ total?: number, systemUnreadCount?: number, interactionsUnreadCount?: number }>('/api/v1/messages/notifications/unread', buildOptions({
+    () => fetcher<ApiNotificationUnreadCount>('/api/v1/messages/notifications/unread', buildOptions({
       apiBase: options.apiBase,
       signal: options.signal
     })),
     'api.message.fetchNotificationUnread'
   )
-  return toNonNegativeCount(result?.total)
+  return {
+    total: toNonNegativeCount(result?.total),
+    systemUnreadCount: toNonNegativeCount(result?.systemUnreadCount),
+    interactionsUnreadCount: toNonNegativeCount(result?.interactionsUnreadCount),
+    repliesUnreadCount: toNonNegativeCount(result?.repliesUnreadCount),
+    mentionsUnreadCount: toNonNegativeCount(result?.mentionsUnreadCount),
+    likesUnreadCount: toNonNegativeCount(result?.likesUnreadCount)
+  }
+}
+
+export async function fetchNotificationUnreadTotal(
+  options: NotificationServiceOptions = {}
+): Promise<number> {
+  const counts = await fetchNotificationUnreadCount(options)
+  return counts.total
 }
 
 export async function fetchNotifications(
@@ -146,6 +193,9 @@ export async function fetchNotifications(
   const unreadCount = toNonNegativeCount(page.unreadCount)
   const decodedSystem = toOptionalCount(page.systemUnreadCount)
   const decodedInteractions = toOptionalCount(page.interactionsUnreadCount)
+  const decodedReplies = toOptionalCount(page.repliesUnreadCount)
+  const decodedMentions = toOptionalCount(page.mentionsUnreadCount)
+  const decodedLikes = toOptionalCount(page.likesUnreadCount)
   const systemUnreadCount = decodedSystem
     ?? (decodedInteractions !== undefined
       ? Math.max(0, unreadCount - decodedInteractions)
@@ -160,8 +210,42 @@ export async function fetchNotifications(
     hasMore: page.hasMore,
     unreadCount,
     systemUnreadCount,
-    interactionsUnreadCount
+    interactionsUnreadCount,
+    ...(decodedReplies !== undefined ? { repliesUnreadCount: decodedReplies } : {}),
+    ...(decodedMentions !== undefined ? { mentionsUnreadCount: decodedMentions } : {}),
+    ...(decodedLikes !== undefined ? { likesUnreadCount: decodedLikes } : {})
   }
+}
+
+export async function fetchNotificationPreferences(
+  options: NotificationServiceOptions = {}
+): Promise<NotificationPreferences> {
+  const fetcher = options.fetcher ?? getDefaultFetcher()
+  const result = await unwrap(
+    () => fetcher<ApiNotificationPreferences>('/api/v1/messages/notifications/preferences', buildOptions({
+      apiBase: options.apiBase,
+      signal: options.signal
+    })),
+    'api.message.fetchNotificationPreferences'
+  )
+  return normalizeNotificationPreferences(result)
+}
+
+export async function updateNotificationPreferences(
+  patch: UpdateNotificationPreferencesRequest,
+  options: NotificationServiceOptions = {}
+): Promise<NotificationPreferences> {
+  const fetcher = options.fetcher ?? getDefaultFetcher()
+  const result = await unwrap(
+    () => fetcher<ApiNotificationPreferences>('/api/v1/messages/notifications/preferences', buildOptions({
+      apiBase: options.apiBase,
+      method: 'PUT',
+      body: patch,
+      signal: options.signal
+    })),
+    'api.message.updateNotificationPreferences'
+  )
+  return normalizeNotificationPreferences(result)
 }
 
 export async function markNotificationRead(

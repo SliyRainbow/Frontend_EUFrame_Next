@@ -31,8 +31,31 @@ export interface NotificationStreamView {
   markAll: () => Promise<void>
 }
 
-function categoryOf(item: NotificationItem): NotificationStreamCategory {
-  return item.actorId == null ? 'system' : 'interactions'
+type InteractionDetailCategory = 'replies' | 'mentions' | 'likes'
+
+const INTERACTION_DETAIL_CATEGORIES: InteractionDetailCategory[] = ['replies', 'mentions', 'likes']
+
+function interactionDetailCategoryOf(item: NotificationItem): InteractionDetailCategory | null {
+  switch (item.type) {
+    case 'FORUM_REPLY':
+    case 'FORUM_REPLY_CHILD':
+    case 'ARTICLE_COMMENT':
+    case 'ARTICLE_COMMENT_REPLY':
+      return 'replies'
+    case 'FORUM_MENTION':
+    case 'ARTICLE_COMMENT_MENTION':
+      return 'mentions'
+    case 'FORUM_REPLY_LIKE':
+      return 'likes'
+    default:
+      return null
+  }
+}
+
+function streamsForItem(item: NotificationItem): NotificationStreamCategory[] {
+  if (item.actorId == null) return ['system']
+  const detail = interactionDetailCategoryOf(item)
+  return detail ? ['interactions', detail] : ['interactions']
 }
 
 export function useNotifications(defaultCategory: NotificationStreamCategory = 'system') {
@@ -59,8 +82,19 @@ export function useNotifications(defaultCategory: NotificationStreamCategory = '
 
   const streams = {
     system: createStream(),
-    interactions: createStream()
+    interactions: createStream(),
+    replies: createStream(),
+    mentions: createStream(),
+    likes: createStream()
   }
+
+  const allStreams = [
+    streams.system,
+    streams.interactions,
+    streams.replies,
+    streams.mentions,
+    streams.likes
+  ]
 
   function syncUnreadCounts(category: NotificationStreamCategory, page: NotificationPage) {
     const totalUnread = Math.max(0, Number(page.unreadCount ?? 0) || 0)
@@ -88,16 +122,27 @@ export function useNotifications(defaultCategory: NotificationStreamCategory = '
       streams.interactions.unreadCount.value = Math.max(0, totalUnread - streams.system.unreadCount.value)
     }
 
+    if (page.repliesUnreadCount != null && Number.isFinite(Number(page.repliesUnreadCount))) {
+      streams.replies.unreadCount.value = Math.max(0, Number(page.repliesUnreadCount))
+    }
+    if (page.mentionsUnreadCount != null && Number.isFinite(Number(page.mentionsUnreadCount))) {
+      streams.mentions.unreadCount.value = Math.max(0, Number(page.mentionsUnreadCount))
+    }
+    if (page.likesUnreadCount != null && Number.isFinite(Number(page.likesUnreadCount))) {
+      streams.likes.unreadCount.value = Math.max(0, Number(page.likesUnreadCount))
+    }
+
     centerStore.notificationUnreadTotal = totalUnread
   }
 
   const stopIncoming = center.onIncomingNotification((incoming) => {
-    const category = categoryOf(incoming)
-    const stream = streams[category]
-    if (!stream.items.value.some(existing => existing.id === incoming.id)) {
-      stream.items.value = [incoming, ...stream.items.value]
-      if (!incoming.read) {
-        stream.unreadCount.value += 1
+    for (const category of streamsForItem(incoming)) {
+      const stream = streams[category]
+      if (!stream.items.value.some(existing => existing.id === incoming.id)) {
+        stream.items.value = [incoming, ...stream.items.value]
+        if (!incoming.read) {
+          stream.unreadCount.value += 1
+        }
       }
     }
   })
@@ -106,7 +151,7 @@ export function useNotifications(defaultCategory: NotificationStreamCategory = '
   }
 
   watch(sessionKey, () => {
-    for (const stream of [streams.system, streams.interactions]) {
+    for (const stream of allStreams) {
       stream.items.value = []
       stream.nextCursor.value = null
       stream.unreadCount.value = 0
@@ -169,19 +214,29 @@ export function useNotifications(defaultCategory: NotificationStreamCategory = '
 
   /** 点击即标记已读；旧列表请求不能把已读状态覆盖回来，失败时重新对齐服务端。 */
   async function markRead(notification: NotificationItem) {
-    const category = categoryOf(notification)
-    const stream = streams[category]
-    if (!stream.items.value.some(item => item.id === notification.id && !item.read)) return
-    const request = stream.writes.begin()
-    stream.reads.invalidate()
-    stream.pending.value = stream.loadingMore.value = false
-    stream.items.value = stream.items.value.map(item => item.id === notification.id ? { ...item, read: true } : item)
-    stream.unreadCount.value = Math.max(0, stream.unreadCount.value - 1)
+    const categories = streamsForItem(notification)
+    const hasUnread = categories.some(category =>
+      streams[category].items.value.some(item => item.id === notification.id && !item.read)
+    )
+    if (!hasUnread) return
+    const primaryCategory = categories[0]!
+    const primaryStream = streams[primaryCategory]
+    const request = primaryStream.writes.begin()
+    for (const category of categories) {
+      const stream = streams[category]
+      stream.reads.invalidate()
+      stream.pending.value = stream.loadingMore.value = false
+      stream.items.value = stream.items.value.map(item => item.id === notification.id ? { ...item, read: true } : item)
+      stream.unreadCount.value = Math.max(0, stream.unreadCount.value - 1)
+    }
     centerStore.notificationUnreadTotal = Math.max(0, centerStore.notificationUnreadTotal - 1)
     try {
       await markNotificationRead(notification.id, { apiBase, signal: request.signal })
     } catch {
-      if (request.current()) await load(category, true)
+      if (request.current()) {
+        const reloadCategories = categories.filter(category => streams[category].loaded.value)
+        await Promise.all((reloadCategories.length > 0 ? reloadCategories : [primaryCategory]).map(category => load(category, true)))
+      }
     } finally { request.finish() }
   }
 
@@ -194,11 +249,36 @@ export function useNotifications(defaultCategory: NotificationStreamCategory = '
     stream.pending.value = stream.loadingMore.value = false
     stream.items.value = stream.items.value.map(item => ({ ...item, read: true }))
     stream.unreadCount.value = 0
+
+    if (category === 'interactions') {
+      for (const detail of INTERACTION_DETAIL_CATEGORIES) {
+        const detailStream = streams[detail]
+        detailStream.reads.invalidate()
+        detailStream.pending.value = detailStream.loadingMore.value = false
+        detailStream.items.value = detailStream.items.value.map(item => ({ ...item, read: true }))
+        detailStream.unreadCount.value = 0
+      }
+    } else if (category !== 'system') {
+      const interactionsStream = streams.interactions
+      interactionsStream.reads.invalidate()
+      interactionsStream.pending.value = interactionsStream.loadingMore.value = false
+      interactionsStream.items.value = interactionsStream.items.value.map(item =>
+        interactionDetailCategoryOf(item) === category ? { ...item, read: true } : item
+      )
+      interactionsStream.unreadCount.value = Math.max(0, interactionsStream.unreadCount.value - cleared)
+    }
+
     centerStore.notificationUnreadTotal = Math.max(0, centerStore.notificationUnreadTotal - cleared)
     try {
       await markAllNotificationsRead({ apiBase, signal: request.signal, category })
     } catch {
-      if (request.current()) await load(category, true)
+      if (request.current()) {
+        const reloadCategories: NotificationStreamCategory[] = [category]
+        if (category !== 'system' && category !== 'interactions' && streams.interactions.loaded.value) {
+          reloadCategories.push('interactions')
+        }
+        await Promise.all(reloadCategories.map(target => load(target, true)))
+      }
     } finally { request.finish() }
   }
 
@@ -222,13 +302,22 @@ export function useNotifications(defaultCategory: NotificationStreamCategory = '
 
   const system = exposeStream('system')
   const interactions = exposeStream('interactions')
+  const replies = exposeStream('replies')
+  const mentions = exposeStream('mentions')
+  const likes = exposeStream('likes')
   const fallbackStream = streams[defaultCategory]
 
   return {
     system,
     interactions,
+    replies,
+    mentions,
+    likes,
     systemUnreadCount: system.unreadCount,
     interactionsUnreadCount: interactions.unreadCount,
+    repliesUnreadCount: replies.unreadCount,
+    mentionsUnreadCount: mentions.unreadCount,
+    likesUnreadCount: likes.unreadCount,
     items: computed(() => fallbackStream.items.value),
     hasMore: computed(() => fallbackStream.hasMore.value),
     unreadCount: computed(() => streams.system.unreadCount.value + streams.interactions.unreadCount.value),

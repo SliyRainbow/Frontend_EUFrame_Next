@@ -274,7 +274,78 @@ it('routes real-time incoming notifications by actorId and decrements both categ
     await state.markRead(incomingInteraction)
     expect(state.interactions.items.value[0]?.read).toBe(true)
     expect(state.interactionsUnreadCount.value).toBe(0)
+    expect(state.repliesUnreadCount.value).toBe(0)
     expect(state.systemUnreadCount.value).toBe(2)
     expect(centerStore.notificationUnreadTotal).toBe(2)
+  } finally { scope.stop() }
+})
+
+it('maintains interaction sub-category streams, per-chip unread counts, and scoped mark-all-read', async () => {
+  const scope = effectScope()
+  const state = scope.run(useNotifications)!
+  const centerStore = useMessageCenterStore()
+
+  const likeNotice: NotificationItem = {
+    ...notice('like-1', '55', false),
+    type: 'FORUM_REPLY_LIKE'
+  }
+  const replyNotice: NotificationItem = {
+    ...notice('reply-1', '56', false),
+    type: 'FORUM_REPLY'
+  }
+
+  api.fetchNotifications
+    .mockResolvedValueOnce({
+      list: [replyNotice, likeNotice],
+      nextCursor: null,
+      hasMore: false,
+      unreadCount: 6,
+      systemUnreadCount: 1,
+      interactionsUnreadCount: 5,
+      repliesUnreadCount: 2,
+      mentionsUnreadCount: 1,
+      likesUnreadCount: 2
+    })
+    .mockResolvedValueOnce({
+      list: [likeNotice],
+      nextCursor: 'like-1',
+      hasMore: true,
+      unreadCount: 6,
+      systemUnreadCount: 1,
+      interactionsUnreadCount: 5,
+      repliesUnreadCount: 2,
+      mentionsUnreadCount: 1,
+      likesUnreadCount: 2
+    })
+  api.markAllNotificationsRead.mockResolvedValue(undefined)
+
+  try {
+    await state.load('interactions')
+    expect(state.repliesUnreadCount.value).toBe(2)
+    expect(state.mentionsUnreadCount.value).toBe(1)
+    expect(state.likesUnreadCount.value).toBe(2)
+    expect(state.unreadCount.value).toBe(6)
+
+    await state.load('likes')
+    expect(api.fetchNotifications).toHaveBeenLastCalledWith(
+      { category: 'likes' },
+      expect.any(Object)
+    )
+    expect(state.likes.items.value.map(item => item.id)).toEqual(['like-1'])
+
+    // Scoped mark-all-read on likes clears likes and decrements interactions & total without clearing replies/mentions/system
+    await state.markAll('likes')
+    expect(api.markAllNotificationsRead).toHaveBeenCalledWith(
+      expect.objectContaining({ category: 'likes' })
+    )
+    expect(state.likesUnreadCount.value).toBe(0)
+    expect(state.likes.items.value[0]?.read).toBe(true)
+    expect(state.interactionsUnreadCount.value).toBe(3)
+    expect(state.repliesUnreadCount.value).toBe(2)
+    expect(state.mentionsUnreadCount.value).toBe(1)
+    expect(state.systemUnreadCount.value).toBe(1)
+    expect(centerStore.notificationUnreadTotal).toBe(4)
+    expect(state.interactions.items.value.find(item => item.id === 'like-1')?.read).toBe(true)
+    expect(state.interactions.items.value.find(item => item.id === 'reply-1')?.read).toBe(false)
   } finally { scope.stop() }
 })
