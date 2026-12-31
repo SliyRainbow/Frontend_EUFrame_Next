@@ -99,7 +99,7 @@ function submit() {
       </div>
 
       <FormField
-        v-slot="{ id }"
+        v-slot="{ id, describedBy }"
         :label="t(`${NS}.reason`)"
         :hint="t(`${NS}.reasonHint`)"
       >
@@ -112,6 +112,7 @@ function submit() {
             required
             :maxlength="EVALUATION_HIDE_REASON_MAX_LENGTH"
             :placeholder="t(`${NS}.reason`)"
+            :aria-describedby="describedBy"
             class="ui-dialog-field__input"
           />
         </div>

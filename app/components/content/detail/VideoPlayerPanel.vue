@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import FormErrorAlert from '../../ui/FormErrorAlert.vue'
 import LoadErrorState from '../../ui/LoadErrorState.vue'
 import type { VideoDanmakuDTO } from '../../../features/content/model/videoDetail'
 import {
@@ -77,6 +78,31 @@ const {
 } = useVideoPlayerPanel(props, emit)
 
 const playerPending = computed(() => playerState.value === 'loading')
+
+const keywordErrorId = 'danmaku-keyword-error'
+const regexErrorId = 'danmaku-regex-error'
+const keywordErrorSequence = ref(0)
+const regexErrorSequence = ref(0)
+const keywordErrorMessage = computed(() =>
+  keywordError.value ? t(`video.detail.danmakuSettings.errors.${keywordError.value}`) : ''
+)
+const regexErrorMessage = computed(() =>
+  regexError.value ? t(`video.detail.danmakuSettings.errors.${regexError.value}`) : ''
+)
+
+function handleSubmitKeywordFilter() {
+  submitKeywordFilter()
+  if (keywordError.value) {
+    keywordErrorSequence.value += 1
+  }
+}
+
+function handleSubmitRegexFilter() {
+  submitRegexFilter()
+  if (regexError.value) {
+    regexErrorSequence.value += 1
+  }
+}
 
 defineExpose({
   injectRemoteDanmaku,
@@ -214,22 +240,29 @@ defineExpose({
                     v-model="keywordDraft"
                     data-testid="danmaku-keyword-input"
                     type="text"
+                    :aria-invalid="keywordError ? 'true' : undefined"
+                    :aria-describedby="keywordError ? keywordErrorId : undefined"
                     class="danmaku-settings-input ui-focus-ring min-w-0 flex-1 rounded-lg border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-2.5 py-1.5 text-xs"
                     :placeholder="t('video.detail.danmakuSettings.keywordsPlaceholder')"
-                    @keyup.enter="submitKeywordFilter"
+                    @keyup.enter="handleSubmitKeywordFilter"
                   >
                   <button
                     data-testid="danmaku-keyword-add"
                     type="button"
                     class="danmaku-settings-add shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition"
-                    @click.stop="submitKeywordFilter"
+                    @click.stop="handleSubmitKeywordFilter"
                   >
                     {{ t('video.detail.danmakuSettings.add') }}
                   </button>
                 </div>
-                <p v-if="keywordError" data-testid="danmaku-keyword-error" class="text-xs text-red-500">
-                  {{ t(`video.detail.danmakuSettings.errors.${keywordError}`) }}
-                </p>
+                <FormErrorAlert
+                  :id="keywordErrorId"
+                  :message="keywordErrorMessage"
+                  :announcement-key="keywordErrorSequence"
+                  variant="inline"
+                  :test-id="keywordError ? 'danmaku-keyword-error' : undefined"
+                  :class="keywordError ? '!text-xs' : undefined"
+                />
                 <div v-if="danmakuPreferences.shield.keywords.length > 0" class="flex flex-wrap gap-1">
                   <span
                     v-for="keyword in danmakuPreferences.shield.keywords"
@@ -261,22 +294,29 @@ defineExpose({
                     v-model="regexDraft"
                     data-testid="danmaku-regex-input"
                     type="text"
+                    :aria-invalid="regexError ? 'true' : undefined"
+                    :aria-describedby="regexError ? regexErrorId : undefined"
                     class="danmaku-settings-input ui-focus-ring min-w-0 flex-1 rounded-lg border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-2.5 py-1.5 font-mono text-xs"
                     :placeholder="t('video.detail.danmakuSettings.regexPlaceholder')"
-                    @keyup.enter="submitRegexFilter"
+                    @keyup.enter="handleSubmitRegexFilter"
                   >
                   <button
                     data-testid="danmaku-regex-add"
                     type="button"
                     class="danmaku-settings-add shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition"
-                    @click.stop="submitRegexFilter"
+                    @click.stop="handleSubmitRegexFilter"
                   >
                     {{ t('video.detail.danmakuSettings.add') }}
                   </button>
                 </div>
-                <p v-if="regexError" data-testid="danmaku-regex-error" class="text-xs text-red-500">
-                  {{ t(`video.detail.danmakuSettings.errors.${regexError}`) }}
-                </p>
+                <FormErrorAlert
+                  :id="regexErrorId"
+                  :message="regexErrorMessage"
+                  :announcement-key="regexErrorSequence"
+                  variant="inline"
+                  :test-id="regexError ? 'danmaku-regex-error' : undefined"
+                  :class="regexError ? '!text-xs' : undefined"
+                />
                 <div v-if="danmakuPreferences.shield.regexes.length > 0" class="flex flex-wrap gap-1">
                   <span
                     v-for="pattern in danmakuPreferences.shield.regexes"

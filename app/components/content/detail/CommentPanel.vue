@@ -4,7 +4,7 @@
  *
  * 列表与加载状态由父级提供，提交、点赞和回复通过事件交由页面协调。
  */
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 import { useI18n } from '#imports'
 import type { ArticleCommentView } from '../../../features/content/api/articleDetail'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
@@ -22,6 +22,7 @@ import type { ArticleCommentSubmitPayload, CommentSubmitResult } from '../../../
 import CommentThreadItem from './CommentThreadItem.vue'
 import { usePublicAppearances } from '../../../composables/decoration/usePublicAppearances'
 import InfiniteScrollSentinel from '../common/InfiniteScrollSentinel.vue'
+import FormErrorAlert from '../../ui/FormErrorAlert.vue'
 import IconButton from '../../ui/IconButton.vue'
 import LoadErrorState from '../../ui/LoadErrorState.vue'
 import MentionPicker from '../editor/MentionPicker.vue'
@@ -132,7 +133,16 @@ const { openAuthDialog } = useAuthDialog()
 
 const draft = ref('')
 const errorMessage = ref('')
+const errorSequence = ref(0)
+const commentErrorId = `comment-error-${useId().replaceAll(':', '')}`
 const localSubmitting = ref(false)
+
+function setErrorMessage(message: string) {
+  errorMessage.value = message
+  if (message.trim()) {
+    errorSequence.value += 1
+  }
+}
 /** 已上传待随本条评论一起发出的图片地址（仅 multiline 模式）。 */
 const attachments = ref<string[]>([])
 
@@ -226,10 +236,10 @@ async function submit() {
       attachments.value = []
       errorMessage.value = ''
     } else if ('error' in result && result.error) {
-      errorMessage.value = result.error
+      setErrorMessage(result.error)
     }
   } catch (error) {
-    errorMessage.value = resolveActionErrorMessage(error, t, 'feedback.actions.commentFailed')
+    setErrorMessage(resolveActionErrorMessage(error, t, 'feedback.actions.commentFailed'))
   } finally {
     localSubmitting.value = false
   }
@@ -306,10 +316,10 @@ async function submitReply(rootCommentId: string, replyToUserId: string) {
       replyMention.reset()
       errorMessage.value = ''
     } else if ('error' in result && result.error) {
-      errorMessage.value = result.error
+      setErrorMessage(result.error)
     }
   } catch (error) {
-    errorMessage.value = resolveActionErrorMessage(error, t, 'feedback.actions.commentFailed')
+    setErrorMessage(resolveActionErrorMessage(error, t, 'feedback.actions.commentFailed'))
   } finally {
     localSubmitting.value = false
   }
@@ -575,7 +585,14 @@ watch(
         </div>
       </div>
     </div>
-    <p v-if="errorMessage" data-testid="comment-error" class="mb-4 text-sm text-red-500">{{ errorMessage }}</p>
+    <FormErrorAlert
+      :id="commentErrorId"
+      :message="errorMessage"
+      :announcement-key="errorSequence"
+      variant="inline"
+      :test-id="errorMessage ? 'comment-error' : undefined"
+      :class="errorMessage ? 'mb-4' : undefined"
+    />
 
     <!-- 精彩回复：整帖的一个切面，只在第一屏给一次，不跟着翻页重复 -->
     <section

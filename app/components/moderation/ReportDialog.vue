@@ -68,7 +68,7 @@ watch(() => props.open, (open) => {
         </div>
       </div>
 
-      <FormField v-slot="{ id }" :label="t('report.detailPlaceholder')" sr-only>
+      <FormField v-slot="{ id, describedBy }" :label="t('report.detailPlaceholder')" sr-only>
         <div class="ui-dialog-field ui-dialog-field--textarea">
           <textarea
             :id="id"
@@ -77,6 +77,7 @@ watch(() => props.open, (open) => {
             rows="3"
             maxlength="500"
             :placeholder="t('report.detailPlaceholder')"
+            :aria-describedby="describedBy"
             class="ui-dialog-field__input"
           />
         </div>

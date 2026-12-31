@@ -170,7 +170,7 @@ async function save() {
 
           <FormField
             v-if="kind === 'USER_TITLE'"
-            v-slot="{ id }"
+            v-slot="{ id, describedBy, invalid }"
             :label="t('admin.decorations.form.titleText')"
             :error="shownProblem === 'title' ? t('admin.decorations.errors.title', { max: TITLE_MAX_LENGTH }) : ''"
           >
@@ -182,7 +182,8 @@ async function save() {
                 :value="form.titleText"
                 :maxlength="TITLE_MAX_LENGTH"
                 :placeholder="t('admin.decorations.form.titleText')"
-                :aria-invalid="shownProblem === 'title' || undefined"
+                :aria-invalid="invalid ? 'true' : undefined"
+                :aria-describedby="describedBy"
                 class="ui-dialog-field__input"
                 @input="look('titleText', textOf($event))"
               >
@@ -191,7 +192,7 @@ async function save() {
 
           <FormField
             v-if="kind === 'USER_TITLE'"
-            v-slot="{ id }"
+            v-slot="{ id, describedBy, invalid }"
             :label="t('admin.decorations.form.titleColor')"
             :error="shownProblem === 'color' ? t('admin.decorations.errors.color') : ''"
           >
@@ -209,7 +210,8 @@ async function save() {
                   data-testid="admin-decoration-color"
                   :value="form.color"
                   :placeholder="t('admin.decorations.form.titleColor')"
-                  :aria-invalid="shownProblem === 'color' || undefined"
+                  :aria-invalid="invalid ? 'true' : undefined"
+                  :aria-describedby="describedBy"
                   class="ui-dialog-field__input"
                   @input="look('color', textOf($event))"
                 >

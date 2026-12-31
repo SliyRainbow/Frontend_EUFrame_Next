@@ -11,6 +11,7 @@ import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProf
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useSeo } from '../../composables/ui/useSeo'
+import FormErrorAlert from '../../components/ui/FormErrorAlert.vue'
 import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 import UMdSelect from '../../components/ui/UMdSelect.vue'
 import UnsavedChangesGuard from '../../components/ui/UnsavedChangesGuard.vue'
@@ -55,6 +56,19 @@ const lastSyncedAccountId = ref<string | null>(null)
 const saving = ref(false)
 const saveError = ref<string | null>(null)
 const saveSuccess = ref(false)
+const usernameErrorSequence = ref(0)
+const nicknameErrorSequence = ref(0)
+const bioErrorSequence = ref(0)
+const saveErrorSequence = ref(0)
+const saveSuccessSequence = ref(0)
+
+const usernameErrorId = 'acc-username-error'
+const usernameHintId = 'acc-username-hint'
+const nicknameErrorId = 'acc-nickname-error'
+const bioErrorId = 'acc-bio-error'
+const bioHintId = 'acc-bio-hint'
+const saveErrorId = 'acc-profile-save-error'
+const saveStatusId = 'acc-profile-save-status'
 
 function markEdited(field: keyof Draft) {
   editedFields.add(field)
@@ -146,6 +160,16 @@ const bioError = computed(() => {
   return ''
 })
 
+watch(usernameError, (next) => {
+  if (next) usernameErrorSequence.value += 1
+})
+watch(nicknameError, (next) => {
+  if (next) nicknameErrorSequence.value += 1
+})
+watch(bioError, (next) => {
+  if (next) bioErrorSequence.value += 1
+})
+
 const canSave = computed(() =>
   dirty.value && !saving.value && !usernameError.value && !nicknameError.value && !bioError.value
 )
@@ -176,13 +200,15 @@ async function onSave() {
     editedFields.clear()
     syncDraftFromProfile(updated, false)
     saveSuccess.value = true
+    saveSuccessSequence.value += 1
     feedback.success(t('feedback.actions.profileSaved'))
   } catch (err) {
-    // 表单顶部已用 <p> 展示 saveError；标 silent 让全局钩子跳过 toast，避免重复。
+    // 表单已用 FormErrorAlert 展示 saveError；标 silent 让全局钩子跳过 toast，避免重复。
     if (err && typeof err === 'object' && 'silent' in err) {
       ;(err as { silent: boolean }).silent = true
     }
     saveError.value = resolveErrorMessage(err, t, 'account.profile.errors.saveFailed')
+    saveErrorSequence.value += 1
   } finally {
     saving.value = false
   }
@@ -245,11 +271,19 @@ const inputClass = 'block h-11 w-full rounded-md border border-slate-200 bg-whit
               maxlength="30"
               autocomplete="username"
               :disabled="!allowChangeUsername"
+              :aria-invalid="usernameError ? 'true' : undefined"
+              :aria-describedby="usernameError ? usernameErrorId : usernameHintId"
               :class="[inputClass, !allowChangeUsername ? 'cursor-not-allowed bg-slate-50 text-slate-400 dark:bg-slate-900 dark:text-slate-500' : '']"
               @input="markEdited('username')"
             >
-            <p v-if="usernameError" class="mt-1 text-xs text-red-500">{{ usernameError }}</p>
-            <p v-else class="mt-1 text-xs text-slate-400">
+            <FormErrorAlert
+              :id="usernameErrorId"
+              :message="usernameError"
+              :announcement-key="usernameErrorSequence"
+              variant="inline"
+              :class="usernameError ? 'mt-1 !text-xs' : undefined"
+            />
+            <p v-if="!usernameError" :id="usernameHintId" class="mt-1 text-xs text-slate-400">
               {{ allowChangeUsername
                 ? t('account.profile.fields.usernameHint', { min: usernameMinLength })
                 : t('account.profile.fields.usernameLocked') }}
@@ -267,10 +301,18 @@ const inputClass = 'block h-11 w-full rounded-md border border-slate-200 bg-whit
               type="text"
               autocomplete="nickname"
               maxlength="32"
+              :aria-invalid="nicknameError ? 'true' : undefined"
+              :aria-describedby="nicknameError ? nicknameErrorId : undefined"
               :class="inputClass"
               @input="markEdited('nickname')"
             >
-            <p v-if="nicknameError" class="mt-1 text-xs text-red-500">{{ nicknameError }}</p>
+            <FormErrorAlert
+              :id="nicknameErrorId"
+              :message="nicknameError"
+              :announcement-key="nicknameErrorSequence"
+              variant="inline"
+              :class="nicknameError ? 'mt-1 !text-xs' : undefined"
+            />
           </div>
         </div>
 
@@ -283,13 +325,22 @@ const inputClass = 'block h-11 w-full rounded-md border border-slate-200 bg-whit
               v-model="draft.bio"
               type="text"
               maxlength="200"
+              :aria-invalid="bioError ? 'true' : undefined"
+              :aria-describedby="bioError ? bioErrorId : bioHintId"
               :class="inputClass"
               :placeholder="t('account.profile.fields.bioPlaceholder')"
               @input="markEdited('bio')"
             >
             <div class="mt-1 flex items-center justify-between text-xs">
-              <p :class="bioError ? 'text-red-500' : 'text-slate-400'">
-                {{ bioError || t('account.profile.fields.bioHint') }}
+              <FormErrorAlert
+                :id="bioErrorId"
+                :message="bioError"
+                :announcement-key="bioErrorSequence"
+                variant="inline"
+                :class="bioError ? '!text-xs' : undefined"
+              />
+              <p v-if="!bioError" :id="bioHintId" class="text-slate-400">
+                {{ t('account.profile.fields.bioHint') }}
               </p>
               <span class="text-slate-400">{{ draft.bio.length }} / 200</span>
             </div>
@@ -367,11 +418,23 @@ const inputClass = 'block h-11 w-full rounded-md border border-slate-200 bg-whit
         </div>
       </div>
 
-      <p v-if="saveError" class="rounded-md bg-red-50 px-3 py-2 text-sm text-red-600 dark:bg-red-950/40 dark:text-red-300">
-        {{ saveError }}
-      </p>
-      <p v-else-if="saveSuccess" class="rounded-md bg-green-50 px-3 py-2 text-sm text-green-600 dark:bg-green-950/40 dark:text-green-300">
-        {{ t('account.profile.saveSuccess') }}
+      <FormErrorAlert
+        :id="saveErrorId"
+        :message="saveError"
+        :announcement-key="saveErrorSequence"
+        variant="inline"
+        :class="saveError ? 'rounded-md bg-red-50 px-3 py-2 !text-red-600 dark:bg-red-950/40 dark:!text-red-300' : undefined"
+      />
+      <p
+        :id="saveStatusId"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        :class="saveSuccess && !saveError
+          ? 'rounded-md bg-green-50 px-3 py-2 text-sm text-green-600 dark:bg-green-950/40 dark:text-green-300'
+          : 'sr-only'"
+      >
+        <span v-if="saveSuccess && !saveError" :key="saveSuccessSequence">{{ t('account.profile.saveSuccess') }}</span>
       </p>
 
       <div class="flex items-center justify-end gap-2.5 border-t border-slate-100 pt-4 dark:border-slate-800">

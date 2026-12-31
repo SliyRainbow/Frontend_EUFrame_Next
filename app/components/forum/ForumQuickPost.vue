@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, toRef } from 'vue'
+import { computed, nextTick, ref, toRef, useId, watch } from 'vue'
 import { navigateTo, useI18n } from '#imports'
+import FormErrorAlert from '../ui/FormErrorAlert.vue'
 import UMdMenu from '../ui/UMdMenu.vue'
 import ContentPublisherAvatar from '../content/common/ContentPublisherAvatar.vue'
 import UnsavedChangesGuard from '../ui/UnsavedChangesGuard.vue'
@@ -49,9 +50,25 @@ const typeItems = computed(() => [
   { key: 'QUESTION', label: t('forum.editor.typeQuestion'), icon: 'i-lucide-circle-help' }
 ])
 
+const quickPostErrorId = `forum-quick-post-error-${useId().replaceAll(':', '')}`
+const errorSequence = ref(0)
+const boardForbiddenMessage = computed(() =>
+  !error.value && board.value && !props.boardsPending && !form.boardAllowed.value
+    ? t('forum.quickPost.boardForbidden')
+    : ''
+)
+const activeErrorMessage = computed(() => error.value || boardForbiddenMessage.value)
+
+watch(activeErrorMessage, (next) => {
+  if (next?.trim()) {
+    errorSequence.value += 1
+  }
+})
+
 async function publish() {
   const created = await form.submit()
   if (created) emit('published', created)
+  else if (error.value) errorSequence.value += 1
 }
 async function openFullEditor(withPoll = false) {
   if (!isAuthenticated.value) {
@@ -166,12 +183,23 @@ function pasteImages(event: ClipboardEvent) {
           <button type="button" :disabled="busy" :aria-label="t('forum.quickPost.removeImage', { name: image.name })" data-testid="quick-post-image-remove" class="forum-quick-post__remove" @click="form.removeImage(image.id)">
             <UIcon name="i-lucide-x" class="size-4" aria-hidden="true" />
           </button>
-          <p v-if="image.error" class="forum-quick-post__image-error">{{ image.error }}</p>
+          <FormErrorAlert
+            :id="`${quickPostErrorId}-image-${image.id}`"
+            :message="image.error"
+            variant="inline"
+            :class="image.error ? 'forum-quick-post__image-error' : undefined"
+          />
         </div>
       </div>
       <p v-if="images.length" class="forum-quick-post__hint">{{ t('forum.quickPost.imageHint') }}</p>
-      <p v-if="error" data-testid="quick-post-error" role="alert" class="forum-quick-post__error">{{ error }}</p>
-      <p v-else-if="board && !boardsPending && !form.boardAllowed.value" class="forum-quick-post__error">{{ t('forum.quickPost.boardForbidden') }}</p>
+      <FormErrorAlert
+        :id="quickPostErrorId"
+        :message="activeErrorMessage"
+        :announcement-key="errorSequence"
+        variant="inline"
+        :test-id="error ? 'quick-post-error' : undefined"
+        :class="activeErrorMessage ? 'forum-quick-post__error' : undefined"
+      />
 
       <footer class="forum-quick-post__footer">
         <div class="forum-quick-post__tools">
