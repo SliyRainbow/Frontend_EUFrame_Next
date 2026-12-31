@@ -380,6 +380,7 @@ async function openNotification(item: NotificationItem) {
     >
       <aside
         data-testid="messages-sidebar"
+        :aria-label="t('messages.sidebarLabel')"
         :class="[
           'flex min-h-0 flex-col border-slate-200 dark:border-slate-800 md:border-r',
           showChatOnMobile ? 'hidden md:flex' : 'flex'

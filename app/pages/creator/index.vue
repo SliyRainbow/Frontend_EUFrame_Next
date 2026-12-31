@@ -99,7 +99,7 @@ onMounted(() => { void reload() })
       <EmptyState v-if="!hasWorks" plain data-testid="creator-dashboard-empty" icon="i-lucide-rocket" :title="t('creator.dashboard.onboarding.title')" :message="t('creator.dashboard.onboarding.description')" />
 
       <div v-else class="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
-        <main class="min-w-0 space-y-5">
+        <div class="min-w-0 space-y-5">
           <section data-testid="creator-recent-items" class="overflow-hidden rounded-md bg-white dark:bg-slate-900">
             <div class="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-800">
               <h2 class="text-sm font-bold text-slate-900 dark:text-slate-100">{{ t('creator.dashboard.recent.title') }}</h2>
@@ -138,9 +138,9 @@ onMounted(() => { void reload() })
               <EmptyState v-if="!dashboard.topItems.length" compact icon="i-lucide-bar-chart-3" :message="t('creator.dashboard.top.empty')" />
             </div>
           </section>
-        </main>
+        </div>
 
-        <aside class="min-w-0 space-y-5">
+        <aside :aria-label="t('creator.dashboard.pending.title')" class="min-w-0 space-y-5">
           <section data-testid="creator-pending-items" class="overflow-hidden rounded-md bg-white dark:bg-slate-900">
             <div class="border-b border-slate-200 px-4 py-3 dark:border-slate-800">
               <h2 class="text-sm font-bold text-slate-900 dark:text-slate-100">{{ t('creator.dashboard.pending.title') }}</h2>

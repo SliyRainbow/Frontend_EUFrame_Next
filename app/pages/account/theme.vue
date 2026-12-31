@@ -213,7 +213,7 @@ watch(editor.open, (open) => { if (!open) void load() })
       </div>
     </template>
 
-    <aside class="ef-account-subcard space-y-1 p-4 text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+    <aside :aria-label="t('theme.page.safetyTitle')" class="ef-account-subcard space-y-1 p-4 text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
       <p class="font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('theme.page.safetyTitle') }}</p>
       <p>{{ t('theme.page.safety') }}</p>
     </aside>

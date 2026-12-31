@@ -221,7 +221,7 @@ async function save() {
         </ListingFields>
       </div>
 
-      <aside class="space-y-2 self-start">
+      <aside :aria-label="t('admin.decorations.form.preview')" class="space-y-2 self-start">
         <p class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">{{ t('admin.decorations.form.preview') }}</p>
         <div class="grid h-40 place-items-center rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container)]">
           <DecorationPreview :item="preview" />

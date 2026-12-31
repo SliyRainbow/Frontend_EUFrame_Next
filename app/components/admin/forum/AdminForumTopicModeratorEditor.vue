@@ -309,7 +309,7 @@ defineExpose({ triggerSave: submit, focusNote, status })
       <AdminForumTopicPoll v-if="detail.poll" :poll="detail.poll" class="editor-card" />
     </div>
 
-    <aside class="moderator-editor__aside">
+    <aside :aria-label="t(`${ED}.note`)" class="moderator-editor__aside">
       <section class="editor-card">
         <header class="flex items-center gap-2.5">
           <span class="editor-card__badge"><UIcon name="i-lucide-clipboard-check" class="size-4" /></span>

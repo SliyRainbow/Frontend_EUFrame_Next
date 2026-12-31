@@ -103,6 +103,12 @@ function resolveInternalDomainTarget(importerFile, sourceSpec) {
 
 const DECORATIVE_CHILD_TAGS = new Set(['uicon', 'u-icon', 'svg', 'md-ripple', 'input', 'textarea', 'select'])
 const LABELED_FIELD_WRAPPERS = new Set(['formfield', 'form-field', 'authfieldshell', 'auth-field-shell'])
+const MAIN_LANDMARK_ALLOWLIST = new Set([
+  'app/components/layout/AppShell.vue',
+  'app/error.vue',
+  'app/pages/setup.vue',
+  'app/components/system/SiteMaintenanceState.vue'
+])
 
 function getStaticAttr(el, attrName) {
   for (const attr of el.startTag?.attributes ?? []) {
@@ -422,6 +428,55 @@ const euframeArchitecturePlugin = {
           }
         })
       }
+    },
+    'a11y-landmark-structure': {
+      meta: {
+        type: 'problem',
+        docs: {
+          description: 'Forbid nested <main> landmarks outside root shells and require accessible names on visible <nav> and <aside> landmarks.'
+        },
+        schema: [],
+        messages: {
+          nestedMainLandmark: 'Do not render <main> outside root shells (AppShell.vue, error.vue, setup.vue, SiteMaintenanceState.vue); use <div> or <section> instead (WCAG 1.3.1 / 2.4.1).',
+          missingLandmarkName: 'Visible <{{tag}}> landmark must have an accessible name via aria-label or aria-labelledby (WCAG 1.3.1 / 2.4.1).'
+        }
+      },
+      create(context) {
+        const parserServices = context.sourceCode?.parserServices ?? context.parserServices
+        if (!parserServices?.defineTemplateBodyVisitor) return {}
+
+        const physicalFilename = context.physicalFilename ?? context.filename
+        const relativePath = physicalFilename && !physicalFilename.startsWith('<')
+          ? path.relative(PROJECT_ROOT, path.resolve(physicalFilename)).replaceAll('\\', '/')
+          : ''
+        const allowsMain = MAIN_LANDMARK_ALLOWLIST.has(relativePath)
+
+        return parserServices.defineTemplateBodyVisitor({
+          VElement(node) {
+            const tag = node.name.toLowerCase()
+            if (tag !== 'main' && tag !== 'nav' && tag !== 'aside') return
+            if (isAriaHidden(node) || findAncestor(node, isAriaHidden)) return
+
+            if (tag === 'main') {
+              if (!allowsMain) {
+                context.report({
+                  node: node.startTag,
+                  messageId: 'nestedMainLandmark'
+                })
+              }
+              return
+            }
+
+            if (!hasAccessibleNameAttr(node)) {
+              context.report({
+                node: node.startTag,
+                messageId: 'missingLandmarkName',
+                data: { tag }
+              })
+            }
+          }
+        })
+      }
     }
   }
 }
@@ -637,7 +692,8 @@ export default withNuxt({
   plugins: { euframe: euframeArchitecturePlugin },
   rules: {
     'euframe/dark-accent-contrast': 'error',
-    'euframe/a11y-control-name': 'error'
+    'euframe/a11y-control-name': 'error',
+    'euframe/a11y-landmark-structure': 'error'
   }
 }, {
   files: ['app/components/**/*.vue'],

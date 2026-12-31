@@ -284,7 +284,7 @@ function blockerMessage(blocker: CheckoutBlocker): string {
         </ul>
       </div>
 
-      <aside class="space-y-4 self-start rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-low)] p-4">
+      <aside :aria-label="t('pages.checkout.paymentRegion')" class="space-y-4 self-start rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-low)] p-4">
         <CheckoutPayMethods
           :options="checkout.payOptions.value"
           :model-value="checkout.payMethod.value"

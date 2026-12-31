@@ -500,6 +500,7 @@ watch(feedMotionKey, () => { feedTransitioned.value = true })
         v-if="!showPageError"
         ref="forumSidebarRef"
         data-testid="forum-home-sidebar"
+        :aria-label="t('forum.feed.sidebarLabel')"
         class="forum-sidebar space-y-4"
         :style="forumSidebarStyle"
       >

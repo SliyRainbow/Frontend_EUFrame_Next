@@ -60,6 +60,7 @@ export default {
       viewResult: 'View topic'
     },
     feed: {
+      sidebarLabel: 'Community discovery and boards',
       allBoards: 'All boards',
       exploreBoards: 'Explore boards',
       composePrompt: 'Share an update, discuss a creation, or ask a question',
@@ -153,6 +154,7 @@ export default {
     manage: {
       title: 'My topics',
       description: 'Manage your published topics, drafts and rejected submissions',
+      statusFilterLabel: 'Topic status filter',
       statusAll: 'All',
       status: {
         DRAFT: 'Draft',
@@ -200,6 +202,7 @@ export default {
     confirmOk: 'Confirm',
     editor: {
       heading: 'New topic',
+      secondaryFieldsLabel: 'Cover and publishing settings',
       requiredHint: 'Title and content are required.',
       settingsSection: 'Interaction & access',
       settingsHint: 'Control who can read this topic, or attach a poll.',

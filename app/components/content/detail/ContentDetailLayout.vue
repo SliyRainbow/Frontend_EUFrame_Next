@@ -56,11 +56,11 @@ async function retryLoad() {
       !focused && $slots.discussion ? 'xl:grid-rows-[auto_1fr]' : ''
     ]"
   >
-    <aside v-if="!focused" class="contents lg:order-1 lg:block" :class="{ 'lg:row-span-3 xl:row-span-2': $slots.discussion }">
+    <aside v-if="!focused" :aria-label="t('contentMeta.actionsRegion')" class="contents lg:order-1 lg:block" :class="{ 'lg:row-span-3 xl:row-span-2': $slots.discussion }">
       <slot name="actions" />
     </aside>
 
-    <main
+    <div
       :data-testid="mainTestId"
       :class="[
         'order-1 min-w-0 lg:order-2',
@@ -76,9 +76,9 @@ async function retryLoad() {
       </LoadErrorState>
       <LoadErrorState v-else-if="failed" :message="missing ? notFoundMessage : failureMessage" :pending="retryPending" :retryable="!missing && Boolean(retry)" @retry="retryLoad" />
       <slot v-else />
-    </main>
+    </div>
 
-    <aside v-if="!focused" :data-testid="sidebarTestId" :class="['order-3 min-w-0 space-y-5 lg:col-start-2 xl:col-start-3 xl:row-start-1 xl:pt-10', { 'xl:row-span-2': $slots.discussion }, sidebarClass]">
+    <aside v-if="!focused" :data-testid="sidebarTestId" :aria-label="t('contentMeta.sidebarRegion')" :class="['order-3 min-w-0 space-y-5 lg:col-start-2 xl:col-start-3 xl:row-start-1 xl:pt-10', { 'xl:row-span-2': $slots.discussion }, sidebarClass]">
       <slot name="sidebar" />
     </aside>
 

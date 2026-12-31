@@ -276,6 +276,7 @@ const isDocumentationActive = computed(() =>
 <template>
   <aside
     data-testid="app-sidebar"
+    :aria-label="t('nav.sidebarLabel')"
     :data-collapsed="String(collapsed)"
     :class="[
       'relative z-50 flex h-full min-h-0 flex-col bg-[var(--md-sys-color-surface-container-low)]',

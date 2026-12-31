@@ -195,6 +195,7 @@ function react(entry: FollowingEntry) {
       <aside
         v-if="showRails && layout === 'three'"
         data-testid="following-rail-start"
+        :aria-label="t('feed.following.railStartLabel')"
         :class="[RAIL_CLASS, 'w-64']"
       >
         <ViewerProfileCard />
@@ -312,6 +313,7 @@ function react(entry: FollowingEntry) {
       <aside
         v-if="showRails"
         data-testid="following-sidebar"
+        :aria-label="t('feed.following.sidebarLabel')"
         :class="[RAIL_CLASS, 'w-72']"
       >
         <FollowingAuthorList

@@ -219,6 +219,7 @@ onMounted(() => { void load() })
 
     <nav
       data-testid="creator-topics-status-tabs"
+      :aria-label="t('forum.manage.statusFilterLabel')"
       class="flex flex-wrap items-center gap-1.5 rounded-2xl border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface-container-lowest)] p-2"
     >
       <button

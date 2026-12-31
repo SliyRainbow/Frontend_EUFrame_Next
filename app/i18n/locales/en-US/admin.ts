@@ -2385,6 +2385,7 @@ export default {
     },
     system: {
       title: 'System settings',
+      railLabel: 'System settings sidebar',
       subtitle: 'Manage site info, feature modules, user and content policies in one place',
       allSettings: 'All settings',
       reset: 'Reset',

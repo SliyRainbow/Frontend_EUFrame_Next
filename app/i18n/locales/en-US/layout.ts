@@ -27,6 +27,8 @@ export default {
     skipToMain: 'Skip to main content',
     /** Distinguishing landmark label for the primary sidebar navigation region. */
     primaryNavigation: 'Primary navigation',
+    /** Distinguishing landmark label for the sidebar region. */
+    sidebarLabel: 'Sidebar',
     /** Accessible dialog label for the mobile navigation drawer when open. */
     mobileDrawerLabel: 'Navigation menu'
   },
@@ -78,6 +80,7 @@ export default {
   messages: {
     title: 'Messages',
     description: 'Direct messages, system notices and interactions',
+    sidebarLabel: 'Conversations and notifications',
     tabs: {
       chats: 'Chats',
       system: 'System',
@@ -249,6 +252,7 @@ export default {
       tooLong: 'Each tag must be {max} characters or fewer'
     },
     tabs: {
+      label: 'Search categories',
       all: 'All',
       video: 'Video',
       music: 'Music',

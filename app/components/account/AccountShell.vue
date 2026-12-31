@@ -67,6 +67,7 @@ function backToHub() {
 
     <div class="grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
       <aside
+        :aria-label="t('account.sidebarLabel')"
         :class="[
           'space-y-4',
           isAccountHub ? 'block' : 'hidden lg:block'
@@ -82,7 +83,8 @@ function backToHub() {
         <AccountMenu :active="activeItem.key" :items="visibleMenuItems" @navigate="navigate" />
       </aside>
 
-      <main
+      <div
+        data-testid="account-shell-content"
         :class="[
           'min-w-0 overflow-hidden',
           isAccountHub ? 'hidden lg:block' : 'block'
@@ -114,7 +116,7 @@ function backToHub() {
             <slot />
           </div>
         </Transition>
-      </main>
+      </div>
     </div>
   </section>
 </template>

@@ -10,6 +10,7 @@ export default {
   account: {
     // 手机上从子页回到用户中心首页的按钮
     title: '用户中心',
+    sidebarLabel: '账号概览与导航',
     greeting: '管理你的资料、安全和成长',
     greetingNamed: '你好，{name}',
     menu: {

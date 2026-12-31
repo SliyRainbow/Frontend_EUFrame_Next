@@ -164,7 +164,7 @@ async function copySpecUrl() {
     </div>
 
     <div class="grid items-start gap-7 lg:grid-cols-[15rem_minmax(0,1fr)]">
-    <aside class="openapi-sidebar hidden min-w-0 lg:sticky lg:top-0 lg:block">
+    <div class="openapi-sidebar hidden min-w-0 lg:sticky lg:top-0 lg:block">
       <NuxtLink to="/docs" class="inline-flex items-center gap-2 text-sm font-medium text-[var(--md-sys-color-primary)]">
         <UIcon name="i-lucide-arrow-left" class="size-4" />
         {{ t('documentation.back') }}
@@ -219,7 +219,7 @@ async function copySpecUrl() {
           </button>
         </nav>
       </div>
-    </aside>
+    </div>
 
     <article class="min-w-0 overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-lowest)]">
       <header class="openapi-hero-header space-y-4 px-5 pt-5 pb-5 sm:px-8 sm:pt-7 sm:pb-6">

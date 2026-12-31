@@ -239,7 +239,7 @@ useSeo({
       <h2 class="px-1 text-xs font-semibold tracking-wide text-[var(--md-sys-color-on-surface-variant)]">
         {{ t('merchant.dashboard.quickActionsTitle') }}
       </h2>
-      <nav class="flex flex-wrap gap-2.5">
+      <nav :aria-label="t('merchant.dashboard.quickActionsTitle')" class="flex flex-wrap gap-2.5">
         <NuxtLink
           v-for="link in quickLinks"
           :key="link.to"

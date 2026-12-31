@@ -203,6 +203,7 @@ export default {
       sent: '验证码已发送，请查收邮件（也看看垃圾邮件箱）'
     },
     switches: {
+      label: '账号操作切换',
       login: '返回登录',
       register: '注册账号',
       reset: '忘记密码'

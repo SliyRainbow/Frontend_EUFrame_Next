@@ -60,6 +60,7 @@ export default {
       viewResult: '查看帖子'
     },
     feed: {
+      sidebarLabel: '社区发现与版块',
       allBoards: '全部版块',
       exploreBoards: '浏览版块',
       composePrompt: '分享近况、交流创作，或提出一个问题',
@@ -153,6 +154,7 @@ export default {
     manage: {
       title: '我的帖子',
       description: '管理你发布的帖子、草稿与被驳回的投稿',
+      statusFilterLabel: '帖子状态筛选',
       statusAll: '全部',
       status: {
         DRAFT: '草稿',
@@ -200,6 +202,7 @@ export default {
     confirmOk: '确认',
     editor: {
       heading: '发布帖子',
+      secondaryFieldsLabel: '封面与发布设置',
       requiredHint: '标题与正文为必填项。',
       settingsSection: '互动与权限',
       settingsHint: '设置谁可以阅读本帖，或发起一个投票。',

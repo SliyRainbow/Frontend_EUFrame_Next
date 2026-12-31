@@ -267,7 +267,7 @@ defineExpose({ reload: load, pending: loading, isDirty })
 <template>
   <div class="storage-manager">
   <div class="storage-layout">
-    <aside class="storage-sidebar rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)] p-4">
+    <aside :aria-label="t('storageAdmin.title')" class="storage-sidebar rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-low)] p-4">
       <div class="mb-4 flex items-start justify-between gap-3">
         <div class="min-w-0">
           <h2 class="font-bold text-[var(--md-sys-color-on-surface)]">{{ t('storageAdmin.title') }}</h2>

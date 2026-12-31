@@ -6,6 +6,7 @@ export default {
   account: {
     // The mobile button that goes back from a sub page to the account center hub
     title: 'Account center',
+    sidebarLabel: 'Account overview and navigation',
     greeting: 'Manage your profile, security and growth',
     greetingNamed: 'Hi, {name}',
     menu: {

@@ -68,7 +68,7 @@ useSeo({ title: () => t('documentation.title'), description: () => t('documentat
         <button type="button" :aria-pressed="!categoryId" class="doc-category-chip" :class="!categoryId ? 'doc-category-chip--active' : ''" @click="navigate('')">{{ t('documentation.all') }}</button>
         <button v-for="category in data?.categories" :key="category.id" type="button" :aria-pressed="categoryId === category.id" class="doc-category-chip" :class="categoryId === category.id ? 'doc-category-chip--active' : ''" @click="navigate(category.id)">{{ category.title }}</button>
       </nav>
-      <main class="min-w-0" :aria-busy="loading">
+      <div class="min-w-0" :aria-busy="loading">
         <div v-if="loading" data-testid="documentation-catalog-skeleton" role="status" :aria-label="t('documentation.loading')">
           <ul class="documentation-grid pointer-events-none" aria-hidden="true">
             <li v-for="item in (data?.documents.content.length || 9)" :key="item" class="documentation-entry p-4">
@@ -111,7 +111,7 @@ useSeo({ title: () => t('documentation.title'), description: () => t('documentat
           <span class="text-sm tabular-nums text-[var(--md-sys-color-on-surface-variant)]">{{ page }} / {{ data.documents.totalPages }}</span>
           <md-outlined-button :disabled="page >= data.documents.totalPages" @click="navigate(categoryId, page + 1)">{{ t('documentation.next') }}</md-outlined-button>
         </div>
-      </main>
+      </div>
     </div>
   </div>
 </template>

@@ -500,7 +500,7 @@ const submitLabel = computed(() => {
       {{ postingRestrictionReason }}
     </p>
 
-    <main class="space-y-8 rounded-lg bg-[var(--md-sys-color-surface-container-lowest)] p-4 sm:p-6">
+    <div class="space-y-8 rounded-lg bg-[var(--md-sys-color-surface-container-lowest)] p-4 sm:p-6">
       <section class="space-y-5">
         <header>
           <h2 class="text-base font-semibold text-[var(--md-sys-color-on-surface)]">{{ t('creator.editor.commonSection') }}</h2>
@@ -680,7 +680,7 @@ const submitLabel = computed(() => {
             </div>
           </div>
 
-          <aside class="forum-fields-secondary">
+          <aside :aria-label="t('forum.editor.secondaryFieldsLabel')" class="forum-fields-secondary">
             <!-- 封面：仅图片（与其余五类投稿编辑器保持一致，置于右栏顶部与左栏标题基线对齐） -->
             <div class="forum-field-cover space-y-1.5">
               <span class="block text-sm font-medium leading-5">{{ t('forum.editor.cover') }}</span>
@@ -830,7 +830,7 @@ const submitLabel = computed(() => {
           </button>
         </p>
       </section>
-    </main>
+    </div>
 
     <footer data-testid="forum-editor-status-bar" class="sticky bottom-0 z-30 mt-6 min-h-16 border-t border-[var(--md-sys-color-surface-container-highest)] bg-[color:var(--md-sys-color-surface-container-lowest)]/95 px-3 py-3 [padding-bottom:max(.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:px-4">
       <div class="flex min-h-10 flex-wrap items-center justify-between gap-3">

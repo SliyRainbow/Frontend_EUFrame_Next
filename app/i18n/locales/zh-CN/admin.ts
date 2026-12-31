@@ -2376,6 +2376,7 @@ export default {
     },
     system: {
       title: '系统设置',
+      railLabel: '系统设置导航栏',
       subtitle: '集中管理站点信息、功能模块、用户与内容策略等全局配置',
       allSettings: '全部设置',
       reset: '重置',

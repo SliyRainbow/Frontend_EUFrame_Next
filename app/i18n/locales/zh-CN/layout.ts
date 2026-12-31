@@ -28,6 +28,8 @@ export default {
     skipToMain: '跳至主要内容',
     /** 侧栏主导航区域的可区分地标名称。 */
     primaryNavigation: '主导航',
+    /** 侧栏区域的可区分地标名称。 */
+    sidebarLabel: '侧边栏',
     /** 移动端导航抽屉展开时的对话框无障碍名称。 */
     mobileDrawerLabel: '导航菜单'
   },
@@ -79,6 +81,7 @@ export default {
   messages: {
     title: '消息中心',
     description: '私信、系统通知和互动消息',
+    sidebarLabel: '会话与通知列表',
     tabs: {
       chats: '私信',
       system: '系统',
@@ -251,6 +254,7 @@ export default {
       tooLong: '单个标签不能超过 {max} 个字符'
     },
     tabs: {
+      label: '搜索分类',
       all: '综合',
       video: '视频',
       music: '音乐',

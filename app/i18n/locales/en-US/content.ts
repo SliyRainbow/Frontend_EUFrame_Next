@@ -55,6 +55,8 @@ export default {
   // Home "Following" channel: a Bilibili-style timeline of works and community posts
   feed: {
     following: {
+      railStartLabel: 'Following list',
+      sidebarLabel: 'Suggested creators',
       filter: { label: 'Activity type', ALL: 'All', CONTENT: 'Works', FORUM_TOPIC: 'Posts' },
       action: {
         VIDEO: 'uploaded a video',
@@ -295,6 +297,7 @@ export default {
     },
     checkout: {
       title: 'Confirm order',
+      paymentRegion: 'Payment options',
       // Amounts come from the server-side quote (same pricing as the order); checked again on submit
       previewHint: 'Shipping, spend-and-save discounts and flash sales are calculated by the store. If a price changes before you submit, you will be asked to confirm the new total.',
       calculating: 'Calculating…',
@@ -663,7 +666,7 @@ export default {
   },
   recommendations: { title: 'More content', subtitle: 'Keep exploring popular works from the community' },
   detailError: { timeout: 'The request timed out. Check your connection and try again.' },
-  contentMeta: { introduction: 'Introduction', tagged: 'Tag: {tag}', browseTag: 'Browse the tag “{tag}”', moreTags: 'Show {count} more tags', collapseTags: 'Collapse', allTags: 'All tags', clearTag: 'Clear tag filter', expandTitle: 'Expand full title', collapseTitle: 'Collapse title' },
+  contentMeta: { introduction: 'Introduction', tagged: 'Tag: {tag}', browseTag: 'Browse the tag “{tag}”', moreTags: 'Show {count} more tags', collapseTags: 'Collapse', allTags: 'All tags', clearTag: 'Clear tag filter', expandTitle: 'Expand full title', collapseTitle: 'Collapse title', actionsRegion: 'Content actions', sidebarRegion: 'Related information' },
   download: {
     settings: {
       title: 'Resource downloads', description: 'Set download conditions for each file and add attachments here. Playback and reading use their own access rules.',
@@ -727,7 +730,7 @@ export default {
       position: 'Chapter {current} of {total}', words: '{count} words in this chapter', publishedAt: 'Published {date}',
       end: 'This is the latest chapter',
       notFound: 'This chapter does not exist or was taken down', loadFailed: 'The chapter could not be loaded',
-      retry: 'Try again', pager: 'Chapter navigation',
+      retry: 'Try again', pager: 'Chapter navigation', toolbarLabel: 'Reader toolbar',
       expandComments: 'Show comments', collapseComments: 'Hide comments',
       settings: {
         trigger: 'Reading settings', title: 'Reading appearance', reset: 'Reset',
@@ -1062,6 +1065,7 @@ export default {
     visibility: { PUBLIC: 'Public', MEMBERS_ONLY: 'Members only', PRIVATE: 'Private', UNLISTED: 'Unlisted' },
     rating: { GENERAL: 'General', TEEN: 'Teen', ADULT: 'Adults only' },
     editor: {
+      secondaryFieldsLabel: 'Cover and taxonomy settings',
       savedNeedsReload: 'The work was saved, but the editor has not synchronized. Copy any local changes you wish to keep, then reload before editing again.',
       autosave: {
         saving: 'Saving…',

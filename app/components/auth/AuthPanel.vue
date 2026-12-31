@@ -141,7 +141,7 @@ function startQqLogin() {
       <NuxtLink :to="documentationRoutes.privacy" class="auth-panel__policy-link">{{ t('auth.terms.privacyPolicy') }}</NuxtLink>
     </p>
 
-    <nav class="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+    <nav :aria-label="t('auth.switches.label')" class="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
       <template v-if="mode === 'login'">
         <span>{{ t('auth.login.noAccount') }}</span>
         <button v-if="registrationAllowed" data-testid="auth-link-register" type="button" class="font-bold text-[var(--md-sys-color-primary)] hover:underline" @click="emit('modeChange', 'register')">

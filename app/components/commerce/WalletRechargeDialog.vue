@@ -66,7 +66,7 @@ function submit() {
         <p class="ui-dialog-field__hint m-0">{{ t('account.wallet.recharge.amountHint') }}</p>
       </div>
       <PaymentChannelPicker v-if="open" v-model="channel" :disabled="busy" />
-      <aside v-if="recharge.notice" class="recharge-notice">
+      <aside v-if="recharge.notice" :aria-label="t('account.wallet.recharge.notice')" class="recharge-notice">
         <UIcon name="i-lucide-info" class="mt-0.5 size-4 shrink-0" />
         <div class="min-w-0">
           <h3 class="text-sm font-semibold">{{ t('account.wallet.recharge.notice') }}</h3>
