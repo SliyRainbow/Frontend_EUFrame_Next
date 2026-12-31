@@ -255,7 +255,7 @@ function onReject() {
       />
 
       <div v-else key="preview" class="review-layout">
-        <main class="review-document">
+        <div class="review-document">
           <div v-if="comparing && detail.proposed" class="review-compare">
             <ReviewRevisionChanges :current="detail.current" :proposed="detail.proposed" />
             <div
@@ -301,7 +301,7 @@ function onReject() {
             :baseline="comparing && showing === 'proposed' ? detail.current : null"
             @flag-chapters="flaggedChapters = $event"
           />
-        </main>
+        </div>
 
         <ReviewInspector
           v-model:open="inspectorOpen"

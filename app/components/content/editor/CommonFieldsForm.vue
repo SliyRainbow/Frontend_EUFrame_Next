@@ -93,7 +93,7 @@ function removeTag(index: number) {
         </div>
       </div>
 
-      <aside class="editor-fields-secondary">
+      <aside :aria-label="t('creator.editor.secondaryFieldsLabel')" class="editor-fields-secondary">
         <div class="editor-field-media">
           <MediaAssetField :model-value="coverAssetId" :label="t('creator.editor.coverAsset')" kind="image" test-id="content-cover-asset" @update:model-value="emit('update:coverAssetId', $event)" />
         </div>

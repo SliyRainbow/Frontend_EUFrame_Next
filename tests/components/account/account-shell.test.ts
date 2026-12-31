@@ -57,8 +57,9 @@ describe('AccountShell navigation', () => {
     expect(wrapper.get('[data-testid="account-section-tab-security"]').attributes('aria-current')).toBe('page')
     expect(wrapper.get('[data-testid="account-section-tab-profile"]').attributes('aria-current')).toBeUndefined()
     // 移动端顶栏：标题是左栏那一项；返回按钮回用户中心首页，别和「账号设置」这一项同名
-    expect(wrapper.get('main h2').text()).toBe('账号设置')
-    expect(wrapper.get('main button').text()).toBe('用户中心')
+    expect(wrapper.find('main').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="account-shell-content"] h2').text()).toBe('账号设置')
+    expect(wrapper.get('[data-testid="account-shell-content"] button').text()).toBe('用户中心')
   })
 
   it('marks the page an inner page belongs to, and has no tabs for a single page', async () => {

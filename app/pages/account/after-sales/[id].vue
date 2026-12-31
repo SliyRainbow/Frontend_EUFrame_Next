@@ -247,7 +247,7 @@ onMounted(() => { void load() })
 
 <template>
   <div data-testid="after-sale-detail-page" class="space-y-4 pb-4">
-    <nav v-if="!afterSale" class="ef-account-panel flex items-center justify-between gap-3 px-4 py-2.5 sm:px-5">
+    <nav v-if="!afterSale" :aria-label="t('pages.afterSales.detailTitle')" class="ef-account-panel flex items-center justify-between gap-3 px-4 py-2.5 sm:px-5">
       <md-text-button data-testid="after-sale-detail-back" @click="navigateTo('/account/after-sales')">
         <span class="inline-flex items-center gap-1.5"><UIcon name="i-lucide-arrow-left" class="size-4" />{{ t('pages.afterSales.back') }}</span>
       </md-text-button>
@@ -264,7 +264,7 @@ onMounted(() => { void load() })
     <template v-if="detail && afterSale">
       <!-- 卡片一：顶部返回栏 + 状态与操作 + 店主/平台答复 + 寄回物流 -->
       <header class="ef-account-panel overflow-hidden">
-        <nav class="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-2 sm:px-5 dark:border-slate-800">
+        <nav :aria-label="t('pages.afterSales.detailTitle')" class="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-2 sm:px-5 dark:border-slate-800">
           <md-text-button data-testid="after-sale-detail-back" @click="navigateTo('/account/after-sales')">
             <span class="inline-flex items-center gap-1.5"><UIcon name="i-lucide-arrow-left" class="size-4" />{{ t('pages.afterSales.back') }}</span>
           </md-text-button>

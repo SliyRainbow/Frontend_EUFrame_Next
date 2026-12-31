@@ -597,7 +597,7 @@ function retry() {
         :style="toolbarPinnedStyle"
         class="literature-chapter-toolbar sticky -top-4 z-20 mb-2 sm:-top-5"
       >
-        <nav class="literature-chapter-reader__bar mx-auto flex w-full items-center gap-1.5 py-2 sm:gap-2">
+        <nav :aria-label="t('literature.reader.toolbarLabel')" class="literature-chapter-reader__bar mx-auto flex w-full items-center gap-1.5 py-2 sm:gap-2">
           <NuxtLink
             :to="workPath"
             data-testid="literature-chapter-work-link"

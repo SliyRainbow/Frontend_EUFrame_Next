@@ -138,7 +138,7 @@ function handleBackToTop() {
 
     <div class="grid items-start gap-7 lg:grid-cols-[13rem_minmax(0,1fr)] xl:grid-cols-[13rem_minmax(0,1fr)_12rem]">
       <!-- Desktop category navigation sidebar -->
-      <aside class="documentation-sidebar hidden min-w-0 lg:sticky lg:top-0 lg:block">
+      <div class="documentation-sidebar hidden min-w-0 lg:sticky lg:top-0 lg:block">
         <NuxtLink to="/docs" class="inline-flex items-center gap-2 text-sm font-medium text-[var(--md-sys-color-primary)]">
           <UIcon name="i-lucide-arrow-left" class="size-4" />
           {{ t('documentation.back') }}
@@ -164,7 +164,7 @@ function handleBackToTop() {
             class="block rounded-xl px-3 py-2.5 text-sm text-[var(--md-sys-color-on-surface-variant)] transition-colors hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)]"
           >{{ t('documentation.apiReference.entryTitle') }}</NuxtLink>
         </nav>
-      </aside>
+      </div>
 
       <!-- Main document reading surface: borderless two-zone MD3 tonal split separates header/summary from body without a 1px divider -->
       <article class="min-w-0 overflow-hidden rounded-[var(--md-sys-shape-extra-large)] bg-[var(--md-sys-color-surface-container-lowest)]">
@@ -208,7 +208,7 @@ function handleBackToTop() {
 
           <nav
             v-if="adjacentGuides.prev || adjacentGuides.next"
-            :aria-label="document.categoryTitle"
+            :aria-label="t('documentation.guidePagination')"
             class="mt-10 grid gap-3 sm:grid-cols-2"
           >
             <NuxtLink
@@ -240,7 +240,7 @@ function handleBackToTop() {
       </article>
 
       <!-- Wide-desktop sticky outline with live scroll-spy highlight -->
-      <aside
+      <div
         v-if="headings.length"
         data-testid="documentation-outline"
         class="documentation-sidebar sticky top-0 hidden min-w-0 xl:block"
@@ -248,7 +248,7 @@ function handleBackToTop() {
         <p class="mb-3 px-2.5 text-xs font-semibold tracking-wide text-[var(--md-sys-color-on-surface-variant)]">
           {{ t('documentation.toc') }}
         </p>
-        <nav class="space-y-1">
+        <nav class="space-y-1" :aria-label="t('documentation.toc')">
           <a
             v-for="heading in headings"
             :key="heading.id"
@@ -264,7 +264,7 @@ function handleBackToTop() {
             @click.prevent="scrollToHeading(heading.id)"
           >{{ heading.title }}</a>
         </nav>
-      </aside>
+      </div>
     </div>
 
     <!-- Mobile Bottom Sheet: Category & Sibling Document Switcher -->

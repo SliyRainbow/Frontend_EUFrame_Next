@@ -201,6 +201,7 @@ export default {
       sent: 'Code sent. Check your inbox (and the spam folder).'
     },
     switches: {
+      label: 'Account actions',
       login: 'Back to sign in',
       register: 'Create account',
       reset: 'Forgot password'

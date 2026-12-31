@@ -191,7 +191,7 @@ defineExpose({ focusNote })
 
 <!-- Material Web components use native named slots. -->
 <template>
-  <aside data-testid="review-editor-aside">
+  <aside data-testid="review-editor-aside" :aria-label="t(`${EDITOR}.inspector.submitHeading`)">
     <input ref="fileInput" class="sr-only" type="file" :accept="acceptAttribute" @change="onFileSelected">
 
     <!-- 1. 置顶：修订说明、实时改动摘要与提交台 -->

@@ -299,7 +299,7 @@ function onSaveRevision(payload: AdminForumTopicRevisionPayload) {
       />
 
       <div v-else key="preview" class="forum-layout">
-        <main class="forum-document">
+        <div class="forum-document">
           <div v-if="detail?.authorBanned" class="forum-notice">
             <UIcon name="i-lucide-shield-alert" class="mt-0.5 size-4 shrink-0" />
             <span>{{ t(`${WB}.authorBannedNotice`) }}</span>
@@ -349,7 +349,7 @@ function onSaveRevision(payload: AdminForumTopicRevisionPayload) {
               <ReviewEmptyState v-else icon="i-lucide-file-text" :message="t(`${WB}.bodyEmpty`)" />
             </section>
           </template>
-        </main>
+        </div>
 
         <AdminForumTopicInspector
           :key="topic.id"

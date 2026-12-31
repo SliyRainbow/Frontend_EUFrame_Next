@@ -56,6 +56,8 @@ export default {
   // 首页「关注」频道：B 站动态式的时间线（作品 + 社区帖子）
   feed: {
     following: {
+      railStartLabel: '我的关注',
+      sidebarLabel: '推荐创作者',
       filter: { label: '动态类型', ALL: '全部', CONTENT: '作品', FORUM_TOPIC: '帖子' },
       action: {
         VIDEO: '投稿了视频',
@@ -304,6 +306,7 @@ export default {
     },
     checkout: {
       title: '确认订单',
+      paymentRegion: '支付方式与说明',
       // 金额来自后端报价（与下单同一段定价）；下单时再核对一次，变了会请买家重新确认
       previewHint: '运费、满减与限时折扣由平台计算；提交时价格若有变动，会请你确认新的金额。',
       calculating: '计算中…',
@@ -672,7 +675,7 @@ export default {
   },
   recommendations: { title: '更多内容', subtitle: '继续探索社区里的热门作品' },
   detailError: { timeout: '加载超时，请检查网络后重试' },
-  contentMeta: { introduction: '简介', tagged: '标签：{tag}', browseTag: '浏览标签「{tag}」', moreTags: '查看其余 {count} 个标签', collapseTags: '收起', allTags: '全部标签', clearTag: '清除标签筛选', expandTitle: '展开完整标题', collapseTitle: '收起标题' },
+  contentMeta: { introduction: '简介', tagged: '标签：{tag}', browseTag: '浏览标签「{tag}」', moreTags: '查看其余 {count} 个标签', collapseTags: '收起', allTags: '全部标签', clearTag: '清除标签筛选', expandTitle: '展开完整标题', collapseTitle: '收起标题', actionsRegion: '互动操作', sidebarRegion: '相关信息与推荐' },
   download: {
     settings: {
       title: '资源下载设置', description: '按文件设置下载条件，额外附件也在这里添加。在线播放和阅读遵循各自权限。',
@@ -736,7 +739,7 @@ export default {
       position: '第 {current} / {total} 章', words: '本章 {count} 字', publishedAt: '发布于 {date}',
       end: '已经是最新一章',
       notFound: '章节不存在或已下架', loadFailed: '章节加载失败',
-      retry: '重试', pager: '章节翻页',
+      retry: '重试', pager: '章节翻页', toolbarLabel: '阅读器工具栏',
       expandComments: '展开评论', collapseComments: '收起评论',
       settings: {
         trigger: '阅读设置', title: '阅读排版', reset: '恢复默认',
@@ -1083,6 +1086,7 @@ export default {
     visibility: { PUBLIC: '公开', MEMBERS_ONLY: '仅成员', PRIVATE: '私密', UNLISTED: '不公开列出' },
     rating: { GENERAL: '全年龄', TEEN: '青少年', ADULT: '仅限成人' },
     editor: {
+      secondaryFieldsLabel: '封面与分类设置',
       savedNeedsReload: '作品已保存，但编辑数据尚未同步。请先复制需要保留的本地更改，再重新载入后继续编辑。',
       autosave: {
         saving: '正在保存…',

@@ -238,7 +238,7 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <main class="space-y-8 rounded-lg bg-[var(--md-sys-color-surface-container-lowest)] p-4 sm:p-6">
+    <div class="space-y-8 rounded-lg bg-[var(--md-sys-color-surface-container-lowest)] p-4 sm:p-6">
       <fieldset class="min-w-0 space-y-8" :disabled="formLocked" :inert="formLocked">
         <CommonFieldsForm
           v-model:title="draft.title"
@@ -317,7 +317,7 @@ onBeforeUnmount(() => {
         <UIcon name="i-lucide-circle-alert" class="mt-0.5 size-4 shrink-0" />
         {{ errorMessage }}
       </p>
-    </main>
+    </div>
 
     <EditorStatusBar
       :status="draft.status"

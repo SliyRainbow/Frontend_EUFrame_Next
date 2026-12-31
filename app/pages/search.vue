@@ -5,6 +5,7 @@ import { navigateTo, useI18n, useRoute, useRouter, useRuntimeConfig } from '#imp
 import { useSiteSettings } from '../composables/system/useSiteSettings'
 import { useAuthSession } from '../composables/auth/useAuthSession'
 import { useSeo } from '../composables/ui/useSeo'
+import { useTablist } from '../composables/ui/useTablist'
 import { SEARCH_TAB_TYPE_MAP, useSearchResults, useSearchTrending, type SearchTabKey } from '../composables/search/useSearch'
 import { useSearchHistory } from '../composables/search/useSearchHistory'
 import {
@@ -94,6 +95,19 @@ const tabs = computed(() => TABS.filter((tab) => {
   return true
 }))
 const activeTab = computed<SearchTabKey>(() => tabs.value.find(tab => tab.key === queryText('tab'))?.key ?? 'all')
+const {
+  tablistRef: searchTablistRef,
+  tablistAttrs: searchTablistAttrs,
+  tabAttrs: searchTabAttrs,
+  panelAttrs: searchTabPanelAttrs,
+  onKeydown: onSearchTabKeydown
+} = useTablist<SearchTabKey>({
+  keys: () => tabs.value.map(tab => tab.key),
+  activeKey: activeTab,
+  onSelect: key => gotoTab(key),
+  idPrefix: 'search-results',
+  isPanelMounted: key => key === activeTab.value
+})
 const showContentFilters = computed(() => activeTab.value !== 'topic' && activeTab.value !== 'user')
 const currentPage = computed(() => {
   const page = Number(queryText('page') || '1')
@@ -373,9 +387,21 @@ onMounted(() => {
 <template>
   <div data-testid="search-page">
     <PageHeader icon="i-lucide-search" :title="headerTagSummary ? t('contentMeta.tagged', { tag: headerTagSummary }) : t('search.title')" :description="keyword ? t('search.description', { keyword }) : headerTagSummary ? '' : t('search.descriptionEmpty')" />
-    <nav data-testid="search-tabs" class="mt-2 flex flex-wrap items-center gap-2">
+    <div
+      ref="searchTablistRef"
+      v-bind="searchTablistAttrs"
+      data-testid="search-tabs"
+      :aria-label="t('search.tabs.label')"
+      class="mt-2 flex flex-wrap items-center gap-2"
+      @keydown="onSearchTabKeydown"
+    >
       <button
-        v-for="tab in tabs" :key="tab.key" type="button" :data-testid="`search-tab-${tab.key}`" :data-active="String(tab.key === activeTab)"
+        v-for="tab in tabs"
+        :key="tab.key"
+        type="button"
+        v-bind="searchTabAttrs(tab.key)"
+        :data-testid="`search-tab-${tab.key}`"
+        :data-active="String(tab.key === activeTab)"
         :class="['inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-semibold transition',
           tab.key === activeTab ? 'bg-blue-600 text-white dark:bg-blue-300 dark:text-[var(--md-sys-color-on-primary)] dark:hover:bg-blue-200 dark:hover:text-[var(--md-sys-color-on-primary-container)]'
             : 'bg-white text-slate-500 ring-1 ring-slate-100 hover:text-blue-600 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-800 dark:hover:text-blue-300']"
@@ -387,7 +413,7 @@ onMounted(() => {
           {{ tabHitCount(tab.key) > 99 ? '99+' : tabHitCount(tab.key) }}
         </span>
       </button>
-    </nav>
+    </div>
     <div
       v-if="showContentFilters"
       data-testid="search-content-filters"
@@ -546,7 +572,7 @@ onMounted(() => {
         <span>{{ t('search.crossDomainUsers', { count: crossDomainUserCount }) }}</span>
       </button>
     </div>
-    <section class="mt-6 min-h-48" :aria-busy="search.pending.value">
+    <section class="mt-6 min-h-48" v-bind="searchTabPanelAttrs()" :aria-busy="search.pending.value">
       <div v-if="!hasSearchCriteria" data-testid="search-empty-discovery" class="space-y-4">
         <EmptyState
           plain
@@ -647,7 +673,7 @@ onMounted(() => {
         </CardList>
       </template>
     </section>
-    <nav v-if="search.loaded.value && totalPages > 1" data-testid="search-pagination" class="mt-6 flex items-center justify-center gap-3 text-sm">
+    <nav v-if="search.loaded.value && totalPages > 1" data-testid="search-pagination" :aria-label="t('common.pagination.label')" class="mt-6 flex items-center justify-center gap-3 text-sm">
       <button type="button" data-testid="search-pagination-prev" class="inline-flex h-9 items-center gap-1.5 rounded-full border border-slate-200 px-4 font-semibold text-slate-600 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-800 dark:text-slate-300" :disabled="currentPage <= 1 || search.pending.value" @click="gotoPage(currentPage - 1)">
         <UIcon name="i-lucide-chevron-left" class="size-4" />{{ t('search.pagePrev') }}
       </button>

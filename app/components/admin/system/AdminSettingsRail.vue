@@ -92,6 +92,7 @@ const filteredCategories = computed(() => {
     <!-- 桌面端左侧吸顶导航树 -->
     <aside
       data-testid="admin-settings-rail"
+      :aria-label="t('admin.system.railLabel')"
       class="admin-surface-card hidden flex-col gap-3 p-3 xl:sticky xl:top-0 xl:flex xl:max-h-[calc(100dvh-7.5rem)] xl:overflow-y-auto"
     >
       <SearchField
