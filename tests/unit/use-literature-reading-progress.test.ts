@@ -2,6 +2,7 @@ import { effectScope, nextTick, type EffectScope, type Ref } from 'vue'
 import { resetNuxtAppMock } from '#imports'
 import { useAuthSession } from '../../app/composables/auth/useAuthSession'
 import {
+  READING_PROGRESS_LOCAL_DEBOUNCE_MS,
   READING_PROGRESS_STORAGE_KEY,
   READING_PROGRESS_SYNC_THROTTLE_MS,
   useLiteratureReadingProgress
@@ -187,5 +188,93 @@ describe('useLiteratureReadingProgress', () => {
     fetchProgress.mockResolvedValue(null)
     window.localStorage.clear()
     await expect(progress.loadProgress('9')).resolves.toBeNull()
+  })
+
+  it('debounces rapid saveProgress bursts into a single localStorage write after 500ms', () => {
+    const setItemSpy = vi.spyOn(window.localStorage, 'setItem')
+    try {
+      const progress = createComposable()
+
+      for (let i = 1; i <= 10; i++) {
+        vi.advanceTimersByTime(40)
+        progress.saveProgress('9', '12', { scrollRatio: i / 10 })
+      }
+
+      // In-memory state reflects the latest scroll position immediately
+      expect(progress.savedProgress('9')).toMatchObject({ chapterId: '12', scrollRatio: 1 })
+      // No synchronous localStorage writes occurred during the burst
+      expect(setItemSpy).not.toHaveBeenCalled()
+
+      // Still pending just before the debounce window ends
+      vi.advanceTimersByTime(READING_PROGRESS_LOCAL_DEBOUNCE_MS - 1)
+      expect(setItemSpy).not.toHaveBeenCalled()
+
+      // Exactly one write occurs once the trailing debounce window elapses
+      vi.advanceTimersByTime(1)
+      expect(setItemSpy).toHaveBeenCalledTimes(1)
+      expect(setItemSpy).toHaveBeenCalledWith(READING_PROGRESS_STORAGE_KEY, expect.any(String))
+      const stored = JSON.parse(window.localStorage.getItem(READING_PROGRESS_STORAGE_KEY) ?? '{}')
+      expect(stored['9']).toMatchObject({ chapterId: '12', scrollRatio: 1 })
+    } finally {
+      setItemSpy.mockRestore()
+    }
+  })
+
+  it('writes synchronously when immediate is true or flushProgress is called and cancels pending timers', () => {
+    const setItemSpy = vi.spyOn(window.localStorage, 'setItem')
+    try {
+      const progress = createComposable()
+
+      // Queue debounced updates then flush synchronously via flushProgress()
+      progress.saveProgress('9', '12', { scrollRatio: 0.2 })
+      progress.saveProgress('9', '12', { scrollRatio: 0.35 })
+      expect(setItemSpy).not.toHaveBeenCalled()
+
+      progress.flushProgress()
+      expect(setItemSpy).toHaveBeenCalledTimes(1)
+      expect(JSON.parse(window.localStorage.getItem(READING_PROGRESS_STORAGE_KEY) ?? '{}')['9']).toMatchObject({
+        chapterId: '12',
+        scrollRatio: 0.35
+      })
+
+      // Advancing past debounce window after flush does not trigger a duplicate write
+      vi.advanceTimersByTime(READING_PROGRESS_LOCAL_DEBOUNCE_MS * 2)
+      expect(setItemSpy).toHaveBeenCalledTimes(1)
+
+      // Queue another debounced update then save with immediate: true
+      progress.saveProgress('9', '12', { scrollRatio: 0.5 })
+      expect(setItemSpy).toHaveBeenCalledTimes(1)
+
+      progress.saveProgress('9', '12', { scrollRatio: 0.85, immediate: true })
+      expect(setItemSpy).toHaveBeenCalledTimes(2)
+      expect(JSON.parse(window.localStorage.getItem(READING_PROGRESS_STORAGE_KEY) ?? '{}')['9']).toMatchObject({
+        chapterId: '12',
+        scrollRatio: 0.85
+      })
+
+      // Advancing past debounce window does not emit a duplicate write
+      vi.advanceTimersByTime(READING_PROGRESS_LOCAL_DEBOUNCE_MS * 2)
+      expect(setItemSpy).toHaveBeenCalledTimes(2)
+    } finally {
+      setItemSpy.mockRestore()
+    }
+  })
+
+  it('flushes pending debounced local writes synchronously on scope dispose', () => {
+    const setItemSpy = vi.spyOn(window.localStorage, 'setItem')
+    try {
+      const progress = createComposable()
+      progress.saveProgress('9', '12', { scrollRatio: 0.62 })
+      expect(setItemSpy).not.toHaveBeenCalled()
+
+      scope?.stop()
+      expect(setItemSpy).toHaveBeenCalledTimes(1)
+      expect(JSON.parse(window.localStorage.getItem(READING_PROGRESS_STORAGE_KEY) ?? '{}')['9']).toMatchObject({
+        chapterId: '12',
+        scrollRatio: 0.62
+      })
+    } finally {
+      setItemSpy.mockRestore()
+    }
   })
 })

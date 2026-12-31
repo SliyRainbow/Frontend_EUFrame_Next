@@ -220,6 +220,7 @@ function applyScrollRatio(ratio: number) {
 let restoringScroll = false
 let restoreGeneration = 0
 let restoreFrameId: number | null = null
+let scrollFrameId: number | null = null
 let unmounted = false
 
 function cancelPendingRestoreFrame() {
@@ -229,7 +230,15 @@ function cancelPendingRestoreFrame() {
   }
 }
 
+function cancelPendingScrollFrame() {
+  if (scrollFrameId !== null && typeof cancelAnimationFrame !== 'undefined') {
+    cancelAnimationFrame(scrollFrameId)
+    scrollFrameId = null
+  }
+}
+
 function flushCurrentReadingProgress() {
+  cancelPendingScrollFrame()
   if (import.meta.server || !ready.value || restoringScroll) {
     flushProgress()
     return
@@ -255,14 +264,27 @@ let cleanupScrollListener: (() => void) | null = null
 onMounted(() => {
   if (typeof window === 'undefined') return
   const scroller = resolveScrollContainer()
-  const onScroll = () => {
-    const { scrollTop } = readScrollMetrics()
+  const processScroll = () => {
+    scrollFrameId = null
+    if (unmounted) return
+    const { scrollTop, scrollHeight, clientHeight } = readScrollMetrics()
     isScrolled.value = scrollTop > 6
     if (!ready.value || restoringScroll) return
     cancelPendingRestoreFrame()
     saveProgress(articleId.value, ready.value.chapter.id, {
-      scrollRatio: readCurrentScrollRatio()
+      scrollRatio: computeScrollRatio(scrollTop, scrollHeight, clientHeight)
     })
+  }
+  const onScroll = () => {
+    if (ready.value && !restoringScroll) {
+      cancelPendingRestoreFrame()
+    }
+    if (typeof requestAnimationFrame === 'undefined') {
+      processScroll()
+      return
+    }
+    if (scrollFrameId !== null) return
+    scrollFrameId = requestAnimationFrame(processScroll)
   }
   const onPageHide = () => {
     flushCurrentReadingProgress()
@@ -290,6 +312,7 @@ onMounted(() => {
   window.addEventListener('keydown', onKeyDown)
   document.addEventListener('visibilitychange', onVisibilityChange)
   cleanupScrollListener = () => {
+    cancelPendingScrollFrame()
     target.removeEventListener('scroll', onScroll)
     window.removeEventListener('pagehide', onPageHide)
     window.removeEventListener('keydown', onKeyDown)
@@ -300,6 +323,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   unmounted = true
   cancelPendingRestoreFrame()
+  cancelPendingScrollFrame()
   flushCurrentReadingProgress()
   cleanupScrollListener?.()
 })
@@ -511,6 +535,7 @@ watch(
 
     const generation = ++restoreGeneration
     cancelPendingRestoreFrame()
+    cancelPendingScrollFrame()
     restoringScroll = true
 
     try {
