@@ -8,10 +8,10 @@ import { safeInternalRoute } from '../../../utils/safeUrl'
 import { resolveErrorMessage } from '../../../utils/errorMessage'
 
 definePageMeta({ layout: 'default' })
-useSeoMeta({ robots: 'noindex,nofollow', referrer: 'no-referrer' })
 const route = useRoute()
 const config = useRuntimeConfig()
 const { t } = useI18n()
+useSeoMeta({ title: () => t('auth.qqBind.title'), robots: 'noindex,nofollow', referrer: 'no-referrer' })
 const ticket = typeof route.query.ticket === 'string' && /^[a-f0-9]{64}$/.test(route.query.ticket) ? route.query.ticket : ''
 const returnTo = typeof route.query.returnTo === 'string' ? safeInternalRoute(route.query.returnTo) || '/' : '/'
 const account = ref('')

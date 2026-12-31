@@ -10,5 +10,6 @@ export {
   toastEntries,
   toastSpy,
   useI18n,
+  useSeoMeta,
   useToast
 } from './nuxt-imports'

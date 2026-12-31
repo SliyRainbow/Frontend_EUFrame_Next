@@ -1,6 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { navigateTo, resetNuxtImportMocks, setMockRoute } from '#imports'
+import { navigateTo, resetNuxtImportMocks, setMockRoute, useI18n, useSeoMeta } from '#imports'
 import QqBindPage from '../../../app/pages/auth/qq/bind.vue'
 
 vi.mock('../../../app/services/auth/sessionMutationLock', () => ({
@@ -63,5 +63,24 @@ describe('QQ account binding', () => {
     expect(page.get('[data-testid="qq-bind-submit"]').attributes('disabled')).toBeDefined()
     await page.get('form').trigger('submit')
     expect(fetcher).not.toHaveBeenCalled()
+  })
+
+  it('registers a localized reactive page title alongside noindex and no-referrer metadata', () => {
+    const { setLocale } = useI18n()
+    mount(QqBindPage)
+
+    expect(useSeoMeta).toHaveBeenCalledTimes(1)
+    const meta = useSeoMeta.mock.calls[0]?.[0] as {
+      title?: () => string
+      robots?: string
+      referrer?: string
+    }
+    expect(meta.robots).toBe('noindex,nofollow')
+    expect(meta.referrer).toBe('no-referrer')
+    expect(typeof meta.title).toBe('function')
+    expect(meta.title?.()).toBe('绑定 QQ 到已有账号')
+
+    setLocale('en-US')
+    expect(meta.title?.()).toBe('Bind QQ to an existing account')
   })
 })

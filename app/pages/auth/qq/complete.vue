@@ -14,7 +14,7 @@ const session = useAuthSession()
 const { openAuthDialog } = useAuthDialog()
 const { t } = useI18n()
 const failed = ref(false)
-useSeoMeta({ robots: 'noindex,nofollow', referrer: 'no-referrer' })
+useSeoMeta({ title: () => t('auth.qqComplete.title'), robots: 'noindex,nofollow', referrer: 'no-referrer' })
 onMounted(async () => {
   const ticket = typeof route.query.ticket === 'string' ? route.query.ticket : ''
   const returnTo = typeof route.query.returnTo === 'string' ? safeInternalRoute(route.query.returnTo) : '/'
