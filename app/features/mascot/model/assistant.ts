@@ -5,6 +5,7 @@
  * 不依赖外部第三方大模型，确保响应即时、隐私安全且不编造虚假馆藏。
  */
 import type { ContentSummary } from '../../content/model/summary'
+import { isEnglishLocale } from '../../../utils/locale'
 
 export type MascotSearchChannel = 'ALL' | 'VIDEO' | 'MUSIC' | 'LITERATURE' | 'GALLERY' | 'GAME'
 
@@ -68,10 +69,6 @@ const TYPE_ROUTE_PREFIX: Record<string, { path: string, labelZh: string, labelEn
   LITERATURE: { path: '/literature', labelZh: '文学', labelEn: 'Literature' },
   GALLERY: { path: '/gallery', labelZh: '图库', labelEn: 'Gallery' },
   GAME: { path: '/games', labelZh: '游戏', labelEn: 'Games' }
-}
-
-function isEnglishLocale(locale?: string): boolean {
-  return Boolean(locale && locale.toLowerCase().startsWith('en'))
 }
 
 function normalizeBrandContext(brand?: MascotBrandContext, locale?: string): NormalizedMascotBrandContext {

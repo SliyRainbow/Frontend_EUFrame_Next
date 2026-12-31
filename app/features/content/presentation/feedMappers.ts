@@ -2,17 +2,15 @@ import type { GalleryCardData, GameCardData, LiteratureBookData, ContentRecommen
 import { isRecommendableContentType } from '../../../types/content'
 import type { MusicTrackData } from '../../../types/music'
 import { formatBusinessTimestamp } from '../../../utils/dateTime'
+import { isEnglishLocale } from '../../../utils/locale'
 import { safeImageUrl } from '../../../utils/safeUrl'
 import type { ContentFeedItem } from '../model/feed'
+import { formatCompactCount, formatDurationMilliseconds } from './formatters'
 import { normalizeGamePlatforms } from './gameInfo'
 
 function stableHue(value: string | number): number {
   const source = String(value)
   return Array.from(source).reduce((sum, char) => sum + char.charCodeAt(0), 0) % 360
-}
-
-function isEnglishLocale(locale?: string): boolean {
-  return Boolean(locale && locale.toLowerCase().startsWith('en'))
 }
 
 function emptyDateFallback(locale?: string): string {
@@ -25,30 +23,14 @@ function authorName(content: ContentFeedItem, locale = 'zh-CN'): string {
 
 /** 统一格式化作品与动态流的互动计数（zh-CN 满 10000 格式化为「x.x万」，en-US 按 K/M 紧凑显示）。 */
 export function formatCount(value: number | null, locale = 'zh-CN'): string {
-  const count = value ?? 0
-  if (isEnglishLocale(locale)) {
-    if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`
-    if (count >= 1_000) return `${(count / 1_000).toFixed(1).replace(/\.0$/, '')}K`
-    return String(count)
-  }
-  if (count >= 10000) {
-    return `${(count / 10000).toFixed(1)}万`
-  }
-  return String(count)
+  return formatCompactCount(value ?? 0, locale)
 }
 
 /**
  * 将毫秒时长格式化为 `MM:SS` 或 `HH:MM:SS`；时长缺失或无效时返回空字符串，供卡片隐藏时长角标。
  */
 export function formatDurationMs(value: number | null | undefined): string {
-  if (value == null || !Number.isFinite(value) || value < 0) return ''
-  const total = Math.floor(value / 1000)
-  const hours = Math.floor(total / 3600)
-  const minutes = Math.floor((total % 3600) / 60)
-  const seconds = total % 60
-  return hours > 0
-    ? `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
-    : `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
+  return formatDurationMilliseconds(value, '')
 }
 
 export function formatLiteratureWords(wordCount: number | null | undefined, locale = 'zh-CN'): string {

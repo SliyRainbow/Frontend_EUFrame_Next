@@ -1,10 +1,8 @@
 import type { ContentArticleDetail } from '../model/article'
 import type { ArticleActionView, ArticleAuthorView } from '../api/articleDetail'
 import { CONTENT_ACTION_DESCRIPTORS } from '../model/articleView'
-
-function isEnglishLocale(locale?: string): boolean {
-  return Boolean(locale && locale.toLowerCase().startsWith('en'))
-}
+import { isEnglishLocale } from '../../../utils/locale'
+import { formatCompactCount, formatDurationMilliseconds } from './formatters'
 
 const EN_ACTION_LABELS: Readonly<Record<string, string>> = {
   like: 'Like',
@@ -15,13 +13,7 @@ const EN_ACTION_LABELS: Readonly<Record<string, string>> = {
 }
 
 export function formatContentCount(value: number, locale = 'zh-CN'): string {
-  const safe = Math.max(0, value)
-  if (isEnglishLocale(locale)) {
-    if (safe >= 1_000_000) return `${(safe / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`
-    if (safe >= 1_000) return `${(safe / 1_000).toFixed(1).replace(/\.0$/, '')}K`
-    return String(safe)
-  }
-  return safe >= 10000 ? `${(safe / 10000).toFixed(1)}万` : String(safe)
+  return formatCompactCount(Math.max(0, value), locale)
 }
 
 export function formatContentDate(value: string | null): string {
@@ -29,14 +21,7 @@ export function formatContentDate(value: string | null): string {
 }
 
 export function formatMediaDuration(milliseconds: number | null): string {
-  if (milliseconds == null || milliseconds < 0) return '00:00'
-  const total = Math.floor(milliseconds / 1000)
-  const hours = Math.floor(total / 3600)
-  const minutes = Math.floor((total % 3600) / 60)
-  const seconds = total % 60
-  return hours > 0
-    ? `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
-    : `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
+  return formatDurationMilliseconds(milliseconds, '00:00')
 }
 
 export function mapContentAuthor(article: ContentArticleDetail, locale = 'zh-CN'): ArticleAuthorView {
