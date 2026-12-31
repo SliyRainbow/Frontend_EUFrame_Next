@@ -1,7 +1,7 @@
 import { httpFailure } from '../fixtures/api-problem'
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent } from 'vue'
-import { resetNuxtImportMocks, setMockRoute, useState } from '#imports'
+import { navigateTo, resetNuxtImportMocks, setMockRoute, useState } from '#imports'
 import ChapterPage from '../../app/pages/literature/[id]/chapters/[chapterId].vue'
 import {
   READER_PREFERENCES_STORAGE_KEY,
@@ -121,9 +121,12 @@ describe('literature chapter reader page', () => {
     expect(toggle.attributes('aria-expanded')).toBe('false')
   })
 
-  it('adjusts reading typography, line spacing and column width without colliding with the directory', async () => {
+  it('adjusts reading theme, typography, line spacing and column width without colliding with the directory', async () => {
     stubFetch({ '/api/v1/content/articles/9': article, '/api/v1/content/articles/9/chapters/12': () => chapter() })
     const wrapper = await mountPage()
+
+    const pageRoot = wrapper.get('[data-testid="literature-chapter-page"]')
+    expect(pageRoot.attributes('data-reader-theme')).toBe('default')
 
     const tocToggle = wrapper.get('[data-testid="literature-chapter-toc-open"]')
     const settingsToggle = wrapper.get('[data-testid="literature-chapter-settings-open"]')
@@ -134,12 +137,19 @@ describe('literature chapter reader page', () => {
     expect(settingsToggle.attributes('aria-expanded')).toBe('true')
     expect(tocToggle.attributes('aria-expanded')).toBe('false')
 
+    expect(wrapper.get('[data-testid="literature-reader-theme-default"]').attributes('aria-pressed')).toBe('true')
+    await wrapper.get('[data-testid="literature-reader-theme-sepia"]').trigger('click')
+    expect(wrapper.get('[data-testid="literature-reader-theme-sepia"]').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.get('[data-testid="literature-reader-theme-default"]').attributes('aria-pressed')).toBe('false')
+    expect(pageRoot.attributes('data-reader-theme')).toBe('sepia')
+    expect(pageRoot.attributes('style')).toContain('--reader-surface:')
+    expect(pageRoot.attributes('style')).toContain('--reader-on-surface:')
+
     await wrapper.get('[data-testid="literature-reader-font-serif"]').trigger('click')
     await wrapper.get('[data-testid="literature-reader-size-lg"]').trigger('click')
     await wrapper.get('[data-testid="literature-reader-spacing-relaxed"]').trigger('click')
     await wrapper.get('[data-testid="literature-reader-width-wide"]').trigger('click')
 
-    const pageRoot = wrapper.get('[data-testid="literature-chapter-page"]')
     expect(pageRoot.attributes('style')).toContain('--reader-font-size: 1.25rem')
     expect(pageRoot.attributes('style')).toContain('--reader-line-height: 2.16')
     expect(pageRoot.attributes('style')).toContain('--reader-max-width: 76rem')
@@ -149,14 +159,130 @@ describe('literature chapter reader page', () => {
       fontFamily: 'serif',
       fontSize: 'lg',
       lineSpacing: 'relaxed',
-      pageWidth: 'wide'
+      pageWidth: 'wide',
+      theme: 'sepia'
     })
 
     await wrapper.get('[data-testid="literature-reader-reset"]').trigger('click')
+    expect(pageRoot.attributes('data-reader-theme')).toBe('default')
+    expect(pageRoot.attributes('style')).not.toContain('--reader-surface:')
     expect(pageRoot.attributes('style')).toContain('--reader-line-height: 1.96')
     expect(pageRoot.attributes('style')).toContain('--reader-max-width: 64rem')
     await wrapper.get('[data-testid="literature-chapter-settings"]').trigger('keydown', { key: 'Escape' })
     expect(settingsToggle.attributes('aria-expanded')).toBe('false')
+    wrapper.unmount()
+  })
+
+  it('hydrates legacy reader preferences missing theme as default', async () => {
+    window.localStorage.setItem(READER_PREFERENCES_STORAGE_KEY, JSON.stringify({
+      fontFamily: 'serif',
+      fontSize: 'lg',
+      lineSpacing: 'relaxed',
+      pageWidth: 'wide'
+    }))
+    stubFetch({ '/api/v1/content/articles/9': article, '/api/v1/content/articles/9/chapters/12': () => chapter() })
+    const wrapper = await mountPage()
+
+    const pageRoot = wrapper.get('[data-testid="literature-chapter-page"]')
+    expect(pageRoot.attributes('data-reader-theme')).toBe('default')
+    expect(pageRoot.attributes('style')).toContain('--reader-font-size: 1.25rem')
+    expect(pageRoot.attributes('style')).not.toContain('--reader-surface:')
+    wrapper.unmount()
+  })
+
+  it('navigates between chapters with ArrowLeft and ArrowRight and respects all guards', async () => {
+    stubFetch({ '/api/v1/content/articles/9': article, '/api/v1/content/articles/9/chapters/12': () => chapter(13) })
+    const wrapper = await mountPage()
+
+    // ArrowLeft navigates to previousPath, ArrowRight navigates to nextPath
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', cancelable: true }))
+    expect(navigateTo).toHaveBeenCalledWith('/literature/9/chapters/11')
+    vi.mocked(navigateTo).mockClear()
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', cancelable: true }))
+    expect(navigateTo).toHaveBeenCalledWith('/literature/9/chapters/13')
+    vi.mocked(navigateTo).mockClear()
+
+    // Modifier keys are ignored
+    for (const mod of [{ altKey: true }, { ctrlKey: true }, { metaKey: true }, { shiftKey: true }]) {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', cancelable: true, ...mod }))
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', cancelable: true, ...mod }))
+    }
+    expect(navigateTo).not.toHaveBeenCalled()
+
+    // defaultPrevented events are ignored
+    const prevented = new KeyboardEvent('keydown', { key: 'ArrowLeft', cancelable: true })
+    prevented.preventDefault()
+    window.dispatchEvent(prevented)
+    expect(navigateTo).not.toHaveBeenCalled()
+
+    // Editable fields (input, textarea, select, contenteditable) are ignored
+    for (const tag of ['input', 'textarea', 'select'] as const) {
+      const el = document.createElement(tag)
+      document.body.appendChild(el)
+      el.focus()
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }))
+      document.body.removeChild(el)
+    }
+    const editable = document.createElement('div')
+    editable.setAttribute('contenteditable', 'true')
+    document.body.appendChild(editable)
+    editable.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
+    document.body.removeChild(editable)
+    expect(navigateTo).not.toHaveBeenCalled()
+
+    // Open TOC or settings popover suppresses arrow navigation
+    await wrapper.get('[data-testid="literature-chapter-toc-open"]').trigger('click')
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', cancelable: true }))
+    expect(navigateTo).not.toHaveBeenCalled()
+    await wrapper.get('[data-testid="literature-chapter-toc-open"]').trigger('click')
+
+    await wrapper.get('[data-testid="literature-chapter-settings-open"]').trigger('click')
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', cancelable: true }))
+    expect(navigateTo).not.toHaveBeenCalled()
+    await wrapper.get('[data-testid="literature-chapter-settings-open"]').trigger('click')
+
+    // Open native <dialog open> suppresses arrow navigation (e.g., ImageLightbox)
+    const nativeDialog = document.createElement('dialog')
+    nativeDialog.setAttribute('open', '')
+    document.body.appendChild(nativeDialog)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', cancelable: true }))
+    document.body.removeChild(nativeDialog)
+    expect(navigateTo).not.toHaveBeenCalled()
+
+    // Open ARIA modal dialog suppresses arrow navigation
+    const ariaDialog = document.createElement('div')
+    ariaDialog.setAttribute('role', 'dialog')
+    ariaDialog.setAttribute('aria-modal', 'true')
+    document.body.appendChild(ariaDialog)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', cancelable: true }))
+    document.body.removeChild(ariaDialog)
+    expect(navigateTo).not.toHaveBeenCalled()
+
+    // Listener is cleaned up on unmount
+    wrapper.unmount()
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', cancelable: true }))
+    expect(navigateTo).not.toHaveBeenCalled()
+  })
+
+  it('ignores arrow-key navigation when target chapter path is empty or chapter is not ready', async () => {
+    // Last chapter has no nextPath
+    stubFetch({ '/api/v1/content/articles/9': article, '/api/v1/content/articles/9/chapters/12': () => chapter(null) })
+    const wrapper = await mountPage()
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', cancelable: true }))
+    expect(navigateTo).not.toHaveBeenCalled()
+    wrapper.unmount()
+
+    // Not-ready (404 error) state ignores arrow keys
+    stubFetch({
+      '/api/v1/content/articles/9': article,
+      '/api/v1/content/articles/9/chapters/12': () => { throw httpFailure(404, 'api.not_found') }
+    })
+    const errWrapper = await mountPage()
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', cancelable: true }))
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', cancelable: true }))
+    expect(navigateTo).not.toHaveBeenCalled()
+    errWrapper.unmount()
   })
 
   it('shows the rating gate when the chapter is above the reader\'s rating', async () => {

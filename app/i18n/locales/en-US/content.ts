@@ -737,7 +737,9 @@ export default {
         lineSpacing: 'Line height',
         spacings: { compact: 'Compact', normal: 'Default', relaxed: 'Relaxed' },
         pageWidth: 'Column width',
-        widths: { compact: 'Narrow', standard: 'Standard', wide: 'Wide' }
+        widths: { compact: 'Narrow', standard: 'Standard', wide: 'Wide' },
+        theme: 'Theme',
+        themes: { default: 'Default', sepia: 'Sepia', warm: 'Warm', dark: 'Dark' }
       }
     }
   },

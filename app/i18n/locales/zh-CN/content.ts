@@ -746,7 +746,9 @@ export default {
         lineSpacing: '行距',
         spacings: { compact: '紧凑', normal: '适中', relaxed: '舒展' },
         pageWidth: '版心宽度',
-        widths: { compact: '窄版', standard: '标准', wide: '宽屏' }
+        widths: { compact: '窄版', standard: '标准', wide: '宽屏' },
+        theme: '主题',
+        themes: { default: '默认', sepia: '羊皮纸', warm: '暖纸', dark: '夜间' }
       }
     }
   },

@@ -7,14 +7,19 @@ import {
   mergeReadingProgress,
   normalizeReaderPreferences,
   normalizeReadingProgressMap,
+  READER_THEMES,
   recordWorkChapterProgress,
   resolveReaderTypographyVars,
   resolveResumedChapter
 } from '../../app/features/content/model/literatureReaderPreferences'
 
 describe('literature reader preferences model', () => {
-  it('normalizes partial or malformed preferences back to safe defaults', () => {
+  it('normalizes partial, legacy, or malformed preferences back to safe defaults', () => {
+    expect(READER_THEMES).toEqual(['default', 'sepia', 'warm', 'dark'])
+    expect(DEFAULT_READER_PREFERENCES.theme).toBe('default')
     expect(normalizeReaderPreferences(null)).toEqual(DEFAULT_READER_PREFERENCES)
+
+    // Legacy localStorage record missing `theme` falls back cleanly to 'default'
     expect(normalizeReaderPreferences({
       fontFamily: 'serif',
       fontSize: 'huge',
@@ -24,23 +29,49 @@ describe('literature reader preferences model', () => {
       fontFamily: 'serif',
       fontSize: 'md',
       lineSpacing: 'relaxed',
-      pageWidth: 'wide'
+      pageWidth: 'wide',
+      theme: 'default'
     })
+
+    // Valid themes are preserved; invalid themes fall back to 'default'
+    expect(normalizeReaderPreferences({ theme: 'sepia' }).theme).toBe('sepia')
+    expect(normalizeReaderPreferences({ theme: 'warm' }).theme).toBe('warm')
+    expect(normalizeReaderPreferences({ theme: 'dark' }).theme).toBe('dark')
+    expect(normalizeReaderPreferences({ theme: 'neon' }).theme).toBe('default')
+
     expect(isDefaultReaderPreferences({ ...DEFAULT_READER_PREFERENCES })).toBe(true)
     expect(isDefaultReaderPreferences({ ...DEFAULT_READER_PREFERENCES, pageWidth: 'wide' })).toBe(false)
+    expect(isDefaultReaderPreferences({ ...DEFAULT_READER_PREFERENCES, theme: 'sepia' })).toBe(false)
   })
 
-  it('maps typography and column width settings to scoped CSS variables', () => {
-    const vars = resolveReaderTypographyVars({
+  it('maps typography, column width, and scoped theme settings to CSS variables', () => {
+    const defaultVars = resolveReaderTypographyVars({
       fontFamily: 'serif',
       fontSize: 'lg',
       lineSpacing: 'relaxed',
-      pageWidth: 'wide'
+      pageWidth: 'wide',
+      theme: 'default'
     })
-    expect(vars['--reader-font-family']).toContain('Noto Serif SC')
-    expect(vars['--reader-font-size']).toBe('1.25rem')
-    expect(vars['--reader-line-height']).toBe('2.16')
-    expect(vars['--reader-max-width']).toBe('76rem')
+    expect(defaultVars['--reader-font-family']).toContain('Noto Serif SC')
+    expect(defaultVars['--reader-font-size']).toBe('1.25rem')
+    expect(defaultVars['--reader-line-height']).toBe('2.16')
+    expect(defaultVars['--reader-max-width']).toBe('76rem')
+    expect(defaultVars['--reader-surface']).toBeUndefined()
+    expect(defaultVars['--reader-on-surface']).toBeUndefined()
+    expect(defaultVars['--reader-on-surface-muted']).toBeUndefined()
+    expect(defaultVars['--reader-surface-container']).toBeUndefined()
+
+    for (const theme of ['sepia', 'warm', 'dark'] as const) {
+      const themedVars = resolveReaderTypographyVars({
+        ...DEFAULT_READER_PREFERENCES,
+        theme
+      })
+      expect(themedVars['--reader-surface']).toBeTruthy()
+      expect(themedVars['--reader-on-surface']).toBeTruthy()
+      expect(themedVars['--reader-on-surface-muted']).toBeTruthy()
+      expect(themedVars['--reader-surface-container']).toBeTruthy()
+      expect(themedVars['--reader-surface-container-hover']).toBeTruthy()
+    }
   })
 
   it('records bounded per-work chapter progress sorted by recency', () => {

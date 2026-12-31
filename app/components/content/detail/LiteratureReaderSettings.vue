@@ -5,11 +5,13 @@ import {
   READER_FONT_SIZES,
   READER_LINE_SPACINGS,
   READER_PAGE_WIDTHS,
+  READER_THEMES,
   type LiteratureReaderPreferences,
   type ReaderFontFamily,
   type ReaderFontSize,
   type ReaderLineSpacing,
-  type ReaderPageWidth
+  type ReaderPageWidth,
+  type ReaderTheme
 } from '../../../features/content/model/literatureReaderPreferences'
 
 defineProps<{
@@ -40,6 +42,10 @@ function selectSpacing(lineSpacing: ReaderLineSpacing) {
 function selectWidth(pageWidth: ReaderPageWidth) {
   emit('update', { pageWidth })
 }
+
+function selectTheme(theme: ReaderTheme) {
+  emit('update', { theme })
+}
 </script>
 
 <template>
@@ -66,6 +72,30 @@ function selectWidth(pageWidth: ReaderPageWidth) {
     </header>
 
     <div class="space-y-3 text-xs">
+      <!-- 主题 -->
+      <div class="space-y-1.5">
+        <span class="block font-medium text-[var(--md-sys-color-on-surface-variant)]">{{ t('literature.reader.settings.theme') }}</span>
+        <div class="grid grid-cols-2 gap-1.5 rounded-xl bg-[var(--md-sys-color-surface-container)] p-1">
+          <button
+            v-for="themeOpt in READER_THEMES"
+            :key="themeOpt"
+            type="button"
+            :data-testid="`literature-reader-theme-${themeOpt}`"
+            :aria-pressed="preferences.theme === themeOpt"
+            class="reader-seg-btn gap-1.5"
+            :class="{ 'is-active': preferences.theme === themeOpt }"
+            @click="selectTheme(themeOpt)"
+          >
+            <span
+              class="reader-theme-swatch"
+              :class="`reader-theme-swatch--${themeOpt}`"
+              aria-hidden="true"
+            />
+            <span>{{ t(`literature.reader.settings.themes.${themeOpt}`) }}</span>
+          </button>
+        </div>
+      </div>
+
       <!-- 字体 -->
       <div class="space-y-1.5">
         <span class="block font-medium text-[var(--md-sys-color-on-surface-variant)]">{{ t('literature.reader.settings.fontFamily') }}</span>
@@ -170,5 +200,25 @@ function selectWidth(pageWidth: ReaderPageWidth) {
   background: var(--md-sys-color-secondary-container);
   color: var(--md-sys-color-on-secondary-container);
   font-weight: 600;
+}
+.reader-theme-swatch {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline) 45%, transparent);
+}
+.reader-theme-swatch--default {
+  background: linear-gradient(135deg, var(--md-sys-color-surface) 50%, var(--md-sys-color-on-surface) 50%);
+}
+.reader-theme-swatch--sepia {
+  background: #f4ecd8;
+}
+.reader-theme-swatch--warm {
+  background: #fbf6ec;
+}
+.reader-theme-swatch--dark {
+  background: #181a1f;
 }
 </style>

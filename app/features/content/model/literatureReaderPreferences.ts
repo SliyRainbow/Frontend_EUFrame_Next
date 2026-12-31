@@ -16,11 +16,15 @@ export type ReaderLineSpacing = (typeof READER_LINE_SPACINGS)[number]
 export const READER_PAGE_WIDTHS = ['compact', 'standard', 'wide'] as const
 export type ReaderPageWidth = (typeof READER_PAGE_WIDTHS)[number]
 
+export const READER_THEMES = ['default', 'sepia', 'warm', 'dark'] as const
+export type ReaderTheme = (typeof READER_THEMES)[number]
+
 export interface LiteratureReaderPreferences {
   fontFamily: ReaderFontFamily
   fontSize: ReaderFontSize
   lineSpacing: ReaderLineSpacing
   pageWidth: ReaderPageWidth
+  theme: ReaderTheme
 }
 
 export interface LiteratureReadingProgressEntry {
@@ -46,7 +50,8 @@ export const DEFAULT_READER_PREFERENCES: Readonly<LiteratureReaderPreferences> =
   fontFamily: 'sans',
   fontSize: 'md',
   lineSpacing: 'normal',
-  pageWidth: 'standard'
+  pageWidth: 'standard',
+  theme: 'default'
 })
 
 const MAX_PROGRESS_WORKS = 80
@@ -95,7 +100,8 @@ export function normalizeReaderPreferences(raw: unknown): LiteratureReaderPrefer
     fontFamily: pickAllowed(record.fontFamily, READER_FONT_FAMILIES, DEFAULT_READER_PREFERENCES.fontFamily),
     fontSize: pickAllowed(record.fontSize, READER_FONT_SIZES, DEFAULT_READER_PREFERENCES.fontSize),
     lineSpacing: pickAllowed(record.lineSpacing, READER_LINE_SPACINGS, DEFAULT_READER_PREFERENCES.lineSpacing),
-    pageWidth: pickAllowed(record.pageWidth, READER_PAGE_WIDTHS, DEFAULT_READER_PREFERENCES.pageWidth)
+    pageWidth: pickAllowed(record.pageWidth, READER_PAGE_WIDTHS, DEFAULT_READER_PREFERENCES.pageWidth),
+    theme: pickAllowed(record.theme, READER_THEMES, DEFAULT_READER_PREFERENCES.theme)
   }
 }
 
@@ -104,6 +110,7 @@ export function isDefaultReaderPreferences(prefs: LiteratureReaderPreferences): 
     && prefs.fontSize === DEFAULT_READER_PREFERENCES.fontSize
     && prefs.lineSpacing === DEFAULT_READER_PREFERENCES.lineSpacing
     && prefs.pageWidth === DEFAULT_READER_PREFERENCES.pageWidth
+    && prefs.theme === DEFAULT_READER_PREFERENCES.theme
 }
 
 /** 将阅读偏好映射为阅读区局部 CSS 变量，不污染全局页面样式。 */
@@ -128,11 +135,39 @@ export function resolveReaderTypographyVars(prefs: LiteratureReaderPreferences):
     standard: '64rem',
     wide: '76rem'
   }
-  return {
+  const themeMap: Record<Exclude<ReaderTheme, 'default'>, Record<string, string>> = {
+    sepia: {
+      '--reader-surface': '#f4ecd8',
+      '--reader-on-surface': '#3b2f1e',
+      '--reader-on-surface-muted': '#6b5b43',
+      '--reader-surface-container': '#ebe0c6',
+      '--reader-surface-container-hover': '#e2d4b4'
+    },
+    warm: {
+      '--reader-surface': '#fbf6ec',
+      '--reader-on-surface': '#2d261e',
+      '--reader-on-surface-muted': '#635849',
+      '--reader-surface-container': '#f3ead8',
+      '--reader-surface-container-hover': '#eadec7'
+    },
+    dark: {
+      '--reader-surface': '#181a1f',
+      '--reader-on-surface': '#e4e6eb',
+      '--reader-on-surface-muted': '#9ca3af',
+      '--reader-surface-container': '#22252c',
+      '--reader-surface-container-hover': '#2b2f38'
+    }
+  }
+  const baseVars: Record<string, string> = {
     '--reader-font-family': fontMap[prefs.fontFamily],
     '--reader-font-size': sizeMap[prefs.fontSize],
     '--reader-line-height': spacingMap[prefs.lineSpacing],
     '--reader-max-width': widthMap[prefs.pageWidth]
+  }
+  if (prefs.theme === 'default') return baseVars
+  return {
+    ...baseVars,
+    ...themeMap[prefs.theme]
   }
 }
 
