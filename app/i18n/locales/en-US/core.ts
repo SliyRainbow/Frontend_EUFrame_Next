@@ -111,7 +111,16 @@ export default {
       empty: 'Pick an image first',
       processing: 'Processing...',
       confirm: 'Apply',
-      failed: 'Could not crop the image'
+      failed: 'Could not crop the image',
+      stageLabel: 'Image crop area',
+      controlsLabel: 'Crop adjustment controls',
+      moveUp: 'Move crop up',
+      moveDown: 'Move crop down',
+      moveLeft: 'Move crop left',
+      moveRight: 'Move crop right',
+      zoomIn: 'Zoom in',
+      zoomOut: 'Zoom out',
+      reset: 'Reset crop'
     },
     mediaPlayer: {
       play: 'Play video',

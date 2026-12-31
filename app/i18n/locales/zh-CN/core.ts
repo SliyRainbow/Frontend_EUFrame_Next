@@ -113,7 +113,16 @@ export default {
       empty: '请先选择图片',
       processing: '处理中...',
       confirm: '完成裁剪',
-      failed: '裁剪失败'
+      failed: '裁剪失败',
+      stageLabel: '图片裁剪区域',
+      controlsLabel: '裁剪调整控制',
+      moveUp: '向上移动裁剪区域',
+      moveDown: '向下移动裁剪区域',
+      moveLeft: '向左移动裁剪区域',
+      moveRight: '向右移动裁剪区域',
+      zoomIn: '放大图片',
+      zoomOut: '缩小图片',
+      reset: '重置裁剪'
     },
     mediaPlayer: {
       play: '播放视频',
