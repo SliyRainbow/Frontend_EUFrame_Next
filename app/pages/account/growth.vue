@@ -16,9 +16,10 @@ import { useSeo } from '../../composables/ui/useSeo'
 import { EXP_LOG_RETENTION_DAYS, useExperienceLogs } from '../../composables/user/useExperienceLogs'
 import { useGrowth } from '../../composables/user/useGrowth'
 import type { GrowthTaskVO } from '../../features/user/api/growth'
+import { formatBusinessDateTime } from '../../utils/dateTime'
 
 definePageMeta({})
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const { isAuthenticated } = useAuthSession()
 const { stats, levelRules, pending: growthPending, error: growthError, load: loadGrowth } = useGrowth()
 
@@ -27,8 +28,12 @@ useSeo({
   robots: 'noindex,follow'
 })
 
+function retryLoadGrowth() {
+  void loadGrowth().catch(() => undefined)
+}
+
 onMounted(() => {
-  if (isAuthenticated.value) void loadGrowth()
+  if (isAuthenticated.value) retryLoadGrowth()
 })
 
 type GrowthTab = 'tasks' | 'logs'
@@ -222,7 +227,7 @@ onBeforeUnmount(() => {
           compact
           :message="t('account.growth.level.loadFailed')"
           :pending="growthPending || undefined"
-          @retry="loadGrowth"
+          @retry="retryLoadGrowth"
         />
 
         <template v-else>
@@ -400,7 +405,7 @@ onBeforeUnmount(() => {
           compact
           :message="t('account.growth.level.loadFailed')"
           :pending="growthPending || undefined"
-          @retry="loadGrowth"
+          @retry="retryLoadGrowth"
         />
         <EmptyState v-else-if="levelStepsState === 'empty'" class="relative z-10" compact icon="i-lucide-trending-up" :message="t('account.growth.level.empty')" />
         <div
@@ -510,7 +515,17 @@ onBeforeUnmount(() => {
             </ul>
           </div>
 
-          <section v-if="dailyTasks.length">
+          <LoadErrorState
+            v-else-if="growthError"
+            data-testid="growth-tasks-error"
+            compact
+            :message="t('account.growth.tasks.loadFailed')"
+            :pending="growthPending || undefined"
+            @retry="retryLoadGrowth"
+          />
+
+          <template v-else>
+            <section v-if="dailyTasks.length">
             <div class="mb-3 flex flex-wrap items-baseline gap-2">
               <h3 class="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
                 {{ t('account.growth.tasks.daily') }}
@@ -615,7 +630,8 @@ onBeforeUnmount(() => {
             </ul>
           </section>
 
-          <EmptyState v-if="!statsLoading && !dailyTasks.length && !onceTasks.length" plain icon="i-lucide-list-checks" :message="t('account.growth.tasks.empty')" />
+            <EmptyState v-if="!dailyTasks.length && !onceTasks.length" plain icon="i-lucide-list-checks" :message="t('account.growth.tasks.empty')" />
+          </template>
         </div>
 
         <div v-else>
@@ -643,7 +659,7 @@ onBeforeUnmount(() => {
           <ul v-else data-testid="growth-logs-list" class="divide-y divide-[var(--md-sys-color-outline-variant)]/35">
             <li v-for="(log, idx) in expLogs" :key="idx" class="flex items-center justify-between gap-3 py-3 text-sm first:pt-0 last:pb-0">
               <div class="min-w-0 flex-1 truncate text-[var(--md-sys-color-on-surface)]">{{ log.description }}</div>
-              <span class="shrink-0 text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]">{{ log.createTime }}</span>
+              <span class="shrink-0 text-xs tabular-nums text-[var(--md-sys-color-on-surface-variant)]">{{ formatBusinessDateTime(log.createTime, locale) }}</span>
               <span
                 :class="[
                   'shrink-0 font-bold tabular-nums',
