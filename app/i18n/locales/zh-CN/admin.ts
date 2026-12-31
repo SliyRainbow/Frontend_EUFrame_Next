@@ -470,6 +470,8 @@ export default {
         empty: '当前版块暂无版主',
         grant: '任命',
         revoke: '移除',
+        revokeConfirmTitle: '确认移除版主？',
+        revokeConfirmMessage: '确定要移除 {user} 在「{board}」的版主身份吗？移除后对方将立即失去该版块的管理权限。',
         searchLabel: '搜索用户',
         searchHint: '输入昵称或用户名检索并任命版主'
       },

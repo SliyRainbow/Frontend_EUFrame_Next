@@ -426,6 +426,8 @@ export default {
         preview: '买家看到：{label}',
         save: '保存满减',
         withdraw: '撤掉满减',
+        withdrawConfirmTitle: '确认撤掉满减？',
+        withdrawConfirmMessage: '撤掉后活动将立即结束，买家新下单不再享受这项满减优惠。',
         saved: '满减已保存',
         withdrawn: '满减已撤掉',
         loadFailed: '满减设置加载失败',

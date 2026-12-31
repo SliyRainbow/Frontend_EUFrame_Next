@@ -11,6 +11,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import StatusBadge, { type StatusTone } from '../ui/StatusBadge.vue'
 import DateTimeField from '../ui/DateTimeField.vue'
+import ConfirmDialog from '../ui/ConfirmDialog.vue'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { useFeedback } from '../../composables/ui/useFeedback'
@@ -51,6 +52,7 @@ const loaded = ref(false)
 const loading = ref(false)
 const failed = ref(false)
 const busy = ref(false)
+const withdrawConfirmOpen = ref(false)
 
 /** 表单此刻描述的满减。 */
 const draft = computed<SpendDiscount>(() => ({
@@ -135,14 +137,17 @@ async function withdraw() {
     if (!request.current() && error instanceof ApiError) error.silent = true
     // 全局错误钩子已提示
   } finally {
-    if (request.current()) busy.value = false
+    if (request.current()) {
+      busy.value = false
+      withdrawConfirmOpen.value = false
+    }
     request.finish()
   }
 }
 
 watch(sessionKey, () => {
   fill(null)
-  loaded.value = loading.value = failed.value = busy.value = false
+  loaded.value = loading.value = failed.value = busy.value = withdrawConfirmOpen.value = false
   if (mounted && isAuthenticated.value) void load()
 }, { flush: 'sync' })
 onMounted(() => { mounted = true; void load() })
@@ -262,11 +267,24 @@ onMounted(() => { mounted = true; void load() })
           type="button"
           data-testid="merchant-spend-discount-withdraw"
           :disabled="busy || undefined"
-          @click="withdraw"
+          @click="withdrawConfirmOpen = true"
         >
           {{ t('merchant.promotions.spendDiscount.withdraw') }}
         </md-outlined-button>
       </div>
     </form>
+
+    <ConfirmDialog
+      :open="withdrawConfirmOpen"
+      test-id="merchant-spend-discount-withdraw-dialog"
+      confirm-test-id="merchant-spend-discount-withdraw-confirm"
+      tone="danger"
+      :title="t('merchant.promotions.spendDiscount.withdrawConfirmTitle')"
+      :message="t('merchant.promotions.spendDiscount.withdrawConfirmMessage')"
+      :confirm-label="t('merchant.promotions.spendDiscount.withdraw')"
+      :submitting="busy"
+      @close="!busy && (withdrawConfirmOpen = false)"
+      @confirm="withdraw"
+    />
   </section>
 </template>

@@ -130,17 +130,44 @@ describe('MerchantSpendDiscountForm', () => {
     expect(wrapper.get('[data-testid="merchant-spend-discount-status"]').text()).toBe('进行中')
   })
 
-  it('withdraws a running offer as a whole', async () => {
+  it('requires confirmation before withdrawing a running offer as a whole', async () => {
     api.fetchSpendDiscount.mockResolvedValue({ tiers: [{ threshold: '100.00', discount: '10.00' }], startsAt: null, endsAt: null })
     const wrapper = mount(MerchantSpendDiscountForm, { global })
     await flushPromises()
 
     await wrapper.get('[data-testid="merchant-spend-discount-withdraw"]').trigger('click')
+    expect(wrapper.find('[data-testid="merchant-spend-discount-withdraw-dialog"]').exists()).toBe(true)
+    expect(api.cancelSpendDiscount).not.toHaveBeenCalled()
+
+    await wrapper.get('[data-testid="merchant-spend-discount-withdraw-dialog"] md-text-button').trigger('click')
+    expect(wrapper.find('[data-testid="merchant-spend-discount-withdraw-dialog"]').exists()).toBe(false)
+    expect(api.cancelSpendDiscount).not.toHaveBeenCalled()
+
+    await wrapper.get('[data-testid="merchant-spend-discount-withdraw"]').trigger('click')
+    await wrapper.get('[data-testid="merchant-spend-discount-withdraw-confirm"]').trigger('click')
     await flushPromises()
 
-    expect(api.cancelSpendDiscount).toHaveBeenCalled()
+    expect(api.cancelSpendDiscount).toHaveBeenCalledTimes(1)
     expect(feedback.success).toHaveBeenCalledWith('满减已撤掉')
+    expect(wrapper.find('[data-testid="merchant-spend-discount-withdraw-dialog"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="merchant-spend-discount-withdraw"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('closes the withdraw confirmation dialog on logout', async () => {
+    api.fetchSpendDiscount.mockResolvedValue({ tiers: [{ threshold: '100', discount: '10' }], startsAt: null, endsAt: null })
+    const wrapper = mount(MerchantSpendDiscountForm, { global })
+    await flushPromises()
+
+    await wrapper.get('[data-testid="merchant-spend-discount-withdraw"]').trigger('click')
+    expect(wrapper.find('[data-testid="merchant-spend-discount-withdraw-dialog"]').exists()).toBe(true)
+
+    useAuthSession().invalidateSession()
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="merchant-spend-discount-withdraw-dialog"]').exists()).toBe(false)
+    expect(api.cancelSpendDiscount).not.toHaveBeenCalled()
+    wrapper.unmount()
   })
 
   it('discards a cancelled offer response after logout', async () => {
@@ -150,10 +177,12 @@ describe('MerchantSpendDiscountForm', () => {
     const wrapper = mount(MerchantSpendDiscountForm, { global })
     await flushPromises()
     await wrapper.get('[data-testid="merchant-spend-discount-withdraw"]').trigger('click')
+    await wrapper.get('[data-testid="merchant-spend-discount-withdraw-confirm"]').trigger('click')
     useAuthSession().invalidateSession()
     finish()
     await flushPromises()
     expect(wrapper.find('[data-testid="merchant-spend-discount-form"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="merchant-spend-discount-withdraw-dialog"]').exists()).toBe(false)
     expect(feedback.success).not.toHaveBeenCalled()
     wrapper.unmount()
   })
