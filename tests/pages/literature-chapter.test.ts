@@ -440,4 +440,162 @@ describe('literature chapter reader page', () => {
       vi.useRealTimers()
     }
   })
+
+  it('lazy-loads work comments only when expanded, toggles open/closed, and caches fetched comments', async () => {
+    const workWithComments = () => ({
+      ...article(),
+      stats: { views: 1, likes: 0, comments: 2, favorites: 0 }
+    })
+    let commentFetchCount = 0
+    const fetch = vi.fn(async (url: string) => {
+      if (url === '/api/v1/content/articles/9') return { data: workWithComments() }
+      if (url === '/api/v1/content/articles/9/chapters/12') return { data: chapter() }
+      if (url.startsWith('/api/v1/interaction/articles/9/comments?')) {
+        commentFetchCount += 1
+        return {
+          data: {
+            items: [
+              {
+                id: 501,
+                userId: 33,
+                author: '紫悦读者',
+                avatarUrl: null,
+                content: '这一章的收尾很有力量！',
+                createdAt: '2026-08-03T10:00:00Z',
+                likes: 4,
+                liked: false,
+                replyToUserId: null,
+                replyToUser: null,
+                children: [],
+                childCount: 0
+              }
+            ],
+            nextCursor: null,
+            hasMore: false
+          }
+        }
+      }
+      if (url.startsWith('/api/v1/decorations/appearances')) {
+        return { data: {} }
+      }
+      throw new Error(`unexpected request ${url}`)
+    })
+    ;(globalThis as Record<string, unknown>).$fetch = fetch
+
+    const wrapper = await mountPage()
+    const toggle = wrapper.get('[data-testid="literature-chapter-comments-toggle"]')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    expect(toggle.attributes('aria-controls')).toBe('literature-chapter-comments-panel')
+    expect(wrapper.get('[data-testid="literature-chapter-comments-count"]').text()).toBe('2')
+    expect(wrapper.find('[data-testid="literature-chapter-comments-panel"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="comment-panel"]').exists()).toBe(false)
+    expect(commentFetchCount).toBe(0)
+
+    // Expand comments -> fetches work comments for article 9 and mounts CommentPanel
+    await toggle.trigger('click')
+    await flushPromises()
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    expect(commentFetchCount).toBe(1)
+    expect(fetch.mock.calls.some(call => String(call[0]).startsWith('/api/v1/interaction/articles/9/comments?'))).toBe(true)
+    const panel = wrapper.get('[data-testid="comment-panel"]')
+    expect(panel.text()).toContain('紫悦读者')
+    expect(panel.text()).toContain('这一章的收尾很有力量！')
+
+    // Collapse comments -> unmounts CommentPanel
+    await toggle.trigger('click')
+    await flushPromises()
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    expect(wrapper.find('[data-testid="literature-chapter-comments-panel"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="comment-panel"]').exists()).toBe(false)
+
+    // Re-expand -> reuses already-loaded comments without refetching
+    await toggle.trigger('click')
+    await flushPromises()
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    expect(commentFetchCount).toBe(1)
+    expect(wrapper.get('[data-testid="comment-panel"]').text()).toContain('这一章的收尾很有力量！')
+    wrapper.unmount()
+  })
+
+  it('preserves reading scroll position and saved reading progress when expanding and collapsing comments', async () => {
+    const ScrolledHost = defineComponent({
+      components: { ChapterPage },
+      template: '<div data-testid="app-content"><Suspense><ChapterPage /></Suspense></div>'
+    })
+
+    window.localStorage.setItem(READING_PROGRESS_STORAGE_KEY, JSON.stringify({
+      9: { chapterId: '12', scrollRatio: 0.5, updatedAt: 5000 }
+    }))
+    const fetch = vi.fn(async (url: string) => {
+      if (url === '/api/v1/content/articles/9') return { data: article() }
+      if (url === '/api/v1/content/articles/9/chapters/12') return { data: chapter() }
+      if (url.startsWith('/api/v1/interaction/articles/9/comments?')) {
+        return { data: { items: [], nextCursor: null, hasMore: false } }
+      }
+      throw new Error(`unexpected request ${url}`)
+    })
+    ;(globalThis as Record<string, unknown>).$fetch = fetch
+
+    const wrapper = mount(ScrolledHost, { global })
+    const scroller = wrapper.get('[data-testid="app-content"]').element as HTMLElement
+    let currentScrollHeight = 1800
+    Object.defineProperty(scroller, 'scrollHeight', { configurable: true, get: () => currentScrollHeight })
+    Object.defineProperty(scroller, 'clientHeight', { configurable: true, value: 800 })
+    await flushPromises()
+
+    expect(scroller.scrollTop).toBe(500)
+    scroller.scrollTop = 750
+    scroller.dispatchEvent(new Event('scroll'))
+    expect(JSON.parse(window.localStorage.getItem(READING_PROGRESS_STORAGE_KEY) ?? '{}')['9']?.scrollRatio).toBe(0.75)
+
+    const toggle = wrapper.get('[data-testid="literature-chapter-comments-toggle"]')
+    currentScrollHeight = 2600
+    await toggle.trigger('click')
+    await flushPromises()
+
+    expect(scroller.scrollTop).toBe(750)
+    expect(JSON.parse(window.localStorage.getItem(READING_PROGRESS_STORAGE_KEY) ?? '{}')['9']).toMatchObject({
+      chapterId: '12',
+      scrollRatio: 0.75
+    })
+
+    currentScrollHeight = 1800
+    await toggle.trigger('click')
+    await flushPromises()
+
+    expect(scroller.scrollTop).toBe(750)
+    expect(JSON.parse(window.localStorage.getItem(READING_PROGRESS_STORAGE_KEY) ?? '{}')['9']).toMatchObject({
+      chapterId: '12',
+      scrollRatio: 0.75
+    })
+    wrapper.unmount()
+  })
+
+  it('shows a compact retry state when loading chapter comments fails and recovers on retry', async () => {
+    let attempt = 0
+    const fetch = vi.fn(async (url: string) => {
+      if (url === '/api/v1/content/articles/9') return { data: article() }
+      if (url === '/api/v1/content/articles/9/chapters/12') return { data: chapter() }
+      if (url.startsWith('/api/v1/interaction/articles/9/comments?')) {
+        attempt += 1
+        if (attempt === 1) throw httpFailure(500, 'api.internal_error')
+        return { data: { items: [], nextCursor: null, hasMore: false } }
+      }
+      throw new Error(`unexpected request ${url}`)
+    })
+    ;(globalThis as Record<string, unknown>).$fetch = fetch
+
+    const wrapper = await mountPage()
+    await wrapper.get('[data-testid="literature-chapter-comments-toggle"]').trigger('click')
+    await flushPromises()
+
+    const retryBtn = wrapper.get('[data-testid="literature-chapter-comments-retry"]')
+    expect(wrapper.find('[data-testid="comment-panel"]').exists()).toBe(false)
+
+    await retryBtn.trigger('click')
+    await flushPromises()
+    expect(attempt).toBe(2)
+    expect(wrapper.find('[data-testid="comment-panel"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
 })
