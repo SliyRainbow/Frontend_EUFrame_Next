@@ -57,11 +57,16 @@ const global = {
 let hits: Record<string, number>
 /** 作品栏目返回的内容（搜索视图的线上形态），默认空；需要渲染卡片的用例自己填 */
 let works: unknown[]
+let worksTotalPages: number
+let worksError: unknown
+let worksLoadMoreError: unknown
 let userTopics: unknown[]
+let postsError: unknown
 let userComments: unknown[]
 let favoriteTopics: unknown[]
 let favoriteArticles: unknown[]
 let favoriteTotalPages: number
+let favoritesError: unknown
 let failCollectionMutation: boolean
 let articleMembershipIds: string[]
 let userCollectionFolders: Array<{
@@ -92,7 +97,11 @@ let profileStorefront: { merchantId: string | number; shopName?: string | null; 
 function stubFetch() {
   hits = {}
   works = []
+  worksTotalPages = 1
+  worksError = null
+  worksLoadMoreError = null
   userTopics = []
+  postsError = null
   userComments = [
     { id: '11', content: '写得好', articleType: 'VIDEO', articleId: '955', articleTitle: '某视频', articleCover: null, createTime: '2026-09-01T00:00:00Z' },
     { id: '12', content: '这条跳不了', articleType: 'NOT_A_REAL_TYPE', articleId: '3', articleTitle: '未知类型', articleCover: null, createTime: '2026-09-01T00:00:00Z' }
@@ -100,6 +109,7 @@ function stubFetch() {
   favoriteTopics = []
   favoriteArticles = []
   favoriteTotalPages = 1
+  favoritesError = null
   failCollectionMutation = false
   articleMembershipIds = []
   userCollectionFolders = []
@@ -156,7 +166,10 @@ function stubFetch() {
     }
     if (url === '/api/v1/content/authors/7/articles') {
       worksQueries.push(options?.query)
-      return { data: page(works) }
+      const requestedPage = Number(options?.query?.page ?? 1)
+      if (requestedPage > 1 && worksLoadMoreError) throw worksLoadMoreError
+      if (worksError) throw worksError
+      return { data: { ...page(works), totalPages: worksTotalPages } }
     }
     if (url === '/api/v1/users/7/collections') return { data: userCollectionFolders }
     if (url === '/api/v1/collections' && options?.method === 'POST') {
@@ -199,9 +212,13 @@ function stubFetch() {
     }
     if (url === '/api/v1/collections/users/7/articles') {
       favoriteQueries.push(options?.query)
+      if (favoritesError) throw favoritesError
       return { data: { ...page(favoriteArticles), totalPages: favoriteTotalPages } }
     }
-    if (url === '/api/v1/forum/users/7/topics') return { data: { items: userTopics, nextCursor: null, hasMore: false } }
+    if (url === '/api/v1/forum/users/7/topics') {
+      if (postsError) throw postsError
+      return { data: { items: userTopics, nextCursor: null, hasMore: false } }
+    }
     if (url === '/api/v1/forum/topics/favorites') return { data: { items: favoriteTopics, nextCursor: null, hasMore: false } }
     if (url === '/api/v1/commerce/favorites') return { data: page([]) }
     if (url === '/api/v1/interaction/users/7/comments') {
@@ -930,5 +947,133 @@ describe('user home storefront CTA', () => {
     }
     const wrapper = await renderHome()
     expect(wrapper.find('[data-testid="user-home-storefront"]').exists()).toBe(false)
+  })
+})
+
+describe('user home tab load error and retry', () => {
+  beforeEach(() => {
+    resetNuxtImportMocks()
+    VIEWER.value = null
+    stubFetch()
+  })
+
+  function work(id: string, type: string, title: string) {
+    return {
+      id, authorId: '7', authorNickname: '阿绫', authorAvatar: null, title, summary: null, coverUrl: null,
+      type, rating: 'GENERAL', tags: [], viewCount: 1, likeCount: 0,
+      createdAt: '2026-09-01T00:00:00Z', updatedAt: '2026-09-01T00:00:00Z'
+    }
+  }
+
+  function topic(id: string, title: string) {
+    return {
+      id,
+      boardSlug: 'general',
+      boardName: '综合讨论',
+      type: 'DISCUSSION',
+      status: 'PUBLISHED',
+      solved: false,
+      title,
+      excerpt: '动态正文摘要',
+      coverImage: '',
+      author: { id: '7', displayName: '阿绫', avatarUrl: '' },
+      labels: [],
+      pinnedScope: 'NONE',
+      featured: false,
+      locked: false,
+      viewCount: 12,
+      replyCount: 1,
+      favoriteCount: 0,
+      scoreTotal: 0,
+      lastReplyAt: '2026-09-02T00:00:00Z',
+      createdAt: '2026-09-01T00:00:00Z'
+    }
+  }
+
+  it('renders LoadErrorState when a profile tab fails to load and retries on click', async () => {
+    postsError = new Error('network error')
+    const wrapper = await renderHome({ tab: 'posts' })
+
+    const errorPanel = wrapper.get('[data-testid="user-tab-error"]')
+    expect(errorPanel.text()).toContain('帖子加载失败')
+    expect(wrapper.find('[data-testid="user-home-topics-grid"]').exists()).toBe(false)
+
+    const hitsBeforeRetry = hits['/api/v1/forum/users/7/topics'] ?? 0
+    postsError = null
+    userTopics = [topic('401', '重试后加载成功的动态')]
+    await wrapper.get('[data-testid="user-tab-retry"]').trigger('click')
+    await flushPromises()
+
+    expect(hits['/api/v1/forum/users/7/topics']).toBe(hitsBeforeRetry + 1)
+    expect(wrapper.find('[data-testid="user-tab-error"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="user-home-topics-grid"]').text()).toContain('重试后加载成功的动态')
+  })
+
+  it('renders LoadErrorState when switching Works filter fails and retries with the active filter', async () => {
+    works = [work('101', 'VIDEO', '初始视频')]
+    const wrapper = await renderHome()
+    expect(wrapper.findAll('[data-testid="mixed-content-card"]')).toHaveLength(1)
+
+    worksError = new Error('network error')
+    await wrapper.get('[data-testid="works-type-chip-video"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="user-tab-error"]').text()).toContain('用户作品加载失败')
+    expect(wrapper.find('[data-testid="user-home-content-masonry"]').exists()).toBe(false)
+
+    worksError = null
+    works = [work('202', 'VIDEO', '重试后的视频')]
+    await wrapper.get('[data-testid="user-tab-retry"]').trigger('click')
+    await flushPromises()
+
+    expect(worksQueries.at(-1)).toEqual({ page: 1, size: 20, type: 'VIDEO' })
+    expect(wrapper.find('[data-testid="user-tab-error"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="user-home-content-masonry"]').text()).toContain('重试后的视频')
+  })
+
+  it('renders LoadErrorState when a favorites folder fails to load and retries with the active folder', async () => {
+    VIEWER.value = { id: '7' }
+    userCollectionFolders = [
+      { id: '101', name: '默认收藏夹', description: null, visibility: 'PUBLIC', isDefault: true, itemCount: 1, createdAt: '2026-09-01T00:00:00Z', updatedAt: '2026-09-01T00:00:00Z' }
+    ]
+    favoritesError = new Error('network error')
+
+    const wrapper = await renderHome({ tab: 'favorites', folder: '101' })
+    expect(wrapper.get('[data-testid="user-tab-error"]').text()).toContain('用户收藏加载失败')
+
+    favoritesError = null
+    favoriteArticles = [work('301', 'VIDEO', '收藏的视频')]
+    await wrapper.get('[data-testid="user-tab-retry"]').trigger('click')
+    await flushPromises()
+
+    expect(favoriteQueries.at(-1)).toMatchObject({ page: 1, collectionId: '101' })
+    expect(wrapper.find('[data-testid="user-tab-error"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="user-home-content-masonry"]').text()).toContain('收藏的视频')
+  })
+
+  it('preserves displayed items and shows a compact inline retry prompt when load more fails', async () => {
+    works = [work('101', 'VIDEO', '第一页视频')]
+    worksTotalPages = 2
+    const wrapper = await renderHome()
+    expect(wrapper.findAll('[data-testid="mixed-content-card"]')).toHaveLength(1)
+
+    worksLoadMoreError = new Error('network error')
+    await wrapper.get('[data-testid="user-home-load-more"]').trigger('click')
+    await flushPromises()
+
+    // Existing items stay visible and full-panel error is NOT shown
+    expect(wrapper.find('[data-testid="user-tab-error"]').exists()).toBe(false)
+    expect(wrapper.findAll('[data-testid="mixed-content-card"]')).toHaveLength(1)
+    expect(wrapper.get('[data-testid="user-tab-load-more-error"]').text()).toContain('用户作品加载失败')
+
+    worksLoadMoreError = null
+    works = [work('102', 'VIDEO', '第二页视频')]
+    await wrapper.get('[data-testid="user-tab-load-more-retry"]').trigger('click')
+    await flushPromises()
+
+    expect(worksQueries.at(-1)).toEqual({ page: 2, size: 20, type: undefined })
+    expect(wrapper.find('[data-testid="user-tab-load-more-error"]').exists()).toBe(false)
+    expect(wrapper.findAll('[data-testid="mixed-content-card"]')).toHaveLength(2)
+    expect(wrapper.get('[data-testid="user-home-content-masonry"]').text()).toContain('第二页视频')
   })
 })

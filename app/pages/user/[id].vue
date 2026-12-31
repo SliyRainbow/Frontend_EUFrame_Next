@@ -564,6 +564,23 @@ async function loadFavoriteKind(id: number | string) {
   }
 }
 
+async function retryActiveTab() {
+  const id = userId.value
+  if (!id || restricted.value) return
+  if (activeTab.value === 'works') {
+    return content.selectWorksType(id, content.worksType.value)
+  }
+  if (activeTab.value === 'favorites' && favoriteKind.value === 'articles') {
+    void userFolders.load(id)
+    return content.reloadFavorites(id, {
+      collectionId: selectedFolderId.value,
+      type: collectionType.value,
+      keyword: collectionKeyword.value
+    })
+  }
+  return loadTab(activeTab.value, id)
+}
+
 async function loadMoreActive() {
   const id = userId.value
   if (!id) return
@@ -626,6 +643,11 @@ const panelKind = computed<PanelKind>(() => {
 
 const showTabSkeleton = computed(() => activeSlot.value.pending.value && !activeSlot.value.loaded.value)
 const showTabEmpty    = computed(() => activeSlot.value.loaded.value && activeSlot.value.items.value.length === 0)
+const activeTabErrorMessage = computed(() =>
+  activeSlot.value.error.value
+    ? resolveErrorMessage(activeSlot.value.error.value, t, 'common.loadFailed')
+    : ''
+)
 
 const hasMoreActive = computed(() => {
   switch (activeTab.value) {
@@ -1039,6 +1061,15 @@ function onMessage() {
               : t(activeTab === 'favorites' && !isSelf ? 'userHome.empty.publicFavorites' : `userHome.empty.${activeTab}`)"
           />
 
+          <LoadErrorState
+            v-else-if="activeSlot.error.value && activeSlot.items.value.length === 0"
+            data-testid="user-tab-error"
+            retry-test-id="user-tab-retry"
+            :message="activeTabErrorMessage"
+            :pending="activeSlot.pending.value"
+            @retry="retryActiveTab"
+          />
+
           <template v-else>
             <!--
               作品/收藏是异构列表（视频、文学、游戏、图集、音乐混在一起），各分区卡片高度天生不同，
@@ -1099,7 +1130,17 @@ function onMessage() {
               <template #default="{ item }"><UserCard :data="item" /></template>
             </CardList>
 
-            <div v-if="hasMoreActive" class="mt-5 flex justify-center">
+            <LoadErrorState
+              v-if="activeSlot.error.value"
+              data-testid="user-tab-load-more-error"
+              retry-test-id="user-tab-load-more-retry"
+              compact
+              class="mt-5"
+              :message="activeTabErrorMessage"
+              :pending="activeSlot.pending.value"
+              @retry="loadMoreActive"
+            />
+            <div v-else-if="hasMoreActive" class="mt-5 flex justify-center">
               <button
                 type="button"
                 data-testid="user-home-load-more"
