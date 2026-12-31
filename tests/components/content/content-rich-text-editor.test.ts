@@ -110,6 +110,130 @@ describe('ContentRichTextEditor', () => {
     expect(wrapper.get('[role="alert"]').text()).toContain('5')
   })
 
+  it('allows deletion when content already exceeds maxLength while still blocking growth', async () => {
+    const wrapper = await mountEditor('<p>1234567</p>', 5)
+    const editor = exposedEditor(wrapper) as unknown as {
+      commands: {
+        insertContent: (content: string) => boolean
+        deleteRange: (range: { from: number; to: number }) => boolean
+      }
+    }
+
+    editor.commands.insertContent('8')
+    await nextTick()
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+    expect(wrapper.get('[role="alert"]').text()).toContain('5')
+
+    editor.commands.deleteRange({ from: 7, to: 8 })
+    await nextTick()
+    expect(wrapper.emitted('update:modelValue')?.at(-1)?.[0]).toBe('<p>123456</p>')
+
+    const emissionsBefore = wrapper.emitted('update:modelValue')?.length ?? 0
+    editor.commands.insertContent('9')
+    await nextTick()
+    expect(wrapper.emitted('update:modelValue')?.length ?? 0).toBe(emissionsBefore)
+    expect(wrapper.get('[role="alert"]').text()).toContain('5')
+    wrapper.unmount()
+  })
+
+  it('does not rescan document text for characterCount on cursor or selection moves', async () => {
+    const wrapper = await mountEditor('<p>Hello world</p>')
+    const editor = exposedEditor(wrapper) as unknown as {
+      commands: { setTextSelection: (pos: number | { from: number; to: number }) => boolean }
+      state: { doc: { textBetween: (...args: unknown[]) => string } }
+    }
+    expect(wrapper.get('[data-testid="body-editor-count"]').text()).toContain('11')
+
+    const textBetweenSpy = vi.spyOn(editor.state.doc, 'textBetween')
+    editor.commands.setTextSelection(2)
+    editor.commands.setTextSelection(6)
+    editor.commands.setTextSelection({ from: 2, to: 8 })
+    await nextTick()
+
+    expect(textBetweenSpy).not.toHaveBeenCalled()
+    textBetweenSpy.mockRestore()
+    wrapper.unmount()
+  })
+
+  it('coalesces characterCount refreshes via requestAnimationFrame and cancels pending frames on unmount', async () => {
+    const callbacks = new Map<number, FrameRequestCallback>()
+    let nextFrameId = 1
+    const rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb: FrameRequestCallback) => {
+      const id = nextFrameId++
+      callbacks.set(id, cb)
+      return id
+    })
+    const cancelSpy = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id: number) => {
+      callbacks.delete(id)
+    })
+
+    try {
+      const wrapper = await mountEditor('<p>Hi</p>')
+      const editor = exposedEditor(wrapper) as unknown as {
+        commands: { insertContent: (content: string) => boolean }
+        state: { doc: { textBetween: (...args: unknown[]) => string } }
+      }
+      expect(wrapper.get('[data-testid="body-editor-count"]').text()).toContain('2')
+
+      rafSpy.mockClear()
+      cancelSpy.mockClear()
+      callbacks.clear()
+
+      editor.commands.insertContent('a')
+      editor.commands.insertContent('b')
+      // characterCount is deferred to RAF rather than scanning synchronously on each keystroke
+      expect(wrapper.get('[data-testid="body-editor-count"]').text()).toContain('2')
+      expect(rafSpy).toHaveBeenCalled()
+
+      const textBetweenSpy = vi.spyOn(editor.state.doc, 'textBetween')
+      const pending = [...callbacks.entries()]
+      callbacks.clear()
+      pending.forEach(([, cb]) => cb(16))
+      await nextTick()
+      // Both edits coalesced into a single document textBetween scan
+      expect(textBetweenSpy).toHaveBeenCalledTimes(1)
+      expect(wrapper.get('[data-testid="body-editor-count"]').text()).toContain('4')
+      textBetweenSpy.mockRestore()
+
+      cancelSpy.mockClear()
+      callbacks.clear()
+      editor.commands.insertContent('c')
+      const scheduledBeforeUnmount = [...callbacks.keys()]
+      expect(scheduledBeforeUnmount.length).toBeGreaterThan(0)
+      wrapper.unmount()
+      expect(cancelSpy).toHaveBeenCalled()
+      const cancelledIds = cancelSpy.mock.calls.map(([id]) => id)
+      expect(scheduledBeforeUnmount.some(id => cancelledIds.includes(id))).toBe(true)
+    } finally {
+      rafSpy.mockRestore()
+      cancelSpy.mockRestore()
+    }
+  })
+
+  it('skips duplicate getHTML serialization on parent v-model echo and syncs on external prop changes', async () => {
+    const wrapper = await mountEditor('<p>Start</p>')
+    const editor = exposedEditor(wrapper) as unknown as {
+      commands: { insertContent: (content: string) => boolean }
+      getHTML: () => string
+    }
+    const getHtmlSpy = vi.spyOn(editor, 'getHTML')
+
+    editor.commands.insertContent('!')
+    const emitted = wrapper.emitted('update:modelValue')?.at(-1)?.[0]
+    expect(typeof emitted).toBe('string')
+    expect(getHtmlSpy).toHaveBeenCalledTimes(1)
+
+    await wrapper.setProps({ modelValue: emitted as string })
+    expect(getHtmlSpy).toHaveBeenCalledTimes(1)
+
+    await wrapper.setProps({ modelValue: '<p>External replacement</p>' })
+    expect(wrapper.get('[data-testid="body-editor-count"]').text()).toContain('20')
+    expect(editor.getHTML()).toBe('<p>External replacement</p>')
+
+    getHtmlSpy.mockRestore()
+    wrapper.unmount()
+  })
+
   it('keeps images already in the body instead of dropping them on load', async () => {
     const html = '<p>插图前<img src="https://cdn.eqmemory.cn/uploads/a.png" alt="插图">插图后</p>'
     const wrapper = await mountEditor(html)

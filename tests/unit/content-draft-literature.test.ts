@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { mount } from '@vue/test-utils'
+import LiteratureChaptersEditor from '../../app/components/content/editor/LiteratureChaptersEditor.vue'
+import * as literatureDraft from '../../app/features/content/model/literatureDraft'
 import {
   LITERATURE_CHAPTER_MAX_BODY,
   LITERATURE_CHAPTER_MAX_TITLE,
@@ -113,5 +116,57 @@ describe('estimateLiteratureWordCount', () => {
   it('does not count markup or illustrations', () => {
     expect(estimateLiteratureWordCount('<p><strong>粗</strong><img src="/a.png" alt="很长的替代文字"></p>')).toBe(1)
     expect(estimateLiteratureWordCount('')).toBe(0)
+  })
+})
+
+describe('LiteratureChaptersEditor word-count caching', () => {
+  it('reuses cached word counts for unchanged chapters and recomputes only the edited chapter once', async () => {
+    const ch1 = withLoadedBody(saved('1', '第一章', 2), '<p>一二</p>')
+    const ch2 = withLoadedBody(saved('2', '第二章', 3), '<p>三四五</p>')
+    const ch3 = withLoadedBody(saved('3', '第三章', 4), '<p>六七八九</p>')
+    const wordCountSpy = vi.spyOn(literatureDraft, 'literatureChapterWordCount')
+
+    try {
+      const wrapper = mount(LiteratureChaptersEditor, {
+        props: {
+          articleId: '42',
+          chapters: [ch1, ch2, ch3]
+        },
+        global: {
+          stubs: {
+            UIcon: { props: ['name'], template: '<span :data-icon="name" />' },
+            UMdSelect: { props: ['modelValue', 'options'], template: '<div />' },
+            ModalDialog: { props: ['open'], template: '<div />' },
+            LoadErrorState: { template: '<div />' },
+            ClientOnly: { template: '<div><slot /></div>' },
+            ContentRichTextEditor: {
+              props: ['modelValue'],
+              emits: ['update:modelValue'],
+              template: '<textarea data-testid="chapter-body-stub" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />'
+            }
+          }
+        }
+      })
+
+      // Initial render computes each chapter once (not duplicated across totalWords, TOC, and header)
+      expect(wordCountSpy).toHaveBeenCalledTimes(3)
+      expect(wrapper.get('[data-testid="literature-chapter-word-count"]').text()).toContain('2')
+      wordCountSpy.mockClear()
+
+      // Simulate typing into chapter 1: only ch1 gets a new bodyHtml string reference
+      await wrapper.get('[data-testid="chapter-body-stub"]').setValue('<p>一二三四五六</p>')
+      const updatedChapters = wrapper.emitted('update:chapters')?.at(-1)?.[0] as LiteratureChapterDraft[]
+      expect(updatedChapters).toHaveLength(3)
+      await wrapper.setProps({ chapters: updatedChapters })
+
+      // Only the edited chapter was recomputed; unchanged chapters 2 and 3 reused cached counts
+      expect(wordCountSpy).toHaveBeenCalledTimes(1)
+      expect(wordCountSpy).toHaveBeenCalledWith(expect.objectContaining({ key: 'chapter:1', bodyHtml: '<p>一二三四五六</p>' }))
+      expect(wrapper.get('[data-testid="literature-chapter-word-count"]').text()).toContain('6')
+      expect(wrapper.text()).toContain('13')
+      wrapper.unmount()
+    } finally {
+      wordCountSpy.mockRestore()
+    }
   })
 })

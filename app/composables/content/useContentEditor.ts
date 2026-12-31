@@ -1,4 +1,4 @@
-import { computed, getCurrentScope, onScopeDispose, ref, watch, type Ref } from 'vue'
+import { computed, getCurrentScope, onScopeDispose, ref, shallowRef, watch, type Ref, type WatchStopHandle } from 'vue'
 import { useRuntimeConfig } from '#imports'
 import { useAuthSession } from '../auth/useAuthSession'
 import { ApiError } from '../../services/http'
@@ -14,9 +14,9 @@ import {
 import {
   carryOverLocalDraftState,
   cloneContentDraft,
+  isContentDraftDirty,
   isContentDraftType,
   serializeContentDraft,
-  snapshotContentDraft,
   validateContentDraft,
   type ContentArticleWriteRequest,
   type ContentDraft,
@@ -180,7 +180,7 @@ export function useContentEditor(options: UseContentEditorOptions) {
   const localBackupDelayMs = options.localBackupDelayMs ?? DEFAULT_LOCAL_BACKUP_DELAY_MS
 
   const draft = ref<ContentDraft>(cloneContentDraft(options.initialDraft)) as Ref<ContentDraft>
-  const baseline = ref(snapshotContentDraft(draft.value))
+  const baseline = shallowRef<ContentDraft>(cloneContentDraft(draft.value))
   const saving = ref(false)
   const submitting = ref(false)
   const reloading = ref(false)
@@ -196,6 +196,7 @@ export function useContentEditor(options: UseContentEditorOptions) {
   let createOperation: { signature: string; key: string } | null = null
   let localBackupTimer: ReturnType<typeof setTimeout> | null = null
   let autosaveTimer: ReturnType<typeof setTimeout> | null = null
+  let stopValidationWatch: WatchStopHandle | null = null
   let suppressingWatch = false
 
   function resolveStorageScope(): string {
@@ -208,7 +209,7 @@ export function useContentEditor(options: UseContentEditorOptions) {
     return buildDraftBackupKey(resolveStorageScope(), target)
   }
 
-  const dirty = computed(() => snapshotContentDraft(draft.value) !== baseline.value)
+  const dirty = computed(() => isContentDraftDirty(draft.value, baseline.value))
   const busy = computed(() => saving.value || submitting.value || reloading.value || discarding.value)
   const version = computed(() => draft.value.version)
 
@@ -216,7 +217,7 @@ export function useContentEditor(options: UseContentEditorOptions) {
   const initialBackupKey = currentBackupKey(draft.value)
   const existingBackup = readLocalBackup(initialBackupKey, draft.value.type)
   if (existingBackup) {
-    if (snapshotContentDraft(existingBackup.draft) !== baseline.value) {
+    if (isContentDraftDirty(existingBackup.draft, baseline.value)) {
       recoverableDraft.value = existingBackup
     } else {
       removeLocalBackup(initialBackupKey)
@@ -287,28 +288,47 @@ export function useContentEditor(options: UseContentEditorOptions) {
     }, autosaveDelayMs)
   }
 
+  function stopValidationClearing() {
+    if (stopValidationWatch) {
+      stopValidationWatch()
+      stopValidationWatch = null
+    }
+  }
+
+  function ensureValidationClearing() {
+    if (stopValidationWatch) return
+    if (!validationIssues.value.length && !(error.value instanceof ContentDraftValidationError)) return
+    stopValidationWatch = watch(draft, () => {
+      if (suppressingWatch) return
+      if (validationIssues.value.length) validationIssues.value = []
+      if (error.value instanceof ContentDraftValidationError) error.value = null
+      stopValidationClearing()
+    }, { deep: true })
+  }
+
   watch(draft, () => {
     if (suppressingWatch) return
-    if (validationIssues.value.length) validationIssues.value = []
-    if (error.value instanceof ContentDraftValidationError) error.value = null
-    if (recoverableDraft.value && dirty.value) recoverableDraft.value = null
-    if (dirty.value && autosaveState.value === 'saved') autosaveState.value = 'idle'
+    const isDirty = dirty.value
+    if (recoverableDraft.value && isDirty) recoverableDraft.value = null
+    if (isDirty && autosaveState.value === 'saved') autosaveState.value = 'idle'
     scheduleLocalBackup()
     scheduleAutosave()
   }, { deep: true })
 
   if (getCurrentScope()) {
     onScopeDispose(() => {
+      stopValidationClearing()
       clearLocalBackupTimer()
       clearAutosaveTimer()
     })
   }
 
   function markSaved(nextDraft = draft.value) {
-    baseline.value = snapshotContentDraft(nextDraft)
+    baseline.value = cloneContentDraft(nextDraft)
   }
 
   function replaceDraft(nextDraft: ContentDraft) {
+    stopValidationClearing()
     clearLocalBackupTimer()
     clearAutosaveTimer()
     const previousKey = currentBackupKey()
@@ -339,6 +359,7 @@ export function useContentEditor(options: UseContentEditorOptions) {
     restored.version = draft.value.version
     restored.status = draft.value.status
     restored.review = JSON.parse(JSON.stringify(draft.value.review))
+    stopValidationClearing()
     recoverableDraft.value = null
     error.value = null
     validationIssues.value = []
@@ -354,7 +375,11 @@ export function useContentEditor(options: UseContentEditorOptions) {
   function validate(mode: 'draft' | 'submit') {
     const result = validateContentDraft(draft.value, mode, options.validationContext?.() ?? {})
     validationIssues.value = result.issues
-    if (!result.valid) throw new ContentDraftValidationError(result.issues)
+    if (!result.valid) {
+      ensureValidationClearing()
+      throw new ContentDraftValidationError(result.issues)
+    }
+    stopValidationClearing()
   }
 
   function createKeyFor(request: ContentArticleWriteRequest): string {
@@ -385,7 +410,10 @@ export function useContentEditor(options: UseContentEditorOptions) {
     try {
       validate(isSubmit ? 'submit' : 'draft')
     } catch (caught) {
-      if (!isBackground) error.value = caught
+      if (!isBackground) {
+        error.value = caught
+        ensureValidationClearing()
+      }
       throw caught
     }
 
@@ -393,10 +421,9 @@ export function useContentEditor(options: UseContentEditorOptions) {
     if (!isSubmit) autosaveState.value = 'saving'
     const previousBackupKey = currentBackupKey()
     const submittedDraft = cloneContentDraft(draft.value)
-    const submittedSnapshot = snapshotContentDraft(submittedDraft)
     try {
       const response = await persist(status)
-      const changedDuringPersist = snapshotContentDraft(draft.value) !== submittedSnapshot
+      const changedDuringPersist = isContentDraftDirty(draft.value, submittedDraft)
       suppressingWatch = true
       try {
         draft.value.id = response.articleId
@@ -409,10 +436,10 @@ export function useContentEditor(options: UseContentEditorOptions) {
       // ID-less draft would delete/recreate episodes, tracks and their relations.
       // 取回期间编辑器仍处于保存中（busy），不会有第二次写入；只有取回失败或提交期间本地又改过，
       // 才进入「需要重新载入」——草稿保存期间的并发输入直接合并版本与子项 ID，不打断输入。
-      const pendingSnapshot = snapshotContentDraft(draft.value)
+      const pendingDraft = cloneContentDraft(draft.value)
       try {
         const latest = await fetchArticle(response.articleId, serviceOptions)
-        const changedDuringSave = changedDuringPersist || snapshotContentDraft(draft.value) !== pendingSnapshot
+        const changedDuringSave = changedDuringPersist || isContentDraftDirty(draft.value, pendingDraft)
         if (changedDuringSave) {
           if (isSubmit) throw new ContentEditorRefreshError()
           suppressingWatch = true
@@ -420,7 +447,7 @@ export function useContentEditor(options: UseContentEditorOptions) {
             backfillServerChildIds(draft.value, latest)
             draft.value.status = latest.status
             draft.value.review = JSON.parse(JSON.stringify(latest.review))
-            baseline.value = snapshotContentDraft(carryOverLocalDraftState(latest, submittedDraft))
+            baseline.value = cloneContentDraft(carryOverLocalDraftState(latest, submittedDraft))
           } finally {
             suppressingWatch = false
           }
