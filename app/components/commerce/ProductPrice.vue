@@ -1,11 +1,29 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
-import { gsap } from 'gsap'
 import { useI18n } from '#imports'
 import UIcon from '../ui/UIcon.vue'
 import { useReducedMotion } from '../../composables/ui/useReducedMotion'
 import { formatMoneyAmount } from '../../utils/amount'
 import { priceOptionsLabel } from '../../features/commerce/presentation/order'
+
+type GsapInstance = typeof import('gsap')['gsap']
+
+let gsapModule: GsapInstance | null = null
+let gsapPromise: Promise<GsapInstance> | null = null
+
+function loadGsap(): Promise<GsapInstance> {
+  if (gsapModule) return Promise.resolve(gsapModule)
+  gsapPromise ??= import('gsap')
+    .then((mod) => {
+      gsapModule = mod.gsap
+      return mod.gsap
+    })
+    .catch((error) => {
+      gsapPromise = null
+      throw error
+    })
+  return gsapPromise
+}
 
 const props = withDefaults(defineProps<{
   amount?: string | null
@@ -38,11 +56,36 @@ watch([() => props.amount, () => props.points, () => props.animated, reducedMoti
       return
     }
     settled.value = false
-    const tween = gsap.to(display, {
-      cents, points: nextPoints, duration: .35, ease: 'power2.out',
-      onComplete: () => { settled.value = true }
+    let cancelled = false
+    let tween: ReturnType<GsapInstance['to']> | null = null
+    onCleanup(() => {
+      cancelled = true
+      tween?.kill()
     })
-    onCleanup(() => tween.kill())
+
+    const startTween = (gsap: GsapInstance) => {
+      if (cancelled) return
+      tween = gsap.to(display, {
+        cents, points: nextPoints, duration: .35, ease: 'power2.out',
+        onComplete: () => {
+          if (!cancelled) settled.value = true
+        }
+      })
+    }
+
+    if (gsapModule) {
+      startTween(gsapModule)
+      return
+    }
+
+    void loadGsap()
+      .then(startTween)
+      .catch(() => {
+        if (cancelled) return
+        display.cents = cents
+        display.points = nextPoints
+        settled.value = true
+      })
   }, { immediate: true })
 
 const moneyText = computed(() => {

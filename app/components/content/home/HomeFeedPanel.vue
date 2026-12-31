@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import LoadErrorState from '../../ui/LoadErrorState.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { gsap } from 'gsap'
 import { useI18n } from '#imports'
 import type { ContentFeedHandle } from '../../../composables/content/useContentFeed'
 import type { ContentFeedItem } from '../../../features/content/model/feed'
@@ -72,6 +71,25 @@ let preShuffleUpdatedAt = 0
 let dwellTimer: ReturnType<typeof setTimeout> | null = null
 let settleRaf: number | null = null
 let activeTweenTargets: HTMLElement[] = []
+
+type GsapInstance = typeof import('gsap')['gsap']
+
+let gsapModule: GsapInstance | null = null
+let gsapPromise: Promise<GsapInstance> | null = null
+
+function loadGsap(): Promise<GsapInstance> {
+  if (gsapModule) return Promise.resolve(gsapModule)
+  gsapPromise ??= import('gsap')
+    .then((mod) => {
+      gsapModule = mod.gsap
+      return mod.gsap
+    })
+    .catch((error) => {
+      gsapPromise = null
+      throw error
+    })
+  return gsapPromise
+}
 
 function isSkeletonItem(item: FeedItem): item is FeedSkeletonItem {
   return (item as FeedSkeletonItem).__skeleton === true
@@ -191,8 +209,10 @@ function clearPendingShuffleTransition() {
     settleRaf = null
   }
   if (activeTweenTargets.length) {
-    gsap.killTweensOf(activeTweenTargets)
-    gsap.set(activeTweenTargets, { clearProps: 'opacity,transform,visibility' })
+    if (gsapModule) {
+      gsapModule.killTweensOf(activeTweenTargets)
+      gsapModule.set(activeTweenTargets, { clearProps: 'opacity,transform,visibility' })
+    }
     activeTweenTargets = []
   }
 }
@@ -219,11 +239,25 @@ function waitNextFrame(): Promise<void> {
   })
 }
 
-function animateCardsEntrance() {
+async function animateCardsEntrance() {
   const cards = Array.from(root.value?.querySelectorAll<HTMLElement>('[data-masonry-cell] > *') ?? [])
   if (!cards.length || prefersReducedMotion()) {
     feedEntering.value = false
     return
+  }
+  const token = shuffleToken
+  let gsap = gsapModule
+  if (!gsap) {
+    try {
+      gsap = await loadGsap()
+    } catch {
+      feedEntering.value = false
+      return
+    }
+    if (token !== shuffleToken) {
+      feedEntering.value = false
+      return
+    }
   }
   activeTweenTargets = cards
   gsap.fromTo(cards, { autoAlpha: 0, y: 14 }, {
@@ -322,7 +356,7 @@ watch(() => Boolean(props.shuffling), async (isShuffling, wasShuffling) => {
   shuffleSkeletonActive.value = false
   await nextTick()
   if (token !== shuffleToken) return
-  animateCardsEntrance()
+  void animateCardsEntrance()
 })
 
 // v-show 隐藏期间 Masonry 宽度会变成 0。重新激活时显式同步宽度并调用其公开 relayout API，

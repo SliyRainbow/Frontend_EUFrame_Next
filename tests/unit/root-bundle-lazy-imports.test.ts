@@ -57,6 +57,17 @@ describe('root entry lazy-loading regression guards', () => {
     expect(source).toContain("import('gsap')")
   })
 
+  it('keeps gsap out of static imports in HomeFeedPanel.vue and ProductPrice.vue', () => {
+    for (const file of [
+      'app/components/content/home/HomeFeedPanel.vue',
+      'app/components/commerce/ProductPrice.vue'
+    ]) {
+      const source = readAppFile(file)
+      expect(source).not.toMatch(/^\s*import\s+(?!type\b)[^\n]*['"]gsap['"]/m)
+      expect(source).toContain("import('gsap')")
+    }
+  })
+
   it('keeps extended Lucide icons out of static imports in app/utils/iconRegistry.ts', () => {
     const source = readAppFile('app/utils/iconRegistry.ts')
     expect(source).not.toMatch(/^\s*import\s+[^\n]*lucideIconsExtended/m)
