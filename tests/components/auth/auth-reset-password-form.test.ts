@@ -170,4 +170,48 @@ describe('AuthResetPasswordForm', () => {
     expect(wrapper.get('[data-testid="auth-reset-confirm"]').attributes('aria-invalid')).toBe('true')
     expect(wrapper.get('[data-testid="auth-reset-confirm"]').attributes('aria-describedby')).toBe(resetAlert.attributes('id'))
   })
+
+  it('toggles new and confirm password visibility independently and resets to masked when leaving the reset step', async () => {
+    api.requestPasswordResetCode.mockResolvedValue(undefined)
+    const wrapper = mount(AuthResetPasswordForm, { global })
+
+    await type(wrapper, 'auth-reset-email', 'reader@example.test')
+    await wrapper.get('[data-testid="auth-reset-form"]').trigger('submit')
+    await flushPromises()
+
+    const passwordInput = wrapper.get('[data-testid="auth-reset-password"]')
+    const confirmInput = wrapper.get('[data-testid="auth-reset-confirm"]')
+    const toggles = wrapper.findAll('button[aria-pressed]')
+    expect(toggles).toHaveLength(2)
+
+    const [passwordToggle, confirmToggle] = toggles
+    expect(passwordInput.attributes('type')).toBe('password')
+    expect(confirmInput.attributes('type')).toBe('password')
+    expect(passwordToggle!.attributes('aria-label')).toBe('显示密码')
+    expect(passwordToggle!.attributes('aria-pressed')).toBe('false')
+
+    await passwordToggle!.trigger('click')
+    expect(passwordInput.attributes('type')).toBe('text')
+    expect(passwordToggle!.attributes('aria-label')).toBe('隐藏密码')
+    expect(passwordToggle!.attributes('aria-pressed')).toBe('true')
+    expect(confirmInput.attributes('type')).toBe('password')
+    expect(confirmToggle!.attributes('aria-pressed')).toBe('false')
+
+    await confirmToggle!.trigger('click')
+    expect(confirmInput.attributes('type')).toBe('text')
+    expect(confirmToggle!.attributes('aria-label')).toBe('隐藏密码')
+    expect(confirmToggle!.attributes('aria-pressed')).toBe('true')
+
+    // Leaving and re-entering the reset step remounts AuthFieldShell and masks both inputs again
+    await wrapper.get('[data-testid="auth-reset-change-email"]').trigger('click')
+    await wrapper.get('[data-testid="auth-reset-form"]').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="auth-reset-password"]').attributes('type')).toBe('password')
+    expect(wrapper.get('[data-testid="auth-reset-confirm"]').attributes('type')).toBe('password')
+    for (const toggle of wrapper.findAll('button[aria-pressed]')) {
+      expect(toggle.attributes('aria-pressed')).toBe('false')
+      expect(toggle.attributes('aria-label')).toBe('显示密码')
+    }
+  })
 })

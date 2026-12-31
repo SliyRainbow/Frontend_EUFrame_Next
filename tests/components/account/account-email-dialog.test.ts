@@ -85,4 +85,28 @@ describe('AccountEmailDialog', () => {
     expect(wrapper.get('[data-testid="account-email-code-input"]').attributes('aria-describedby')).toBe(alertId)
     expect(wrapper.emitted('changed')).toBeUndefined()
   })
+
+  it('toggles current-password visibility with dialog trailing modifier and resets on close', async () => {
+    const wrapper = mount(AccountEmailDialog, { props: { open: true, currentEmail: 'old@example.test' }, global })
+    const emailInput = wrapper.get('[data-testid="account-email-new"]')
+    const passwordInput = wrapper.get('[data-testid="account-email-password"]')
+    const toggle = wrapper.get('button[aria-pressed]')
+
+    expect(emailInput.element.parentElement?.classList.contains('ui-dialog-field--with-trailing')).toBe(false)
+    expect(passwordInput.element.parentElement?.classList.contains('ui-dialog-field--with-trailing')).toBe(true)
+    expect(passwordInput.attributes('type')).toBe('password')
+    expect(toggle.attributes('aria-pressed')).toBe('false')
+    expect(toggle.attributes('aria-label')).toBe('显示密码')
+
+    await toggle.trigger('click')
+    expect(passwordInput.attributes('type')).toBe('text')
+    expect(toggle.attributes('aria-pressed')).toBe('true')
+    expect(toggle.attributes('aria-label')).toBe('隐藏密码')
+
+    await wrapper.setProps({ open: false })
+    await wrapper.setProps({ open: true })
+    expect(wrapper.get('[data-testid="account-email-password"]').attributes('type')).toBe('password')
+    expect(wrapper.get('button[aria-pressed]').attributes('aria-pressed')).toBe('false')
+    expect(wrapper.get('button[aria-pressed]').attributes('aria-label')).toBe('显示密码')
+  })
 })

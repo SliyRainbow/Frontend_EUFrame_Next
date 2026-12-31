@@ -261,6 +261,12 @@
 .ui-dialog-field--with-icon > .ui-dialog-field__input {
   padding-inline-end: 0.875rem;
 }
+.ui-dialog-field--with-trailing {
+  grid-template-columns: 3rem minmax(0, 1fr) 2.5rem;
+}
+.ui-dialog-field--with-trailing > .ui-dialog-field__input {
+  padding-inline-end: 0;
+}
 .ui-dialog-field--textarea {
   min-height: 5.5rem;
   align-items: stretch;

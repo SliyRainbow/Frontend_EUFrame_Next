@@ -123,4 +123,39 @@ describe('AuthRegisterForm', () => {
     expect(wrapper.get('[data-testid="auth-register-code-input"]').attributes('aria-invalid')).toBeUndefined()
     expect(wrapper.get('[data-testid="auth-register-code-input"]').attributes('aria-describedby')).toBeUndefined()
   })
+
+  it('toggles password and confirm-password visibility independently with localized aria-label and aria-pressed', async () => {
+    const wrapper = mount(AuthRegisterForm, { global })
+    const passwordInput = wrapper.get('[data-testid="auth-register-password"]')
+    const confirmInput = wrapper.get('[data-testid="auth-register-confirm"]')
+    const toggles = wrapper.findAll('button[aria-pressed]')
+
+    expect(toggles).toHaveLength(2)
+    const [passwordToggle, confirmToggle] = toggles
+    expect(passwordInput.attributes('type')).toBe('password')
+    expect(confirmInput.attributes('type')).toBe('password')
+    expect(passwordToggle!.attributes('aria-pressed')).toBe('false')
+    expect(passwordToggle!.attributes('aria-label')).toBe('显示密码')
+    expect(confirmToggle!.attributes('aria-pressed')).toBe('false')
+    expect(confirmToggle!.attributes('aria-label')).toBe('显示密码')
+
+    await passwordToggle!.trigger('click')
+    expect(passwordInput.attributes('type')).toBe('text')
+    expect(passwordToggle!.attributes('aria-pressed')).toBe('true')
+    expect(passwordToggle!.attributes('aria-label')).toBe('隐藏密码')
+    expect(confirmInput.attributes('type')).toBe('password')
+    expect(confirmToggle!.attributes('aria-pressed')).toBe('false')
+
+    await confirmToggle!.trigger('click')
+    expect(confirmInput.attributes('type')).toBe('text')
+    expect(confirmToggle!.attributes('aria-pressed')).toBe('true')
+    expect(confirmToggle!.attributes('aria-label')).toBe('隐藏密码')
+
+    await passwordToggle!.trigger('click')
+    expect(passwordInput.attributes('type')).toBe('password')
+    expect(passwordToggle!.attributes('aria-pressed')).toBe('false')
+    expect(passwordToggle!.attributes('aria-label')).toBe('显示密码')
+    expect(confirmInput.attributes('type')).toBe('text')
+    expect(confirmToggle!.attributes('aria-pressed')).toBe('true')
+  })
 })

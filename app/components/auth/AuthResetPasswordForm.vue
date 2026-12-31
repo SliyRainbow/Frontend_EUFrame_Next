@@ -164,12 +164,17 @@ function changeEmail() {
         :described-by="isFieldInvalid('code') ? resetErrorId : undefined"
         @send="sendCode"
       />
-      <AuthFieldShell v-slot="{ id }" icon="i-lucide-lock-keyhole" :label="t('auth.reset.passwordPlaceholder')">
+      <AuthFieldShell
+        v-slot="{ id, inputType }"
+        icon="i-lucide-lock-keyhole"
+        :label="t('auth.reset.passwordPlaceholder')"
+        password-toggle
+      >
         <input
           :id="id"
           v-model="password"
           data-testid="auth-reset-password"
-          type="password"
+          :type="inputType"
           autocomplete="new-password"
           :aria-invalid="isFieldInvalid('password') ? 'true' : undefined"
           :aria-describedby="isFieldInvalid('password') ? resetErrorId : undefined"
@@ -177,12 +182,17 @@ function changeEmail() {
           :placeholder="t('auth.reset.passwordPlaceholder')"
         >
       </AuthFieldShell>
-      <AuthFieldShell v-slot="{ id }" icon="i-lucide-shield-check" :label="t('auth.register.confirmPlaceholder')">
+      <AuthFieldShell
+        v-slot="{ id, inputType }"
+        icon="i-lucide-shield-check"
+        :label="t('auth.register.confirmPlaceholder')"
+        password-toggle
+      >
         <input
           :id="id"
           v-model="confirmPassword"
           data-testid="auth-reset-confirm"
-          type="password"
+          :type="inputType"
           autocomplete="new-password"
           :aria-invalid="isFieldInvalid('confirmPassword') ? 'true' : undefined"
           :aria-describedby="isFieldInvalid('confirmPassword') ? resetErrorId : undefined"
