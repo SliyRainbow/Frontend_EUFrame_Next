@@ -55,18 +55,31 @@ export interface ChatMessageDTO {
   errorMessage?: string
 }
 
+export type RecallableMessageCandidate = Pick<
+  ChatMessageDTO,
+  'id' | 'senderId' | 'createdAt' | 'recalledAt' | 'pending' | 'unconfirmed' | 'status'
+>
+
+export function getMessageRecallDeadlineMs(
+  message: RecallableMessageCandidate,
+  currentUserId: string | null | undefined
+): number | null {
+  if (!currentUserId || message.senderId !== currentUserId) return null
+  if (!isValidId(message.id)) return null
+  if (message.pending || message.unconfirmed || message.status === -1) return null
+  if (message.recalledAt) return null
+  const createdAtMs = Date.parse(message.createdAt)
+  if (!Number.isFinite(createdAtMs)) return null
+  return createdAtMs + MESSAGE_RECALL_WINDOW_MS
+}
+
 export function canRecallMessage(
-  message: Pick<ChatMessageDTO, 'id' | 'senderId' | 'createdAt' | 'recalledAt' | 'pending' | 'unconfirmed' | 'status'>,
+  message: RecallableMessageCandidate,
   currentUserId: string | null | undefined,
   nowMs = Date.now()
 ): boolean {
-  if (!currentUserId || message.senderId !== currentUserId) return false
-  if (!isValidId(message.id)) return false
-  if (message.pending || message.unconfirmed || message.status === -1) return false
-  if (message.recalledAt) return false
-  const createdAtMs = Date.parse(message.createdAt)
-  if (!Number.isFinite(createdAtMs)) return false
-  return nowMs - createdAtMs <= MESSAGE_RECALL_WINDOW_MS
+  const deadlineMs = getMessageRecallDeadlineMs(message, currentUserId)
+  return deadlineMs !== null && nowMs <= deadlineMs
 }
 
 type ApiConversationDTO = Omit<ConversationDTO, 'otherUserId' | 'lastMessageId' | 'lastMessageSenderId'> & {

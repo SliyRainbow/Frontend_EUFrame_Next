@@ -14,6 +14,8 @@ import type {
 } from '../../app/features/message/realtime/socket'
 import {
   canRecallMessage,
+  getMessageRecallDeadlineMs,
+  MESSAGE_RECALL_WINDOW_MS,
   type ChatMessageDTO,
   type ConversationDTO,
   type MessageFetcher
@@ -823,6 +825,16 @@ describe('useMessageCenter', () => {
       expect(canRecallMessage({ ...base, id: 'tmp-abc', pending: true }, '10', baseMs)).toBe(false)
       expect(canRecallMessage({ ...base, status: -1 }, '10', baseMs)).toBe(false)
       expect(canRecallMessage({ ...base, recalledAt: '2026-05-16T10:00:30Z' }, '10', baseMs)).toBe(false)
+
+      // getMessageRecallDeadlineMs returns exact createdAt + 120s for eligible messages and null otherwise
+      expect(getMessageRecallDeadlineMs(base, '10')).toBe(Date.parse(base.createdAt) + MESSAGE_RECALL_WINDOW_MS)
+      expect(getMessageRecallDeadlineMs(base, '7')).toBeNull()
+      expect(getMessageRecallDeadlineMs(base, null)).toBeNull()
+      expect(getMessageRecallDeadlineMs({ ...base, id: 'tmp-abc', pending: true }, '10')).toBeNull()
+      expect(getMessageRecallDeadlineMs({ ...base, unconfirmed: true }, '10')).toBeNull()
+      expect(getMessageRecallDeadlineMs({ ...base, status: -1 }, '10')).toBeNull()
+      expect(getMessageRecallDeadlineMs({ ...base, recalledAt: '2026-05-16T10:00:30Z' }, '10')).toBeNull()
+      expect(getMessageRecallDeadlineMs({ ...base, createdAt: 'not-a-date' }, '10')).toBeNull()
     })
 
     it('sends image-only and image+caption messages with mediaAssetId and formats conversation previews', async () => {
