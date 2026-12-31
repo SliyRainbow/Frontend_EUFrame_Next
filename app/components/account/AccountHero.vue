@@ -2,7 +2,7 @@
 /**
  * 账户中心顶部 hero
  */
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { useI18n, useRouter } from '#imports'
 import ImageCropperDialog from '../shared/ImageCropperDialog.vue'
 import ProfileHero from '../user/ProfileHero.vue'
@@ -26,6 +26,9 @@ type UploadMode = 'avatar' | 'banner'
 
 const avatarInput = ref<HTMLInputElement | null>(null)
 const bannerInput = ref<HTMLInputElement | null>(null)
+const bannerMenuRef = ref<HTMLElement | null>(null)
+const bannerMenuTriggerRef = ref<HTMLButtonElement | null>(null)
+const bannerMenuId = `account-banner-menu-${useId().replaceAll(':', '')}`
 const cropOpen = ref(false)
 const cropMode = ref<UploadMode>('avatar')
 const pickedFile = ref<File | null>(null)
@@ -58,12 +61,45 @@ function pickAvatar() {
 }
 
 function pickBanner() {
-  if (uploadingMode.value) return
+  if (uploadingMode.value) {
+    bannerMenuOpen.value = false
+    return
+  }
   uploadError.value = null
   bannerMenuOpen.value = false
   cropMode.value = 'banner'
   bannerInput.value?.click()
 }
+
+function handleBannerMenuFocusOut(event: FocusEvent) {
+  if (!bannerMenuOpen.value) return
+  const nextFocused = event.relatedTarget as Node | null
+  if (nextFocused && bannerMenuRef.value?.contains(nextFocused)) return
+  bannerMenuOpen.value = false
+}
+
+function handleBannerMenuEscape(event: KeyboardEvent) {
+  if (!bannerMenuOpen.value) return
+  event.preventDefault()
+  bannerMenuOpen.value = false
+  bannerMenuTriggerRef.value?.focus({ preventScroll: true })
+}
+
+function handleDocumentPointerDown(event: PointerEvent) {
+  const target = event.target as Node | null
+  if (target && bannerMenuRef.value?.contains(target)) return
+  bannerMenuOpen.value = false
+}
+
+watch(bannerMenuOpen, (isOpen) => {
+  if (typeof document === 'undefined') return
+  if (isOpen) document.addEventListener('pointerdown', handleDocumentPointerDown)
+  else document.removeEventListener('pointerdown', handleDocumentPointerDown)
+})
+
+onBeforeUnmount(() => {
+  if (typeof document !== 'undefined') document.removeEventListener('pointerdown', handleDocumentPointerDown)
+})
 
 function onFilePicked(event: Event, mode: UploadMode) {
   const input = event.target as HTMLInputElement
@@ -116,33 +152,41 @@ function viewProfile() {
           v-if="uploadingMode === 'banner'"
           class="inline-flex items-center gap-1.5 rounded-md bg-black/60 px-2 py-1 text-xs text-white"
         >
-          <UIcon name="i-lucide-loader-2" class="size-3 animate-spin" />
+          <UIcon name="i-lucide-loader-2" class="size-3 animate-spin" aria-hidden="true" />
           {{ t('common.saving') }}
         </div>
 
-        <div class="relative">
+        <div
+          ref="bannerMenuRef"
+          class="relative"
+          @focusout="handleBannerMenuFocusOut"
+          @keydown.escape="handleBannerMenuEscape"
+        >
           <button
+            ref="bannerMenuTriggerRef"
             type="button"
             :aria-label="t('common.menu')"
+            aria-haspopup="menu"
+            :aria-expanded="bannerMenuOpen"
+            :aria-controls="bannerMenuId"
             class="inline-flex size-8 items-center justify-center rounded-md bg-black/30 text-white backdrop-blur-sm transition hover:bg-black/40"
             @click.stop="bannerMenuOpen = !bannerMenuOpen"
-            @blur="bannerMenuOpen = false"
           >
-            <UIcon name="i-lucide-more-horizontal" class="size-4" />
+            <UIcon name="i-lucide-more-horizontal" class="size-4" aria-hidden="true" />
           </button>
           <Transition name="ui-popover">
             <div
               v-if="bannerMenuOpen"
+              :id="bannerMenuId"
               data-origin="top-end"
               class="absolute right-0 top-10 z-10 w-44 overflow-hidden rounded-md border border-slate-100 bg-white dark:border-slate-800 dark:bg-slate-900"
-              @mousedown.prevent
             >
               <button
                 type="button"
                 class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 transition hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800"
                 @click="pickBanner"
               >
-                <UIcon name="i-lucide-image-up" class="size-4" />
+                <UIcon name="i-lucide-image-up" class="size-4" aria-hidden="true" />
                 {{ t('account.hero.changeBanner') }}
               </button>
             </div>
@@ -152,11 +196,12 @@ function viewProfile() {
 
       <template #avatar-overlay>
         <div
-          class="absolute inset-0 flex items-center justify-center bg-slate-950/0 text-white opacity-0 transition group-hover:bg-slate-950/40 group-hover:opacity-100"
+          class="absolute inset-0 flex items-center justify-center bg-slate-950/0 text-white opacity-0 transition group-hover:bg-slate-950/40 group-hover:opacity-100 group-focus-visible:bg-slate-950/40 group-focus-visible:opacity-100"
         >
           <UIcon
             :name="uploadingMode === 'avatar' ? 'i-lucide-loader-2' : 'i-lucide-camera'"
             :class="['size-6', uploadingMode === 'avatar' ? 'animate-spin' : '']"
+            aria-hidden="true"
           />
         </div>
       </template>
@@ -167,7 +212,7 @@ function viewProfile() {
           class="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
           @click="viewProfile"
         >
-          <UIcon name="i-lucide-external-link" class="size-3.5" />
+          <UIcon name="i-lucide-external-link" class="size-3.5" aria-hidden="true" />
           {{ t('account.hero.viewProfile') }}
         </button>
       </template>

@@ -121,7 +121,7 @@ function onAvatarClick() {
             :aria-label="avatarClickable ? t('common.uploader.pickAvatar') : undefined"
             :class="[
               'group relative size-full overflow-hidden rounded-full ring-4 ring-white shadow-lg bg-[var(--md-sys-color-primary-container)] dark:ring-[var(--md-sys-color-surface-container-low)]',
-              avatarClickable ? 'transition hover:ring-blue-400 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60' : ''
+              avatarClickable ? 'transition hover:ring-blue-400 focus-visible:ring-blue-400 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60' : ''
             ]"
             @click="onAvatarClick"
           >
