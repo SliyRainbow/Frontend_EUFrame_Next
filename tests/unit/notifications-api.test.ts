@@ -1,12 +1,15 @@
 import {
+  fetchNotificationPreferences,
   fetchNotifications,
+  fetchNotificationUnreadCount,
   markAllNotificationsRead,
+  updateNotificationPreferences,
   type NotificationCategory
 } from '../../app/features/message/api/notifications'
 import type { Fetcher, FetchOptions } from '../../app/services/http'
 
 describe('notifications API category support and unread decoding', () => {
-  it.each(['all', 'system', 'interactions'] as const)(
+  it.each(['all', 'system', 'interactions', 'replies', 'mentions', 'likes'] as const)(
     'forwards category=%s on fetchNotifications and decodes per-category unread counts',
     async (category: NotificationCategory) => {
       const fetcher = vi.fn(async (_url: string, _options?: FetchOptions) => ({
@@ -27,9 +30,12 @@ describe('notifications API category support and unread decoding', () => {
           ],
           nextCursor: '101',
           hasMore: true,
-          unreadCount: 7,
+          unreadCount: 9,
           systemUnreadCount: 2,
-          interactionsUnreadCount: 5
+          interactionsUnreadCount: 7,
+          repliesUnreadCount: 3,
+          mentionsUnreadCount: 1,
+          likesUnreadCount: 3
         }
       }))
 
@@ -44,9 +50,12 @@ describe('notifications API category support and unread decoding', () => {
           query: { cursor: '200', size: 20, category }
         })
       )
-      expect(page.unreadCount).toBe(7)
+      expect(page.unreadCount).toBe(9)
       expect(page.systemUnreadCount).toBe(2)
-      expect(page.interactionsUnreadCount).toBe(5)
+      expect(page.interactionsUnreadCount).toBe(7)
+      expect(page.repliesUnreadCount).toBe(3)
+      expect(page.mentionsUnreadCount).toBe(1)
+      expect(page.likesUnreadCount).toBe(3)
       expect(page.nextCursor).toBe('101')
       expect(page.hasMore).toBe(true)
     }
@@ -117,5 +126,74 @@ describe('notifications API category support and unread decoding', () => {
     const secondOptions = fetcher.mock.calls[1]?.[1]
     expect(secondOptions?.method).toBe('POST')
     expect(secondOptions?.query).toBeUndefined()
+  })
+
+  it('decodes split unread counts from fetchNotificationUnreadCount', async () => {
+    const fetcher = vi.fn(async (_url: string, _options?: FetchOptions) => ({
+      data: {
+        total: 11,
+        systemUnreadCount: 3,
+        interactionsUnreadCount: 8,
+        repliesUnreadCount: 4,
+        mentionsUnreadCount: 1,
+        likesUnreadCount: 3
+      }
+    }))
+
+    const unread = await fetchNotificationUnreadCount({ fetcher: fetcher as unknown as Fetcher })
+
+    expect(fetcher).toHaveBeenCalledWith(
+      '/api/v1/messages/notifications/unread',
+      expect.any(Object)
+    )
+    expect(unread).toEqual({
+      total: 11,
+      systemUnreadCount: 3,
+      interactionsUnreadCount: 8,
+      repliesUnreadCount: 4,
+      mentionsUnreadCount: 1,
+      likesUnreadCount: 3
+    })
+  })
+
+  it('fetches and updates notification mute preferences via GET/PUT /api/v1/messages/notifications/preferences', async () => {
+    const fetcher = vi.fn(async (_url: string, _options?: FetchOptions) => ({
+      data: {
+        muteReplies: false,
+        muteMentions: true,
+        muteLikes: true,
+        muteSystem: false
+      }
+    }))
+
+    const loaded = await fetchNotificationPreferences({ fetcher: fetcher as unknown as Fetcher })
+    expect(fetcher).toHaveBeenLastCalledWith(
+      '/api/v1/messages/notifications/preferences',
+      expect.any(Object)
+    )
+    expect(loaded).toEqual({
+      muteReplies: false,
+      muteMentions: true,
+      muteLikes: true,
+      muteSystem: false
+    })
+
+    const updated = await updateNotificationPreferences(
+      { muteLikes: false, muteSystem: true },
+      { fetcher: fetcher as unknown as Fetcher }
+    )
+    expect(fetcher).toHaveBeenLastCalledWith(
+      '/api/v1/messages/notifications/preferences',
+      expect.objectContaining({
+        method: 'PUT',
+        body: { muteLikes: false, muteSystem: true }
+      })
+    )
+    expect(updated).toEqual({
+      muteReplies: false,
+      muteMentions: true,
+      muteLikes: true,
+      muteSystem: false
+    })
   })
 })

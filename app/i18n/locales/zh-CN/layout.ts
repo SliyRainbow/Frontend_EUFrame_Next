@@ -132,6 +132,13 @@ export default {
     guestLogin: '登录',
     notifications: {
       markAll: '全部已读',
+      settings: '通知设置',
+      filters: {
+        all: '全部互动',
+        replies: '回复',
+        mentions: '@我',
+        likes: '点赞'
+      },
       empty: '还没有互动通知',
       emptySystem: '暂无系统通知',
       loadMore: '加载更多',

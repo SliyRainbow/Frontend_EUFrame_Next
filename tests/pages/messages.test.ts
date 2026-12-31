@@ -455,6 +455,130 @@ describe('MessagesPage deep link with ?with=', () => {
     wrapper.unmount()
   })
 
+  it('switches interaction sub-filters with per-chip unread badges, scoped mark-all-read, and links to notification settings', async () => {
+    setSession('tok', '10')
+    setMockRoute({ path: '/messages', query: {} })
+
+    const fetchMock = vi.fn(async (url: string, options?: { method?: string, query?: Record<string, string | number | boolean | undefined> }) => {
+      if (url === '/api/v1/messages/notifications' && options?.query?.category === 'system') {
+        return {
+          data: {
+            list: [],
+            nextCursor: null,
+            hasMore: false,
+            unreadCount: 6,
+            systemUnreadCount: 1,
+            interactionsUnreadCount: 5,
+            repliesUnreadCount: 2,
+            mentionsUnreadCount: 1,
+            likesUnreadCount: 2
+          }
+        }
+      }
+      if (url === '/api/v1/messages/notifications' && options?.query?.category === 'interactions') {
+        return {
+          data: {
+            list: [{
+              id: 'int-all-1',
+              type: 'FORUM_REPLY',
+              actorId: '42',
+              actorName: 'Alice',
+              actorAvatar: null,
+              targetType: 'TOPIC',
+              targetId: '9',
+              payload: { topicTitle: 'Topic 9' },
+              read: false,
+              createdAt: '2026-11-06T00:01:00Z'
+            }],
+            nextCursor: null,
+            hasMore: false,
+            unreadCount: 6,
+            systemUnreadCount: 1,
+            interactionsUnreadCount: 5,
+            repliesUnreadCount: 2,
+            mentionsUnreadCount: 1,
+            likesUnreadCount: 2
+          }
+        }
+      }
+      if (url === '/api/v1/messages/notifications' && options?.query?.category === 'likes') {
+        return {
+          data: {
+            list: [{
+              id: 'like-1',
+              type: 'FORUM_REPLY_LIKE',
+              actorId: '50',
+              actorName: 'Bob',
+              actorAvatar: null,
+              targetType: 'TOPIC',
+              targetId: '9',
+              payload: { topicTitle: 'Topic 9' },
+              read: false,
+              createdAt: '2026-11-06T00:02:00Z'
+            }],
+            nextCursor: null,
+            hasMore: false,
+            unreadCount: 6,
+            systemUnreadCount: 1,
+            interactionsUnreadCount: 5,
+            repliesUnreadCount: 2,
+            mentionsUnreadCount: 1,
+            likesUnreadCount: 2
+          }
+        }
+      }
+      if (url === '/api/v1/messages/notifications/read') {
+        return { data: { updated: 2 } }
+      }
+      return { data: undefined }
+    })
+    ;(globalThis as { $fetch?: unknown }).$fetch = fetchMock
+
+    const fetcher = fetcherForRoutes({
+      '/api/v1/messages/conversations': { data: [] },
+      '/api/v1/messages/unread': { data: { total: 0 } }
+    })
+    const socket = createFakeSocket()
+    useMessageCenter({ clientOverride: socket, fetcher })
+
+    const wrapper = mount(MessagesPage, { global })
+    await flushPromises()
+    await flushPromises()
+
+    // Quick link to /account/privacy is visible for authenticated users
+    expect(wrapper.get('[data-testid="messages-notification-settings"]').attributes('href')).toBe('/account/privacy')
+
+    // Open Interactions tab -> sub-filter chips & per-chip unread badges render
+    await wrapper.get('[data-testid="messages-tab-interactions"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="notifications-interaction-filters"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="notifications-filter-interactions-unread"]').text()).toBe('5')
+    expect(wrapper.get('[data-testid="notifications-filter-replies-unread"]').text()).toBe('2')
+    expect(wrapper.get('[data-testid="notifications-filter-mentions-unread"]').text()).toBe('1')
+    expect(wrapper.get('[data-testid="notifications-filter-likes-unread"]').text()).toBe('2')
+    expect(wrapper.find('[data-testid="notification-int-all-1"]').exists()).toBe(true)
+
+    // Switch to Likes chip -> loads category=likes
+    await wrapper.get('[data-testid="notifications-filter-likes"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="notifications-filter-likes"]').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.find('[data-testid="notification-like-1"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="notification-int-all-1"]').exists()).toBe(false)
+
+    // Mark all read on Likes sends category=likes and clears only likes badge
+    await wrapper.get('[data-testid="notifications-mark-all"]').trigger('click')
+    await flushPromises()
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/messages/notifications/read',
+      expect.objectContaining({ method: 'POST', query: { category: 'likes' } })
+    )
+    expect(wrapper.find('[data-testid="notifications-filter-likes-unread"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="notifications-filter-replies-unread"]').text()).toBe('2')
+    expect(wrapper.get('[data-testid="notifications-filter-mentions-unread"]').text()).toBe('1')
+    expect(wrapper.get('[data-testid="notifications-filter-interactions-unread"]').text()).toBe('3')
+    wrapper.unmount()
+  })
+
   it('shows inline retryable LoadErrorState on notification loadMore failure while preserving loaded items and blocking duplicate retries', async () => {
     setSession('tok', '10')
     setMockRoute({ path: '/messages', query: {} })

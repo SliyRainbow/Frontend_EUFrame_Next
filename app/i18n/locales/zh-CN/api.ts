@@ -341,10 +341,12 @@ export default {
       fetchConversations: "会话列表加载失败",
       fetchHistory: "历史消息加载失败",
       fetchNotifications: "通知加载失败",
+      fetchNotificationPreferences: "通知偏好加载失败",
       fetchUnreadTotal: "未读消息数加载失败",
       markAllNotificationsRead: "标记已读失败",
       markConversationAsRead: "标记已读失败",
-      markNotificationRead: "标记已读失败"
+      markNotificationRead: "标记已读失败",
+      updateNotificationPreferences: "保存通知偏好失败"
     },
     moderation: {
       fetchMyReports: "举报记录加载失败",
