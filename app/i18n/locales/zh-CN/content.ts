@@ -1117,7 +1117,7 @@ export default {
         discardRevision: '放弃修订稿', discarding: '正在放弃…',
         confirmDiscardTitle: '放弃修订稿', confirmDiscard: '修订稿里的改动都会丢失，编辑器回到线上版本。确定放弃吗？', confirmDiscardAction: '放弃', cancel: '取消'
       },
-      newTitle: '新建作品', editTitle: '编辑作品', commonSection: '基本信息', requiredHint: '标题与主要媒体文件为必填项。草稿也会执行基础格式校验。', title: '标题', titlePlaceholder: '输入作品标题', summary: '简介', summaryPlaceholder: '简要介绍作品内容', body: '正文', bodyPlaceholder: '开始撰写正文…', coverAsset: '作品封面', attachUpload: '上传媒体', visibility: '可见范围', rating: '内容分级', category: '分类', tags: '标签', tagsPlaceholder: '输入标签后按回车', addTag: '添加标签', removeTag: '移除标签 {tag}', moveUp: '上移', moveDown: '下移', unsaved: '有未保存更改', saved: '所有更改已保存', conflict: '此作品已在其他位置更新。为避免覆盖，请载入服务端最新版本。',
+      newTitle: '新建作品', editTitle: '编辑作品', commonSection: '基本信息', requiredHint: '标题与主要媒体文件为必填项。草稿也会执行基础格式校验。', title: '标题', titlePlaceholder: '输入作品标题', summary: '简介', summaryPlaceholder: '简要介绍作品内容', body: '正文', bodyPlaceholder: '开始撰写正文…', coverAsset: '作品封面', attachUpload: '上传媒体', visibility: '可见范围', rating: '内容分级', category: '分类', categoryLoading: '正在加载分类…', categoryLoadFailed: '分类加载失败', categoryRetry: '重试', categoryEmpty: '当前类型暂无可选分类', tags: '标签', tagsPlaceholder: '输入标签后按回车', addTag: '添加标签', removeTag: '移除标签 {tag}', moveUp: '上移', moveDown: '下移', unsaved: '有未保存更改', saved: '所有更改已保存', conflict: '此作品已在其他位置更新。为避免覆盖，请载入服务端最新版本。',
       richText: {
         collapse: '折叠内容', collapseTitle: '折叠标题', collapseDefault: '点击展开', spoiler: '防剧透遮罩',
         quoteColor: '引用颜色', hiddenContent: '隐藏内容', removeHidden: '移除隐藏限制',
