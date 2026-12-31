@@ -27,6 +27,8 @@ import type { SpringPage } from '../../services/http'
 
 export type UserContentTabKey = 'works' | 'posts' | 'favorites' | 'comments' | 'following' | 'followers'
 
+export type WorksTypeFilter = 'ALL' | CollectionArticleType
+
 /**
  * 收藏 tab 的分组。
  *
@@ -78,10 +80,12 @@ export function useUserContent() {
   /** 收藏 tab 的另外两组，仅自己可见 */
   const favoriteTopics   = createSlot<ForumTopicSummary>()
   const favoriteProducts = createSlot<StorefrontProduct>()
+  const worksType = ref<WorksTypeFilter>('ALL')
   const favoritesCollectionId = ref<string | null>(null)
   const favoritesType = ref<CollectionArticleType | null>(null)
   const favoritesKeyword = ref('')
   let generation = 0
+  let worksGeneration = 0
   let favoritesGeneration = 0
 
   const postsCursor = ref<string | null>(null)
@@ -155,6 +159,42 @@ export function useUserContent() {
 
   function hasMore<T>(slot: TabSlot<T>): boolean {
     return slot.loaded.value && slot.page.value < slot.totalPages.value
+  }
+
+  async function loadWorksPage(
+    userId: number | string,
+    type: WorksTypeFilter,
+    page: number,
+    replaceScope: boolean
+  ): Promise<void> {
+    if (!replaceScope && works.pending.value) return
+    const currentGen = generation
+    const currentWorksGen = replaceScope ? ++worksGeneration : worksGeneration
+    if (replaceScope) {
+      worksType.value = type
+      works.items.value = []
+      works.page.value = 0
+      works.totalPages.value = 0
+      works.loaded.value = false
+    }
+    works.pending.value = true
+    works.error.value = null
+    try {
+      const result = await fetchUserArticles(
+        userId,
+        { page, size: PAGE_SIZE, ...(type !== 'ALL' ? { type } : {}) },
+        { apiBase }
+      )
+      if (currentGen !== generation || currentWorksGen !== worksGeneration) return
+      works.items.value = page === 1 ? result.content : [...works.items.value, ...result.content]
+      works.page.value = page
+      works.totalPages.value = result.totalPages
+      works.loaded.value = true
+    } catch (err) {
+      if (currentGen === generation && currentWorksGen === worksGeneration) works.error.value = err
+    } finally {
+      if (currentGen === generation && currentWorksGen === worksGeneration) works.pending.value = false
+    }
   }
 
   function normalizeFavoritesFilter(
@@ -235,25 +275,21 @@ export function useUserContent() {
   }
 
   return {
-    works, posts, favorites, comments, followers, following,
+    works, worksType, posts, favorites, comments, followers, following,
     favoriteTopics, favoriteProducts, favoritesCollectionId, favoritesType, favoritesKeyword,
 
     /** 作品 tab 首次加载：正式内容模型当前只包含五类文章。 */
     async loadWorks(userId: number | string) {
       if (works.loaded.value) return
-      await loadSlot(
-        works,
-        (page, size) => fetchUserArticles(userId, { page, size }, { apiBase }),
-        1
-      )
+      await loadWorksPage(userId, worksType.value, 1, false)
+    },
+    async selectWorksType(userId: number | string, type: WorksTypeFilter) {
+      if (type === worksType.value && (works.loaded.value || works.pending.value)) return
+      await loadWorksPage(userId, type, 1, true)
     },
     async loadMoreWorks(userId: number | string) {
       if (!hasMore(works)) return
-      await loadSlot(
-        works,
-        (page, size) => fetchUserArticles(userId, { page, size }, { apiBase }),
-        works.page.value + 1
-      )
+      await loadWorksPage(userId, worksType.value, works.page.value + 1, false)
     },
 
     /** 帖子 tab：论坛域的公开发布帖（/api/v1/forum/users/{id}/topics，cursor 分页） */
@@ -357,7 +393,9 @@ export function useUserContent() {
     /** 切换 user/[id] 路径时手动调，把所有槽清空避免串数据 */
     reset() {
       generation += 1
+      worksGeneration += 1
       favoritesGeneration += 1
+      worksType.value = 'ALL'
       favoritesCollectionId.value = null
       favoritesType.value = null
       favoritesKeyword.value = ''

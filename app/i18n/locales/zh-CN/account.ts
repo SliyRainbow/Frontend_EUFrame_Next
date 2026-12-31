@@ -565,6 +565,19 @@ export default {
       topics: '帖子',
       products: '商品'
     },
+    worksFilter: {
+      typeLabel: '按作品类型筛选',
+      emptyFiltered: '该类型下还没有作品',
+      reset: '查看全部作品',
+      types: {
+        ALL: '全部',
+        VIDEO: '视频',
+        MUSIC: '音乐',
+        GALLERY: '图集',
+        GAME: '游戏',
+        LITERATURE: '文学'
+      }
+    },
     commentOn: '评论于',
     viewOriginalWork: '查看原作品',
     commentedAction: '发表了评论',

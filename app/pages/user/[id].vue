@@ -40,7 +40,7 @@ import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { useReportDialog } from '../../composables/moderation/useReportDialog'
 import { usePublicProfile } from '../../composables/user/usePublicProfile'
 import { useUserCollectionFolders } from '../../composables/user/useUserCollectionFolders'
-import { useUserContent, type FavoriteKind, type UserContentTabKey } from '../../composables/user/useUserContent'
+import { useUserContent, type FavoriteKind, type UserContentTabKey, type WorksTypeFilter } from '../../composables/user/useUserContent'
 import { useSeo } from '../../composables/ui/useSeo'
 import { useTablist } from '../../composables/ui/useTablist'
 import { totalFavoriteCount } from '../../features/user/api/profile'
@@ -56,7 +56,7 @@ import {
   type CollectionFolder,
   type CollectionVisibility
 } from '../../features/content/api/collectionFolders'
-import type { CollectionArticleType, UserCommentVO, UserContentItem } from '../../features/content/api/userContent'
+import { COLLECTION_ARTICLE_MEDIA_TYPES, type CollectionArticleType, type UserCommentVO, type UserContentItem } from '../../features/content/api/userContent'
 import type { ForumTopicSummary } from '../../features/forum/api/forum'
 import type { StorefrontProduct } from '../../features/commerce/model/storefront'
 
@@ -211,6 +211,27 @@ const {
 
 const content = useUserContent()
 const userFolders = useUserCollectionFolders()
+
+const WORKS_TYPE_OPTIONS: readonly WorksTypeFilter[] = ['ALL', ...COLLECTION_ARTICLE_MEDIA_TYPES]
+
+function worksTypeCount(type: WorksTypeFilter): number | null {
+  const p = profile.value
+  if (!p) return null
+  switch (type) {
+    case 'ALL':        return typeof p.contentCount === 'number' ? Math.max(0, p.contentCount) : null
+    case 'VIDEO':      return typeof p.videoCount === 'number' ? Math.max(0, p.videoCount) : null
+    case 'MUSIC':      return typeof p.musicCount === 'number' ? Math.max(0, p.musicCount) : null
+    case 'GALLERY':    return typeof p.galleryCount === 'number' ? Math.max(0, p.galleryCount) : null
+    case 'GAME':       return typeof p.gameCount === 'number' ? Math.max(0, p.gameCount) : null
+    case 'LITERATURE': return typeof p.literatureCount === 'number' ? Math.max(0, p.literatureCount) : null
+  }
+}
+
+function onSelectWorksType(type: WorksTypeFilter) {
+  const id = userId.value
+  if (!id) return
+  void content.selectWorksType(id, type)
+}
 
 /**
  * 收藏 tab 的分组。
@@ -873,6 +894,43 @@ function onMessage() {
         -->
         <div v-bind="profilePanelAttrs()">
         <div
+          v-if="activeTab === 'works'"
+          role="group"
+          data-testid="works-type-filters"
+          :aria-label="t('userHome.worksFilter.typeLabel')"
+          class="flex flex-wrap items-center gap-1.5 px-4 pt-3 pb-0 sm:px-6"
+        >
+          <button
+            v-for="type in WORKS_TYPE_OPTIONS"
+            :key="type"
+            type="button"
+            :data-testid="`works-type-chip-${type.toLowerCase()}`"
+            :aria-pressed="content.worksType.value === type ? 'true' : 'false'"
+            :class="[
+              'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors',
+              content.worksType.value === type
+                ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'
+                : 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)] dark:bg-[var(--md-sys-color-surface-container)]'
+            ]"
+            @click="onSelectWorksType(type)"
+          >
+            {{ t(`userHome.worksFilter.types.${type}`) }}
+            <span
+              v-if="worksTypeCount(type) !== null"
+              :data-testid="`works-type-count-${type.toLowerCase()}`"
+              :class="[
+                'inline-flex h-4 min-w-[1.125rem] items-center justify-center rounded-full px-1 text-[0.6875rem] font-bold tabular-nums',
+                content.worksType.value === type
+                  ? 'bg-[var(--md-sys-color-on-secondary-container)]/15 text-[var(--md-sys-color-on-secondary-container)]'
+                  : 'bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface-variant)] dark:bg-[var(--md-sys-color-surface-container-high)]'
+              ]"
+            >
+              {{ worksTypeCount(type) }}
+            </span>
+          </button>
+        </div>
+
+        <div
           v-if="activeTab === 'favorites' && isSelf && visibleFavoriteKinds.length > 1"
           data-testid="user-home-favorite-kinds"
           class="flex gap-2 px-4 pt-2.5 pb-0 sm:px-6"
@@ -934,6 +992,25 @@ function onMessage() {
               <MixedContentCardSkeleton v-for="i in 8" :key="i" :index="i" />
             </div>
           </template>
+
+          <EmptyState
+            v-else-if="showTabEmpty && activeTab === 'works' && content.worksType.value !== 'ALL'"
+            plain
+            icon="i-lucide-search-x"
+            data-testid="works-empty-filtered"
+            :message="t('userHome.worksFilter.emptyFiltered')"
+          >
+            <template #actions>
+              <button
+                type="button"
+                data-testid="works-reset-filter"
+                class="inline-flex h-8 items-center rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-4 text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition hover:bg-[var(--md-sys-color-surface-container)]"
+                @click="onSelectWorksType('ALL')"
+              >
+                {{ t('userHome.worksFilter.reset') }}
+              </button>
+            </template>
+          </EmptyState>
 
           <EmptyState
             v-else-if="showTabEmpty && activeTab === 'favorites' && favoriteKind === 'articles' && hasActiveCollectionFilters"

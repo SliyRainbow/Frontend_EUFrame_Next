@@ -560,6 +560,19 @@ export default {
       topics: 'Topics',
       products: 'Products'
     },
+    worksFilter: {
+      typeLabel: 'Filter works by media type',
+      emptyFiltered: 'No works in this category yet',
+      reset: 'View all works',
+      types: {
+        ALL: 'All',
+        VIDEO: 'Video',
+        MUSIC: 'Music',
+        GALLERY: 'Gallery',
+        GAME: 'Game',
+        LITERATURE: 'Literature'
+      }
+    },
     commentOn: 'Commented on',
     viewOriginalWork: 'View original work',
     commentedAction: 'Left a comment',
