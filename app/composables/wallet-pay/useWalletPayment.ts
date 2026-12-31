@@ -1,9 +1,9 @@
 /**
  * 系统商城购买框里「用什么付」的那一块：钱包里有多少、每种付法够不够、默认选哪种、钱不够之后怎么说。
  *
- * - 钱包取自当前用户的资料（积分、余额）；还没取回来时先都当付得起，交给后端判断。
+ * - 钱包取自当前用户的资料（积分）；还没取回来时先当付得起，交给后端判断。
  * - 默认选第一种付得起的；钱包取回来之后再挑一次，已经手动选了且付得起的不动。
- * - 付款被钱包拒（钱刚被别处花了）之后标记 shortOfFunds，并重取钱包：购买框就地说清楚、给充值入口。
+ * - 付款被钱包拒（积分刚被别处花了）之后标记 shortOfFunds，并重取钱包：购买框就地说清楚、引导去赚积分。
  */
 import { computed, ref, toValue, watch, type ComputedRef, type MaybeRefOrGetter } from 'vue'
 import { useCurrentUserProfile } from '../user/useCurrentUserProfile'
@@ -15,7 +15,6 @@ import {
   type WalletPaymentMethod,
   type WalletPriced
 } from '../../features/wallet-pay/model/walletPrice'
-import { normalizeAmount } from '../../utils/amount'
 
 export interface WalletPaymentOption {
   method: WalletPaymentMethod
@@ -27,8 +26,8 @@ export function useWalletPayment(priced: MaybeRefOrGetter<WalletPriced | null>) 
 
   const funds: ComputedRef<WalletFunds | null> = computed(() => {
     const profile = currentProfile.profile.value
-    if (!profile || profile.points === undefined || profile.balance === undefined) return null
-    return { points: profile.points, balance: normalizeAmount(profile.balance) ?? '0' }
+    if (!profile || profile.points === undefined) return null
+    return { points: profile.points }
   })
 
   const options = computed<WalletPaymentOption[]>(() => {

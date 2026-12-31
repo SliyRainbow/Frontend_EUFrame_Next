@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * 系统商城购买框里的付款方式：积分 / 余额，每一项写明价钱与钱包里还有多少；钱不够的照样列出来并置灰。
- * 余额不够（或刚被钱包拒了）时给去钱包充值的入口——充值走商城那条在线支付，系统商城与商户商城是同一个钱包。
+ * 系统商城购买框里的付款方式（仅积分）：写明积分价与现有积分；积分不够的照样列出来并置灰，
+ * 并引导去签到与成长任务赚积分（/account/growth）。
  *
  * 选择与「够不够」由 useWalletPayment 算好传进来，这里只负责画。
  */
@@ -24,30 +24,12 @@ const emit = defineEmits<{ 'update:modelValue': [method: WalletPaymentMethod] }>
 
 const { t } = useI18n()
 
-const ICONS: Record<WalletPaymentMethod, string> = { POINTS: 'i-lucide-coins', BALANCE: 'i-lucide-wallet' }
+const ICONS: Record<WalletPaymentMethod, string> = { POINTS: 'i-lucide-coins' }
 
-const hasBalanceOption = computed(() => props.options.some(option => option.method === 'BALANCE'))
-const hasPointsOption = computed(() => props.options.some(option => option.method === 'POINTS'))
-
-/**
- * 区分当前缺口属于积分还是现金余额：
- * - 刚被钱包拒（shortOfFunds）时：优先看当前选中的付款方式；未选中时，若仅支持积分则按积分，否则按余额。
- * - 尚未提交时：余额选项不够 → 引导去钱包充值；仅支持积分且积分不够 → 引导去签到与成长任务赚积分。
- */
-const shortfallKind = computed<WalletPaymentMethod | null>(() => {
-  if (props.shortOfFunds) {
-    if (props.modelValue === 'POINTS') return 'POINTS'
-    if (props.modelValue === 'BALANCE') return 'BALANCE'
-    return hasPointsOption.value && !hasBalanceOption.value ? 'POINTS' : 'BALANCE'
-  }
-  if (props.options.some(option => option.method === 'BALANCE' && !option.affordable)) {
-    return 'BALANCE'
-  }
-  if (!hasBalanceOption.value && props.options.some(option => option.method === 'POINTS' && !option.affordable)) {
-    return 'POINTS'
-  }
-  return null
-})
+/** 积分不足或刚被钱包拒（shortOfFunds）时，引导去签到与成长任务赚积分。 */
+const hasPointsShortfall = computed(() =>
+  props.shortOfFunds || props.options.some(option => !option.affordable)
+)
 
 function detailOf(option: WalletPaymentOption): string {
   if (!option.affordable) return t(`systemShop.insufficient.${option.method.toLowerCase()}`)
@@ -92,16 +74,10 @@ function detailOf(option: WalletPaymentOption): string {
       </label>
     </div>
 
-    <p v-if="shortfallKind === 'POINTS'" data-testid="wallet-pay-earn-points" class="text-sm text-[var(--md-sys-color-on-surface-variant)]">
+    <p v-if="hasPointsShortfall" data-testid="wallet-pay-earn-points" class="text-sm text-[var(--md-sys-color-on-surface-variant)]">
       {{ shortOfFunds ? t('systemShop.shortOfPoints') : t('systemShop.earnPointsHint') }}
       <NuxtLink to="/account/growth" class="font-medium text-[var(--md-sys-color-primary)] underline underline-offset-2">
         {{ t('systemShop.earnPoints') }}
-      </NuxtLink>
-    </p>
-    <p v-else-if="shortfallKind === 'BALANCE'" data-testid="wallet-pay-recharge" class="text-sm text-[var(--md-sys-color-on-surface-variant)]">
-      {{ shortOfFunds ? t('systemShop.shortOfFunds') : t('systemShop.rechargeHint') }}
-      <NuxtLink to="/account/wallet" class="font-medium text-[var(--md-sys-color-primary)] underline underline-offset-2">
-        {{ t('systemShop.recharge') }}
       </NuxtLink>
     </p>
   </div>

@@ -17,7 +17,7 @@ const global = { stubs: { UIcon: { props: ['name'], template: '<i :data-icon="na
 
 function plan(overrides: Partial<PassPlan>): PassPlan {
   return {
-    id: '1', name: '成人月卡', description: null, rating: 'ADULT', durationDays: 30, pricePoints: 500, priceAmount: null,
+    id: '1', name: '成人月卡', description: null, rating: 'ADULT', durationDays: 30, pricePoints: 500,
     listed: false, sortOrder: 0, purchaseCount: 0, ...overrides
   }
 }

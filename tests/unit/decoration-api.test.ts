@@ -55,7 +55,7 @@ describe('decoration api', () => {
     expect(shelf.calls[0]).toMatchObject({ url: '/api/v1/decorations/shop', options: { query: { kind: 'AVATAR_FRAME', page: 1, size: 24 } } })
     expect(page.content[0]).toEqual({
       id: '7', kind: 'AVATAR_FRAME', name: '樱花', description: null, imageUrl: '/api/uploads/frames/sakura.png',
-      titleText: null, color: null, pricePoints: 500, priceAmount: '6', durationDays: 30
+      titleText: null, color: null, pricePoints: 500, durationDays: 30
     })
   })
 
@@ -87,11 +87,11 @@ describe('decoration api', () => {
 
   it('buys with the idempotency key in the header and only what the buyer chose in the body', async () => {
     const buy = recordingFetcher({
-      purchaseNo: 'D20261004080000abcd1234', itemId: 7, paymentMethod: 'BALANCE', paidPoints: null, paidAmount: 6, expiresAt: null
+      purchaseNo: 'D20261004080000abcd1234', itemId: 7, paymentMethod: 'POINTS', paidPoints: 500, paidAmount: null, expiresAt: null
     })
 
     const receipt = await purchaseDecoration(
-      { itemId: '7', paymentMethod: 'BALANCE', confirmedPrice: '6.00', idempotencyKey: 'click-1' },
+      { itemId: '7', paymentMethod: 'POINTS', confirmedPrice: '500', idempotencyKey: 'click-1' },
       { fetcher: buy.fetcher }
     )
 
@@ -99,12 +99,12 @@ describe('decoration api', () => {
       url: '/api/v1/me/decorations/purchases',
       options: {
         method: 'POST',
-        body: { itemId: '7', paymentMethod: 'BALANCE', confirmedPrice: '6.00' },
+        body: { itemId: '7', paymentMethod: 'POINTS', confirmedPrice: '500' },
         headers: { 'Idempotency-Key': 'click-1' }
       }
     })
     expect(receipt).toEqual({
-      purchaseNo: 'D20261004080000abcd1234', itemId: '7', paymentMethod: 'BALANCE', paidPoints: null, paidAmount: '6', expiresAt: null
+      purchaseNo: 'D20261004080000abcd1234', itemId: '7', paymentMethod: 'POINTS', paidPoints: 500, paidAmount: null, expiresAt: null
     })
   })
 
@@ -137,17 +137,18 @@ describe('decoration api', () => {
   it('manages the catalog: create carries the kind, update does not', async () => {
     const draft = {
       name: '星河', description: null, imageUrl: null, titleText: '星河', color: '#1565c0',
-      pricePoints: null, priceAmount: '6.00', durationDays: null, listed: true, sortOrder: 0
+      pricePoints: 500, durationDays: null, listed: true, sortOrder: 0
     }
+    const wire = { ...draft, priceAmount: null }
     const view = { ...FRAME_VIEW, id: 9, kind: 'USER_TITLE', imageUrl: null, titleText: '星河', color: '#1565c0', listed: true, sortOrder: 0, ownerCount: 0 }
 
     const create = recordingFetcher(view)
     expect(await createCatalogItem('USER_TITLE', draft, { fetcher: create.fetcher })).toMatchObject({ id: '9', listed: true, ownerCount: 0 })
-    expect(create.calls[0]).toMatchObject({ url: '/api/v1/admin/decorations', options: { method: 'POST', body: { kind: 'USER_TITLE', item: draft } } })
+    expect(create.calls[0]).toMatchObject({ url: '/api/v1/admin/decorations', options: { method: 'POST', body: { kind: 'USER_TITLE', item: wire } } })
 
     const update = recordingFetcher(view)
     await updateCatalogItem('9', draft, { fetcher: update.fetcher })
-    expect(update.calls[0]).toMatchObject({ url: '/api/v1/admin/decorations/9', options: { method: 'PUT', body: draft } })
+    expect(update.calls[0]).toMatchObject({ url: '/api/v1/admin/decorations/9', options: { method: 'PUT', body: wire } })
 
     const list = recordingFetcher({ content: [view], totalElements: 1, totalPages: 1, number: 0, size: 20 })
     await fetchCatalog({ kind: null, page: 1, size: 20 }, { fetcher: list.fetcher })

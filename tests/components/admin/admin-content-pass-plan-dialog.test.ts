@@ -15,7 +15,7 @@ vi.mock('../../../app/composables/ui/useFeedback', () => ({ useFeedback: () => f
 const global = { stubs: { UIcon: { props: ['name'], template: '<i :data-icon="name" />' }, Teleport: true } }
 
 const YEAR: PassPlan = {
-  id: '9', name: '高级通行证', description: null, rating: 'ADULT', durationDays: 30, pricePoints: 620, priceAmount: null,
+  id: '9', name: '高级通行证', description: null, rating: 'ADULT', durationDays: 30, pricePoints: 620,
   listed: true, sortOrder: 0, purchaseCount: 3
 }
 
@@ -48,15 +48,15 @@ describe('AdminContentPassPlanDialog', () => {
     await flushPromises()
 
     expect(api.createPassPlan).toHaveBeenCalledWith({
-      name: '全年龄会员通行证', description: null, rating: 'TEEN', pricePoints: 300, priceAmount: null, durationDays: 90,
+      name: '全年龄会员通行证', description: null, rating: 'TEEN', pricePoints: 300, durationDays: 90,
       listed: false, sortOrder: 0
     }, expect.anything())
     expect(wrapper.emitted('saved')).toHaveLength(1)
   })
 
-  it('edits an existing plan in place with points-only pricing and never submits priceAmount', async () => {
+  it('edits an existing plan in place with points-only pricing', async () => {
     api.updatePassPlan.mockResolvedValue(YEAR)
-    const wrapper = mount(AdminContentPassPlanDialog, { props: { open: true, editing: { ...YEAR, priceAmount: '60.00' } }, global })
+    const wrapper = mount(AdminContentPassPlanDialog, { props: { open: true, editing: YEAR }, global })
 
     expect(wrapper.find('[data-testid="admin-content-pass-plan-price-amount"]').exists()).toBe(false)
     await type(wrapper, 'admin-content-pass-plan-price-points', '580')
@@ -64,7 +64,7 @@ describe('AdminContentPassPlanDialog', () => {
     await flushPromises()
 
     expect(api.updatePassPlan).toHaveBeenCalledWith('9', expect.objectContaining({
-      name: '高级通行证', rating: 'ADULT', pricePoints: 580, priceAmount: null, durationDays: 30, listed: true
+      name: '高级通行证', rating: 'ADULT', pricePoints: 580, durationDays: 30, listed: true
     }), expect.anything())
     expect(api.createPassPlan).not.toHaveBeenCalled()
   })

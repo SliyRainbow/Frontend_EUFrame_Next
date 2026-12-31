@@ -31,9 +31,7 @@ describe('decoration catalog form', () => {
       catalogFormProblem('USER_TITLE', form({ titleText: '元老', color: '#c27c00', ...overrides }))
     expect(title({ name: ' ' })).toBe('name')
     expect(title({ name: '名'.repeat(41) })).toBe('name')
-    expect(title({ pricePoints: '', priceAmount: '' })).toBe('priceRequired')
-    // 装扮商城仅支持积分定价：仅填余额价仍提示缺少积分价
-    expect(title({ pricePoints: '', priceAmount: '100' })).toBe('priceRequired')
+    expect(title({ pricePoints: '' })).toBe('priceRequired')
     expect(title({ pricePoints: '0' })).toBe('pricePoints')
     expect(title({ pricePoints: '1.5' })).toBe('pricePoints')
     expect(title({ pricePoints: '10000001' })).toBe('pricePoints')
@@ -46,30 +44,29 @@ describe('decoration catalog form', () => {
   it('turns the form into a points-only draft with only the fields of its kind', () => {
     const draft = catalogDraftOf('USER_TITLE', form({
       name: ' 元老 ', description: '  ', imageUrl: '/api/uploads/x.png', titleText: ' 元老 ', color: '#C27C00',
-      pricePoints: '500', priceAmount: ' 6.00 ', permanent: true, listed: true, sortOrder: '3'
+      pricePoints: '500', permanent: true, listed: true, sortOrder: '3'
     }))
 
     expect(draft).toEqual({
       name: '元老', description: null, imageUrl: null, titleText: '元老', color: '#c27c00',
-      pricePoints: 500, priceAmount: null, durationDays: null, listed: true, sortOrder: 3
+      pricePoints: 500, durationDays: null, listed: true, sortOrder: 3
     })
     expect(catalogDraftOf('AVATAR_FRAME', form({ imageUrl: '/api/uploads/x.png', durationDays: '30' })))
-      .toMatchObject({ imageUrl: '/api/uploads/x.png', color: null, titleText: null, priceAmount: null, durationDays: 30 })
+      .toMatchObject({ imageUrl: '/api/uploads/x.png', color: null, titleText: null, durationDays: 30 })
   })
 
-  it('fills the form back from a saved item and strips legacy balance price', () => {
+  it('fills the form back from a saved item', () => {
     const filled = catalogFormOf({
       id: '9', kind: 'USER_TITLE', name: '元老', description: null, imageUrl: null, titleText: '元老', color: '#c27c00',
-      pricePoints: 300, priceAmount: '6.00', durationDays: null, listed: true, sortOrder: 2
+      pricePoints: 300, durationDays: null, listed: true, sortOrder: 2
     })
-    expect(filled).toMatchObject({ name: '元老', titleText: '元老', color: '#c27c00', pricePoints: '300', priceAmount: '', permanent: true, sortOrder: '2' })
+    expect(filled).toMatchObject({ name: '元老', titleText: '元老', color: '#c27c00', pricePoints: '300', permanent: true, sortOrder: '2' })
     expect(catalogFormProblem('USER_TITLE', filled)).toBeNull()
 
     const legacyWithoutPoints = catalogFormOf({
       id: '10', kind: 'USER_TITLE', name: '旧装扮', description: null, imageUrl: null, titleText: '旧装扮', color: '#c27c00',
-      pricePoints: null, priceAmount: '6.00', durationDays: null, listed: true, sortOrder: 2
+      pricePoints: null, durationDays: null, listed: true, sortOrder: 2
     })
-    expect(legacyWithoutPoints.priceAmount).toBe('')
     expect(catalogFormProblem('USER_TITLE', legacyWithoutPoints)).toBe('priceRequired')
   })
 })

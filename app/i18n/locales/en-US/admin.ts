@@ -93,8 +93,6 @@ export default {
         name: 'Name',
         description: 'Description (optional)',
         pricePoints: 'Price in points',
-        priceAmount: 'Price in balance (¥)',
-        priceHint: 'Set at least one price. With both, buyers choose how to pay.',
         priceHintPointsOnly: 'Points-only redemption. Enter a whole number from 1 to {max}.',
         permanent: 'Permanent',
         durationDays: 'Duration (days)',
@@ -104,7 +102,6 @@ export default {
       errors: {
         name: 'Enter a name of at most {max} characters',
         pricePoints: 'Points must be a whole number from 1 to {max}',
-        priceAmount: 'The balance price must be above 0, with at most two decimals and no more than 100000',
         duration: 'Duration is 1 to {max} days',
         sortOrder: 'Order is a whole number from 0 to 9999'
       }

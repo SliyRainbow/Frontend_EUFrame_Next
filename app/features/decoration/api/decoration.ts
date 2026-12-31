@@ -90,7 +90,6 @@ export function mapDecorationItem(view: DecorationItemApiView): DecorationItem {
     titleText: view.titleText ?? null,
     color: view.color && HEX_COLOR.test(view.color) ? view.color : null,
     pricePoints: view.pricePoints ?? null,
-    priceAmount: normalizeAmount(view.priceAmount),
     durationDays: view.durationDays ?? null
   }
 }

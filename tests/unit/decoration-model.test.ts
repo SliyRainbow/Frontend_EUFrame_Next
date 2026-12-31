@@ -12,7 +12,7 @@ import {
 function item(overrides: Partial<DecorationItem> = {}): DecorationItem {
   return {
     id: '7', kind: 'AVATAR_FRAME', name: '樱花', description: null, imageUrl: '/api/uploads/frames/sakura.png',
-    titleText: null, color: null, pricePoints: 500, priceAmount: '6.00', durationDays: 30, ...overrides
+    titleText: null, color: null, pricePoints: 500, durationDays: 30, ...overrides
   }
 }
 

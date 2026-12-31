@@ -1,5 +1,5 @@
 import { requestNoContent, buildOptions, getDefaultFetcher, unwrap } from '../../../services/http'
-import { normalizeAmount, type ApiAmount } from '../../../utils/amount'
+import type { ApiAmount } from '../../../utils/amount'
 import { normalizeId, type ApiId } from '../../../utils/id'
 import type { WalletPriced } from '../../wallet-pay/model/walletPrice'
 import type { PassRating } from '../model/contentPass'
@@ -46,7 +46,6 @@ function mapPassPlan(view: PassPlanApiView): PassPlan {
     rating: view.maxRating,
     durationDays: view.durationDays ?? null,
     pricePoints: view.pricePoints ?? null,
-    priceAmount: normalizeAmount(view.priceAmount),
     listed: view.listed,
     sortOrder: view.sortOrder,
     purchaseCount: view.purchaseCount
@@ -60,7 +59,7 @@ function draftBody(draft: PassPlanDraft) {
     maxRating: draft.rating,
     durationDays: draft.durationDays,
     pricePoints: draft.pricePoints,
-    priceAmount: normalizeAmount(draft.priceAmount),
+    priceAmount: null,
     listed: draft.listed,
     sortOrder: draft.sortOrder
   }

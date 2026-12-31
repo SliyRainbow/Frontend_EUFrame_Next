@@ -19,7 +19,7 @@ function deferred<T>() {
 
 const ENTRY: WardrobeItem = {
   item: { id: '7', kind: 'USER_TITLE', name: 'Owned title', description: null, imageUrl: null, titleText: 'Member',
-    color: '#0277bd', pricePoints: 5, priceAmount: null, durationDays: null },
+    color: '#0277bd', pricePoints: 5, durationDays: null },
   active: true, equipped: false, expiresAt: null, acquiredAt: '2026-11-06T08:00:00Z'
 }
 

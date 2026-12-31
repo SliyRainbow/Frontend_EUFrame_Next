@@ -28,14 +28,14 @@ export function emptyPassPlanForm(): PassPlanForm {
 }
 
 export function passPlanFormOf(plan: Listed & { rating: PassRating }): PassPlanForm {
-  return { ...listingFormOf(plan, { pointsOnly: true }), rating: plan.rating }
+  return { ...listingFormOf(plan), rating: plan.rating }
 }
 
 /** 第一处不合规的地方；都合规为 null。 */
 export function passPlanFormProblem(form: PassPlanForm): PassPlanFormProblem | null {
-  return listingIdentityProblem(form) ?? listingTermsProblem(form, { pointsOnly: true })
+  return listingIdentityProblem(form) ?? listingTermsProblem(form)
 }
 
 export function passPlanDraftOf(form: PassPlanForm): PassPlanDraft {
-  return { ...listingDraftOf(form, { pointsOnly: true }), rating: form.rating }
+  return { ...listingDraftOf(form), rating: form.rating }
 }

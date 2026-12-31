@@ -4,8 +4,7 @@
 export default {
   systemShop: {
     price: {
-      points: '{points} points',
-      amount: '¥{amount}'
+      points: '{points} points'
     },
     duration: {
       permanent: 'Permanent',
@@ -18,20 +17,14 @@ export default {
     },
     method: 'Payment method',
     methods: {
-      points: 'Points',
-      balance: 'Balance'
+      points: 'Points'
     },
     funds: {
-      points: '{points} points available',
-      balance: 'Balance ¥{amount}'
+      points: '{points} points available'
     },
     insufficient: {
-      points: 'Not enough points',
-      balance: 'Not enough balance'
+      points: 'Not enough points'
     },
-    rechargeHint: 'Short on balance? Top up first, then come back.',
-    shortOfFunds: 'Your wallet just ran short, so nothing was charged.',
-    recharge: 'Top up your wallet',
     earnPointsHint: 'Short on points? Earn points through daily check-ins and growth tasks.',
     shortOfPoints: 'You just ran short on points, so nothing was charged.',
     earnPoints: 'Check in to earn points',
