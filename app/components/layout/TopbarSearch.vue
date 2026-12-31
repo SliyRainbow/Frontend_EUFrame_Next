@@ -2,7 +2,7 @@
 /**
  * 顶栏搜索组件：在前台与周边商城语境下提供即时搜索联想下拉与移动端全屏展开层。
  */
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { useI18n, useRoute, useRouter, useRuntimeConfig } from '#imports'
 import { useSearchSuggestions, useSearchTrending } from '../../composables/search/useSearch'
 import { useSearchHistory } from '../../composables/search/useSearchHistory'
@@ -31,6 +31,7 @@ const mallMode = computed(() =>
 
 const keyword = ref('')
 const isOpen = ref(false)
+const desktopWrapRef = ref<HTMLElement | null>(null)
 const inputRef = ref<HTMLInputElement | null>(null)
 const mobilePanelRef = ref<HTMLElement | null>(null)
 const mobileInputRef = ref<HTMLInputElement | null>(null)
@@ -80,17 +81,28 @@ const showPanel = computed(() =>
 const showDesktopSuggestions = computed(() => showPanel.value && !isEmptyKeyword.value)
 const showMobileSuggestions = computed(() => mobileExpanded.value && !isEmptyKeyword.value && items.value.length > 0)
 const showMobileDiscovery = computed(() => mobileExpanded.value && isEmptyKeyword.value && hasDiscoveryContent.value)
+const showMobilePanel = computed(() => showMobileSuggestions.value || showMobileDiscovery.value)
+
+const discoveryIdToken = useId().replace(/[^a-zA-Z0-9_-]/g, '')
+const desktopDiscoveryId = discoveryIdToken
+  ? `topbar-search-desktop-discovery-${discoveryIdToken}`
+  : 'topbar-search-desktop-discovery'
+const mobileDiscoveryId = discoveryIdToken
+  ? `topbar-search-mobile-discovery-${discoveryIdToken}`
+  : 'topbar-search-mobile-discovery'
 
 const desktopCombobox = useCombobox({
-  isOpen: showDesktopSuggestions,
-  itemCount: () => items.value.length,
-  idPrefix: 'topbar-search-desktop'
+  isOpen: showPanel,
+  itemCount: () => (showDesktopSuggestions.value ? items.value.length : 0),
+  idPrefix: 'topbar-search-desktop',
+  controlsId: () => (showDesktopSuggestions.value ? undefined : desktopDiscoveryId)
 })
 
 const mobileCombobox = useCombobox({
-  isOpen: showMobileSuggestions,
-  itemCount: () => items.value.length,
-  idPrefix: 'topbar-search-mobile'
+  isOpen: showMobilePanel,
+  itemCount: () => (showMobileSuggestions.value ? items.value.length : 0),
+  idPrefix: 'topbar-search-mobile',
+  controlsId: () => (showMobileSuggestions.value ? undefined : mobileDiscoveryId)
 })
 
 const desktopActiveIndex = desktopCombobox.activeIndex
@@ -134,7 +146,13 @@ watch(() => sessionKey.value, () => {
   else if ((isOpen.value || mobileExpanded.value) && isEmptyKeyword.value) ensureTrendingLoaded()
 })
 
+let suppressNextFocusOpen = false
+
 function openPanel() {
+  if (suppressNextFocusOpen) {
+    suppressNextFocusOpen = false
+    return
+  }
   isOpen.value = true
   if (isEmptyKeyword.value) {
     ensureTrendingLoaded()
@@ -146,15 +164,9 @@ function closePanel() {
   desktopCombobox.resetActive()
 }
 
-let closeTimer: number | null = null
-
 function clearSearch(mobile = false) {
   keyword.value = ''
   resetAllActive()
-  if (closeTimer != null) {
-    window.clearTimeout(closeTimer)
-    closeTimer = null
-  }
   ;(mobile ? mobileInputRef : inputRef).value?.focus()
 }
 
@@ -235,9 +247,6 @@ function onDesktopKeydown(event: KeyboardEvent) {
     case 'Enter':
       onEnter(desktopActiveIndex.value)
       break
-    case 'Escape':
-      closePanel()
-      break
   }
 }
 
@@ -265,19 +274,27 @@ function onMobileKeydown(event: KeyboardEvent) {
   }
 }
 
-function onBlur() {
-  if (closeTimer != null) window.clearTimeout(closeTimer)
-  closeTimer = window.setTimeout(() => {
-    closePanel()
-    closeTimer = null
-  }, 120)
+function onDesktopFocusOut(event: FocusEvent) {
+  const nextTarget = event.relatedTarget as Node | null
+  if (nextTarget && desktopWrapRef.value?.contains(nextTarget)) {
+    return
+  }
+  closePanel()
+}
+
+function onDesktopEscape(event: KeyboardEvent) {
+  if (event.isComposing || !isOpen.value) return
+  event.preventDefault()
+  const needsFocusReturn = document.activeElement !== inputRef.value
+  closePanel()
+  if (needsFocusReturn && inputRef.value) {
+    suppressNextFocusOpen = true
+    inputRef.value.focus()
+    suppressNextFocusOpen = false
+  }
 }
 
 onBeforeUnmount(() => {
-  if (closeTimer != null) {
-    window.clearTimeout(closeTimer)
-    closeTimer = null
-  }
   resetSuggestions()
 })
 
@@ -285,7 +302,13 @@ defineExpose({ open: openOverlay, close: closeOverlay })
 </script>
 
 <template>
-  <div data-testid="topbar-search-wrap" class="relative hidden min-w-0 flex-1 sm:block sm:max-w-2xl">
+  <div
+    ref="desktopWrapRef"
+    data-testid="topbar-search-wrap"
+    class="relative hidden min-w-0 flex-1 sm:block sm:max-w-2xl"
+    @focusout="onDesktopFocusOut"
+    @keydown.escape="onDesktopEscape"
+  >
       <UIcon name="i-lucide-search" aria-hidden="true" class="pointer-events-none absolute left-3.5 top-1/2 z-10 size-4.5 -translate-y-1/2 text-[var(--md-sys-color-on-surface-variant)]" />
       <input
         ref="inputRef"
@@ -298,7 +321,7 @@ defineExpose({ open: openOverlay, close: closeOverlay })
         :aria-label="placeholder"
         :placeholder="placeholder"
         :class="[
-          'topbar-search-input h-10 w-full border pl-11 pr-12 text-[0.9375rem] text-[var(--md-sys-color-on-surface)] outline-none transition-colors placeholder:text-[var(--md-sys-color-on-surface-variant)]',
+          'topbar-search-input ui-focus-ring h-10 w-full border pl-11 pr-12 text-[0.9375rem] text-[var(--md-sys-color-on-surface)] transition-colors placeholder:text-[var(--md-sys-color-on-surface-variant)]',
           showPanel
             ? 'topbar-search-input--open rounded-t-[20px] rounded-b-none border-b-0 border-[var(--md-sys-color-outline-variant)]'
             : 'rounded-full border-transparent focus:border-[var(--md-sys-color-outline-variant)]'
@@ -306,7 +329,6 @@ defineExpose({ open: openOverlay, close: closeOverlay })
         @focus="openPanel"
         @input="openPanel"
         @keydown="onDesktopKeydown"
-        @blur="onBlur"
       >
       <md-icon-button
         v-if="keyword"
@@ -351,6 +373,7 @@ defineExpose({ open: openOverlay, close: closeOverlay })
         </ul>
         <div
           v-else
+          :id="desktopDiscoveryId"
           data-testid="topbar-search-discovery"
           class="max-h-96 space-y-3.5 overflow-y-auto px-3.5 py-3"
         >
@@ -381,7 +404,8 @@ defineExpose({ open: openOverlay, close: closeOverlay })
                   type="button"
                   data-testid="topbar-search-recent-item"
                   class="max-w-44 truncate py-1 pl-3 pr-1.5 text-left font-medium"
-                  @mousedown.prevent="onPickTerm(term)"
+                  @mousedown.prevent
+                  @click="onPickTerm(term)"
                 >
                   {{ term }}
                 </button>
@@ -410,7 +434,8 @@ defineExpose({ open: openOverlay, close: closeOverlay })
                 type="button"
                 data-testid="topbar-search-trending-item"
                 class="flex h-9 items-center gap-2 rounded-xl px-2.5 text-left text-sm text-[var(--md-sys-color-on-surface)] transition hover:bg-[var(--md-sys-color-surface-container-high)]"
-                @mousedown.prevent="onPickTerm(item.term)"
+                @mousedown.prevent
+                @click="onPickTerm(item.term)"
               >
                 <span
                   :class="[
@@ -463,7 +488,7 @@ defineExpose({ open: openOverlay, close: closeOverlay })
                 autocomplete="off"
                 :aria-label="placeholder"
                 :placeholder="placeholder"
-                class="topbar-search-input h-10 w-full rounded-full bg-[var(--md-sys-color-surface-container-high)] pl-11 pr-12 text-[0.9375rem] text-[var(--md-sys-color-on-surface)] outline-none ring-blue-500/20 transition-colors placeholder:text-[var(--md-sys-color-on-surface-variant)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:ring-4 dark:focus:bg-[var(--md-sys-color-surface-container-highest)]"
+                class="topbar-search-input ui-focus-ring h-10 w-full rounded-full bg-[var(--md-sys-color-surface-container-high)] pl-11 pr-12 text-[0.9375rem] text-[var(--md-sys-color-on-surface)] transition-colors placeholder:text-[var(--md-sys-color-on-surface-variant)] focus:bg-[var(--md-sys-color-surface-container-lowest)] dark:focus:bg-[var(--md-sys-color-surface-container-highest)]"
                 @keydown="onMobileKeydown"
               >
               <md-icon-button
@@ -506,6 +531,7 @@ defineExpose({ open: openOverlay, close: closeOverlay })
           </ul>
           <div
             v-else-if="showMobileDiscovery"
+            :id="mobileDiscoveryId"
             data-testid="topbar-search-mobile-discovery"
             class="flex-1 space-y-5 overflow-y-auto px-4 py-4"
           >
@@ -533,8 +559,10 @@ defineExpose({ open: openOverlay, close: closeOverlay })
                 >
                   <button
                     type="button"
+                    data-testid="topbar-search-mobile-recent-item"
                     class="max-w-48 truncate py-1.5 pl-3 pr-1.5 text-left font-medium"
-                    @mousedown.prevent="onPickTerm(term)"
+                    @mousedown.prevent
+                    @click="onPickTerm(term)"
                   >
                     {{ term }}
                   </button>
@@ -560,8 +588,10 @@ defineExpose({ open: openOverlay, close: closeOverlay })
                   v-for="item in trendingTerms"
                   :key="item.tagId ?? item.term"
                   type="button"
+                  data-testid="topbar-search-mobile-trending-item"
                   class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                  @mousedown.prevent="onPickTerm(item.term)"
+                  @mousedown.prevent
+                  @click="onPickTerm(item.term)"
                 >
                   <span>{{ item.term }}</span>
                 </button>
@@ -589,10 +619,6 @@ defineExpose({ open: openOverlay, close: closeOverlay })
 
 .topbar-search-input::-webkit-search-cancel-button {
   display: none;
-}
-
-.topbar-search-input:focus-visible {
-  outline: none;
 }
 
 .topbar-search-list::-webkit-scrollbar-track {

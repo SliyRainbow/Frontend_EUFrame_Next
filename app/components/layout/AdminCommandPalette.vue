@@ -377,7 +377,7 @@ defineExpose({ open, close })
               autocomplete="off"
               :aria-label="t(isMerchant ? 'topbar.merchantCommandInputPlaceholder' : 'topbar.adminCommandInputPlaceholder')"
               :placeholder="t(isMerchant ? 'topbar.merchantCommandInputPlaceholder' : 'topbar.adminCommandInputPlaceholder')"
-              class="admin-cmd-palette__input h-full min-w-0 flex-1 bg-transparent text-[0.9375rem] text-[var(--md-sys-color-on-surface)] outline-none placeholder:text-[var(--md-sys-color-on-surface-variant)]"
+              class="admin-cmd-palette__input ui-focus-ring h-9 min-w-0 flex-1 rounded-lg bg-transparent px-1.5 text-[0.9375rem] text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)]"
               @keydown="onKeydown"
             >
             <md-icon-button
@@ -527,12 +527,6 @@ defineExpose({ open, close })
 .admin-cmd-palette__input {
   border: 0;
   background-color: transparent;
-}
-
-.admin-cmd-palette__input:focus,
-.admin-cmd-palette__input:focus-visible {
-  outline: none;
-  box-shadow: none;
 }
 
 .admin-cmd-palette__input::-webkit-search-cancel-button {

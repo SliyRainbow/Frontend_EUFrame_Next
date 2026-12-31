@@ -25,12 +25,17 @@ export interface ComboboxGroupAttrs {
 }
 
 export interface UseComboboxOptions {
-  /** Whether the controlled `role="listbox"` is currently open and mounted in the DOM. */
+  /** Whether the controlled popup (listbox or alternate panel) is currently open and mounted in the DOM. */
   isOpen: MaybeRefOrGetter<boolean>
   /** Total number of selectable options currently rendered in the listbox. */
   itemCount: MaybeRefOrGetter<number>
   /** Optional prefix for SSR-safe generated IDs. A sanitized `useId()` token is appended for uniqueness. */
   idPrefix?: MaybeRefOrGetter<string | undefined>
+  /**
+   * Optional ID of the currently mounted popup element controlled by the combobox input.
+   * Defaults to `listboxId` when omitted or undefined.
+   */
+  controlsId?: MaybeRefOrGetter<string | undefined>
   /** Initial active option index (defaults to `-1`, meaning no option is active). */
   initialIndex?: number
   /** Optional external `activeIndex` ref when the caller owns the state. */
@@ -84,6 +89,11 @@ export function useCombobox(options: UseComboboxOptions): UseComboboxReturn {
   const listboxId = computed(() => `${baseId.value}-listbox`)
   const resolvedOpen = computed(() => Boolean(toValue(options.isOpen)))
   const resolvedCount = computed(() => Math.max(0, toValue(options.itemCount)))
+  const resolvedControlsId = computed<string | undefined>(() => {
+    if (!resolvedOpen.value) return undefined
+    const customId = options.controlsId !== undefined ? toValue(options.controlsId) : undefined
+    return customId ?? listboxId.value
+  })
 
   function optionId(index: number): string {
     return `${baseId.value}-option-${index}`
@@ -95,6 +105,7 @@ export function useCombobox(options: UseComboboxOptions): UseComboboxReturn {
 
   const activeOptionId = computed<string | undefined>(() => {
     if (!resolvedOpen.value) return undefined
+    if (resolvedControlsId.value !== listboxId.value) return undefined
     const index = activeIndex.value
     if (index < 0 || index >= resolvedCount.value) return undefined
     return optionId(index)
@@ -107,8 +118,9 @@ export function useCombobox(options: UseComboboxOptions): UseComboboxReturn {
       'aria-autocomplete': 'list',
       'aria-expanded': expanded ? 'true' : 'false'
     }
-    if (expanded) {
-      attrs['aria-controls'] = listboxId.value
+    const controlsId = resolvedControlsId.value
+    if (expanded && controlsId) {
+      attrs['aria-controls'] = controlsId
     }
     const activeId = activeOptionId.value
     if (activeId) {

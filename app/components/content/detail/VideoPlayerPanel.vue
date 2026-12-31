@@ -214,7 +214,7 @@ defineExpose({
                     v-model="keywordDraft"
                     data-testid="danmaku-keyword-input"
                     type="text"
-                    class="danmaku-settings-input min-w-0 flex-1 rounded-lg border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-2.5 py-1.5 text-xs outline-none"
+                    class="danmaku-settings-input ui-focus-ring min-w-0 flex-1 rounded-lg border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-2.5 py-1.5 text-xs"
                     :placeholder="t('video.detail.danmakuSettings.keywordsPlaceholder')"
                     @keyup.enter="submitKeywordFilter"
                   >
@@ -261,7 +261,7 @@ defineExpose({
                     v-model="regexDraft"
                     data-testid="danmaku-regex-input"
                     type="text"
-                    class="danmaku-settings-input min-w-0 flex-1 rounded-lg border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-2.5 py-1.5 font-mono text-xs outline-none"
+                    class="danmaku-settings-input ui-focus-ring min-w-0 flex-1 rounded-lg border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-2.5 py-1.5 font-mono text-xs"
                     :placeholder="t('video.detail.danmakuSettings.regexPlaceholder')"
                     @keyup.enter="submitRegexFilter"
                   >
