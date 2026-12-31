@@ -196,10 +196,76 @@ describe('createMessageSocketClient', () => {
     expect(fake.published[0]).toMatchObject({ destination: '/app/ack', body: '123' })
   })
 
-  it('throws when sending before connect()', async () => {
+  it('throws localized error key when sending before connect()', async () => {
     const fake = createFakeStompClient()
     const client = createMessageSocketClient({ clientFactory: async () => fake.client })
-    expect(() => client.sendMessage({ receiverId: 1, content: 'x' })).toThrow(/未连接/)
+    expect(() => client.sendMessage({ receiverId: 1, content: 'x' })).toThrow('api.message.socketNotConnected')
+  })
+
+  it('throws localized error key when message content exceeds 2000 characters', async () => {
+    const fake = createFakeStompClient()
+    const client = createMessageSocketClient({ clientFactory: async () => fake.client })
+    await client.connect()
+    expect(() => client.sendMessage({ receiverId: 1, content: 'a'.repeat(2001) })).toThrow('api.message.contentTooLong')
+  })
+
+  it('falls back to api.message.sendPrivateMessage on blank error receipts and preserves server messages', async () => {
+    const fake = createFakeStompClient()
+    const client = createMessageSocketClient({ clientFactory: async () => fake.client })
+    await client.connect()
+
+    const received: Array<{ clientId?: string; code?: number; message: string }> = []
+    client.subscribeErrors?.((err) => received.push(err))
+
+    fake.subscriptions[0]!.callback({ body: JSON.stringify({ clientId: 'c-1', code: 403, message: '   ' }) })
+    fake.subscriptions[0]!.callback({ body: JSON.stringify({ clientId: 'c-2', code: 403, message: 'Blocked by recipient' }) })
+
+    expect(received).toEqual([
+      { clientId: 'c-1', code: 403, message: 'api.message.sendPrivateMessage' },
+      { clientId: 'c-2', code: 403, message: 'Blocked by recipient' }
+    ])
+  })
+
+  it('rejects connect() with api.message.socketConnectFailed on non-Error websocket failures', async () => {
+    const factory = vi.fn(async () => {
+      const raw: RawStompClientLike = {
+        connected: false,
+        onConnect: undefined,
+        onWebSocketError: undefined,
+        onStompError: undefined,
+        activate() {
+          this.onWebSocketError?.({ type: 'error' })
+        },
+        deactivate() {},
+        subscribe() { return { unsubscribe() {} } },
+        publish() {}
+      }
+      return raw
+    })
+    const client = createMessageSocketClient({ clientFactory: factory })
+
+    await expect(client.connect()).rejects.toThrow('api.message.socketConnectFailed')
+  })
+
+  it('rejects connect() with api.message.stompProtocolError when STOMP error frame has no message', async () => {
+    const factory = vi.fn(async () => {
+      const raw: RawStompClientLike = {
+        connected: false,
+        onConnect: undefined,
+        onWebSocketError: undefined,
+        onStompError: undefined,
+        activate() {
+          this.onStompError?.({ headers: {} })
+        },
+        deactivate() {},
+        subscribe() { return { unsubscribe() {} } },
+        publish() {}
+      }
+      return raw
+    })
+    const client = createMessageSocketClient({ clientFactory: factory })
+
+    await expect(client.connect()).rejects.toThrow('api.message.stompProtocolError')
   })
 
   it('rejects connect() when the underlying socket reports an error', async () => {

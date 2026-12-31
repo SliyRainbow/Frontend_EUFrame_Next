@@ -191,6 +191,16 @@ describe('public site settings normalization', () => {
     expect(settings.settings.value.content.allowComments).toBe(false)
   })
 
+  it('stores api.system.fetchPublicSiteSettings as an SSR-safe string fallback when the rejection has no message', async () => {
+    fetchPublicSiteSettingsMock.mockRejectedValueOnce(new Error(''))
+    const settings = useSiteSettings()
+
+    await settings.ensureLoaded()
+    expect(settings.loaded.value).toBe(false)
+    expect(settings.error.value).toBe('api.system.fetchPublicSiteSettings')
+    expect(typeof settings.error.value).toBe('string')
+  })
+
   it('invalidates and refreshes the shared settings state', async () => {
     fetchPublicSiteSettingsMock.mockResolvedValueOnce({ content: { allowComments: true } })
       .mockResolvedValueOnce({ content: { allowComments: false } })

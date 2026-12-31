@@ -9,7 +9,6 @@ import { fetchAdminDashboardStats, type AdminDashboardStats } from '../../featur
 import { fetchReviewQueue } from '../../features/content/api/review'
 import type { ReviewQueueItem } from '../../features/content/model/review'
 import { fetchAdminUsers, type AdminUserView } from '../../features/user/api/admin'
-import { toErrorMessage } from '../../utils/errorMessage'
 
 export function useAdminDashboard() {
   const config = useRuntimeConfig()
@@ -20,7 +19,7 @@ export function useAdminDashboard() {
   const recentUsers = ref<AdminUserView[]>([])
   const lastUpdated = ref<string | null>(null)
   const pending = ref(false)
-  const error = ref<string | null>(null)
+  const error = ref<unknown>(null)
   const queueFailed = ref(false)
   const { sessionKey } = useAuthSession()
   const reads = useRequestScope(sessionKey)
@@ -55,7 +54,7 @@ export function useAdminDashboard() {
       lastUpdated.value = new Date().toISOString()
     } catch (err) {
       if (!request.current()) return
-      error.value = toErrorMessage(err, '仪表盘加载失败')
+      error.value = err
       throw err
     } finally {
       if (request.current()) pending.value = false

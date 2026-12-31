@@ -32,6 +32,7 @@ export default {
       createAdminForumBoardCategory: "Creating the category failed",
       createAdminTaxonomyTerm: "Creating the sub-category failed",
       deleteAdminTaxonomyTerm: "Deleting the sub-category failed",
+      deleteAdminForumBoardCategory: "Deleting the category failed",
       deleteAdminForumReply: "Deleting the reply failed",
       deleteAdminLevel: "Deleting the level rule failed",
       deleteAdminComment: "Deleting the comment failed",
@@ -96,6 +97,7 @@ export default {
       topicAction: "The topic action failed",
       unmuteUser: "Unmuting the user failed",
       updateAdminForumBoard: "Updating the board failed",
+      updateAdminForumBoardCategory: "Updating the category failed",
       updateAdminTaxonomyTerm: "Saving the sub-category failed",
       updateAdminUser: "Updating the user failed",
       updateAdminUserWallet: "Saving the balance change failed"
@@ -366,6 +368,11 @@ export default {
       markAllNotificationsRead: "Marking as read failed",
       markConversationAsRead: "Marking as read failed",
       markNotificationRead: "Marking as read failed",
+      contentTooLong: "Message content cannot exceed 2000 characters",
+      sendPrivateMessage: "Could not send the private message",
+      socketConnectFailed: "WebSocket connection failed",
+      socketNotConnected: "Message connection is not active. Could not send the private message",
+      stompProtocolError: "STOMP protocol error",
       updateNotificationPreferences: "Could not save notification preferences"
     },
     moderation: {

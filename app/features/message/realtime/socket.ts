@@ -79,7 +79,7 @@ export type MessageSocketClientFactory = (options: MessageSocketOptions) => Prom
 
 const defaultClientFactory: MessageSocketClientFactory = async (options) => {
   if (typeof window === 'undefined') {
-    throw new Error('MessageSocket 仅在浏览器端可用')
+    throw new Error('MessageSocket is only available in browser environments')
   }
   const connectHeaders: Record<string, string> = {}
   if (options.authToken) connectHeaders.Authorization = bearerHeader(options.authToken)
@@ -156,14 +156,18 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
       instance.onWebSocketError = (err) => {
         if (!current() || firstConnectResolved) return // 重连失败不再 reject
         firstConnectResolved = true
-        reject(err instanceof Error ? err : new Error('WebSocket 连接失败'))
+        reject(err instanceof Error ? err : new Error('api.message.socketConnectFailed'))
       }
       instance.onStompError = (frame) => {
         if (!current() || firstConnectResolved) return
         firstConnectResolved = true
-        reject(new Error(typeof frame === 'object' && frame && 'headers' in frame
-          ? String((frame as { headers?: { message?: string } }).headers?.message ?? 'STOMP 协议错误')
-          : 'STOMP 协议错误'))
+        const frameMessage = typeof frame === 'object' && frame && 'headers' in frame
+          ? (frame as { headers?: { message?: unknown } }).headers?.message
+          : undefined
+        const message = typeof frameMessage === 'string' && frameMessage.trim()
+          ? frameMessage.trim()
+          : 'api.message.stompProtocolError'
+        reject(new Error(message))
       }
       try {
         instance.activate()
@@ -214,7 +218,7 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
       return JSON.parse(body) as T
     } catch {
       if (typeof console !== 'undefined') {
-        console.warn(`[MessageSocket] 解析消息失败：${fallbackMessage}`)
+        console.warn(`[MessageSocket] Failed to parse message: ${fallbackMessage}`)
       }
       return null
     }
@@ -222,7 +226,7 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
 
   function subscribeMessages(handler: (msg: ChatMessageDTO) => void, onSubscribed?: () => void): MessageSocketSubscriptionHandle {
     if (!raw) {
-      throw new Error('MessageSocket 尚未连接，无法订阅消息')
+      throw new Error('MessageSocket is not connected; cannot subscribe to messages')
     }
     let subscribed = true
     const receipt = 'inbox-' + createUuid()
@@ -264,7 +268,7 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
 
   function subscribeRead(handler: (messageId: string) => void): MessageSocketSubscriptionHandle {
     if (!raw) {
-      throw new Error('MessageSocket 尚未连接，无法订阅已读回执')
+      throw new Error('MessageSocket is not connected; cannot subscribe to read receipts')
     }
     const sub = raw.subscribe('/user/exchange/amq.direct/read', (frame) => {
       // body 既可能是 JSON 数字，也可能是裸字符串数字（取决于 SimpMessagingTemplate 的序列化器）
@@ -282,7 +286,7 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
 
   function subscribeReadBulk(handler: (receipt: ConversationReadReceipt) => void): MessageSocketSubscriptionHandle {
     if (!raw) {
-      throw new Error('MessageSocket 尚未连接，无法订阅批量已读回执')
+      throw new Error('MessageSocket is not connected; cannot subscribe to bulk read receipts')
     }
     const sub = raw.subscribe('/user/exchange/amq.direct/read-bulk', (frame) => {
       const payload = parseJsonBody<unknown>(frame.body, 'read-bulk')
@@ -300,7 +304,7 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
 
   function subscribeNotifications(handler: (item: NotificationItem) => void): MessageSocketSubscriptionHandle {
     if (!raw) {
-      throw new Error('MessageSocket 尚未连接，无法订阅站内通知')
+      throw new Error('MessageSocket is not connected; cannot subscribe to notifications')
     }
     const sub = raw.subscribe('/user/exchange/amq.direct/notifications', (frame) => {
       const payload = parseJsonBody<Parameters<typeof mapNotificationItem>[0]>(frame.body, 'notification')
@@ -316,7 +320,7 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
 
   function subscribeErrors(handler: (error: MessageSocketErrorReceipt) => void): MessageSocketSubscriptionHandle {
     if (!raw) {
-      throw new Error('MessageSocket 尚未连接，无法订阅错误回执')
+      throw new Error('MessageSocket is not connected; cannot subscribe to error receipts')
     }
     const sub = raw.subscribe('/user/exchange/amq.direct/errors', (frame) => {
       const payload = parseJsonBody<{ clientId?: unknown; code?: unknown; message?: unknown }>(frame.body, 'error')
@@ -324,7 +328,9 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
       handler({
         clientId: typeof payload.clientId === 'string' && payload.clientId ? payload.clientId : undefined,
         code: typeof payload.code === 'number' ? payload.code : undefined,
-        message: typeof payload.message === 'string' && payload.message.trim() ? payload.message : '私信发送失败'
+        message: typeof payload.message === 'string' && payload.message.trim()
+          ? payload.message
+          : 'api.message.sendPrivateMessage'
       })
     }, EPHEMERAL_USER_QUEUE_HEADERS)
     return { unsubscribe: () => sub.unsubscribe() }
@@ -332,13 +338,13 @@ export function createMessageSocketClient(options: MessageSocketOptions = {}): M
 
   function sendMessage(payload: MessageSocketSendPayload): void {
     if (!raw || !raw.connected) {
-      throw new Error('MessageSocket 未连接，私信发送失败')
+      throw new Error('api.message.socketNotConnected')
     }
     const content = payload.content ?? ''
     const hasMedia = payload.mediaAssetId != null && String(payload.mediaAssetId).trim() !== ''
     if (!hasMedia && !content.trim()) return
     if (content.length > 2000) {
-      throw new Error('消息内容不能超过 2000 个字符')
+      throw new Error('api.message.contentTooLong')
     }
     const body: { receiverId: string; content: string; clientId?: string; mediaAssetId?: string } = {
       receiverId: normalizeId(payload.receiverId, 'receiver id'),
