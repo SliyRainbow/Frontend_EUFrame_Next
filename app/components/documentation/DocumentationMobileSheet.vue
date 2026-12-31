@@ -4,6 +4,7 @@
  * navigation and table-of-contents selection.
  */
 import { nextTick, ref, watch } from 'vue'
+import { useDialogFocusTrap } from '../../composables/ui/useDialogFocusTrap'
 import { useReducedMotion } from '../../composables/ui/useReducedMotion'
 import { UI_TRANSITION_MS } from '../../utils/uiMotion'
 import IconButton from '../ui/IconButton.vue'
@@ -29,55 +30,19 @@ const emit = defineEmits<{ close: [] }>()
 const reducedMotion = useReducedMotion()
 const panel = ref<HTMLElement | null>(null)
 const body = ref<HTMLElement | null>(null)
-let returnFocusTo: HTMLElement | null = null
 
-function handleKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape') {
-    event.preventDefault()
-    event.stopPropagation()
-    emit('close')
-    return
-  }
-  const element = panel.value
-  if (!element || event.key !== 'Tab') return
-  const controls = [...element.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])')]
-    .filter(control => control.getClientRects().length > 0)
-  const first = controls[0]
-  const last = controls.at(-1)
-  const active = document.activeElement
-  if (!first || !last) {
-    event.preventDefault()
-    element.focus()
-  } else if (event.shiftKey && (active === first || active === element)) {
-    event.preventDefault()
-    last.focus()
-  } else if (!event.shiftKey && (active === last || active === element)) {
-    event.preventDefault()
-    first.focus()
-  }
-}
+const { handleKeydown } = useDialogFocusTrap({
+  open: () => props.open,
+  container: panel,
+  onClose: () => emit('close')
+})
 
 watch(() => props.open, async (open) => {
-  if (typeof document === 'undefined') return
-  if (open) {
-    const active = document.activeElement
-    returnFocusTo = active instanceof HTMLElement && active !== document.body ? active : null
-    await nextTick()
-    if (!props.open) return
-    const activeEntry = body.value?.querySelector<HTMLElement>('[aria-current="page"], [aria-current="location"], [data-active="true"]')
-    activeEntry?.scrollIntoView({ block: 'nearest' })
-    if (panel.value && !panel.value.contains(document.activeElement)) {
-      panel.value.focus({ preventScroll: true })
-    }
-    return
-  }
-  const target = returnFocusTo
-  returnFocusTo = null
-  const active = document.activeElement
-  const lost = !active || active === document.body || (panel.value?.contains(active) ?? false)
-  if (target?.isConnected && lost) {
-    target.focus({ preventScroll: true })
-  }
+  if (!open || typeof document === 'undefined') return
+  await nextTick()
+  if (!props.open) return
+  const activeEntry = body.value?.querySelector<HTMLElement>('[aria-current="page"], [aria-current="location"], [data-active="true"]')
+  activeEntry?.scrollIntoView({ block: 'nearest' })
 }, { immediate: true })
 </script>
 

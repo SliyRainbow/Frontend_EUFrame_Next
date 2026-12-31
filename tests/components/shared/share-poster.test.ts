@@ -1,4 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
+import { defineComponent, h, nextTick, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetNuxtImportMocks, useColorMode, useI18n } from '#imports'
 import SharePosterDialog from '../../../app/components/shared/SharePosterDialog.vue'
@@ -18,6 +19,30 @@ const global = {
   stubs: {
     Teleport: true,
     UIcon: { props: ['name'], template: '<span :name="name" />' }
+  }
+}
+
+function markVisible(elements: Element[]) {
+  const rect = {
+    x: 0,
+    y: 0,
+    width: 100,
+    height: 32,
+    top: 0,
+    right: 100,
+    bottom: 32,
+    left: 0,
+    toJSON: () => ({})
+  } as DOMRect
+  const rectList = Object.assign([rect], {
+    item: (index: number) => (index === 0 ? rect : null)
+  }) as unknown as DOMRectList
+
+  for (const el of elements) {
+    Object.defineProperty(el, 'getClientRects', {
+      configurable: true,
+      value: () => rectList
+    })
   }
 }
 
@@ -180,5 +205,82 @@ describe('Share poster utilities and dialog', () => {
     expect(feedback.error).toHaveBeenCalledWith(t('sharePoster.copyLinkFailed'))
 
     wrapper.unmount()
+  })
+
+  it('focuses the overlay, cycles Tab/Shift+Tab across enabled dock buttons, ignores IME Escape, revokes blob on close, and restores trigger focus', async () => {
+    const revokeSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined)
+    const Host = defineComponent({
+      setup() {
+        const open = ref(false)
+        return () => h('div', [
+          h('button', { id: 'poster-trigger', onClick: () => { open.value = true } }, 'Share'),
+          h(SharePosterDialog, {
+            open: open.value,
+            payload: {
+              kind: 'MUSIC',
+              title: '星夜巡游',
+              url: 'https://nextdev.eqmemory.cn/music/42'
+            },
+            onClose: () => { open.value = false }
+          })
+        ])
+      }
+    })
+
+    const wrapper = mount(Host, { attachTo: document.body, global })
+    try {
+      const trigger = document.getElementById('poster-trigger') as HTMLButtonElement
+      trigger.focus()
+
+      await wrapper.get('#poster-trigger').trigger('click')
+      await flushPromises()
+      await nextTick()
+
+      const dialog = wrapper.get('[data-testid="share-poster-dialog"]').element as HTMLElement
+      expect(document.activeElement).toBe(dialog)
+
+      const copyLinkBtn = wrapper.get('[data-testid="share-poster-copy-link"]').element as HTMLButtonElement
+      const downloadBtn = wrapper.get('[data-testid="share-poster-download"]').element as HTMLButtonElement
+      markVisible([...dialog.querySelectorAll('*')])
+
+      // Tab from overlay focuses the first enabled dock button.
+      const tabFromOverlay = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+      dialog.dispatchEvent(tabFromOverlay)
+      expect(tabFromOverlay.defaultPrevented).toBe(true)
+      expect(document.activeElement).toBe(copyLinkBtn)
+
+      // Shift+Tab from first button wraps to the last enabled dock button.
+      const shiftTabFromFirst = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true })
+      dialog.dispatchEvent(shiftTabFromFirst)
+      expect(shiftTabFromFirst.defaultPrevented).toBe(true)
+      expect(document.activeElement).toBe(downloadBtn)
+
+      // Tab from last button wraps back to the first enabled dock button.
+      const tabFromLast = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+      dialog.dispatchEvent(tabFromLast)
+      expect(tabFromLast.defaultPrevented).toBe(true)
+      expect(document.activeElement).toBe(copyLinkBtn)
+
+      // Escape during IME composition must be ignored.
+      const composingEscape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true, isComposing: true })
+      dialog.dispatchEvent(composingEscape)
+      await nextTick()
+      expect(composingEscape.defaultPrevented).toBe(false)
+      expect(wrapper.find('[data-testid="share-poster-dialog"]').exists()).toBe(true)
+
+      // Non-composing Escape closes the dialog, revokes the poster blob, and restores trigger focus.
+      const escapeEvent = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+      dialog.dispatchEvent(escapeEvent)
+      await nextTick()
+      await nextTick()
+
+      expect(escapeEvent.defaultPrevented).toBe(true)
+      expect(wrapper.find('[data-testid="share-poster-dialog"]').exists()).toBe(false)
+      expect(revokeSpy).toHaveBeenCalledWith('blob:https://nextdev.eqmemory.cn/poster-light')
+      expect(document.activeElement).toBe(trigger)
+    } finally {
+      revokeSpy.mockRestore()
+      wrapper.unmount()
+    }
   })
 })
