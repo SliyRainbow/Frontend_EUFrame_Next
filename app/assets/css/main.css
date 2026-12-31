@@ -1194,6 +1194,15 @@ md-select-option {
   .ef-shimmer::after { animation: none; transform: translateX(-180%); }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .animate-spin,
+  .animate-pulse,
+  .animate-bounce,
+  .animate-ping {
+    animation: none;
+  }
+}
+
 /* 卡片封面加载/解码中（imageFade 标记 data-img-pending）：
    为封面容器叠一层柔和骨架流光并临时弱化内嵌硬描边，避免慢网下停成静止的“空相框”；
    图片完成解码移除属性后自动停止动画并执行 280ms 淡入。 */
