@@ -62,6 +62,11 @@
 }
 .ui-action--tonal,
 .ui-icon-button--tonal { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); }
+.ui-action--outlined {
+  border: 1px solid var(--md-sys-color-outline);
+  background: transparent;
+  color: var(--md-sys-color-primary);
+}
 .ui-action--text { color: var(--md-sys-color-primary); }
 .ui-icon-button--standard { color: var(--md-sys-color-on-surface-variant); }
 .ui-icon-button--overlay {
@@ -70,9 +75,10 @@
   --md-ripple-hover-color: #fff;
   --md-ripple-pressed-color: #fff;
 }
-.ui-action--tonal:hover,
+.ui-action--tonal:hover:not(:disabled),
 .ui-icon-button--tonal:hover:not(:disabled) { background: var(--md-sys-color-primary-container); }
-.ui-action--text:hover,
+.ui-action--outlined:hover:not(:disabled),
+.ui-action--text:hover:not(:disabled),
 .ui-icon-button--standard:hover:not(:disabled) { background: var(--md-sys-color-surface-container-highest); }
 .ui-icon-button--overlay:hover:not(:disabled) { background: rgb(15 23 42 / 0.92); }
 .ui-icon-button { width: 2.5rem; height: 2.5rem; }
@@ -83,11 +89,69 @@
   width: 1.5rem;
   height: 1.5rem;
 }
+.ui-action:disabled,
 .ui-icon-button:disabled,
 .ui-carousel-pagination__button:disabled { cursor: default; opacity: 0.38; }
 .ui-action:focus-visible,
 .ui-icon-button:focus-visible,
 .ui-carousel-pagination__button:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 2px; }
+
+/* Shared native radio/filter chip group preserving MD3 chip visual tokens without nested Shadow DOM roles. */
+.ui-chip-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.ui-chip {
+  position: relative;
+  display: inline-flex;
+  min-height: 2rem;
+  min-width: 1.5rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  border: 1px solid var(--md-sys-color-outline);
+  border-radius: var(--md-sys-shape-small, 0.5rem);
+  background: transparent;
+  padding: 0.25rem 0.875rem;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color var(--ui-duration-fast) var(--md-motion-emphasized),
+    border-color var(--ui-duration-fast) var(--md-motion-emphasized),
+    color var(--ui-duration-fast) var(--md-motion-emphasized),
+    opacity var(--ui-duration-fast) var(--md-motion-emphasized);
+}
+.ui-chip:hover:not(:disabled) {
+  background: var(--md-sys-color-surface-container-highest);
+  color: var(--md-sys-color-on-surface);
+}
+.ui-chip--selected,
+.ui-chip[aria-checked='true'] {
+  border-color: transparent;
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  padding-inline-start: 0.5rem;
+}
+.ui-chip--selected:hover:not(:disabled),
+.ui-chip[aria-checked='true']:hover:not(:disabled) {
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+.ui-chip:disabled {
+  cursor: default;
+  opacity: 0.38;
+}
+.ui-chip:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
 
 /* Shared keyboard focus-ring primitives (WCAG 2.2 SC 2.4.7 & SC 1.4.11):
    2px primary outline with 2px offset preserves >= 3:1 non-text contrast in light and dark modes. */
@@ -635,6 +699,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .ui-action,
+  .ui-chip,
   .ui-icon-button,
   .ui-dialog-field,
   .ui-dialog-btn,

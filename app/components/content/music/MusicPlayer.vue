@@ -12,10 +12,10 @@ import { useI18n } from '#imports'
 import type { AudioPlayerController } from '../../../composables/music/useAudioPlayer'
 import type { MusicPlayableItem } from '../../../features/content/model/musicDetail'
 import type { MusicLyricsSource } from '../../../types/music'
-import { selectedOf } from '../../../utils/controlValue'
 import { parsePlaybackTime } from '../../../utils/playbackTime'
 import { safeImageUrl } from '../../../utils/safeUrl'
 import EmptyState from '../../ui/EmptyState.vue'
+import IconButton from '../../ui/IconButton.vue'
 import MusicCoverArt from './MusicCoverArt.vue'
 import MusicLyricsPanel from './MusicLyricsPanel.vue'
 import MusicPlayerControls from './MusicPlayerControls.vue'
@@ -139,19 +139,17 @@ watch(() => props.tracks.length, length => {
           :track-count="playingHere ? tracks.length : 1"
         >
           <template v-if="tracks.length > 1" #end>
-            <md-icon-button
+            <IconButton
               data-testid="music-queue-toggle"
               class="music-player__queue-toggle"
               :class="{ 'is-on': queueOpen }"
-              toggle
-              :selected="queueOpen"
-              :aria-label="t('music.player.expandQueue')"
-              :aria-label-selected="t('music.player.collapseQueue')"
+              :variant="queueOpen ? 'tonal' : 'standard'"
+              icon="i-mdi-playlist-music-outline"
+              :label="queueOpen ? t('music.player.collapseQueue') : t('music.player.expandQueue')"
+              :aria-expanded="queueOpen"
               aria-controls="music-player-queue"
-              @change="queueOpen = selectedOf($event)"
-            >
-              <UIcon name="i-mdi-playlist-music-outline" />
-            </md-icon-button>
+              @click="queueOpen = !queueOpen"
+            />
           </template>
         </MusicPlayerControls>
       </div>
@@ -285,18 +283,6 @@ watch(() => props.tracks.length, length => {
 .music-player__queue-toggle {
   border-radius: var(--md-sys-shape-full);
   transition: background-color 160ms var(--md-motion-emphasized);
-}
-
-.music-player__queue-toggle.is-on {
-  background: var(--md-sys-color-secondary-container);
-  --md-icon-button-icon-color: var(--md-sys-color-on-secondary-container);
-  --md-icon-button-hover-icon-color: var(--md-sys-color-on-secondary-container);
-  --md-icon-button-focus-icon-color: var(--md-sys-color-on-secondary-container);
-  --md-icon-button-pressed-icon-color: var(--md-sys-color-on-secondary-container);
-  --md-icon-button-selected-icon-color: var(--md-sys-color-on-secondary-container);
-  --md-icon-button-selected-hover-icon-color: var(--md-sys-color-on-secondary-container);
-  --md-icon-button-selected-focus-icon-color: var(--md-sys-color-on-secondary-container);
-  --md-icon-button-selected-pressed-icon-color: var(--md-sys-color-on-secondary-container);
 }
 
 /*

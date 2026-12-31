@@ -1,10 +1,8 @@
 <script setup lang="ts" generic="T extends string | number">
 /**
- * 单选的一排选项（Material 的 filter chip）。
- *
- * 选中状态只听 v-model：点击时拦下 chip 自己的翻转，再改 v-model——否则再点一次已选中的那个，
- * chip 会自己变成未选中，与 v-model 对不上。
+ * 单选的一排选项（原生按钮 + 共享 `.ui-chip` 样式，遵循 WAI-ARIA Radio Group 模式）。
  */
+import UIcon from '../ui/UIcon.vue'
 import { useRadiogroup } from '../../composables/ui/useRadiogroup'
 
 const props = defineProps<{
@@ -26,36 +24,34 @@ const {
   activeKey: model,
   onSelect: (value) => { model.value = value }
 })
-
-function choose(event: Event, value: T) {
-  event.preventDefault()
-  model.value = value
-}
-
-function onChipSetKeydown(event: KeyboardEvent) {
-  onKeydown(event)
-  if (event.defaultPrevented) {
-    event.stopImmediatePropagation()
-    event.stopPropagation()
-  }
-}
 </script>
 
 <template>
-  <md-chip-set
+  <div
     ref="radiogroupRef"
     v-bind="radiogroupAttrs"
     :aria-label="label"
-    @keydown.capture="onChipSetKeydown"
+    class="ui-chip-group"
+    @keydown="onKeydown"
   >
-    <md-filter-chip
+    <button
       v-for="option in options"
       :key="String(option.value)"
+      type="button"
       v-bind="optionAttrs(option.value)"
       :data-testid="`${testIdPrefix}-${String(option.value).toLowerCase()}`"
-      :label="option.label"
-      :selected="model === option.value || undefined"
-      @click="choose($event, option.value)"
-    />
-  </md-chip-set>
+      class="ui-chip"
+      :class="{ 'ui-chip--selected': model === option.value }"
+      @click="model = option.value"
+    >
+      <UIcon
+        v-if="model === option.value"
+        name="i-lucide-check"
+        class="size-3.5 shrink-0"
+        aria-hidden="true"
+      />
+      <span>{{ option.label }}</span>
+      <md-ripple />
+    </button>
+  </div>
 </template>

@@ -119,7 +119,7 @@ async function verifyResource(page: Page, type: ContentArticleType) {
     case 'MUSIC':
       await expect(page.getByTestId('music-track-subtitle')).toContainText('晨光乐团 · 远方来信')
       await page.getByTestId('music-queue-toggle').click()
-      await expect(page.getByTestId('music-track-queue').locator('md-list-item')).toHaveCount(2)
+      await expect(page.getByTestId('music-track-queue').locator('li > button')).toHaveCount(2)
       await page.getByTestId('music-queue-item-1').click()
       await expect(page.getByTestId('music-current-title')).toHaveText('晨光 2')
       break

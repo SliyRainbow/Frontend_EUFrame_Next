@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n, useRoute } from '#imports'
+import ActionButton from '../ui/ActionButton.vue'
 
 const CheckInPopoverPanel = defineAsyncComponent(() => import('./CheckInPopoverPanel.vue'))
 
@@ -79,18 +80,19 @@ watch(() => route.fullPath, closeCalendar)
     @focusin="openCalendar"
     @focusout="scheduleCloseCalendar"
   >
-    <md-filled-tonal-button
+    <ActionButton
       data-testid="checkin-trigger"
-      type="button"
-      :aria-label="t('topbar.checkIn')"
-      :aria-expanded="String(open)"
+      variant="tonal"
+      icon="i-lucide-calendar-check"
+      icon-class="size-5 shrink-0"
+      :label="t('topbar.checkIn')"
+      :aria-expanded="open"
       class="checkin-trigger min-w-0 shrink-0"
       @pointerdown="onTriggerPointerDown"
       @click="onTriggerClick"
     >
-      <UIcon slot="icon" name="i-lucide-calendar-check" class="size-5" />
       <span class="hidden min-[360px]:inline">{{ t('topbar.checkIn') }}</span>
-    </md-filled-tonal-button>
+    </ActionButton>
 
     <Transition name="ui-popover">
       <CheckInPopoverPanel
@@ -106,18 +108,15 @@ watch(() => route.fullPath, closeCalendar)
 <style scoped>
 @media (max-width: 639px) {
   .checkin-trigger {
-    --md-filled-tonal-button-container-height: 36px;
-    --md-filled-tonal-button-with-leading-icon-leading-space: 12px;
-    --md-filled-tonal-button-with-leading-icon-trailing-space: 14px;
+    min-height: 36px;
+    height: 36px;
+    padding-inline: 12px 14px;
   }
 }
 
 @media (max-width: 359px) {
   .checkin-trigger {
-    --md-filled-tonal-button-leading-space: 10px;
-    --md-filled-tonal-button-trailing-space: 10px;
-    --md-filled-tonal-button-with-leading-icon-leading-space: 10px;
-    --md-filled-tonal-button-with-leading-icon-trailing-space: 10px;
+    padding-inline: 10px;
   }
 }
 </style>

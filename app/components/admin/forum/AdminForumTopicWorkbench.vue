@@ -6,6 +6,7 @@
 import { computed, ref, useId, watch } from 'vue'
 import { useI18n } from '#imports'
 import ForumRichText from '../../forum/ForumRichText.vue'
+import IconButton from '../../ui/IconButton.vue'
 import LoadErrorState from '../../ui/LoadErrorState.vue'
 import AdminForumTopicModeratorEditor from './AdminForumTopicModeratorEditor.vue'
 import AdminForumTopicInspector from './AdminForumTopicInspector.vue'
@@ -109,17 +110,16 @@ function onSaveRevision(payload: AdminForumTopicRevisionPayload) {
       @focus-note="moderatorEditorRef?.focusNote()"
       @save="moderatorEditorRef?.triggerSave()"
     >
-      <md-icon-button
+      <IconButton
         v-if="compact"
-        type="button"
+        variant="standard"
+        icon="i-lucide-panel-right"
         data-testid="forum-inspector-toggle"
-        :aria-label="t(`${WB}.inspectorToggle`)"
+        :label="t(`${WB}.inspectorToggle`)"
         :aria-expanded="inspectorOpen"
         aria-haspopup="dialog"
         @click="inspectorOpen = true"
-      >
-        <UIcon name="i-lucide-panel-right" class="size-5" />
-      </md-icon-button>
+      />
 
       <div v-if="canEdit || topic.status === 'PUBLISHED'" class="review-toolbar__desktop-actions">
         <md-filled-tonal-button
@@ -193,18 +193,17 @@ function onSaveRevision(payload: AdminForumTopicRevisionPayload) {
             class="sr-only"
             data-testid="forum-workbench-moderation"
           />
-          <md-icon-button
+          <IconButton
             :id="anchorId"
-            type="button"
+            variant="standard"
+            icon="i-lucide-ellipsis"
             data-testid="forum-workbench-more"
-            :aria-label="t('admin.forum.topics.actions.moreActions')"
+            :label="t('admin.forum.topics.actions.moreActions')"
             :aria-expanded="menuOpen"
             aria-haspopup="menu"
-            :disabled="busy || undefined"
+            :disabled="busy"
             @click="menuOpen = !menuOpen"
-          >
-            <UIcon name="i-lucide-ellipsis" class="size-5" />
-          </md-icon-button>
+          />
 
           <md-menu
             :anchor="anchorId"

@@ -9,6 +9,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import PageHeader from '../../ui/PageHeader.vue'
+import IconButton from '../../ui/IconButton.vue'
 import LoadErrorState from '../../ui/LoadErrorState.vue'
 import ModalDialog from '../../ui/ModalDialog.vue'
 import AdminIconPicker from '../AdminIconPicker.vue'
@@ -532,12 +533,12 @@ onMounted(() => { void load() })
             :data-testid="`admin-forum-category-row-${row.category.id}`"
             class="flex items-center gap-2.5 py-1"
           >
-            <md-icon-button
-              type="button"
+            <IconButton
+              variant="standard"
               class="board-tree-toggle"
               :data-testid="`admin-forum-toggle-category-${row.category.id}`"
               :aria-expanded="row.expanded"
-              :aria-label="t(row.expanded ? 'admin.forum.boards.collapseCategory' : 'admin.forum.boards.expandCategory', { name: row.category.name })"
+              :label="t(row.expanded ? 'admin.forum.boards.collapseCategory' : 'admin.forum.boards.expandCategory', { name: row.category.name })"
               @click="toggleGroup(row.category.id)"
             >
               <UIcon
@@ -545,7 +546,7 @@ onMounted(() => { void load() })
                 aria-hidden="true"
                 :class="['size-4 transition-transform duration-150', row.expanded ? 'rotate-90' : '']"
               />
-            </md-icon-button>
+            </IconButton>
             <span class="grid size-8 shrink-0 place-items-center rounded-xl bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]">
               <UIcon :name="row.expanded ? 'i-lucide-folder-open' : 'i-lucide-folder'" class="size-4" />
             </span>
@@ -563,12 +564,12 @@ onMounted(() => { void load() })
             data-testid="admin-forum-category-row-uncategorized"
             class="flex items-center gap-2.5 py-1"
           >
-            <md-icon-button
-              type="button"
+            <IconButton
+              variant="standard"
               class="board-tree-toggle"
               data-testid="admin-forum-toggle-category-uncategorized"
               :aria-expanded="row.expanded"
-              :aria-label="t(row.expanded ? 'admin.forum.boards.collapseCategory' : 'admin.forum.boards.expandCategory', { name: t('admin.forum.boards.uncategorized') })"
+              :label="t(row.expanded ? 'admin.forum.boards.collapseCategory' : 'admin.forum.boards.expandCategory', { name: t('admin.forum.boards.uncategorized') })"
               @click="toggleGroup(UNCATEGORIZED_KEY)"
             >
               <UIcon
@@ -576,7 +577,7 @@ onMounted(() => { void load() })
                 aria-hidden="true"
                 :class="['size-4 transition-transform duration-150', row.expanded ? 'rotate-90' : '']"
               />
-            </md-icon-button>
+            </IconButton>
             <span class="grid size-8 shrink-0 place-items-center rounded-xl bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)]">
               <UIcon name="i-lucide-inbox" class="size-4" />
             </span>
@@ -1007,8 +1008,8 @@ onMounted(() => { void load() })
 }
 
 .board-tree-toggle {
-  --md-icon-button-state-layer-width: 28px;
-  --md-icon-button-state-layer-height: 28px;
+  min-width: 28px;
+  min-height: 28px;
   width: 28px;
   height: 28px;
   flex-shrink: 0;

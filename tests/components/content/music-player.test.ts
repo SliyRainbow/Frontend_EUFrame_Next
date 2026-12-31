@@ -200,8 +200,16 @@ describe('MusicPlayer', () => {
     const wrapper = mountPlayer(player, { tracks: TRACKS })
     expect(wrapper.find('[data-testid="music-track-queue"]').exists()).toBe(false)
 
-    await setControl(wrapper.get('[data-testid="music-queue-toggle"]'), 'change', { selected: true })
-    const items = wrapper.get('[data-testid="music-track-queue"]').findAll('md-list-item')
+    const toggle = wrapper.get('[data-testid="music-queue-toggle"]')
+    expect(toggle.element.tagName).toBe('BUTTON')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    expect(toggle.attributes('aria-controls')).toBe('music-player-queue')
+
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    const queue = wrapper.get('[data-testid="music-track-queue"]')
+    expect(queue.element.tagName).toBe('UL')
+    const items = queue.findAll('li > button')
     expect(items).toHaveLength(3)
     expect(items[0]!.attributes('aria-current')).toBe('true')
     // 选中曲目即常驻显示四柱跳动波形（与视频选集一致，不依赖正在播放状态）

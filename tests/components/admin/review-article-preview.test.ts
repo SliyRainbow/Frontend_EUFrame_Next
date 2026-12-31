@@ -134,10 +134,8 @@ describe('ReviewArticlePreview', () => {
     // 不再在内容区另列一份曲目
     expect(wrapper.findAll('[data-testid^="review-music-track"]')).toHaveLength(0)
 
-    const queueToggle = wrapper.get('[data-testid="music-queue-toggle"]')
-    ;(queueToggle.element as HTMLElement & { selected: boolean }).selected = true
-    await queueToggle.trigger('change')
-    await wrapper.get('[data-testid="music-track-queue"]').findAll('md-list-item')[1]!.trigger('click')
+    await wrapper.get('[data-testid="music-queue-toggle"]').trigger('click')
+    await wrapper.get('[data-testid="music-track-queue"]').findAll('li > button')[1]!.trigger('click')
     await flushPromises()
     // 第二首没有歌词：不拿第一首的顶上，而是回退展示无歌词纯音乐提示
     expect(wrapper.get('[data-testid="music-lyrics-panel"]').text()).not.toContain('第一首的歌词')
