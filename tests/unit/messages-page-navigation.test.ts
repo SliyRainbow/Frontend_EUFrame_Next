@@ -55,6 +55,47 @@ it('resolves shop support from the server and inserts product information only i
   wrapper.unmount()
 })
 
+it('resolves shop support with order context and inserts localized order reference into draft', async () => {
+  const orderSupport = {
+    shop: { id: '11', displayName: '测试小铺', avatarUrl: null, summary: null },
+    userId: '42',
+    displayName: '店主',
+    avatarUrl: null,
+    product: null,
+    order: { id: '701', orderNo: 'EU20261001001', status: 'SHIPPED' as const, coverUrl: null, summaryTitle: '纪念立牌' }
+  }
+  setMockRoute({ path: '/messages', query: { shop: '11', order: '701' } })
+  api.contact.mockResolvedValue(orderSupport)
+  const wrapper = mount(Harness)
+  await flushPromises()
+  expect(api.contact).toHaveBeenCalledWith('11', null, expect.objectContaining({ orderId: '701', signal: expect.any(AbortSignal) }))
+  expect(activeOtherUserId.value).toBe('42')
+  expect(state.shopContact.value).toEqual(orderSupport)
+  state.draft.value = '请问物流'
+  state.insertShopOrder()
+  expect(state.draft.value).toContain('请问物流')
+  expect(state.draft.value).toContain('EU20261001001')
+  expect(state.draft.value).toContain('纪念立牌')
+  expect(api.center.sendMessage).not.toHaveBeenCalled()
+  wrapper.unmount()
+})
+
+it('rejects invalid order query parameter without calling fetchShopContact and preserves self-chat guard for order deep links', async () => {
+  setMockRoute({ path: '/messages', query: { shop: '11', order: 'bad-order' } })
+  const wrapper = mount(Harness)
+  await flushPromises()
+  expect(api.contact).not.toHaveBeenCalled()
+  expect(state.contactError.value).toBeTruthy()
+
+  api.contact.mockResolvedValue({ ...support, userId: '10', product: null, order: { id: '701', orderNo: 'EU20261001001', status: 'PAID', coverUrl: null, summaryTitle: null } })
+  setMockRoute({ path: '/messages', query: { shop: '11', order: '701' } })
+  await flushPromises()
+  expect(api.contact).toHaveBeenCalledWith('11', null, expect.objectContaining({ orderId: '701' }))
+  expect(api.center.openConversation).not.toHaveBeenCalled()
+  expect(useRouter().replace).toHaveBeenCalledWith({ path: '/messages' })
+  wrapper.unmount()
+})
+
 it.each(['session', 'conversation', 'unmount'] as const)('discards a delayed support contact after %s changes', async change => {
   setMockRoute({ query: { shop: '11', product: '101' } })
   let resolve!: (value: typeof support) => void

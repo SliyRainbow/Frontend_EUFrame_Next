@@ -17,6 +17,7 @@ import systemShop from './zh-CN/systemShop'
 import contentPass from './zh-CN/contentPass'
 import theme from './zh-CN/theme'
 import documentation from './zh-CN/documentation'
+import commerce from './zh-CN/commerce'
 
 import developer from './zh-CN/developer'
 
@@ -37,5 +38,6 @@ export default {
   ...systemShop,
   ...contentPass,
   ...theme,
-  ...documentation
+  ...documentation,
+  ...commerce
 }

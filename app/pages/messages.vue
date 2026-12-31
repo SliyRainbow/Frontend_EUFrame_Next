@@ -44,6 +44,7 @@ const {
   contactError,
   retryContact,
   insertShopProduct,
+  insertShopOrder,
   messageScroll,
   showChatOnMobile,
   sendBurst,
@@ -701,7 +702,7 @@ async function openNotification(item: NotificationItem) {
           </div>
         </div>
 
-        <ShopConversationContext v-if="shopContact && activeConversation" :contact="shopContact" @insert-product="insertShopProduct" />
+        <ShopConversationContext v-if="shopContact && activeConversation" :contact="shopContact" @insert-product="insertShopProduct" @insert-order="insertShopOrder" />
 
         <div
           v-if="activeConversation"
