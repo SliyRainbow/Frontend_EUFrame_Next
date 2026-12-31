@@ -567,8 +567,17 @@ export default {
     },
     worksFilter: {
       typeLabel: '按作品类型筛选',
+      sortLabel: '作品排序方式',
+      searchLabel: '搜索该作者的作品',
+      searchPlaceholder: '搜索标题或标签',
       emptyFiltered: '该类型下还没有作品',
+      emptySearch: '没有找到符合条件的作品',
       reset: '查看全部作品',
+      sorts: {
+        LATEST: '最新发布',
+        VIEWS: '最多浏览',
+        LIKES: '最多点赞'
+      },
       types: {
         ALL: '全部',
         VIDEO: '视频',

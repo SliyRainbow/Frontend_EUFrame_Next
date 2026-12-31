@@ -8,11 +8,12 @@
  *
  * 作品、收藏、评论与关注数据均由正式 API 加载。
  */
-import { computed, ref, watch } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRoute, useRouter, useRuntimeConfig } from '#imports'
 import ProfileHero from '../../components/user/ProfileHero.vue'
 import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 import ConfirmDialog from '../../components/ui/ConfirmDialog.vue'
+import SearchField from '../../components/ui/SearchField.vue'
 import ReportDialog from '../../components/moderation/ReportDialog.vue'
 import CollectionFolderBar from '../../components/user/CollectionFolderBar.vue'
 import CollectionFolderFormDialog from '../../components/user/CollectionFolderFormDialog.vue'
@@ -40,7 +41,7 @@ import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { useReportDialog } from '../../composables/moderation/useReportDialog'
 import { usePublicProfile } from '../../composables/user/usePublicProfile'
 import { useUserCollectionFolders } from '../../composables/user/useUserCollectionFolders'
-import { useUserContent, type FavoriteKind, type UserContentTabKey, type WorksTypeFilter } from '../../composables/user/useUserContent'
+import { useUserContent, type FavoriteKind, type UserContentTabKey, type WorksSortOption, type WorksTypeFilter } from '../../composables/user/useUserContent'
 import { useSeo } from '../../composables/ui/useSeo'
 import { useTablist } from '../../composables/ui/useTablist'
 import { totalFavoriteCount } from '../../features/user/api/profile'
@@ -56,7 +57,14 @@ import {
   type CollectionFolder,
   type CollectionVisibility
 } from '../../features/content/api/collectionFolders'
-import { COLLECTION_ARTICLE_MEDIA_TYPES, type CollectionArticleType, type UserCommentVO, type UserContentItem } from '../../features/content/api/userContent'
+import {
+  AUTHOR_WORKS_MAX_KEYWORD_LENGTH,
+  AUTHOR_WORKS_SORT_OPTIONS,
+  COLLECTION_ARTICLE_MEDIA_TYPES,
+  type CollectionArticleType,
+  type UserCommentVO,
+  type UserContentItem
+} from '../../features/content/api/userContent'
 import type { ForumTopicSummary } from '../../features/forum/api/forum'
 import type { StorefrontProduct } from '../../features/commerce/model/storefront'
 
@@ -213,6 +221,24 @@ const content = useUserContent()
 const userFolders = useUserCollectionFolders()
 
 const WORKS_TYPE_OPTIONS: readonly WorksTypeFilter[] = ['ALL', ...COLLECTION_ARTICLE_MEDIA_TYPES]
+const WORKS_SORT_OPTIONS: readonly WorksSortOption[] = AUTHOR_WORKS_SORT_OPTIONS
+const WORKS_SEARCH_DEBOUNCE_MS = 300
+
+const worksKeywordInput = ref('')
+let worksSearchTimer: ReturnType<typeof setTimeout> | null = null
+
+function cancelScheduledWorksSearch() {
+  if (worksSearchTimer !== null) {
+    clearTimeout(worksSearchTimer)
+    worksSearchTimer = null
+  }
+}
+
+onScopeDispose(cancelScheduledWorksSearch)
+
+const hasActiveWorksFilters = computed(() => (
+  content.worksType.value !== 'ALL' || content.worksKeyword.value.length > 0
+))
 
 function worksTypeCount(type: WorksTypeFilter): number | null {
   const p = profile.value
@@ -231,6 +257,39 @@ function onSelectWorksType(type: WorksTypeFilter) {
   const id = userId.value
   if (!id) return
   void content.selectWorksType(id, type)
+}
+
+function onSelectWorksSort(sort: WorksSortOption) {
+  const id = userId.value
+  if (!id) return
+  void content.selectWorksSort(id, sort)
+}
+
+function onWorksKeywordInput(value: string) {
+  const clamped = value.slice(0, AUTHOR_WORKS_MAX_KEYWORD_LENGTH)
+  worksKeywordInput.value = clamped
+  cancelScheduledWorksSearch()
+  worksSearchTimer = setTimeout(() => {
+    worksSearchTimer = null
+    const id = userId.value
+    if (id) void content.searchWorks(id, clamped)
+  }, WORKS_SEARCH_DEBOUNCE_MS)
+}
+
+function onWorksKeywordSubmit(value: string) {
+  cancelScheduledWorksSearch()
+  const clamped = value.slice(0, AUTHOR_WORKS_MAX_KEYWORD_LENGTH)
+  worksKeywordInput.value = clamped
+  const id = userId.value
+  if (id) void content.searchWorks(id, clamped)
+}
+
+function onResetWorksFilters() {
+  cancelScheduledWorksSearch()
+  worksKeywordInput.value = ''
+  const id = userId.value
+  if (!id) return
+  void content.resetWorksFilters(id)
 }
 
 /**
@@ -504,6 +563,8 @@ const socialListPrivate = computed(() => !isSelf.value && (
 
 /** 切换 user/[id] 路径时清掉所有 tab 缓存，避免上一个用户的数据串到下一个 */
 watch([userId, () => sessionKey.value], ([id]) => {
+  cancelScheduledWorksSearch()
+  worksKeywordInput.value = ''
   resetCollectionFilters()
   movingArticle.value = null
   busyCardArticleIds.value = []
@@ -568,7 +629,7 @@ async function retryActiveTab() {
   const id = userId.value
   if (!id || restricted.value) return
   if (activeTab.value === 'works') {
-    return content.selectWorksType(id, content.worksType.value)
+    return content.reloadWorks(id)
   }
   if (activeTab.value === 'favorites' && favoriteKind.value === 'articles') {
     void userFolders.load(id)
@@ -917,39 +978,80 @@ function onMessage() {
         <div v-bind="profilePanelAttrs()">
         <div
           v-if="activeTab === 'works'"
-          role="group"
-          data-testid="works-type-filters"
-          :aria-label="t('userHome.worksFilter.typeLabel')"
-          class="flex flex-wrap items-center gap-1.5 px-4 pt-3 pb-0 sm:px-6"
+          data-testid="works-controls"
+          class="space-y-2.5 px-4 pt-3 pb-0 sm:px-6"
         >
-          <button
-            v-for="type in WORKS_TYPE_OPTIONS"
-            :key="type"
-            type="button"
-            :data-testid="`works-type-chip-${type.toLowerCase()}`"
-            :aria-pressed="content.worksType.value === type ? 'true' : 'false'"
-            :class="[
-              'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors',
-              content.worksType.value === type
-                ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'
-                : 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)] dark:bg-[var(--md-sys-color-surface-container)]'
-            ]"
-            @click="onSelectWorksType(type)"
+          <div
+            role="group"
+            data-testid="works-type-filters"
+            :aria-label="t('userHome.worksFilter.typeLabel')"
+            class="flex flex-wrap items-center gap-1.5"
           >
-            {{ t(`userHome.worksFilter.types.${type}`) }}
-            <span
-              v-if="worksTypeCount(type) !== null"
-              :data-testid="`works-type-count-${type.toLowerCase()}`"
+            <button
+              v-for="type in WORKS_TYPE_OPTIONS"
+              :key="type"
+              type="button"
+              :data-testid="`works-type-chip-${type.toLowerCase()}`"
+              :aria-pressed="content.worksType.value === type ? 'true' : 'false'"
               :class="[
-                'inline-flex h-4 min-w-[1.125rem] items-center justify-center rounded-full px-1 text-[0.6875rem] font-bold tabular-nums',
+                'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors',
                 content.worksType.value === type
-                  ? 'bg-[var(--md-sys-color-on-secondary-container)]/15 text-[var(--md-sys-color-on-secondary-container)]'
-                  : 'bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface-variant)] dark:bg-[var(--md-sys-color-surface-container-high)]'
+                  ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'
+                  : 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)] dark:bg-[var(--md-sys-color-surface-container)]'
               ]"
+              @click="onSelectWorksType(type)"
             >
-              {{ worksTypeCount(type) }}
-            </span>
-          </button>
+              {{ t(`userHome.worksFilter.types.${type}`) }}
+              <span
+                v-if="worksTypeCount(type) !== null"
+                :data-testid="`works-type-count-${type.toLowerCase()}`"
+                :class="[
+                  'inline-flex h-4 min-w-[1.125rem] items-center justify-center rounded-full px-1 text-[0.6875rem] font-bold tabular-nums',
+                  content.worksType.value === type
+                    ? 'bg-[var(--md-sys-color-on-secondary-container)]/15 text-[var(--md-sys-color-on-secondary-container)]'
+                    : 'bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface-variant)] dark:bg-[var(--md-sys-color-surface-container-high)]'
+                ]"
+              >
+                {{ worksTypeCount(type) }}
+              </span>
+            </button>
+          </div>
+
+          <div class="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+            <div
+              role="group"
+              data-testid="works-sort-filters"
+              :aria-label="t('userHome.worksFilter.sortLabel')"
+              class="flex flex-wrap items-center gap-1.5"
+            >
+              <button
+                v-for="sort in WORKS_SORT_OPTIONS"
+                :key="sort"
+                type="button"
+                :data-testid="`works-sort-chip-${sort.toLowerCase()}`"
+                :aria-pressed="content.worksSort.value === sort ? 'true' : 'false'"
+                :class="[
+                  'inline-flex h-7 shrink-0 items-center rounded-full px-3 text-xs font-semibold transition-colors',
+                  content.worksSort.value === sort
+                    ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'
+                    : 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)] dark:bg-[var(--md-sys-color-surface-container)]'
+                ]"
+                @click="onSelectWorksSort(sort)"
+              >
+                {{ t(`userHome.worksFilter.sorts.${sort}`) }}
+              </button>
+            </div>
+
+            <SearchField
+              :model-value="worksKeywordInput"
+              test-id="works-search-input"
+              :maxlength="AUTHOR_WORKS_MAX_KEYWORD_LENGTH"
+              :placeholder="t('userHome.worksFilter.searchPlaceholder')"
+              :aria-label="t('userHome.worksFilter.searchLabel')"
+              @update:model-value="onWorksKeywordInput"
+              @search="onWorksKeywordSubmit"
+            />
+          </div>
         </div>
 
         <div
@@ -1016,18 +1118,18 @@ function onMessage() {
           </template>
 
           <EmptyState
-            v-else-if="showTabEmpty && activeTab === 'works' && content.worksType.value !== 'ALL'"
+            v-else-if="showTabEmpty && activeTab === 'works' && hasActiveWorksFilters"
             plain
             icon="i-lucide-search-x"
             data-testid="works-empty-filtered"
-            :message="t('userHome.worksFilter.emptyFiltered')"
+            :message="content.worksKeyword.value ? t('userHome.worksFilter.emptySearch') : t('userHome.worksFilter.emptyFiltered')"
           >
             <template #actions>
               <button
                 type="button"
                 data-testid="works-reset-filter"
                 class="inline-flex h-8 items-center rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-4 text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition hover:bg-[var(--md-sys-color-surface-container)]"
-                @click="onSelectWorksType('ALL')"
+                @click="onResetWorksFilters"
               >
                 {{ t('userHome.worksFilter.reset') }}
               </button>
