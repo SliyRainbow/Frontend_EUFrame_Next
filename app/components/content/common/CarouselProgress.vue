@@ -43,4 +43,8 @@ const animationStyle = computed(() => ({
 .carousel-progress__stroke { stroke-dasharray: 1; stroke-linecap: round; animation-name: carousel-progress-stroke; }
 @keyframes carousel-progress-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes carousel-progress-stroke { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .carousel-progress__fill,
+  .carousel-progress__stroke { animation: none; }
+}
 </style>

@@ -1,4 +1,5 @@
 import { onBeforeUnmount, onMounted, readonly, shallowRef, watch } from 'vue'
+import { prefersReducedMotion, useReducedMotion } from './useReducedMotion'
 
 export interface CarouselAutoplayProgress {
   durationMs: number
@@ -18,6 +19,7 @@ interface CarouselAutoplayOptions {
 export function useCarouselAutoplay(options: CarouselAutoplayOptions) {
   const progress = shallowRef<CarouselAutoplayProgress>({ durationMs: options.intervalMs, elapsedMs: 0, running: false, revision: 0 })
   const userPaused = shallowRef(false)
+  const reducedMotion = useReducedMotion()
   let timer: ReturnType<typeof setTimeout> | undefined
   let startedAt: number | undefined
   let elapsedMs = 0
@@ -32,7 +34,7 @@ export function useCarouselAutoplay(options: CarouselAutoplayOptions) {
 
   function sync() {
     stop()
-    const enabled = options.enabled()
+    const enabled = options.enabled() && !reducedMotion.value && !prefersReducedMotion()
     if (!enabled) elapsedMs = 0
     const running = mounted && enabled && !options.paused() && !userPaused.value && !document.hidden
     progress.value = { durationMs: options.intervalMs, elapsedMs, running, revision: progress.value.revision + 1 }
@@ -57,7 +59,7 @@ export function useCarouselAutoplay(options: CarouselAutoplayOptions) {
     userPaused.value = !userPaused.value
   }
 
-  watch([options.enabled, options.paused, userPaused], sync, { flush: 'sync' })
+  watch([options.enabled, options.paused, userPaused, reducedMotion], sync, { flush: 'sync' })
   onMounted(() => {
     mounted = true
     document.addEventListener('visibilitychange', sync)

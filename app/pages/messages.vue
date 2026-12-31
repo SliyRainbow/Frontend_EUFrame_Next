@@ -992,4 +992,16 @@ async function openNotification(item: NotificationItem) {
   50%  { transform: translate(2px, -3px); }
   100% { transform: translate(0, 0); }
 }
+@media (prefers-reduced-motion: reduce) {
+  .bubble-enter-active,
+  .bubble-leave-active,
+  .bubble-move {
+    transition: none;
+  }
+  .send-burst,
+  .send-burst :deep(svg),
+  .send-burst :deep(.iconify) {
+    animation: none;
+  }
+}
 </style>

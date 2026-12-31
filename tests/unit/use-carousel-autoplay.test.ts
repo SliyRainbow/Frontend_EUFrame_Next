@@ -22,6 +22,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.unstubAllGlobals()
   vi.restoreAllMocks()
   vi.useRealTimers()
 })
@@ -150,5 +151,59 @@ it('preserves userPaused across reset and stays inactive when disabled (e.g. red
     autoplay.togglePause()
     expect(autoplay.progress.value).toMatchObject({ elapsedMs: 0, running: false })
     expect(vi.getTimerCount()).toBe(0)
+  } finally { autoplay.wrapper.unmount() }
+})
+
+function mockReducedMotionMedia(initialMatches: boolean) {
+  let listener: (() => void) | null = null
+  const media = {
+    matches: initialMatches,
+    addEventListener: vi.fn((event: string, cb: () => void) => {
+      if (event === 'change') listener = cb
+    }),
+    removeEventListener: vi.fn((event: string, cb: () => void) => {
+      if (event === 'change' && listener === cb) listener = null
+    })
+  }
+  vi.stubGlobal('matchMedia', vi.fn(() => media))
+  return {
+    setMatches(next: boolean) {
+      media.matches = next
+      listener?.()
+    }
+  }
+}
+
+it('schedules no timers when prefers-reduced-motion: reduce matches even if enabled returns true', async () => {
+  mockReducedMotionMedia(true)
+  const autoplay = mountAutoplay()
+  try {
+    expect(autoplay.progress.value).toMatchObject({ elapsedMs: 0, running: false })
+    expect(vi.getTimerCount()).toBe(0)
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(autoplay.onAdvance).not.toHaveBeenCalled()
+    expect(autoplay.progress.value).toMatchObject({ elapsedMs: 0, running: false })
+    expect(vi.getTimerCount()).toBe(0)
+  } finally { autoplay.wrapper.unmount() }
+})
+
+it('stops active timers and resets elapsedMs if reduced motion turns on mid-session', async () => {
+  const reducedMotion = mockReducedMotionMedia(false)
+  const autoplay = mountAutoplay()
+  try {
+    expect(autoplay.progress.value).toMatchObject({ elapsedMs: 0, running: true })
+    await vi.advanceTimersByTimeAsync(400)
+    reducedMotion.setMatches(true)
+    expect(autoplay.progress.value).toMatchObject({ elapsedMs: 0, running: false })
+    expect(vi.getTimerCount()).toBe(0)
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(autoplay.onAdvance).not.toHaveBeenCalled()
+
+    reducedMotion.setMatches(false)
+    expect(autoplay.progress.value).toMatchObject({ elapsedMs: 0, running: true })
+    await vi.advanceTimersByTimeAsync(999)
+    expect(autoplay.onAdvance).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(autoplay.onAdvance).toHaveBeenCalledTimes(1)
   } finally { autoplay.wrapper.unmount() }
 })
