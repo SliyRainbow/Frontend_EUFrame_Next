@@ -334,9 +334,9 @@ export function useHead(_input?: unknown): void {
   // intentionally no-op
 }
 
-export function useSeoMeta(_input?: unknown): void {
+export const useSeoMeta = vi.fn((_input?: unknown): void => {
   // intentionally no-op
-}
+})
 
 /**
  * Nuxt definePageMeta 测试桩：实际运行时是个 compile-time 宏被 Nuxt 编译期消除，
@@ -421,6 +421,7 @@ export function resetNuxtImportMocks() {
   routerState.replace.mockReset()
   navigateTo.mockClear()
   clearError.mockClear()
+  useSeoMeta.mockClear()
   preloadRouteComponents.mockClear()
   onBeforeRouteLeave.mockClear()
   onBeforeRouteUpdate.mockClear()
