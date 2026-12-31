@@ -9,6 +9,7 @@ import { useSearchHistory } from '../../composables/search/useSearchHistory'
 import { fetchSuggestions } from '../../features/discovery/api/search'
 import { fetchStorefrontSuggestions } from '../../features/commerce/api/storefront'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
+import { useCombobox } from '../../composables/ui/useCombobox'
 import { useDialogFocusTrap } from '../../composables/ui/useDialogFocusTrap'
 
 const props = defineProps<{
@@ -30,7 +31,6 @@ const mallMode = computed(() =>
 
 const keyword = ref('')
 const isOpen = ref(false)
-const activeIndex = ref(-1)
 const inputRef = ref<HTMLInputElement | null>(null)
 const mobilePanelRef = ref<HTMLElement | null>(null)
 const mobileInputRef = ref<HTMLInputElement | null>(null)
@@ -77,11 +77,39 @@ const items = computed<SearchEntry[]>(() => {
 const showPanel = computed(() =>
   isOpen.value && (isEmptyKeyword.value ? hasDiscoveryContent.value : items.value.length > 0)
 )
+const showDesktopSuggestions = computed(() => showPanel.value && !isEmptyKeyword.value)
 const showMobileSuggestions = computed(() => mobileExpanded.value && !isEmptyKeyword.value && items.value.length > 0)
 const showMobileDiscovery = computed(() => mobileExpanded.value && isEmptyKeyword.value && hasDiscoveryContent.value)
 
+const desktopCombobox = useCombobox({
+  isOpen: showDesktopSuggestions,
+  itemCount: () => items.value.length,
+  idPrefix: 'topbar-search-desktop'
+})
+
+const mobileCombobox = useCombobox({
+  isOpen: showMobileSuggestions,
+  itemCount: () => items.value.length,
+  idPrefix: 'topbar-search-mobile'
+})
+
+const desktopActiveIndex = desktopCombobox.activeIndex
+const desktopInputAttrs = desktopCombobox.inputAttrs
+const desktopListboxAttrs = desktopCombobox.listboxAttrs
+const desktopOptionAttrs = desktopCombobox.optionAttrs
+
+const mobileActiveIndex = mobileCombobox.activeIndex
+const mobileInputAttrs = mobileCombobox.inputAttrs
+const mobileListboxAttrs = mobileCombobox.listboxAttrs
+const mobileOptionAttrs = mobileCombobox.optionAttrs
+
+function resetAllActive() {
+  desktopCombobox.resetActive()
+  mobileCombobox.resetActive()
+}
+
 watch(keyword, (value) => {
-  activeIndex.value = -1
+  resetAllActive()
   if (!value.trim()) {
     resetSuggestions()
     if (isOpen.value || mobileExpanded.value) ensureTrendingLoaded()
@@ -92,7 +120,7 @@ watch(keyword, (value) => {
 
 watch(mallMode, (inMall) => {
   resetSuggestions()
-  activeIndex.value = -1
+  resetAllActive()
   if (!inMall && (isOpen.value || mobileExpanded.value) && isEmptyKeyword.value) {
     ensureTrendingLoaded()
   }
@@ -115,14 +143,14 @@ function openPanel() {
 
 function closePanel() {
   isOpen.value = false
-  activeIndex.value = -1
+  desktopCombobox.resetActive()
 }
 
 let closeTimer: number | null = null
 
 function clearSearch(mobile = false) {
   keyword.value = ''
-  activeIndex.value = -1
+  resetAllActive()
   if (closeTimer != null) {
     window.clearTimeout(closeTimer)
     closeTimer = null
@@ -141,6 +169,7 @@ async function openOverlay() {
 
 function closeOverlay() {
   mobileExpanded.value = false
+  mobileCombobox.resetActive()
 }
 
 const { handleKeydown: handleMobileOverlayKeydown } = useDialogFocusTrap({
@@ -175,42 +204,63 @@ function onPickTerm(term: string) {
   submitContent(term)
 }
 
-function moveActive(delta: number) {
-  if (items.value.length === 0) return
-  isOpen.value = true
-  const next = activeIndex.value + delta
-  if (next < 0) activeIndex.value = items.value.length - 1
-  else if (next >= items.value.length) activeIndex.value = 0
-  else activeIndex.value = next
-}
-
 function onPick(entry: SearchEntry) {
   keyword.value = entry.label
   submitContent(entry.label)
 }
 
-function onEnter() {
-  const picked = items.value[activeIndex.value]
+function onEnter(activeIdx: number) {
+  const picked = items.value[activeIdx]
   if (picked) onPick(picked)
   else submitContent()
 }
 
-function onKeydown(event: KeyboardEvent) {
+function onDesktopKeydown(event: KeyboardEvent) {
   if (event.isComposing) return
   switch (event.key) {
     case 'ArrowDown':
       event.preventDefault()
-      moveActive(1)
+      if (items.value.length > 0) {
+        isOpen.value = true
+        desktopCombobox.moveActive(1)
+      }
       break
     case 'ArrowUp':
       event.preventDefault()
-      moveActive(-1)
+      if (items.value.length > 0) {
+        isOpen.value = true
+        desktopCombobox.moveActive(-1)
+      }
       break
     case 'Enter':
-      onEnter()
+      onEnter(desktopActiveIndex.value)
       break
     case 'Escape':
       closePanel()
+      break
+  }
+}
+
+function onMobileKeydown(event: KeyboardEvent) {
+  if (event.isComposing) return
+  switch (event.key) {
+    case 'ArrowDown':
+      event.preventDefault()
+      if (items.value.length > 0) {
+        mobileCombobox.moveActive(1)
+      }
+      break
+    case 'ArrowUp':
+      event.preventDefault()
+      if (items.value.length > 0) {
+        mobileCombobox.moveActive(-1)
+      }
+      break
+    case 'Enter':
+      onEnter(mobileActiveIndex.value)
+      break
+    case 'Escape':
+      mobileCombobox.resetActive()
       break
   }
 }
@@ -240,6 +290,7 @@ defineExpose({ open: openOverlay, close: closeOverlay })
       <input
         ref="inputRef"
         v-model="keyword"
+        v-bind="desktopInputAttrs"
         data-testid="topbar-search"
         :maxlength="mallMode ? 100 : 200"
         type="search"
@@ -254,7 +305,7 @@ defineExpose({ open: openOverlay, close: closeOverlay })
         ]"
         @focus="openPanel"
         @input="openPanel"
-        @keydown="onKeydown"
+        @keydown="onDesktopKeydown"
         @blur="onBlur"
       >
       <md-icon-button
@@ -276,21 +327,22 @@ defineExpose({ open: openOverlay, close: closeOverlay })
         <div aria-hidden="true" class="mx-3.5 border-t border-[color:color-mix(in_srgb,var(--md-sys-color-outline-variant)_55%,transparent)]" />
         <ul
           v-if="!isEmptyKeyword"
+          v-bind="desktopListboxAttrs"
           data-testid="topbar-search-suggestions"
-          role="listbox"
           class="topbar-search-list max-h-80 overflow-y-auto py-1.5"
         >
           <li
             v-for="(item, index) in items"
             :key="item.id"
+            v-bind="desktopOptionAttrs(index)"
             :data-testid="`topbar-search-suggestion-${index}`"
             :class="[
               'mx-1.5 flex h-10 cursor-pointer items-center gap-[13px] rounded-xl pl-[7px] pr-3 text-[0.9375rem] transition-colors',
-              index === activeIndex
+              index === desktopActiveIndex
                 ? 'bg-blue-50 text-blue-600 dark:bg-[var(--md-sys-color-secondary-container)] dark:text-[var(--md-sys-color-on-secondary-container)]'
                 : 'text-[var(--md-sys-color-on-surface)] hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-[var(--md-sys-color-surface-container-highest)] dark:hover:text-[var(--md-sys-color-on-surface)]'
             ]"
-            @mouseenter="activeIndex = index"
+            @mouseenter="desktopCombobox.setActiveIndex(index)"
             @mousedown.prevent="onPick(item)"
           >
             <UIcon name="i-lucide-search" class="size-4.5 shrink-0 text-[var(--md-sys-color-on-surface-variant)]" />
@@ -404,6 +456,7 @@ defineExpose({ open: openOverlay, close: closeOverlay })
               <input
                 ref="mobileInputRef"
                 v-model="keyword"
+                v-bind="mobileInputAttrs"
                 data-testid="topbar-search-mobile"
                 :maxlength="mallMode ? 100 : 200"
                 type="search"
@@ -411,7 +464,7 @@ defineExpose({ open: openOverlay, close: closeOverlay })
                 :aria-label="placeholder"
                 :placeholder="placeholder"
                 class="topbar-search-input h-10 w-full rounded-full bg-[var(--md-sys-color-surface-container-high)] pl-11 pr-12 text-[0.9375rem] text-[var(--md-sys-color-on-surface)] outline-none ring-blue-500/20 transition-colors placeholder:text-[var(--md-sys-color-on-surface-variant)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:ring-4 dark:focus:bg-[var(--md-sys-color-surface-container-highest)]"
-                @keydown="onKeydown"
+                @keydown="onMobileKeydown"
               >
               <md-icon-button
                 v-if="keyword"
@@ -429,14 +482,22 @@ defineExpose({ open: openOverlay, close: closeOverlay })
 
           <ul
             v-if="showMobileSuggestions"
+            v-bind="mobileListboxAttrs"
             data-testid="topbar-search-mobile-suggestions"
             class="flex-1 overflow-y-auto px-2 py-2"
           >
             <li
               v-for="(item, index) in items"
               :key="item.id"
+              v-bind="mobileOptionAttrs(index)"
               :data-testid="`topbar-search-mobile-suggestion-${index}`"
-              class="flex h-12 cursor-pointer items-center gap-3 rounded-xl px-3 text-[0.9375rem] text-slate-600 hover:bg-blue-50 hover:text-blue-600 dark:text-slate-300 dark:hover:bg-slate-800"
+              :class="[
+                'flex h-12 cursor-pointer items-center gap-3 rounded-xl px-3 text-[0.9375rem] transition-colors',
+                index === mobileActiveIndex
+                  ? 'bg-blue-50 text-blue-600 dark:bg-[var(--md-sys-color-secondary-container)] dark:text-[var(--md-sys-color-on-secondary-container)]'
+                  : 'text-slate-600 hover:bg-blue-50 hover:text-blue-600 dark:text-slate-300 dark:hover:bg-slate-800'
+              ]"
+              @mouseenter="mobileCombobox.setActiveIndex(index)"
               @mousedown.prevent="onPick(item)"
             >
               <UIcon name="i-lucide-search" class="size-4 shrink-0 text-slate-400" />
