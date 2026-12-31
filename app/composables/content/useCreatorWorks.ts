@@ -1,5 +1,7 @@
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRuntimeConfig } from '#imports'
+import { useAuthSession } from '../auth/useAuthSession'
+import { useRequestScope } from '../ui/useRequestScope'
 import {
   CREATOR_WORKS_BATCH_LIMIT,
   CREATOR_WORKS_KEYWORD_MAX_LENGTH,
@@ -15,7 +17,7 @@ import {
   type CreatorWorksSort,
   type CreatorWorkStatus
 } from '../../features/content/api/creatorDashboard'
-import type { SpringPage } from '../../services/http'
+import { ApiError, type SpringPage } from '../../services/http'
 
 export interface UseCreatorWorksOptions {
   fetchWorks?: (query?: CreatorWorksQuery, options?: CreatorDashboardOptions) => Promise<SpringPage<CreatorWorkItem>>
@@ -45,6 +47,14 @@ export function useCreatorWorks(options: UseCreatorWorksOptions = {}) {
   const batchPending = ref(false)
   const error = ref<unknown>(null)
   const selectedIds = ref<string[]>([])
+  const { sessionKey } = useAuthSession()
+  const reads = useRequestScope(sessionKey)
+  watch(sessionKey, () => {
+    page.value = null
+    selectedIds.value = []
+    pending.value = false
+    error.value = null
+  }, { flush: 'sync' })
 
   const items = computed(() => page.value?.content ?? [])
   const totalElements = computed(() => page.value?.totalElements ?? 0)
@@ -97,28 +107,40 @@ export function useCreatorWorks(options: UseCreatorWorksOptions = {}) {
     if (query.page !== undefined) currentPage.value = query.page
     if (query.size !== undefined) pageSize.value = query.size
 
+    const request = reads.begin(true)
+    if (!request.current()) {
+      request.finish()
+      return null
+    }
     pending.value = true
     error.value = null
     try {
       const normalizedKeyword = keyword.value.trim().slice(0, CREATOR_WORKS_KEYWORD_MAX_LENGTH)
-      page.value = await fetchWorks({
+      const result = await fetchWorks({
         type: type.value,
         status: status.value,
         sort: sort.value,
         ...(normalizedKeyword ? { keyword: normalizedKeyword } : {}),
         page: currentPage.value,
         size: pageSize.value
-      }, { apiBase })
-      const visibleIds = new Set((page.value?.content ?? []).map(item => item.id))
+      }, { apiBase, signal: request.signal })
+      if (!request.current()) return null
+      page.value = result
+      const visibleIds = new Set((result.content ?? []).map(item => item.id))
       if (selectedIds.value.some(id => !visibleIds.has(id))) {
         selectedIds.value = selectedIds.value.filter(id => visibleIds.has(id))
       }
       return page.value
     } catch (caught) {
+      if (!request.current()) {
+        if (caught instanceof ApiError) caught.silent = true
+        return null
+      }
       error.value = caught
       throw caught
     } finally {
-      pending.value = false
+      if (request.current()) pending.value = false
+      request.finish()
     }
   }
 
