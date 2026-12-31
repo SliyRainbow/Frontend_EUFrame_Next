@@ -8,6 +8,7 @@
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
+import ActionButton from '../../../ui/ActionButton.vue'
 import LoadErrorState from '../../../ui/LoadErrorState.vue'
 import RichTextContent from '../../../shared/RichTextContent.vue'
 import { useLiteratureReaderPreferences } from '../../../../composables/content/useLiteratureReaderPreferences'
@@ -614,21 +615,19 @@ function onDocumentPointerDown(event: PointerEvent) {
           <header class="review-novel__toolbar">
             <div class="review-novel__toolbar-left">
               <span v-if="chapters.length > 1" ref="tocTriggerWrapRef" class="inline-flex">
-                <md-filled-tonal-button
+                <ActionButton
+                  variant="tonal"
+                  :icon="tocOpen ? 'i-lucide-chevron-up' : 'i-lucide-list'"
+                  icon-class="review-novel__trigger-icon size-4 shrink-0"
                   class="review-novel__toc-btn"
                   data-testid="review-literature-toc-toggle"
                   :aria-expanded="tocOpen"
                   @click="toggleToc"
                 >
-                  <UIcon
-                    slot="icon"
-                    :name="tocOpen ? 'i-lucide-chevron-up' : 'i-lucide-list'"
-                    class="review-novel__trigger-icon size-4"
-                  />
                   {{ mode === 'single'
                     ? t(`${PREVIEW}.tocTrigger`, { current: activeIndex + 1, total: chapters.length })
                     : t(`${PREVIEW}.showToc`, { count: filteredChapters.length }) }}
-                </md-filled-tonal-button>
+                </ActionButton>
               </span>
 
               <div class="review-novel__meta-pills">
@@ -688,7 +687,8 @@ function onDocumentPointerDown(event: PointerEvent) {
                 :aria-label="t(`${PREVIEW}.toc`)"
               >
                 <span class="review-novel__seg-thumb" aria-hidden="true" />
-                <md-text-button
+                <ActionButton
+                  variant="text"
                   class="review-novel__mode-btn"
                   :class="{ 'review-novel__seg-btn--active': mode === 'single' }"
                   :aria-pressed="mode === 'single'"
@@ -696,8 +696,9 @@ function onDocumentPointerDown(event: PointerEvent) {
                   @click="setMode('single')"
                 >
                   {{ t(`${PREVIEW}.modes.single`) }}
-                </md-text-button>
-                <md-text-button
+                </ActionButton>
+                <ActionButton
+                  variant="text"
                   class="review-novel__mode-btn"
                   :class="{ 'review-novel__seg-btn--active': mode === 'stream' }"
                   :aria-pressed="mode === 'stream'"
@@ -705,21 +706,21 @@ function onDocumentPointerDown(event: PointerEvent) {
                   @click="setMode('stream')"
                 >
                   {{ t(`${PREVIEW}.modes.stream`) }}
-                </md-text-button>
+                </ActionButton>
               </div>
 
               <span ref="typoTriggerWrapRef" class="inline-flex">
-                <component
-                  :is="typographyOpen || !isDefaultReviewTypography ? 'md-filled-tonal-button' : 'md-text-button'"
+                <ActionButton
+                  :variant="typographyOpen || !isDefaultReviewTypography ? 'tonal' : 'text'"
                   class="review-novel__aa-btn"
                   data-testid="review-literature-typography-toggle"
-                  :aria-label="t(`${PREVIEW}.typography.ariaLabel`)"
+                  :label="t(`${PREVIEW}.typography.ariaLabel`)"
                   :title="t(`${PREVIEW}.typography.ariaLabel`)"
                   :aria-expanded="typographyOpen"
                   @click="toggleTypography"
                 >
                   {{ t(`${PREVIEW}.typography.button`) }}
-                </component>
+                </ActionButton>
               </span>
             </div>
           </header>
@@ -753,16 +754,17 @@ function onDocumentPointerDown(event: PointerEvent) {
                     :style="{ '--seg-cols': READER_FONT_FAMILIES.length, '--seg-index': fontFamilyIndex }"
                   >
                     <span class="review-novel__seg-thumb" aria-hidden="true" />
-                    <md-text-button
+                    <ActionButton
                       v-for="family in READER_FONT_FAMILIES"
                       :key="family"
+                      variant="text"
                       class="review-novel__seg-btn"
                       :class="{ 'review-novel__seg-btn--active': readerPrefs.fontFamily === family }"
                       :aria-pressed="readerPrefs.fontFamily === family"
                       @click="updatePreferences({ fontFamily: family })"
                     >
                       {{ t(`${PREVIEW}.typography.${family}`) }}
-                    </md-text-button>
+                    </ActionButton>
                   </div>
                 </div>
                 <div class="review-novel__typo-group">
@@ -772,16 +774,17 @@ function onDocumentPointerDown(event: PointerEvent) {
                     :style="{ '--seg-cols': READER_FONT_SIZES.length, '--seg-index': fontSizeIndex }"
                   >
                     <span class="review-novel__seg-thumb" aria-hidden="true" />
-                    <md-text-button
+                    <ActionButton
                       v-for="size in READER_FONT_SIZES"
                       :key="size"
+                      variant="text"
                       class="review-novel__seg-btn"
                       :class="{ 'review-novel__seg-btn--active': readerPrefs.fontSize === size }"
                       :aria-pressed="readerPrefs.fontSize === size"
                       @click="updatePreferences({ fontSize: size })"
                     >
                       {{ t(`${PREVIEW}.typography.sizes.${size}`) }}
-                    </md-text-button>
+                    </ActionButton>
                   </div>
                 </div>
                 <div class="review-novel__typo-group">
@@ -791,16 +794,17 @@ function onDocumentPointerDown(event: PointerEvent) {
                     :style="{ '--seg-cols': READER_LINE_SPACINGS.length, '--seg-index': lineSpacingIndex }"
                   >
                     <span class="review-novel__seg-thumb" aria-hidden="true" />
-                    <md-text-button
+                    <ActionButton
                       v-for="spacing in READER_LINE_SPACINGS"
                       :key="spacing"
+                      variant="text"
                       class="review-novel__seg-btn"
                       :class="{ 'review-novel__seg-btn--active': readerPrefs.lineSpacing === spacing }"
                       :aria-pressed="readerPrefs.lineSpacing === spacing"
                       @click="updatePreferences({ lineSpacing: spacing })"
                     >
                       {{ t(`${PREVIEW}.typography.spacings.${spacing}`) }}
-                    </md-text-button>
+                    </ActionButton>
                   </div>
                 </div>
               </div>
@@ -1208,10 +1212,10 @@ function onDocumentPointerDown(event: PointerEvent) {
 }
 
 .review-novel__toc-btn {
-  --md-filled-tonal-button-container-height: 34px;
-  --md-filled-tonal-button-label-text-size: 12.5px;
-  --md-filled-tonal-button-leading-space: 12px;
-  --md-filled-tonal-button-trailing-space: 14px;
+  min-height: 34px;
+  height: 34px;
+  padding-inline: 12px 14px;
+  font-size: 12.5px;
 }
 
 .review-novel__seg-track {
@@ -1256,38 +1260,31 @@ function onDocumentPointerDown(event: PointerEvent) {
   z-index: 1;
   width: 100%;
   min-width: 0;
-  --md-text-button-container-height: 28px;
-  --md-text-button-label-text-size: 12px;
-  --md-text-button-leading-space: 12px;
-  --md-text-button-trailing-space: 12px;
-  --md-text-button-label-text-color: var(--md-sys-color-on-surface-variant);
-  --md-text-button-hover-label-text-color: var(--md-sys-color-on-surface);
-  --md-text-button-focus-label-text-color: var(--md-sys-color-on-surface);
-  --md-text-button-pressed-label-text-color: var(--md-sys-color-on-surface);
-  --md-text-button-hover-state-layer-color: var(--md-sys-color-on-surface);
-  --md-text-button-pressed-state-layer-color: var(--md-sys-color-primary);
+  min-height: 28px;
+  height: 28px;
+  padding: 0 12px;
+  font-size: 12px;
+  color: var(--md-sys-color-on-surface-variant);
 }
 
-.review-novel__seg-btn--active {
-  --md-text-button-label-text-color: var(--md-sys-color-on-secondary-container) !important;
-  --md-text-button-hover-label-text-color: var(--md-sys-color-on-secondary-container) !important;
-  --md-text-button-focus-label-text-color: var(--md-sys-color-on-secondary-container) !important;
-  --md-text-button-pressed-label-text-color: var(--md-sys-color-on-secondary-container) !important;
-  --md-text-button-hover-state-layer-opacity: 0;
-  --md-text-button-focus-state-layer-opacity: 0;
+.review-novel__mode-btn:hover:not(:disabled) {
+  background: transparent;
+  color: var(--md-sys-color-on-surface);
+}
+
+.review-novel__seg-btn--active,
+.review-novel__seg-btn--active:hover:not(:disabled) {
+  background: transparent;
+  color: var(--md-sys-color-on-secondary-container);
   font-weight: 700;
 }
 
 .review-novel__aa-btn {
   min-width: 0;
-  --md-filled-tonal-button-container-height: 34px;
-  --md-text-button-container-height: 34px;
-  --md-filled-tonal-button-label-text-size: 13px;
-  --md-text-button-label-text-size: 13px;
-  --md-filled-tonal-button-leading-space: 13px;
-  --md-filled-tonal-button-trailing-space: 13px;
-  --md-text-button-leading-space: 12px;
-  --md-text-button-trailing-space: 12px;
+  min-height: 34px;
+  height: 34px;
+  padding: 0 13px;
+  font-size: 13px;
   font-weight: 700;
   letter-spacing: -0.02em;
 }
@@ -1397,12 +1394,17 @@ function onDocumentPointerDown(event: PointerEvent) {
   z-index: 1;
   width: 100%;
   min-width: 0;
-  --md-text-button-container-height: 30px;
-  --md-text-button-container-shape: 9px;
-  --md-text-button-label-text-size: 12px;
-  --md-text-button-leading-space: 6px;
-  --md-text-button-trailing-space: 6px;
-  --md-text-button-label-text-color: var(--md-sys-color-on-surface-variant);
+  min-height: 30px;
+  height: 30px;
+  border-radius: 9px;
+  padding: 0 6px;
+  font-size: 12px;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.review-novel__seg-btn:hover:not(:disabled) {
+  background: transparent;
+  color: var(--md-sys-color-on-surface);
 }
 
 .review-novel__toc-search {

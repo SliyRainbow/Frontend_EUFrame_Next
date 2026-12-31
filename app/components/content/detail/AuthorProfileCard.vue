@@ -9,6 +9,7 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import LevelBadge from '../../shared/LevelBadge.vue'
+import ActionButton from '../../ui/ActionButton.vue'
 import { safeImageUrl } from '../../../utils/safeUrl'
 import { vImageFailure } from '../../../utils/imageFailure'
 import type { ArticleAuthorView } from '../../../features/content/api/articleDetail'
@@ -117,19 +118,18 @@ function statLabel(stat: ArticleAuthorView['stats'][number]): string {
           </md-filled-tonal-button>
 
           <!-- 现代精致关注按钮：已关注态为轻柔浅灰背景+勾选图标，未关注态为主色实心 -->
-          <md-filled-button
+          <ActionButton
             v-else
             data-testid="author-profile-follow"
-            type="button"
+            :variant="author.followed ? 'tonal' : 'filled'"
+            :icon="author.followed ? 'i-lucide-check' : 'i-lucide-plus'"
             class="author-cta"
-            :class="{ 'author-cta--tonal': author.followed }"
             :disabled="followBusy"
-            :aria-pressed="author.followed ? 'true' : 'false'"
+            :aria-pressed="author.followed"
             @click="emit('follow-toggle')"
           >
-            <UIcon slot="icon" :name="author.followed ? 'i-lucide-check' : 'i-lucide-plus'" class="size-4" />
             {{ followLabel }}
-          </md-filled-button>
+          </ActionButton>
 
           <md-filled-tonal-button
             v-if="isSelf"
@@ -161,22 +161,15 @@ function statLabel(stat: ArticleAuthorView['stats'][number]): string {
 <style scoped>
 /* 作者卡里是双列按钮：沿用原来的 36px 高度与 12px 字号，md-* 默认 40px/14px 会把卡片撑高 */
 .author-cta {
-  --md-filled-button-container-height: 2.25rem;
   --md-filled-tonal-button-container-height: 2.25rem;
-  --md-filled-button-label-text-size: 0.75rem;
   --md-filled-tonal-button-label-text-size: 0.75rem;
 }
 
-/* 已关注态：保留 filled 组件的状态层与涟漪，只把容器换成 tonal 的 secondary-container */
-.author-cta--tonal {
-  --md-filled-button-container-color: var(--md-sys-color-secondary-container);
-  --md-filled-button-label-text-color: var(--md-sys-color-on-secondary-container);
-  --md-filled-button-hover-label-text-color: var(--md-sys-color-on-secondary-container);
-  --md-filled-button-focus-label-text-color: var(--md-sys-color-on-secondary-container);
-  --md-filled-button-pressed-label-text-color: var(--md-sys-color-on-secondary-container);
-  --md-filled-button-icon-color: var(--md-sys-color-on-secondary-container);
-  --md-filled-button-hover-icon-color: var(--md-sys-color-on-secondary-container);
-  --md-filled-button-focus-icon-color: var(--md-sys-color-on-secondary-container);
-  --md-filled-button-pressed-icon-color: var(--md-sys-color-on-secondary-container);
+.ui-action.author-cta {
+  min-height: 2.25rem;
+  height: 2.25rem;
+  gap: 0.375rem;
+  padding-inline: 0.875rem;
+  font-size: 0.75rem;
 }
 </style>

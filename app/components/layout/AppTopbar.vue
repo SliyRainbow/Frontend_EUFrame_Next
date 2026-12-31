@@ -3,6 +3,7 @@ import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch 
 import { preloadRouteComponents, useI18n, useRoute, useRouter } from '#imports'
 import CheckInPopover from './CheckInPopover.vue'
 import TopbarSearch from './TopbarSearch.vue'
+import IconButton from '../ui/IconButton.vue'
 import { resolveAdminBreadcrumbs } from '../../config/adminNavigation'
 import { resolveMerchantBreadcrumbs } from '../../config/merchantNavigation'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
@@ -141,17 +142,16 @@ onBeforeUnmount(() => {
     data-testid="app-topbar"
     class="relative z-[35] flex h-16 shrink-0 items-center gap-3 max-[389px]:gap-1.5 max-[359px]:gap-1 bg-[var(--md-sys-color-surface-container-low)] px-4 max-[389px]:px-2.5 max-[359px]:px-2 sm:gap-4 sm:px-5 lg:px-8"
   >
-    <md-icon-button
+    <IconButton
       data-testid="topbar-mobile-menu"
-      type="button"
+      variant="standard"
+      icon="i-lucide-menu"
       class="shrink-0 lg:hidden"
-      :aria-label="t('common.menu')"
-      :aria-expanded="String(props.mobileSidebarOpen)"
+      :label="t('common.menu')"
+      :aria-expanded="props.mobileSidebarOpen"
       :aria-controls="props.mobileSidebarId"
       @click="emit('toggleMobileSidebar')"
-    >
-      <UIcon name="i-lucide-menu" class="size-5" />
-    </md-icon-button>
+    />
     <nav
       v-if="isWorkspaceCommandMode && workspaceBreadcrumbs.length"
       :data-testid="isMerchant ? 'merchant-topbar-breadcrumbs' : 'admin-topbar-breadcrumbs'"

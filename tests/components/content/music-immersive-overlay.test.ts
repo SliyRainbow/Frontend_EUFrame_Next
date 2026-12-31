@@ -5,7 +5,7 @@
 import { mount } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
 import MusicImmersiveOverlay from '../../../app/components/content/music/MusicImmersiveOverlay.vue'
-import { fakeMusicRuntime, setControl, type FakeMusicRuntime } from '../../fixtures/music-player'
+import { fakeMusicRuntime, type FakeMusicRuntime } from '../../fixtures/music-player'
 
 const mockState = vi.hoisted(() => ({ runtime: null as FakeMusicRuntime | null }))
 vi.mock('../../../app/composables/music/useMusicPlayer', () => ({ useMusicPlayer: () => mockState.runtime }))
@@ -112,11 +112,17 @@ describe('MusicImmersiveOverlay', () => {
     })
 
     expect(wrapper.find('[data-testid="music-immersive-queue"]').exists()).toBe(false)
-    await setControl(wrapper.get('[data-testid="music-immersive-queue-toggle"]'), 'change', { selected: true })
+    const queueToggle = wrapper.get('[data-testid="music-immersive-queue-toggle"]')
+    expect(queueToggle.element.tagName).toBe('BUTTON')
+    expect(queueToggle.attributes('aria-expanded')).toBe('false')
+    expect(queueToggle.attributes('aria-controls')).toBe('music-immersive-queue')
+
+    await queueToggle.trigger('click')
+    expect(queueToggle.attributes('aria-expanded')).toBe('true')
     // 展开歌单以独立侧边/底部浮层挂载，通过 .music-full__stage.is-queue-open 同步过渡右侧留白
     expect(wrapper.get('.music-full__stage').classes()).toContain('is-queue-open')
     const queue = wrapper.get('[data-testid="music-immersive-queue"]')
-    const items = queue.findAll('md-list-item')
+    const items = queue.findAll('[data-testid="music-track-queue"] li > button')
     expect(items).toHaveLength(2)
     await items[1]!.trigger('click')
     expect(runtime.player.selectTrack).toHaveBeenCalledWith('b')
@@ -124,7 +130,7 @@ describe('MusicImmersiveOverlay', () => {
     await wrapper.get('[data-testid="music-immersive-queue-close"]').trigger('click')
     expect(wrapper.find('[data-testid="music-immersive-queue"]').exists()).toBe(false)
 
-    await setControl(wrapper.get('[data-testid="music-immersive-queue-toggle"]'), 'change', { selected: true })
+    await queueToggle.trigger('click')
     expect(wrapper.find('[data-testid="music-immersive-queue"]').exists()).toBe(true)
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))

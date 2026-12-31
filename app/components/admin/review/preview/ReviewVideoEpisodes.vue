@@ -7,6 +7,7 @@
  */
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from '#imports'
+import ActionButton from '../../../ui/ActionButton.vue'
 import MediaPlayingWave from '../../../media/MediaPlayingWave.vue'
 import { useTablist } from '../../../../composables/ui/useTablist'
 import type { VideoEpisodeDTO } from '../../../../features/content/model/videoDetail'
@@ -134,22 +135,23 @@ watch([safeIndex, expanded], () => {
           <UIcon name="i-lucide-chevron-right" class="size-4" />
         </md-icon-button>
 
-        <md-text-button
+        <ActionButton
           v-if="canExpand"
-          type="button"
-          trailing-icon
+          variant="text"
           class="review-video-episodes__expand"
           data-testid="review-episodes-expand"
-          :aria-expanded="expanded ? 'true' : 'false'"
+          :aria-expanded="expanded"
           @click="expanded = !expanded"
         >
           {{ expanded ? t(`${VIDEO_PREVIEW}.collapseList`) : t(`${VIDEO_PREVIEW}.expandAll`) }}
-          <UIcon
-            slot="icon"
-            name="i-lucide-chevron-down"
-            :class="['size-3.5 review-video-episodes__chevron', { 'review-video-episodes__chevron--open': expanded }]"
-          />
-        </md-text-button>
+          <template #trailing-icon>
+            <UIcon
+              name="i-lucide-chevron-down"
+              aria-hidden="true"
+              :class="['size-3.5 review-video-episodes__chevron', { 'review-video-episodes__chevron--open': expanded }]"
+            />
+          </template>
+        </ActionButton>
       </div>
     </div>
 
@@ -160,11 +162,10 @@ watch([safeIndex, expanded], () => {
       :class="expanded ? 'review-video-episodes__grid' : 'review-video-episodes__strip'"
       @keydown="onEpisodesKeydown"
     >
-      <component
-        :is="index === safeIndex ? 'md-filled-tonal-button' : 'md-text-button'"
+      <ActionButton
         v-for="(item, index) in episodes"
         :key="item.id || `ep-${index}`"
-        type="button"
+        :variant="index === safeIndex ? 'tonal' : 'text'"
         v-bind="tabAttrs(index)"
         data-testid="video-episode-item"
         :data-episode-index="index"
@@ -194,7 +195,7 @@ watch([safeIndex, expanded], () => {
           />
           <span v-else-if="item.duration" class="review-video-episodes__duration">{{ item.duration }}</span>
         </span>
-      </component>
+      </ActionButton>
     </div>
   </div>
 </template>
@@ -293,14 +294,13 @@ watch([safeIndex, expanded], () => {
 
 .review-video-episodes__expand {
   min-width: 0;
+  min-height: 30px;
+  height: 30px;
   margin-left: 2px;
-  --md-text-button-container-height: 30px;
-  --md-text-button-leading-space: 10px;
-  --md-text-button-trailing-space: 10px;
-  --md-text-button-with-trailing-icon-leading-space: 10px;
-  --md-text-button-with-trailing-icon-trailing-space: 8px;
-  --md-text-button-label-text-size: 12px;
-  --md-text-button-label-text-color: var(--md-sys-color-on-surface-variant);
+  gap: 0.25rem;
+  padding: 0 8px 0 10px;
+  font-size: 12px;
+  color: var(--md-sys-color-on-surface-variant);
 }
 
 .review-video-episodes__chevron {
@@ -337,25 +337,18 @@ watch([safeIndex, expanded], () => {
 .review-video-episodes__item {
   flex: 0 0 auto;
   min-width: 0;
+  min-height: 38px;
+  height: 38px;
   border-radius: 12px;
+  padding: 0 12px;
+  font-size: 12.5px;
   background: var(--md-sys-color-surface-container);
-  --md-filled-tonal-button-container-height: 38px;
-  --md-filled-tonal-button-container-shape: 12px;
-  --md-filled-tonal-button-leading-space: 12px;
-  --md-filled-tonal-button-trailing-space: 12px;
-  --md-filled-tonal-button-label-text-size: 12.5px;
-  --md-text-button-container-height: 38px;
-  --md-text-button-container-shape: 12px;
-  --md-text-button-leading-space: 12px;
-  --md-text-button-trailing-space: 12px;
-  --md-text-button-label-text-size: 12.5px;
-  --md-text-button-label-text-color: var(--md-sys-color-on-surface);
-  --md-text-button-hover-label-text-color: var(--md-sys-color-on-surface);
-  --md-text-button-hover-state-layer-color: var(--md-sys-color-on-surface);
+  color: var(--md-sys-color-on-surface);
 }
 
 .review-video-episodes__item--active {
-  background: transparent;
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
 }
 
 .review-video-episodes__item--grid {

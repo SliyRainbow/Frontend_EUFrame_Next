@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import LevelBadge from '../../shared/LevelBadge.vue'
+import ActionButton from '../../ui/ActionButton.vue'
 import { safeImageUrl } from '../../../utils/safeUrl'
 import { vImageFailure } from '../../../utils/imageFailure'
 import type { ArticleAuthorView } from '../../../features/content/api/articleDetail'
@@ -107,19 +108,18 @@ function markImageFailed(source: string) {
         {{ authorText('composeArticle') }}
       </md-filled-tonal-button>
 
-      <md-filled-button
+      <ActionButton
         v-else
         data-testid="author-compact-follow"
-        type="button"
+        :variant="author.followed ? 'tonal' : 'filled'"
+        :icon="author.followed ? 'i-lucide-check' : 'i-lucide-plus'"
         class="author-compact__cta shrink-0"
-        :class="{ 'author-compact__cta--tonal': author.followed }"
         :disabled="followBusy"
-        :aria-pressed="author.followed ? 'true' : 'false'"
+        :aria-pressed="author.followed"
         @click="emit('follow-toggle')"
       >
-        <UIcon slot="icon" :name="author.followed ? 'i-lucide-check' : 'i-lucide-plus'" class="size-4" />
         {{ followLabel }}
-      </md-filled-button>
+      </ActionButton>
     </template>
   </section>
 </template>
@@ -133,21 +133,15 @@ function markImageFailed(source: string) {
 }
 
 .author-compact__cta {
-  --md-filled-button-container-height: 2.125rem;
   --md-filled-tonal-button-container-height: 2.125rem;
-  --md-filled-button-label-text-size: 0.75rem;
   --md-filled-tonal-button-label-text-size: 0.75rem;
 }
 
-.author-compact__cta--tonal {
-  --md-filled-button-container-color: var(--md-sys-color-secondary-container);
-  --md-filled-button-label-text-color: var(--md-sys-color-on-secondary-container);
-  --md-filled-button-hover-label-text-color: var(--md-sys-color-on-secondary-container);
-  --md-filled-button-focus-label-text-color: var(--md-sys-color-on-secondary-container);
-  --md-filled-button-pressed-label-text-color: var(--md-sys-color-on-secondary-container);
-  --md-filled-button-icon-color: var(--md-sys-color-on-secondary-container);
-  --md-filled-button-hover-icon-color: var(--md-sys-color-on-secondary-container);
-  --md-filled-button-focus-icon-color: var(--md-sys-color-on-secondary-container);
-  --md-filled-button-pressed-icon-color: var(--md-sys-color-on-secondary-container);
+.ui-action.author-compact__cta {
+  min-height: 2.125rem;
+  height: 2.125rem;
+  gap: 0.375rem;
+  padding-inline: 0.875rem;
+  font-size: 0.75rem;
 }
 </style>

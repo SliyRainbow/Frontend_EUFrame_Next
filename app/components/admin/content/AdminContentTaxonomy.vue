@@ -13,6 +13,7 @@ import AdminListToolbar, { type AdminToolbarTab } from '../AdminListToolbar.vue'
 import StatusBadge from '../../ui/StatusBadge.vue'
 import DataTable, { type AdminTableColumn } from '../DataTable.vue'
 import ConfirmDialog from '../../ui/ConfirmDialog.vue'
+import IconButton from '../../ui/IconButton.vue'
 import LoadErrorState from '../../ui/LoadErrorState.vue'
 import ModalDialog from '../../ui/ModalDialog.vue'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
@@ -492,12 +493,12 @@ onMounted(() => {
             :data-testid="`admin-taxonomy-partition-${row.articleType}`"
             class="flex items-center gap-2.5 py-1"
           >
-            <md-icon-button
-              type="button"
+            <IconButton
+              variant="standard"
               class="taxonomy-tree-toggle"
               :data-testid="`admin-taxonomy-toggle-partition-${row.articleType}`"
               :aria-expanded="row.expanded"
-              :aria-label="t(row.expanded ? 'admin.taxonomy.collapseGroup' : 'admin.taxonomy.expandGroup', { name: t(`admin.taxonomy.types.${row.articleType}`) })"
+              :label="t(row.expanded ? 'admin.taxonomy.collapseGroup' : 'admin.taxonomy.expandGroup', { name: t(`admin.taxonomy.types.${row.articleType}`) })"
               @click="togglePartition(row.articleType)"
             >
               <UIcon
@@ -505,7 +506,7 @@ onMounted(() => {
                 aria-hidden="true"
                 :class="['size-4 transition-transform duration-150', row.expanded ? 'rotate-90' : '']"
               />
-            </md-icon-button>
+            </IconButton>
             <span class="grid size-8 shrink-0 place-items-center rounded-xl bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]">
               <UIcon :name="PARTITION_ICONS[row.articleType as ContentType]" class="size-4" />
             </span>
@@ -524,13 +525,14 @@ onMounted(() => {
             class="flex min-w-0 items-center gap-2 py-0.5"
             :class="row.depth === 1 ? 'pl-8' : 'pl-16'"
           >
-            <md-icon-button
+            <IconButton
               v-if="row.depth === 1 && row.childCount > 0"
-              type="button"
+              variant="standard"
+              size="compact"
               class="taxonomy-tree-toggle taxonomy-tree-toggle--sm"
               :data-testid="`admin-taxonomy-toggle-term-${row.term.id}`"
               :aria-expanded="row.expanded"
-              :aria-label="t(row.expanded ? 'admin.taxonomy.collapseGroup' : 'admin.taxonomy.expandGroup', { name: row.term.nameZh || row.term.nameEn })"
+              :label="t(row.expanded ? 'admin.taxonomy.collapseGroup' : 'admin.taxonomy.expandGroup', { name: row.term.nameZh || row.term.nameEn })"
               @click="toggleParentTerm(row.term.id)"
             >
               <UIcon
@@ -538,7 +540,7 @@ onMounted(() => {
                 aria-hidden="true"
                 :class="['size-3.5 transition-transform duration-150', row.expanded ? 'rotate-90' : '']"
               />
-            </md-icon-button>
+            </IconButton>
             <span
               v-else
               aria-hidden="true"
@@ -848,16 +850,16 @@ onMounted(() => {
 }
 
 .taxonomy-tree-toggle {
-  --md-icon-button-state-layer-width: 28px;
-  --md-icon-button-state-layer-height: 28px;
+  min-width: 28px;
+  min-height: 28px;
   width: 28px;
   height: 28px;
   flex-shrink: 0;
 }
 
 .taxonomy-tree-toggle--sm {
-  --md-icon-button-state-layer-width: 24px;
-  --md-icon-button-state-layer-height: 24px;
+  min-width: 24px;
+  min-height: 24px;
   width: 24px;
   height: 24px;
 }

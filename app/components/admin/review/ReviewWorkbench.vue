@@ -8,6 +8,7 @@
 import { computed, ref, useId, watch } from 'vue'
 import { useI18n } from '#imports'
 import { useReviewInspector } from '../../../composables/admin/useReviewInspector'
+import IconButton from '../../ui/IconButton.vue'
 import ReviewArticlePreview from './ReviewArticlePreview.vue'
 import ReviewInspector from './ReviewInspector.vue'
 import ReviewModeratorEditor from './ReviewModeratorEditor.vue'
@@ -124,17 +125,16 @@ function onReject() {
       @focus-note="moderatorEditorRef?.focusNote()"
       @save="moderatorEditorRef?.triggerSave()"
     >
-      <md-icon-button
+      <IconButton
         v-if="compact"
+        variant="standard"
+        icon="i-lucide-panel-right"
         aria-haspopup="dialog"
-        type="button"
         data-testid="review-inspector-toggle"
-        :aria-label="t(`${WORKBENCH}.inspectorToggle`)"
+        :label="t(`${WORKBENCH}.inspectorToggle`)"
         :aria-expanded="inspectorOpen"
         @click="inspectorOpen = true"
-      >
-        <UIcon name="i-lucide-panel-right" class="size-5" />
-      </md-icon-button>
+      />
 
       <div v-if="canRevise || canWithdraw" class="review-toolbar__desktop-actions">
         <md-filled-tonal-button
@@ -187,18 +187,17 @@ function onReject() {
       </div>
 
       <div class="review-toolbar__menu-host">
-        <md-icon-button
+        <IconButton
           :id="anchorId"
-          type="button"
+          variant="standard"
+          icon="i-lucide-ellipsis"
           data-testid="review-more"
-          :aria-label="t(`${WORKBENCH}.moreActions`)"
+          :label="t(`${WORKBENCH}.moreActions`)"
           :aria-expanded="menuOpen"
           aria-haspopup="menu"
-          :disabled="busy || undefined"
+          :disabled="busy"
           @click="menuOpen = !menuOpen"
-        >
-          <UIcon name="i-lucide-ellipsis" class="size-5" />
-        </md-icon-button>
+        />
 
         <md-menu
           :anchor="anchorId"

@@ -290,10 +290,8 @@ describe('MusicDetailPage', () => {
     const wrapper = mount(MusicDetailPage, { global }); await flushPromises()
     expect(wrapper.get('[data-testid="music-lyrics-panel"]').text()).toContain('第一首的歌词')
 
-    const queueToggle = wrapper.get('[data-testid="music-queue-toggle"]')
-    ;(queueToggle.element as HTMLElement & { selected: boolean }).selected = true
-    await queueToggle.trigger('change')
-    await wrapper.get('[data-testid="music-track-queue"]').findAll('md-list-item')[1]!.trigger('click')
+    await wrapper.get('[data-testid="music-queue-toggle"]').trigger('click')
+    await wrapper.get('[data-testid="music-track-queue"]').findAll('li > button')[1]!.trigger('click')
     await flushPromises()
     expect(wrapper.get('[data-testid="music-lyrics-panel"]').text()).not.toContain('第一首的歌词')
     expect(wrapper.get('[data-testid="music-lyrics-empty"]').text()).toContain('纯音乐，请欣赏')

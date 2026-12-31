@@ -217,7 +217,7 @@ describe('Radiogroup keyboard navigation & focus sync across all six components'
     wrapper.unmount()
   })
 
-  it('ThemeOptionChips syncs v-model, selected, aria-checked, roving tabindex, and focus across md-filter-chip items', async () => {
+  it('ThemeOptionChips syncs v-model, aria-checked, roving tabindex, and focus across native radio button chips', async () => {
     const model = ref<'sharp' | 'rounded' | 'pill'>('sharp')
     const wrapper = mount({
       components: { ThemeOptionChips },
@@ -232,36 +232,40 @@ describe('Radiogroup keyboard navigation & focus sync across all six components'
         }
       },
       template: `<ThemeOptionChips v-model="model" :options="options" label="Corners" test-id-prefix="corners" />`
-    }, { attachTo: document.body })
+    }, { global: { stubs: commonStubs }, attachTo: document.body })
 
-    const chipSet = wrapper.get('md-chip-set[role="radiogroup"]')
-    const sharp = wrapper.get('[data-testid="corners-sharp"]')
-    const rounded = wrapper.get('[data-testid="corners-rounded"]')
-    const pill = wrapper.get('[data-testid="corners-pill"]')
+    expect(wrapper.findAll('md-filter-chip')).toHaveLength(0)
+    expect(wrapper.findAll('md-chip-set')).toHaveLength(0)
+
+    const chipGroup = wrapper.get('div[role="radiogroup"]')
+    const sharp = wrapper.get('button[role="radio"][data-testid="corners-sharp"]')
+    const rounded = wrapper.get('button[role="radio"][data-testid="corners-rounded"]')
+    const pill = wrapper.get('button[role="radio"][data-testid="corners-pill"]')
 
     expect(sharp.attributes('tabindex')).toBe('0')
     expect(rounded.attributes('tabindex')).toBe('-1')
     expect(pill.attributes('tabindex')).toBe('-1')
     expect(sharp.attributes('aria-checked')).toBe('true')
-    expect(sharp.attributes('selected')).toBeDefined()
-    expect(rounded.attributes('selected')).toBeUndefined()
+    expect(sharp.classes()).toContain('ui-chip--selected')
+    expect(rounded.attributes('aria-checked')).toBe('false')
+    expect(rounded.classes()).not.toContain('ui-chip--selected')
 
-    await chipSet.trigger('keydown', { key: 'ArrowRight' })
+    await chipGroup.trigger('keydown', { key: 'ArrowRight' })
     await nextTick()
     expect(model.value).toBe('rounded')
     expect(rounded.attributes('aria-checked')).toBe('true')
-    expect(rounded.attributes('selected')).toBeDefined()
+    expect(rounded.classes()).toContain('ui-chip--selected')
     expect(sharp.attributes('aria-checked')).toBe('false')
-    expect(sharp.attributes('selected')).toBeUndefined()
+    expect(sharp.classes()).not.toContain('ui-chip--selected')
     expect(rounded.attributes('tabindex')).toBe('0')
     expect(sharp.attributes('tabindex')).toBe('-1')
     expect(document.activeElement).toBe(rounded.element)
 
-    await chipSet.trigger('keydown', { key: 'End' })
+    await chipGroup.trigger('keydown', { key: 'End' })
     await nextTick()
     expect(model.value).toBe('pill')
     expect(pill.attributes('aria-checked')).toBe('true')
-    expect(pill.attributes('selected')).toBeDefined()
+    expect(pill.classes()).toContain('ui-chip--selected')
     expect(document.activeElement).toBe(pill.element)
 
     wrapper.unmount()
