@@ -30,7 +30,8 @@ describe('literature detail recommendation layout', () => {
     expect(description).toContain('<ContentTagList')
   })
 
-  it('takes recommendationsPending out of useLiteratureDetail so the block can render its skeleton', () => {
-    expect(literaturePage).toMatch(/\{[^}]*\brecommendationsPending\b[^}]*\}\s*=\s*useLiteratureDetail\(/)
+  it('takes recommendationsPending out of useContentDetailPage backed by useLiteratureDetail so the block can render its skeleton', () => {
+    expect(literaturePage).toMatch(/\{[^}]*\brecommendationsPending\b[^}]*\}\s*=\s*useContentDetailPage\(/)
+    expect(literaturePage).toMatch(/useDetail:[^\n]*useLiteratureDetail\(/)
   })
 })

@@ -1,30 +1,13 @@
 <script setup lang="ts">
 import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
-import { computed, onMounted, onServerPrefetch, ref, watch } from 'vue'
-import { createError, useAsyncData, useI18n, useRequestFetch, useRoute, useRuntimeConfig } from '#imports'
+import { useI18n } from '#imports'
 import { useGalleryDetail } from '../../composables/content/useGalleryDetail'
-import { useArticleActions } from '../../composables/content/useArticleActions'
-import { useArticleComments } from '../../composables/content/useArticleComments'
-import { useContentAuthorActions } from '../../composables/content/useContentAuthorActions'
-import { useAuthSession } from '../../composables/auth/useAuthSession'
-import { useAuthDialog } from '../../composables/auth/useAuthDialog'
-import { useFeedback } from '../../composables/ui/useFeedback'
-import { useSiteSettings } from '../../composables/system/useSiteSettings'
-import { useSeo } from '../../composables/ui/useSeo'
+import { useContentDetailPage } from '../../composables/content/useContentDetailPage'
 import { richTextToPlainText } from '../../features/content/presentation/richTextSanitizer'
-import type { GalleryDetailDTO } from '../../features/content/model/galleryDetail'
-import { isArticleLoginRequired, isArticleNotFoundError, isArticleRatingRestrictedError, ratingRestrictedErrorPayload, type ArticleDetailFetcher, type FetchArticleDetailOptions } from '../../features/content/api/articleDetail'
-import { fetchContentArticle } from '../../features/content/api/article'
 import { mapContentArticleToGalleryDetail } from '../../features/content/presentation/galleryDetail'
-import {
-  fetchArticleActionStatus,
-  setArticleCollected,
-  setArticleLike
-} from '../../features/content/api/articleActions'
 import ContentDetailLayout from '../../components/content/detail/ContentDetailLayout.vue'
 import ContentRatingGate from '../../components/content/detail/ContentRatingGate.vue'
-import { useViewHistoryRecording } from '../../composables/recommendation/useViewHistoryRecording'
 import ContentDetailHeader from '../../components/content/detail/ContentDetailHeader.vue'
 import ContentTagList from '../../components/content/detail/ContentTagList.vue'
 import ContentTaxonomyList from '../../components/content/detail/ContentTaxonomyList.vue'
@@ -40,151 +23,83 @@ import { useReportDialog } from '../../composables/moderation/useReportDialog'
 import { useContentDownload } from '../../composables/content/useContentDownload'
 import ContentDownloadDialog from '../../components/content/detail/ContentDownloadDialog.vue'
 
-const { t, locale } = useI18n()
-const route = useRoute()
-const config = useRuntimeConfig()
-const { isAuthenticated, sessionKey } = useAuthSession()
-const { openAuthDialog } = useAuthDialog()
-const feedback = useFeedback()
-const siteSettings = useSiteSettings()
-const apiBase = computed(() => config.public.apiBase as string | undefined)
-const id = computed(() => String(Array.isArray(route.params.id) ? route.params.id[0] : route.params.id ?? ''))
-const targetCommentId = computed(() => {
-  const raw = (route.query as Record<string, string | string[] | undefined>).comment
-  const value = Array.isArray(raw) ? raw[0] : raw
-  return value && /^[0-9]+$/.test(value) ? value : ''
-})
-const requestFetch = import.meta.server ? useRequestFetch() as ArticleDetailFetcher : undefined
-
-async function fetchPageBase(articleId: string, options: FetchArticleDetailOptions = {}): Promise<GalleryDetailDTO> {
-  return mapContentArticleToGalleryDetail(await fetchContentArticle(articleId, {
-    baseURL: options.apiBase,
-    signal: options.signal,
-    fetcher: options.fetcher
-  }), locale.value)
-}
-
-const { data: initialDetail, error: initialError, refresh: refreshInitialDetail } = useAsyncData(
-  computed(() => `gallery-detail:${id.value}:${sessionKey.value}`),
-  async (_nuxtApp, context) => {
-    try {
-      return await fetchPageBase(id.value, { apiBase: apiBase.value, fetcher: requestFetch, signal: context.signal })
-    } catch (error) {
-      if (isArticleLoginRequired(error)) throw createError({ statusCode: 401, message: t('contentAccess.membersOnly') })
-      if (isArticleNotFoundError(error)) throw createError({ statusCode: 404, message: t('gallery.detail.notFound') })
-      if (isArticleRatingRestrictedError(error)) throw createError(ratingRestrictedErrorPayload(t('ratingGate.title')))
-      throw error
-    }
+const { t } = useI18n()
+const {
+  id,
+  siteSettings,
+  detail,
+  loaded,
+  error,
+  refreshInitialDetail,
+  isRatingRestricted,
+  showSkeleton,
+  hasAuthor,
+  commentsPending,
+  recommendationsPending,
+  commentsError,
+  recommendationsError,
+  retrySection,
+  commentHasMore,
+  targetCommentId,
+  activeKeys,
+  busyKeys,
+  actionCount,
+  handleAction,
+  commentSubmitting,
+  commentLoadingMore,
+  commentLikingIds,
+  commentExpandingIds,
+  commentPinningIds,
+  commentEditingIds,
+  expandCommentChildren,
+  commentTotalCount,
+  commentSort,
+  submitComment,
+  loadMoreComments,
+  handleCommentSortChange,
+  toggleCommentLike,
+  deleteComment,
+  handleCommentEdit,
+  handleCommentPin,
+  followBusy,
+  isAuthorSelf,
+  composeDisabled,
+  handleFollowToggle,
+  handleDirectMessage,
+  handleComposeArticle,
+  handleViewUserCenter,
+  handleViewAuthor,
+  handleViewUser
+} = useContentDetailPage({
+  asyncDataKeyPrefix: 'gallery-detail',
+  mapArticle: (article, currentLocale) => mapContentArticleToGalleryDetail(article, currentLocale),
+  useDetail: (articleId, detailOptions) => useGalleryDetail(articleId, detailOptions),
+  messages: {
+    notFound: () => t('gallery.detail.notFound')
   },
-  { dedupe: 'cancel' }
-)
-
-const commentCursor = ref<string | null>(null)
-const commentHasMore = ref(true)
-const { detail, loaded, commentsPending, recommendationsPending, commentsError, recommendationsError, retrySection, error: clientError, loadDeferred } = useGalleryDetail(id, {
-  apiBase: apiBase.value,
-  initialDetail,
-  viewerKey: sessionKey,
-  fetcher: fetchPageBase,
-  commentPagination: { cursor: commentCursor, hasMore: commentHasMore },
-  autoLoadOnIdChange: false
-})
-
-if (import.meta.server) {
-  onServerPrefetch(async () => {
-    if (!initialDetail.value && !initialError.value) await refreshInitialDetail()
-    if (isArticleNotFoundError(initialError.value)) throw createError({ statusCode: 404, message: t('gallery.detail.notFound') })
-  })
-}
-
-const error = computed(() => clientError.value ?? initialError.value)
-const isRatingRestricted = computed(() => isArticleRatingRestrictedError(error.value))
-const showSkeleton = computed(() => !loaded.value)
-const hasAuthor = computed(() => Boolean(detail.value.author.id))
-useViewHistoryRecording(() => loaded.value && !isRatingRestricted.value ? detail.value.id : null)
-const pageMounted = ref(false)
-
-const actions = computed({ get: () => detail.value.actions, set: value => { detail.value.actions = value } })
-const { activeKeys, busyKeys, actionCount, bumpActionCount, initialize, refresh, handleAction } = useArticleActions({
-  articleId: () => detail.value.id,
-  actions,
-  isAuthenticated,
-  apiBase,
-  initialStatus: () => ({ liked: detail.value.liked, collected: detail.value.collected }),
-  onStatusChange: status => { detail.value.liked = status.liked; detail.value.collected = status.collected },
-  title: () => detail.value.title,
-  sharePayload: () => loaded.value ? {
+  authorI18nPrefix: 'gallery.detail',
+  sharePayload: (current, isLoaded) => isLoaded ? {
     kind: 'GALLERY',
-    title: detail.value.title,
-    coverUrl: detail.value.coverUrl || detail.value.images[0]?.thumbnailUrl || detail.value.images[0]?.sourceUrl || null,
-    authorName: detail.value.author.nickname,
-    authorAvatarUrl: detail.value.author.avatarUrl,
-    metaBadge: detail.value.images.length ? `${detail.value.images.length}P` : null,
-    summary: detail.value.summary || richTextToPlainText(detail.value.bodyHtml),
-    tags: detail.value.tags,
-    publishedAt: detail.value.publishedAt
+    title: current.title,
+    coverUrl: current.coverUrl || current.images[0]?.thumbnailUrl || current.images[0]?.sourceUrl || null,
+    authorName: current.author.nickname,
+    authorAvatarUrl: current.author.avatarUrl,
+    metaBadge: current.images.length ? `${current.images.length}P` : null,
+    summary: current.summary || richTextToPlainText(current.bodyHtml),
+    tags: current.tags,
+    publishedAt: current.publishedAt
   } : null,
-  services: { fetchStatus: fetchArticleActionStatus, setLike: setArticleLike, setCollect: setArticleCollected }
-})
-
-const comments = computed({ get: () => detail.value.comments, set: value => { detail.value.comments = value } })
-const {
-  submitting: commentSubmitting,
-  loadingMore: commentLoadingMore,
-  likingIds: commentLikingIds,
-  expandingIds: commentExpandingIds,
-  pinningIds: commentPinningIds,
-  editingIds: commentEditingIds,
-  expandChildren: expandCommentChildren,
-  totalCount: commentTotalCount,
-  sort: commentSort,
-  submit: submitComment,
-  loadMore: loadMoreComments,
-  changeSort: handleCommentSortChange,
-  toggleLike: toggleCommentLike,
-  removeComment: deleteComment,
-  editComment: handleCommentEdit,
-  togglePin: handleCommentPin
-} = useArticleComments({
-    targetCommentId, commentsReady: () => loaded.value && !commentsPending.value,
-  articleId: () => detail.value.id,
-  comments,
-  cursor: commentCursor,
-  hasMore: commentHasMore,
-  apiBase,
-  isAuthenticated,
-  allowCreation: () => siteSettings.settings.value.content.allowComments,
-  count: () => detail.value.commentCount,
-  onLoginRequired: () => { void openAuthDialog('login') },
-  onCountChange: delta => { detail.value.commentCount += delta; bumpActionCount('comment', delta) },
-  onSubmitSuccess: ({ pending }) => {
-    feedback.success(t(pending ? 'feedback.actions.commentPendingReview' : 'feedback.actions.commentPosted'))
-    if (!pending) void refreshInitialDetail()
+  commentCount: {
+    get: current => current.commentCount,
+    update: (current, delta) => { current.commentCount += delta }
   },
-  onError: value => feedback.error(value instanceof Error ? value : t('feedback.actions.commentFailed')),
-  onCommentsClosed: () => siteSettings.refresh()
+  seo: current => ({
+    title: () => current.value.title || t('pages.gallery.title'),
+    description: () => richTextToPlainText(current.value.summary || current.value.bodyHtml).slice(0, 155) || t('pages.gallery.description'),
+    image: () => current.value.coverUrl || null,
+    ogType: 'article'
+  })
 })
-
-const {
-  followBusy, isAuthorSelf, composeDisabled, handleFollowToggle, handleDirectMessage, handleComposeArticle,
-  handleViewUserCenter, handleViewAuthor, handleViewUser
-} = useContentAuthorActions(detail, apiBase, 'gallery.detail')
-
-useSeo({
-  title: () => detail.value.title || t('pages.gallery.title'),
-  description: () => richTextToPlainText(detail.value.summary || detail.value.bodyHtml).slice(0, 155) || t('pages.gallery.description'),
-  image: () => detail.value.coverUrl || null,
-  ogType: 'article'
-})
-
-onMounted(() => { pageMounted.value = true; void loadDeferred() })
-watch(loaded, (value) => {
-  if (!value) return
-  initialize()
-  void refresh()
-  if (pageMounted.value) void loadDeferred()
-}, { immediate: true })
-watch(isAuthenticated, () => { if (loaded.value) void refresh() })
 
 const report = useReportDialog()
 const contentDownload = useContentDownload()

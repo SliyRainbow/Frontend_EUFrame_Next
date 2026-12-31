@@ -1,27 +1,12 @@
 <script setup lang="ts">
 import LoadErrorState from '../../components/ui/LoadErrorState.vue'
-import { computed, onMounted, onServerPrefetch, ref, watch } from 'vue'
-import { createError, useAsyncData, useI18n, useRequestFetch, useRoute, useRuntimeConfig } from '#imports'
+import { computed, watch } from 'vue'
+import { useI18n } from '#imports'
 import { useMusicDetail } from '../../composables/content/useMusicDetail'
+import { useContentDetailPage } from '../../composables/content/useContentDetailPage'
 import { useMusicPlayer } from '../../composables/music/useMusicPlayer'
 import type { AudioPlayerController } from '../../composables/music/useAudioPlayer'
-import { useArticleActions } from '../../composables/content/useArticleActions'
-import { useArticleComments } from '../../composables/content/useArticleComments'
-import { useAuthSession } from '../../composables/auth/useAuthSession'
-import { useAuthDialog } from '../../composables/auth/useAuthDialog'
-import { useFeedback } from '../../composables/ui/useFeedback'
-import { useSiteSettings } from '../../composables/system/useSiteSettings'
-import { useContentAuthorActions } from '../../composables/content/useContentAuthorActions'
-import { useSeo } from '../../composables/ui/useSeo'
 import { richTextToPlainText } from '../../features/content/presentation/richTextSanitizer'
-import type { MusicDetailDTO } from '../../features/content/model/musicDetail'
-import { isArticleLoginRequired, isArticleNotFoundError, isArticleRatingRestrictedError, ratingRestrictedErrorPayload, type FetchArticleDetailOptions, type ArticleDetailFetcher } from '../../features/content/api/articleDetail'
-import { fetchContentArticle } from '../../features/content/api/article'
-import {
-  fetchArticleActionStatus,
-  setArticleCollected,
-  setArticleLike
-} from '../../features/content/api/articleActions'
 import { mapContentArticleToMusicDetail } from '../../features/content/presentation/musicDetail'
 import MusicPlayer from '../../components/content/music/MusicPlayer.vue'
 import AuthorCompactBar from '../../components/content/detail/AuthorCompactBar.vue'
@@ -39,58 +24,49 @@ import ContentDetailHeader from '../../components/content/detail/ContentDetailHe
 import ContentTagList from '../../components/content/detail/ContentTagList.vue'
 import ContentTaxonomyList from '../../components/content/detail/ContentTaxonomyList.vue'
 import ContentRatingGate from '../../components/content/detail/ContentRatingGate.vue'
-import { useViewHistoryRecording } from '../../composables/recommendation/useViewHistoryRecording'
 
-const { t, locale } = useI18n(), route = useRoute(), config = useRuntimeConfig()
-const { isAuthenticated, sessionKey } = useAuthSession()
-const { openAuthDialog } = useAuthDialog()
-const feedback = useFeedback()
-const siteSettings = useSiteSettings()
-const apiBase = computed(() => config.public.apiBase as string | undefined)
-const id = computed(() => String(Array.isArray(route.params.id) ? route.params.id[0] : route.params.id ?? ''))
-const commentCursor = ref<string | null>(null)
-const commentHasMore = ref(true)
-const targetCommentId = computed(() => {
-  const raw = (route.query as Record<string, string | string[] | undefined>).comment
-  const value = Array.isArray(raw) ? raw[0] : raw
-  return value && /^[0-9]+$/.test(value) ? value : ''
-})
-const requestFetch = import.meta.server ? useRequestFetch() as ArticleDetailFetcher : undefined
-async function fetchPageBase(articleId: string, options: FetchArticleDetailOptions = {}): Promise<MusicDetailDTO> {
-  return mapContentArticleToMusicDetail(await fetchContentArticle(articleId, {
-    baseURL: options.apiBase,
-    signal: options.signal,
-    fetcher: options.fetcher
-  }), locale.value)
-}
-const asyncDataKey = computed(() => `music-detail:${id.value}:${sessionKey.value}`)
-const { data: initialDetail, error: initialError, refresh: refreshInitialDetail } = useAsyncData(
-  asyncDataKey,
-  async (_nuxtApp, context) => {
-    try {
-      return await fetchPageBase(id.value, {
-        apiBase: apiBase.value,
-        fetcher: requestFetch,
-        signal: context.signal
-      })
-    } catch (err) {
-      if (isArticleLoginRequired(err)) throw createError({ statusCode: 401, message: t('contentAccess.membersOnly') })
-      if (isArticleNotFoundError(err)) throw createError({ statusCode: 404, message: t('music.detail.notFound') })
-      if (isArticleRatingRestrictedError(err)) throw createError(ratingRestrictedErrorPayload('music.detail.ratingRestricted'))
-      throw err
-    }
-  },
-  { dedupe: 'cancel' }
-)
-const { detail, loaded, commentsPending, recommendationsPending, commentsError, recommendationsError, retrySection, error: clientError, loadDeferred } = useMusicDetail(id, {
-  apiBase: apiBase.value,
-  initialDetail,
-  viewerKey: sessionKey,
-  fetcher: fetchPageBase,
-  commentPagination: { cursor: commentCursor, hasMore: commentHasMore },
-  autoLoadOnIdChange: false
-})
+const { t } = useI18n()
+// 全局播放器：离开本页继续播放（迷你条常驻）。进入/刷新详情页时把当前
+// 作品的队列预装载进全局队列，面板上的播放按钮直接接管全局播放。
+const musicRuntime = useMusicPlayer()
+const player = musicRuntime.player
+
 const {
+  id,
+  siteSettings,
+  detail,
+  loaded,
+  error,
+  refreshInitialDetail,
+  isRatingRestricted,
+  showSkeleton,
+  commentsPending,
+  recommendationsPending,
+  commentsError,
+  recommendationsError,
+  retrySection,
+  commentHasMore,
+  targetCommentId,
+  activeKeys: activeActionKeys,
+  busyKeys,
+  actionCount,
+  handleAction,
+  commentSubmitting,
+  commentLoadingMore,
+  commentLikingIds,
+  commentExpandingIds,
+  commentPinningIds,
+  commentEditingIds,
+  expandCommentChildren,
+  commentTotalCount,
+  commentSort,
+  submitComment,
+  loadMoreComments,
+  handleCommentSortChange,
+  toggleCommentLike: handleCommentLike,
+  deleteComment: handleCommentDelete,
+  handleCommentEdit,
+  handleCommentPin,
   followBusy,
   isAuthorSelf,
   composeDisabled,
@@ -100,25 +76,37 @@ const {
   handleViewUserCenter,
   handleViewAuthor,
   handleViewUser
-} = useContentAuthorActions(detail, apiBase, 'music.detail')
-if (import.meta.server) {
-  onServerPrefetch(async () => {
-    if (!initialDetail.value && !initialError.value) await refreshInitialDetail()
-    if (isArticleNotFoundError(initialError.value)) {
-      throw createError({ statusCode: 404, message: t('music.detail.notFound') })
-    }
+} = useContentDetailPage({
+  asyncDataKeyPrefix: 'music-detail',
+  mapArticle: (article, currentLocale) => mapContentArticleToMusicDetail(article, currentLocale),
+  useDetail: (articleId, detailOptions) => useMusicDetail(articleId, detailOptions),
+  messages: {
+    notFound: () => t('music.detail.notFound'),
+    // Preserve pre-existing raw i18n key payload during refactor; track localization cleanup separately.
+    ratingRestricted: 'music.detail.ratingRestricted'
+  },
+  authorI18nPrefix: 'music.detail',
+  // 放着这首切到别的标签页接着听，也算在听
+  viewHistoryOptions: current => ({
+    playing: () => player.playing.value && musicRuntime.meta.value?.articleId === current.value.id
+  }),
+  sharePayload: (current, isLoaded) => isLoaded ? {
+    kind: 'MUSIC',
+    title: current.title,
+    coverUrl: current.coverUrl || null,
+    authorName: current.artist || current.author.nickname,
+    authorAvatarUrl: current.author.avatarUrl,
+    metaBadge: current.album || (current.audioSources.length > 1 ? t('music.detail.posterTrackCount', { count: current.audioSources.length }) : null),
+    summary: current.summary || richTextToPlainText(current.description),
+    tags: current.tags,
+    publishedAt: current.publishedAt
+  } : null,
+  seo: current => ({
+    title: () => current.value.title || t('seo.music.title'),
+    description: () => (current.value.summary.trim() || richTextToPlainText(current.value.description)).slice(0, 155) || t('seo.music.description'),
+    image: () => current.value.coverUrl || null,
+    ogType: 'article'
   })
-}
-const error = computed(() => clientError.value ?? initialError.value)
-const isRatingRestricted = computed(() => isArticleRatingRestrictedError(error.value))
-const pageMounted = ref(false)
-// 全局播放器：离开本页继续播放（迷你条常驻）。进入/刷新详情页时把当前
-// 作品的队列预装载进全局队列，面板上的播放按钮直接接管全局播放。
-const musicRuntime = useMusicPlayer()
-const player = musicRuntime.player
-// 放着这首切到别的标签页接着听，也算在听
-useViewHistoryRecording(() => loaded.value && !isRatingRestricted.value ? detail.value.id : null, {
-  playing: () => player.playing.value && musicRuntime.meta.value?.articleId === detail.value.id
 })
 
 function ensurePageQueue() {
@@ -157,93 +145,13 @@ const pagePlayer = computed<AudioPlayerController>(() => ({
   }
 }))
 
-const showSkeleton = computed(() => !loaded.value)
 const hasTitle = computed(() => detail.value.title.trim().length > 0)
 // 正在放本作品的哪一首就显示哪一首的歌词，那一首没有就不显示；全局播放器放着别的作品时，面板显示本作品第一首
 const activeLyrics = computed(() => {
   const playingHere = detail.value.audioSources.some(track => track.id === player.activeId.value)
   return playingHere ? detail.value.lyricsByTrackId[player.activeId.value] ?? null : detail.value.lyrics
 })
-const actions = computed({ get: () => detail.value.actions, set: value => { detail.value.actions = value } })
-const { activeKeys: activeActionKeys, busyKeys, actionCount, bumpActionCount, initialize: initializeActions, refresh: refreshActions, handleAction } = useArticleActions({
-  articleId: () => detail.value.id,
-  actions,
-  isAuthenticated,
-  apiBase,
-  initialStatus: () => ({ liked: detail.value.liked, collected: detail.value.collected }),
-  onStatusChange: status => { detail.value.liked = status.liked; detail.value.collected = status.collected },
-  title: () => detail.value.title,
-  sharePayload: () => loaded.value ? {
-    kind: 'MUSIC',
-    title: detail.value.title,
-    coverUrl: detail.value.coverUrl || null,
-    authorName: detail.value.artist || detail.value.author.nickname,
-    authorAvatarUrl: detail.value.author.avatarUrl,
-    metaBadge: detail.value.album || (detail.value.audioSources.length > 1 ? t('music.detail.posterTrackCount', { count: detail.value.audioSources.length }) : null),
-    summary: detail.value.summary || richTextToPlainText(detail.value.description),
-    tags: detail.value.tags,
-    publishedAt: detail.value.publishedAt
-  } : null,
-  services: {
-    fetchStatus: fetchArticleActionStatus,
-    setLike: setArticleLike,
-    setCollect: setArticleCollected
-  }
-})
 const titleLikeCount = computed(() => actionCount('like'))
-const comments = computed({ get: () => detail.value.comments, set: value => { detail.value.comments = value } })
-const commentCount = computed(() => {
-  const count = Number(actionCount('comment'))
-  return Number.isFinite(count) ? count : detail.value.comments.length
-})
-const {
-  submitting: commentSubmitting,
-  loadingMore: commentLoadingMore,
-  likingIds: commentLikingIds,
-  expandingIds: commentExpandingIds,
-  pinningIds: commentPinningIds,
-  editingIds: commentEditingIds,
-  expandChildren: expandCommentChildren,
-  totalCount: commentTotalCount,
-  sort: commentSort,
-  submit: submitComment,
-  loadMore: loadMoreComments,
-  changeSort: handleCommentSortChange,
-  toggleLike: handleCommentLike,
-  removeComment: handleCommentDelete,
-  editComment: handleCommentEdit,
-  togglePin: handleCommentPin
-} = useArticleComments({
-    targetCommentId, commentsReady: () => loaded.value && !commentsPending.value,
-  articleId: () => detail.value.id,
-  comments,
-  cursor: commentCursor,
-  hasMore: commentHasMore,
-  apiBase,
-  isAuthenticated,
-  allowCreation: () => siteSettings.settings.value.content.allowComments,
-  count: commentCount,
-  onLoginRequired: () => { void openAuthDialog('login') },
-  onCountChange: delta => bumpActionCount('comment', delta),
-  onSubmitSuccess: ({ pending }) => {
-    feedback.success(t(pending ? 'feedback.actions.commentPendingReview' : 'feedback.actions.commentPosted'))
-    if (!pending) void refreshInitialDetail()
-  },
-  onError: error => feedback.error(error instanceof Error ? error : t('feedback.actions.commentFailed')),
-  onCommentsClosed: () => siteSettings.refresh()
-})
-useSeo({ title: () => detail.value.title || t('seo.music.title'), description: () => (detail.value.summary.trim() || richTextToPlainText(detail.value.description)).slice(0,155) || t('seo.music.description'), image: () => detail.value.coverUrl || null, ogType: 'article' })
-onMounted(() => {
-  pageMounted.value = true
-  void loadDeferred()
-})
-watch(loaded, value => {
-  if (!value) return
-  initializeActions()
-  void refreshActions()
-  if (pageMounted.value) void loadDeferred()
-}, { immediate: true })
-watch(isAuthenticated, () => { if (loaded.value) void refreshActions() })
 
 const report = useReportDialog()
 const contentDownload = useContentDownload()
