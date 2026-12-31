@@ -20,12 +20,14 @@ import type { ReviewQueueItem } from '../../../features/content/model/review'
 import type { AdminUserView } from '../../../features/user/api/admin'
 import { ApiError } from '../../../services/http'
 import { formatBusinessTimestamp } from '../../../utils/dateTime'
+import { resolveErrorMessage } from '../../../utils/errorMessage'
 
 const { t, locale } = useI18n()
 const { isAdministrator } = useAuthSession()
 const { stats, pendingContents, recentUsers, pending, error, queueFailed, lastUpdated, load } = useAdminDashboard()
 const navBadges = useAdminNavBadges()
 const feedback = useFeedback()
+const errorMessage = computed(() => (error.value ? resolveErrorMessage(error.value, t, 'api.admin.fetchAdminDashboardStats') : ''))
 
 function todoHint(count: number | undefined, key: 'afterSales' | 'refunds' | 'withdrawals'): string {
   if (count === undefined) return t(`admin.dashboard.quick.${key}Hint`)
@@ -256,7 +258,7 @@ onMounted(() => {
       </template>
     </PageHeader>
 
-    <LoadErrorState v-if="error && !stats" compact :message="error" :pending="pending" :retry-label="t('admin.common.reload')" @retry="reload" />
+    <LoadErrorState v-if="error && !stats" compact :message="errorMessage" :pending="pending" :retry-label="t('admin.common.reload')" @retry="reload" />
 
     <div class="grid gap-3.5 sm:grid-cols-2 2xl:grid-cols-4">
       <StatCard to="/admin/users" icon="i-lucide-users" tone="blue" :label="t('admin.dashboard.stats.totalUsers')" :value="formatNumber(stats?.totalUsers)" :hint="t('admin.dashboard.stats.totalUsersHint')" />

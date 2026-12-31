@@ -246,8 +246,9 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
     }) ?? null
     runtime.errorsSub = client.subscribeErrors?.((err) => {
       if (generation !== runtime.subscriptionGeneration) return
-      delivery.reject(err.clientId, err.message)
-      feedback.error(err.message)
+      const message = err.message.startsWith('api.message.') ? t(err.message) : err.message
+      delivery.reject(err.clientId, message)
+      feedback.error(message)
     }) ?? null
   }
 

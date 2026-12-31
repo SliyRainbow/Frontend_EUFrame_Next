@@ -12,6 +12,7 @@ import { computed, onScopeDispose, ref, watch } from 'vue'
 import { Cropper } from 'vue-advanced-cropper'
 import 'vue-advanced-cropper/dist/style.css'
 import { useI18n } from '#imports'
+import { useFeedback } from '../../composables/ui/useFeedback'
 import ModalDialog from '../ui/ModalDialog.vue'
 
 const props = withDefaults(defineProps<{
@@ -40,6 +41,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const feedback = useFeedback()
 
 const cropperRef = ref<InstanceType<typeof Cropper> | null>(null)
 const objectUrl = ref<string | null>(null)
@@ -86,6 +88,8 @@ async function confirm() {
     const blob = await canvasToBlob(canvas, props.outputMime, props.outputQuality)
     emit('cropped', blob)
     close()
+  } catch (err) {
+    feedback.error(err instanceof Error && err.message.trim() ? err : t('common.cropper.failed'))
   } finally {
     submitting.value = false
   }
@@ -107,7 +111,7 @@ function downscale(canvas: HTMLCanvasElement, max: number): HTMLCanvasElement {
 function canvasToBlob(canvas: HTMLCanvasElement, mime: string, quality: number): Promise<Blob> {
   return new Promise((resolve, reject) => {
     canvas.toBlob(
-      (blob) => blob ? resolve(blob) : reject(new Error('裁剪失败')),
+      (blob) => blob ? resolve(blob) : reject(new Error(t('common.cropper.failed'))),
       mime,
       quality
     )

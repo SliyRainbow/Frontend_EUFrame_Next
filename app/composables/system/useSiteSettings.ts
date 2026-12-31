@@ -309,7 +309,7 @@ export function useSiteSettings() {
         invalidated.value = false
       } catch (err) {
         // 失败保留上一次成功值/默认值，但不标记 loaded，确保 ensureLoaded 后续可重试。
-        error.value = toErrorMessage(err, '站点设置加载失败')
+        error.value = toErrorMessage(err, 'api.system.fetchPublicSiteSettings')
         if (!loaded.value) loaded.value = false
       } finally {
         if (showPending) pending.value = false

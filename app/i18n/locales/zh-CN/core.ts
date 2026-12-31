@@ -112,7 +112,8 @@ export default {
       title: '调整图片',
       empty: '请先选择图片',
       processing: '处理中...',
-      confirm: '完成裁剪'
+      confirm: '完成裁剪',
+      failed: '裁剪失败'
     },
     mediaPlayer: {
       play: '播放视频',

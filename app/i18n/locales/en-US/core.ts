@@ -110,7 +110,8 @@ export default {
       title: 'Adjust image',
       empty: 'Pick an image first',
       processing: 'Processing...',
-      confirm: 'Apply'
+      confirm: 'Apply',
+      failed: 'Could not crop the image'
     },
     mediaPlayer: {
       play: 'Play video',

@@ -169,7 +169,9 @@ async function categoryAction(
       `/api/v1/admin/forum/categories/${encodeURIComponent(normalizeId(id, 'category id'))}`,
       buildOptions({ apiBase: options.apiBase, signal: options.signal, method, body })
     ),
-    method === 'DELETE' ? '分类删除失败' : '分类更新失败'
+    method === 'DELETE'
+      ? 'api.admin.deleteAdminForumBoardCategory'
+      : 'api.admin.updateAdminForumBoardCategory'
   )
 }
 

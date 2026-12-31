@@ -32,6 +32,7 @@ export default {
       createAdminForumBoardCategory: "分类创建失败",
       createAdminTaxonomyTerm: "子分类创建失败",
       deleteAdminTaxonomyTerm: "子分类删除失败",
+      deleteAdminForumBoardCategory: "分类删除失败",
       deleteAdminForumReply: "回复删除失败",
       deleteAdminLevel: "等级规则删除失败",
       deleteAdminComment: "评论删除失败",
@@ -96,6 +97,7 @@ export default {
       topicAction: "帖子处置失败",
       unmuteUser: "解除禁言失败",
       updateAdminForumBoard: "版块更新失败",
+      updateAdminForumBoardCategory: "分类更新失败",
       updateAdminTaxonomyTerm: "子分类保存失败",
       updateAdminUser: "用户信息更新失败",
       updateAdminUserWallet: "资金变动保存失败"
@@ -366,6 +368,11 @@ export default {
       markAllNotificationsRead: "标记已读失败",
       markConversationAsRead: "标记已读失败",
       markNotificationRead: "标记已读失败",
+      contentTooLong: "消息内容不能超过 2000 个字符",
+      sendPrivateMessage: "私信发送失败",
+      socketConnectFailed: "WebSocket 连接失败",
+      socketNotConnected: "消息连接未建立，私信发送失败",
+      stompProtocolError: "STOMP 协议错误",
       updateNotificationPreferences: "保存通知偏好失败"
     },
     moderation: {
