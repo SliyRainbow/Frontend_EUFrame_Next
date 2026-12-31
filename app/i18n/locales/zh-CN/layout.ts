@@ -159,6 +159,8 @@ export default {
         ARTICLE_COMMENT: '评论了你的作品',
         ARTICLE_COMMENT_REPLY: '回复了你的评论',
         ARTICLE_COMMENT_MENTION: '在评论里提到了你',
+        ARTICLE_LIKE: '赞了你的作品',
+        ARTICLE_COMMENT_LIKE: '赞了你的评论',
         CONTENT_APPROVED: '你的作品已通过审核，已经公开',
         CONTENT_REJECTED: '你的作品未通过审核，改好后可以重新提交',
         CONTENT_REVISION_APPROVED: '你对作品的修改已通过审核，线上内容已更新',

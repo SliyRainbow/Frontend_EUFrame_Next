@@ -1204,4 +1204,96 @@ describe('MessagesPage deep link with ?with=', () => {
     )
     wrapper.unmount()
   })
+
+  it('renders localized like copy instead of fallback text for ARTICLE_LIKE and ARTICLE_COMMENT_LIKE', async () => {
+    setSession('tok', '10')
+    setMockRoute({ path: '/messages', query: {} })
+
+    const fetchMock = vi.fn(async (url: string, options?: { query?: Record<string, string | number | boolean | undefined> }) => {
+      if (url === '/api/v1/messages/notifications' && options?.query?.category === 'system') {
+        return {
+          data: {
+            list: [],
+            nextCursor: null,
+            hasMore: false,
+            unreadCount: 2,
+            systemUnreadCount: 0,
+            interactionsUnreadCount: 2,
+            repliesUnreadCount: 0,
+            mentionsUnreadCount: 0,
+            likesUnreadCount: 2
+          }
+        }
+      }
+      if (url === '/api/v1/messages/notifications' && (options?.query?.category === 'interactions' || options?.query?.category === 'likes')) {
+        return {
+          data: {
+            list: [
+              {
+                id: 'art-like-1',
+                type: 'ARTICLE_LIKE',
+                actorId: '61',
+                actorName: 'Alice',
+                actorAvatar: null,
+                targetType: 'ARTICLE',
+                targetId: '101',
+                payload: { articleTitle: '星光插画', articleType: 'GALLERY' },
+                read: false,
+                createdAt: '2026-11-06T00:02:00Z'
+              },
+              {
+                id: 'art-comment-like-1',
+                type: 'ARTICLE_COMMENT_LIKE',
+                actorId: '62',
+                actorName: 'Bob',
+                actorAvatar: null,
+                targetType: 'ARTICLE',
+                targetId: '101',
+                payload: { articleTitle: '星光插画', articleType: 'GALLERY', commentId: '501', excerpt: '构图很棒' },
+                read: false,
+                createdAt: '2026-11-06T00:03:00Z'
+              }
+            ],
+            nextCursor: null,
+            hasMore: false,
+            unreadCount: 2,
+            systemUnreadCount: 0,
+            interactionsUnreadCount: 2,
+            repliesUnreadCount: 0,
+            mentionsUnreadCount: 0,
+            likesUnreadCount: 2
+          }
+        }
+      }
+      return { data: undefined }
+    })
+    ;(globalThis as { $fetch?: unknown }).$fetch = fetchMock
+
+    const fetcher = fetcherForRoutes({
+      '/api/v1/messages/conversations': { data: [] },
+      '/api/v1/messages/unread': { data: { total: 0 } }
+    })
+    useMessageCenter({ clientOverride: createFakeSocket(), fetcher })
+
+    const wrapper = mount(MessagesPage, { global })
+    await flushPromises()
+    await wrapper.get('[data-testid="messages-tab-interactions"]').trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-testid="notifications-filter-likes"]').trigger('click')
+    await flushPromises()
+
+    const articleLikeEl = wrapper.get('[data-testid="notification-art-like-1"]')
+    expect(articleLikeEl.text()).toContain('Alice')
+    expect(articleLikeEl.text()).toContain('赞了你的作品')
+    expect(articleLikeEl.text()).toContain('《星光插画》')
+    expect(articleLikeEl.text()).not.toContain('给你发来一条通知')
+
+    const commentLikeEl = wrapper.get('[data-testid="notification-art-comment-like-1"]')
+    expect(commentLikeEl.text()).toContain('Bob')
+    expect(commentLikeEl.text()).toContain('赞了你的评论')
+    expect(commentLikeEl.text()).toContain('《星光插画》')
+    expect(commentLikeEl.text()).toContain('构图很棒')
+    expect(commentLikeEl.text()).not.toContain('给你发来一条通知')
+    wrapper.unmount()
+  })
 })

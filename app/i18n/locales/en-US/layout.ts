@@ -158,6 +158,8 @@ export default {
         ARTICLE_COMMENT: 'commented on your work',
         ARTICLE_COMMENT_REPLY: 'replied to your comment',
         ARTICLE_COMMENT_MENTION: 'mentioned you in a comment',
+        ARTICLE_LIKE: 'liked your work',
+        ARTICLE_COMMENT_LIKE: 'liked your comment',
         CONTENT_APPROVED: 'Your work was approved and is now public',
         CONTENT_REJECTED: 'Your work was not approved; you can fix it and submit again',
         CONTENT_REVISION_APPROVED: 'Your changes were approved; the live version is updated',

@@ -46,6 +46,8 @@ function interactionDetailCategoryOf(item: NotificationItem): InteractionDetailC
     case 'ARTICLE_COMMENT_MENTION':
       return 'mentions'
     case 'FORUM_REPLY_LIKE':
+    case 'ARTICLE_LIKE':
+    case 'ARTICLE_COMMENT_LIKE':
       return 'likes'
     default:
       return null
