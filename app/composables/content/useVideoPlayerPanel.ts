@@ -58,6 +58,7 @@ export function useVideoPlayerPanel(
   let resumeNoticeTimer: ReturnType<typeof setTimeout> | null = null
   let activeResumeTarget: { resourceId: string; episodeId: string } | null = null
   let restoredForTargetKey: string | null = null
+  let clearedResumeTargetKey: string | null = null
   let lastResumeSaveAt = 0
   let isRenewingSource = false
 
@@ -173,7 +174,11 @@ export function useVideoPlayerPanel(
   }
 
   function setDanmakuDisplayArea(displayArea: DanmakuDisplayArea) {
-    danmakuPrefs.updateDisplay({ displayArea })
+    danmakuPrefs.updateDisplay({ displayArea }, { immediate: true })
+  }
+
+  function flushDanmakuPreferences() {
+    danmakuPrefs.flushPreferences()
   }
 
   function resetDanmakuSettings() {
@@ -260,20 +265,24 @@ export function useVideoPlayerPanel(
   function savePlaybackPosition(force = false) {
     if (props.preview || !instance) return
     const target = currentResumeTarget()
-    if (!buildVideoResumeKey(target.resourceId, target.episodeId)) return
+    const targetKey = buildVideoResumeKey(target.resourceId, target.episodeId)
+    if (!targetKey) return
     const currentTime = typeof instance.currentTime === 'number' && Number.isFinite(instance.currentTime)
       ? instance.currentTime
       : 0
     const duration = resolveMediaDuration(instance)
     if (isNearVideoEnd(currentTime, duration)) {
+      if (clearedResumeTargetKey === targetKey) return
       resumeStore.clear(target.resourceId, target.episodeId)
-      lastResumeSaveAt = Date.now()
+      clearedResumeTargetKey = targetKey
+      lastResumeSaveAt = 0
       return
     }
     if (!isResumablePosition(currentTime, duration)) return
     const now = Date.now()
     if (!force && lastResumeSaveAt > 0 && now - lastResumeSaveAt < VIDEO_RESUME_SAVE_INTERVAL_MS) return
     if (resumeStore.save(target.resourceId, target.episodeId, currentTime, duration, now)) {
+      clearedResumeTargetKey = null
       lastResumeSaveAt = now
     }
   }
@@ -281,7 +290,9 @@ export function useVideoPlayerPanel(
   function clearSavedPlaybackPosition() {
     if (props.preview) return
     const target = currentResumeTarget()
+    const targetKey = buildVideoResumeKey(target.resourceId, target.episodeId)
     resumeStore.clear(target.resourceId, target.episodeId)
+    clearedResumeTargetKey = targetKey
     lastResumeSaveAt = 0
   }
 
@@ -540,6 +551,7 @@ export function useVideoPlayerPanel(
       activeGrantExpiry = access.expiresAt ? Date.parse(access.expiresAt) : Number.POSITIVE_INFINITY
       activeResumeTarget = props.preview ? null : { resourceId: props.resourceId, episodeId: props.episodeId }
       restoredForTargetKey = null
+      clearedResumeTargetKey = null
       lastResumeSaveAt = 0
       dismissResumeNotice()
       instance.on?.('video:error', () => { void renewExpiredSource() })
@@ -750,6 +762,7 @@ export function useVideoPlayerPanel(
             releaseFmp4Session()
             activeResumeTarget = props.preview ? null : { resourceId: props.resourceId, episodeId: props.episodeId }
             restoredForTargetKey = null
+            clearedResumeTargetKey = null
             lastResumeSaveAt = 0
             if (preparedFmp4 && art.video) {
               art.video.removeAttribute('crossorigin')
@@ -851,10 +864,31 @@ export function useVideoPlayerPanel(
     void reloadHistoricalDanmaku(danmaku)
   })
 
-  watch(danmakuPrefs.preferences, () => {
-    syncDanmukuPluginConfig()
-    void reloadHistoricalDanmaku(props.danmaku)
-  }, { deep: true })
+  watch(
+    [
+      () => danmakuPrefs.preferences.value.display.opacity,
+      () => danmakuPrefs.preferences.value.display.speed,
+      () => danmakuPrefs.preferences.value.display.fontSize,
+      () => danmakuPrefs.preferences.value.display.displayArea
+    ],
+    () => {
+      syncDanmukuPluginConfig()
+    }
+  )
+
+  watch(
+    [
+      () => danmakuPrefs.preferences.value.shield.allowScroll,
+      () => danmakuPrefs.preferences.value.shield.allowTop,
+      () => danmakuPrefs.preferences.value.shield.allowBottom,
+      () => JSON.stringify(danmakuPrefs.preferences.value.shield.keywords),
+      () => JSON.stringify(danmakuPrefs.preferences.value.shield.regexes)
+    ],
+    () => {
+      syncDanmukuPluginConfig()
+      void reloadHistoricalDanmaku(props.danmaku)
+    }
+  )
 
   function injectLocalDanmaku(text: string, color: string, mode: 0 | 1 | 2): void {
     const plugin = getDanmukuPlugin()
@@ -986,6 +1020,7 @@ export function useVideoPlayerPanel(
     setDanmakuSpeed,
     setDanmakuFontSize,
     setDanmakuDisplayArea,
+    flushDanmakuPreferences,
     resetDanmakuSettings,
     submitDanmaku,
     requestAuth,
