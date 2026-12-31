@@ -87,6 +87,28 @@ const isSelf = computed(() => Boolean(currentUser.value && profile.value && Stri
  */
 const standing = computed(() => profile.value?.standing ?? 'ACTIVE')
 const restricted = computed(() => standing.value !== 'ACTIVE')
+const storefront = computed(() => {
+  if (restricted.value || !siteSettings.isModuleEnabled('market')) return null
+  return profile.value?.storefront ?? null
+})
+const storefrontPath = computed(() =>
+  storefront.value ? `/market/shops/${encodeURIComponent(storefront.value.merchantId)}` : null
+)
+const storefrontTitle = computed(() => {
+  const s = storefront.value
+  if (!s) return ''
+  const action = t('userHome.actions.visitShop')
+  if (s.shopName && s.activeProductCount > 0) {
+    return t('userHome.actions.storefrontTitleWithCount', { action, shop: s.shopName, count: s.activeProductCount })
+  }
+  if (s.shopName) {
+    return t('userHome.actions.storefrontTitle', { action, shop: s.shopName })
+  }
+  if (s.activeProductCount > 0) {
+    return `${action} (${t('userHome.actions.storefrontProductCount', { count: s.activeProductCount })})`
+  }
+  return action
+})
 const canBlock = computed(() =>
   isAuthenticated.value && Boolean(currentUser.value) && Boolean(profile.value) && !isSelf.value && !restricted.value
 )
@@ -722,6 +744,27 @@ function onMessage() {
       >
         <template v-if="!restricted" #aside-actions>
           <div class="flex flex-wrap items-center gap-2">
+            <NuxtLink
+              v-if="storefront && storefrontPath"
+              :to="storefrontPath"
+              data-testid="user-home-storefront"
+              :title="storefrontTitle"
+              :aria-label="storefrontTitle"
+              class="inline-flex h-9 max-w-full items-center gap-1.5 rounded-full border border-[var(--md-sys-color-primary)]/30 bg-[var(--md-sys-color-primary-container)] px-4 text-sm font-semibold text-[var(--md-sys-color-on-primary-container)] no-underline transition hover:opacity-92"
+            >
+              <UIcon name="i-lucide-store" class="size-3.5 shrink-0" />
+              <span class="shrink-0">{{ t('userHome.actions.visitShop') }}</span>
+              <span v-if="storefront.shopName" data-testid="user-home-storefront-name" class="max-w-36 truncate font-medium opacity-85">
+                · {{ storefront.shopName }}
+              </span>
+              <span
+                v-if="storefront.activeProductCount > 0"
+                data-testid="user-home-storefront-count"
+                class="shrink-0 rounded-full bg-[var(--md-sys-color-surface-container-lowest)]/75 px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums"
+              >
+                {{ storefront.activeProductCount }}
+              </span>
+            </NuxtLink>
             <button
               v-if="isSelf"
               type="button"

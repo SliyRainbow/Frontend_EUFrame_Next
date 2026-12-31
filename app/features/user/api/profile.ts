@@ -14,6 +14,18 @@ import type { ThemeSettings } from '../../theme/model/settings'
 /** 账号状态：ACTIVE 以外是封禁或系统占位账号（承接老站游客评论的「历史访客」），没有公开主页 */
 export type AccountStanding = 'ACTIVE' | 'BANNED' | 'SYSTEM'
 
+export interface UserProfileStorefront {
+  merchantId: string
+  shopName: string
+  activeProductCount: number
+}
+
+export interface UserProfileStorefrontApiDTO {
+  merchantId: ApiId
+  shopName?: string | null
+  activeProductCount?: number | string | null
+}
+
 export interface UserProfileVO {
   id: string
   /** 公开资料接口总会带；缺省按 ACTIVE（/me 只会是本人，而本人能登录就一定是正常账号） */
@@ -79,6 +91,8 @@ export interface UserProfileVO {
   favoriteTopicCount?: number
   /** 收藏的商品数。 */
   favoriteProductCount?: number
+  /** 创作者商城店铺摘要（仅当商城开启且拥有活跃店铺时返回）。 */
+  storefront?: UserProfileStorefront | null
 }
 
 /**
@@ -95,12 +109,27 @@ export function totalFavoriteCount(profile: UserProfileVO | null): number {
 }
 
 /** Raw API shape. IDs and image URLs are normalized before crossing the service boundary. */
-export type UserProfileApiDTO = Omit<UserProfileVO, 'id' | 'avatar' | 'banner' | 'decorations' | 'theme'> & {
+export type UserProfileApiDTO = Omit<UserProfileVO, 'id' | 'avatar' | 'banner' | 'decorations' | 'theme' | 'storefront'> & {
   id: ApiId
   avatar: string | null | undefined
   banner: string | null | undefined
   decorations?: AppearanceApiView | null
   theme?: ActiveThemeApiView | null
+  storefront?: UserProfileStorefrontApiDTO | null
+}
+
+function mapUserProfileStorefront(value: UserProfileStorefrontApiDTO | null | undefined): UserProfileStorefront | null {
+  if (!value || value.merchantId === null || value.merchantId === undefined) return null
+  if (typeof value.merchantId === 'string' && !value.merchantId.trim()) return null
+  const merchantId = normalizeId(value.merchantId, 'merchant id')
+  const shopName = typeof value.shopName === 'string' ? value.shopName.trim() : ''
+  const rawCount = Number(value.activeProductCount ?? 0)
+  const activeProductCount = Number.isFinite(rawCount) ? Math.max(0, Math.floor(rawCount)) : 0
+  return {
+    merchantId,
+    shopName,
+    activeProductCount
+  }
 }
 
 export function mapUserProfile(value: UserProfileApiDTO): UserProfileVO {
@@ -110,7 +139,8 @@ export function mapUserProfile(value: UserProfileApiDTO): UserProfileVO {
     avatar: safeImageUrl(value.avatar),
     banner: safeImageUrl(value.banner),
     decorations: value.decorations ? mapAppearance(value.decorations) : null,
-    theme: mapActiveTheme(value.theme)
+    theme: mapActiveTheme(value.theme),
+    storefront: mapUserProfileStorefront(value.storefront)
   }
 }
 

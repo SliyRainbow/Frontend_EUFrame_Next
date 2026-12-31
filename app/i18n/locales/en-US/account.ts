@@ -526,7 +526,11 @@ export default {
       message: 'Message',
       editAccount: 'Account center',
       block: 'Block',
-      unblock: 'Unblock'
+      unblock: 'Unblock',
+      visitShop: 'Visit Shop',
+      storefrontTitle: '{action} · {shop}',
+      storefrontTitleWithCount: '{action} · {shop} ({count} items)',
+      storefrontProductCount: '{count} items'
     },
     block: {
       confirmTitle: 'Block user',

@@ -530,7 +530,11 @@ export default {
       message: '私信',
       editAccount: '用户中心',
       block: '屏蔽',
-      unblock: '解除屏蔽'
+      unblock: '解除屏蔽',
+      visitShop: '逛店铺',
+      storefrontTitle: '{action} · {shop}',
+      storefrontTitleWithCount: '{action} · {shop}（{count} 件商品）',
+      storefrontProductCount: '{count} 件商品'
     },
     block: {
       confirmTitle: '屏蔽该用户',

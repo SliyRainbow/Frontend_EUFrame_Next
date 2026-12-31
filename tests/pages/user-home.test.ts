@@ -86,6 +86,7 @@ let blockRequests: string[]
 /** 资料接口带的账号状态；缺省是正常账号（接口不带这个字段时同样按正常处理） */
 let standing: string | undefined
 let socialListsVisible = true
+let profileStorefront: { merchantId: string | number; shopName?: string | null; activeProductCount?: number } | null | undefined
 
 function stubFetch() {
   hits = {}
@@ -111,6 +112,7 @@ function stubFetch() {
   blockRequests = []
   standing = undefined
   socialListsVisible = true
+  profileStorefront = undefined
   const page = (content: unknown[]) => ({ content, totalElements: content.length, totalPages: 1, number: 0, size: 20 })
 
   ;(globalThis as Record<string, unknown>).$fetch = vi.fn(async (url: string, options?: { method?: string; query?: Record<string, unknown>; body?: Record<string, unknown> }) => {
@@ -145,7 +147,8 @@ function stubFetch() {
           contentCount: 4, postCount: 2, commentCount: 1, likeCount: 9, followerCount: 5,
           favoriteCount: 3, favoriteTopicCount: 4, favoriteProductCount: 2,
           followingCount: 12, followed: initialFollowed, followerListVisible: socialListsVisible, followingListVisible: socialListsVisible,
-          ...(standing ? { standing } : {})
+          ...(standing ? { standing } : {}),
+          ...(profileStorefront !== undefined ? { storefront: profileStorefront } : {})
         } }
     }
     if (url === '/api/v1/content/authors/7/articles') return { data: page(works) }
@@ -822,5 +825,64 @@ describe('user home block and unblock', () => {
     expect(wrapper.get('[data-testid="user-home-block"]').attributes('aria-pressed')).toBe('false')
     expect(wrapper.find('[data-testid="user-home-follow"]').exists()).toBe(true)
     expect(wrapper.get('[data-testid="user-home-follow"]').attributes('aria-pressed')).toBe('false')
+  })
+})
+
+describe('user home storefront CTA', () => {
+  beforeEach(() => {
+    resetNuxtImportMocks()
+    IS_AUTHENTICATED.value = true
+    VIEWER.value = { id: '99' }
+    SESSION_KEY.value = 'user-99'
+    stubFetch()
+  })
+
+  it('renders a Visit Shop link pointing to /market/shops/{merchantId} when profile.storefront is present', async () => {
+    profileStorefront = {
+      merchantId: '508',
+      shopName: '星光周边工坊',
+      activeProductCount: 14
+    }
+    const wrapper = await renderHome()
+
+    const cta = wrapper.get('[data-testid="user-home-storefront"]')
+    expect(cta.attributes('href')).toBe('/market/shops/508')
+    expect(cta.text()).toContain('逛店铺')
+    expect(cta.get('[data-testid="user-home-storefront-name"]').text()).toContain('星光周边工坊')
+    expect(cta.get('[data-testid="user-home-storefront-count"]').text()).toBe('14')
+  })
+
+  it('renders the Visit Shop CTA without a count badge when activeProductCount is 0', async () => {
+    profileStorefront = {
+      merchantId: '509',
+      shopName: '新品筹备店',
+      activeProductCount: 0
+    }
+    const wrapper = await renderHome()
+
+    const cta = wrapper.get('[data-testid="user-home-storefront"]')
+    expect(cta.attributes('href')).toBe('/market/shops/509')
+    expect(cta.find('[data-testid="user-home-storefront-count"]').exists()).toBe(false)
+  })
+
+  it('hides the storefront CTA when profile.storefront is null or omitted', async () => {
+    profileStorefront = undefined
+    const omittedWrapper = await renderHome()
+    expect(omittedWrapper.find('[data-testid="user-home-storefront"]').exists()).toBe(false)
+
+    profileStorefront = null
+    const nullWrapper = await renderHome()
+    expect(nullWrapper.find('[data-testid="user-home-storefront"]').exists()).toBe(false)
+  })
+
+  it('hides the storefront CTA on restricted accounts even if storefront data is present', async () => {
+    standing = 'BANNED'
+    profileStorefront = {
+      merchantId: '510',
+      shopName: '已封禁店铺',
+      activeProductCount: 3
+    }
+    const wrapper = await renderHome()
+    expect(wrapper.find('[data-testid="user-home-storefront"]').exists()).toBe(false)
   })
 })
