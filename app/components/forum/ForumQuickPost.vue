@@ -133,13 +133,13 @@ function pasteImages(event: ClipboardEvent) {
         <div class="forum-quick-post__well">
           <label class="forum-quick-post__title">
             <span class="sr-only">{{ t('creator.editor.title') }}</span>
-            <input v-model="title" data-testid="quick-post-title" :disabled="submitting" :maxlength="FORUM_TITLE_MAX_LENGTH" :placeholder="t('forum.editor.titlePlaceholder')" autocomplete="off">
+            <input v-model="title" data-testid="quick-post-title" class="ui-focus-ring" :disabled="submitting" :maxlength="FORUM_TITLE_MAX_LENGTH" :placeholder="t('forum.editor.titlePlaceholder')" autocomplete="off">
             <span aria-hidden="true">{{ title.length }}/{{ FORUM_TITLE_MAX_LENGTH }}</span>
           </label>
           <label class="forum-quick-post__body" :class="{ 'forum-quick-post__body--expanded': expanded }">
             <span class="sr-only">{{ t('creator.editor.body') }}</span>
             <textarea
-              ref="textarea" v-model="text" data-testid="quick-post-body" rows="2" :disabled="submitting" :maxlength="QUICK_POST_TEXT_LIMIT"
+              ref="textarea" v-model="text" data-testid="quick-post-body" class="ui-focus-ring" rows="2" :disabled="submitting" :maxlength="QUICK_POST_TEXT_LIMIT"
               :placeholder="t('forum.quickPost.bodyPlaceholder')" @paste="pasteImages"
               @focus="bodyFocused = true"
               @blur="bodyFocused = false"
@@ -221,11 +221,11 @@ function pasteImages(event: ClipboardEvent) {
 .forum-quick-post__well { min-width: 0; flex: 1; }
 .forum-quick-post__title { display: flex; gap: 0.5rem; align-items: center; border-bottom: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 45%, transparent); padding-block: 0.375rem 0.5rem; transition: border-color var(--ui-duration-fast) var(--md-motion-emphasized); }
 .forum-quick-post__title:focus-within { border-color: var(--md-sys-color-primary); }
-.forum-quick-post__title input { min-width: 0; width: 100%; background: transparent; font-size: 0.875rem; font-weight: 600; outline: none; }
+.forum-quick-post__title input { min-width: 0; width: 100%; border-radius: var(--md-sys-shape-small); background: transparent; font-size: 0.875rem; font-weight: 600; }
 .forum-quick-post__title input::placeholder { font-weight: 500; color: var(--md-sys-color-on-surface-variant); }
 .forum-quick-post__title > span:last-child { flex-shrink: 0; color: var(--md-sys-color-on-surface-variant); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
 .forum-quick-post__body { display: block; }
-.forum-quick-post__body textarea { display: block; width: 100%; min-height: 2.875rem; resize: vertical; background: transparent; padding-block: 0.5rem 0.25rem; font-size: 0.875rem; line-height: 1.6; outline: none; transition: min-height var(--ui-duration-standard) var(--md-motion-emphasized); }
+.forum-quick-post__body textarea { display: block; width: 100%; min-height: 2.875rem; resize: vertical; border-radius: var(--md-sys-shape-small); background: transparent; padding-block: 0.5rem 0.25rem; font-size: 0.875rem; line-height: 1.6; transition: min-height var(--ui-duration-standard) var(--md-motion-emphasized); }
 .forum-quick-post__body--expanded textarea { min-height: 5.25rem; }
 .forum-quick-post__footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .forum-quick-post__tools { display: flex; flex-wrap: wrap; min-width: 0; align-items: center; gap: 0.375rem; }

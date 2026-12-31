@@ -89,6 +89,23 @@
 .ui-icon-button:focus-visible,
 .ui-carousel-pagination__button:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 2px; }
 
+/* Shared keyboard focus-ring primitives (WCAG 2.2 SC 2.4.7 & SC 1.4.11):
+   2px primary outline with 2px offset preserves >= 3:1 non-text contrast in light and dark modes. */
+.ui-focus-ring:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+.ui-focus-within-ring:has(:focus-visible) {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+@supports not selector(:has(*)) {
+  .ui-focus-within-ring:focus-within {
+    outline: 2px solid var(--md-sys-color-primary);
+    outline-offset: 2px;
+  }
+}
+
 .ui-carousel-pagination { display: flex; width: 100%; min-width: 0; max-width: calc(var(--carousel-item-count) * 2.5rem + 5.5rem); flex: 1; align-items: center; gap: 0.25rem; margin-inline: auto; }
 .ui-carousel-pagination--has-pause { max-width: calc(var(--carousel-item-count) * 2.5rem + 8.25rem); }
 .ui-carousel-pagination__items { display: flex; min-width: 0; flex: 1; justify-content: center; }

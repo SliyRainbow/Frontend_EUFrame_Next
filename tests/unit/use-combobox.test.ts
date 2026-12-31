@@ -177,4 +177,62 @@ describe('useCombobox', () => {
     expect(vm.moveActive(-1)).toBe(3)
     expect(vm.activeIndex).toBe(3)
   })
+
+  it('supports optional controlsId for alternate discovery panels and omits aria-activedescendant while non-listbox panel is active', async () => {
+    const open = ref(false)
+    const mode = ref<'discovery' | 'listbox'>('discovery')
+    const items = ref(['Alpha', 'Beta'])
+
+    const Harness = defineComponent({
+      setup() {
+        const combobox = useCombobox({
+          isOpen: open,
+          itemCount: () => (mode.value === 'listbox' ? items.value.length : 0),
+          idPrefix: 'search',
+          controlsId: () => (mode.value === 'discovery' ? 'search-discovery-panel' : undefined)
+        })
+        return { open, mode, ...combobox }
+      },
+      template: `
+        <div>
+          <input data-testid="input" v-bind="inputAttrs">
+          <div v-if="open && mode === 'discovery'" id="search-discovery-panel" data-testid="discovery" />
+          <ul v-else-if="open" data-testid="listbox" v-bind="listboxAttrs">
+            <li data-testid="opt-0" v-bind="optionAttrs(0)">Alpha</li>
+          </ul>
+        </div>
+      `
+    })
+
+    const wrapper = mount(Harness)
+    const input = wrapper.get('[data-testid="input"]')
+
+    // Closed: aria-expanded="false", no aria-controls
+    expect(input.attributes('aria-expanded')).toBe('false')
+    expect(input.attributes('aria-controls')).toBeUndefined()
+
+    // Discovery panel open: aria-expanded="true", aria-controls points to discovery panel, no aria-activedescendant
+    open.value = true
+    await nextTick()
+    expect(input.attributes('aria-expanded')).toBe('true')
+    expect(input.attributes('aria-controls')).toBe('search-discovery-panel')
+    expect(wrapper.find('#search-discovery-panel').exists()).toBe(true)
+    expect(input.attributes('aria-activedescendant')).toBeUndefined()
+
+    // Switching to listbox mode points aria-controls back to listboxId and enables aria-activedescendant
+    mode.value = 'listbox'
+    await nextTick()
+    const listbox = wrapper.get('[data-testid="listbox"]')
+    expect(input.attributes('aria-expanded')).toBe('true')
+    expect(input.attributes('aria-controls')).toBe(listbox.attributes('id'))
+    ;(wrapper.vm as unknown as { setActiveIndex: (index: number) => void }).setActiveIndex(0)
+    await nextTick()
+    expect(input.attributes('aria-activedescendant')).toBe(wrapper.get('[data-testid="opt-0"]').attributes('id'))
+
+    // Switching back to discovery omits aria-activedescendant even if activeIndex was 0
+    mode.value = 'discovery'
+    await nextTick()
+    expect(input.attributes('aria-controls')).toBe('search-discovery-panel')
+    expect(input.attributes('aria-activedescendant')).toBeUndefined()
+  })
 })

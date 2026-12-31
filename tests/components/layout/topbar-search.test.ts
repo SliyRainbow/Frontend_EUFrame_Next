@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { resetNuxtImportMocks, setMockRoute, useRouter } from '#imports'
@@ -556,12 +558,138 @@ describe('TopbarSearch', () => {
     await Promise.resolve()
     await nextTick()
 
-    await wrapper.get('[data-testid="topbar-search-trending-item"]').trigger('mousedown')
+    const trendingBtn = wrapper.get('[data-testid="topbar-search-trending-item"]')
+    await trendingBtn.trigger('click')
     await nextTick()
 
     expect(input.element.value).toBe('同人音乐')
     expect(router.push).toHaveBeenCalledWith({ path: '/search', query: { q: '同人音乐' } })
     expect(JSON.parse(window.localStorage.getItem(searchHistoryStorageKey('content')) ?? '[]')).toEqual(['同人音乐'])
+  })
+
+  it('activates desktop recent and trending items via click (keyboard Enter/Space) while preventing early blur on mousedown', async () => {
+    window.localStorage.setItem(searchHistoryStorageKey('content'), JSON.stringify(['Twilight']))
+    trendingTermsMock.mockResolvedValue([
+      { term: '同人音乐', tagId: '201', count: 22, score: 15 }
+    ])
+
+    const wrapper = mount(TopbarSearch, { global })
+    const router = useRouter()
+    const input = wrapper.get<HTMLInputElement>('[data-testid="topbar-search"]')
+
+    await input.trigger('focus')
+    await Promise.resolve()
+    await Promise.resolve()
+    await nextTick()
+
+    const recentBtn = wrapper.get('[data-testid="topbar-search-recent-item"]')
+    const mousedownEvent = new MouseEvent('mousedown', { bubbles: true, cancelable: true })
+    recentBtn.element.dispatchEvent(mousedownEvent)
+    expect(mousedownEvent.defaultPrevented).toBe(true)
+    // mousedown alone does not submit; click (mouse or keyboard Enter/Space) submits.
+    expect(router.push).not.toHaveBeenCalled()
+
+    await recentBtn.trigger('click')
+    await nextTick()
+    expect(input.element.value).toBe('Twilight')
+    expect(router.push).toHaveBeenCalledWith({ path: '/search', query: { q: 'Twilight' } })
+  })
+
+  it('keeps desktop discovery panel open on internal focusout, closes on external focusout, and returns focus on Escape without reopening', async () => {
+    vi.useRealTimers()
+    window.localStorage.setItem(searchHistoryStorageKey('content'), JSON.stringify(['Twilight']))
+    trendingTermsMock.mockResolvedValue([
+      { term: '同人音乐', tagId: '201', count: 22, score: 15 }
+    ])
+
+    const outsideButton = document.createElement('button')
+    outsideButton.type = 'button'
+    outsideButton.textContent = 'Outside'
+    document.body.appendChild(outsideButton)
+
+    const wrapper = mount(TopbarSearch, { global, attachTo: document.body })
+    try {
+      const wrap = wrapper.get('[data-testid="topbar-search-wrap"]')
+      const input = wrapper.get<HTMLInputElement>('[data-testid="topbar-search"]')
+
+      input.element.focus()
+      await input.trigger('focus')
+      await Promise.resolve()
+      await Promise.resolve()
+      await nextTick()
+      expect(wrapper.find('[data-testid="topbar-search-discovery"]').exists()).toBe(true)
+
+      // Tabbing from input to a discovery button fires focusout with relatedTarget inside topbar-search-wrap -> stays open.
+      const recentBtn = wrapper.get<HTMLButtonElement>('[data-testid="topbar-search-recent-item"]')
+      recentBtn.element.focus()
+      await wrap.trigger('focusout', { relatedTarget: recentBtn.element })
+      await nextTick()
+      expect(wrapper.find('[data-testid="topbar-search-discovery"]').exists()).toBe(true)
+
+      // Pressing Escape during IME composition does not close the panel.
+      await recentBtn.trigger('keydown', { key: 'Escape', isComposing: true })
+      await nextTick()
+      expect(wrapper.find('[data-testid="topbar-search-discovery"]').exists()).toBe(true)
+
+      // Pressing Escape from a discovery button closes the panel and returns focus to inputRef without reopening.
+      await recentBtn.trigger('keydown', { key: 'Escape' })
+      await nextTick()
+      expect(wrapper.find('[data-testid="topbar-search-discovery"]').exists()).toBe(false)
+      expect(document.activeElement).toBe(input.element)
+      expect(input.attributes('aria-expanded')).toBe('false')
+      expect(input.attributes('aria-controls')).toBeUndefined()
+
+      // Re-open and tab outside topbar-search-wrap -> closes immediately without timeout.
+      await input.trigger('focus')
+      await nextTick()
+      expect(wrapper.find('[data-testid="topbar-search-discovery"]').exists()).toBe(true)
+
+      await wrap.trigger('focusout', { relatedTarget: outsideButton })
+      await nextTick()
+      expect(wrapper.find('[data-testid="topbar-search-discovery"]').exists()).toBe(false)
+    } finally {
+      wrapper.unmount()
+      outsideButton.remove()
+    }
+  })
+
+  it('activates mobile recent and trending items via click and syncs mobile discovery ARIA attributes', async () => {
+    window.localStorage.setItem(searchHistoryStorageKey('content'), JSON.stringify(['Rainbow']))
+    trendingTermsMock.mockResolvedValue([
+      { term: '动画', tagId: '101', count: 18, score: 12.5 }
+    ])
+    const mobileGlobal = {
+      stubs: {
+        ...global.stubs,
+        Teleport: true
+      }
+    }
+    const wrapper = mount(TopbarSearch, { global: mobileGlobal })
+    const router = useRouter()
+
+    await (wrapper.vm as unknown as { open: () => Promise<void> }).open()
+    await Promise.resolve()
+    await Promise.resolve()
+    await nextTick()
+
+    const mobileInput = wrapper.get('[data-testid="topbar-search-mobile"]')
+    const mobileDiscovery = wrapper.get('[data-testid="topbar-search-mobile-discovery"]')
+    expect(mobileInput.attributes('aria-expanded')).toBe('true')
+    expect(mobileDiscovery.attributes('id')).toBeTruthy()
+    expect(mobileInput.attributes('aria-controls')).toBe(mobileDiscovery.attributes('id'))
+    expect(mobileInput.attributes('aria-activedescendant')).toBeUndefined()
+
+    await wrapper.get('[data-testid="topbar-search-mobile-recent-item"]').trigger('click')
+    await nextTick()
+    expect(router.push).toHaveBeenCalledWith({ path: '/search', query: { q: 'Rainbow' } })
+
+    // Re-open and activate mobile trending item via click.
+    await (wrapper.vm as unknown as { open: () => Promise<void> }).open()
+    await wrapper.get('[data-testid="topbar-search-mobile"]').setValue('')
+    await nextTick()
+    await wrapper.get('[data-testid="topbar-search-mobile-trending-item"]').trigger('click')
+    await nextTick()
+    expect(router.push).toHaveBeenLastCalledWith({ path: '/search', query: { q: '动画' } })
   })
 
   it('supports single-item deletion and clear-all for recent searches in the dropdown', async () => {
@@ -742,13 +870,15 @@ describe('TopbarSearch', () => {
     expect(input.attributes('aria-controls')).toBeUndefined()
     expect(input.attributes('aria-activedescendant')).toBeUndefined()
 
-    // Discovery chips shown (no role="listbox" mounted): aria-expanded stays false, no dangling aria-controls.
+    // Discovery chips shown: aria-expanded is true and aria-controls points to the mounted discovery panel ID.
     await input.trigger('focus')
     await nextTick()
-    expect(wrapper.find('[data-testid="topbar-search-discovery"]').exists()).toBe(true)
+    const discoveryPanel = wrapper.get('[data-testid="topbar-search-discovery"]')
     expect(wrapper.find('[data-testid="topbar-search-suggestions"]').exists()).toBe(false)
-    expect(input.attributes('aria-expanded')).toBe('false')
-    expect(input.attributes('aria-controls')).toBeUndefined()
+    expect(discoveryPanel.attributes('id')).toBeTruthy()
+    expect(discoveryPanel.attributes('id')).not.toContain(':')
+    expect(input.attributes('aria-expanded')).toBe('true')
+    expect(input.attributes('aria-controls')).toBe(discoveryPanel.attributes('id'))
     expect(input.attributes('aria-activedescendant')).toBeUndefined()
 
     // Typing opens the suggestion listbox and links aria-controls to its ID.
@@ -912,5 +1042,61 @@ describe('TopbarSearch', () => {
       wrapper.unmount()
       useAuthSession().currentUser.value = null
     }
+  })
+
+  it('applies shared ui-focus-ring primitives and removes focus-visible outline suppressors across affected inputs', async () => {
+    const mobileGlobal = {
+      stubs: {
+        ...global.stubs,
+        Teleport: true
+      }
+    }
+    const searchWrapper = mount(TopbarSearch, { global: mobileGlobal })
+    await (searchWrapper.vm as unknown as { open: () => Promise<void> }).open()
+    await nextTick()
+
+    const desktopInput = searchWrapper.get('[data-testid="topbar-search"]')
+    const mobileInput = searchWrapper.get('[data-testid="topbar-search-mobile"]')
+    expect(desktopInput.classes()).toContain('ui-focus-ring')
+    expect(desktopInput.classes()).not.toContain('outline-none')
+    expect(mobileInput.classes()).toContain('ui-focus-ring')
+    expect(mobileInput.classes()).not.toContain('outline-none')
+    searchWrapper.unmount()
+
+    useAuthSession().currentUser.value = { id: '1', username: 'admin', role: 'ADMIN' }
+    const cmdWrapper = mount(AdminCommandPalette, { global: mobileGlobal })
+    try {
+      await cmdWrapper.get('[data-testid="admin-command-trigger"]').trigger('click')
+      await nextTick()
+      const cmdInput = cmdWrapper.get('[data-testid="admin-command-input"]')
+      expect(cmdInput.classes()).toContain('ui-focus-ring')
+      expect(cmdInput.classes()).not.toContain('outline-none')
+    } finally {
+      cmdWrapper.unmount()
+      useAuthSession().currentUser.value = null
+    }
+
+    const root = resolve(process.cwd(), 'app')
+    const primitivesCss = readFileSync(resolve(root, 'assets/css/ui-primitives.css'), 'utf8')
+    expect(primitivesCss).toContain('.ui-focus-ring:focus-visible')
+    expect(primitivesCss).toContain('.ui-focus-within-ring')
+    expect(primitivesCss).toContain('outline: 2px solid var(--md-sys-color-primary)')
+
+    const topbarSource = readFileSync(resolve(root, 'components/layout/TopbarSearch.vue'), 'utf8')
+    expect(topbarSource).not.toMatch(/\.topbar-search-input:focus-visible\s*\{[^}]*outline:\s*none/)
+
+    const paletteSource = readFileSync(resolve(root, 'components/layout/AdminCommandPalette.vue'), 'utf8')
+    expect(paletteSource).not.toMatch(/\.admin-cmd-palette__input:focus-visible\s*\{[^}]*outline:\s*none/)
+
+    const quickPostSource = readFileSync(resolve(root, 'components/forum/ForumQuickPost.vue'), 'utf8')
+    expect(quickPostSource).not.toMatch(/\.forum-quick-post__title input\s*\{[^}]*outline:\s*none/)
+    expect(quickPostSource).not.toMatch(/\.forum-quick-post__body textarea\s*\{[^}]*outline:\s*none/)
+    expect(quickPostSource).toContain('data-testid="quick-post-title" class="ui-focus-ring"')
+    expect(quickPostSource).toContain('data-testid="quick-post-body" class="ui-focus-ring"')
+
+    const videoPanelSource = readFileSync(resolve(root, 'components/content/detail/VideoPlayerPanel.vue'), 'utf8')
+    expect(videoPanelSource).not.toContain('danmaku-settings-input min-w-0 flex-1 rounded-lg border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-2.5 py-1.5 text-xs outline-none')
+    expect(videoPanelSource).not.toContain('danmaku-settings-input min-w-0 flex-1 rounded-lg border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-2.5 py-1.5 font-mono text-xs outline-none')
+    expect(videoPanelSource).toContain('danmaku-settings-input ui-focus-ring')
   })
 })
