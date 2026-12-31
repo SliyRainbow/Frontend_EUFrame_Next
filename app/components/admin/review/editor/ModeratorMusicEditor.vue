@@ -7,8 +7,9 @@
 import { computed, inject } from 'vue'
 import { useI18n } from '#imports'
 import { useModeratorAssetUpload } from '../../../../composables/admin/useModeratorAssetUpload'
+import { swapAdjacentItem, useModeratorMediaEditor } from '../../../../composables/admin/useModeratorMediaEditor'
 import { MODERATOR_MEDIA_PICKER_KEY } from '../../../../composables/admin/useModeratorMediaLibrary'
-import { DOWNLOAD_POLICIES, isDownloadPolicy, type DownloadPolicy } from '../../../../features/content/model/downloadSettings'
+import type { DownloadPolicy } from '../../../../features/content/model/downloadSettings'
 import {
   createMusicTrack,
   inferLyricsFormatFromFilename,
@@ -37,32 +38,16 @@ const SECTION = 'admin.content.review.moderatorEditor.musicTracks'
 const { t } = useI18n()
 const { fileInput, acceptAttribute, uploading, uploadMessage, pickAndUpload, onFileSelected } = useModeratorAssetUpload()
 const mediaPicker = inject(MODERATOR_MEDIA_PICKER_KEY, null)
-
-const policyOptions = computed(() => DOWNLOAD_POLICIES.map(value => ({
-  value,
-  label: t(`download.settings.policies.${value}`)
-})))
+const { policyOptions, policyOf, setPolicy, assetLabel } = useModeratorMediaEditor({
+  policies: () => props.policies,
+  assetNames: () => props.assetNames,
+  onPolicyChange: (assetId, policy) => emit('update:policy', assetId, policy)
+})
 
 const lyricsFormatOptions = computed(() => ([
   { value: 'LRC', label: t('creator.music.lyricsSection.formats.LRC') },
   { value: 'PLAIN', label: t('creator.music.lyricsSection.formats.PLAIN') }
 ]))
-
-function policyOf(assetId: string): DownloadPolicy {
-  return (assetId && props.policies[assetId]) || 'ALLOW'
-}
-
-function setPolicy(assetId: string, event: Event) {
-  const next = textOf(event)
-  if (assetId && isDownloadPolicy(next)) {
-    emit('update:policy', assetId, next)
-  }
-}
-
-function assetLabel(assetId: string): string {
-  if (!assetId) return '—'
-  return props.assetNames[assetId] || `#${assetId}`
-}
 
 function primaryLyrics(track: MusicTrackDraft): MusicLyricsDraft | null {
   if (!track.lyrics.length) return null
@@ -82,15 +67,8 @@ function updateTrack(index: number, patch: Partial<MusicTrackDraft>) {
 }
 
 function moveTrack(index: number, delta: -1 | 1) {
-  const target = index + delta
-  if (target < 0 || target >= props.tracks.length) return
-  const next = [...props.tracks]
-  const current = next[index]
-  const other = next[target]
-  if (!current || !other) return
-  next[index] = other
-  next[target] = current
-  emit('update:tracks', normalizeTrackNumbers(next))
+  const next = swapAdjacentItem(props.tracks, index, delta)
+  if (next) emit('update:tracks', normalizeTrackNumbers(next))
 }
 
 function removeTrack(index: number) {
