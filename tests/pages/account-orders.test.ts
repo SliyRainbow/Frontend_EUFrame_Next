@@ -851,4 +851,14 @@ describe('AccountOrderDetailPage · after-sales', () => {
     expect(shipped.findAll('[data-testid="order-detail-progress"] li').map(step => step.text()))
       .toEqual(['订单已提交', '付款已确认', '商家已发货', '退款完成'])
   })
+
+  it('navigates to shop chat with verified order context when clicking Contact Shop', async () => {
+    const wrapper = await mountWith(paid({ id: '42', merchantId: '41' }))
+    const button = wrapper.get('[data-testid="order-detail-contact-shop"]')
+    expect(button.text()).toContain('联系店铺')
+
+    await button.trigger('click')
+    expect(wrapper.emitted('close')).toHaveLength(1)
+    expect(navigateTo).toHaveBeenCalledWith('/messages?shop=41&order=42')
+  })
 })

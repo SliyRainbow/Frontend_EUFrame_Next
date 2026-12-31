@@ -389,6 +389,14 @@ async function copyOrderNo() {
   } finally { request.finish() }
 }
 
+function contactShop() {
+  const current = order.value
+  if (!current?.merchantId) return
+  const query = new URLSearchParams({ shop: current.merchantId, order: current.id })
+  emit('close')
+  void navigateTo(`/messages?${query}`)
+}
+
 watch(identity, () => {
   order.value = null
   events.value = []
@@ -526,6 +534,16 @@ onMounted(() => {
                 </div>
 
                 <div v-if="hasHeaderActions" class="flex shrink-0 flex-wrap items-center gap-2">
+                  <md-outlined-button
+                    v-if="order.merchantId"
+                    data-testid="order-detail-contact-shop"
+                    :disabled="busy || undefined"
+                    @click="contactShop"
+                  >
+                    <UIcon slot="icon" name="i-lucide-headset" class="size-4" />
+                    {{ t('shopContact.contactShop') }}
+                  </md-outlined-button>
+
                   <md-outlined-button
                     data-testid="order-detail-buy-again"
                     :disabled="busy || reordering || undefined"

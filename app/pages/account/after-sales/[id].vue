@@ -16,6 +16,7 @@ import TrackingLink from '../../../components/commerce/TrackingLink.vue'
 import ModalDialog from '../../../components/ui/ModalDialog.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
+import { useMaterialWebGroups } from '../../../composables/ui/useMaterialWebGroups'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { useSeo } from '../../../composables/ui/useSeo'
 import { ApiError } from '../../../services/http'
@@ -53,6 +54,7 @@ import { textOf } from '../../../utils/controlValue'
 definePageMeta({ middleware: 'auth' })
 
 const { t, locale } = useI18n()
+useMaterialWebGroups(['outlined-button'])
 const route = useRoute()
 const feedback = useFeedback()
 const config = useRuntimeConfig()
@@ -95,6 +97,13 @@ async function load() {
 }
 
 const afterSale = computed(() => detail.value?.afterSale ?? null)
+
+function contactShop() {
+  const current = afterSale.value
+  if (!current?.merchantId || !current.orderId) return
+  const query = new URLSearchParams({ shop: current.merchantId, order: current.orderId })
+  void navigateTo(`/messages?${query}`)
+}
 
 /**
  * 做一步，然后整单重拉：状态、期限、时间线、退款记录都以服务端为准。
@@ -281,7 +290,16 @@ onMounted(() => { void load() })
             </div>
           </div>
 
-          <div v-if="buyerCanEscalate(afterSale) || buyerCanWithdraw(afterSale)" class="flex flex-wrap items-center gap-2">
+          <div v-if="(afterSale.merchantId && afterSale.orderId) || buyerCanEscalate(afterSale) || buyerCanWithdraw(afterSale)" class="flex flex-wrap items-center gap-2">
+            <md-outlined-button
+              v-if="afterSale.merchantId && afterSale.orderId"
+              data-testid="after-sale-detail-contact-shop"
+              :disabled="busy || undefined"
+              @click="contactShop"
+            >
+              <UIcon slot="icon" name="i-lucide-headset" class="size-4" />
+              {{ t('shopContact.contactShop') }}
+            </md-outlined-button>
             <md-filled-tonal-button
               v-if="buyerCanEscalate(afterSale)"
               data-testid="after-sale-detail-escalate"

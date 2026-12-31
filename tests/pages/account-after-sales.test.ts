@@ -8,7 +8,7 @@ import { apiProblem } from '../fixtures/api-problem'
  * 撤回与申请介入都要二次确认，做完整单重拉；退款记录不给通道的失败原因；后端说页面过时（409）时重拉。
  */
 import { flushPromises, mount } from '@vue/test-utils'
-import { resetNuxtImportMocks, setMockRoute } from '#imports'
+import { navigateTo, resetNuxtImportMocks, setMockRoute } from '#imports'
 import AfterSalesPage from '../../app/pages/account/after-sales/index.vue'
 import AfterSaleDetailPage from '../../app/pages/account/after-sales/[id].vue'
 import { ApiError } from '../../app/services/http'
@@ -344,5 +344,15 @@ describe('AccountAfterSaleDetailPage', () => {
       expect.anything()
     )
     expect(afterSaleApi.fetchMyAfterSale).toHaveBeenCalledTimes(2)
+  })
+
+  it('shows Contact Shop button even on settled requests and navigates with shop and order query params', async () => {
+    const closed = afterSale({ status: 'CLOSED', merchantId: '11', orderId: '9' })
+    const wrapper = await mountWith(detail(closed))
+
+    const button = wrapper.get('[data-testid="after-sale-detail-contact-shop"]')
+    expect(button.text()).toContain('联系店铺')
+    await button.trigger('click')
+    expect(navigateTo).toHaveBeenCalledWith('/messages?shop=11&order=9')
   })
 })

@@ -40,7 +40,7 @@ export function useMessagesPage() {
     const raw = (route.query as Record<string, string | string[] | undefined>)[key]
     return Array.isArray(raw) ? raw[0] : raw
   }
-  const navigation = useRequestScope(() => JSON.stringify([sessionKey.value, queryValue('with'), queryValue('shop'), queryValue('product')]))
+  const navigation = useRequestScope(() => JSON.stringify([sessionKey.value, queryValue('with'), queryValue('shop'), queryValue('product'), queryValue('order')]))
   let disposed = false
   let scrollFrame: number | null = null
 
@@ -148,8 +148,13 @@ export function useMessagesPage() {
         center.closeConversation()
         showChatOnMobile.value = true
         const productId = queryValue('product')?.trim() || null
-        if (!isValidId(shopId) || (productId && !isValidId(productId))) throw new ApiError(400, 'Invalid shop contact')
-        const contact = await fetchShopContact(shopId, productId, { apiBase: config.public.apiBase, signal: request.signal })
+        const orderId = queryValue('order')?.trim() || null
+        if (!isValidId(shopId) || (productId && !isValidId(productId)) || (orderId && !isValidId(orderId))) throw new ApiError(400, 'Invalid shop contact')
+        const contact = await fetchShopContact(shopId, productId, {
+          apiBase: config.public.apiBase,
+          signal: request.signal,
+          ...(orderId ? { orderId } : {})
+        })
         if (!request.current()) return
         if (contact.userId === myId.value) {
           showChatOnMobile.value = false
@@ -206,6 +211,22 @@ export function useMessagesPage() {
     const next = [draft.value.trim(), inquiry].filter(Boolean).join(' ')
     if (next.length > 2000) {
       feedback.warning(t('pages.market.shop.draftTooLong'))
+      return
+    }
+    draft.value = next
+  }
+
+  function insertShopOrder() {
+    const order = shopContact.value?.order
+    if (!order || shopContact.value?.userId !== center.activeOtherUserId.value) return
+    const status = t(`pages.orders.status.${order.status.toLowerCase()}`)
+    const summaryTitle = order.summaryTitle?.trim()
+    const inquiry = summaryTitle
+      ? t('shopContact.orderInquiryWithTitle', { orderNo: order.orderNo, title: summaryTitle, status })
+      : t('shopContact.orderInquiry', { orderNo: order.orderNo, status })
+    const next = [draft.value.trim(), inquiry].filter(Boolean).join(' ')
+    if (next.length > 2000) {
+      feedback.warning(t('shopContact.orderDraftTooLong'))
       return
     }
     draft.value = next
@@ -359,7 +380,7 @@ export function useMessagesPage() {
   })
 
   watch(
-    [sessionKey, () => queryValue('with'), () => queryValue('shop'), () => queryValue('product')],
+    [sessionKey, () => queryValue('with'), () => queryValue('shop'), () => queryValue('product'), () => queryValue('order')],
     async () => {
       // Chat history/socket state is initialized in the browser. An unawaited SSR
       // watcher must not issue private requests or resume outside the request's Nuxt context.
@@ -381,6 +402,7 @@ export function useMessagesPage() {
     contactError,
     retryContact: consumeConversationDeepLink,
     insertShopProduct,
+    insertShopOrder,
     messageScroll,
     showChatOnMobile,
     sendBurst,
