@@ -11,6 +11,7 @@
  */
 import { computed } from 'vue'
 import { useI18n } from '#imports'
+import { useRadiogroup } from '../../composables/ui/useRadiogroup'
 
 const props = withDefaults(defineProps<{
   score: number
@@ -32,21 +33,27 @@ function choose(value: number) {
   if (props.editable) emit('update:score', value)
 }
 
-/** radiogroup 的方向键约定：左/下减一，右/上加一，停在 1–5 之间。 */
-function onKeydown(event: KeyboardEvent) {
-  if (!props.editable) return
-  const delta = event.key === 'ArrowRight' || event.key === 'ArrowUp' ? 1
-    : event.key === 'ArrowLeft' || event.key === 'ArrowDown' ? -1 : 0
-  if (delta === 0) return
-  event.preventDefault()
-  emit('update:score', Math.min(5, Math.max(1, (props.score || 0) + delta)))
-}
+/** radiogroup 的方向键约定：左/下减一，右/上加一，停在 1–5 之间，并同步焦点到新选中的星。 */
+const {
+  radiogroupRef,
+  radiogroupAttrs,
+  optionAttrs,
+  onKeydown
+} = useRadiogroup<number>({
+  keys: STARS,
+  activeKey: () => (props.score >= 1 && props.score <= 5 ? props.score : null),
+  wrap: false,
+  invertVertical: true,
+  isDisabled: () => !props.editable,
+  onSelect: choose
+})
 </script>
 
 <template>
   <div
     v-if="editable"
-    role="radiogroup"
+    ref="radiogroupRef"
+    v-bind="radiogroupAttrs"
     data-testid="evaluation-stars-input"
     class="inline-flex items-center gap-1"
     :aria-label="t('pages.market.evaluations.scoreLabel')"
@@ -56,11 +63,9 @@ function onKeydown(event: KeyboardEvent) {
       v-for="value in STARS"
       :key="value"
       type="button"
-      role="radio"
+      v-bind="optionAttrs(value)"
       :data-testid="`evaluation-star-${value}`"
-      :aria-checked="value === score"
       :aria-label="t('pages.market.evaluations.scoreOption', { score: value, name: t(`pages.market.evaluations.scoreNames.${value}`) })"
-      :tabindex="value === (score || 1) ? 0 : -1"
       class="rounded-full p-0.5 text-[var(--md-custom-color-rating)] transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-[var(--md-sys-color-primary)]"
       @click="choose(value)"
     >

@@ -20,6 +20,7 @@ import {
   SKU_NAME_MAX_LENGTH
 } from '../../features/commerce/model/product'
 import { textOf } from '../../utils/controlValue'
+import { useRadiogroup } from '../../composables/ui/useRadiogroup'
 
 const props = withDefaults(defineProps<{
   variantMode: ProductVariantMode
@@ -43,6 +44,21 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+
+const VARIANT_MODES: readonly ProductVariantMode[] = ['SINGLE', 'MULTIPLE']
+const {
+  radiogroupRef: variantModeRadiogroupRef,
+  radiogroupAttrs: variantModeRadiogroupAttrs,
+  optionAttrs: variantModeOptionAttrs,
+  onKeydown: onVariantModeKeydown
+} = useRadiogroup<ProductVariantMode>({
+  keys: VARIANT_MODES,
+  activeKey: () => props.variantMode,
+  isDisabled: () => props.disabled,
+  onSelect: (mode) => {
+    if (!props.disabled) emit('update:variantMode', mode)
+  }
+})
 
 const batchPriceAmount = ref<string | number>('')
 const batchPricePoints = ref<string | number>('')
@@ -107,12 +123,11 @@ function onRowUploadChange(uploading: boolean) {
 <template>
   <div data-testid="product-sku-workspace" class="space-y-4">
     <!-- 单规格 / 多规格切换器 -->
-    <div class="grid gap-2.5 sm:grid-cols-2" role="radiogroup" :aria-label="t('merchant.products.skus')">
+    <div ref="variantModeRadiogroupRef" v-bind="variantModeRadiogroupAttrs" class="grid gap-2.5 sm:grid-cols-2" :aria-label="t('merchant.products.skus')" @keydown="onVariantModeKeydown">
       <button
         type="button"
-        role="radio"
+        v-bind="variantModeOptionAttrs('SINGLE')"
         data-testid="product-variant-mode-single"
-        :aria-checked="variantMode === 'SINGLE'"
         :disabled="disabled || undefined"
         class="flex cursor-pointer items-center gap-3 rounded-[var(--md-sys-shape-medium)] border p-3.5 text-left transition-colors disabled:pointer-events-none disabled:opacity-50"
         :class="variantMode === 'SINGLE'
@@ -140,9 +155,8 @@ function onRowUploadChange(uploading: boolean) {
 
       <button
         type="button"
-        role="radio"
+        v-bind="variantModeOptionAttrs('MULTIPLE')"
         data-testid="product-variant-mode-multiple"
-        :aria-checked="variantMode === 'MULTIPLE'"
         :disabled="disabled || undefined"
         class="flex cursor-pointer items-center gap-3 rounded-[var(--md-sys-shape-medium)] border p-3.5 text-left transition-colors disabled:pointer-events-none disabled:opacity-50"
         :class="variantMode === 'MULTIPLE'

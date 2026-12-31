@@ -9,6 +9,7 @@ import ThemeOptionChips from '../ThemeOptionChips.vue'
 import ThemeRangeField from '../ThemeRangeField.vue'
 import { fontStack } from '../../../features/theme/model/style'
 import { CORNERS, SCALE_RANGE, THEME_FONTS, type Corners, type ThemeFont } from '../../../features/theme/model/settings'
+import { useRadiogroup } from '../../../composables/ui/useRadiogroup'
 
 const font = defineModel<ThemeFont>('font', { required: true })
 const scale = defineModel<number>('scale', { required: true })
@@ -16,19 +17,29 @@ const corners = defineModel<Corners>('corners', { required: true })
 
 const { t } = useI18n()
 
+const {
+  radiogroupRef: fontRadiogroupRef,
+  radiogroupAttrs: fontRadiogroupAttrs,
+  optionAttrs: fontOptionAttrs,
+  onKeydown: onFontKeydown
+} = useRadiogroup<ThemeFont>({
+  keys: THEME_FONTS,
+  activeKey: font,
+  onSelect: (option) => { font.value = option }
+})
+
 const cornerOptions = computed(() => CORNERS.map(value => ({ value, label: t(`theme.typography.corners.${value}`) })))
 </script>
 
 <template>
   <section data-testid="theme-typography-section" class="space-y-5">
-    <div class="space-y-2" role="radiogroup" :aria-label="t('theme.typography.font')">
+    <div ref="fontRadiogroupRef" v-bind="fontRadiogroupAttrs" class="space-y-2" :aria-label="t('theme.typography.font')" @keydown="onFontKeydown">
       <p class="text-sm font-medium text-[var(--md-sys-color-on-surface)]">{{ t('theme.typography.font') }}</p>
       <button
         v-for="option in THEME_FONTS"
         :key="option"
         type="button"
-        role="radio"
-        :aria-checked="font === option"
+        v-bind="fontOptionAttrs(option)"
         :data-testid="`theme-typography-font-${option.toLowerCase()}`"
         :class="[
           'flex w-full items-center justify-between gap-3 rounded-[var(--md-sys-shape-medium)] border px-3 py-2 text-left transition',
