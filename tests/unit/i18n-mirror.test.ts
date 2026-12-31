@@ -195,7 +195,9 @@ describe('i18n locale structures stay mirrored', () => {
       'api.interaction.uncollectArticle',
       'api.interaction.unlikeArticle',
       'api.interaction.unlikeComment',
-      'api.interaction.unpinComment'
+      'api.interaction.unpinComment',
+      'messages.notifications.types.ARTICLE_LIKE',
+      'messages.notifications.types.ARTICLE_COMMENT_LIKE'
     ]
 
     for (const key of keys) {

@@ -349,3 +349,71 @@ it('maintains interaction sub-category streams, per-chip unread counts, and scop
     expect(state.interactions.items.value.find(item => item.id === 'reply-1')?.read).toBe(false)
   } finally { scope.stop() }
 })
+
+it('routes live ARTICLE_LIKE and ARTICLE_COMMENT_LIKE notifications into interactions and likes streams and syncs optimistic unread counts', async () => {
+  const scope = effectScope()
+  const state = scope.run(useNotifications)!
+  const centerStore = useMessageCenterStore()
+
+  api.fetchNotifications.mockResolvedValueOnce({
+    list: [],
+    nextCursor: null,
+    hasMore: false,
+    unreadCount: 0,
+    systemUnreadCount: 0,
+    interactionsUnreadCount: 0,
+    repliesUnreadCount: 0,
+    mentionsUnreadCount: 0,
+    likesUnreadCount: 0
+  })
+  api.markNotificationRead.mockResolvedValue(undefined)
+  api.markAllNotificationsRead.mockResolvedValue(undefined)
+
+  try {
+    await state.load('interactions')
+
+    const articleLike: NotificationItem = {
+      ...notice('art-like-1', '61', false),
+      type: 'ARTICLE_LIKE',
+      targetType: 'ARTICLE',
+      targetId: '101',
+      payload: { articleTitle: 'Summer Sketch', articleType: 'GALLERY' }
+    }
+    const commentLike: NotificationItem = {
+      ...notice('art-comment-like-1', '62', false),
+      type: 'ARTICLE_COMMENT_LIKE',
+      targetType: 'ARTICLE',
+      targetId: '101',
+      payload: { articleTitle: 'Summer Sketch', articleType: 'GALLERY', commentId: '501', excerpt: 'Great work!' }
+    }
+
+    centerStore.notificationUnreadTotal += 1
+    incomingListeners.forEach(listener => listener(articleLike))
+    centerStore.notificationUnreadTotal += 1
+    incomingListeners.forEach(listener => listener(commentLike))
+
+    expect(state.likes.items.value.map(item => item.id)).toEqual(['art-comment-like-1', 'art-like-1'])
+    expect(state.interactions.items.value.map(item => item.id)).toEqual(['art-comment-like-1', 'art-like-1'])
+    expect(state.likesUnreadCount.value).toBe(2)
+    expect(state.interactionsUnreadCount.value).toBe(2)
+    expect(state.repliesUnreadCount.value).toBe(0)
+    expect(state.mentionsUnreadCount.value).toBe(0)
+    expect(centerStore.notificationUnreadTotal).toBe(2)
+
+    // Marking ARTICLE_LIKE read decrements likes, interactions, and global unread counts
+    await state.markRead(articleLike)
+    expect(state.likes.items.value.find(item => item.id === 'art-like-1')?.read).toBe(true)
+    expect(state.interactions.items.value.find(item => item.id === 'art-like-1')?.read).toBe(true)
+    expect(state.likesUnreadCount.value).toBe(1)
+    expect(state.interactionsUnreadCount.value).toBe(1)
+    expect(centerStore.notificationUnreadTotal).toBe(1)
+
+    // Scoped mark-all-read on likes clears remaining ARTICLE_COMMENT_LIKE in both likes and interactions
+    await state.markAll('likes')
+    expect(state.likes.items.value.find(item => item.id === 'art-comment-like-1')?.read).toBe(true)
+    expect(state.interactions.items.value.find(item => item.id === 'art-comment-like-1')?.read).toBe(true)
+    expect(state.likesUnreadCount.value).toBe(0)
+    expect(state.interactionsUnreadCount.value).toBe(0)
+    expect(centerStore.notificationUnreadTotal).toBe(0)
+  } finally { scope.stop() }
+})
