@@ -167,7 +167,7 @@ export default {
           inverted: '最低价不能高于最高价'
         }
       },
-      sort: { latest: '最新', price: '价格' },
+      sort: { latest: '最新', sales: '销量最高', rating: '评分最高', price: '价格' },
       // 搜索入口在顶栏，这里只剩'搜完之后'的提示与出口
       search: {
         resultsFor: '“{keyword}” 的搜索结果',

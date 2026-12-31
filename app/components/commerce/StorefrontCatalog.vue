@@ -18,6 +18,7 @@ import { usePageLoadState } from '../../composables/ui/usePageLoadState'
 import { useReducedMotion } from '../../composables/ui/useReducedMotion'
 import { useViewportPinnedBar } from '../../composables/ui/useViewportPinnedBar'
 import {
+  STOREFRONT_SORTS,
   childCategories,
   parseStorefrontFilters,
   rootCategories,
@@ -35,8 +36,6 @@ const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 
-const SORTS: readonly StorefrontSort[] = ['latest', 'price_asc', 'price_desc']
-
 function queryValue(value: unknown): string | undefined {
   const raw = Array.isArray(value) ? value[0] : value
   return typeof raw === 'string' && raw ? raw : undefined
@@ -45,7 +44,7 @@ function queryValue(value: unknown): string | undefined {
 const categoryId = computed(() => queryValue(route.query.category) ?? null)
 const sort = computed<StorefrontSort>(() => {
   const raw = queryValue(route.query.sort) as StorefrontSort | undefined
-  return raw && SORTS.includes(raw) ? raw : 'latest'
+  return raw && STOREFRONT_SORTS.includes(raw) ? raw : 'latest'
 })
 const keyword = computed(() => queryValue(route.query.keyword) ?? null)
 const search = ref(keyword.value ?? '')
@@ -481,8 +480,20 @@ watch(shelfMotionKey, () => { shelfTransitioned.value = true })
                 >{{ t('pages.market.sort.latest') }}<md-ripple /></button>
                 <button
                   type="button"
+                  data-testid="market-sort-sales"
+                  :aria-pressed="sort === 'sales_desc'"
+                  @click="applyQuery({ sort: 'sales_desc' })"
+                >{{ t('pages.market.sort.sales') }}<md-ripple /></button>
+                <button
+                  type="button"
+                  data-testid="market-sort-rating"
+                  :aria-pressed="sort === 'rating_desc'"
+                  @click="applyQuery({ sort: 'rating_desc' })"
+                >{{ t('pages.market.sort.rating') }}<md-ripple /></button>
+                <button
+                  type="button"
                   data-testid="market-sort-price"
-                  :aria-pressed="sort !== 'latest'"
+                  :aria-pressed="sort === 'price_asc' || sort === 'price_desc'"
                   @click="togglePriceSort"
                 >{{ priceSortLabel }}<md-ripple /></button>
               </div>
@@ -696,7 +707,8 @@ watch(shelfMotionKey, () => { shelfTransitioned.value = true })
   scrollbar-width: none;
 }
 .storefront-categories::-webkit-scrollbar,
-.storefront-subcategories::-webkit-scrollbar { display: none; }
+.storefront-subcategories::-webkit-scrollbar,
+.storefront-sort::-webkit-scrollbar { display: none; }
 .storefront-categories--fade-right {
   -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 1.25rem), transparent 100%);
   mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 1.25rem), transparent 100%);
@@ -741,14 +753,18 @@ watch(shelfMotionKey, () => { shelfTransitioned.value = true })
   position: relative;
   isolation: isolate;
   display: inline-flex;
+  max-width: 100%;
   align-items: center;
   min-height: 2.25rem;
   gap: 0.1875rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
   padding: 0.1875rem;
   border-radius: var(--md-sys-shape-full);
   background: var(--md-sys-color-surface-container-low);
   font-size: 0.8125rem;
   line-height: 1.25rem;
+  scrollbar-width: none;
 }
 .storefront-sort button {
   position: relative;
@@ -909,6 +925,11 @@ watch(shelfMotionKey, () => { shelfTransitioned.value = true })
 .storefront-price-range__apply:focus-visible,
 .storefront-filter-clear:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 2px; }
 .product-grid--animated { animation: storefront-shelf-enter var(--ui-duration-enter) var(--md-motion-emphasized-decelerate); }
+@media (max-width: 639px) {
+  .storefront-filter-bar__row { flex-wrap: wrap; }
+  .storefront-categories { flex: 1 1 100%; }
+  .storefront-sort { margin-left: 0; }
+}
 @media (max-width: 479px) {
   .storefront-price-range__input { width: 3.75rem; font-size: 0.75rem; }
   .storefront-currency-group,

@@ -171,4 +171,26 @@ describe('storefront api id normalization', () => {
       })
     )
   })
+
+  it.each(['sales_desc', 'rating_desc'] as const)('forwards %s sort query param verbatim', async (sort) => {
+    const fetcher = vi.fn(async () => ({
+      data: { content: [], totalElements: 0, totalPages: 0, number: 0, size: 20 }
+    }))
+
+    await fetchStorefrontProducts(
+      { sort, page: 1, size: 20 },
+      { fetcher: fetcher as unknown as Fetcher }
+    )
+
+    expect(fetcher).toHaveBeenCalledWith(
+      '/api/v1/commerce/storefront/products',
+      expect.objectContaining({
+        query: {
+          sort,
+          page: 1,
+          size: 20
+        }
+      })
+    )
+  })
 })

@@ -420,6 +420,40 @@ describe('MarketPage', () => {
     expect(useRouter().replace).toHaveBeenCalledWith({ query: { category: '7' } })
   })
 
+  it('exposes sales_desc and rating_desc sorts, syncs URL query, and marks only the active sort pressed', async () => {
+    storefront.items.value = [product()]
+    discovery.data.value = { arrivals: [product()], promotions: [], departments: [] }
+    setMockRoute({ query: { category: '7', keyword: '徽章' } })
+    const wrapper = mount(MarketPage, { global })
+
+    await wrapper.get('[data-testid="market-sort-sales"]').trigger('click')
+    expect(useRouter().replace).toHaveBeenCalledWith({
+      query: { category: '7', keyword: '徽章', sort: 'sales_desc' }
+    })
+
+    await wrapper.get('[data-testid="market-sort-rating"]').trigger('click')
+    expect(useRouter().replace).toHaveBeenLastCalledWith({
+      query: { category: '7', keyword: '徽章', sort: 'rating_desc' }
+    })
+
+    setMockRoute({ query: { sort: 'sales_desc' } })
+    const salesView = mount(MarketPage, { global })
+    expect(salesView.find('storefront-discovery-stub').exists()).toBe(false)
+    expect(salesView.get('[data-testid="market-sort-sales"]').attributes('aria-pressed')).toBe('true')
+    expect(salesView.get('[data-testid="market-sort-rating"]').attributes('aria-pressed')).toBe('false')
+    expect(salesView.get('[data-testid="market-sort-latest"]').attributes('aria-pressed')).toBe('false')
+    expect(salesView.get('[data-testid="market-sort-price"]').attributes('aria-pressed')).toBe('false')
+    expect(salesView.get('[data-testid="market-sort-price"]').text()).toBe('价格')
+
+    setMockRoute({ query: { sort: 'rating_desc' } })
+    const ratingView = mount(MarketPage, { global })
+    expect(ratingView.find('storefront-discovery-stub').exists()).toBe(false)
+    expect(ratingView.get('[data-testid="market-sort-rating"]').attributes('aria-pressed')).toBe('true')
+    expect(ratingView.get('[data-testid="market-sort-sales"]').attributes('aria-pressed')).toBe('false')
+    expect(ratingView.get('[data-testid="market-sort-latest"]').attributes('aria-pressed')).toBe('false')
+    expect(ratingView.get('[data-testid="market-sort-price"]').attributes('aria-pressed')).toBe('false')
+  })
+
   it('has no search box of its own — the topbar owns that entry point', () => {
     const wrapper = mount(MarketPage, { global })
 
