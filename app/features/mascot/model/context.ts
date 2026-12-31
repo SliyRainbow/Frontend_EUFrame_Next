@@ -2,6 +2,7 @@
  * 看板娘页面上下文与手持木牌文案推导模型。
  */
 import type { MascotSignValue } from '../engine/types'
+import { isEnglishLocale } from '../../../utils/locale'
 
 export type MascotChannelKind = 'video' | 'music' | 'literature' | 'gallery' | 'games'
 
@@ -27,10 +28,6 @@ const CHANNEL_LABELS_EN: Record<MascotChannelKind, string> = {
   literature: 'literature archive',
   gallery: 'gallery archive',
   games: 'games archive'
-}
-
-function isEnglishLocale(locale?: string): boolean {
-  return Boolean(locale && locale.toLowerCase().startsWith('en'))
 }
 
 /** 在创作编辑台、私信会话、安全设置等沉浸工作区自动避让隐藏，避免干扰表单与私密输入。 */

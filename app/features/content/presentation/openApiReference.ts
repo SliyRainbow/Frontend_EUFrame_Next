@@ -14,6 +14,7 @@ import type {
   RawOpenApiParameter,
   RawOpenApiSchema
 } from '../model/openApiReference'
+import { isEnglishLocale } from '../../../utils/locale'
 
 const HTTP_METHODS: readonly Lowercase<OpenApiHttpMethod>[] = ['get', 'post', 'put', 'patch', 'delete']
 const SCHEMA_REF_PREFIX = '#/components/schemas/'
@@ -25,10 +26,6 @@ interface FallbackDomain {
   key: string
   title: string
   description: string
-}
-
-function isEnglishLocale(locale?: string): boolean {
-  return Boolean(locale && locale.toLowerCase().startsWith('en'))
 }
 
 const FALLBACK_DOMAINS_ZH: readonly FallbackDomain[] = [
