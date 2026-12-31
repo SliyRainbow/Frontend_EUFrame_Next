@@ -1,33 +1,42 @@
 <script setup lang="ts">
 import LoadErrorState from '../../../../components/ui/LoadErrorState.vue'
 /**
- * 小说的单章阅读页：轻简开放式版心、阅读排版偏好、上一章 / 下一章、目录。
- * 评论、点赞等互动都在作品页。
+ * 小说的单章阅读页：轻简开放式版心、阅读排版偏好、上一章 / 下一章、目录与章末折叠作品评论。
  *
  * 目录交互严格归属内容层，不遮盖全站顶栏与侧栏：
  * - 桌面与平板（>= 640px）：从顶栏「目录」按钮正下方展开双列浮层卡片；
  * - 窄屏手机（< 640px）：从内容区底部上滑出半屏 Bottom Sheet。
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { createError, navigateTo, useAsyncData, useI18n, useRequestFetch, useRoute, useRuntimeConfig } from '#imports'
+import { createError, navigateTo, useAsyncData, useI18n, useRequestFetch, useRoute, useRouter, useRuntimeConfig } from '#imports'
 import RichTextContent from '../../../../components/shared/RichTextContent.vue'
+import CommentPanel from '../../../../components/content/detail/CommentPanel.vue'
 import ContentRatingGate from '../../../../components/content/detail/ContentRatingGate.vue'
 import LiteratureReaderSettings from '../../../../components/content/detail/LiteratureReaderSettings.vue'
 import LiteratureTableOfContents from '../../../../components/content/detail/LiteratureTableOfContents.vue'
+import ReportDialog from '../../../../components/moderation/ReportDialog.vue'
 import IconButton from '../../../../components/ui/IconButton.vue'
+import { useAuthDialog } from '../../../../composables/auth/useAuthDialog'
 import { useAuthSession } from '../../../../composables/auth/useAuthSession'
+import { useArticleComments } from '../../../../composables/content/useArticleComments'
 import {
   useLiteratureReaderPreferences,
   useLiteratureReadingProgress
 } from '../../../../composables/content/useLiteratureReaderPreferences'
+import { useReportDialog } from '../../../../composables/moderation/useReportDialog'
+import { useSiteSettings } from '../../../../composables/system/useSiteSettings'
+import { useFeedback } from '../../../../composables/ui/useFeedback'
+import { useRequestScope } from '../../../../composables/ui/useRequestScope'
 import { useSeo } from '../../../../composables/ui/useSeo'
 import { useReducedMotion } from '../../../../composables/ui/useReducedMotion'
 import { useViewportPinnedBar } from '../../../../composables/ui/useViewportPinnedBar'
 import { useViewHistoryRecording } from '../../../../composables/recommendation/useViewHistoryRecording'
+import { fetchArticleComments } from '../../../../features/content/api/articleActions'
 import {
   isArticleNotFoundError,
   isArticleRatingRestrictedError,
   ratingRestrictedErrorPayload,
+  type ArticleCommentView,
   type ArticleDetailFetcher
 } from '../../../../features/content/api/articleDetail'
 import { fetchContentArticle } from '../../../../features/content/api/article'
@@ -43,8 +52,13 @@ import { isValidId, routeParamId } from '../../../../utils/id'
 import { UI_TRANSITION_MS } from '../../../../utils/uiMotion'
 
 const { t, locale } = useI18n()
-const { currentUser, sessionKey } = useAuthSession()
+const { isAuthenticated, currentUser, sessionKey } = useAuthSession()
+const { openAuthDialog } = useAuthDialog()
+const feedback = useFeedback()
+const siteSettings = useSiteSettings()
+const report = useReportDialog()
 const route = useRoute()
+const router = useRouter()
 const apiBase = useRuntimeConfig().public.apiBase as string | undefined
 const requestFetch = import.meta.server ? useRequestFetch() as ArticleDetailFetcher : undefined
 const articleId = computed(() => routeParamId(route.params.id))
@@ -303,7 +317,14 @@ async function loadWork(id: string) {
   if (!isValidId(id)) throw notFoundError()
   try {
     const work = mapContentArticleToLiteratureDetail(await fetchContentArticle(id, { baseURL: apiBase, fetcher: requestFetch }), locale.value)
-    return { id: work.id, title: work.title, coverUrl: work.coverUrl, chapters: work.chapters }
+    return {
+      id: work.id,
+      title: work.title,
+      coverUrl: work.coverUrl,
+      chapters: work.chapters,
+      authorId: work.author.id,
+      commentCount: work.commentCount
+    }
   } catch (caught) {
     throw readerError(caught)
   }
@@ -353,6 +374,126 @@ const nextChapterTitle = computed(() => {
   const nextId = ready.value?.chapter.nextChapterId
   return nextId ? ready.value?.work.chapters.find(item => item.id === nextId)?.title ?? '' : ''
 })
+
+const commentsOpen = ref(false)
+const commentList = ref<ArticleCommentView[]>([])
+const comments = computed({
+  get: () => commentList.value,
+  set: value => { commentList.value = value }
+})
+const commentCursor = ref<string | null>(null)
+const commentHasMore = ref(true)
+const commentsPending = ref(false)
+const commentsLoaded = ref(false)
+const commentsError = ref<unknown>(null)
+const commentCountDelta = ref(0)
+const commentIdentity = computed(() => JSON.stringify([articleId.value, sessionKey.value]))
+const commentLoadScope = useRequestScope(commentIdentity)
+
+const isAuthorSelf = computed(() => {
+  const authorId = ready.value?.work.authorId
+  return Boolean(currentUser.value && authorId && String(currentUser.value.id) === authorId)
+})
+const workCommentCount = computed(() => Math.max(0, (ready.value?.work.commentCount ?? 0) + commentCountDelta.value))
+const formattedCommentCount = computed(() => new Intl.NumberFormat(locale.value).format(workCommentCount.value))
+
+const {
+  submitting: commentSubmitting,
+  loadingMore: commentLoadingMore,
+  likingIds: commentLikingIds,
+  expandingIds: commentExpandingIds,
+  pinningIds: commentPinningIds,
+  editingIds: commentEditingIds,
+  expandChildren: expandCommentChildren,
+  totalCount: commentTotalCount,
+  sort: commentSort,
+  submit: submitComment,
+  loadMore: loadMoreComments,
+  changeSort: handleCommentSortChange,
+  toggleLike: toggleCommentLike,
+  removeComment: deleteComment,
+  editComment: handleCommentEdit,
+  togglePin: handleCommentPin
+} = useArticleComments({
+  articleId: () => ready.value?.work.id ?? articleId.value,
+  comments,
+  cursor: commentCursor,
+  hasMore: commentHasMore,
+  apiBase,
+  isAuthenticated,
+  allowCreation: () => siteSettings.settings.value.content.allowComments,
+  count: workCommentCount,
+  onLoginRequired: () => { void openAuthDialog('login') },
+  onCountChange: delta => { commentCountDelta.value += delta },
+  onSubmitSuccess: ({ pending }) => {
+    feedback.success(t(pending ? 'feedback.actions.commentPendingReview' : 'feedback.actions.commentPosted'))
+  },
+  onError: value => feedback.error(value instanceof Error ? value : t('feedback.actions.commentFailed')),
+  onCommentsClosed: () => siteSettings.refresh()
+})
+
+watch(commentIdentity, () => {
+  commentLoadScope.invalidate()
+  commentsOpen.value = false
+  commentList.value = []
+  commentsLoaded.value = false
+  commentsPending.value = false
+  commentsError.value = null
+  commentCountDelta.value = 0
+}, { flush: 'sync' })
+
+async function loadComments() {
+  const id = ready.value?.work.id ?? articleId.value
+  if (!id || commentsPending.value) return
+  const request = commentLoadScope.begin(true)
+  commentsPending.value = true
+  commentsError.value = null
+  try {
+    const page = await fetchArticleComments(id, {
+      apiBase,
+      size: 20,
+      sort: commentSort.value,
+      signal: request.signal
+    })
+    if (!request.current()) return
+    commentList.value = page.items
+    commentCursor.value = page.nextCursor
+    commentHasMore.value = page.hasMore
+    commentsLoaded.value = true
+  } catch (caught) {
+    if (request.current()) commentsError.value = caught
+  } finally {
+    if (request.current()) commentsPending.value = false
+    request.finish()
+  }
+}
+
+async function toggleComments() {
+  const savedScrollTop = readScrollMetrics().scrollTop
+  const next = !commentsOpen.value
+  commentsOpen.value = next
+  if (next && !commentsLoaded.value && !commentsPending.value) {
+    void loadComments()
+  }
+  const previousRestoring = restoringScroll
+  restoringScroll = true
+  try {
+    await nextTick()
+    if (unmounted) return
+    const { scrollTop, scrollHeight, clientHeight } = readScrollMetrics()
+    const maxScroll = Math.max(0, scrollHeight - clientHeight)
+    const targetScrollTop = maxScroll > 0 ? Math.min(savedScrollTop, maxScroll) : savedScrollTop
+    if (scrollTop !== targetScrollTop) {
+      applyScrollTop(targetScrollTop)
+    }
+  } finally {
+    restoringScroll = previousRestoring
+  }
+}
+
+function handleViewUser(userId: string | number) {
+  if (userId) void router.push(`/user/${userId}`)
+}
 
 useViewHistoryRecording(() => ready.value ? articleId.value : null)
 
@@ -414,6 +555,7 @@ watch(
 watch(chapterId, () => {
   tocOpen.value = false
   settingsOpen.value = false
+  commentsOpen.value = false
 })
 
 useSeo({
@@ -657,6 +799,83 @@ function retry() {
             {{ t('literature.reader.end') }}
           </span>
         </nav>
+
+        <section
+          data-testid="literature-chapter-comments-section"
+          :aria-label="t('literature.detail.comments.title')"
+          class="mt-6 px-1 sm:px-4"
+        >
+          <button
+            type="button"
+            data-testid="literature-chapter-comments-toggle"
+            :aria-expanded="commentsOpen"
+            aria-controls="literature-chapter-comments-panel"
+            class="chapter-comments-toggle"
+            @click="toggleComments"
+          >
+            <span class="inline-flex min-w-0 items-center gap-2">
+              <UIcon name="i-lucide-message-square" class="size-4 shrink-0" aria-hidden="true" />
+              <span class="font-semibold">{{ t('literature.detail.comments.title') }}</span>
+              <span
+                data-testid="literature-chapter-comments-count"
+                class="chapter-comments-toggle__meta text-xs tabular-nums"
+              >
+                {{ formattedCommentCount }}
+              </span>
+            </span>
+            <span class="chapter-comments-toggle__meta inline-flex shrink-0 items-center gap-1 text-xs font-medium">
+              <span>{{ t(commentsOpen ? 'literature.reader.collapseComments' : 'literature.reader.expandComments') }}</span>
+              <UIcon :name="commentsOpen ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" class="size-4 shrink-0" aria-hidden="true" />
+            </span>
+          </button>
+
+          <div
+            v-if="commentsOpen"
+            id="literature-chapter-comments-panel"
+            data-testid="literature-chapter-comments-panel"
+            class="mt-3"
+          >
+            <LoadErrorState
+              v-if="commentsError"
+              compact
+              :pending="commentsPending"
+              retry-test-id="literature-chapter-comments-retry"
+              @retry="loadComments"
+            />
+            <CommentPanel
+              v-else
+              deletable
+              editable
+              :pinnable="isAuthorSelf"
+              reportable
+              mentionable
+              multiline
+              :comments="comments"
+              i18n-prefix="literature.detail"
+              :total-count="commentTotalCount"
+              :submitting="commentSubmitting"
+              :has-more="commentHasMore"
+              :loading-more="commentLoadingMore"
+              :liking-ids="commentLikingIds"
+              :expanding-ids="commentExpandingIds"
+              :pinning-ids="commentPinningIds"
+              :editing-ids="commentEditingIds"
+              :loading="commentsPending && !commentsLoaded"
+              :allow-creation="siteSettings.settings.value.content.allowComments"
+              :sort="commentSort"
+              :on-submit-comment="submitComment"
+              @comment-expand-children="expandCommentChildren"
+              @comment-like="toggleCommentLike"
+              @comment-delete="deleteComment"
+              @comment-edit="handleCommentEdit"
+              @comment-pin="handleCommentPin"
+              @load-more="loadMoreComments"
+              @sort-change="handleCommentSortChange"
+              @view-user="handleViewUser"
+              @comment-report="({ commentId }) => report.open({ targetType: 'COMMENT', targetId: commentId })"
+            />
+          </div>
+        </section>
       </div>
     </template>
 
@@ -676,6 +895,13 @@ function retry() {
         </NuxtLink>
       </template>
     </LoadErrorState>
+
+    <ReportDialog
+      :open="report.isOpen.value"
+      :submitting="report.submitting.value"
+      @submit="report.submit"
+      @close="report.close"
+    />
   </div>
 </template>
 
@@ -904,6 +1130,29 @@ function retry() {
 }
 
 .chapter-pager-end {
+  color: var(--reader-on-surface-muted, var(--md-sys-color-on-surface-variant));
+}
+
+.chapter-comments-toggle {
+  display: flex;
+  min-height: 3.25rem;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-radius: var(--md-sys-shape-large);
+  background: var(--reader-surface-container, var(--md-sys-color-surface-container-low));
+  padding: 0.75rem 1rem;
+  font-size: 0.875rem;
+  color: var(--reader-on-surface, var(--md-sys-color-on-surface));
+  transition: background-color var(--ui-duration-fast, 160ms) var(--md-motion-emphasized);
+}
+
+.chapter-comments-toggle:hover {
+  background: var(--reader-surface-container-hover, var(--md-sys-color-surface-container-high));
+}
+
+.chapter-comments-toggle__meta {
   color: var(--reader-on-surface-muted, var(--md-sys-color-on-surface-variant));
 }
 

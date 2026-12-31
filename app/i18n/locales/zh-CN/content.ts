@@ -737,6 +737,7 @@ export default {
       end: '已经是最新一章',
       notFound: '章节不存在或已下架', loadFailed: '章节加载失败',
       retry: '重试', pager: '章节翻页',
+      expandComments: '展开评论', collapseComments: '收起评论',
       settings: {
         trigger: '阅读设置', title: '阅读排版', reset: '恢复默认',
         fontFamily: '字体',

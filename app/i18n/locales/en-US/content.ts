@@ -728,6 +728,7 @@ export default {
       end: 'This is the latest chapter',
       notFound: 'This chapter does not exist or was taken down', loadFailed: 'The chapter could not be loaded',
       retry: 'Try again', pager: 'Chapter navigation',
+      expandComments: 'Show comments', collapseComments: 'Hide comments',
       settings: {
         trigger: 'Reading settings', title: 'Reading appearance', reset: 'Reset',
         fontFamily: 'Typeface',
