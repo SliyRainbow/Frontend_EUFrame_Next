@@ -17,6 +17,7 @@ const props = withDefaults(defineProps<{
   lastSavedAt?: string | null
   autosaveState?: ContentEditorAutosaveState
   disabled?: boolean
+  previewDisabled?: boolean
   conflict?: boolean
   needsReload?: boolean
 }>(), {
@@ -25,11 +26,13 @@ const props = withDefaults(defineProps<{
   lastSavedAt: null,
   autosaveState: 'idle',
   disabled: false,
+  previewDisabled: false,
   conflict: false,
   needsReload: false
 })
 
 const emit = defineEmits<{
+  preview: []
   save: []
   submit: []
   reload: []
@@ -66,7 +69,11 @@ const dirtyStateLabel = computed(() => {
         <span data-testid="editor-dirty-state" class="truncate">{{ dirtyStateLabel }}</span>
         <span v-if="formattedLastSavedAt" data-testid="editor-last-saved" class="truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">· {{ t('creator.editor.autosave.lastSavedAt', { time: formattedLastSavedAt }) }}</span>
       </div>
-      <div class="flex w-full items-center justify-end gap-2 sm:w-auto">
+      <div class="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
+        <button data-testid="editor-preview" type="button" class="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-4 text-sm font-semibold text-[var(--md-sys-color-on-surface)] transition-colors hover:bg-[var(--md-sys-color-surface-container)] disabled:opacity-50 sm:flex-none" :disabled="previewDisabled" @click="emit('preview')">
+          <UIcon name="i-lucide-eye" class="size-4" />
+          {{ t('creator.actions.preview') }}
+        </button>
         <button data-testid="editor-save" type="button" class="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-full bg-[var(--md-sys-color-secondary-container)] px-4 text-sm font-semibold text-[var(--md-sys-color-on-secondary-container)] disabled:opacity-50 sm:flex-none" :disabled="disabled || saving || submitting" @click="emit('save')">
           <UIcon :name="saving ? 'i-lucide-loader-circle' : 'i-lucide-save'" class="size-4" :class="saving ? 'animate-spin motion-reduce:animate-none' : ''" />
           {{ saving ? t('creator.actions.saving') : t('creator.actions.save') }}

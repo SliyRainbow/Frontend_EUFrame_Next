@@ -1,5 +1,15 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { createContentDraft, createVideoEpisode } from '../../../app/features/content/model/draft'
+import {
+  createContentDraft,
+  createGameDownloadLink,
+  createGamePackage,
+  createGameRelease,
+  createGameShowcaseMedia,
+  createLiteratureChapter,
+  createMusicTrack,
+  createVideoEpisode,
+  createVideoSubtitle
+} from '../../../app/features/content/model/draft'
 import ContentEditorShell from '../../../app/components/content/editor/ContentEditorShell.vue'
 import { defaultPublicSettings, normalizePublicSettings, useSiteSettings } from '../../../app/composables/system/useSiteSettings'
 
@@ -335,5 +345,264 @@ describe('ContentEditorShell', () => {
     expect((thirdWrapper.get('[data-testid="content-title-input"]').element as HTMLInputElement).value).toBe('')
     expect(window.localStorage.getItem('euframe:creator-draft:v1:tester:new:GALLERY')).toBeNull()
     window.localStorage.clear()
+  })
+
+  it('opens and closes the formatted draft preview dialog with unsaved title, static tags, and sanitized HTML without calling save or submit', async () => {
+    const createArticle = vi.fn(async () => ({ articleId: '99', version: 0, replayed: false }))
+    const updateArticle = vi.fn(async () => ({ articleId: '99', version: 1, replayed: false }))
+    const draft = createContentDraft('VIDEO')
+    draft.summary = 'Unsaved summary line'
+    draft.tags = ['  Sci-Fi ', 'sci-fi', 'Trailer']
+    draft.bodyHtml = '<p><strong>Bold intro</strong></p><script>window.__xss = 1</script><div data-hide="signin"><p>Members bonus</p></div>'
+    draft.video.episodes.push({
+      ...createVideoEpisode(),
+      title: 'Pilot',
+      subtitles: [
+        { ...createVideoSubtitle([]), assetId: '201', label: '中文' },
+        { ...createVideoSubtitle([]), assetId: '202', languageTag: 'en', label: 'English' }
+      ]
+    })
+
+    const wrapper = mount(ContentEditorShell, {
+      props: {
+        initialDraft: draft,
+        serviceOverrides: { createArticle, updateArticle, autosave: false }
+      },
+      attachTo: document.body,
+      global
+    })
+
+    try {
+      await wrapper.get('[data-testid="content-title-input"]').setValue('Unsaved Preview Title')
+      expect(wrapper.get('[data-testid="editor-preview"]').attributes('disabled')).toBeUndefined()
+
+      await wrapper.get('[data-testid="editor-preview"]').trigger('click')
+      await flushPromises()
+
+      const dialog = document.querySelector('[data-testid="editor-preview-dialog"]')
+      expect(dialog).not.toBeNull()
+      expect(dialog?.querySelector('[data-testid="editor-preview-title"]')?.textContent?.trim()).toBe('Unsaved Preview Title')
+      expect(dialog?.querySelector('[data-testid="editor-preview-summary"]')?.textContent?.trim()).toBe('Unsaved summary line')
+
+      // Tags are normalized (deduplicated/trimmed) and rendered as static non-navigating pills
+      const tagsContainer = dialog?.querySelector('[data-testid="editor-preview-tags"]')
+      expect(tagsContainer?.querySelectorAll('a').length).toBe(0)
+      const tagTexts = Array.from(tagsContainer?.querySelectorAll('span') ?? []).map(el => el.textContent?.trim())
+      expect(tagTexts).toEqual(['#Sci-Fi', '#Trailer'])
+
+      // Body HTML is sanitized (no script tag) and reveals hidden rules
+      const bodyEl = dialog?.querySelector('[data-testid="editor-preview-body"]')
+      expect(bodyEl?.querySelector('script')).toBeNull()
+      expect(bodyEl?.querySelector('strong')?.textContent).toBe('Bold intro')
+      expect(bodyEl?.textContent).toContain('Members bonus')
+
+      // Video episode title and subtitle count appear in the type-specific summary
+      const typeSection = dialog?.querySelector('[data-testid="editor-preview-type-section"]')
+      expect(typeSection?.textContent).toContain('Pilot')
+      expect(typeSection?.textContent).toContain('2 条字幕')
+
+      // Close preview via action button
+      dialog?.querySelector<HTMLButtonElement>('[data-testid="editor-preview-close"]')?.click()
+      await flushPromises()
+      expect(document.querySelector('[data-testid="editor-preview-dialog"]')).toBeNull()
+
+      // Preview never calls save or submit APIs
+      expect(createArticle).not.toHaveBeenCalled()
+      expect(updateArticle).not.toHaveBeenCalled()
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('handles untitled/empty drafts gracefully in preview without triggering validation', async () => {
+    const createArticle = vi.fn(async () => ({ articleId: '100', version: 0, replayed: false }))
+    const wrapper = mount(ContentEditorShell, {
+      props: {
+        initialDraft: createContentDraft('MUSIC'),
+        serviceOverrides: { createArticle, autosave: false }
+      },
+      attachTo: document.body,
+      global
+    })
+
+    try {
+      await wrapper.get('[data-testid="editor-preview"]').trigger('click')
+      await flushPromises()
+
+      const dialog = document.querySelector('[data-testid="editor-preview-dialog"]')
+      expect(dialog).not.toBeNull()
+      expect(dialog?.querySelector('[data-testid="editor-preview-title"]')?.textContent?.trim()).toBe('未命名草稿')
+      expect(dialog?.querySelector('[data-testid="editor-preview-body"]')?.textContent).toContain('暂未填写正文内容')
+      expect(dialog?.querySelector('[data-testid="editor-preview-type-section"]')?.textContent).toContain('暂未添加曲目')
+      expect(wrapper.find('[data-testid="editor-error"]').exists()).toBe(false)
+      expect(createArticle).not.toHaveBeenCalled()
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('previews LITERATURE chapters with word counts, chapter switching, and unloaded chapter body notices', async () => {
+    const createArticle = vi.fn(async () => ({ articleId: '101', version: 0, replayed: false }))
+    const draft = createContentDraft('LITERATURE', { firstChapterTitle: '第一章 启程' })
+    draft.title = '星海长歌'
+    draft.bodyHtml = '<p>作品简介正文</p>'
+    draft.literature.chapters[0]!.bodyHtml = '<p>第一段文字</p><script>alert(1)</script>'
+    const unloadedChapter = {
+      ...createLiteratureChapter('第二章 远航'),
+      chapterId: 'ch-2',
+      bodyHtml: null,
+      savedBodyHtml: null,
+      wordCount: 1234
+    }
+    draft.literature.chapters.push(unloadedChapter)
+
+    const wrapper = mount(ContentEditorShell, {
+      props: {
+        initialDraft: draft,
+        serviceOverrides: { createArticle, autosave: false }
+      },
+      attachTo: document.body,
+      global
+    })
+
+    try {
+      await wrapper.get('[data-testid="editor-preview"]').trigger('click')
+      await flushPromises()
+
+      const dialog = document.querySelector('[data-testid="editor-preview-dialog"]')
+      expect(dialog).not.toBeNull()
+      expect(dialog?.querySelector('[data-testid="editor-preview-literature-summary"]')?.textContent).toContain('共 2 章')
+      expect(dialog?.querySelector('[data-testid="editor-preview-literature-summary"]')?.textContent).toContain('1247 字')
+
+      // Chapter 1 is selected by default with sanitized reading body
+      const ch0Btn = dialog?.querySelector<HTMLButtonElement>('[data-testid="editor-preview-chapter-0"]')
+      const ch1Btn = dialog?.querySelector<HTMLButtonElement>('[data-testid="editor-preview-chapter-1"]')
+      expect(ch0Btn?.getAttribute('aria-pressed')).toBe('true')
+      expect(ch0Btn?.textContent).toContain('13 字')
+      expect(ch1Btn?.textContent).toContain('1234 字')
+
+      const chapterContent = dialog?.querySelector('[data-testid="editor-preview-chapter-content"]')
+      expect(chapterContent?.textContent).toContain('第一段文字')
+      expect(chapterContent?.querySelector('script')).toBeNull()
+      expect(chapterContent?.querySelector('[data-testid="editor-preview-chapter-unloaded"]')).toBeNull()
+
+      // Switch to Chapter 2 whose bodyHtml is null -> shows unloaded notice instead of empty body
+      ch1Btn?.click()
+      await flushPromises()
+
+      expect(ch1Btn?.getAttribute('aria-pressed')).toBe('true')
+      expect(dialog?.querySelector('[data-testid="editor-preview-chapter-unloaded"]')?.textContent).toContain('尚未载入')
+      expect(createArticle).not.toHaveBeenCalled()
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('renders type-specific preview summaries for MUSIC, GALLERY, and GAME drafts', async () => {
+    const musicDraft = createContentDraft('MUSIC')
+    musicDraft.title = '夜色专辑'
+    musicDraft.music.albumTitle = 'Midnight Echoes'
+    musicDraft.music.albumArtist = 'Luna'
+    musicDraft.music.releaseDate = '2026-05-01'
+    musicDraft.music.tracks.push({ ...createMusicTrack(0), title: 'Opening Theme', artist: 'Luna' })
+
+    const musicWrapper = mount(ContentEditorShell, {
+      props: { initialDraft: musicDraft, serviceOverrides: { autosave: false } },
+      attachTo: document.body,
+      global
+    })
+    try {
+      await musicWrapper.get('[data-testid="editor-preview"]').trigger('click')
+      await flushPromises()
+      const musicSection = document.querySelector('[data-testid="editor-preview-type-section"]')?.textContent ?? ''
+      expect(musicSection).toContain('Midnight Echoes')
+      expect(musicSection).toContain('Luna')
+      expect(musicSection).toContain('Opening Theme')
+    } finally {
+      musicWrapper.unmount()
+    }
+
+    const galleryDraft = createContentDraft('GALLERY')
+    galleryDraft.title = '概念画集'
+    galleryDraft.gallery.layout = 'GRID'
+    galleryDraft.gallery.images = [{ assetId: '301', title: '封面草图', caption: '初版线稿', altText: '' }]
+
+    const galleryWrapper = mount(ContentEditorShell, {
+      props: { initialDraft: galleryDraft, serviceOverrides: { autosave: false } },
+      attachTo: document.body,
+      global
+    })
+    try {
+      await galleryWrapper.get('[data-testid="editor-preview"]').trigger('click')
+      await flushPromises()
+      const gallerySection = document.querySelector('[data-testid="editor-preview-type-section"]')?.textContent ?? ''
+      expect(gallerySection).toContain('网格')
+      expect(gallerySection).toContain('1 张图片')
+      expect(gallerySection).toContain('封面草图')
+      expect(gallerySection).toContain('初版线稿')
+    } finally {
+      galleryWrapper.unmount()
+    }
+
+    const gameDraft = createContentDraft('GAME')
+    gameDraft.title = '星际旅人'
+    gameDraft.game.developer = 'Starlight Studio'
+    gameDraft.game.engine = 'Godot 4'
+    gameDraft.game.media = [createGameShowcaseMedia('401', 'IMAGE', 'Screenshot 1')]
+    const release = createGameRelease()
+    release.versionName = '1.2.0'
+    release.packages.push(createGamePackage('501'))
+    release.links.push({ ...createGameDownloadLink(), label: 'Mirror', url: 'https://pan.baidu.com/s/test' })
+    gameDraft.game.releases = [release]
+
+    const gameWrapper = mount(ContentEditorShell, {
+      props: { initialDraft: gameDraft, serviceOverrides: { autosave: false } },
+      attachTo: document.body,
+      global
+    })
+    try {
+      await gameWrapper.get('[data-testid="editor-preview"]').trigger('click')
+      await flushPromises()
+      const gameSection = document.querySelector('[data-testid="editor-preview-type-section"]')?.textContent ?? ''
+      expect(gameSection).toContain('Starlight Studio')
+      expect(gameSection).toContain('Godot 4')
+      expect(gameSection).toContain('1 项宣传素材')
+      expect(gameSection).toContain('1.2.0')
+      expect(gameSection).toContain('1 个文件 · 1 个链接')
+    } finally {
+      gameWrapper.unmount()
+    }
+  })
+
+  it('disables the preview button only while formLocked is true and keeps it enabled while saving', async () => {
+    let finishSubmit!: () => void
+    const createArticle = vi.fn(() => new Promise<{ articleId: string; version: number; replayed: boolean }>((resolve) => {
+      finishSubmit = () => resolve({ articleId: '102', version: 0, replayed: false })
+    }))
+    const draft = createContentDraft('VIDEO')
+    draft.title = 'Submitting video'
+    draft.video.episodes.push({ ...createVideoEpisode(), title: 'Ep 1', videoAssetId: '123456789012345678' })
+    const saved = structuredClone(draft)
+    saved.id = '102'
+
+    const wrapper = mount(ContentEditorShell, {
+      props: {
+        initialDraft: draft,
+        serviceOverrides: { createArticle, fetchArticle: vi.fn(async () => saved), autosave: false }
+      },
+      global
+    })
+
+    expect(wrapper.get('[data-testid="editor-preview"]').attributes('disabled')).toBeUndefined()
+    await wrapper.get('[data-testid="editor-submit"]').trigger('click')
+    await flushPromises()
+
+    // While submitting, formLocked is true so preview is disabled
+    expect(wrapper.get('[data-testid="editor-preview"]').attributes('disabled')).toBeDefined()
+
+    finishSubmit()
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="editor-preview"]').attributes('disabled')).toBeUndefined()
   })
 })
