@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, toRef } from 'vue'
 import { useI18n } from '#imports'
 import ArticleDownloadSettings from './ArticleDownloadSettings.vue'
 import CommonFieldsForm from './CommonFieldsForm.vue'
+import ContentDraftPreviewDialog from './ContentDraftPreviewDialog.vue'
 import EditorStatusBar from './EditorStatusBar.vue'
 import GalleryImageEditor from './GalleryImageEditor.vue'
 import GameContentEditor from './GameContentEditor.vue'
@@ -65,6 +66,7 @@ const autosaveState = editor.autosaveState
 const recoverableDraft = editor.recoverableDraft
 const galleryEditor = ref<InstanceType<typeof GalleryImageEditor> | null>(null)
 const confirmingDiscard = ref(false)
+const previewOpen = ref(false)
 const recoveryMessage = computed(() => {
   if (!recoverableDraft.value) return ''
   const formattedTime = formatBusinessTimestamp(recoverableDraft.value.savedAt, {
@@ -327,12 +329,16 @@ onBeforeUnmount(() => {
       :last-saved-at="lastSavedAt"
       :autosave-state="autosaveState"
       :disabled="reloading || discarding || needsReload || inlineUploadsPending"
+      :preview-disabled="formLocked"
       :needs-reload="needsReload"
       :conflict="Boolean(conflict)"
+      @preview="previewOpen = true"
       @save="save"
       @submit="submit"
       @reload="reload"
     />
+
+    <ContentDraftPreviewDialog :open="previewOpen" :draft="draft" @close="previewOpen = false" />
 
     <ModalDialog :open="confirmingDiscard" data-testid="editor-discard-dialog" icon="i-lucide-undo-2" :title="t('creator.editor.notice.confirmDiscardTitle')" @close="confirmingDiscard = false">
       <p class="ui-dialog-lead">{{ t('creator.editor.notice.confirmDiscard') }}</p>

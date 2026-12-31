@@ -1028,7 +1028,7 @@ export default {
     },
     new: { seoTitle: 'New Work', seoDescription: 'Create a draft.', title: 'Choose a content type', description: 'The content type cannot be changed after creation. Choose the structure for this work.' },
     edit: { seoTitle: 'Edit Work', seoDescription: 'Edit a draft.', loadFailed: 'Editable content could not be loaded' },
-    actions: { new: 'New work', edit: 'Edit', retry: 'Try again', back: 'Back to Creator Center', changeType: 'Choose another content type', save: 'Save draft', saving: 'Saving', submit: 'Submit for review', publish: 'Publish', submitRevision: 'Submit revision', applyRevision: 'Update work', submitting: 'Submitting', reload: 'Load latest version' },
+    actions: { new: 'New work', edit: 'Edit', retry: 'Try again', back: 'Back to Creator Center', changeType: 'Choose another content type', preview: 'Preview', save: 'Save draft', saving: 'Saving', submit: 'Submit for review', publish: 'Publish', submitRevision: 'Submit revision', applyRevision: 'Update work', submitting: 'Submitting', reload: 'Load latest version' },
     revisionStatus: { DRAFT: 'Revision not submitted', IN_REVIEW: 'Revision in review', REJECTED: 'Revision rejected' },
     status: { DRAFT: 'Draft', IN_REVIEW: 'In review', REJECTED: 'Rejected', PUBLISHED: 'Published', ARCHIVED: 'Archived' },
     types: {
@@ -1053,6 +1053,25 @@ export default {
         messageFallback: 'An unsaved local draft backup was found. Restore it or discard it.',
         restore: 'Restore draft',
         discard: 'Discard'
+      },
+      preview: {
+        dialogTitle: 'Draft preview',
+        close: 'Close preview',
+        untitled: 'Untitled draft',
+        untitledItem: 'Untitled',
+        emptyBody: 'No body content yet.',
+        emptyChapters: 'No chapters added yet.',
+        emptyChapterBody: 'This chapter has no text yet.',
+        chapterUnloaded: 'This chapter’s body has not been loaded yet. Open it in the editor to load its text for preview.',
+        emptyEpisodes: 'No video episodes added yet.',
+        subtitleCount: '{count} subtitles',
+        emptyTracks: 'No tracks added yet.',
+        emptyImages: 'No gallery images added yet.',
+        imageCount: '{count} images',
+        noCaption: 'No caption',
+        mediaCount: '{count} showcase items',
+        emptyReleases: 'No versions added yet.',
+        releaseResources: '{packages} files · {links} links'
       },
       notice: {
         inReview: 'This work is in review. Saving a draft withdraws it; submitting again puts the new version back in the queue.',

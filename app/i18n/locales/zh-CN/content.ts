@@ -1049,7 +1049,7 @@ export default {
     },
     new: { seoTitle: '新建作品', seoDescription: '创建作品草稿。', title: '选择作品类型', description: '作品类型创建后不可更改，请选择本次要编辑的内容结构。' },
     edit: { seoTitle: '编辑作品', seoDescription: '编辑作品草稿。', loadFailed: '无法加载可编辑内容' },
-    actions: { new: '新建作品', edit: '编辑', retry: '重试', back: '返回创作中心', changeType: '重新选择作品类型', save: '保存草稿', saving: '保存中', submit: '提交审核', publish: '发布', submitRevision: '提交修订', applyRevision: '更新作品', submitting: '提交中', reload: '载入最新版本' },
+    actions: { new: '新建作品', edit: '编辑', retry: '重试', back: '返回创作中心', changeType: '重新选择作品类型', preview: '预览', save: '保存草稿', saving: '保存中', submit: '提交审核', publish: '发布', submitRevision: '提交修订', applyRevision: '更新作品', submitting: '提交中', reload: '载入最新版本' },
     revisionStatus: { DRAFT: '修订稿未提交', IN_REVIEW: '修订审核中', REJECTED: '修订被退回' },
     status: { DRAFT: '草稿', IN_REVIEW: '审核中', REJECTED: '已驳回', PUBLISHED: '已发布', ARCHIVED: '已归档' },
     types: {
@@ -1074,6 +1074,25 @@ export default {
         messageFallback: '检测到未保存的本地草稿备份，你可以恢复它或将其丢弃。',
         restore: '恢复草稿',
         discard: '丢弃'
+      },
+      preview: {
+        dialogTitle: '草稿预览',
+        close: '关闭预览',
+        untitled: '未命名草稿',
+        untitledItem: '未命名',
+        emptyBody: '暂未填写正文内容。',
+        emptyChapters: '暂未添加章节。',
+        emptyChapterBody: '本章节暂未填写正文。',
+        chapterUnloaded: '该章节正文尚未载入，请在编辑器中打开该章节以载入正文后预览。',
+        emptyEpisodes: '暂未添加视频分集。',
+        subtitleCount: '{count} 条字幕',
+        emptyTracks: '暂未添加曲目。',
+        emptyImages: '暂未添加图集图片。',
+        imageCount: '{count} 张图片',
+        noCaption: '无说明',
+        mediaCount: '{count} 项宣传素材',
+        emptyReleases: '暂未添加版本。',
+        releaseResources: '{packages} 个文件 · {links} 个链接'
       },
       notice: {
         inReview: '作品正在审核中。保存草稿会撤回审核；改好后再次提交，会以新内容重新排队。',
