@@ -11,6 +11,7 @@ import { navigationGroups as defaultGroups } from '../../config/navigation'
 import { useDialogFocusTrap } from '../../composables/ui/useDialogFocusTrap'
 import { useSidebarState } from '../../composables/ui/useSidebarState'
 import { provideFooterDock } from '../../composables/ui/useFooterDock'
+import { provideScrollPadding } from '../../composables/ui/useScrollPadding'
 import { prefersReducedMotion } from '../../composables/ui/useReducedMotion'
 import { useThemeEditor } from '../../composables/theme/useThemeEditor'
 import { useUserTheme } from '../../composables/theme/useUserTheme'
@@ -52,6 +53,11 @@ const {
   height: footerHeight,
   reveal: revealFooter
 } = provideFooterDock(contentElement, footerDock, footerActions)
+// <main> 内新增吸顶栏或固定浮层时请调用 useScrollPaddingOffset() 注册高度，避免键盘焦点被遮挡（WCAG 2.2 SC 2.4.11）。
+const {
+  topOffset: scrollPaddingTopOffset,
+  bottomOffset: scrollPaddingBottomOffset
+} = provideScrollPadding()
 
 // 私信页在主区内使用 100% 视口高度的会话双栏布局，移动端不在会话窗底部追加静态页脚。
 const isFullViewportMainRoute = computed(() =>
@@ -98,7 +104,9 @@ if (import.meta.client) {
 const sidebarWidthStyle = computed(() => ({
   '--sidebar-width': isCollapsed.value ? SIDEBAR_COLLAPSED_WIDTH : SIDEBAR_EXPANDED_WIDTH,
   '--footer-dock-height': `${footerHeight.value}px`,
-  '--footer-dock-visible-height': footerHidden.value ? '0px' : `${footerHeight.value}px`
+  '--footer-dock-visible-height': footerHidden.value ? '0px' : `${footerHeight.value}px`,
+  '--scroll-padding-top-offset': scrollPaddingTopOffset.value,
+  '--scroll-padding-bottom-offset': scrollPaddingBottomOffset.value
 }))
 
 const shellElement = ref<HTMLElement | null>(null)
@@ -357,19 +365,29 @@ function skipToMainContent(event: MouseEvent) {
 .app-shell {
   transition: --sidebar-width 300ms var(--md-motion-emphasized);
 }
+/* New sticky bars inside <main> should register via useScrollPaddingOffset() so scroll-padding stays in sync. */
+.app-content {
+  scroll-padding-top: var(--scroll-padding-top-offset, 0px);
+  scroll-padding-bottom: var(--scroll-padding-bottom-offset, 0px);
+}
 .app-footer-dock {
   flex-shrink: 0;
   background: var(--md-sys-color-surface-container-low);
 }
 .footer-actions:empty { display: none; }
+@media (min-width: 1024px) {
+  .app-content {
+    padding-bottom: calc(1.25rem + var(--scroll-padding-bottom-offset, 0px));
+  }
+}
 @media (max-width: 1023px) {
   .app-shell {
     height: 100vh;
     height: 100dvh;
   }
   .app-content {
-    padding-bottom: calc(var(--footer-dock-height) + 1rem);
-    scroll-padding-bottom: calc(var(--footer-dock-height) + 1rem);
+    padding-bottom: calc(var(--footer-dock-height) + var(--scroll-padding-bottom-offset, 0px) + 1rem);
+    scroll-padding-bottom: calc(var(--footer-dock-height) + var(--scroll-padding-bottom-offset, 0px) + 1rem);
   }
   .app-footer-dock {
     position: absolute;
@@ -391,8 +409,8 @@ function skipToMainContent(event: MouseEvent) {
 }
 @media (min-width: 640px) and (max-width: 1023px) {
   .app-content {
-    padding-bottom: calc(var(--footer-dock-height) + 1.25rem);
-    scroll-padding-bottom: calc(var(--footer-dock-height) + 1.25rem);
+    padding-bottom: calc(var(--footer-dock-height) + var(--scroll-padding-bottom-offset, 0px) + 1.25rem);
+    scroll-padding-bottom: calc(var(--footer-dock-height) + var(--scroll-padding-bottom-offset, 0px) + 1.25rem);
   }
 }
 

@@ -17,6 +17,7 @@ import type { StorefrontDiscoveryHandle } from '../../composables/commerce/useSt
 import { usePageLoadState } from '../../composables/ui/usePageLoadState'
 import { useReducedMotion } from '../../composables/ui/useReducedMotion'
 import { useViewportPinnedBar } from '../../composables/ui/useViewportPinnedBar'
+import { useScrollPaddingOffset } from '../../composables/ui/useScrollPadding'
 import {
   STOREFRONT_SORTS,
   childCategories,
@@ -114,6 +115,7 @@ const {
   fullBleed: true,
   pinAtRest: false
 })
+useScrollPaddingOffset(filterBarRef)
 
 let stickyContainer: HTMLElement | null = null
 

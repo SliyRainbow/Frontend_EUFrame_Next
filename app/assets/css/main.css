@@ -401,7 +401,8 @@ html[data-sidebar-transitioning="true"] [data-sidebar-culled="true"] {
 /* 吸顶筛选栏（首页频道栏、五分区筛选栏与商城筛选栏统一 M3 On-Scroll 规范）：
    - 未吸顶时保持实色 surface 无痕融入画布；用同色向上/左右微封边消除分数缩放亚像素裁剪裂隙；
    - 吸顶后（data-stuck="true"）取消生硬且会在右侧 10px 透明滚动条轨道处截断的 1px 底边横线，
-     切换为两端向宿主底色羽化收边的微提亮半透明毛玻璃表面，并通过 ::after 投射纯向下单向漫射底影。 */
+     切换为两端向宿主底色羽化收边的微提亮半透明毛玻璃表面，并通过 ::after 投射纯向下单向漫射底影；
+   - 任何新增的 <main> 内吸顶栏请同步调用 useScrollPaddingOffset() 注册高度，确保滚动聚焦不被遮挡（WCAG 2.2 SC 2.4.11）。 */
 [data-testid="content-feed-header"],
 [data-testid="home-channel-panel"],
 [data-testid="market-filter-bar"] {

@@ -30,6 +30,7 @@ import { useRequestScope } from '../../../../composables/ui/useRequestScope'
 import { useSeo } from '../../../../composables/ui/useSeo'
 import { useReducedMotion } from '../../../../composables/ui/useReducedMotion'
 import { useViewportPinnedBar } from '../../../../composables/ui/useViewportPinnedBar'
+import { useScrollPaddingOffset } from '../../../../composables/ui/useScrollPadding'
 import { useViewHistoryRecording } from '../../../../composables/recommendation/useViewHistoryRecording'
 import { fetchArticleComments } from '../../../../features/content/api/articleActions'
 import {
@@ -96,6 +97,7 @@ const {
   fullBleed: false,
   pinAtRest: false
 })
+useScrollPaddingOffset(chapterToolbarRef)
 
 function toggleToc() {
   const next = !tocOpen.value

@@ -2,6 +2,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from '#imports'
 import { useViewportPinnedBar } from '../../../composables/ui/useViewportPinnedBar'
+import { useScrollPaddingOffset } from '../../../composables/ui/useScrollPadding'
 
 interface RevisionStatus {
   canSave: boolean
@@ -27,6 +28,7 @@ const EDITOR = 'admin.content.review.moderatorEditor'
 const toolbar = ref<HTMLElement | null>(null)
 const spacer = ref<HTMLElement | null>(null)
 const { isPinned, pinnedStyle, spacerStyle } = useViewportPinnedBar(toolbar, spacer, { fullBleed: true })
+useScrollPaddingOffset(toolbar)
 
 // Material Web 会尝试聚焦首个未禁用的菜单项，桌面端需移除已在工具栏展示的操作。
 const compactActions = ref(false)

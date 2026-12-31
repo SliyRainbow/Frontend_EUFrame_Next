@@ -5,6 +5,7 @@ import type { ContentType } from '../../../features/content/api/taxonomy'
 import { useContentDiscovery, type ContentDiscoveryOrder } from '../../../composables/content/useContentDiscovery'
 import { useContentTaxonomyCatalog } from '../../../composables/content/useContentTaxonomyCatalog'
 import { useViewportPinnedBar } from '../../../composables/ui/useViewportPinnedBar'
+import { useScrollPaddingOffset } from '../../../composables/ui/useScrollPadding'
 
 const props = defineProps<{
   type: ContentType
@@ -24,6 +25,7 @@ const {
   fullBleed: true,
   pinAtRest: false
 })
+useScrollPaddingOffset(headerRef)
 const { category, sort, section } = useContentDiscovery(props.type)
 const { catalog } = useContentTaxonomyCatalog()
 const categories = computed(() => catalog.value.terms
