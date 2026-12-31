@@ -18,6 +18,7 @@ import {
 } from '../../config/adminSettingsCatalog'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useMerchantWorkspace } from '../../composables/commerce/useMerchantWorkspace'
+import { useCombobox } from '../../composables/ui/useCombobox'
 import { useDialogFocusTrap } from '../../composables/ui/useDialogFocusTrap'
 
 interface CommandFieldTerm {
@@ -60,7 +61,6 @@ const isMerchant = computed(() => props.scope === 'merchant')
 
 const isOpen = ref(false)
 const keyword = ref('')
-const activeIndex = ref(0)
 const triggerRef = ref<HTMLButtonElement | null>(null)
 const panelRef = ref<HTMLElement | null>(null)
 const inputRef = ref<HTMLInputElement | null>(null)
@@ -199,8 +199,26 @@ const groupedResults = computed<CommandGroup[]>(() => {
   return Array.from(map.values())
 })
 
+const hasResults = computed(() => isOpen.value && groupedResults.value.length > 0)
+const {
+  activeIndex,
+  inputAttrs: comboboxInputAttrs,
+  listboxAttrs: comboboxListboxAttrs,
+  optionAttrs: comboboxOptionAttrs,
+  groupAttrs: comboboxGroupAttrs,
+  groupLabelId: comboboxGroupLabelId,
+  moveActive: moveComboboxActive,
+  setActiveIndex: setComboboxActiveIndex,
+  resetActive: resetComboboxActive
+} = useCombobox({
+  isOpen: hasResults,
+  itemCount: () => flatResults.value.length,
+  idPrefix: () => (isMerchant.value ? 'merchant-command-palette' : 'admin-command-palette'),
+  initialIndex: 0
+})
+
 watch(keyword, () => {
-  activeIndex.value = 0
+  resetComboboxActive(0)
 })
 
 watch(() => route.fullPath, () => {
@@ -220,7 +238,7 @@ async function open() {
     return
   }
   isOpen.value = true
-  activeIndex.value = 0
+  resetComboboxActive(0)
   await nextTick()
 }
 
@@ -228,7 +246,7 @@ function close() {
   if (!isOpen.value) return
   isOpen.value = false
   keyword.value = ''
-  activeIndex.value = 0
+  resetComboboxActive(0)
 }
 
 const { handleKeydown: handleDialogKeydown } = useDialogFocusTrap({
@@ -242,7 +260,7 @@ const { handleKeydown: handleDialogKeydown } = useDialogFocusTrap({
 
 function clearQuery() {
   keyword.value = ''
-  activeIndex.value = 0
+  resetComboboxActive(0)
   inputRef.value?.focus()
 }
 
@@ -254,12 +272,7 @@ function selectEntry(entry: CommandEntry | undefined) {
 }
 
 function moveActive(delta: number) {
-  const total = flatResults.value.length
-  if (total === 0) return
-  const next = activeIndex.value + delta
-  if (next < 0) activeIndex.value = total - 1
-  else if (next >= total) activeIndex.value = 0
-  else activeIndex.value = next
+  if (moveComboboxActive(delta) < 0) return
   scrollActiveIntoView()
 }
 
@@ -358,6 +371,7 @@ defineExpose({ open, close })
             <input
               ref="inputRef"
               v-model="keyword"
+              v-bind="comboboxInputAttrs"
               :data-testid="isMerchant ? 'merchant-command-input' : 'admin-command-input'"
               type="search"
               autocomplete="off"
@@ -392,24 +406,27 @@ defineExpose({ open, close })
           <div
             v-if="groupedResults.length > 0"
             ref="resultsRef"
+            v-bind="comboboxListboxAttrs"
             data-testid="topbar-search-suggestions"
-            role="listbox"
             class="max-h-[min(25rem,60vh)] overflow-y-auto p-2"
           >
             <section
               v-for="group in groupedResults"
               :key="group.key"
+              v-bind="comboboxGroupAttrs(group.key)"
               class="mb-2 last:mb-0"
             >
-              <div class="px-2.5 pt-1.5 pb-1 text-[11px] font-semibold tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
+              <div
+                :id="comboboxGroupLabelId(group.key)"
+                class="px-2.5 pt-1.5 pb-1 text-[11px] font-semibold tracking-wider text-[var(--md-sys-color-on-surface-variant)]"
+              >
                 {{ group.label }}
               </div>
-              <ul class="space-y-0.5">
+              <ul role="none" class="space-y-0.5">
                 <li
                   v-for="item in group.items"
                   :key="item.id"
-                  role="option"
-                  :aria-selected="item.flatIndex === activeIndex"
+                  v-bind="comboboxOptionAttrs(item.flatIndex)"
                   :data-command-index="item.flatIndex"
                   :data-testid="`topbar-search-suggestion-${item.flatIndex}`"
                   :class="[
@@ -418,7 +435,7 @@ defineExpose({ open, close })
                       ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'
                       : 'text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-high)]'
                   ]"
-                  @mouseenter="activeIndex = item.flatIndex"
+                  @mouseenter="setComboboxActiveIndex(item.flatIndex)"
                   @mousedown.prevent="selectEntry(item)"
                 >
                   <div class="flex min-w-0 items-center gap-3">

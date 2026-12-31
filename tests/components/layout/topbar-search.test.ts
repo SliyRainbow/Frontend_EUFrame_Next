@@ -725,4 +725,192 @@ describe('TopbarSearch', () => {
     expect(wrapper.findAll('[data-testid="topbar-search-recent-item"]').map(el => el.text())).toEqual(['手办'])
     expect(wrapper.find('[data-testid="topbar-search-trending"]').exists()).toBe(false)
   })
+
+  // ------------------------------------------------------------------
+  // WAI-ARIA Combobox 语义与 aria-activedescendant 同步
+  // ------------------------------------------------------------------
+
+  it('exposes desktop combobox ARIA attributes without dangling references and syncs aria-activedescendant on arrow navigation', async () => {
+    window.localStorage.setItem(searchHistoryStorageKey('content'), JSON.stringify(['Twilight']))
+    const wrapper = mount(TopbarSearch, { global })
+    const input = wrapper.get('[data-testid="topbar-search"]')
+
+    // Closed state: combobox role present, aria-expanded="false", no aria-controls/aria-activedescendant.
+    expect(input.attributes('role')).toBe('combobox')
+    expect(input.attributes('aria-autocomplete')).toBe('list')
+    expect(input.attributes('aria-expanded')).toBe('false')
+    expect(input.attributes('aria-controls')).toBeUndefined()
+    expect(input.attributes('aria-activedescendant')).toBeUndefined()
+
+    // Discovery chips shown (no role="listbox" mounted): aria-expanded stays false, no dangling aria-controls.
+    await input.trigger('focus')
+    await nextTick()
+    expect(wrapper.find('[data-testid="topbar-search-discovery"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="topbar-search-suggestions"]').exists()).toBe(false)
+    expect(input.attributes('aria-expanded')).toBe('false')
+    expect(input.attributes('aria-controls')).toBeUndefined()
+    expect(input.attributes('aria-activedescendant')).toBeUndefined()
+
+    // Typing opens the suggestion listbox and links aria-controls to its ID.
+    await input.setValue('ra')
+    await flushSuggestions(wrapper)
+    const listbox = wrapper.get('[data-testid="topbar-search-suggestions"]')
+    expect(listbox.attributes('role')).toBe('listbox')
+    expect(listbox.attributes('id')).toBeTruthy()
+    expect(listbox.attributes('id')).not.toContain(':')
+    expect(input.attributes('aria-expanded')).toBe('true')
+    expect(input.attributes('aria-controls')).toBe(listbox.attributes('id'))
+    expect(input.attributes('aria-activedescendant')).toBeUndefined()
+
+    const opt0 = wrapper.get('[data-testid="topbar-search-suggestion-0"]')
+    const opt1 = wrapper.get('[data-testid="topbar-search-suggestion-1"]')
+    const opt2 = wrapper.get('[data-testid="topbar-search-suggestion-2"]')
+    expect(opt0.attributes('role')).toBe('option')
+    expect(opt1.attributes('role')).toBe('option')
+    expect(opt0.attributes('aria-selected')).toBe('false')
+    expect(new Set([opt0.attributes('id'), opt1.attributes('id'), opt2.attributes('id')]).size).toBe(3)
+
+    // ArrowDown moves active option and updates aria-activedescendant & aria-selected.
+    await input.trigger('keydown', { key: 'ArrowDown' })
+    expect(input.attributes('aria-activedescendant')).toBe(opt0.attributes('id'))
+    expect(opt0.attributes('aria-selected')).toBe('true')
+    expect(opt1.attributes('aria-selected')).toBe('false')
+
+    await input.trigger('keydown', { key: 'ArrowDown' })
+    expect(input.attributes('aria-activedescendant')).toBe(opt1.attributes('id'))
+    expect(opt0.attributes('aria-selected')).toBe('false')
+    expect(opt1.attributes('aria-selected')).toBe('true')
+
+    // ArrowUp moves back to option 0.
+    await input.trigger('keydown', { key: 'ArrowUp' })
+    expect(input.attributes('aria-activedescendant')).toBe(opt0.attributes('id'))
+    expect(opt0.attributes('aria-selected')).toBe('true')
+
+    // IME composing ignores ArrowDown.
+    await input.trigger('keydown', { key: 'ArrowDown', isComposing: true })
+    expect(input.attributes('aria-activedescendant')).toBe(opt0.attributes('id'))
+
+    // Escape closes the listbox and clears aria-controls & aria-activedescendant.
+    await input.trigger('keydown', { key: 'Escape' })
+    expect(input.attributes('aria-expanded')).toBe('false')
+    expect(input.attributes('aria-controls')).toBeUndefined()
+    expect(input.attributes('aria-activedescendant')).toBeUndefined()
+  })
+
+  it('exposes distinct mobile combobox ARIA semantics, listbox roles, and active highlight styling', async () => {
+    const mobileGlobal = {
+      stubs: {
+        ...global.stubs,
+        Teleport: true
+      }
+    }
+    const wrapper = mount(TopbarSearch, { global: mobileGlobal })
+    const router = useRouter()
+
+    // Open desktop suggestions as well so we can verify distinct listbox IDs between desktop and mobile.
+    const desktopInput = wrapper.get('[data-testid="topbar-search"]')
+    await desktopInput.setValue('ra')
+    await flushSuggestions(wrapper)
+    const desktopListboxId = wrapper.get('[data-testid="topbar-search-suggestions"]').attributes('id')
+
+    await (wrapper.vm as unknown as { open: () => Promise<void> }).open()
+    await nextTick()
+
+    const mobileInput = wrapper.get('[data-testid="topbar-search-mobile"]')
+    const mobileListbox = wrapper.get('[data-testid="topbar-search-mobile-suggestions"]')
+    const mobileListboxId = mobileListbox.attributes('id')
+
+    expect(mobileInput.attributes('role')).toBe('combobox')
+    expect(mobileInput.attributes('aria-autocomplete')).toBe('list')
+    expect(mobileInput.attributes('aria-expanded')).toBe('true')
+    expect(mobileListbox.attributes('role')).toBe('listbox')
+    expect(mobileListboxId).toBeTruthy()
+    expect(mobileListboxId).not.toContain(':')
+    expect(mobileListboxId).not.toBe(desktopListboxId)
+    expect(mobileInput.attributes('aria-controls')).toBe(mobileListboxId)
+    expect(mobileInput.attributes('aria-activedescendant')).toBeUndefined()
+
+    const mobileOpt0 = wrapper.get('[data-testid="topbar-search-mobile-suggestion-0"]')
+    const mobileOpt1 = wrapper.get('[data-testid="topbar-search-mobile-suggestion-1"]')
+    expect(mobileOpt0.attributes('role')).toBe('option')
+    expect(mobileOpt1.attributes('role')).toBe('option')
+    expect(mobileOpt0.attributes('id')).not.toBe(wrapper.get('[data-testid="topbar-search-suggestion-0"]').attributes('id'))
+
+    await mobileInput.trigger('keydown', { key: 'ArrowDown' })
+    await mobileInput.trigger('keydown', { key: 'ArrowDown' })
+    expect(mobileInput.attributes('aria-activedescendant')).toBe(mobileOpt1.attributes('id'))
+    expect(mobileOpt1.attributes('aria-selected')).toBe('true')
+    expect(mobileOpt0.attributes('aria-selected')).toBe('false')
+    expect(mobileOpt1.classes()).toEqual(expect.arrayContaining(['bg-blue-50', 'text-blue-600']))
+
+    // Enter activates the highlighted mobile suggestion.
+    await mobileInput.trigger('keydown', { key: 'Enter' })
+    expect(router.push).toHaveBeenCalledWith({ path: '/search', query: { q: 'rain' } })
+  })
+
+  it('exposes grouped combobox ARIA semantics and active-descendant tracking in AdminCommandPalette', async () => {
+    useAuthSession().currentUser.value = { id: '1', username: 'admin', role: 'ADMIN' }
+    const adminGlobal = {
+      stubs: {
+        ...global.stubs,
+        Teleport: true
+      }
+    }
+    const wrapper = mount(AdminCommandPalette, { global: adminGlobal })
+    try {
+      await wrapper.get('[data-testid="admin-command-trigger"]').trigger('click')
+      await nextTick()
+
+      const input = wrapper.get('[data-testid="admin-command-input"]')
+      const listbox = wrapper.get('[data-testid="topbar-search-suggestions"]')
+      expect(input.attributes('role')).toBe('combobox')
+      expect(input.attributes('aria-autocomplete')).toBe('list')
+      expect(input.attributes('aria-expanded')).toBe('true')
+      expect(listbox.attributes('role')).toBe('listbox')
+      expect(listbox.attributes('id')).toBeTruthy()
+      expect(listbox.attributes('id')).not.toContain(':')
+      expect(input.attributes('aria-controls')).toBe(listbox.attributes('id'))
+
+      // Each group <section> has role="group" + aria-labelledby pointing to its heading, and each <ul> has role="none".
+      const sections = listbox.findAll('section')
+      expect(sections.length).toBeGreaterThan(0)
+      for (const section of sections) {
+        expect(section.attributes('role')).toBe('group')
+        const labelledBy = section.attributes('aria-labelledby')
+        expect(labelledBy).toBeTruthy()
+        expect(section.find(`[id="${labelledBy}"]`).exists()).toBe(true)
+        expect(section.get('ul').attributes('role')).toBe('none')
+      }
+
+      // Options have unique IDs and initial activeIndex = 0 is reflected in aria-activedescendant.
+      const opt0 = wrapper.get('[data-testid="topbar-search-suggestion-0"]')
+      const opt1 = wrapper.get('[data-testid="topbar-search-suggestion-1"]')
+      expect(opt0.attributes('role')).toBe('option')
+      expect(opt0.attributes('id')).toBeTruthy()
+      expect(opt0.attributes('id')).not.toBe(opt1.attributes('id'))
+      expect(opt0.attributes('aria-selected')).toBe('true')
+      expect(input.attributes('aria-activedescendant')).toBe(opt0.attributes('id'))
+
+      // ArrowDown moves aria-activedescendant to option 1; ArrowUp returns to option 0.
+      await input.trigger('keydown', { key: 'ArrowDown' })
+      expect(input.attributes('aria-activedescendant')).toBe(opt1.attributes('id'))
+      expect(opt1.attributes('aria-selected')).toBe('true')
+      expect(opt0.attributes('aria-selected')).toBe('false')
+
+      await input.trigger('keydown', { key: 'ArrowUp' })
+      expect(input.attributes('aria-activedescendant')).toBe(opt0.attributes('id'))
+      expect(opt0.attributes('aria-selected')).toBe('true')
+
+      // Zero-match filter unmounts the listbox and omits aria-controls & aria-activedescendant.
+      await input.setValue('__no_such_command_xyz__')
+      await nextTick()
+      expect(wrapper.find('[data-testid="topbar-search-suggestions"]').exists()).toBe(false)
+      expect(input.attributes('aria-expanded')).toBe('false')
+      expect(input.attributes('aria-controls')).toBeUndefined()
+      expect(input.attributes('aria-activedescendant')).toBeUndefined()
+    } finally {
+      wrapper.unmount()
+      useAuthSession().currentUser.value = null
+    }
+  })
 })
