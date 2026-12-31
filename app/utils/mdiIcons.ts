@@ -61,6 +61,7 @@ export const extendedMdiIconNames: ReadonlySet<string> = new Set([
   'repeat-once',
   'share-variant',
   'share-variant-outline',
+  'shuffle',
   'skip-previous',
   'star',
   'star-outline',

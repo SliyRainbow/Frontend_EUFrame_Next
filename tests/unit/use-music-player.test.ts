@@ -134,5 +134,17 @@ describe('music player runtime', () => {
     expect(runtime.player.volume.value).toBe(0.64)
     expect(runtime.player.muted.value).toBe(true)
     expect(runtime.player.repeat.value).toBe('one')
+    expect(runtime.player.shuffle.value).toBe(false)
+  })
+
+  it('persists shuffle preference in euframe-music-prefs and restores it in a fresh runtime', async () => {
+    const first = makeRuntime()
+    await first.runtime.play(makeDetail('9'))
+    first.runtime.player.toggleShuffle()
+    await nextTick()
+    expect(JSON.parse(localStorage.getItem('euframe-music-prefs') ?? '{}')).toMatchObject({ shuffle: true })
+
+    const second = makeRuntime()
+    expect(second.runtime.player.shuffle.value).toBe(true)
   })
 })

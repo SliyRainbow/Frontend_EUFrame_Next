@@ -1,5 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, nextTick, ref } from 'vue'
 import { describe, expect, it } from 'vitest'
 import { createAudioPlayerController, useAudioPlayer, type AudioAdapter, type AudioPlayerController } from '../../app/composables/music/useAudioPlayer'
 
@@ -13,17 +13,36 @@ function deferredPlay() {
   return { promise, resolve, reject }
 }
 
-function playbackHarness() {
+function playbackHarness(trackIds: string[] = ['a', 'b'], random?: () => number) {
+  const listeners = new Map<string, Set<() => void>>()
   const adapter: AudioAdapter = {
     src: '', currentTime: 0, duration: 180, volume: 1, muted: false, loop: false, paused: true,
-    play: vi.fn(async () => {}), pause: vi.fn(), load: vi.fn(),
-    addEventListener: vi.fn(), removeEventListener: vi.fn()
+    play: vi.fn(async () => { adapter.paused = false }),
+    pause: vi.fn(() => { adapter.paused = true }),
+    load: vi.fn(),
+    addEventListener: vi.fn((name: string, listener: () => void) => {
+      const set = listeners.get(name) ?? new Set()
+      set.add(listener)
+      listeners.set(name, set)
+    }),
+    removeEventListener: vi.fn((name: string, listener: () => void) => {
+      listeners.get(name)?.delete(listener)
+    })
   }
-  const tracks = ['a', 'b'].map(id => ({
+  const makeTracks = (ids: string[]) => ids.map(id => ({
     id, title: id, sourceUrl: `https://cdn.example.test/${id}.mp3`, duration: '03:00', fileName: `${id}.mp3`, mimeType: 'audio/mpeg'
   }))
-  const controller = createAudioPlayerController(() => tracks, () => adapter)
-  return { adapter, controller, tracks }
+  const tracksRef = ref(makeTracks(trackIds))
+  const controller = createAudioPlayerController(() => tracksRef.value, () => adapter, random)
+  const emit = (name: string) => {
+    for (const listener of listeners.get(name) ?? []) listener()
+  }
+  return { adapter, controller, tracks: tracksRef.value, tracksRef, makeTracks, emit }
+}
+
+function scriptedRandom(values: number[], fallback = 0): () => number {
+  let cursor = 0
+  return () => values[cursor++] ?? fallback
 }
 
 describe('useAudioPlayer', () => {
@@ -196,5 +215,139 @@ describe('useAudioPlayer', () => {
     expect(mockAdapter.play).toHaveBeenCalled()
     // load should not have been triggered again because source matches
     expect(mockAdapter.load).not.toHaveBeenCalled()
+  })
+
+  it('pins the active track at position 0 without restarting when shuffle turns on, and preserves previous/next history', async () => {
+    // Active index 1 ('b'), rest = [0, 2, 3]; scriptedRandom([0.5, 0.0]) yields [1, 3, 0, 2] -> b, d, a, c
+    const { adapter, controller } = playbackHarness(['a', 'b', 'c', 'd'], scriptedRandom([0.5, 0.0]))
+    await controller.playIndex(1)
+    expect(controller.activeId.value).toBe('b')
+    const playCallsBefore = vi.mocked(adapter.play).mock.calls.length
+    const loadCallsBefore = vi.mocked(adapter.load).mock.calls.length
+
+    controller.toggleShuffle()
+    expect(controller.shuffle.value).toBe(true)
+    expect(controller.activeId.value).toBe('b')
+    expect(vi.mocked(adapter.play).mock.calls.length).toBe(playCallsBefore)
+    expect(vi.mocked(adapter.load).mock.calls.length).toBe(loadCallsBefore)
+
+    controller.next()
+    await flushPromises()
+    expect(controller.activeId.value).toBe('d')
+
+    controller.next()
+    await flushPromises()
+    expect(controller.activeId.value).toBe('a')
+
+    controller.previous()
+    await flushPromises()
+    expect(controller.activeId.value).toBe('d')
+
+    controller.previous()
+    await flushPromises()
+    expect(controller.activeId.value).toBe('b')
+
+    controller.dispose()
+  })
+
+  it('routes ended through the shuffled queue, prioritizes repeat one, and reshuffles without repeating last track on repeat all', async () => {
+    // Initial shuffle from index 1 ('b'): [1, 3, 0, 2] -> b, d, a, c
+    // End-of-cycle reshuffle with [0.9, 0.0, 0.9] produces [2, 1, 0, 3], then swaps 0 & 1 to avoid repeating 2 ('c') -> [1, 2, 0, 3]
+    const { controller, emit } = playbackHarness(['a', 'b', 'c', 'd'], scriptedRandom([0.5, 0.0, 0.9, 0.0, 0.9]))
+    await controller.playIndex(1)
+    controller.toggleShuffle()
+
+    // repeat === 'one' has highest priority over shuffle
+    controller.cycleRepeat() // all
+    controller.cycleRepeat() // one
+    expect(controller.repeat.value).toBe('one')
+    emit('ended')
+    await flushPromises()
+    expect(controller.activeId.value).toBe('b')
+
+    // repeat === 'off' advances through shuffled queue and stops at end
+    controller.cycleRepeat() // off
+    emit('ended')
+    await flushPromises()
+    expect(controller.activeId.value).toBe('d')
+    emit('ended')
+    await flushPromises()
+    expect(controller.activeId.value).toBe('a')
+    emit('ended')
+    await flushPromises()
+    expect(controller.activeId.value).toBe('c')
+
+    emit('ended')
+    await flushPromises()
+    expect(controller.activeId.value).toBe('c')
+    expect(controller.playing.value).toBe(false)
+
+    // repeat === 'all' at end reshuffles with a new first track distinct from 'c'
+    controller.cycleRepeat() // all
+    emit('ended')
+    await flushPromises()
+    expect(controller.activeId.value).not.toBe('c')
+    expect(controller.activeId.value).toBe('b')
+    expect(controller.playing.value).toBe(true)
+
+    controller.dispose()
+  })
+
+  it('syncs the shuffle cursor on manual track selection and rebuilds order when the queue changes', async () => {
+    // Initial shuffle from index 0 ('a') with [0.5, 0.0]: rest=[1,2,3] -> [3,1,2] => [0, 3, 1, 2] (a, d, b, c)
+    // Rebuild on queue change while activeIndex=1 ('y') with [0.0]: rest=[0,2] -> [2,0] => [1, 2, 0] (y, z, x)
+    const { controller, tracksRef, makeTracks } = playbackHarness(['a', 'b', 'c', 'd'], scriptedRandom([0.5, 0.0, 0.0]))
+    await controller.playIndex(0)
+    controller.toggleShuffle()
+
+    controller.selectTrack('b')
+    await flushPromises()
+    expect(controller.activeId.value).toBe('b')
+
+    controller.next()
+    await flushPromises()
+    expect(controller.activeId.value).toBe('c')
+
+    controller.previous()
+    await flushPromises()
+    expect(controller.activeId.value).toBe('b')
+
+    tracksRef.value = makeTracks(['x', 'y', 'z'])
+    await nextTick()
+    expect(controller.activeId.value).toBe('y')
+    controller.next()
+    await flushPromises()
+    expect(controller.activeId.value).toBe('z')
+    controller.next()
+    await flushPromises()
+    expect(controller.activeId.value).toBe('x')
+
+    controller.dispose()
+  })
+
+  it('treats shuffle on single-track and empty queues as a safe no-op', async () => {
+    const empty = playbackHarness([])
+    expect(() => {
+      empty.controller.toggleShuffle()
+      empty.controller.next()
+      empty.controller.previous()
+      empty.emit('ended')
+    }).not.toThrow()
+    expect(empty.controller.shuffle.value).toBe(true)
+    empty.controller.dispose()
+
+    const single = playbackHarness(['solo'])
+    await single.controller.playIndex(0)
+    single.controller.toggleShuffle()
+    single.controller.next()
+    await flushPromises()
+    expect(single.controller.activeId.value).toBe('solo')
+    single.controller.previous()
+    await flushPromises()
+    expect(single.controller.activeId.value).toBe('solo')
+    single.emit('ended')
+    await flushPromises()
+    expect(single.controller.playing.value).toBe(false)
+    single.controller.dispose()
   })
 })

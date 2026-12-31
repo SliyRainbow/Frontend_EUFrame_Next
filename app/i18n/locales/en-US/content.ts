@@ -791,7 +791,7 @@ export default {
   },
   music: {
     metadata: { views: 'views', likes: 'likes' },
-    player: { region: 'Player', previous: 'Previous', next: 'Next', play: 'Play', pause: 'Pause', seek: 'Playback position', volume: 'Volume', repeat: 'Repeat: {mode}', mute: 'Mute', unmute: 'Unmute', queue: 'Playlist', expandQueue: 'Show playlist', collapseQueue: 'Hide playlist', trackPosition: 'Track {current} of {total}', releasedOn: 'Released {date}', openFull: 'Full-screen player', error: 'Audio playback failed. Try another track.', repeatModes: { off: 'Off', all: 'All tracks', one: 'This track' } },
+    player: { region: 'Player', previous: 'Previous', next: 'Next', play: 'Play', pause: 'Pause', seek: 'Playback position', volume: 'Volume', repeat: 'Repeat: {mode}', shuffleOn: 'Shuffle: On', shuffleOff: 'Shuffle: Off', mute: 'Mute', unmute: 'Unmute', queue: 'Playlist', expandQueue: 'Show playlist', collapseQueue: 'Hide playlist', trackPosition: 'Track {current} of {total}', releasedOn: 'Released {date}', openFull: 'Full-screen player', error: 'Audio playback failed. Try another track.', repeatModes: { off: 'Off', all: 'All tracks', one: 'This track' } },
     source: { none: 'This release does not currently include a playable audio source.' },
     lyrics: { instrumental: 'Instrumental — enjoy the music.', loading: 'Loading lyrics…', loadFailed: 'Lyrics could not be loaded', tooLarge: 'Lyrics exceed the 256 KiB player preview limit. Use a smaller lyrics file.', retry: 'Try again', backToCurrent: 'Back to current line' },
     detail: {

@@ -800,7 +800,7 @@ export default {
   },
   music: {
     metadata: { views: '浏览', likes: '点赞' },
-    player: { region: '播放器', previous: '上一首', next: '下一首', play: '播放', pause: '暂停', seek: '播放进度', volume: '音量', repeat: '循环模式：{mode}', mute: '静音', unmute: '取消静音', queue: '播放列表', expandQueue: '展开播放列表', collapseQueue: '收起播放列表', trackPosition: '第 {current} / {total} 首', releasedOn: '发行于 {date}', openFull: '全屏播放', error: '音频播放失败，请尝试其他曲目', repeatModes: { off: '不循环', all: '列表循环', one: '单曲循环' } },
+    player: { region: '播放器', previous: '上一首', next: '下一首', play: '播放', pause: '暂停', seek: '播放进度', volume: '音量', repeat: '循环模式：{mode}', shuffleOn: '随机播放：开启', shuffleOff: '随机播放：关闭', mute: '静音', unmute: '取消静音', queue: '播放列表', expandQueue: '展开播放列表', collapseQueue: '收起播放列表', trackPosition: '第 {current} / {total} 首', releasedOn: '发行于 {date}', openFull: '全屏播放', error: '音频播放失败，请尝试其他曲目', repeatModes: { off: '不循环', all: '列表循环', one: '单曲循环' } },
     source: { none: '这个作品暂时没有可播放的音频来源。' },
     lyrics: { instrumental: '纯音乐，请欣赏', loading: '歌词加载中…', loadFailed: '歌词加载失败', tooLarge: '歌词超过 256 KiB，无法在播放器中预览。请使用较小的歌词文件。', retry: '重试', backToCurrent: '回到当前歌词' },
     detail: {
