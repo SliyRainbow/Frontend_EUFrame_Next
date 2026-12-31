@@ -75,6 +75,7 @@ let userCollectionFolders: Array<{
   updatedAt: string
 }>
 let favoriteQueries: Array<Record<string, unknown> | undefined>
+let worksQueries: Array<Record<string, unknown> | undefined>
 let collectionMutations: Array<{ url: string; method: string; body?: unknown }>
 /** 关注接口收到的请求方法，按顺序；failFollow 为真时关注接口报错 */
 let followRequests: string[]
@@ -103,6 +104,7 @@ function stubFetch() {
   articleMembershipIds = []
   userCollectionFolders = []
   favoriteQueries = []
+  worksQueries = []
   collectionMutations = []
   followRequests = []
   failFollow = false
@@ -144,14 +146,18 @@ function stubFetch() {
       return { data: {
           id: '7', nickname: '阿绫', avatar: null, banner: null, bio: null, ipLocation: null,
           role: 'USER', createdAt: '2026-01-01T00:00:00Z', level: 3, experience: 120,
-          contentCount: 4, postCount: 2, commentCount: 1, likeCount: 9, followerCount: 5,
+          contentCount: 4, videoCount: 2, musicCount: 1, galleryCount: 0, gameCount: 0, literatureCount: 1,
+          postCount: 2, commentCount: 1, likeCount: 9, followerCount: 5,
           favoriteCount: 3, favoriteTopicCount: 4, favoriteProductCount: 2,
           followingCount: 12, followed: initialFollowed, followerListVisible: socialListsVisible, followingListVisible: socialListsVisible,
           ...(standing ? { standing } : {}),
           ...(profileStorefront !== undefined ? { storefront: profileStorefront } : {})
         } }
     }
-    if (url === '/api/v1/content/authors/7/articles') return { data: page(works) }
+    if (url === '/api/v1/content/authors/7/articles') {
+      worksQueries.push(options?.query)
+      return { data: page(works) }
+    }
     if (url === '/api/v1/users/7/collections') return { data: userCollectionFolders }
     if (url === '/api/v1/collections' && options?.method === 'POST') {
       collectionMutations.push({ url, method: 'POST', body: options.body })
@@ -321,6 +327,46 @@ describe('user home works', () => {
 
     expect(wrapper.find('[data-testid="video-card"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="video-card-duration"]').exists()).toBe(false)
+  })
+
+  it('renders accessible media-type filter chips with counts and filters works requests', async () => {
+    works = [work('101', 'VIDEO', '某视频'), work('102', 'LITERATURE', '某文学')]
+    const wrapper = await renderHome()
+
+    const group = wrapper.get('[data-testid="works-type-filters"]')
+    expect(group.attributes('role')).toBe('group')
+    expect(group.attributes('aria-label')).toBe('按作品类型筛选')
+
+    expect(wrapper.get('[data-testid="works-type-chip-all"]').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.get('[data-testid="works-type-count-all"]').text()).toBe('4')
+    expect(wrapper.get('[data-testid="works-type-count-video"]').text()).toBe('2')
+    expect(wrapper.get('[data-testid="works-type-count-music"]').text()).toBe('1')
+    expect(wrapper.get('[data-testid="works-type-count-gallery"]').text()).toBe('0')
+    expect(wrapper.get('[data-testid="works-type-count-game"]').text()).toBe('0')
+    expect(wrapper.get('[data-testid="works-type-count-literature"]').text()).toBe('1')
+    expect(worksQueries.at(-1)).toEqual({ page: 1, size: 20, type: undefined })
+
+    // Filter by VIDEO
+    works = [work('101', 'VIDEO', '某视频')]
+    await wrapper.get('[data-testid="works-type-chip-video"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="works-type-chip-video"]').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.get('[data-testid="works-type-chip-all"]').attributes('aria-pressed')).toBe('false')
+    expect(worksQueries.at(-1)).toEqual({ page: 1, size: 20, type: 'VIDEO' })
+
+    // Empty filtered type shows filtered empty state with reset action
+    works = []
+    await wrapper.get('[data-testid="works-type-chip-gallery"]').trigger('click')
+    await flushPromises()
+    expect(worksQueries.at(-1)).toEqual({ page: 1, size: 20, type: 'GALLERY' })
+    expect(wrapper.find('[data-testid="works-empty-filtered"]').exists()).toBe(true)
+
+    // Clicking reset returns to ALL and omits type
+    works = [work('101', 'VIDEO', '某视频')]
+    await wrapper.get('[data-testid="works-reset-filter"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="works-type-chip-all"]').attributes('aria-pressed')).toBe('true')
+    expect(worksQueries.at(-1)).toEqual({ page: 1, size: 20, type: undefined })
   })
 })
 
