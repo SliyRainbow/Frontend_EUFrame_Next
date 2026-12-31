@@ -11,6 +11,7 @@ import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProf
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useSeo } from '../../composables/ui/useSeo'
+import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 import UMdSelect from '../../components/ui/UMdSelect.vue'
 import UnsavedChangesGuard from '../../components/ui/UnsavedChangesGuard.vue'
 import type { UserProfileVO, UserUpdatePayload } from '../../features/user/api/profile'
@@ -20,7 +21,7 @@ import { resolveErrorMessage } from '../../utils/errorMessage'
 definePageMeta({})
 
 const { t } = useI18n()
-const { profile, pending, update, refresh } = useCurrentUserProfile()
+const { profile, pending, error, update, refresh } = useCurrentUserProfile()
 const siteSettings = useSiteSettings()
 const feedback = useFeedback()
 
@@ -194,6 +195,10 @@ async function onReset() {
   else if (profile.value) syncDraftFromProfile(profile.value, false)
 }
 
+function onRetry() {
+  void refresh().catch(() => undefined)
+}
+
 const fieldRowClass = 'grid grid-cols-[5rem_minmax(0,1fr)] items-center gap-4 sm:grid-cols-[6rem_minmax(0,1fr)]'
 const labelClass = 'text-sm text-slate-500 dark:text-slate-400'
 const inputClass = 'block h-11 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none transition focus:border-blue-300 focus:ring-2 focus:ring-blue-200 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-blue-700 dark:focus:ring-blue-900'
@@ -210,7 +215,16 @@ const inputClass = 'block h-11 w-full rounded-md border border-slate-200 bg-whit
         <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ t('account.profile.editable.subtitle') }}</p>
       </header>
 
-      <div v-if="!profile && pending" data-testid="account-profile-skeleton" class="space-y-4" aria-hidden="true">
+      <LoadErrorState
+        v-if="!profile && error"
+        data-testid="account-profile-error"
+        retry-test-id="account-profile-retry"
+        :message="error"
+        :pending="pending"
+        @retry="onRetry"
+      />
+
+      <div v-else-if="!profile" data-testid="account-profile-skeleton" class="space-y-4" aria-hidden="true">
         <div v-for="row in 6" :key="row" :class="fieldRowClass">
           <div class="ef-shimmer h-4 w-14 rounded" />
           <div class="ef-shimmer h-11 w-full rounded-xl" />
