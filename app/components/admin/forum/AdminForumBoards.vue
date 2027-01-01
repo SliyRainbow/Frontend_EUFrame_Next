@@ -6,16 +6,14 @@
  * - 下层缩进承载归属该分类的「论坛版块」（未绑定分类的版块自动归入底部「未分类」分组兜底）；
  * - 版块弹窗内置可视化图标选择器 `AdminIconPicker` 与 Material Web `md-outlined-select` 下拉菜单。
  */
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import PageHeader from '../../ui/PageHeader.vue'
 import IconButton from '../../ui/IconButton.vue'
 import LoadErrorState from '../../ui/LoadErrorState.vue'
 import ModalDialog from '../../ui/ModalDialog.vue'
-import AdminIconPicker from '../AdminIconPicker.vue'
 import AdminListToolbar, { type AdminToolbarTab } from '../AdminListToolbar.vue'
 import StatusBadge from '../../ui/StatusBadge.vue'
-import AdminForumModeratorsDialog from './AdminForumModeratorsDialog.vue'
 import DataTable, { type AdminTableColumn } from '../DataTable.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
@@ -34,6 +32,9 @@ import {
   type AdminForumPostAccess,
   type AdminForumViewAccess
 } from '../../../features/forum/api/admin'
+
+const AdminIconPicker = defineAsyncComponent(() => import('../AdminIconPicker.vue'))
+const AdminForumModeratorsDialog = defineAsyncComponent(() => import('./AdminForumModeratorsDialog.vue'))
 
 const VIEW_ACCESS: readonly AdminForumViewAccess[] = ['PUBLIC', 'SIGNIN', 'VIP']
 const POST_ACCESS: readonly AdminForumPostAccess[] = ['ALL', 'SIGNIN', 'VIP', 'MODERATOR']
@@ -80,6 +81,11 @@ const editingBoard = ref<'create' | AdminForumBoard | null>(null)
 const editingCategory = ref<'create' | AdminForumBoardCategory | null>(null)
 const removingCategory = ref<AdminForumBoardCategory | null>(null)
 const managingModerators = ref<AdminForumBoard | null>(null)
+const moderatorsMounted = ref(false)
+
+watch(managingModerators, (board) => {
+  if (board !== null) moderatorsMounted.value = true
+}, { flush: 'sync' })
 
 const boardForm = reactive({
   slug: '',
@@ -111,6 +117,7 @@ watch(sessionKey, () => {
   editingCategory.value = null
   removingCategory.value = null
   managingModerators.value = null
+  moderatorsMounted.value = false
   Object.assign(boardForm, {
     slug: '', name: '', description: '', icon: '', sort: 0, status: 'ACTIVE',
     categoryId: '', viewAccess: 'PUBLIC', postAccess: 'SIGNIN'
@@ -987,7 +994,11 @@ onMounted(() => { void load() })
       </template>
     </ModalDialog>
 
-    <AdminForumModeratorsDialog v-if="isAdministrator" :board="managingModerators" @close="managingModerators = null" />
+    <AdminForumModeratorsDialog
+      v-if="isAdministrator && (moderatorsMounted || managingModerators !== null)"
+      :board="managingModerators"
+      @close="managingModerators = null"
+    />
   </section>
 </template>
 
