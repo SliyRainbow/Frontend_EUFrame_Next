@@ -4,21 +4,30 @@
  * 钉住：没设时预览店主头像；选图 → 裁成正方形 → 上传，上传得到的地址交回表单（不自己保存）；
  * 上传失败就地提示、表单值不变；设过的才给「恢复默认」，点了交回空串；未保存时提示保存后生效。
  */
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, nextTick } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import ShopAvatarField from '../../../app/components/commerce/ShopAvatarField.vue'
+import { UI_TRANSITION_MS } from '../../../app/utils/uiMotion'
 
 // 裁剪器是重型画布组件：换成只记录入参、由用例决定何时交出裁好的图的替身
-const cropper = vi.hoisted(() => ({ lastProps: null as Record<string, unknown> | null, emitCropped: null as ((blob: Blob) => void) | null }))
+const cropper = vi.hoisted(() => ({
+  mountedCount: 0,
+  lastProps: null as Record<string, unknown> | null,
+  emitCropped: null as ((blob: Blob) => void) | null,
+  emitUpdateOpen: null as ((value: boolean) => void) | null
+}))
 vi.mock('../../../app/components/shared/ImageCropperDialog.vue', () => ({
+  __esModule: true,
   default: defineComponent({
     name: 'ImageCropperDialog',
     props: ['open', 'file', 'aspectRatio', 'maxOutputSize', 'outputMime', 'title'],
     emits: ['cropped', 'update:open'],
     setup(props, { emit }) {
+      cropper.mountedCount += 1
       return () => {
         cropper.lastProps = { ...props }
         cropper.emitCropped = (blob: Blob) => emit('cropped', blob)
+        cropper.emitUpdateOpen = (value: boolean) => emit('update:open', value)
         return h('div', { 'data-testid': 'cropper-stub' })
       }
     }
@@ -45,15 +54,21 @@ async function pickAndCrop(wrapper: ReturnType<typeof field>) {
   const file = new File(['x'], 'photo.png', { type: 'image/png' })
   Object.defineProperty(input.element, 'files', { value: [file], configurable: true })
   await input.trigger('change')
+  await vi.dynamicImportSettled()
+  await flushPromises()
   expect(cropper.lastProps).toMatchObject({ open: true, file, aspectRatio: 1, maxOutputSize: 512 })
   cropper.emitCropped!(new Blob(['cropped'], { type: 'image/jpeg' }))
+  cropper.emitUpdateOpen!(false)
   await flushPromises()
 }
 
 describe('ShopAvatarField', () => {
   beforeEach(() => {
     uploader.upload.mockReset()
+    cropper.mountedCount = 0
     cropper.lastProps = null
+    cropper.emitCropped = null
+    cropper.emitUpdateOpen = null
   })
 
   it('previews the owner\'s avatar while the shop has none, and offers no reset', () => {
@@ -62,6 +77,8 @@ describe('ShopAvatarField', () => {
     expect(wrapper.get('img').attributes('src')).toBe('https://cdn.example.com/owner.png')
     expect(wrapper.get('[data-testid="shop-avatar-upload"]').text()).toBe('上传头像')
     expect(wrapper.find('[data-testid="shop-avatar-reset"]').exists()).toBe(false)
+    expect(cropper.mountedCount).toBe(0)
+    expect(wrapper.find('[data-testid="cropper-stub"]').exists()).toBe(false)
   })
 
   it('uploads the cropped square and hands the address back to the form', async () => {
@@ -94,5 +111,32 @@ describe('ShopAvatarField', () => {
 
     await wrapper.get('[data-testid="shop-avatar-reset"]').trigger('click')
     expect(wrapper.emitted('update:modelValue')).toEqual([['']])
+  })
+
+  it('unmounts ImageCropperDialog after the close transition when cropping is canceled', async () => {
+    vi.useFakeTimers()
+    try {
+      const wrapper = field()
+      expect(wrapper.find('[data-testid="cropper-stub"]').exists()).toBe(false)
+
+      const input = wrapper.get('[data-testid="shop-avatar-input"]')
+      const file = new File(['x'], 'photo.png', { type: 'image/png' })
+      Object.defineProperty(input.element, 'files', { value: [file], configurable: true })
+      await input.trigger('change')
+      await vi.dynamicImportSettled()
+      await flushPromises()
+
+      expect(wrapper.find('[data-testid="cropper-stub"]').exists()).toBe(true)
+
+      cropper.emitUpdateOpen!(false)
+      await nextTick()
+      expect(wrapper.find('[data-testid="cropper-stub"]').exists()).toBe(true)
+
+      vi.advanceTimersByTime(UI_TRANSITION_MS.dialog.leave)
+      await nextTick()
+      expect(wrapper.find('[data-testid="cropper-stub"]').exists()).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

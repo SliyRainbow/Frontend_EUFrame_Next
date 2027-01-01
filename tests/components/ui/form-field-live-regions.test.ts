@@ -432,6 +432,13 @@ describe('FormField live-region errors and scoped ARIA metadata', () => {
     const alert = wrapper.get('[role="alert"][aria-atomic="true"]')
     expect(alert.classes()).toContain('sr-only')
 
+    const avatarInput = wrapper.findAll('input[type="file"]')[0]!
+    const file = new File(['x'], 'avatar.png', { type: 'image/png' })
+    Object.defineProperty(avatarInput.element, 'files', { value: [file], configurable: true })
+    await avatarInput.trigger('change')
+    await vi.dynamicImportSettled()
+    await flushPromises()
+
     await wrapper.get('[data-testid="emit-crop"]').trigger('click')
     await flushPromises()
 

@@ -1,27 +1,63 @@
-import { mount } from '@vue/test-utils'
-import { nextTick } from 'vue'
+import { flushPromises, mount } from '@vue/test-utils'
+import { defineComponent, h, nextTick } from 'vue'
 import { resetNuxtImportMocks } from '#imports'
 import AccountHero from '../../../app/components/account/AccountHero.vue'
 import ProfileHero from '../../../app/components/user/ProfileHero.vue'
 import type { UserProfileVO } from '../../../app/features/user/api/profile'
+import { UI_TRANSITION_MS } from '../../../app/utils/uiMotion'
+
+const cropper = vi.hoisted(() => ({
+  mountedCount: 0,
+  lastProps: null as Record<string, unknown> | null,
+  emitCropped: null as ((blob: Blob) => void) | null,
+  emitUpdateOpen: null as ((value: boolean) => void) | null
+}))
+
+vi.mock('../../../app/components/shared/ImageCropperDialog.vue', () => ({
+  __esModule: true,
+  default: defineComponent({
+    name: 'ImageCropperDialog',
+    props: ['open', 'file', 'aspectRatio', 'maxOutputSize', 'outputMime', 'title'],
+    emits: ['cropped', 'update:open'],
+    setup(props, { emit }) {
+      cropper.mountedCount += 1
+      return () => {
+        cropper.lastProps = { ...props }
+        cropper.emitCropped = (blob: Blob) => emit('cropped', blob)
+        cropper.emitUpdateOpen = (value: boolean) => emit('update:open', value)
+        return h('div', { 'data-testid': 'cropper-stub' })
+      }
+    }
+  })
+}))
+
+const profileActions = vi.hoisted(() => ({
+  update: vi.fn<(payload: Record<string, unknown>) => Promise<void>>(async () => undefined)
+}))
 
 vi.mock('../../../app/composables/user/useCurrentUserProfile', () => ({
   useCurrentUserProfile: () => ({
-    update: vi.fn(async () => undefined)
+    update: profileActions.update
   })
+}))
+
+const uploader = vi.hoisted(() => ({
+  upload: vi.fn<(file: File) => Promise<string>>(async () => 'https://cdn.example/uploaded.jpg')
 }))
 
 vi.mock('../../../app/composables/ui/useFileUpload', () => ({
   useFileUpload: () => ({
-    upload: vi.fn(async () => 'https://cdn.example/uploaded.jpg')
+    upload: uploader.upload
   })
 }))
 
+const feedback = vi.hoisted(() => ({
+  success: vi.fn<(msg: string) => void>(),
+  error: vi.fn<(msg: string) => void>()
+}))
+
 vi.mock('../../../app/composables/ui/useFeedback', () => ({
-  useFeedback: () => ({
-    success: vi.fn(),
-    error: vi.fn()
-  })
+  useFeedback: () => feedback
 }))
 
 const sampleProfile: UserProfileVO = {
@@ -38,8 +74,7 @@ const sampleProfile: UserProfileVO = {
 }
 
 const commonStubs = {
-  UIcon: { props: ['name'], template: '<span :data-icon="name" />' },
-  ImageCropperDialog: true
+  UIcon: { props: ['name'], template: '<span :data-icon="name" />' }
 }
 
 function mountAccountHero() {
@@ -53,6 +88,14 @@ function mountAccountHero() {
 describe('AccountHero', () => {
   beforeEach(() => {
     resetNuxtImportMocks()
+    cropper.mountedCount = 0
+    cropper.lastProps = null
+    cropper.emitCropped = null
+    cropper.emitUpdateOpen = null
+    profileActions.update.mockClear()
+    uploader.upload.mockClear()
+    feedback.success.mockClear()
+    feedback.error.mockClear()
   })
 
   it('exposes disclosure ARIA attributes on the banner menu trigger and marks decorative icons aria-hidden', async () => {
@@ -204,5 +247,62 @@ describe('AccountHero', () => {
     })
     const staticAvatar = publicHero.get('div.group')
     expect(staticAvatar.classes()).not.toContain('focus-visible:ring-blue-400')
+  })
+
+  it('defers mounting ImageCropperDialog until an image is picked and unmounts cleanly after cropping', async () => {
+    const wrapper = mountAccountHero()
+
+    expect(cropper.mountedCount).toBe(0)
+    expect(wrapper.find('[data-testid="cropper-stub"]').exists()).toBe(false)
+
+    const avatarInput = wrapper.findAll('input[type="file"]')[0]!
+    const file = new File(['avatar'], 'avatar.png', { type: 'image/png' })
+    Object.defineProperty(avatarInput.element, 'files', { value: [file], configurable: true })
+    await avatarInput.trigger('change')
+    await vi.dynamicImportSettled()
+    await flushPromises()
+
+    expect(cropper.mountedCount).toBe(1)
+    expect(wrapper.find('[data-testid="cropper-stub"]').exists()).toBe(true)
+    expect(cropper.lastProps).toMatchObject({ open: true, file, aspectRatio: 1, maxOutputSize: 512 })
+
+    cropper.emitCropped!(new Blob(['cropped'], { type: 'image/jpeg' }))
+    cropper.emitUpdateOpen!(false)
+    await flushPromises()
+
+    expect(uploader.upload).toHaveBeenCalledTimes(1)
+    expect(profileActions.update).toHaveBeenCalledWith({ avatar: 'https://cdn.example/uploaded.jpg' })
+    expect(wrapper.find('[data-testid="cropper-stub"]').exists()).toBe(false)
+
+    wrapper.unmount()
+  })
+
+  it('resets pickedFile and unmounts ImageCropperDialog after the close transition on cancel', async () => {
+    vi.useFakeTimers()
+    try {
+      const wrapper = mountAccountHero()
+      const bannerInput = wrapper.findAll('input[type="file"]')[1]!
+      const file = new File(['banner'], 'banner.png', { type: 'image/png' })
+      Object.defineProperty(bannerInput.element, 'files', { value: [file], configurable: true })
+      await bannerInput.trigger('change')
+      await vi.dynamicImportSettled()
+      await flushPromises()
+
+      expect(wrapper.find('[data-testid="cropper-stub"]').exists()).toBe(true)
+      expect(cropper.lastProps).toMatchObject({ open: true, file, aspectRatio: 16 / 5, maxOutputSize: 2048 })
+
+      cropper.emitUpdateOpen!(false)
+      await nextTick()
+      // Remains mounted during dialog leave transition so closing animation is not cut off
+      expect(wrapper.find('[data-testid="cropper-stub"]').exists()).toBe(true)
+
+      vi.advanceTimersByTime(UI_TRANSITION_MS.dialog.leave)
+      await nextTick()
+      expect(wrapper.find('[data-testid="cropper-stub"]').exists()).toBe(false)
+
+      wrapper.unmount()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

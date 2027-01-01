@@ -2,10 +2,9 @@
 /**
  * 账户中心顶部 hero
  */
-import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { useI18n, useRouter } from '#imports'
 import FormErrorAlert from '../ui/FormErrorAlert.vue'
-import ImageCropperDialog from '../shared/ImageCropperDialog.vue'
 import ProfileHero from '../user/ProfileHero.vue'
 import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProfile'
 import { useFeedback } from '../../composables/ui/useFeedback'
@@ -13,6 +12,9 @@ import { useFileUpload } from '../../composables/ui/useFileUpload'
 import type { UserProfileVO } from '../../features/user/api/profile'
 import { isAbortError } from '../../utils/abortError'
 import { resolveErrorMessage } from '../../utils/errorMessage'
+import { UI_TRANSITION_MS } from '../../utils/uiMotion'
+
+const ImageCropperDialog = defineAsyncComponent(() => import('../shared/ImageCropperDialog.vue'))
 
 const props = defineProps<{
   profile: UserProfileVO | null
@@ -95,6 +97,24 @@ function handleDocumentPointerDown(event: PointerEvent) {
   bannerMenuOpen.value = false
 }
 
+let clearPickedFileTimer: ReturnType<typeof setTimeout> | null = null
+
+function clearPickedFileTimerIfPending() {
+  if (clearPickedFileTimer !== null) {
+    clearTimeout(clearPickedFileTimer)
+    clearPickedFileTimer = null
+  }
+}
+
+watch(cropOpen, (isOpen) => {
+  clearPickedFileTimerIfPending()
+  if (isOpen) return
+  clearPickedFileTimer = setTimeout(() => {
+    clearPickedFileTimer = null
+    if (!cropOpen.value) pickedFile.value = null
+  }, UI_TRANSITION_MS.dialog.leave)
+})
+
 watch(bannerMenuOpen, (isOpen) => {
   if (typeof document === 'undefined') return
   if (isOpen) document.addEventListener('pointerdown', handleDocumentPointerDown)
@@ -102,6 +122,7 @@ watch(bannerMenuOpen, (isOpen) => {
 })
 
 onBeforeUnmount(() => {
+  clearPickedFileTimerIfPending()
   if (typeof document !== 'undefined') document.removeEventListener('pointerdown', handleDocumentPointerDown)
 })
 
@@ -110,6 +131,7 @@ function onFilePicked(event: Event, mode: UploadMode) {
   const file = input.files?.[0]
   input.value = ''
   if (!file) return
+  clearPickedFileTimerIfPending()
   cropMode.value = mode
   pickedFile.value = file
   cropOpen.value = true
@@ -131,6 +153,7 @@ async function onCropped(blob: Blob) {
     uploadError.value = resolveErrorMessage(err, t, 'account.profile.errors.uploadFailed')
     uploadErrorSequence.value += 1
   } finally {
+    clearPickedFileTimerIfPending()
     pickedFile.value = null
     uploadingMode.value = null
   }
@@ -246,6 +269,7 @@ function viewProfile() {
       @change="onFilePicked($event, 'banner')"
     >
     <ImageCropperDialog
+      v-if="cropOpen || Boolean(pickedFile)"
       v-model:open="cropOpen"
       :file="pickedFile"
       :aspect-ratio="cropAspectRatio"
