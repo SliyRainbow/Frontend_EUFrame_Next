@@ -139,7 +139,18 @@ export function computeConvexHull<T extends [number, number] | [number, number, 
 }
 
 /**
- * 仅在木牌文案或焦点状态变化时重绘木牌局部贴图块，供 WebGL `texSubImage2D` 增量上传。
+ * 将木牌进度值量化到固定百分比步进（默认 1%），避免滚动过程中因微小浮点差异重复触发画布重绘与 WebGL Mipmap 重建。
+ */
+export function quantizeMascotSignProgress(progress: number | null, stepPercent = 1): number | null {
+  if (progress === null || !Number.isFinite(progress)) return null
+  const clamped = Math.max(0, Math.min(1, progress))
+  const step = Math.max(1, stepPercent)
+  const percent = Math.round((clamped * 100) / step) * step
+  return Math.min(100, Math.max(0, percent)) / 100
+}
+
+/**
+ * 仅在木牌文案、量化进度或焦点状态变化时重绘木牌局部贴图块，供 WebGL `texSubImage2D` 增量上传。
  */
 export class MascotSignPainter {
   readonly x: number
@@ -165,7 +176,8 @@ export class MascotSignPainter {
   }
 
   paint(value: MascotSignValue, focused = false): HTMLCanvasElement | null {
-    const key = JSON.stringify([value.title, value.subtitle, value.progress, focused])
+    const quantizedProgress = quantizeMascotSignProgress(value.progress)
+    const key = JSON.stringify([value.title, value.subtitle, quantizedProgress, focused])
     if (this.lastCacheKey === key) return null
     this.lastCacheKey = key
 
@@ -192,8 +204,8 @@ export class MascotSignPainter {
     ctx.textBaseline = 'middle'
     ctx.lineJoin = 'round'
 
-    const titleY = value.progress !== null ? -texH * 0.026 : -texH * 0.02
-    const subY = value.progress !== null ? texH * 0.028 : texH * 0.036
+    const titleY = quantizedProgress !== null ? -texH * 0.026 : -texH * 0.02
+    const subY = quantizedProgress !== null ? texH * 0.028 : texH * 0.036
 
     ctx.font = `700 ${Math.round(texW * 0.074)}px ${fontFamily}`
     ctx.strokeStyle = 'rgba(255, 249, 240, 0.82)'
@@ -208,8 +220,7 @@ export class MascotSignPainter {
     ctx.fillStyle = '#4a365d'
     ctx.fillText(value.subtitle.slice(0, 16), 0, subY, texW * 0.4)
 
-    if (value.progress !== null && Number.isFinite(value.progress)) {
-      const clamped = Math.max(0, Math.min(1, value.progress))
+    if (quantizedProgress !== null) {
       const span = texW * 0.31
       const barY = texH * 0.072
       ctx.lineCap = 'round'
@@ -219,11 +230,11 @@ export class MascotSignPainter {
       ctx.moveTo(-span / 2, barY)
       ctx.lineTo(span / 2, barY)
       ctx.stroke()
-      if (clamped > 0) {
+      if (quantizedProgress > 0) {
         ctx.strokeStyle = '#6c48b3'
         ctx.beginPath()
         ctx.moveTo(-span / 2, barY)
-        ctx.lineTo(-span / 2 + span * clamped, barY)
+        ctx.lineTo(-span / 2 + span * quantizedProgress, barY)
         ctx.stroke()
       }
     }

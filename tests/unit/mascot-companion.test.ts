@@ -465,4 +465,116 @@ describe('useMascotCompanion DOM observer scoping and lazy resource scans', () =
     expect(queryAllSpy).not.toHaveBeenCalled()
     expect(state.reads).toEqual({ scrollHeight: 0, clientHeight: 0, scrollTop: 0 })
   })
+
+  it('coalesces multiple scroll events within one animation frame into a single layout read and quantizes scrollProgress', async () => {
+    setMockRoute({ path: '/literature/12' })
+    localStorage.setItem(MASCOT_PREFS_KEY, JSON.stringify({ collapsed: false }))
+    const { main, state } = createAppContent([], {
+      scrollHeight: 2200,
+      clientHeight: 200,
+      scrollTop: 0
+    })
+
+    let nextFrameId = 10
+    const queuedFrames = new Map<number, FrameRequestCallback>()
+    vi.mocked(window.requestAnimationFrame).mockImplementation((cb) => {
+      const id = nextFrameId++
+      queuedFrames.set(id, cb)
+      return id
+    })
+    vi.mocked(window.cancelAnimationFrame).mockImplementation((id) => {
+      queuedFrames.delete(id)
+    })
+
+    const { api, wrapper } = mountCompanion()
+    expect(state.reads).toEqual({ scrollHeight: 1, clientHeight: 1, scrollTop: 1 })
+    expect(api.signState.value.progress).toBeNull()
+
+    // Burst 10 scroll events in a single animation frame (progress stays below 0.05 detail threshold)
+    for (let px = 1; px <= 10; px += 1) {
+      state.scrollTop = px * 5
+      main.dispatchEvent(new Event('scroll'))
+    }
+    expect(queuedFrames.size).toBe(1)
+    expect(state.reads).toEqual({ scrollHeight: 1, clientHeight: 1, scrollTop: 1 })
+
+    // Flushing the single RAF performs exactly one set of layout reads (50 / 2000 = 0.025 -> 0.03 <= 0.05)
+    for (const [id, cb] of [...queuedFrames.entries()]) {
+      queuedFrames.delete(id)
+      cb(16)
+    }
+    expect(state.reads).toEqual({ scrollHeight: 2, clientHeight: 2, scrollTop: 2 })
+    expect(api.signState.value.progress).toBeNull()
+
+    // Crossing the 0.05 detail threshold quantizes progress to 1% steps (123 / 2000 = 0.0615 -> 0.06)
+    state.scrollTop = 123
+    main.dispatchEvent(new Event('scroll'))
+    state.scrollTop = 124
+    main.dispatchEvent(new Event('scroll'))
+    expect(queuedFrames.size).toBe(1)
+    for (const [id, cb] of [...queuedFrames.entries()]) {
+      queuedFrames.delete(id)
+      cb(32)
+    }
+    expect(state.reads).toEqual({ scrollHeight: 3, clientHeight: 3, scrollTop: 3 })
+    expect(api.signState.value.progress).toBe(0.06)
+
+    // Sub-1% delta that quantizes to the same 0.06 value does not mutate signState
+    const signRefBefore = api.signState.value
+    state.scrollTop = 126 // 126 / 2000 = 0.063 -> 0.06
+    main.dispatchEvent(new Event('scroll'))
+    for (const [id, cb] of [...queuedFrames.entries()]) {
+      queuedFrames.delete(id)
+      cb(48)
+    }
+    expect(api.signState.value).toBe(signRefBefore)
+
+    wrapper.unmount()
+  })
+
+  it('cancels pending scroll RAF on collapse detach and on unmount', () => {
+    setMockRoute({ path: '/' })
+    localStorage.setItem(MASCOT_PREFS_KEY, JSON.stringify({ collapsed: false }))
+    const { main, state } = createAppContent([], {
+      scrollHeight: 2000,
+      clientHeight: 800,
+      scrollTop: 0
+    })
+
+    let nextFrameId = 100
+    const queuedFrames = new Map<number, FrameRequestCallback>()
+    vi.mocked(window.requestAnimationFrame).mockImplementation((cb) => {
+      const id = nextFrameId++
+      queuedFrames.set(id, cb)
+      return id
+    })
+    const cancelSpy = vi.mocked(window.cancelAnimationFrame).mockImplementation((id) => {
+      queuedFrames.delete(id)
+    })
+
+    const { api, wrapper } = mountCompanion()
+    const readsAfterMount = { ...state.reads }
+
+    // Pending scroll frame is cancelled when collapsing (detaching scroll listener)
+    state.scrollTop = 720
+    main.dispatchEvent(new Event('scroll'))
+    expect(queuedFrames.size).toBe(1)
+    const firstFrameId = [...queuedFrames.keys()][0]!
+
+    api.setCollapsed(true)
+    expect(cancelSpy).toHaveBeenCalledWith(firstFrameId)
+    expect(queuedFrames.size).toBe(0)
+    expect(state.reads).toEqual(readsAfterMount)
+
+    // Re-expand, schedule another scroll frame, and verify unmount cancels it
+    api.setCollapsed(false)
+    state.scrollTop = 840
+    main.dispatchEvent(new Event('scroll'))
+    expect(queuedFrames.size).toBe(1)
+    const secondFrameId = [...queuedFrames.keys()][0]!
+
+    wrapper.unmount()
+    expect(cancelSpy).toHaveBeenCalledWith(secondFrameId)
+    expect(queuedFrames.size).toBe(0)
+  })
 })
