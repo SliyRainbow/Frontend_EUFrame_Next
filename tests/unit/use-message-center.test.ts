@@ -690,6 +690,36 @@ describe('useMessageCenter', () => {
     expect(center.conversations.value[0]?.otherUserName).toBe('Real Name')
   })
 
+  it('seedConversation replaces initial ?name= placeholder metadata when replacePlaceholder is set without overwriting real conversations', async () => {
+    setSession('tok')
+    const socket = createFakeSocket()
+    const fetcher = fetcherForRoutes({
+      '/api/v1/messages/conversations': { data: [makeConversation({ otherUserId: 7, otherUserName: 'Bob', unreadCount: 1 })] },
+      '/api/v1/messages/unread': { data: { total: 1 } }
+    })
+    const center = useMessageCenter({ clientOverride: socket, fetcher })
+    await center.ensureReady()
+
+    center.seedConversation(99, 'Query Name', null)
+    expect(center.conversations.value.find(c => c.otherUserId === '99')).toMatchObject({
+      otherUserName: 'Query Name',
+      otherUserAvatar: ''
+    })
+
+    center.seedConversation(99, 'Resolved Profile', 'https://cdn.example/99.png', { replacePlaceholder: true })
+    expect(center.conversations.value.find(c => c.otherUserId === '99')).toMatchObject({
+      otherUserName: 'Resolved Profile',
+      otherUserAvatar: 'https://cdn.example/99.png'
+    })
+
+    // Existing real backend conversation keeps its server-provided display name.
+    center.seedConversation(7, 'Query Override', 'https://cdn.example/7.png', { replacePlaceholder: true })
+    expect(center.conversations.value.find(c => c.otherUserId === '7')).toMatchObject({
+      otherUserName: 'Bob',
+      otherUserAvatar: 'https://cdn.example/7.png'
+    })
+  })
+
   it('preserves the active deep-link placeholder when a concurrent loadConversations resolves (regression: ?with= deep-link bug)', async () => {
     // 复现真实事故：用户从作者卡片点"私信" → URL=/messages?with=1&name=User_Exist
     // 此时 messages.vue 的 watch(isAuthenticated, immediate:true) 已经触发了一条 loadConversations，

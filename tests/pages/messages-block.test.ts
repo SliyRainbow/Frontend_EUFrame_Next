@@ -30,6 +30,13 @@ vi.mock('../../app/features/commerce/api/shop', () => ({
   fetchShopContact: shopApi.contact
 }))
 
+const profileApi = vi.hoisted(() => ({
+  fetchUserProfile: vi.fn<(userId: string, options?: unknown) => Promise<{ nickname: string, avatar: string | null }>>()
+}))
+vi.mock('../../app/features/user/api/profile', () => ({
+  fetchUserProfile: profileApi.fetchUserProfile
+}))
+
 function createFakeSocket(): MessageSocketClient {
   let connected = false
   const readyHandlers = new Set<() => void>()
@@ -136,6 +143,7 @@ beforeEach(() => {
   blockApi.blockUser.mockReset().mockResolvedValue(undefined)
   blockApi.unblockUser.mockReset().mockResolvedValue(undefined)
   shopApi.contact.mockReset().mockResolvedValue(null)
+  profileApi.fetchUserProfile.mockReset().mockResolvedValue({ nickname: 'Alice', avatar: null })
 })
 
 afterEach(() => {
@@ -244,6 +252,56 @@ describe('messages page user blocking', () => {
 
     // Thread 43 must remain unblocked.
     expect(wrapper.get('[data-testid="messages-block-toggle"]').text()).toContain('屏蔽对方')
+
+    wrapper.unmount()
+  })
+
+  it('starts fetchBlockStatus immediately for ?with= deep links while ensureReady and fetchUserProfile are still pending', async () => {
+    let resolveConversations!: (value: unknown) => void
+    let resolveProfile!: (value: { nickname: string, avatar: string | null }) => void
+    let resolveBlockStatus!: (value: { blocked: boolean }) => void
+
+    const fetcher = vi.fn(async (url: string) => {
+      if (url.startsWith('/api/v1/messages/conversations')) {
+        return new Promise((resolve) => { resolveConversations = resolve })
+      }
+      if (url.startsWith('/api/v1/messages/history')) {
+        return { data: { list: [], hasMore: false } }
+      }
+      if (url.startsWith('/api/v1/messages/unread')) {
+        return { data: { total: 0 } }
+      }
+      if (url.startsWith('/api/v1/messages/notifications')) {
+        return { data: { list: [], total: 0, unreadCount: 0 } }
+      }
+      return { data: undefined }
+    }) as unknown as MessageFetcher
+
+    profileApi.fetchUserProfile.mockImplementationOnce(() => new Promise((resolve) => {
+      resolveProfile = resolve
+    }))
+    blockApi.fetchBlockStatus.mockImplementationOnce(() => new Promise((resolve) => {
+      resolveBlockStatus = resolve
+    }))
+
+    setMockRoute({ path: '/messages', query: { with: '88', name: 'Pending Name' } })
+    useMessageCenter({ clientOverride: createFakeSocket(), fetcher })
+    const wrapper = mount(MessagesPage, mountOptions)
+    await flushPromises()
+
+    // fetchBlockStatus starts before ensureReady (conversations) and fetchUserProfile settle.
+    expect(blockApi.fetchBlockStatus).toHaveBeenCalledTimes(1)
+    expect(blockApi.fetchBlockStatus).toHaveBeenCalledWith('88', expect.any(Object))
+    expect(profileApi.fetchUserProfile).toHaveBeenCalledTimes(1)
+
+    resolveBlockStatus({ blocked: true })
+    await flushPromises()
+    expect(wrapper.get('[data-testid="messages-block-toggle"]').text()).toContain('已屏蔽')
+
+    resolveProfile({ nickname: 'Resolved Name', avatar: null })
+    resolveConversations({ data: [] })
+    await flushPromises()
+    expect(wrapper.get('[data-testid="messages-chat-header"]').text()).toContain('Resolved Name')
 
     wrapper.unmount()
   })
