@@ -1,11 +1,10 @@
-import { computed, ref, watch } from 'vue'
+import { ref } from 'vue'
 import { useRuntimeConfig } from '#imports'
 import { fetchMerchantEvaluations, replyEvaluation } from '../../features/commerce/api/merchantEvaluation'
 import type { EvaluationPage } from '../../features/commerce/api/productEvaluation'
 import type { EvaluationReplyFilter, PublicEvaluation } from '../../features/commerce/model/evaluation'
 import { ApiError } from '../../services/http'
-import { useAuthSession } from '../auth/useAuthSession'
-import { useRequestScope } from '../ui/useRequestScope'
+import { useMerchantPaginatedList } from './useMerchantPaginatedList'
 
 export interface UseMerchantEvaluationsOptions {
   pageSize?: number
@@ -34,60 +33,29 @@ export function useMerchantEvaluations(options: UseMerchantEvaluationsOptions = 
   const reply = options.replier ?? ((evaluationId: string, content: string, signal: AbortSignal) =>
     replyEvaluation(evaluationId, content, { apiBase, signal }))
 
-  const evaluations = ref<PublicEvaluation[]>([])
-  const replied = ref<EvaluationReplyFilter>('all')
-  const page = ref(1)
-  const totalPages = ref(0)
-  const totalElements = ref(0)
-  const pending = ref(false)
-  const loaded = ref(false)
-  const failed = ref(false)
   /** 正在回复的评价 id；只锁那一条的按钮。 */
   const busyId = ref<string | null>(null)
-  const { sessionKey, isAuthenticated } = useAuthSession()
-  const identity = computed(() => JSON.stringify([sessionKey.value, replied.value, page.value]))
-  const reads = useRequestScope(identity)
-  const writes = useRequestScope(identity)
-  watch(identity, () => {
-    evaluations.value = []
-    totalPages.value = totalElements.value = 0
-    pending.value = loaded.value = failed.value = false
-    busyId.value = null
-  }, { flush: 'sync' })
-  watch(sessionKey, () => { if (isAuthenticated.value) void refresh() })
-
-  async function refresh(): Promise<void> {
-    const request = reads.begin(true)
-    pending.value = true
-    failed.value = false
-    try {
-      const result = await load({ replied: replied.value, page: page.value, size: pageSize }, request.signal)
-      if (!request.current()) return
-      evaluations.value = result.content
-      totalPages.value = result.totalPages
-      totalElements.value = result.totalElements
-      loaded.value = true
-    } catch (failure) {
-      if (request.current()) failed.value = true
-      else if (failure instanceof ApiError) failure.silent = true
-    } finally {
-      if (request.current()) pending.value = false
-      request.finish()
-    }
-  }
-
-  /** 换筛选就回到第一页。 */
-  async function filterBy(next: EvaluationReplyFilter): Promise<void> {
-    replied.value = next
-    page.value = 1
-    await refresh()
-  }
-
-  async function goToPage(next: number): Promise<void> {
-    if (next < 1 || (totalPages.value > 0 && next > totalPages.value)) return
-    page.value = next
-    await refresh()
-  }
+  const {
+    items: evaluations,
+    filter: replied,
+    page,
+    totalPages,
+    totalElements,
+    pending,
+    loaded,
+    failed,
+    reads,
+    writes,
+    refresh,
+    setFilter: filterBy,
+    goToPage
+  } = useMerchantPaginatedList<PublicEvaluation, EvaluationReplyFilter>({
+    initialFilter: 'all',
+    pageSize,
+    load: ({ filter, page: targetPage, size }, signal) =>
+      load({ replied: filter, page: targetPage, size }, signal),
+    onIdentityReset: () => { busyId.value = null }
+  })
 
   /** 回复；成功返回 true。一条评价只能回复一次，服务端对重复回复给 409。 */
   async function replyTo(evaluationId: string, content: string): Promise<boolean> {
