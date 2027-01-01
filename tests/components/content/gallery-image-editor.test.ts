@@ -100,16 +100,24 @@ describe('GalleryImageEditor', () => {
     expect(uploads.options!.remaining()).toBe(196)
   })
 
-  it('opens the library for several images, limited to the remaining slots and marking those already added', () => {
-    const wrapper = mountEditor({ images: images('101', '102') })
-    const library = wrapper.findComponent(LibraryStub)
+  async function openLibrary(wrapper: ReturnType<typeof mountEditor>) {
+    expect(wrapper.findComponent(LibraryStub).exists()).toBe(false)
+    const button = wrapper.findAll('button').find(item => item.text().includes('从资源库选择'))
+    expect(button).toBeTruthy()
+    await button!.trigger('click')
+    return wrapper.findComponent(LibraryStub)
+  }
 
-    expect(library.props()).toMatchObject({ kind: 'IMAGE', multiple: true, purpose: 'add', max: 198, usedIds: ['101', '102'] })
+  it('opens the library for several images, limited to the remaining slots and marking those already added', async () => {
+    const wrapper = mountEditor({ images: images('101', '102') })
+    const library = await openLibrary(wrapper)
+
+    expect(library.props()).toMatchObject({ open: true, kind: 'IMAGE', multiple: true, purpose: 'add', max: 198, usedIds: ['101', '102'] })
   })
 
   it('appends library picks in the order chosen and skips images already in the gallery', async () => {
     const wrapper = mountEditor({ images: images('101') })
-    const library = wrapper.findComponent(LibraryStub)
+    const library = await openLibrary(wrapper)
 
     library.vm.$emit('select-many', [{ id: '207' }, { id: '205' }])
     expect(lastImages(wrapper)).toEqual(['101', '207', '205'])
@@ -124,8 +132,9 @@ describe('GalleryImageEditor', () => {
   it('stops at the gallery limit when uploads took slots while the library was open', async () => {
     const full = Array.from({ length: 199 }, (_, index) => String(1000 + index))
     const wrapper = mountEditor({ images: images(...full) })
+    const library = await openLibrary(wrapper)
 
-    wrapper.findComponent(LibraryStub).vm.$emit('select-many', [{ id: '1' }, { id: '2' }, { id: '3' }])
+    library.vm.$emit('select-many', [{ id: '1' }, { id: '2' }, { id: '3' }])
     await wrapper.vm.$nextTick()
     expect(lastImages(wrapper).slice(-1)).toEqual(['1'])
     expect(lastImages(wrapper)).toHaveLength(200)

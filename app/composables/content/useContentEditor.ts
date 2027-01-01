@@ -1,6 +1,7 @@
 import { computed, getCurrentScope, onScopeDispose, ref, shallowRef, watch, type Ref, type WatchStopHandle } from 'vue'
 import { useRuntimeConfig } from '#imports'
 import { useAuthSession } from '../auth/useAuthSession'
+import { useDebouncedTimer } from '../ui/useDebouncedTimer'
 import { ApiError } from '../../services/http'
 import { createUuid } from '../../utils/uuid'
 import {
@@ -194,8 +195,8 @@ export function useContentEditor(options: UseContentEditorOptions) {
   const recoverableDraft = ref<ContentDraftBackup | null>(null)
 
   let createOperation: { signature: string, key: string } | null = null
-  let localBackupTimer: ReturnType<typeof setTimeout> | null = null
-  let autosaveTimer: ReturnType<typeof setTimeout> | null = null
+  const localBackupTimer = useDebouncedTimer(localBackupDelayMs)
+  const autosaveTimer = useDebouncedTimer(autosaveDelayMs)
   let stopValidationWatch: WatchStopHandle | null = null
   let suppressingWatch = false
 
@@ -224,20 +225,6 @@ export function useContentEditor(options: UseContentEditorOptions) {
     }
   }
 
-  function clearLocalBackupTimer() {
-    if (localBackupTimer !== null) {
-      clearTimeout(localBackupTimer)
-      localBackupTimer = null
-    }
-  }
-
-  function clearAutosaveTimer() {
-    if (autosaveTimer !== null) {
-      clearTimeout(autosaveTimer)
-      autosaveTimer = null
-    }
-  }
-
   function isInReviewStatus(target: ContentDraft = draft.value): boolean {
     return target.status === 'IN_REVIEW' || target.review.revision?.status === 'IN_REVIEW'
   }
@@ -251,7 +238,7 @@ export function useContentEditor(options: UseContentEditorOptions) {
   }
 
   function flushLocalBackup() {
-    clearLocalBackupTimer()
+    localBackupTimer.cancel()
     const key = currentBackupKey()
     if (dirty.value) {
       writeLocalBackup(key, {
@@ -265,27 +252,23 @@ export function useContentEditor(options: UseContentEditorOptions) {
   }
 
   function scheduleLocalBackup() {
-    clearLocalBackupTimer()
+    localBackupTimer.cancel()
     if (!dirty.value) {
       if (!recoverableDraft.value) removeLocalBackup(currentBackupKey())
       return
     }
-    localBackupTimer = setTimeout(() => {
-      localBackupTimer = null
-      flushLocalBackup()
-    }, localBackupDelayMs)
+    localBackupTimer.schedule(flushLocalBackup)
   }
 
   function scheduleAutosave() {
-    clearAutosaveTimer()
+    autosaveTimer.cancel()
     if (!autosaveEnabled || !dirty.value || needsReload.value || conflict.value || isInReviewStatus(draft.value)) return
-    autosaveTimer = setTimeout(() => {
-      autosaveTimer = null
+    autosaveTimer.schedule(() => {
       if (!canRunBackgroundAutosave()) return
       void run('DRAFT', { background: true }).catch(() => {
         // 后台自动保存失败时保留本地备份并由状态栏反馈，不抛出未捕获异常
       })
-    }, autosaveDelayMs)
+    })
   }
 
   function stopValidationClearing() {
@@ -318,8 +301,6 @@ export function useContentEditor(options: UseContentEditorOptions) {
   if (getCurrentScope()) {
     onScopeDispose(() => {
       stopValidationClearing()
-      clearLocalBackupTimer()
-      clearAutosaveTimer()
     })
   }
 
@@ -329,8 +310,8 @@ export function useContentEditor(options: UseContentEditorOptions) {
 
   function replaceDraft(nextDraft: ContentDraft) {
     stopValidationClearing()
-    clearLocalBackupTimer()
-    clearAutosaveTimer()
+    localBackupTimer.cancel()
+    autosaveTimer.cancel()
     const previousKey = currentBackupKey()
     suppressingWatch = true
     try {
@@ -404,7 +385,7 @@ export function useContentEditor(options: UseContentEditorOptions) {
     if (busy.value) throw new Error('Content editor is busy')
     if (needsReload.value) throw new ContentEditorRefreshError()
 
-    clearAutosaveTimer()
+    autosaveTimer.cancel()
     if (!isBackground) error.value = null
     conflict.value = null
     try {

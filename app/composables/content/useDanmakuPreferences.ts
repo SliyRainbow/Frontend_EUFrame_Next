@@ -1,5 +1,6 @@
 import { computed, getCurrentInstance, getCurrentScope, onMounted, onScopeDispose } from 'vue'
 import { useState } from '#imports'
+import { useDebouncedTimer } from '../ui/useDebouncedTimer'
 import {
   compileDanmakuRegexes,
   createDefaultDanmakuPreferences,
@@ -36,22 +37,16 @@ export function useDanmakuPreferences() {
     createDefaultDanmakuPreferences
   )
 
-  let persistTimer: ReturnType<typeof setTimeout> | null = null
+  const persistTimer = useDebouncedTimer(DANMAKU_DISPLAY_SAVE_DEBOUNCE_MS)
   let pendingPersistValue: DanmakuPreferences | null = null
 
   function cancelPendingPersist() {
-    if (persistTimer !== null) {
-      clearTimeout(persistTimer)
-      persistTimer = null
-    }
+    persistTimer.cancel()
     pendingPersistValue = null
   }
 
   function flushPreferences() {
-    if (persistTimer !== null) {
-      clearTimeout(persistTimer)
-      persistTimer = null
-    }
+    persistTimer.cancel()
     if (pendingPersistValue !== null) {
       const toWrite = pendingPersistValue
       pendingPersistValue = null
@@ -92,12 +87,7 @@ export function useDanmakuPreferences() {
     }
     preferences.value = updated
     pendingPersistValue = updated
-    if (persistTimer !== null) {
-      clearTimeout(persistTimer)
-    }
-    persistTimer = setTimeout(() => {
-      flushPreferences()
-    }, DANMAKU_DISPLAY_SAVE_DEBOUNCE_MS)
+    persistTimer.schedule(flushPreferences)
   }
 
   const compiledRegexes = computed(() => compileDanmakuRegexes(preferences.value.shield.regexes))

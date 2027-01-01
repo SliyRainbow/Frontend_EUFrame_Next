@@ -77,6 +77,7 @@ describe('ProductGalleryUploader unified images and showcase video', () => {
     expect(wrapper.find('[data-testid="product-gallery-upload-btn"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="product-gallery-library-btn"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="product-video-dropzone"]').exists()).toBe(true)
+    expect(wrapper.findComponent({ name: 'MediaAssetLibraryDialog' }).exists()).toBe(false)
 
     await wrapper.get('[data-testid="product-video-library-btn"]').trigger('click')
     const dialog = wrapper.get('[data-testid="media-library-stub"]')

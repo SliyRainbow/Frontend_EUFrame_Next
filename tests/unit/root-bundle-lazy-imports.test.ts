@@ -79,6 +79,53 @@ describe('root entry lazy-loading regression guards', () => {
     }
   })
 
+  it('keeps MediaAssetLibraryDialog out of static imports and v-if gated across editor and uploader components', () => {
+    const cases = [
+      {
+        file: 'app/components/content/editor/MediaAssetField.vue',
+        importPath: './MediaAssetLibraryDialog.vue',
+        guard: 'libraryOpen'
+      },
+      {
+        file: 'app/components/content/editor/ContentRichTextEditor.vue',
+        importPath: './MediaAssetLibraryDialog.vue',
+        guard: 'imageUpload && imageLibraryOpen'
+      },
+      {
+        file: 'app/components/content/editor/GalleryImageEditor.vue',
+        importPath: './MediaAssetLibraryDialog.vue',
+        guard: 'libraryOpen'
+      },
+      {
+        file: 'app/components/content/editor/GameShowcaseEditor.vue',
+        importPath: './MediaAssetLibraryDialog.vue',
+        guard: 'libraryOpen'
+      },
+      {
+        file: 'app/components/merchant/SkuImagePicker.vue',
+        importPath: '../content/editor/MediaAssetLibraryDialog.vue',
+        guard: 'libraryOpen'
+      },
+      {
+        file: 'app/components/merchant/ProductGalleryUploader.vue',
+        importPath: '../content/editor/MediaAssetLibraryDialog.vue',
+        guard: 'libraryOpen'
+      },
+      {
+        file: 'app/components/admin/review/ReviewModeratorEditor.vue',
+        importPath: '../../content/editor/MediaAssetLibraryDialog.vue',
+        guard: 'mediaLibrary.open.value'
+      }
+    ]
+
+    for (const { file, importPath, guard } of cases) {
+      const source = readAppFile(file)
+      expect(source, file).not.toMatch(/^\s*import\s+[^\n]*MediaAssetLibraryDialog\.vue/m)
+      expect(source, file).toContain(`defineAsyncComponent(() => import('${importPath}'))`)
+      expect(source, file).toMatch(new RegExp(`<MediaAssetLibraryDialog\\b[^>]*\\bv-if="${guard.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`))
+    }
+  })
+
   it('keeps ImageCropperDialog out of static imports in AccountHero.vue and ShopAvatarField.vue', () => {
     for (const file of [
       'app/components/account/AccountHero.vue',
@@ -123,6 +170,21 @@ describe('root entry lazy-loading regression guards', () => {
       expect(source, file).toContain('defineAsyncComponent(() => import(\'../../components/commerce/checkout/CheckoutDialog.vue\'))')
       expect(source, file).toMatch(/<CheckoutDialog\b[^>]*\bv-if="checkoutMounted"/)
     }
+  })
+
+  it('keeps buyer order detail and sub-view dialogs out of static imports and latch-mounted', () => {
+    const ordersSource = readAppFile('app/pages/account/orders/index.vue')
+    expect(ordersSource).not.toMatch(/^\s*import\s+[^\n]*OrderDetailDialog\.vue/m)
+    expect(ordersSource).toContain('defineAsyncComponent(() => import(\'../../../components/commerce/OrderDetailDialog.vue\'))')
+    expect(ordersSource).toMatch(/<OrderDetailDialog\b[^>]*\bv-if="orderDetailMounted"/)
+
+    const detailSource = readAppFile('app/components/commerce/OrderDetailDialog.vue')
+    expect(detailSource).not.toMatch(/^\s*import\s+[^\n]*AfterSaleRequestDialog\.vue/m)
+    expect(detailSource).not.toMatch(/^\s*import\s+[^\n]*OrderLineEvaluationDialog\.vue/m)
+    expect(detailSource).toContain('defineAsyncComponent(() => import(\'./AfterSaleRequestDialog.vue\'))')
+    expect(detailSource).toContain('defineAsyncComponent(() => import(\'./OrderLineEvaluationDialog.vue\'))')
+    expect(detailSource).toMatch(/<AfterSaleRequestDialog\b[^>]*\bv-if="afterSaleMounted\b/)
+    expect(detailSource).toMatch(/<OrderLineEvaluationDialog\b[^>]*\bv-if="evaluationMounted"/)
   })
 
   it('keeps type-specific editors and ContentDraftPreviewDialog out of static imports in ContentEditorShell.vue', () => {

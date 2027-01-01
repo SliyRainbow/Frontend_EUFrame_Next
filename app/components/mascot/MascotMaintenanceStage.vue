@@ -5,13 +5,10 @@
  * 复用站内 SG1 Live2D 渲染管线将「维护中」提示直接绘制于手持木牌，支持目光跟随与轻点互动；
  * 在 SSR 首帧或无 WebGL 环境下自动回退至同构静态立绘与木牌文案，保持零布局抖动。
  */
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { loadMascotAssets } from '../../features/mascot/engine/assets'
-import { MascotBehaviorController } from '../../features/mascot/engine/behavior'
-import { CubismCoreModel, loadCubismCore, loadCubismPlayback } from '../../features/mascot/engine/cubismCore'
-import type { LoadedMascotAssets, MascotGesture, MascotPhase, MascotSignValue } from '../../features/mascot/engine/types'
-import { MascotWebGLRenderer } from '../../features/mascot/engine/webglRenderer'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import type { MascotGesture, MascotSignValue } from '../../features/mascot/engine/types'
 import { useMascotPointerTracking } from '../../composables/mascot/useMascotPointerTracking'
+import { useMascotRuntime } from '../../composables/mascot/useMascotRuntime'
 
 const props = defineProps<{
   signTitle: string
@@ -22,7 +19,6 @@ const props = defineProps<{
 
 const emit = defineEmits<{ tap: [] }>()
 
-const MANIFEST_URL = '/mascot/model/manifest.json'
 const FALLBACK_IMAGE_URL = '/mascot/model/fallback.png'
 const ACTIVE_FPS = 30
 const IDLE_FPS = 12
@@ -30,7 +26,6 @@ const IDLE_AFTER_MS = 2500
 
 const stageEl = ref<HTMLElement | null>(null)
 const canvasEl = ref<HTMLCanvasElement | null>(null)
-const phase = ref<MascotPhase>('idle')
 
 const signValue = computed<MascotSignValue>(() => ({
   title: props.signTitle,
@@ -39,222 +34,57 @@ const signValue = computed<MascotSignValue>(() => ({
   progress: null
 }))
 
-let loadedAssets: LoadedMascotAssets | null = null
-let coreModel: CubismCoreModel | null = null
-let renderer: MascotWebGLRenderer | null = null
-let behavior: MascotBehaviorController | null = null
-let loadAbort: AbortController | null = null
-let rafId = 0
-let idleTimer: ReturnType<typeof setTimeout> | null = null
-let lastFrameTime = 0
-let physicsAccumulator = 0
-let lastRenderAt = 0
-let lastInteractedAt = 0
-let disposed = false
-
 const pointerTracking = useMascotPointerTracking({
   stageEl,
-  enabled: () => phase.value === 'ready',
+  enabled: () => runtime.phase.value === 'ready',
   invalidateOnScroll: true,
   onTarget(target) {
-    if (!behavior) return
-    behavior.target = target
-    lastInteractedAt = performance.now()
-    wakeLoop()
+    if (!runtime.getBehavior()) return
+    runtime.setTarget(target)
+    runtime.markInteracted()
+    runtime.wakeLoop()
   },
   onLeave() {
-    if (behavior) behavior.target = { x: 0, y: 0 }
+    runtime.setTarget({ x: 0, y: 0 })
   }
 })
 const reducedMotion = pointerTracking.reducedMotion
 
-function shouldAnimate(): boolean {
-  return !disposed && phase.value === 'ready' && typeof document !== 'undefined' && !document.hidden
-}
-
-function stopLoop() {
-  if (rafId) {
-    cancelAnimationFrame(rafId)
-    rafId = 0
+const runtime = useMascotRuntime({
+  stageEl,
+  canvasEl,
+  reducedMotion,
+  rendererOptions: { boundsFit: 'full' },
+  resolveDpr: () => Math.max(2, Math.min(window.devicePixelRatio || 1, 2.5)),
+  getTargetFps: ({ now, lastInteractedAt, isBusy }) => (
+    !isBusy && (now - lastInteractedAt >= IDLE_AFTER_MS) ? IDLE_FPS : ACTIVE_FPS
+  ),
+  idleThresholdFps: 24,
+  stepOptions: reduced => ({
+    tracking: !reduced,
+    trackingStrength: 0.85,
+    physicsScale: 1,
+    reducedMotion: reduced
+  }),
+  onBeforeRender(renderer) {
+    renderer.setSignAlpha(1)
+    renderer.setPeekHover(0)
+    renderer.setSign(signValue.value, false)
   }
-  if (idleTimer) {
-    clearTimeout(idleTimer)
-    idleTimer = null
-  }
-  lastFrameTime = 0
-  physicsAccumulator = 0
-  lastRenderAt = 0
-}
-
-function syncSize() {
-  if (!renderer || !stageEl.value) return
-  const width = stageEl.value.clientWidth || stageEl.value.getBoundingClientRect().width
-  const height = stageEl.value.clientHeight || stageEl.value.getBoundingClientRect().height
-  if (width > 0 && height > 0) {
-    const dpr = Math.max(2, Math.min(window.devicePixelRatio || 1, 2.5))
-    renderer.resize(width, height, dpr)
-  }
-}
-
-function drawFrame() {
-  if (!renderer || !behavior) return
-  renderer.setSignAlpha(1)
-  renderer.setPeekHover(0)
-  renderer.setSign(signValue.value, false)
-  renderer.render(behavior.values)
-}
-
-function scheduleNext() {
-  if (!shouldAnimate()) return
-  const idle = !behavior?.isBusy && (performance.now() - lastInteractedAt >= IDLE_AFTER_MS)
-  const fps = idle ? IDLE_FPS : ACTIVE_FPS
-  const delay = 1000 / fps - (performance.now() - lastRenderAt)
-  if (fps < 24 && delay > 2) {
-    idleTimer = setTimeout(() => {
-      idleTimer = null
-      if (shouldAnimate()) rafId = requestAnimationFrame(runFrame)
-    }, delay)
-  } else {
-    rafId = requestAnimationFrame(runFrame)
-  }
-}
-
-function runFrame(now: number) {
-  rafId = 0
-  if (!shouldAnimate() || !renderer || !behavior) return
-  const reduced = reducedMotion.value
-
-  if (reduced) {
-    try {
-      behavior.step(1 / 60, {
-        tracking: false,
-        trackingStrength: 0.85,
-        physicsScale: 1,
-        reducedMotion: true
-      })
-      drawFrame()
-      lastRenderAt = now
-    } catch {
-      phase.value = 'fallback'
-      stopLoop()
-    }
-    return
-  }
-
-  const dt = lastFrameTime ? Math.min(0.12, (now - lastFrameTime) / 1000) : 1 / 60
-  lastFrameTime = now
-  physicsAccumulator += dt
-
-  try {
-    while (physicsAccumulator >= 1 / 60) {
-      behavior.step(1 / 60, {
-        tracking: true,
-        trackingStrength: 0.85,
-        physicsScale: 1,
-        reducedMotion: false
-      })
-      physicsAccumulator -= 1 / 60
-    }
-    const idle = !behavior.isBusy && (now - lastInteractedAt >= IDLE_AFTER_MS)
-    const fps = idle ? IDLE_FPS : ACTIVE_FPS
-    if (!lastRenderAt || now - lastRenderAt >= 1000 / fps - 1) {
-      drawFrame()
-      lastRenderAt = now
-    }
-    scheduleNext()
-  } catch {
-    phase.value = 'fallback'
-    stopLoop()
-  }
-}
-
-function wakeLoop() {
-  if (!shouldAnimate()) return
-  if (idleTimer) {
-    clearTimeout(idleTimer)
-    idleTimer = null
-  }
-  if (!rafId) rafId = requestAnimationFrame(runFrame)
-}
+})
+const phase = runtime.phase
 
 function nudge(gesture: MascotGesture = 'nod') {
-  lastInteractedAt = performance.now()
-  behavior?.gesture(gesture)
-  wakeLoop()
+  runtime.markInteracted()
+  runtime.gesture(gesture)
+  runtime.wakeLoop()
 }
 
 defineExpose({ nudge })
 
-async function loadModel() {
-  if (disposed || phase.value === 'loading' || phase.value === 'ready') return
-  await nextTick()
-  const canvas = canvasEl.value
-  if (!canvas || disposed) return
-
-  phase.value = 'loading'
-  loadAbort?.abort()
-  const abort = new AbortController()
-  loadAbort = abort
-
-  try {
-    const quality = window.matchMedia('(max-width: 768px)').matches ? 'low' : 'high'
-    const [core, PlaybackCtor, assets] = await Promise.all([
-      loadCubismCore('/mascot/vendor/'),
-      loadCubismPlayback('/mascot/vendor/'),
-      loadMascotAssets(new URL(MANIFEST_URL, window.location.origin).href, { signal: abort.signal, quality })
-    ])
-    if (disposed || abort.signal.aborted) {
-      assets.release()
-      return
-    }
-
-    const model = new CubismCoreModel(core, assets.moc, assets.manifest.bounds)
-    const glRenderer = new MascotWebGLRenderer(canvas, model, assets.images, assets.manifest.surfaces, {
-      boundsFit: 'full'
-    })
-    const playback = new PlaybackCtor({
-      parameters: model.parameters,
-      motion: assets.motion,
-      physics: assets.physics
-    })
-    const ctrl = new MascotBehaviorController(playback, model.parameters)
-    const reduced = reducedMotion.value
-    for (let warm = 0; warm < 24; warm++) {
-      ctrl.step(1 / 60, { reducedMotion: reduced })
-    }
-
-    loadedAssets = assets
-    coreModel = model
-    renderer = glRenderer
-    behavior = ctrl
-    phase.value = 'ready'
-    lastInteractedAt = performance.now()
-
-    await nextTick()
-    syncSize()
-    drawFrame()
-    if (!reducedMotion.value) {
-      wakeLoop()
-    }
-  } catch {
-    if (!disposed && !abort.signal.aborted) {
-      phase.value = 'fallback'
-    }
-  }
-}
-
 function handleResize() {
-  syncSize()
-  if (phase.value === 'ready') drawFrame()
-}
-
-function handleVisibilityChange() {
-  if (document.hidden) {
-    behavior?.stop()
-    stopLoop()
-  } else {
-    wakeLoop()
-  }
+  runtime.syncSize()
+  if (phase.value === 'ready') runtime.drawFrame()
 }
 
 function handleTap() {
@@ -265,39 +95,19 @@ function handleTap() {
 watch(signValue, () => {
   if (phase.value === 'ready') {
     if (!reducedMotion.value) {
-      drawFrame()
+      runtime.drawFrame()
     }
-    wakeLoop()
+    runtime.wakeLoop()
   }
-})
-
-watch(reducedMotion, (reduced) => {
-  if (phase.value !== 'ready') return
-  if (reduced) {
-    stopLoop()
-  }
-  wakeLoop()
 })
 
 onMounted(() => {
   window.addEventListener('resize', handleResize)
-  document.addEventListener('visibilitychange', handleVisibilityChange)
-  void loadModel()
+  void runtime.load()
 })
 
 onBeforeUnmount(() => {
-  disposed = true
-  stopLoop()
-  loadAbort?.abort()
   window.removeEventListener('resize', handleResize)
-  document.removeEventListener('visibilitychange', handleVisibilityChange)
-  renderer?.dispose(true)
-  renderer = null
-  coreModel?.dispose()
-  coreModel = null
-  loadedAssets?.release()
-  loadedAssets = null
-  behavior = null
 })
 </script>
 

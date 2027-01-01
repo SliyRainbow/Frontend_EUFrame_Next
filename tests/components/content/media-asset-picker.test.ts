@@ -277,6 +277,44 @@ describe('MediaAssetField', () => {
 
     expect(wrapper.emitted('asset-picked')).toEqual([[{ id: 'asset-2', originalFilename: 'library.mp4' }]])
   })
+
+  it('lazily mounts MediaAssetLibraryDialog only when opened and restores body overflow on close and unmount', async () => {
+    catalogItems.value = [asset({ id: 'asset-lazy', originalFilename: 'lazy.png' })]
+    const wrapper = mount(MediaAssetField, {
+      attachTo: document.body,
+      props: { modelValue: '', label: '封面', kind: 'image' },
+      global: { stubs }
+    })
+    await flushPromises()
+
+    expect(document.body.querySelector('[data-testid="media-asset-library-dialog"]')).toBeNull()
+    expect(catalogReload).not.toHaveBeenCalled()
+    expect(document.body.style.overflow).toBe('')
+
+    await wrapper.get('[data-testid="media-asset-library"]').trigger('click')
+    await vi.dynamicImportSettled()
+    await flushPromises()
+
+    expect(document.body.querySelector('[data-testid="media-asset-library-dialog"]')).not.toBeNull()
+    expect(catalogReload).toHaveBeenCalledTimes(1)
+    expect(document.body.style.overflow).toBe('hidden')
+
+    // Closing via Escape unmounts the dialog and clears body overflow
+    document.body.querySelector('[data-testid="media-asset-library-dialog"]')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+
+    expect(document.body.querySelector('[data-testid="media-asset-library-dialog"]')).toBeNull()
+    expect(document.body.style.overflow).toBe('')
+
+    // Reopening and unmounting parent while open also cleans up body overflow
+    await wrapper.get('[data-testid="media-asset-library"]').trigger('click')
+    await flushPromises()
+    expect(document.body.style.overflow).toBe('hidden')
+
+    wrapper.unmount()
+    expect(document.body.style.overflow).toBe('')
+  })
 })
 
 describe('MediaAssetField and the upload settings', () => {

@@ -5,9 +5,8 @@
  * 将可选的单条主图介绍视频与有序商品主图（最多 20 张，第 1 张自动作为封面 coverUrl）收纳于同一方格网格，
  * 上传与「从我的文件选择」入口直接内聚在对应添加方格及已传媒体悬浮栏内，避免顶部工具栏与网格入口重复。
  */
-import { computed, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useI18n } from '#imports'
-import MediaAssetLibraryDialog from '../content/editor/MediaAssetLibraryDialog.vue'
 import ShowcaseVideoPlayer from '../media/ShowcaseVideoPlayer.vue'
 import ModalDialog from '../ui/ModalDialog.vue'
 import { useMediaUpload } from '../../composables/media/useMediaUpload'
@@ -20,6 +19,8 @@ import { isAbortError } from '../../utils/abortError'
 import { resolveErrorMessage } from '../../utils/errorMessage'
 import { safeImageUrl, safeMediaUrl } from '../../utils/safeUrl'
 import { batchUploadSlots } from '../../runtime/mediaUploadSlots.client'
+
+const MediaAssetLibraryDialog = defineAsyncComponent(() => import('../content/editor/MediaAssetLibraryDialog.vue'))
 
 const props = withDefaults(defineProps<{
   modelValue: string[]
@@ -594,6 +595,7 @@ function markBroken(url: string) {
     >
 
     <MediaAssetLibraryDialog
+      v-if="libraryOpen"
       v-model:open="libraryOpen"
       :kind="libraryKind"
       :multiple="libraryKind === 'IMAGE'"

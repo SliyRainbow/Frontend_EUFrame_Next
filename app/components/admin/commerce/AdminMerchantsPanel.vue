@@ -2,7 +2,7 @@
 /**
  * 店铺管理面板：维护入驻店铺经营状态、抽成分级及结算资金概览。
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { useI18n, useRoute, useRouter, useRuntimeConfig } from '#imports'
 import PageHeader from '../../ui/PageHeader.vue'
 import AdminListToolbar, { type AdminToolbarTab } from '../AdminListToolbar.vue'
@@ -12,7 +12,6 @@ import LoadErrorState from '../../ui/LoadErrorState.vue'
 import ModalDialog from '../../ui/ModalDialog.vue'
 import PaginationBar from '../../shared/PaginationBar.vue'
 import AdminCommerceStatus from './AdminCommerceStatus.vue'
-import AdminMerchantDetailDialog from './AdminMerchantDetailDialog.vue'
 import MerchantAvatar from '../../commerce/MerchantAvatar.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
@@ -39,6 +38,8 @@ import {
   type MerchantTier
 } from '../../../features/commerce/model/merchantAdmin'
 import { isValidId, routeParamId } from '../../../utils/id'
+
+const AdminMerchantDetailDialog = defineAsyncComponent(() => import('./AdminMerchantDetailDialog.vue'))
 
 const PAGE = 'admin.merchants'
 const PAGE_SIZE = 20
@@ -87,10 +88,15 @@ const tierReason = ref('')
 
 const viewingId = ref<string | null>(idFromQuery())
 const viewing = ref<AdminMerchant | null>(null)
+const detailMounted = ref(viewingId.value !== null)
 const { sessionKey } = useAuthSession()
 const reads = useRequestScope(() => JSON.stringify([sessionKey.value, filter.value]))
 const tierReads = useRequestScope(sessionKey)
 const writes = useRequestScope(sessionKey)
+
+watch(viewingId, (id) => {
+  if (id !== null) detailMounted.value = true
+}, { flush: 'sync' })
 
 watch(sessionKey, () => {
   rows.value = []; totalPages.value = 0; totalElements.value = 0; page.value = 1
@@ -566,6 +572,7 @@ onMounted(() => {
     </ModalDialog>
 
     <AdminMerchantDetailDialog
+      v-if="detailMounted"
       :merchant-id="viewingId"
       :merchant="viewing"
       :tiers="tiers"
