@@ -4,10 +4,11 @@
  * 默认收成贴边的一小块，只露封面（在放时角上有均衡器标记）；点开显示曲名和播放、下一首、收起、关闭，
  * 点曲名打开全屏播放。手机上跟随页脚实际高度避让，页脚收起后贴近底部。
  */
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import { useMusicPlayer } from '../../composables/music/useMusicPlayer'
 import { useMaterialWebGroups } from '../../composables/ui/useMaterialWebGroups'
+import { useMediaQuery } from '../../composables/ui/useMediaQuery'
 import { DEFAULT_SCROLL_PADDING_BUFFER_REM, useScrollPaddingOffset } from '../../composables/ui/useScrollPadding'
 import MusicCoverArt from '../content/music/MusicCoverArt.vue'
 
@@ -16,8 +17,7 @@ const runtime = useMusicPlayer()
 const player = runtime.player
 const expanded = ref(false)
 const playerElement = ref<HTMLElement | null>(null)
-const isDesktopViewport = ref(false)
-let desktopMedia: MediaQueryList | undefined
+const isDesktopViewport = useMediaQuery('(min-width: 1024px)')
 
 const DESKTOP_BOTTOM_OFFSET_REM = 3.5
 const visible = computed(() => Boolean(runtime.meta.value) && runtime.queue.value.length > 0)
@@ -30,22 +30,6 @@ const { sync: syncScrollPadding } = useScrollPaddingOffset(playerElement, {
   edge: 'bottom',
   active: visible,
   bufferRem: bottomBufferRem
-})
-
-function syncDesktopViewport() {
-  isDesktopViewport.value = desktopMedia?.matches ?? false
-}
-
-onMounted(() => {
-  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
-    desktopMedia = window.matchMedia('(min-width: 1024px)')
-    syncDesktopViewport()
-    desktopMedia.addEventListener('change', syncDesktopViewport)
-  }
-})
-
-onBeforeUnmount(() => {
-  desktopMedia?.removeEventListener('change', syncDesktopViewport)
 })
 
 const title = computed(() => player.activeTrack.value?.title || runtime.meta.value?.title || '')
