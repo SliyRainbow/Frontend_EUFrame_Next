@@ -514,26 +514,40 @@ export function useMessageCenter(options: UseMessageCenterOptions = {}) {
     store.removeConversation(normalizedOtherUserId)
   }
 
-  function seedConversation(otherUserId: ApiId, displayName?: string, avatar?: string | null) {
+  function seedConversation(
+    otherUserId: ApiId,
+    displayName?: string,
+    avatar?: string | null,
+    options?: { replacePlaceholder?: boolean }
+  ) {
     const normalizedOtherUserId = normalizeId(otherUserId, 'other user id')
     const existing = store.conversations.find(c => c.otherUserId === normalizedOtherUserId)
     const fallbackName = formatFallbackUserName(normalizedOtherUserId)
+    const trimmedName = displayName?.trim()
     if (existing) {
       const hasPlaceholderName = !existing.otherUserName
         || existing.otherUserName === fallbackName
         || existing.otherUserName === `用户 ${normalizedOtherUserId}`
         || existing.otherUserName === `User ${normalizedOtherUserId}`
-      if ((displayName && hasPlaceholderName)
-        || (avatar && !existing.otherUserAvatar)) {
+      const isPlaceholderRow = !existing.lastMessage && !existing.lastMessageId && existing.unreadCount === 0
+      const shouldUpdateName = Boolean(trimmedName)
+        && (hasPlaceholderName || (Boolean(options?.replacePlaceholder) && isPlaceholderRow))
+      const shouldUpdateAvatar = Boolean(avatar)
+        && (!existing.otherUserAvatar || (Boolean(options?.replacePlaceholder) && isPlaceholderRow))
+      if (shouldUpdateName || shouldUpdateAvatar) {
         store.conversations = store.conversations.map(c => c.otherUserId === normalizedOtherUserId
-          ? { ...c, ...(displayName ? { otherUserName: displayName } : {}), ...(avatar ? { otherUserAvatar: avatar } : {}) }
+          ? {
+              ...c,
+              ...(shouldUpdateName ? { otherUserName: trimmedName } : {}),
+              ...(shouldUpdateAvatar ? { otherUserAvatar: avatar! } : {})
+            }
           : c)
       }
       return
     }
     store.conversations = [{
       otherUserId: normalizedOtherUserId,
-      otherUserName: displayName?.trim() || fallbackName,
+      otherUserName: trimmedName || fallbackName,
       otherUserAvatar: avatar || '',
       lastMessage: '',
       time: new Date().toISOString(),

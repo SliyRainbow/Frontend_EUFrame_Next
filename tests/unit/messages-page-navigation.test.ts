@@ -136,6 +136,9 @@ it.each(['session', 'conversation', 'unmount'] as const)('discards delayed deep-
   api.profile.mockReturnValueOnce(new Promise((resolve) => { finish = resolve })).mockResolvedValue({ nickname: 'new', avatar: null })
   const wrapper = mount(Harness)
   await flushPromises()
+  // Opening starts immediately before fetchUserProfile settles.
+  expect(api.center.seedConversation).toHaveBeenCalledExactlyOnceWith('42', undefined, null)
+  expect(api.center.openConversation).toHaveBeenCalledExactlyOnceWith('42')
   state.draft.value = 'private draft'
   if (change === 'session') {
     setMockRoute({ query: {} })
@@ -145,7 +148,8 @@ it.each(['session', 'conversation', 'unmount'] as const)('discards delayed deep-
   await nextTick()
   finish({ nickname: 'old', avatar: null })
   await flushPromises()
-  expect(api.center.seedConversation).not.toHaveBeenCalled()
+  expect(api.center.seedConversation).toHaveBeenCalledTimes(1)
+  expect(api.center.seedConversation).not.toHaveBeenCalledWith('42', 'old', expect.anything(), expect.anything())
   expect(useRouter().replace).not.toHaveBeenCalled()
   if (change === 'session') expect(state.draft.value).toBe('')
   if (change === 'conversation') {
@@ -160,14 +164,153 @@ it('opens only the newest deep link and tolerates its unavailable public profile
   api.profile.mockReturnValueOnce(new Promise((resolve) => { finish = resolve })).mockRejectedValueOnce(new Error('offline'))
   const wrapper = mount(Harness)
   await flushPromises()
+  expect(api.center.openConversation).toHaveBeenCalledWith('42')
   setMockRoute({ query: { with: '99', name: 'New user' } })
   await flushPromises()
   finish({ nickname: 'old', avatar: null })
   await flushPromises()
-  expect(api.center.seedConversation).toHaveBeenCalledExactlyOnceWith('99', 'New user', null)
+  expect(api.center.seedConversation).toHaveBeenCalledWith('99', 'New user', null)
+  expect(api.center.seedConversation).not.toHaveBeenCalledWith('42', 'old', expect.anything(), expect.anything())
   expect(activeOtherUserId.value).toBe('99')
   expect(useRouter().replace).toHaveBeenCalledExactlyOnceWith({ path: '/messages' })
   wrapper.unmount()
+})
+
+it('starts ensureReady, fetchUserProfile, and openConversation concurrently for ?with= and waits for profile before router.replace', async () => {
+  let resolveReady!: () => void
+  let resolveProfile!: (profile: { nickname: string, avatar: string }) => void
+  let resolveOpen!: () => void
+  api.center.ensureReady = vi.fn(() => new Promise<void>((resolve) => { resolveReady = resolve }))
+  api.profile.mockReturnValueOnce(new Promise((resolve) => { resolveProfile = resolve }))
+  api.center.openConversation = vi.fn((id: string) => {
+    activeOtherUserId.value = id
+    return new Promise<void>((resolve) => { resolveOpen = resolve })
+  })
+  setMockRoute({ path: '/messages', query: { with: '42', name: 'Query Alice' } })
+  const wrapper = mount(Harness)
+  await flushPromises()
+
+  expect(api.center.ensureReady).toHaveBeenCalledTimes(1)
+  expect(api.profile).toHaveBeenCalledTimes(1)
+  expect(api.center.seedConversation).toHaveBeenCalledExactlyOnceWith('42', 'Query Alice', null)
+  expect(api.center.openConversation).toHaveBeenCalledExactlyOnceWith('42')
+  expect(useRouter().replace).not.toHaveBeenCalled()
+
+  // Even after openConversation resolves, router.replace waits for fetchUserProfile so useRequestScope does not abort it.
+  resolveOpen()
+  await flushPromises()
+  expect(useRouter().replace).not.toHaveBeenCalled()
+
+  resolveProfile({ nickname: 'Real Alice', avatar: 'https://cdn.example/alice.png' })
+  await flushPromises()
+  expect(api.center.seedConversation).toHaveBeenLastCalledWith(
+    '42',
+    'Real Alice',
+    'https://cdn.example/alice.png',
+    { replacePlaceholder: true }
+  )
+  expect(useRouter().replace).toHaveBeenCalledExactlyOnceWith({ path: '/messages' })
+
+  resolveReady()
+  await flushPromises()
+  wrapper.unmount()
+})
+
+it('awaits ensureReady before seeding ?with= when an account switch is in flight', async () => {
+  let resolveReady!: () => void
+  api.center.initializedUserId = ref('9')
+  api.center.ensureReady = vi.fn(() => new Promise<void>((resolve) => { resolveReady = resolve }))
+  api.profile.mockResolvedValueOnce({ nickname: 'Alice', avatar: null })
+  setMockRoute({ path: '/messages', query: { with: '42', name: 'Alice' } })
+  const wrapper = mount(Harness)
+  await flushPromises()
+
+  expect(api.center.ensureReady).toHaveBeenCalledTimes(1)
+  expect(api.center.seedConversation).not.toHaveBeenCalled()
+  expect(api.center.openConversation).not.toHaveBeenCalled()
+
+  resolveReady()
+  await flushPromises()
+  expect(api.center.seedConversation).toHaveBeenCalledWith('42', 'Alice', null)
+  expect(api.center.openConversation).toHaveBeenCalledExactlyOnceWith('42')
+  wrapper.unmount()
+})
+
+it('overlaps ensureReady with fetchShopContact and starts openConversation before ensureReady settles for ?shop=', async () => {
+  let resolveReady!: () => void
+  let resolveContact!: (value: typeof support) => void
+  api.center.ensureReady = vi.fn(() => new Promise<void>((resolve) => { resolveReady = resolve }))
+  api.contact.mockReturnValueOnce(new Promise((resolve) => { resolveContact = resolve }))
+  setMockRoute({ path: '/messages', query: { shop: '11', product: '101' } })
+  const wrapper = mount(Harness)
+  await flushPromises()
+
+  // Wave 1: ensureReady starts alongside fetchShopContact.
+  expect(api.center.ensureReady).toHaveBeenCalledTimes(1)
+  expect(api.contact).toHaveBeenCalledTimes(1)
+  expect(api.center.openConversation).not.toHaveBeenCalled()
+
+  // Wave 2: once fetchShopContact resolves, openConversation starts immediately without waiting for ensureReady.
+  resolveContact(support)
+  await flushPromises()
+  expect(api.center.seedConversation).toHaveBeenCalledExactlyOnceWith('42', '店主', null)
+  expect(api.center.openConversation).toHaveBeenCalledExactlyOnceWith('42')
+  expect(state.shopContact.value).toEqual(support)
+
+  resolveReady()
+  await flushPromises()
+  wrapper.unmount()
+})
+
+it('completes ?with= in 1 simulated network wave (100 ms) and ?shop= in 2 waves (200 ms)', async () => {
+  vi.useFakeTimers()
+  try {
+    const LATENCY_MS = 100
+    const delay = <T>(value: T) => new Promise<T>(resolve => setTimeout(() => resolve(value), LATENCY_MS))
+
+    // 1. ?with= deep link: ensureReady, fetchUserProfile, and openConversation run in wave 1.
+    let withOpenDoneAt = -1
+    const withStart = Date.now()
+    api.center.ensureReady = vi.fn(() => delay(undefined))
+    api.profile.mockImplementationOnce(() => delay({ nickname: 'Alice', avatar: null }))
+    api.center.openConversation = vi.fn(async (id: string) => {
+      activeOtherUserId.value = id
+      await delay(undefined)
+      withOpenDoneAt = Date.now() - withStart
+    })
+    setMockRoute({ path: '/messages', query: { with: '42', name: 'Alice' } })
+    const withWrapper = mount(Harness)
+    await vi.advanceTimersByTimeAsync(LATENCY_MS)
+    await flushPromises()
+    expect(withOpenDoneAt).toBe(LATENCY_MS)
+    expect(useRouter().replace).toHaveBeenCalledWith({ path: '/messages' })
+    withWrapper.unmount()
+
+    // 2. ?shop= deep link: wave 1 = fetchShopContact + ensureReady, wave 2 = openConversation.
+    let shopOpenDoneAt = -1
+    const shopStart = Date.now()
+    api.center.ensureReady = vi.fn(() => delay(undefined))
+    api.contact.mockImplementationOnce(() => delay(support))
+    api.center.openConversation = vi.fn(async (id: string) => {
+      activeOtherUserId.value = id
+      await delay(undefined)
+      shopOpenDoneAt = Date.now() - shopStart
+    })
+    setMockRoute({ path: '/messages', query: { shop: '11', product: '101' } })
+    const shopWrapper = mount(Harness)
+    await vi.advanceTimersByTimeAsync(LATENCY_MS)
+    await flushPromises()
+    expect(shopOpenDoneAt).toBe(-1)
+    expect(api.center.openConversation).toHaveBeenCalledWith('42')
+
+    await vi.advanceTimersByTimeAsync(LATENCY_MS)
+    await flushPromises()
+    expect(shopOpenDoneAt).toBe(LATENCY_MS * 2)
+    expect(state.shopContact.value).toEqual(support)
+    shopWrapper.unmount()
+  } finally {
+    vi.useRealTimers()
+  }
 })
 
 it('renders a signed-in deep link on the server without starting browser chat or profile requests', async () => {

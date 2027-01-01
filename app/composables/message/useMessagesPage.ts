@@ -172,6 +172,7 @@ export function useMessagesPage() {
     }
     const request = navigation.begin(true)
     try {
+      const switchingAccount = Boolean(center.initializedUserId?.value && center.initializedUserId.value !== myId.value)
       if (shopId) {
         contactPending.value = true
         contactError.value = null
@@ -181,6 +182,8 @@ export function useMessagesPage() {
         const productId = queryValue('product')?.trim() || null
         const orderId = queryValue('order')?.trim() || null
         if (!isValidId(shopId) || (productId && !isValidId(productId)) || (orderId && !isValidId(orderId))) throw new ApiError(400, 'Invalid shop contact')
+        const readyPromise = center.ensureReady()
+        if (!switchingAccount) void readyPromise
         const contact = await fetchShopContact(shopId, productId, {
           apiBase: config.public.apiBase,
           signal: request.signal,
@@ -193,8 +196,10 @@ export function useMessagesPage() {
           await router.replace({ path: '/messages' })
           return
         }
-        await center.ensureReady()
-        if (!request.current()) return
+        if (switchingAccount) {
+          await readyPromise
+          if (!request.current()) return
+        }
         center.seedConversation(contact.userId, contact.displayName, contact.avatarUrl)
         activeTab.value = 'chats'
         await center.openConversation(contact.userId)
@@ -203,27 +208,41 @@ export function useMessagesPage() {
         pinScrollToBottom()
         return
       }
-      await center.ensureReady()
-      if (!request.current()) return
       const otherUserId = queryValue('with')?.trim()
-      if (!otherUserId || !isValidId(otherUserId) || otherUserId === myId.value) return
-
-      let avatar: string | null = null
-      let displayName = queryValue('name')
-      try {
-        const profile = await fetchUserProfile(otherUserId, { apiBase: config.public.apiBase, signal: request.signal })
-        avatar = profile.avatar
-        displayName = profile.nickname || displayName
-      } catch {
-        // The conversation can still open when the public profile is unavailable.
+      if (!otherUserId || !isValidId(otherUserId) || otherUserId === myId.value) {
+        await center.ensureReady()
+        return
       }
-      if (!request.current()) return
-      center.seedConversation(otherUserId, displayName, avatar)
+
+      const readyPromise = center.ensureReady()
+      if (switchingAccount) {
+        await readyPromise
+        if (!request.current()) return
+      } else {
+        void readyPromise
+      }
+
+      const initialDisplayName = queryValue('name')
+      const profilePromise = fetchUserProfile(otherUserId, { apiBase: config.public.apiBase, signal: request.signal })
+        .then((profile) => {
+          if (!request.current()) return
+          if (profile.nickname || profile.avatar) {
+            center.seedConversation(otherUserId, profile.nickname || initialDisplayName, profile.avatar, { replacePlaceholder: true })
+          }
+        })
+        .catch(() => {
+          // The conversation can still open when the public profile is unavailable.
+        })
+
+      center.seedConversation(otherUserId, initialDisplayName, null)
       activeTab.value = 'chats'
       showChatOnMobile.value = true
       await center.openConversation(otherUserId)
+      if (request.current()) {
+        pinScrollToBottom()
+      }
+      await profilePromise
       if (!request.current()) return
-      pinScrollToBottom()
       void router.replace({ path: '/messages' })
     } catch (reason) {
       if (reason instanceof ApiError) reason.silent = true
