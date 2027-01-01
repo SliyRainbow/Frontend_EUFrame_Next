@@ -1,4 +1,4 @@
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { useRuntimeConfig } from '#imports'
 import {
   changeProductSkuActive, createProduct, deleteMyProduct, delistProduct, fetchMyProducts, removeProductSku,
@@ -7,8 +7,7 @@ import {
 } from '../../features/commerce/api/merchantProduct'
 import type { Product, ProductStatus } from '../../features/commerce/model/product'
 import { ApiError } from '../../services/http'
-import { useAuthSession } from '../auth/useAuthSession'
-import { useRequestScope } from '../ui/useRequestScope'
+import { useMerchantPaginatedList } from './useMerchantPaginatedList'
 
 export interface UseMerchantProductsOptions {
   pageSize?: number
@@ -26,7 +25,6 @@ export interface UseMerchantProductsOptions {
 /** Private product list; writes retain row position and use the server's listing decision. */
 export function useMerchantProducts(options: UseMerchantProductsOptions = {}) {
   const apiBase = useRuntimeConfig().public.apiBase as string | undefined
-  const { sessionKey, isAuthenticated } = useAuthSession()
   const pageSize = options.pageSize ?? 20
   const requestOptions = (signal?: AbortSignal) => ({ apiBase, signal })
   const load: NonNullable<UseMerchantProductsOptions['loader']> = options.loader
@@ -48,62 +46,38 @@ export function useMerchantProducts(options: UseMerchantProductsOptions = {}) {
   const dropSku: NonNullable<UseMerchantProductsOptions['skuRemover']> = options.skuRemover
     ?? ((id, skuId, signal) => removeProductSku(id, skuId, requestOptions(signal)))
 
-  const products = ref<Product[]>([])
-  const status = ref<ProductStatus | null>(null)
-  const page = ref(1)
-  const totalPages = ref(0)
-  const totalElements = ref(0)
-  const pending = ref(false)
   const creating = ref(false)
-  const loaded = ref(false)
-  const loadFailed = ref(false)
   const busyId = ref<string | null>(null)
-  const identity = computed(() => JSON.stringify([sessionKey.value, status.value, page.value]))
-  const reads = useRequestScope(identity)
-  const writes = useRequestScope(identity)
-  const isEmpty = computed(() => loaded.value && !loadFailed.value && products.value.length === 0)
-
-  watch(identity, () => {
-    products.value = []
-    totalPages.value = 0
-    totalElements.value = 0
-    pending.value = loaded.value = loadFailed.value = creating.value = false
-    busyId.value = null
-  }, { flush: 'sync' })
-  watch(sessionKey, () => { if (isAuthenticated.value) void refresh() })
-
-  async function refresh(): Promise<void> {
-    const request = reads.begin(true)
-    if (!request.current()) return
-    pending.value = true
-    loadFailed.value = false
-    try {
-      const result = await load({ status: status.value ?? undefined, page: page.value, size: pageSize }, request.signal)
-      if (!request.current()) return
-      products.value = result.content
-      totalPages.value = result.totalPages
-      totalElements.value = result.totalElements
-      loaded.value = true
-    } catch (failure) {
-      if (request.current()) loadFailed.value = true
-      else if (failure instanceof ApiError) failure.silent = true
-    } finally {
-      if (request.current()) pending.value = false
-      request.finish()
+  const {
+    items: products,
+    filter: status,
+    page,
+    totalPages,
+    totalElements,
+    pending,
+    loaded,
+    failed: loadFailed,
+    reads,
+    writes,
+    refresh,
+    setFilter,
+    goToPage: changePage
+  } = useMerchantPaginatedList<Product, ProductStatus | null>({
+    initialFilter: null,
+    pageSize,
+    clampToTotalPages: false,
+    load: ({ filter, page: targetPage, size }, signal) =>
+      load({ status: filter ?? undefined, page: targetPage, size }, signal),
+    onIdentityReset: () => {
+      creating.value = false
+      busyId.value = null
     }
-  }
+  })
+  const isEmpty = computed(() => loaded.value && !loadFailed.value && products.value.length === 0)
 
   function switchStatus(next: ProductStatus | null) {
     if (status.value === next) return
-    status.value = next
-    page.value = 1
-    return refresh()
-  }
-
-  function changePage(next: number) {
-    if (next < 1) return
-    page.value = next
-    return refresh()
+    return setFilter(next)
   }
 
   // A read started before a write may contain obsolete stock/status. Cancel it and, only if
