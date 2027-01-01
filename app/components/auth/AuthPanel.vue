@@ -1,15 +1,16 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import AuthLoginForm from './AuthLoginForm.vue'
-import AuthRegisterForm from './AuthRegisterForm.vue'
-import AuthResetPasswordForm from './AuthResetPasswordForm.vue'
 import SocialBrandIcon from './SocialBrandIcon.vue'
 import { safeInternalRoute } from '../../utils/safeUrl'
 import type { AuthMode } from '../../composables/auth/useAuthDialog'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { prefersReducedMotion } from '../../composables/ui/useReducedMotion'
 import { documentationRoutes } from '../../config/documentation'
+
+const AuthRegisterForm = defineAsyncComponent(() => import('./AuthRegisterForm.vue'))
+const AuthResetPasswordForm = defineAsyncComponent(() => import('./AuthResetPasswordForm.vue'))
 
 /** Shared authentication forms hosted inside the application-level AuthDialog. */
 const props = withDefaults(defineProps<{ mode: AuthMode, redirect?: string }>(), {

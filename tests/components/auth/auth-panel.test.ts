@@ -1,6 +1,8 @@
 /**
  * 登录弹窗主体：三种模式共用一套外框，切换模式只换中间的表单，不导航、不重新打开弹窗。
  */
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { mount, flushPromises } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { resetNuxtImportMocks, setMockRoute, useI18n } from '#imports'
@@ -34,6 +36,7 @@ describe('AuthPanel', () => {
 
   // useState 的桩在用例之间共用：改过的站点设置要还原
   afterEach(() => {
+    vi.useRealTimers()
     useSiteSettings().settings.value = normalizePublicSettings({})
     useAuthDialog().closeAuthDialog()
     vi.restoreAllMocks()
@@ -86,17 +89,54 @@ describe('AuthPanel', () => {
     useSiteSettings().settings.value = normalizePublicSettings({ registration: { mailAvailable: true } })
 
     const register = mount(AuthPanel, { props: { mode: 'register' }, global })
+    await vi.dynamicImportSettled()
+    await flushPromises()
     expect(register.get('[data-testid="auth-register-form"]')).toBeTruthy()
     await register.get('[data-testid="auth-link-login"]').trigger('click')
     expect(register.emitted('modeChange')?.[0]).toEqual(['login'])
 
     const forgot = mount(AuthPanel, { props: { mode: 'forgot-password' }, global })
+    await vi.dynamicImportSettled()
+    await flushPromises()
     expect(forgot.get('[data-testid="auth-reset-form"]')).toBeTruthy()
     expect(forgot.find('[data-testid="auth-link-forgot-password"]').exists()).toBe(false)
   })
 
-  it.each(['login', 'register', 'forgot-password'] as const)('keeps %s inputs on their unified field shell', (mode) => {
+  it('resolves lazy-loaded register and reset forms when switching modes on a mounted panel', async () => {
+    useSiteSettings().settings.value = normalizePublicSettings({ registration: { mailAvailable: true } })
+
+    const wrapper = mount(AuthPanel, { props: { mode: 'login' }, global })
+    expect(wrapper.get('[data-testid="auth-login-form"]')).toBeTruthy()
+
+    await wrapper.setProps({ mode: 'register' })
+    await vi.dynamicImportSettled()
+    await flushPromises()
+    expect(wrapper.get('[data-testid="auth-register-form"]')).toBeTruthy()
+
+    await wrapper.setProps({ mode: 'forgot-password' })
+    await vi.dynamicImportSettled()
+    await flushPromises()
+    expect(wrapper.get('[data-testid="auth-reset-form"]')).toBeTruthy()
+
+    await wrapper.setProps({ mode: 'login' })
+    await flushPromises()
+    expect(wrapper.get('[data-testid="auth-login-form"]')).toBeTruthy()
+  })
+
+  it('keeps AuthLoginForm static while lazy-loading AuthRegisterForm and AuthResetPasswordForm', () => {
+    const source = readFileSync(resolve(process.cwd(), 'app/components/auth/AuthPanel.vue'), 'utf8')
+
+    expect(source).toContain('import AuthLoginForm from \'./AuthLoginForm.vue\'')
+    expect(source).not.toContain('import AuthRegisterForm from')
+    expect(source).not.toContain('import AuthResetPasswordForm from')
+    expect(source).toContain('defineAsyncComponent(() => import(\'./AuthRegisterForm.vue\'))')
+    expect(source).toContain('defineAsyncComponent(() => import(\'./AuthResetPasswordForm.vue\'))')
+  })
+
+  it.each(['login', 'register', 'forgot-password'] as const)('keeps %s inputs on their unified field shell', async (mode) => {
     const wrapper = mount(AuthPanel, { props: { mode }, global })
+    await vi.dynamicImportSettled()
+    await flushPromises()
 
     for (const input of wrapper.findAll('input')) {
       expect(input.classes()).toContain('auth-field-input')
