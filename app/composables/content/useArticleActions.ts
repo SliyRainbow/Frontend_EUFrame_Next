@@ -4,7 +4,7 @@ import { useAuthDialog } from '../auth/useAuthDialog'
 import { useFeedback } from '../ui/useFeedback'
 import { useSharePoster, type SharePosterPayload } from '../ui/useSharePoster'
 import { useAuthSession } from '../auth/useAuthSession'
-import { useRequestScope } from '../ui/useRequestScope'
+import { useRequestScope, type ScopedRequest } from '../ui/useRequestScope'
 import { useCollectionPicker } from './useCollectionPicker'
 import {
   fetchArticleActionStatus,
@@ -49,6 +49,8 @@ export function useArticleActions(options: UseArticleActionsOptions) {
   const identity = computed(() => JSON.stringify([toValue(options.articleId), sessionKey.value]))
   const writes = useRequestScope(identity)
   const reads = useRequestScope(identity)
+  let activeReadRequest: ScopedRequest | null = null
+  let syncedIdentity: string | null = null
   const status = ref<ArticleActionStatus>({ ...toValue(options.initialStatus ?? { liked: false, collected: false }) })
   const busyKeys = ref<string[]>([])
   const services: InteractionServices = {
@@ -68,9 +70,19 @@ export function useArticleActions(options: UseArticleActionsOptions) {
     options.onStatusChange?.(next)
   }
 
-  function initialize(next: ArticleActionStatus = toValue(options.initialStatus ?? { liked: false, collected: false })) {
+  function initialize(next?: ArticleActionStatus) {
+    const currentIdentity = identity.value
+    if (next === undefined && syncedIdentity === currentIdentity) {
+      options.onStatusChange?.(status.value)
+      return
+    }
+    const resolved = next ?? toValue(options.initialStatus ?? { liked: false, collected: false })
+    if (activeReadRequest?.current()) {
+      setStatus({ liked: Boolean(resolved.liked), collected: Boolean(resolved.collected) })
+      return
+    }
     reads.invalidate()
-    setStatus({ liked: Boolean(next.liked), collected: Boolean(next.collected) })
+    setStatus({ liked: Boolean(resolved.liked), collected: Boolean(resolved.collected) })
   }
 
   function actionCount(key: string): string | undefined {
@@ -99,13 +111,21 @@ export function useArticleActions(options: UseArticleActionsOptions) {
       return
     }
     if (busyKeys.value.length) return
+    const currentIdentity = identity.value
     const request = reads.begin(true)
+    activeReadRequest = request
     try {
       const result = await services.fetchStatus(id, { ...interactionOptions(), signal: request.signal })
-      if (request.current()) setStatus(result)
+      if (request.current()) {
+        syncedIdentity = currentIdentity
+        setStatus(result)
+      }
     } catch (err) {
       if (request.current() && typeof console !== 'undefined') console.warn('[useArticleActions] 加载交互状态失败：', err)
-    } finally { request.finish() }
+    } finally {
+      if (activeReadRequest === request) activeReadRequest = null
+      request.finish()
+    }
   }
 
   async function toggle(key: 'like' | 'favorite') {
@@ -141,6 +161,8 @@ export function useArticleActions(options: UseArticleActionsOptions) {
   }
 
   watch(identity, () => {
+    activeReadRequest = null
+    syncedIdentity = null
     status.value = { liked: false, collected: false }
     busyKeys.value = []
   }, { flush: 'sync' })
