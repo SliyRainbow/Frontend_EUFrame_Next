@@ -4,10 +4,37 @@
  * 验证同一网格内图片与可选介绍视频的并列方格布局、「我的文件」按类型选入、弹窗视频点播预览及移除行为，
  * 并确认商户侧不再残留旧版「媒体库」文案。
  */
-import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ref } from 'vue'
 import { resetNuxtImportMocks } from '#imports'
 import ProductGalleryUploader from '../../../app/components/merchant/ProductGalleryUploader.vue'
+
+const fileUpload = vi.hoisted(() => ({ upload: vi.fn() }))
+vi.mock('../../../app/composables/ui/useFileUpload', () => ({
+  useFileUpload: () => ({
+    uploading: ref(false),
+    upload: fileUpload.upload,
+    accept: ref('image/*')
+  })
+}))
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  let reject!: (reason: unknown) => void
+  const promise = new Promise<T>((done, fail) => { resolve = done; reject = fail })
+  return { promise, resolve, reject }
+}
+
+function makeImage(name: string): File {
+  return new File(['x'], name, { type: 'image/png' })
+}
+
+async function selectImages(wrapper: ReturnType<typeof mount>, files: File[]) {
+  const input = wrapper.get('[data-testid="product-gallery-file-input"]').element as HTMLInputElement
+  Object.defineProperty(input, 'files', { value: files, configurable: true })
+  await wrapper.get('[data-testid="product-gallery-file-input"]').trigger('change')
+}
 
 const global = {
   stubs: {
@@ -29,6 +56,7 @@ const global = {
 describe('ProductGalleryUploader unified images and showcase video', () => {
   beforeEach(() => {
     resetNuxtImportMocks()
+    fileUpload.upload.mockReset()
   })
 
   it('merges showcase video into the main gallery grid, uses My Files wording, and previews video on demand', async () => {
@@ -68,5 +96,70 @@ describe('ProductGalleryUploader unified images and showcase video', () => {
 
     await wrapper.get('[data-testid="product-video-remove-btn"]').trigger('click')
     expect(wrapper.emitted('update:videoUrl')?.[1]).toEqual([''])
+  })
+
+  it('uploads batches concurrently with max 2 in-flight and preserves selection order when settling out of order', async () => {
+    const first = deferred<string>()
+    const second = deferred<string>()
+    const third = deferred<string>()
+    let active = 0
+    let peak = 0
+    const gates = [first, second, third]
+    fileUpload.upload.mockImplementation(async () => {
+      const gate = gates.shift()!
+      active += 1
+      peak = Math.max(peak, active)
+      try {
+        return await gate.promise
+      } finally {
+        active -= 1
+      }
+    })
+
+    const wrapper = mount(ProductGalleryUploader, {
+      props: { modelValue: ['/api/v1/media/0/content'] },
+      global
+    })
+
+    await selectImages(wrapper, [makeImage('1.png'), makeImage('2.png'), makeImage('3.png')])
+    expect(fileUpload.upload).toHaveBeenCalledTimes(2)
+    expect(active).toBe(2)
+
+    second.resolve('/api/v1/media/2/content')
+    await flushPromises()
+    expect(fileUpload.upload).toHaveBeenCalledTimes(3)
+
+    third.resolve('/api/v1/media/3/content')
+    first.resolve('/api/v1/media/1/content')
+    await flushPromises()
+
+    expect(peak).toBe(2)
+    expect(wrapper.emitted('update:modelValue')).toEqual([[[
+      '/api/v1/media/0/content',
+      '/api/v1/media/1/content',
+      '/api/v1/media/2/content',
+      '/api/v1/media/3/content'
+    ]]])
+  })
+
+  it('keeps successful uploads in order and surfaces error on partial failure', async () => {
+    const first = deferred<string>()
+    const second = deferred<string>()
+    fileUpload.upload
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise)
+
+    const wrapper = mount(ProductGalleryUploader, {
+      props: { modelValue: [] },
+      global
+    })
+
+    await selectImages(wrapper, [makeImage('bad.png'), makeImage('good.png')])
+    second.resolve('/api/v1/media/good/content')
+    first.reject(new Error('upload failed'))
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="product-gallery-upload-error"]').text()).toBeTruthy()
+    expect(wrapper.emitted('update:modelValue')).toEqual([[['/api/v1/media/good/content']]])
   })
 })

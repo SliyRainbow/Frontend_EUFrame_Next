@@ -199,4 +199,66 @@ describe('AfterSaleEvidenceUploader', () => {
     expect(wrapper.get('[data-testid="after-sale-evidence-error"]').text()).toBeTruthy()
     expect(wrapper.emitted('update:modelValue')).toBeUndefined()
   })
+
+  it('uploads up to 2 evidence images concurrently, preserves selection order, and keeps partial successes', async () => {
+    const releases: Array<() => void> = []
+    let active = 0
+    let peak = 0
+
+    uploaderMocks.createTask.mockImplementation((file: File) => {
+      const task = {
+        file,
+        status: 'uploading' as 'uploading' | 'completed' | 'failed',
+        completion: null as { assetId: string } | null,
+        error: null as Error | null,
+        start: vi.fn(async () => {
+          active += 1
+          peak = Math.max(peak, active)
+          await new Promise<void>((resolve) => { releases.push(resolve) })
+          active -= 1
+          if (file.name === 'bad.jpg') {
+            task.status = 'failed'
+            task.error = new Error('boom')
+          } else {
+            task.status = 'completed'
+            task.completion = { assetId: file.name.replace('.jpg', '') }
+          }
+        })
+      }
+      return task
+    })
+
+    const wrapper = mount(AfterSaleEvidenceUploader, {
+      props: { modelValue: [] },
+      global
+    })
+
+    await selectFiles(wrapper, [
+      makeFile('1.jpg', 'image/jpeg', 1024),
+      makeFile('2.jpg', 'image/jpeg', 1024),
+      makeFile('bad.jpg', 'image/jpeg', 1024),
+      makeFile('4.jpg', 'image/jpeg', 1024)
+    ])
+
+    expect(uploaderMocks.createTask).toHaveBeenCalledTimes(2)
+    expect(active).toBe(2)
+
+    // Finish second before first
+    releases[1]!()
+    await flushPromises()
+    expect(uploaderMocks.createTask).toHaveBeenCalledTimes(3)
+
+    // Finish first and third (failure), then fourth
+    releases[0]!()
+    releases[2]!()
+    await flushPromises()
+    expect(uploaderMocks.createTask).toHaveBeenCalledTimes(4)
+
+    releases[3]!()
+    await flushPromises()
+
+    expect(peak).toBe(2)
+    expect(wrapper.get('[data-testid="after-sale-evidence-error"]').text()).toBeTruthy()
+    expect(wrapper.emitted('update:modelValue')).toEqual([[['1', '2', '4']]])
+  })
 })

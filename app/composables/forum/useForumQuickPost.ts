@@ -13,6 +13,7 @@ import {
   canPostToForumBoard, forumTitleError, quickPostPayload, QUICK_POST_IMAGE_LIMIT, QUICK_POST_TEXT_LIMIT
 } from '../../features/forum/model/topicWriting'
 import { useForumQuickPostHandoff } from './useForumQuickPostHandoff'
+import { batchUploadSlots } from '../../runtime/mediaUploadSlots.client'
 
 interface QuickPostImage {
   id: number
@@ -105,7 +106,7 @@ export function useForumQuickPost(options: {
     images.value = images.value.map(image => image.id === id ? { ...image, ...values } : image)
   }
 
-  async function uploadImage(id: number) {
+  async function uploadImage(id: number, autoCover = true) {
     const file = files.get(id)
     if (!file) return
     const request = requests.begin()
@@ -114,7 +115,7 @@ export function useForumQuickPost(options: {
       const url = await uploader.upload(file)
       if (!request.current()) return
       patchImage(id, { url, state: 'ready' })
-      if (!cover.value) cover.value = url
+      if (autoCover && !cover.value) cover.value = url
       files.delete(id)
     } catch (reason) {
       if (reason instanceof ApiError) reason.silent = true
@@ -139,9 +140,14 @@ export function useForumQuickPost(options: {
     })
     images.value = [...images.value, ...additions]
     try {
-      for (const image of additions) {
-        if (!request.current()) return
-        await uploadImage(image.id)
+      await Promise.all(additions.map(image =>
+        batchUploadSlots.run(async () => {
+          if (!request.current()) return
+          await uploadImage(image.id, false)
+        })
+      ))
+      if (request.current() && !cover.value) {
+        cover.value = images.value.find(image => image.state === 'ready')?.url ?? ''
       }
     } finally { request.finish() }
   }

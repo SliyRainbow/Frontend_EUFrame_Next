@@ -7,7 +7,7 @@
  * 前端预检与后端 `AfterSaleEvidenceMediaPort` 保持一致：最多 6 张、单张不超过 15 MB、
  * 仅允许 JPEG / PNG / WebP。</p>
  */
-import { computed, ref, watch } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import { useMediaUpload } from '../../composables/media/useMediaUpload'
 import { useImageLightbox } from '../../composables/ui/useImageLightbox'
@@ -17,6 +17,7 @@ import {
   AFTER_SALE_MAX_EVIDENCE_IMAGES
 } from '../../features/commerce/model/afterSale'
 import type { UploadTask } from '../../runtime/mediaUpload.client'
+import { batchUploadSlots } from '../../runtime/mediaUploadSlots.client'
 import { resolveErrorMessage } from '../../utils/errorMessage'
 import { mediaAssetContentUrl } from '../../utils/mediaAssetUrl'
 import { safeImageUrl } from '../../utils/safeUrl'
@@ -52,16 +53,21 @@ const uploader = useMediaUpload({ storage: null })
 
 const fileInput = ref<HTMLInputElement | null>(null)
 const dragOver = ref(false)
+const pendingUploads = ref(0)
 const uploadError = ref<string | null>(null)
 const brokenIds = ref<Record<string, boolean>>({})
+let disposed = false
+onScopeDispose(() => {
+  disposed = true
+})
 
 const activeTasks = computed(() =>
   uploader.tasks.value.filter(task =>
     ['initializing', 'uploading', 'completing'].includes(task.status)
   )
 )
-const isUploading = computed(() => uploader.activeCount.value > 0)
-const remainingSlots = computed(() => Math.max(0, props.max - props.modelValue.length - activeTasks.value.length))
+const isUploading = computed(() => uploader.activeCount.value > 0 || pendingUploads.value > 0)
+const remainingSlots = computed(() => Math.max(0, props.max - props.modelValue.length - Math.max(activeTasks.value.length, pendingUploads.value)))
 const canAddMore = computed(() => remainingSlots.value > 0 && !props.disabled)
 
 watch(isUploading, (val) => {
@@ -103,10 +109,16 @@ function validateFile(file: File): string | null {
   return null
 }
 
-function appendAssetId(assetId: string) {
-  const cleaned = assetId.trim()
-  if (!cleaned || props.modelValue.includes(cleaned) || props.modelValue.length >= props.max) return
-  emit('update:modelValue', [...props.modelValue, cleaned])
+function appendAssetIds(assetIds: string[]) {
+  const next = [...props.modelValue]
+  for (const assetId of assetIds) {
+    const cleaned = assetId.trim()
+    if (!cleaned || next.includes(cleaned) || next.length >= props.max) continue
+    next.push(cleaned)
+  }
+  if (next.length > props.modelValue.length) {
+    emit('update:modelValue', next)
+  }
 }
 
 async function uploadBatch(files: File[]) {
@@ -134,25 +146,40 @@ async function uploadBatch(files: File[]) {
   if (firstError) uploadError.value = firstError
   if (!batch.length) return
 
-  for (const file of batch) {
-    // 严格以 PRIVATE_IMAGE 上传，绝不公开暴露面单或隐私照片
-    const task = uploader.createTask(file, 'IMAGE', 'PRIVATE_IMAGE')
-    try {
-      await task.start()
-      const assetId = task.completion?.assetId
-      if (task.status === 'completed' && assetId) {
-        appendAssetId(assetId)
-      } else if (task.status !== 'canceled') {
-        uploadError.value = resolveErrorMessage(task.error, t, 'pages.afterSales.evidence.uploadFailed')
+  pendingUploads.value += batch.length
+  const results = Array.from<string | null>({ length: batch.length }).fill(null)
+
+  await Promise.all(batch.map((file, index) =>
+    batchUploadSlots.run(async () => {
+      if (disposed) {
+        pendingUploads.value = Math.max(0, pendingUploads.value - 1)
+        return
       }
-    } catch (err) {
-      if (task.status !== 'canceled') {
-        uploadError.value = resolveErrorMessage(err, t, 'pages.afterSales.evidence.uploadFailed')
+      // 严格以 PRIVATE_IMAGE 上传，绝不公开暴露面单或隐私照片
+      const task = uploader.createTask(file, 'IMAGE', 'PRIVATE_IMAGE')
+      try {
+        await task.start()
+        if (disposed) return
+        const assetId = task.completion?.assetId
+        if (task.status === 'completed' && assetId) {
+          results[index] = assetId
+        } else if (task.status !== 'canceled') {
+          uploadError.value = resolveErrorMessage(task.error, t, 'pages.afterSales.evidence.uploadFailed')
+        }
+      } catch (err) {
+        if (!disposed && task.status !== 'canceled') {
+          uploadError.value = resolveErrorMessage(err, t, 'pages.afterSales.evidence.uploadFailed')
+        }
+      } finally {
+        uploader.removeTask(task)
+        pendingUploads.value = Math.max(0, pendingUploads.value - 1)
       }
-    } finally {
-      uploader.removeTask(task)
-    }
-  }
+    })
+  ))
+
+  if (disposed) return
+  const uploaded = results.filter((assetId): assetId is string => assetId !== null)
+  if (uploaded.length) appendAssetIds(uploaded)
 }
 
 function onFilesSelected(event: Event) {
