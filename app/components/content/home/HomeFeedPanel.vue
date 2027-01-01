@@ -19,6 +19,7 @@ import {
 } from '../../../features/content/presentation/mixedSkeletonLayout'
 import { useRecommendationImpressions } from '../../../composables/recommendation/useRecommendationImpressions'
 import { prefersReducedMotion } from '../../../composables/ui/useReducedMotion'
+import { getLoadedGsap, loadGsap } from '../../../utils/gsap'
 
 // loadMore 骨架作为合成 item 追加到真实卡片尾部，和内容共用 MasonryGrid 的
 // 最矮列算法。每个 panel 使用独立前缀，避免两个常驻频道之间出现调试歧义。
@@ -71,25 +72,6 @@ let preShuffleUpdatedAt = 0
 let dwellTimer: ReturnType<typeof setTimeout> | null = null
 let settleRaf: number | null = null
 let activeTweenTargets: HTMLElement[] = []
-
-type GsapInstance = typeof import('gsap')['gsap']
-
-let gsapModule: GsapInstance | null = null
-let gsapPromise: Promise<GsapInstance> | null = null
-
-function loadGsap(): Promise<GsapInstance> {
-  if (gsapModule) return Promise.resolve(gsapModule)
-  gsapPromise ??= import('gsap')
-    .then((mod) => {
-      gsapModule = mod.gsap
-      return mod.gsap
-    })
-    .catch((error) => {
-      gsapPromise = null
-      throw error
-    })
-  return gsapPromise
-}
 
 function isSkeletonItem(item: FeedItem): item is FeedSkeletonItem {
   return (item as FeedSkeletonItem).__skeleton === true
@@ -209,9 +191,10 @@ function clearPendingShuffleTransition() {
     settleRaf = null
   }
   if (activeTweenTargets.length) {
-    if (gsapModule) {
-      gsapModule.killTweensOf(activeTweenTargets)
-      gsapModule.set(activeTweenTargets, { clearProps: 'opacity,transform,visibility' })
+    const gsap = getLoadedGsap()
+    if (gsap) {
+      gsap.killTweensOf(activeTweenTargets)
+      gsap.set(activeTweenTargets, { clearProps: 'opacity,transform,visibility' })
     }
     activeTweenTargets = []
   }
@@ -246,7 +229,7 @@ async function animateCardsEntrance() {
     return
   }
   const token = shuffleToken
-  let gsap = gsapModule
+  let gsap = getLoadedGsap()
   if (!gsap) {
     try {
       gsap = await loadGsap()

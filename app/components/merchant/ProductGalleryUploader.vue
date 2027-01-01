@@ -16,8 +16,10 @@ import { useFileUpload } from '../../composables/ui/useFileUpload'
 import type { MediaAssetKind, MediaAssetSummary } from '../../features/media/model/asset'
 import { PRODUCT_MAX_IMAGES } from '../../features/commerce/model/product'
 import { extractMediaAssetId, mediaAssetContentUrl } from '../../utils/mediaAssetUrl'
+import { isAbortError } from '../../utils/abortError'
 import { resolveErrorMessage } from '../../utils/errorMessage'
 import { safeImageUrl, safeMediaUrl } from '../../utils/safeUrl'
+import { batchUploadSlots } from '../../runtime/mediaUploadSlots.client'
 
 const props = withDefaults(defineProps<{
   modelValue: string[]
@@ -124,19 +126,23 @@ async function uploadImageBatch(files: File[]) {
 
   uploadError.value = null
   pendingImageUploads.value += selected.length
-  const uploaded: string[] = []
+  const results = Array.from<string | null>({ length: selected.length }).fill(null)
 
-  for (const file of selected) {
-    try {
-      const url = await upload(file, { visibility: 'public' })
-      uploaded.push(url)
-    } catch (err) {
-      uploadError.value = resolveErrorMessage(err, t, 'merchant.products.editor.gallery.uploadFailed')
-    } finally {
-      pendingImageUploads.value = Math.max(0, pendingImageUploads.value - 1)
-    }
-  }
+  await Promise.all(selected.map((file, index) =>
+    batchUploadSlots.run(async () => {
+      try {
+        results[index] = await upload(file, { visibility: 'public' })
+      } catch (err) {
+        if (!isAbortError(err)) {
+          uploadError.value = resolveErrorMessage(err, t, 'merchant.products.editor.gallery.uploadFailed')
+        }
+      } finally {
+        pendingImageUploads.value = Math.max(0, pendingImageUploads.value - 1)
+      }
+    })
+  ))
 
+  const uploaded = results.filter((url): url is string => url !== null)
   if (uploaded.length) appendUniqueUrls(uploaded)
 }
 

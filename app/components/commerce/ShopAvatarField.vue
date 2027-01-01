@@ -8,13 +8,15 @@
  * <p>没设头像时，买家看到的是店主的个人头像（后端 MerchantDirectory 的规则）；
  * 这里的预览照同一规则画，所以 {@code fallbackUrl} 由页面传入店主本人的头像。</p>
  */
-import { computed, ref } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from '#imports'
-import ImageCropperDialog from '../shared/ImageCropperDialog.vue'
 import MerchantAvatar from './MerchantAvatar.vue'
 import { useFileUpload } from '../../composables/ui/useFileUpload'
 import { isAbortError } from '../../utils/abortError'
 import { resolveErrorMessage } from '../../utils/errorMessage'
+import { UI_TRANSITION_MS } from '../../utils/uiMotion'
+
+const ImageCropperDialog = defineAsyncComponent(() => import('../shared/ImageCropperDialog.vue'))
 
 const props = defineProps<{
   /** 店铺自己设的头像地址；空串表示没设。 */
@@ -38,6 +40,28 @@ const error = ref<string | null>(null)
 
 const previewUrl = computed(() => props.modelValue || props.fallbackUrl)
 
+let clearPickedFileTimer: ReturnType<typeof setTimeout> | null = null
+
+function clearPickedFileTimerIfPending() {
+  if (clearPickedFileTimer !== null) {
+    clearTimeout(clearPickedFileTimer)
+    clearPickedFileTimer = null
+  }
+}
+
+watch(cropOpen, (isOpen) => {
+  clearPickedFileTimerIfPending()
+  if (isOpen) return
+  clearPickedFileTimer = setTimeout(() => {
+    clearPickedFileTimer = null
+    if (!cropOpen.value) pickedFile.value = null
+  }, UI_TRANSITION_MS.dialog.leave)
+})
+
+onBeforeUnmount(() => {
+  clearPickedFileTimerIfPending()
+})
+
 function pick() {
   if (uploading.value) return
   error.value = null
@@ -50,6 +74,7 @@ function onFilePicked(event: Event) {
   // 清空以便再次选同一个文件也能触发 change
   target.value = ''
   if (!file) return
+  clearPickedFileTimerIfPending()
   pickedFile.value = file
   cropOpen.value = true
 }
@@ -63,6 +88,7 @@ async function onCropped(blob: Blob) {
     if (reason && typeof reason === 'object' && 'silent' in reason) (reason as { silent: boolean }).silent = true
     error.value = resolveErrorMessage(reason, t, 'merchant.settings.avatar.uploadFailed')
   } finally {
+    clearPickedFileTimerIfPending()
     pickedFile.value = null
   }
 }
@@ -108,6 +134,7 @@ async function onCropped(blob: Blob) {
     </div>
     <input ref="input" type="file" accept="image/*" class="hidden" data-testid="shop-avatar-input" @change="onFilePicked">
     <ImageCropperDialog
+      v-if="cropOpen || Boolean(pickedFile)"
       v-model:open="cropOpen"
       :file="pickedFile"
       :aspect-ratio="1"

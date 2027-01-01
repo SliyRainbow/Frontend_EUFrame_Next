@@ -130,4 +130,30 @@ describe('useFileUpload', () => {
       .rejects.toMatchObject({ name: 'AbortError' })
     expect(tasks.created).toHaveLength(0)
   })
+
+  it('keeps uploading state accurate when concurrent uploads settle out of order', async () => {
+    let releaseFirst!: () => void
+    let releaseSecond!: () => void
+    const uploader = setup()
+
+    tasks.next = new Promise((resolve) => { releaseFirst = resolve })
+    const first = uploader.upload(new File(['1'], 'first.png', { type: 'image/png' }))
+    await flushPromises()
+    expect(uploader.uploading.value).toBe(true)
+
+    tasks.next = new Promise((resolve) => { releaseSecond = resolve })
+    const second = uploader.upload(new File(['2'], 'second.png', { type: 'image/png' }))
+    await flushPromises()
+    expect(uploader.uploading.value).toBe(true)
+
+    // Second finishes before first -> uploading must remain true
+    releaseSecond()
+    await expect(second).resolves.toBe('/api/v1/media/501/content')
+    expect(uploader.uploading.value).toBe(true)
+
+    // First finishes -> uploading becomes false
+    releaseFirst()
+    await expect(first).resolves.toBe('/api/v1/media/501/content')
+    expect(uploader.uploading.value).toBe(false)
+  })
 })

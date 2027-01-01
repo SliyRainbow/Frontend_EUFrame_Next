@@ -5,8 +5,7 @@ import IconButton from '../../ui/IconButton.vue'
 import EmptyState from '../../ui/EmptyState.vue'
 import LoadErrorState from '../../ui/LoadErrorState.vue'
 import { useReducedMotion } from '../../../composables/ui/useReducedMotion'
-
-let gsapModule: typeof import('gsap').gsap | null = null
+import { getLoadedGsap, loadGsap } from '../../../utils/gsap'
 
 const props = withDefaults(defineProps<{
   title: string
@@ -70,8 +69,15 @@ async function revealInitialItems() {
     return
   }
 
-  gsapModule ??= (await import('gsap')).gsap
-  const gsap = gsapModule
+  let gsap = getLoadedGsap()
+  if (!gsap) {
+    try {
+      gsap = await loadGsap()
+    } catch {
+      shelfEntering.value = false
+      return
+    }
+  }
   gsap.fromTo(cards, { autoAlpha: 0, x: 24 }, {
     autoAlpha: 1,
     x: 0,
@@ -98,9 +104,10 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   resizeObserver?.disconnect()
-  if (revealTargets.length && gsapModule) {
-    gsapModule.killTweensOf(revealTargets)
-    gsapModule.set(revealTargets, { clearProps: 'opacity,transform,visibility' })
+  const gsap = getLoadedGsap()
+  if (revealTargets.length && gsap) {
+    gsap.killTweensOf(revealTargets)
+    gsap.set(revealTargets, { clearProps: 'opacity,transform,visibility' })
   }
 })
 watch(() => [props.loading, props.empty, props.error], () => {
@@ -111,9 +118,10 @@ watch(() => [props.loading, props.empty, props.error], () => {
 })
 watch(reducedMotion, (reduced) => {
   if (!reduced || !revealTargets.length) return
-  gsapModule?.killTweensOf(revealTargets)
+  const gsap = getLoadedGsap()
+  gsap?.killTweensOf(revealTargets)
   shelfEntering.value = false
-  gsapModule?.set(revealTargets, { clearProps: 'opacity,transform,visibility' })
+  gsap?.set(revealTargets, { clearProps: 'opacity,transform,visibility' })
 })
 </script>
 
