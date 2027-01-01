@@ -5,11 +5,12 @@
  * 图片地址经统一校验，加载失败项按 URL 从缩略图条中剔除；
  * 点击任意缩略图即唤起全站 `ImageLightbox`，统一提供缩放平移、多图切换、胶片预览坞与关闭后焦点回归。
  */
-import { computed, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import type { LightboxImageItem } from '../../composables/ui/useImageLightbox'
-import ImageLightbox from '../content/common/ImageLightbox.vue'
 import { safeImageUrl } from '../../utils/safeUrl'
+
+const ImageLightbox = defineAsyncComponent(() => import('../content/common/ImageLightbox.vue'))
 
 const props = defineProps<{ urls: string[] }>()
 

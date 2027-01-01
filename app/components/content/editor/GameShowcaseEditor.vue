@@ -4,10 +4,9 @@
  * 支持混合拖放或上传视频与图片、从媒体资源库多选导入、拖拽排序、视频弹窗/统一灯箱预览及一键将截图设为作品封面。
  * 详情页首屏会自动将宣传视频置于最前，随后衔接作品封面与其余截图。
  */
-import { computed, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import ModalDialog from '../../ui/ModalDialog.vue'
-import ImageLightbox from '../common/ImageLightbox.vue'
 import GameShowcaseCard from './GameShowcaseCard.vue'
 import MediaAssetLibraryDialog from './MediaAssetLibraryDialog.vue'
 import {
@@ -25,6 +24,8 @@ import type { LightboxImageItem } from '../../../composables/ui/useImageLightbox
 import { transferFiles } from '../../../features/content/editor/richTextImage'
 import { mediaAssetContentUrl } from '../../../utils/mediaAssetUrl'
 import { safeImageUrl, safeMediaUrl } from '../../../utils/safeUrl'
+
+const ImageLightbox = defineAsyncComponent(() => import('../common/ImageLightbox.vue'))
 
 const props = defineProps<{
   media: GameShowcaseMediaDraft[]

@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 import GameDetailHero from '../../../app/components/content/detail/GameDetailHero.vue'
 import type { GameInfoSummary } from '../../../app/features/content/presentation/gameInfo'
 
@@ -20,6 +21,8 @@ describe('game detail hero', () => {
     await wrapper.get('[data-testid="game-detail-hero-info"]').trigger('click')
     expect(wrapper.find('dialog').exists()).toBe(false)
     await wrapper.get('[data-testid="game-detail-cover-frame"]').trigger('keydown', { key: 'Enter' })
+    await vi.dynamicImportSettled()
+    await nextTick()
     expect(wrapper.find('dialog').exists()).toBe(true)
     expect(wrapper.get('[data-testid="game-detail-cover-frame"]').find('[data-testid="game-detail-info"]').exists()).toBe(false)
   })

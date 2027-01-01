@@ -5,12 +5,13 @@
  * 融合主图介绍视频与商品图册：配置视频时首屏默认激活视频舞台，并在左上角提供无遮挡的「视频 / 图册」胶囊切换及缩略图轨首格视频入口；
  * 买家主动切换带规格图的款式时自动切至对应规格图，点击大图可打开灯箱检视原图。
  */
-import { computed, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useI18n } from '#imports'
-import ImageLightbox from '../content/common/ImageLightbox.vue'
 import ShowcaseVideoPlayer from '../media/ShowcaseVideoPlayer.vue'
 import LoadErrorState from '../ui/LoadErrorState.vue'
 import { safeImageUrl, safeMediaUrl } from '../../utils/safeUrl'
+
+const ImageLightbox = defineAsyncComponent(() => import('../content/common/ImageLightbox.vue'))
 
 const props = withDefaults(defineProps<{
   productId: string

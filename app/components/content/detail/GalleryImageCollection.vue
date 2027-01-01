@@ -1,13 +1,14 @@
 <script setup lang="ts">
 /** 图集按图片比例预留加载区域，保留分批浏览与原图预览，并对单图加载状态做细粒度隔离。 */
-import { computed, ref, shallowRef, triggerRef, watch, type ComponentPublicInstance } from 'vue'
+import { computed, defineAsyncComponent, ref, shallowRef, triggerRef, watch, type ComponentPublicInstance } from 'vue'
 import { useI18n } from '#imports'
 import EmptyState from '../../ui/EmptyState.vue'
 import LoadErrorState from '../../ui/LoadErrorState.vue'
-import ImageLightbox from '../common/ImageLightbox.vue'
 import { safeImageUrl } from '../../../utils/safeUrl'
 import { vImageFailure } from '../../../utils/imageFailure'
 import type { GalleryDetailDTO, GalleryImageView } from '../../../features/content/model/galleryDetail'
+
+const ImageLightbox = defineAsyncComponent(() => import('../common/ImageLightbox.vue'))
 
 type GalleryImageLoadState
   = | { status: 'loaded', width: number, height: number }

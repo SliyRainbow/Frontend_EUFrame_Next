@@ -135,8 +135,8 @@ function setElementHeight(element: HTMLElement, height: number) {
 const baseGlobal = {
   stubs: {
     ClientOnly: { template: '<slot />' },
-    MascotCompanion: true,
-    ThemeEditorPanel: true,
+    MascotCompanion: { template: '<div />' },
+    ThemeEditorPanel: { template: '<div />' },
     Transition: false,
     NuxtLink: {
       props: ['to'],
