@@ -118,7 +118,12 @@ describe('Merchant product editor routes · UnsavedChangesGuard', () => {
     expect(leave()).toBe(true)
 
     // Adding an image from media library marks the form dirty
+    expect(wrapper.findComponent(MediaAssetLibraryDialog).exists()).toBe(false)
+    await wrapper.get('[data-testid="product-gallery-library-btn"]').trigger('click')
+    await vi.dynamicImportSettled()
+    await flushPromises()
     const mediaDialog = wrapper.findComponent(MediaAssetLibraryDialog)
+    expect(mediaDialog.exists()).toBe(true)
     mediaDialog.vm.$emit('select', {
       id: 'm1',
       url: 'https://cdn.example.com/new.png',

@@ -364,7 +364,7 @@ describe('ContentRichTextEditor', () => {
       await chooseSource(wrapper, 'upload')
 
       expect(click).toHaveBeenCalledTimes(1)
-      expect(wrapper.findComponent(LibraryStub).props('open')).toBe(false)
+      expect(wrapper.findComponent(LibraryStub).exists()).toBe(false)
       wrapper.unmount()
     })
 
@@ -373,6 +373,7 @@ describe('ContentRichTextEditor', () => {
       const editor = exposedEditor(wrapper) as unknown as { commands: { setTextSelection: (position: number) => boolean }, getHTML: () => string }
       editor.commands.setTextSelection(3)
 
+      expect(wrapper.findComponent(LibraryStub).exists()).toBe(false)
       await chooseSource(wrapper, 'library')
       const library = wrapper.findComponent(LibraryStub)
       expect(library.props()).toMatchObject({ open: true, kind: 'IMAGE', multiple: true, purpose: 'insert' })

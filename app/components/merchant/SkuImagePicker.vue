@@ -4,15 +4,16 @@
  *
  * 支持三种高效配图路径：本地上传、从个人媒体库单选、直接点选当前商品已上传的主图。
  */
-import { computed, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useI18n } from '#imports'
-import MediaAssetLibraryDialog from '../content/editor/MediaAssetLibraryDialog.vue'
 import ModalDialog from '../ui/ModalDialog.vue'
 import { useFileUpload } from '../../composables/ui/useFileUpload'
 import type { MediaAssetSummary } from '../../features/media/model/asset'
 import { mediaAssetContentUrl } from '../../utils/mediaAssetUrl'
 import { resolveErrorMessage } from '../../utils/errorMessage'
 import { safeImageUrl } from '../../utils/safeUrl'
+
+const MediaAssetLibraryDialog = defineAsyncComponent(() => import('../content/editor/MediaAssetLibraryDialog.vue'))
 
 const props = withDefaults(defineProps<{
   modelValue: string
@@ -219,6 +220,7 @@ function clearImage() {
     >
 
     <MediaAssetLibraryDialog
+      v-if="libraryOpen"
       v-model:open="libraryOpen"
       kind="IMAGE"
       purpose="select"

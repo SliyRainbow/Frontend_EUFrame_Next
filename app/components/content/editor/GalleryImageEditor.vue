@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import UMdSelect from '../../ui/UMdSelect.vue'
 import GalleryImageCard from './GalleryImageCard.vue'
-import MediaAssetLibraryDialog from './MediaAssetLibraryDialog.vue'
 import {
   GALLERY_LAYOUTS,
   GALLERY_MAX_IMAGES,
@@ -22,6 +21,8 @@ import { siteImageSrc, transferFiles } from '../../../features/content/editor/ri
 import { useDownloadPolicyEditor } from '../../../composables/content/useDownloadPolicyEditor'
 import { useGalleryImageUploads } from '../../../composables/content/useGalleryImageUploads'
 import { useRadiogroup } from '../../../composables/ui/useRadiogroup'
+
+const MediaAssetLibraryDialog = defineAsyncComponent(() => import('./MediaAssetLibraryDialog.vue'))
 
 const props = defineProps<{
   images: GalleryImageDraft[]
@@ -352,6 +353,7 @@ function inputValue(event: Event): string {
 
     <input ref="fileInput" data-testid="gallery-file-input" type="file" multiple :accept="accept" class="sr-only" tabindex="-1" aria-hidden="true" @change="filesPicked">
     <MediaAssetLibraryDialog
+      v-if="libraryOpen"
       v-model:open="libraryOpen"
       kind="IMAGE"
       multiple

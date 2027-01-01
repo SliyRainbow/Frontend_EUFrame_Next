@@ -7,7 +7,6 @@
  */
 import { computed, defineAsyncComponent, provide, reactive, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
-import MediaAssetLibraryDialog from '../../content/editor/MediaAssetLibraryDialog.vue'
 import LoadErrorState from '../../ui/LoadErrorState.vue'
 import ModeratorExtraDownloadsEditor, { type ModeratorExtraDownloadItem } from './editor/ModeratorExtraDownloadsEditor.vue'
 import ModeratorGalleryEditor from './editor/ModeratorGalleryEditor.vue'
@@ -51,6 +50,7 @@ import { resolveErrorMessage } from '../../../utils/errorMessage'
 import { textOf } from '../../../utils/controlValue'
 
 const ContentRichTextEditor = defineAsyncComponent(() => import('../../content/editor/ContentRichTextEditor.vue'))
+const MediaAssetLibraryDialog = defineAsyncComponent(() => import('../../content/editor/MediaAssetLibraryDialog.vue'))
 
 interface ChapterEditState {
   originalTitle: string
@@ -1248,6 +1248,7 @@ defineExpose({ triggerSave: save, focusNote, status })
 
     <!-- 工作区单一共享受控媒体库弹窗（原作者作品级素材 / 审核员本人素材） -->
     <MediaAssetLibraryDialog
+      v-if="mediaLibrary.open.value"
       :open="mediaLibrary.open.value"
       :kinds="mediaLibrary.kinds.value"
       :multiple="mediaLibrary.multiple.value"
