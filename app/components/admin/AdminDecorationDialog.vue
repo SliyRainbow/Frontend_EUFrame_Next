@@ -28,6 +28,7 @@ import {
 } from '../../features/decoration/model/catalogForm'
 import { DECORATION_KINDS, type DecorationKind } from '../../features/decoration/model/decoration'
 import { kindLabel } from '../../features/decoration/presentation/decoration'
+import { isAbortError } from '../../utils/abortError'
 import { resolveErrorMessage } from '../../utils/errorMessage'
 import { textOf } from '../../utils/controlValue'
 
@@ -96,7 +97,7 @@ async function onImagePicked(event: Event) {
     if (request.current()) look('imageUrl', url)
   } catch (reason) {
     if (!request.current()) return
-    if (reason instanceof DOMException && reason.name === 'AbortError') return
+    if (isAbortError(reason)) return
     // 就地显示在图片旁边；标 silent 让全局钩子别再弹一次
     if (reason && typeof reason === 'object' && 'silent' in reason) (reason as { silent: boolean }).silent = true
     uploadError.value = resolveErrorMessage(reason, t, 'admin.decorations.form.uploadFailed')

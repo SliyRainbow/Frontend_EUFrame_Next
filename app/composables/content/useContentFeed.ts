@@ -1,6 +1,7 @@
 import { computed, getCurrentScope, onScopeDispose, watch, type Ref } from 'vue'
 import { createError, useAsyncData, useRequestFetch } from '#imports'
 import { ApiError } from '../../services/http'
+import { isAbortError } from '../../utils/abortError'
 import { useBootRefreshPending } from '../auth/useAuthSession'
 import {
   randomFeedSeed,
@@ -22,7 +23,6 @@ import {
   getRuntime,
   getRuntimeRegistry,
   invalidateAllFeeds,
-  isAbortError,
   isClient,
   mergeUniqueItems,
   normalizeHydratedEntry,

@@ -13,6 +13,7 @@ import { useI18n } from '#imports'
 import ImageCropperDialog from '../shared/ImageCropperDialog.vue'
 import MerchantAvatar from './MerchantAvatar.vue'
 import { useFileUpload } from '../../composables/ui/useFileUpload'
+import { isAbortError } from '../../utils/abortError'
 import { resolveErrorMessage } from '../../utils/errorMessage'
 
 const props = defineProps<{
@@ -57,7 +58,7 @@ async function onCropped(blob: Blob) {
   try {
     emit('update:modelValue', await upload(new File([blob], 'shop-avatar.jpg', { type: blob.type })))
   } catch (reason) {
-    if (reason instanceof DOMException && reason.name === 'AbortError') return
+    if (isAbortError(reason)) return
     // 错误就地显示在头像旁边；标 silent 让全局钩子别再弹一次同样的 toast
     if (reason && typeof reason === 'object' && 'silent' in reason) (reason as { silent: boolean }).silent = true
     error.value = resolveErrorMessage(reason, t, 'merchant.settings.avatar.uploadFailed')
