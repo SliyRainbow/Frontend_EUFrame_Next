@@ -185,6 +185,68 @@ describe('CommentThreadItem pin and edit controls', () => {
     expect(wrapper.find('[data-testid="comment-pin-button"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="comment-edit-button"]').exists()).toBe(false)
   })
+
+  it('closes inline editor when content, contentHtml, or editedAt changes on save completion, and keeps it open on failed save', async () => {
+    const baseComment = comment({
+      id: 'root',
+      userId: 'me',
+      content: '原始内容'
+    })
+
+    const wrapper = mount(CommentThreadItem, {
+      global,
+      props: {
+        comment: baseComment,
+        prefix: 'video.detail',
+        targetCommentId: '',
+        creationAllowed: true,
+        likingIds: [],
+        replyingToId: null,
+        replyDraft: '',
+        editable: true,
+        editingIds: [],
+        currentUserId: 'me'
+      }
+    })
+
+    // 1. Failed save: editingIds transitions ['root'] -> [] without changing content/contentHtml/editedAt
+    await wrapper.get('[data-testid="comment-edit-button"]').trigger('click')
+    await wrapper.get('[data-testid="comment-edit-input"]').setValue('未保存的草稿')
+    await wrapper.get('[data-testid="comment-edit-save"]').trigger('click')
+    await wrapper.setProps({ editingIds: ['root'] })
+    await wrapper.setProps({ editingIds: [] })
+
+    expect(wrapper.find('[data-testid="comment-edit-composer"]').exists()).toBe(true)
+    expect((wrapper.get('[data-testid="comment-edit-input"]').element as HTMLTextAreaElement).value).toBe('未保存的草稿')
+
+    // 2. Retry save succeeds with only contentHtml updated -> editor closes
+    await wrapper.get('[data-testid="comment-edit-save"]').trigger('click')
+    await wrapper.setProps({ editingIds: ['root'] })
+    const htmlUpdated = comment({
+      id: 'root',
+      userId: 'me',
+      content: '原始内容',
+      contentHtml: '<p>未保存的草稿</p>'
+    })
+    await wrapper.setProps({ editingIds: [], comment: htmlUpdated })
+
+    expect(wrapper.find('[data-testid="comment-edit-composer"]').exists()).toBe(false)
+
+    // 3. Edit again and succeed with only editedAt updated -> editor closes
+    await wrapper.get('[data-testid="comment-edit-button"]').trigger('click')
+    await wrapper.get('[data-testid="comment-edit-input"]').setValue('再次编辑')
+    await wrapper.get('[data-testid="comment-edit-save"]').trigger('click')
+    await wrapper.setProps({ editingIds: ['root'] })
+    await wrapper.setProps({
+      editingIds: [],
+      comment: {
+        ...htmlUpdated,
+        editedAt: '2026-07-19T04:00:00Z'
+      }
+    })
+
+    expect(wrapper.find('[data-testid="comment-edit-composer"]').exists()).toBe(false)
+  })
 })
 
 describe('CommentPanel pin and edit forwarding', () => {
