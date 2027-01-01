@@ -16,6 +16,7 @@ import { CONTENT_TYPE_ICONS } from '../../../features/content/presentation/typeI
 import { useDebouncedTimer } from '../../../composables/ui/useDebouncedTimer'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useSeo } from '../../../composables/ui/useSeo'
+import { reportBulkResultFeedback } from '../../../utils/bulkResultFeedback'
 import { formatBusinessTimestamp } from '../../../utils/dateTime'
 import {
   CREATOR_CONTENT_TYPES,
@@ -24,7 +25,6 @@ import {
   CREATOR_WORK_STATUSES,
   type CreatorContentType,
   type CreatorRevisionStatus,
-  type CreatorWorkBatchResult,
   type CreatorWorkItem,
   type CreatorWorksSort,
   type CreatorWorkStatus
@@ -146,39 +146,6 @@ function onSearchSubmit(value: string) {
   void applyKeyword(value)
 }
 
-function formatFailureSummary(result: CreatorWorkBatchResult): string {
-  return result.failed
-    .slice(0, 3)
-    .map(item => t('creator.works.bulk.result.failureReasonItem', { id: item.id, reason: item.reason }))
-    .join('; ')
-}
-
-function reportBulkResult(action: BulkActionKind, result: CreatorWorkBatchResult) {
-  const succeeded = result.succeeded.length
-  const failed = result.failed.length
-  if (failed === 0) {
-    const key = action === 'delete'
-      ? 'creator.works.bulk.result.deleteSucceeded'
-      : action === 'archive'
-        ? 'creator.works.bulk.result.archiveSucceeded'
-        : 'creator.works.bulk.result.draftSucceeded'
-    feedback.success(t(key, { succeeded }))
-    return
-  }
-  const description = formatFailureSummary(result)
-  if (succeeded > 0) {
-    feedback.warning({
-      title: t('creator.works.bulk.result.partialTitle', { succeeded, failed }),
-      description
-    })
-    return
-  }
-  feedback.error({
-    title: t('creator.works.bulk.result.allFailedTitle', { failed }),
-    description
-  })
-}
-
 async function confirmBulkAction() {
   const action = bulkAction.value
   if (!action || works.batchPending.value) return
@@ -187,7 +154,17 @@ async function confirmBulkAction() {
       ? await works.batchDeleteSelected()
       : await works.batchUpdateSelectedStatus(action === 'archive' ? 'ARCHIVED' : 'DRAFT')
     bulkAction.value = null
-    reportBulkResult(action, result)
+    const successKey = action === 'delete'
+      ? 'creator.works.bulk.result.deleteSucceeded'
+      : action === 'archive'
+        ? 'creator.works.bulk.result.archiveSucceeded'
+        : 'creator.works.bulk.result.draftSucceeded'
+    reportBulkResultFeedback(result, feedback, {
+      allSucceeded: succeeded => t(successKey, { succeeded }),
+      partialSuccessTitle: (succeeded, failed) => t('creator.works.bulk.result.partialTitle', { succeeded, failed }),
+      allFailedTitle: failed => t('creator.works.bulk.result.allFailedTitle', { failed }),
+      formatFailureItem: item => t('creator.works.bulk.result.failureReasonItem', { id: item.id, reason: item.reason })
+    })
   } catch (error) {
     feedback.error(error instanceof Error ? error : undefined)
   }
