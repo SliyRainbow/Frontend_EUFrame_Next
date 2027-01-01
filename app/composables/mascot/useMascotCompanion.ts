@@ -124,6 +124,7 @@ export function useMascotCompanion(hooks: {
   let observedContentEl: HTMLElement | null = null
   let modalFrame = 0
   let resourceFrame = 0
+  let scrollFrame = 0
   let scrollEl: HTMLElement | null = null
   let isMounted = false
 
@@ -213,8 +214,16 @@ export function useMascotCompanion(hooks: {
     return [...collected]
   }
 
+  function cancelScheduledScrollUpdate() {
+    if (scrollFrame) {
+      cancelAnimationFrame(scrollFrame)
+      scrollFrame = 0
+    }
+  }
+
   function detachScrollListener() {
-    scrollEl?.removeEventListener('scroll', updateScrollProgress)
+    cancelScheduledScrollUpdate()
+    scrollEl?.removeEventListener('scroll', scheduleScrollUpdate)
     scrollEl = null
   }
 
@@ -238,9 +247,10 @@ export function useMascotCompanion(hooks: {
       return
     }
     if (main !== scrollEl) {
-      scrollEl?.removeEventListener('scroll', updateScrollProgress)
+      cancelScheduledScrollUpdate()
+      scrollEl?.removeEventListener('scroll', scheduleScrollUpdate)
       scrollEl = main
-      scrollEl?.addEventListener('scroll', updateScrollProgress, { passive: true })
+      scrollEl?.addEventListener('scroll', scheduleScrollUpdate, { passive: true })
     }
     updateScrollProgress()
   }
@@ -282,12 +292,30 @@ export function useMascotCompanion(hooks: {
   }
 
   function updateScrollProgress() {
-    if (collapsed.value || !scrollEl) {
-      scrollProgress.value = 0
-      return
+    let nextProgress = 0
+    if (!collapsed.value && scrollEl) {
+      const maxScroll = scrollEl.scrollHeight - scrollEl.clientHeight
+      if (maxScroll > 120) {
+        const clamped = Math.max(0, Math.min(1, scrollEl.scrollTop / maxScroll))
+        nextProgress = Math.round(clamped * 100) / 100
+      }
     }
-    const maxScroll = scrollEl.scrollHeight - scrollEl.clientHeight
-    scrollProgress.value = maxScroll > 120 ? Math.max(0, Math.min(1, scrollEl.scrollTop / maxScroll)) : 0
+    if (scrollProgress.value !== nextProgress) {
+      scrollProgress.value = nextProgress
+    }
+  }
+
+  function scheduleScrollUpdate() {
+    if (collapsed.value || scrollFrame) return
+    let ranSynchronously = false
+    const frameId = requestAnimationFrame(() => {
+      ranSynchronously = true
+      scrollFrame = 0
+      updateScrollProgress()
+    })
+    if (!ranSynchronously) {
+      scrollFrame = frameId
+    }
   }
 
   function checkModalObstruction() {

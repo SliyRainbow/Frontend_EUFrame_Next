@@ -12,7 +12,8 @@ import { useI18n } from '#imports'
 import { loadMascotAssets } from '../../features/mascot/engine/assets'
 import { MascotBehaviorController } from '../../features/mascot/engine/behavior'
 import { CubismCoreModel, loadCubismCore, loadCubismPlayback } from '../../features/mascot/engine/cubismCore'
-import type { LoadedMascotAssets, MascotGesture, MascotPhase } from '../../features/mascot/engine/types'
+import { quantizeMascotSignProgress } from '../../features/mascot/engine/surface'
+import type { LoadedMascotAssets, MascotGesture, MascotPhase, MascotSignValue } from '../../features/mascot/engine/types'
 import { MascotWebGLRenderer } from '../../features/mascot/engine/webglRenderer'
 import { useMascotCompanion } from '../../composables/mascot/useMascotCompanion'
 import { useMascotPointerTracking } from '../../composables/mascot/useMascotPointerTracking'
@@ -50,6 +51,8 @@ let lastRenderAt = 0
 let lastInteractedAt = 0
 let signAlpha = 0
 let peekHoverAmount = 0
+let lastSignKey = ''
+let signDirty = false
 let disposed = false
 
 const companion = useMascotCompanion({
@@ -194,11 +197,33 @@ function syncRendererSize() {
   }
 }
 
+function serializeSignState(value: MascotSignValue, focused: boolean): string {
+  return JSON.stringify([
+    value.title,
+    value.subtitle,
+    value.action,
+    quantizeMascotSignProgress(value.progress),
+    focused
+  ])
+}
+
+function syncRendererSign(): boolean {
+  if (!renderer) return false
+  const focused = signFocused.value && !companion.collapsed.value
+  const nextKey = serializeSignState(companion.signState.value, focused)
+  if (nextKey === lastSignKey) return false
+  lastSignKey = nextKey
+  renderer.setSign(companion.signState.value, focused)
+  signDirty = true
+  return true
+}
+
 function drawSingleFrame() {
   if (!renderer || !behavior) return
   renderer.setSignAlpha(signAlpha)
   renderer.setPeekHover(peekHoverAmount)
-  renderer.setSign(companion.signState.value, signFocused.value && !companion.collapsed.value)
+  syncRendererSign()
+  signDirty = false
   renderer.render(behavior.values)
   syncHitAreas()
 }
@@ -265,7 +290,7 @@ function runFrame(now: number) {
       physicsAccumulator -= 1 / 60
     }
     const fps = currentTargetFps()
-    if (!lastRenderAt || now - lastRenderAt >= 1000 / fps - 1) {
+    if (signDirty || !lastRenderAt || now - lastRenderAt >= 1000 / fps - 1) {
       drawSingleFrame()
       lastRenderAt = now
     }
@@ -326,6 +351,8 @@ async function ensureModelLoaded() {
     renderer = createdRenderer
     behavior = createdBehavior
     signAlpha = companion.collapsed.value ? 0 : 1
+    lastSignKey = ''
+    signDirty = false
     phase.value = 'ready'
     lastInteractedAt = performance.now()
 
@@ -391,12 +418,8 @@ function handleVisibilityChange() {
   }
 }
 
-watch([() => companion.signState.value, signFocused], () => {
-  if (phase.value === 'ready') {
-    renderer?.setSign(companion.signState.value, signFocused.value && !companion.collapsed.value)
-    if (!reducedMotion.value) {
-      drawSingleFrame()
-    }
+watch([() => companion.signState.value, signFocused, () => companion.collapsed.value], () => {
+  if (phase.value === 'ready' && syncRendererSign()) {
     wakeLoop()
   }
 })
@@ -455,6 +478,8 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   disposed = true
+  lastSignKey = ''
+  signDirty = false
   stopLoop()
   loadAbort?.abort()
   window.removeEventListener('pointerdown', handleWindowPointerDown)
