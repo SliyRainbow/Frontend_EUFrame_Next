@@ -1,4 +1,4 @@
-import { createSSRApp, defineComponent, h, ref, type Ref } from 'vue'
+import { createSSRApp, defineComponent, h, nextTick, ref, type Ref } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks, setMockRoute, useSeoMeta } from '#imports'
@@ -21,7 +21,7 @@ const siteSettings = {
 }
 const fetchContentArticleMock = vi.fn()
 const actionMocks = vi.hoisted(() => ({
-  fetchStatus: vi.fn(async () => ({ liked: false, collected: false })),
+  fetchStatus: vi.fn(async (_id: string, _options?: { signal?: AbortSignal }) => ({ liked: false, collected: false })),
   setLike: vi.fn(async () => true),
   setCollect: vi.fn(async () => true),
   postComment: vi.fn()
@@ -348,5 +348,141 @@ describe('useContentDetailPage', () => {
     expect(actionMocks.fetchStatus).not.toHaveBeenCalled()
     expect(useSeoMeta).not.toHaveBeenCalled()
     disabledRun.wrapper.unmount()
+  })
+
+  it('fetches action status exactly once on SSR mount, client detail-to-detail navigation, and auth change', async () => {
+    // 1. SSR hydration mount (loaded = true at mount)
+    auth.isAuthenticated.value = true
+    auth.authToken.value = 'jwt'
+    auth.sessionKey.value = 'user:1'
+    let capturedSignal: AbortSignal | undefined
+    actionMocks.fetchStatus.mockImplementationOnce(async (_id: string, options?: { signal?: AbortSignal }) => {
+      capturedSignal = options?.signal
+      return { liked: true, collected: false }
+    })
+
+    const harness = createDomainHarness(createTestDetail('42'), true)
+    const { result, wrapper } = mountComposable(() => useContentDetailPage({
+      asyncDataKeyPrefix: 'dedupe-ssr',
+      mapArticle: article => createTestDetail(String(article.id)),
+      useDetail: () => harness,
+      messages: { notFound: 'Not found' },
+      sharePayload: () => null
+    }))
+    await flushPromises()
+
+    expect(actionMocks.fetchStatus).toHaveBeenCalledTimes(1)
+    expect(actionMocks.fetchStatus).toHaveBeenCalledWith('42', expect.any(Object))
+    expect(capturedSignal?.aborted).toBe(false)
+    expect(result.activeKeys.value).toEqual(['like'])
+    expect(harness.detail.value.liked).toBe(true)
+
+    // 2. Client-side detail-to-detail navigation (42 -> 99) with in-flight refresh when loaded flips true
+    actionMocks.fetchStatus.mockClear()
+    let resolveNavStatus!: (value: { liked: boolean, collected: boolean }) => void
+    let navSignal: AbortSignal | undefined
+    actionMocks.fetchStatus.mockImplementationOnce((_id: string, options?: { signal?: AbortSignal }) => {
+      navSignal = options?.signal
+      return new Promise<{ liked: boolean, collected: boolean }>((resolve) => {
+        resolveNavStatus = resolve
+      })
+    })
+
+    setMockRoute({ params: { id: '99' }, query: {} })
+    harness.detail.value = createTestDetail('99', { liked: false, collected: false })
+    harness.loaded.value = false
+    await nextTick()
+
+    expect(actionMocks.fetchStatus).toHaveBeenCalledTimes(1)
+    expect(actionMocks.fetchStatus).toHaveBeenCalledWith('99', expect.any(Object))
+
+    // Detail finishes loading while fetchArticleActionStatus is still in-flight
+    harness.loaded.value = true
+    await nextTick()
+
+    expect(actionMocks.fetchStatus).toHaveBeenCalledTimes(1)
+    expect(navSignal?.aborted).toBe(false)
+
+    resolveNavStatus({ liked: true, collected: true })
+    await flushPromises()
+    expect(result.activeKeys.value).toEqual(['like', 'favorite'])
+    expect(harness.detail.value.liked).toBe(true)
+    expect(harness.detail.value.collected).toBe(true)
+    wrapper.unmount()
+
+    // 3. Auth change (guest -> authenticated)
+    actionMocks.fetchStatus.mockClear()
+    auth.isAuthenticated.value = false
+    auth.authToken.value = null
+    auth.sessionKey.value = 'guest:0'
+
+    const authHarness = createDomainHarness(createTestDetail('42'), true)
+    const authRun = mountComposable(() => useContentDetailPage({
+      asyncDataKeyPrefix: 'dedupe-auth',
+      mapArticle: article => createTestDetail(String(article.id)),
+      useDetail: () => authHarness,
+      messages: { notFound: 'Not found' },
+      sharePayload: () => null
+    }))
+    await flushPromises()
+    expect(actionMocks.fetchStatus).not.toHaveBeenCalled()
+
+    let authSignal: AbortSignal | undefined
+    actionMocks.fetchStatus.mockImplementationOnce(async (_id: string, options?: { signal?: AbortSignal }) => {
+      authSignal = options?.signal
+      return { liked: false, collected: true }
+    })
+    auth.isAuthenticated.value = true
+    auth.authToken.value = 'jwt'
+    auth.sessionKey.value = 'user:2'
+    authHarness.loaded.value = false
+    await nextTick()
+    authHarness.detail.value = createTestDetail('42', { liked: false, collected: false })
+    authHarness.loaded.value = true
+    await flushPromises()
+
+    expect(actionMocks.fetchStatus).toHaveBeenCalledTimes(1)
+    expect(actionMocks.fetchStatus).toHaveBeenCalledWith('42', expect.any(Object))
+    expect(authSignal?.aborted).toBe(false)
+    expect(authRun.result.activeKeys.value).toEqual(['favorite'])
+    expect(authHarness.detail.value.collected).toBe(true)
+    authRun.wrapper.unmount()
+  })
+
+  it('fetches action status once on client-side initial mount when loaded starts false', async () => {
+    auth.isAuthenticated.value = true
+    auth.authToken.value = 'jwt'
+    auth.sessionKey.value = 'user:1'
+
+    let resolveStatus!: (value: { liked: boolean, collected: boolean }) => void
+    let mountSignal: AbortSignal | undefined
+    actionMocks.fetchStatus.mockImplementationOnce((_id: string, options?: { signal?: AbortSignal }) => {
+      mountSignal = options?.signal
+      return new Promise<{ liked: boolean, collected: boolean }>((resolve) => {
+        resolveStatus = resolve
+      })
+    })
+
+    const harness = createDomainHarness(createTestDetail('42', { liked: false, collected: false }), false)
+    const { result, wrapper } = mountComposable(() => useContentDetailPage({
+      asyncDataKeyPrefix: 'dedupe-client-mount',
+      mapArticle: article => createTestDetail(String(article.id)),
+      useDetail: () => harness,
+      messages: { notFound: 'Not found' },
+      sharePayload: () => null
+    }))
+    await nextTick()
+
+    expect(actionMocks.fetchStatus).toHaveBeenCalledTimes(1)
+    harness.loaded.value = true
+    await nextTick()
+
+    expect(actionMocks.fetchStatus).toHaveBeenCalledTimes(1)
+    expect(mountSignal?.aborted).toBe(false)
+
+    resolveStatus({ liked: true, collected: false })
+    await flushPromises()
+    expect(result.activeKeys.value).toEqual(['like'])
+    wrapper.unmount()
   })
 })
