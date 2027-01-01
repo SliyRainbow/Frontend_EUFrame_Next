@@ -19,6 +19,7 @@ import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { useAdminErrorHandler } from '../../../composables/admin/useAdminErrorHandler'
+import { useAdminPaginatedList } from '../../../composables/admin/useAdminPaginatedList'
 import {
   deleteAdminForumReply,
   fetchAdminForumReplies,
@@ -71,30 +72,30 @@ const userId = ref(queryId('userId'))
 const rememberedTopicTitles = ref<Record<string, string>>({})
 const rememberedUserNames = ref<Record<string, string>>({})
 
-const rows = ref<AdminForumReplyItem[]>([])
-const page = ref(1)
-const totalPages = ref(0)
-const totalElements = ref(0)
-const pending = ref(false)
-const loadFailed = ref(false)
 const busyId = ref<string | null>(null)
 const deleting = ref<AdminForumReplyItem | null>(null)
 const shownDeleting = ref<AdminForumReplyItem | null>(null)
 const deleteReason = ref('')
 
 const { sessionKey } = useAuthSession()
-const reads = useRequestScope(() =>
-  JSON.stringify([sessionKey.value, status.value, keyword.value, topicId.value, userId.value])
-)
+const { rows, page, totalPages, totalElements, pending, loadFailed, load, reset } = useAdminPaginatedList({
+  identity: () => JSON.stringify([sessionKey.value, status.value, keyword.value, topicId.value, userId.value]),
+  fetcher: (pageNumber, signal) => fetchAdminForumReplies({
+    status: status.value,
+    topicId: topicId.value || undefined,
+    userId: userId.value || undefined,
+    keyword: keyword.value || undefined,
+    page: pageNumber,
+    size: PAGE_SIZE
+  }, { signal }),
+  resolvePage: result => result.number + 1,
+  onLoaded: result => rememberLabels(result.content),
+  onError: handleError
+})
 const writes = useRequestScope(sessionKey)
 
 watch(sessionKey, () => {
-  rows.value = []
-  page.value = 1
-  totalPages.value = 0
-  totalElements.value = 0
-  pending.value = false
-  loadFailed.value = false
+  reset()
   busyId.value = null
   deleting.value = null
   keyword.value = ''
@@ -157,43 +158,6 @@ function syncQueryToRoute() {
       userId: userId.value || undefined
     }
   })
-}
-
-function fetchPage(pageNumber: number, signal: AbortSignal) {
-  return fetchAdminForumReplies({
-    status: status.value,
-    topicId: topicId.value || undefined,
-    userId: userId.value || undefined,
-    keyword: keyword.value || undefined,
-    page: pageNumber,
-    size: PAGE_SIZE
-  }, { signal })
-}
-
-async function load(nextPage = page.value) {
-  const request = reads.begin(true)
-  pending.value = true
-  loadFailed.value = false
-  try {
-    let result = await fetchPage(nextPage, request.signal)
-    if (!request.current()) return
-    if (result.content.length === 0 && result.totalPages > 0 && nextPage > result.totalPages) {
-      result = await fetchPage(result.totalPages, request.signal)
-    }
-    if (!request.current()) return
-    rows.value = result.content
-    rememberLabels(result.content)
-    page.value = result.number + 1
-    totalPages.value = result.totalPages
-    totalElements.value = result.totalElements
-  } catch (error) {
-    if (!request.current()) return
-    loadFailed.value = true
-    handleError(error)
-  } finally {
-    if (request.current()) pending.value = false
-    request.finish()
-  }
 }
 
 function applyFilters() {
