@@ -16,9 +16,50 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
     groups:
+      pinia-ecosystem:
+        patterns:
+          - pinia
+          - '@pinia/*'
+        update-types:
+          - major
+          - minor
+          - patch
+      vitest-ecosystem:
+        patterns:
+          - vitest
+          - '@vitest/*'
+          - '@nuxt/test-utils'
+        update-types:
+          - major
+          - minor
+          - patch
+      nuxt-eslint-typescript:
+        patterns:
+          - '@nuxt/eslint'
+          - '@nuxt/eslint-*'
+          - eslint
+          - '@typescript-eslint/*'
+          - typescript
+          - vue-tsc
+        update-types:
+          - major
+          - minor
+          - patch
       npm-dependencies:
         patterns:
           - '*'
+        exclude-patterns:
+          - pinia
+          - '@pinia/*'
+          - vitest
+          - '@vitest/*'
+          - '@nuxt/test-utils'
+          - '@nuxt/eslint'
+          - '@nuxt/eslint-*'
+          - eslint
+          - '@typescript-eslint/*'
+          - typescript
+          - vue-tsc
         update-types:
           - minor
           - patch

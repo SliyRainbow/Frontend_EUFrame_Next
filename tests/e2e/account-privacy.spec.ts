@@ -31,6 +31,8 @@ test('privacy tab contains persistent switches, preserves mutual-only scope and 
     return fulfill(route, { visibility: collection })
   })
   await page.route('**/api/v1/system/settings', route => fulfill(route, {}))
+  await page.route('**/api/v1/me/blocks', route => fulfill(route, []))
+  await page.route('**/api/v1/messages/notifications/preferences', route => fulfill(route, {}))
   await page.route('**/api/v1/messages/unread', route => fulfill(route, { total: 0 }))
   await page.route('**/api/v1/messages/notifications/unread', route => fulfill(route, { total: 0 }))
   await page.route('**/api/v1/auth/login', async (route) => {
@@ -47,7 +49,7 @@ test('privacy tab contains persistent switches, preserves mutual-only scope and 
   await expect(page.getByTestId('collection-visibility')).toHaveCount(0)
   await expect(page.locator('#acc-privacy')).toHaveCount(0)
   const tabs = page.getByTestId('account-section-tabs')
-  await expect(tabs.locator('a')).toHaveText(['个人资料', '隐私设置', '账号安全', '开发者应用', '收货地址'])
+  await expect(tabs.locator('a')).toHaveText(['个人资料', '隐私设置', '账号安全', '开发者应用', '举报与处罚', '收货地址'])
   delayRead = true
   await tabs.getByRole('link', { name: '隐私设置', exact: true }).click()
   const section = page.getByTestId('account-privacy')
