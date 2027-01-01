@@ -1,4 +1,5 @@
 import { computed, nextTick, ref, toValue, useId, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
+import { escapeAttrValue, isRtlContainer, sanitizeAriaIdSegment } from './ariaHelpers'
 
 export interface RadiogroupRootAttrs {
   role: 'radiogroup'
@@ -52,13 +53,7 @@ export interface UseRadiogroupReturn<T extends string | number = string> {
 /**
  * Sanitizes a key segment so generated DOM IDs remain valid CSS selectors and HTML IDs.
  */
-export function sanitizeRadiogroupSegment(segment: string | number): string {
-  const normalized = String(segment)
-    .trim()
-    .replace(/[^a-zA-Z0-9_-]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-  return normalized || 'item'
-}
+export const sanitizeRadiogroupSegment = sanitizeAriaIdSegment
 
 /**
  * Generates a deterministic radio option ID for a given prefix and key.
@@ -67,23 +62,6 @@ export function createRadiogroupOptionId(prefix: string, key: string | number): 
   const safePrefix = sanitizeRadiogroupSegment(prefix)
   const safeKey = sanitizeRadiogroupSegment(key)
   return `${safePrefix}-radio-${safeKey}`
-}
-
-function escapeAttrValue(value: string): string {
-  return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')
-}
-
-function isRtlContainer(host: HTMLElement | null): boolean {
-  if (!host) return false
-  if (host.dir?.toLowerCase() === 'rtl') return true
-  if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
-    try {
-      return window.getComputedStyle(host).direction === 'rtl'
-    } catch {
-      return false
-    }
-  }
-  return false
 }
 
 /**
