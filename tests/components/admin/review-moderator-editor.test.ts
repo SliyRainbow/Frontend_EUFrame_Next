@@ -117,6 +117,7 @@ describe('ReviewModeratorEditor', () => {
       props: { detail: baseDetail(gameArticle), fetchTaxonomy },
       global
     })
+    await vi.dynamicImportSettled()
     await flushPromises()
 
     expect(wrapper.get('[data-testid="admin-review-body"]').attributes('data-hidden-enabled')).toBe('true')
@@ -214,6 +215,7 @@ describe('ReviewModeratorEditor', () => {
       props: { detail: baseDetail(videoArticle), fetchTaxonomy: async () => ({ terms: [] }) },
       global
     })
+    await vi.dynamicImportSettled()
     await flushPromises()
 
     await wrapper.get('[data-testid="review-video-add-subtitle-0"]').trigger('click')
@@ -300,6 +302,7 @@ describe('ReviewModeratorEditor', () => {
       props: { detail: baseDetail(musicArticle), fetchTaxonomy: async () => ({ terms: [] }) },
       global
     })
+    await vi.dynamicImportSettled()
     await flushPromises()
 
     await wrapper.get('[data-testid="review-music-upload-lyrics-0"]').trigger('click')
@@ -596,6 +599,7 @@ describe('ReviewModeratorEditor', () => {
         }
       }
     })
+    await vi.dynamicImportSettled()
     await flushPromises()
 
     // 0. 未打开选图弹窗时，不挂载 MediaAssetLibraryDialog 实例

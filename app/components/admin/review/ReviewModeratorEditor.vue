@@ -9,11 +9,7 @@ import { computed, defineAsyncComponent, provide, reactive, ref, watch } from 'v
 import { useI18n, useRuntimeConfig } from '#imports'
 import LoadErrorState from '../../ui/LoadErrorState.vue'
 import ModeratorExtraDownloadsEditor, { type ModeratorExtraDownloadItem } from './editor/ModeratorExtraDownloadsEditor.vue'
-import ModeratorGalleryEditor from './editor/ModeratorGalleryEditor.vue'
-import ModeratorGameEditor from './editor/ModeratorGameEditor.vue'
 import ModeratorInspectorAside from './editor/ModeratorInspectorAside.vue'
-import ModeratorMusicEditor from './editor/ModeratorMusicEditor.vue'
-import ModeratorVideoEditor from './editor/ModeratorVideoEditor.vue'
 import {
   MODERATOR_MEDIA_PICKER_KEY,
   useModeratorMediaLibrary
@@ -51,6 +47,10 @@ import { textOf } from '../../../utils/controlValue'
 
 const ContentRichTextEditor = defineAsyncComponent(() => import('../../content/editor/ContentRichTextEditor.vue'))
 const MediaAssetLibraryDialog = defineAsyncComponent(() => import('../../content/editor/MediaAssetLibraryDialog.vue'))
+const ModeratorGalleryEditor = defineAsyncComponent(() => import('./editor/ModeratorGalleryEditor.vue'))
+const ModeratorGameEditor = defineAsyncComponent(() => import('./editor/ModeratorGameEditor.vue'))
+const ModeratorMusicEditor = defineAsyncComponent(() => import('./editor/ModeratorMusicEditor.vue'))
+const ModeratorVideoEditor = defineAsyncComponent(() => import('./editor/ModeratorVideoEditor.vue'))
 
 interface ChapterEditState {
   originalTitle: string
