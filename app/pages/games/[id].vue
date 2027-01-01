@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import LoadErrorState from '../../components/ui/LoadErrorState.vue'
-import { computed } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import { useGameDetail } from '../../composables/content/useGameDetail'
 import { useContentDetailPage } from '../../composables/content/useContentDetailPage'
@@ -19,11 +19,9 @@ import AuthorCompactBar from '../../components/content/detail/AuthorCompactBar.v
 import AuthorProfileCard from '../../components/content/detail/AuthorProfileCard.vue'
 import ContentRecommendationList from '../../components/content/detail/ContentRecommendationList.vue'
 import CommentPanel from '../../components/content/detail/CommentPanel.vue'
-import ReportDialog from '../../components/moderation/ReportDialog.vue'
 import { useReportDialog } from '../../composables/moderation/useReportDialog'
 import { useContentDownload } from '../../composables/content/useContentDownload'
 import { useGameDownloadLinks } from '../../composables/content/useGameDownloadLinks'
-import ContentDownloadDialog from '../../components/content/detail/ContentDownloadDialog.vue'
 
 const { t } = useI18n()
 const {
@@ -105,8 +103,19 @@ const {
   })
 })
 
+const ReportDialog = defineAsyncComponent(() => import('../../components/moderation/ReportDialog.vue'))
+const ContentDownloadDialog = defineAsyncComponent(() => import('../../components/content/detail/ContentDownloadDialog.vue'))
+
 const report = useReportDialog()
+const reportDialogMounted = ref(false)
+watch(report.isOpen, (open) => {
+  if (open) reportDialogMounted.value = true
+}, { immediate: true })
 const contentDownload = useContentDownload()
+const downloadDialogMounted = ref(false)
+watch(contentDownload.isOpen, (open) => {
+  if (open) downloadDialogMounted.value = true
+}, { immediate: true })
 const gameLinks = useGameDownloadLinks()
 const gameInfo = computed(() => summarizeGameInfo(detail.value))
 </script>
@@ -175,12 +184,14 @@ const gameInfo = computed(() => summarizeGameInfo(detail.value))
       </template>
     </ContentDetailLayout>
     <ReportDialog
+      v-if="reportDialogMounted"
       :open="report.isOpen.value"
       :submitting="report.submitting.value"
       @submit="report.submit"
       @close="report.close"
     />
     <ContentDownloadDialog
+      v-if="downloadDialogMounted"
       :open="contentDownload.isOpen.value"
       :groups="contentDownload.groups.value"
       :downloading="contentDownload.downloading.value"

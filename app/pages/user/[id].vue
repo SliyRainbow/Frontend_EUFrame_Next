@@ -8,17 +8,14 @@
  *
  * 作品、收藏、评论与关注数据均由正式 API 加载。
  */
-import { computed, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRoute, useRouter, useRuntimeConfig } from '#imports'
 import ProfileHero from '../../components/user/ProfileHero.vue'
 import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 import ConfirmDialog from '../../components/ui/ConfirmDialog.vue'
 import SearchField from '../../components/ui/SearchField.vue'
-import ReportDialog from '../../components/moderation/ReportDialog.vue'
 import CollectionFolderBar from '../../components/user/CollectionFolderBar.vue'
-import CollectionFolderFormDialog from '../../components/user/CollectionFolderFormDialog.vue'
 import CollectionArticleCard from '../../components/user/CollectionArticleCard.vue'
-import CollectionMoveDialog from '../../components/user/CollectionMoveDialog.vue'
 import MixedContentCard from '../../components/content/cards/MixedContentCard.vue'
 import MasonryGrid from '../../components/content/common/MasonryGrid.vue'
 import ProductCard from '../../components/commerce/ProductCard.vue'
@@ -69,6 +66,10 @@ import {
 import type { ForumTopicSummary } from '../../features/forum/api/forum'
 import type { StorefrontProduct } from '../../features/commerce/model/storefront'
 
+const ReportDialog = defineAsyncComponent(() => import('../../components/moderation/ReportDialog.vue'))
+const CollectionFolderFormDialog = defineAsyncComponent(() => import('../../components/user/CollectionFolderFormDialog.vue'))
+const CollectionMoveDialog = defineAsyncComponent(() => import('../../components/user/CollectionMoveDialog.vue'))
+
 const contentCardGap = useContentCardGap()
 
 definePageMeta({
@@ -88,6 +89,10 @@ const userId = computed(() => Array.isArray(route.params.id) ? route.params.id[0
 const { profile, pending, error, refresh, setFollowed } = usePublicProfile(userId)
 const { setFollowing, pending: followBusy } = useFollow()
 const report = useReportDialog()
+const reportDialogMounted = ref(false)
+watch(report.isOpen, (open) => {
+  if (open) reportDialogMounted.value = true
+}, { immediate: true })
 
 const isSelf = computed(() => Boolean(currentUser.value && profile.value && String(currentUser.value.id) === String(profile.value.id)))
 /**
@@ -348,6 +353,10 @@ function selectFolder(folderId: string | null) {
 }
 
 const folderFormOpen = ref(false)
+const folderFormDialogMounted = ref(false)
+watch(folderFormOpen, (open) => {
+  if (open) folderFormDialogMounted.value = true
+}, { immediate: true })
 const folderFormMode = ref<'create' | 'edit'>('create')
 const editingFolder = ref<CollectionFolder | null>(null)
 const folderFormError = ref<string | null>(null)
@@ -355,6 +364,10 @@ const deletingFolder = ref<CollectionFolder | null>(null)
 
 const busyCardArticleIds = ref<string[]>([])
 const movingArticle = ref<UserContentItem | null>(null)
+const moveDialogMounted = ref(false)
+watch(movingArticle, (article) => {
+  if (article) moveDialogMounted.value = true
+}, { immediate: true })
 const moveSubmitting = ref(false)
 
 function isCardBusy(articleId: string | number): boolean {
@@ -1255,6 +1268,7 @@ function onMessage() {
     </template>
 
     <CollectionMoveDialog
+      v-if="moveDialogMounted"
       :open="Boolean(movingArticle)"
       :article-title="movingArticle?.title"
       :folders="userFolders.folders.value"
@@ -1266,6 +1280,7 @@ function onMessage() {
     />
 
     <CollectionFolderFormDialog
+      v-if="folderFormDialogMounted"
       :open="folderFormOpen"
       :mode="folderFormMode"
       :folder="editingFolder"
@@ -1300,6 +1315,7 @@ function onMessage() {
     />
 
     <ReportDialog
+      v-if="reportDialogMounted"
       :open="report.isOpen.value"
       :submitting="report.submitting.value"
       :target-label="report.label.value"

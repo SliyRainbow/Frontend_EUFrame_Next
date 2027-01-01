@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils'
-import { defineComponent, h, nextTick, ref } from 'vue'
+import { defineAsyncComponent, defineComponent, h, nextTick, ref, Suspense, Teleport } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 import { useDialogFocusTrap } from '../../app/composables/ui/useDialogFocusTrap'
 
@@ -380,6 +380,87 @@ describe('useDialogFocusTrap', () => {
       await nextTick()
       await nextTick()
       expect(document.activeElement).not.toBe(opener)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('focuses the container when mounted asynchronously with open=true inside Suspense and Teleport', async () => {
+    let resolveDialog!: (component: ReturnType<typeof defineComponent>) => void
+    const AsyncDialog = defineAsyncComponent(() => new Promise<ReturnType<typeof defineComponent>>((resolve) => {
+      resolveDialog = resolve
+    }))
+
+    const InnerDialog = defineComponent({
+      props: { open: { type: Boolean, required: true } },
+      emits: ['close'],
+      setup(props, { emit }) {
+        const container = ref<HTMLElement | null>(null)
+        const { handleKeydown } = useDialogFocusTrap({
+          open: () => props.open,
+          container,
+          onClose: () => emit('close')
+        })
+        return () => h(Teleport, { to: '#teleports' }, [
+          props.open
+            ? h('div', {
+                id: 'async-suspense-dialog',
+                ref: container,
+                tabindex: '-1',
+                role: 'dialog',
+                onKeydown: handleKeydown
+              }, [h('button', { id: 'async-inner' }, 'OK')])
+            : null
+        ])
+      }
+    })
+
+    const Page = defineComponent({
+      setup() {
+        const open = ref(false)
+        const mounted = ref(false)
+        return () => h('div', [
+          h('button', {
+            id: 'async-opener',
+            onClick: () => {
+              mounted.value = true
+              open.value = true
+            }
+          }, 'Open'),
+          mounted.value
+            ? h(AsyncDialog, {
+                open: open.value,
+                onClose: () => { open.value = false }
+              })
+            : null
+        ])
+      }
+    })
+
+    const Root = defineComponent({
+      render: () => h(Suspense, null, { default: () => h(Page) })
+    })
+
+    const wrapper = mount(Root, { attachTo: document.body })
+    try {
+      await nextTick()
+      const opener = document.getElementById('async-opener') as HTMLButtonElement
+      opener.focus()
+      await wrapper.get('#async-opener').trigger('click')
+      resolveDialog(InnerDialog)
+      await vi.dynamicImportSettled()
+      await nextTick()
+      await nextTick()
+
+      const dialog = document.getElementById('async-suspense-dialog') as HTMLElement
+      expect(dialog).not.toBeNull()
+      expect(document.activeElement).toBe(dialog)
+
+      dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+      await nextTick()
+      await nextTick()
+      expect(document.getElementById('async-suspense-dialog')).toBeNull()
+      expect(document.activeElement).toBe(opener)
     } finally {
       wrapper.unmount()
     }
