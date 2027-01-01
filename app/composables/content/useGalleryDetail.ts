@@ -1,66 +1,14 @@
-import { articleCommentsSection, type CommentPagination } from './useArticleComments'
 import type { Ref } from 'vue'
 import { createEmptyGalleryDetail, type GalleryDetailDTO } from '../../features/content/model/galleryDetail'
-import type { FetchArticleDetailOptions } from '../../features/content/api/articleDetail'
-import type { ContentRecommendationItem } from '../../types/content'
-import { fetchContentArticle } from '../../features/content/api/article'
-import type { fetchArticleComments } from '../../features/content/api/articleActions'
-import { fetchRelatedRecommendations } from '../../features/recommendation/api/relatedContent'
 import { mapContentArticleToGalleryDetail } from '../../features/content/presentation/galleryDetail'
-import { mergeArticleDetailBase, useContentDetail } from './useContentDetail'
+import { useStandardArticleDetail, type UseStandardArticleDetailOptions } from './useArticleDetail'
 
-async function fetchCanonicalGalleryDetail(id: string, options: FetchArticleDetailOptions = {}) {
-  return mapContentArticleToGalleryDetail(await fetchContentArticle(id, { baseURL: options.apiBase, signal: options.signal }))
-}
-async function fetchCanonicalGalleryRecommendations(id: string, options: FetchArticleDetailOptions = {}) {
-  return fetchRelatedRecommendations(id, { apiBase: options.apiBase, signal: options.signal })
-}
-
-export interface UseGalleryDetailOptions extends Omit<FetchArticleDetailOptions, 'fetcher'> {
-  fetcher?: (id: string, options?: FetchArticleDetailOptions) => Promise<GalleryDetailDTO>
-  commentsFetcher?: typeof fetchArticleComments
-  commentPagination?: CommentPagination
-  recommendationsFetcher?: (id: string, options?: FetchArticleDetailOptions) => Promise<ContentRecommendationItem[]>
-  initialDetail?: GalleryDetailDTO | Ref<GalleryDetailDTO | null | undefined>
-  autoLoadOnIdChange?: boolean
-  viewerKey?: Ref<string>
-}
+export type UseGalleryDetailOptions = UseStandardArticleDetailOptions<GalleryDetailDTO>
 
 /** 图集详情：共享骨架（useContentDetail）+ 图集自己的取数与延迟分区（评论、推荐）。 */
 export function useGalleryDetail(id: string | Ref<string>, options: UseGalleryDetailOptions = {}) {
-  const baseFetcher = options.fetcher ?? fetchCanonicalGalleryDetail
-  const recommendationsFetcher = options.recommendationsFetcher ?? fetchCanonicalGalleryRecommendations
-
-  const { detail, pending, error, loaded, load, loadDeferred, deferredPending, deferredErrors, retrySection }
-    = useContentDetail<GalleryDetailDTO, FetchArticleDetailOptions>(id, {
-      fetcher: baseFetcher,
-      createEmpty: createEmptyGalleryDetail,
-      requestOptions: { apiBase: options.apiBase, authToken: options.authToken },
-      initialDetail: options.initialDetail,
-      autoLoadOnIdChange: options.autoLoadOnIdChange,
-      viewerKey: options.viewerKey,
-      mergeBase: mergeArticleDetailBase,
-      mapLoadedDetail: result => ({ ...result, comments: [], recommendations: [] }),
-      deferredSections: {
-        comments: articleCommentsSection<GalleryDetailDTO>(options.commentPagination, options.commentsFetcher),
-        recommendations: {
-          fetcher: recommendationsFetcher,
-          apply(detail, recommendations: ContentRecommendationItem[]) {
-            return { ...detail, recommendations }
-          }
-        }
-      }
-    })
-
-  return {
-    commentsError: deferredErrors.comments!, recommendationsError: deferredErrors.recommendations!, retrySection,
-    detail,
-    pending,
-    commentsPending: deferredPending.comments!,
-    recommendationsPending: deferredPending.recommendations!,
-    error,
-    loaded,
-    load,
-    loadDeferred
-  }
+  return useStandardArticleDetail(id, {
+    createEmpty: createEmptyGalleryDetail,
+    mapArticle: mapContentArticleToGalleryDetail
+  }, options)
 }

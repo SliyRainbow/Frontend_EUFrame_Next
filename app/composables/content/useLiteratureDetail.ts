@@ -1,55 +1,13 @@
-import { articleCommentsSection, type CommentPagination } from './useArticleComments'
 import type { Ref } from 'vue'
-import { mergeArticleDetailBase, useContentDetail } from './useContentDetail'
 import { createEmptyLiteratureDetail, type LiteratureDetailDTO } from '../../features/content/model/literatureDetail'
-import type { FetchArticleDetailOptions } from '../../features/content/api/articleDetail'
-import type { ContentRecommendationItem } from '../../types/content'
-import { fetchContentArticle } from '../../features/content/api/article'
-import type { fetchArticleComments } from '../../features/content/api/articleActions'
-import { fetchRelatedRecommendations } from '../../features/recommendation/api/relatedContent'
 import { mapContentArticleToLiteratureDetail } from '../../features/content/presentation/literatureDetail'
+import { useStandardArticleDetail, type UseStandardArticleDetailOptions } from './useArticleDetail'
 
-async function fetchCanonicalLiteratureDetail(id: string, options: FetchArticleDetailOptions = {}) {
-  const article = await fetchContentArticle(id, { baseURL: options.apiBase, signal: options.signal })
-  return mapContentArticleToLiteratureDetail(article)
-}
-
-async function fetchCanonicalLiteratureRecommendations(id: string, options: FetchArticleDetailOptions = {}) {
-  return fetchRelatedRecommendations(id, { apiBase: options.apiBase, signal: options.signal })
-}
-
-export interface UseLiteratureDetailOptions extends Omit<FetchArticleDetailOptions, 'fetcher'> {
-  fetcher?: (id: string, options?: FetchArticleDetailOptions) => Promise<LiteratureDetailDTO>
-  commentsFetcher?: typeof fetchArticleComments
-  commentPagination?: CommentPagination
-  recommendationsFetcher?: (id: string, options?: FetchArticleDetailOptions) => Promise<ContentRecommendationItem[]>
-  initialDetail?: LiteratureDetailDTO | Ref<LiteratureDetailDTO | null | undefined>
-  autoLoadOnIdChange?: boolean
-  viewerKey?: Ref<string>
-}
+export type UseLiteratureDetailOptions = UseStandardArticleDetailOptions<LiteratureDetailDTO>
 
 export function useLiteratureDetail(id: string | Ref<string>, options: UseLiteratureDetailOptions = {}) {
-  const { detail, pending, error, loaded, load, loadDeferred, deferredPending, deferredErrors, retrySection } = useContentDetail<LiteratureDetailDTO, FetchArticleDetailOptions>(id, {
-    fetcher: options.fetcher ?? fetchCanonicalLiteratureDetail,
+  return useStandardArticleDetail(id, {
     createEmpty: createEmptyLiteratureDetail,
-    requestOptions: { apiBase: options.apiBase, authToken: options.authToken },
-    initialDetail: options.initialDetail,
-    autoLoadOnIdChange: options.autoLoadOnIdChange,
-    viewerKey: options.viewerKey,
-    mergeBase: mergeArticleDetailBase,
-    mapLoadedDetail: value => ({ ...value, comments: [], recommendations: [] }),
-    deferredSections: {
-      comments: articleCommentsSection<LiteratureDetailDTO>(options.commentPagination, options.commentsFetcher),
-      recommendations: {
-        fetcher: options.recommendationsFetcher ?? fetchCanonicalLiteratureRecommendations,
-        apply(value, recommendations: ContentRecommendationItem[]) { return { ...value, recommendations } }
-      }
-    }
-  })
-  return {
-    commentsError: deferredErrors.comments!, recommendationsError: deferredErrors.recommendations!, retrySection,
-    detail, pending, error, loaded, load, loadDeferred,
-    commentsPending: deferredPending.comments!,
-    recommendationsPending: deferredPending.recommendations!
-  }
+    mapArticle: mapContentArticleToLiteratureDetail
+  }, options)
 }
