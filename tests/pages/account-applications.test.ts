@@ -3,6 +3,8 @@
  *
  * 覆盖：OAuth 2.0 应用注册与凭据一次性回显、个人访问令牌（PAT）签发与吊销、已授权应用撤销，以及二次确认弹窗。
  */
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { flushPromises, mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import { resetNuxtImportMocks } from '#imports'
@@ -123,6 +125,7 @@ describe('AccountApplicationsPage', () => {
     // 切换至个人令牌页签再切回应用页签：一次性 Client Secret 仍保留且不会重复拉取列表
     const callsBeforeSwitch = developerApi.listApplications.mock.calls.length
     await wrapper.get('[data-testid="developer-tab-tokens"]').trigger('click')
+    await vi.dynamicImportSettled()
     await flushPromises()
     await wrapper.get('[data-testid="developer-tab-applications"]').trigger('click')
     await flushPromises()
@@ -157,6 +160,7 @@ describe('AccountApplicationsPage', () => {
     await flushPromises()
 
     await wrapper.get('[data-testid="developer-tab-tokens"]').trigger('click')
+    await vi.dynamicImportSettled()
     await flushPromises()
 
     await wrapper.get('#personal-token-name').setValue('同步脚本')
@@ -222,6 +226,7 @@ describe('AccountApplicationsPage', () => {
     expect(authTab.attributes('aria-controls')).toBeUndefined()
 
     await tablist.trigger('keydown', { key: 'ArrowRight' })
+    await vi.dynamicImportSettled()
     await flushPromises()
 
     expect(tokensTab.attributes('aria-selected')).toBe('true')
@@ -232,5 +237,53 @@ describe('AccountApplicationsPage', () => {
     expect(document.activeElement).toBe(tokensTab.element)
 
     wrapper.unmount()
+  })
+
+  it('lazy-loads inactive tokens and authorized panels via defineAsyncComponent and resolves both on tab switch', async () => {
+    const source = readFileSync(resolve(process.cwd(), 'app/pages/account/applications.vue'), 'utf8')
+    expect(source).not.toMatch(/^\s*import\s+[^\n]*DeveloperPersonalTokensPanel\.vue/m)
+    expect(source).not.toMatch(/^\s*import\s+[^\n]*DeveloperAuthorizedAppsPanel\.vue/m)
+    expect(source).toContain('import DeveloperOAuthAppsPanel from \'../../components/account/developer/DeveloperOAuthAppsPanel.vue\'')
+    expect(source).toContain('defineAsyncComponent(() => import(\'../../components/account/developer/DeveloperPersonalTokensPanel.vue\'))')
+    expect(source).toContain('defineAsyncComponent(() => import(\'../../components/account/developer/DeveloperAuthorizedAppsPanel.vue\'))')
+
+    authorizationApi.listAuthorizedApplications.mockResolvedValue([
+      {
+        clientId: 'euf_ext_01',
+        applicationName: '外部阅读器',
+        ownerUsername: 'alice',
+        ownerNickname: 'Alice',
+        authorizedAt: '2026-12-01T08:00:00Z',
+        lastUsedAt: null
+      }
+    ])
+
+    const wrapper = mount(ApplicationsPage, { global })
+    await flushPromises()
+
+    expect(tokenApi.listPersonalTokens).not.toHaveBeenCalled()
+    expect(authorizationApi.listAuthorizedApplications).not.toHaveBeenCalled()
+    expect(wrapper.find('#developer-panel-tokens').exists()).toBe(false)
+    expect(wrapper.find('#developer-panel-authorized').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="developer-tab-tokens"]').trigger('click')
+    await vi.dynamicImportSettled()
+    await flushPromises()
+
+    expect(tokenApi.listPersonalTokens).toHaveBeenCalledTimes(1)
+    expect(wrapper.get('#developer-panel-tokens').find('[data-testid="personal-token-form"]').exists()).toBe(true)
+
+    await wrapper.get('[data-testid="developer-tab-authorized"]').trigger('click')
+    await vi.dynamicImportSettled()
+    await flushPromises()
+
+    expect(authorizationApi.listAuthorizedApplications).toHaveBeenCalledTimes(1)
+    expect(wrapper.get('#developer-panel-authorized').text()).toContain('外部阅读器')
+
+    // 切回令牌页签：保留已挂载异步面板且不重复请求
+    await wrapper.get('[data-testid="developer-tab-tokens"]').trigger('click')
+    await flushPromises()
+    expect(tokenApi.listPersonalTokens).toHaveBeenCalledTimes(1)
+    expect(authorizationApi.listAuthorizedApplications).toHaveBeenCalledTimes(1)
   })
 })
