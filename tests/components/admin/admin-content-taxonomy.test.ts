@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks, setMockRoute } from '#imports'
@@ -80,6 +82,15 @@ describe('Unified Work Categories Collapsible Tree-Table and Document Categories
     Object.values(feedback).forEach(fn => fn.mockReset())
   })
 
+  it('uses defineAsyncComponent for AdminIconPicker without a static import', () => {
+    const source = readFileSync(
+      resolve(process.cwd(), 'app/components/admin/content/AdminContentTaxonomy.vue'),
+      'utf8'
+    )
+    expect(source).not.toMatch(/^\s*import\s+[^\n]*AdminIconPicker\.vue/m)
+    expect(source).toContain('defineAsyncComponent(() => import(\'../AdminIconPicker.vue\'))')
+  })
+
   it('renders Work Categories as an integrated collapsible tree-table under the five main partitions with inline child creation and leaf deletion', async () => {
     taxonomyApi.fetchAdminTaxonomy.mockResolvedValue({ terms: sampleTerms })
     taxonomyApi.createAdminTaxonomyTerm.mockResolvedValueOnce(undefined)
@@ -105,7 +116,10 @@ describe('Unified Work Categories Collapsible Tree-Table and Document Categories
     expect(wrapper.find('[data-testid="admin-taxonomy-term-row-101"]').exists()).toBe(true)
 
     // 从主分区行内直接新增一级子分类并可视化选择图标
+    expect(wrapper.find('[data-testid="admin-taxonomy-term-icon-trigger"]').exists()).toBe(false)
     await wrapper.get('[data-testid="admin-taxonomy-add-under-partition-VIDEO"]').trigger('click')
+    await vi.dynamicImportSettled()
+    await flushPromises()
     await wrapper.get('[data-testid="admin-taxonomy-term-key"]').setValue('sfm')
     await wrapper.get('[data-testid="admin-taxonomy-term-name-zh"]').setValue('3D 动画')
     await wrapper.get('[data-testid="admin-taxonomy-term-name-en"]').setValue('3D Animation')
