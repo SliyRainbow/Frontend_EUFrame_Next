@@ -1,15 +1,16 @@
 <script setup lang="ts">
 import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 /** 内容权限：查看高级通行证与兑换套餐，生效期限由后端计算。 */
-import { onMounted, ref } from 'vue'
+import { defineAsyncComponent, onMounted, ref } from 'vue'
 import { definePageMeta, useI18n } from '#imports'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import ContentPassPlanCard from '../../components/content-pass/ContentPassPlanCard.vue'
-import ContentPassPurchaseDialog from '../../components/content-pass/ContentPassPurchaseDialog.vue'
 import ContentPassStatus from '../../components/content-pass/ContentPassStatus.vue'
 import { useContentPassOverview } from '../../composables/content-pass/useContentPassOverview'
 import { useSeo } from '../../composables/ui/useSeo'
 import type { PassPlanOffer } from '../../features/content-pass/model/contentPass'
+
+const ContentPassPurchaseDialog = defineAsyncComponent(() => import('../../components/content-pass/ContentPassPurchaseDialog.vue'))
 
 definePageMeta({ middleware: 'auth' })
 
@@ -19,6 +20,12 @@ const { overview, pending, failed, load } = useContentPassOverview()
 useSeo({ title: () => t('contentPass.title'), robots: 'noindex,nofollow' })
 
 const buying = ref<PassPlanOffer | null>(null)
+const purchaseDialogMounted = ref(false)
+
+function openPurchase(offer: PassPlanOffer) {
+  purchaseDialogMounted.value = true
+  buying.value = offer
+}
 
 function purchased() {
   void load()
@@ -63,12 +70,13 @@ onMounted(() => { void load() })
         </h2>
         <EmptyState v-if="!overview.plans.length" plain data-testid="content-pass-no-plans" icon="i-lucide-badge-check" :message="t('contentPass.noPlans')" />
         <div v-else data-testid="content-pass-plans" class="grid gap-4 sm:grid-cols-2">
-          <ContentPassPlanCard v-for="offer in overview.plans" :key="offer.id" :offer="offer" @buy="buying = $event" />
+          <ContentPassPlanCard v-for="offer in overview.plans" :key="offer.id" :offer="offer" @buy="openPurchase" />
         </div>
       </section>
     </template>
 
     <ContentPassPurchaseDialog
+      v-if="purchaseDialogMounted || buying !== null"
       :offer="buying"
       @close="buying = null"
       @purchased="purchased"
