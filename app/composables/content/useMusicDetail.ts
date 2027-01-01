@@ -1,51 +1,13 @@
-import { articleCommentsSection, type CommentPagination } from './useArticleComments'
 import type { Ref } from 'vue'
-import { mergeArticleDetailBase, useContentDetail } from './useContentDetail'
 import { createEmptyMusicDetail, type MusicDetailDTO } from '../../features/content/model/musicDetail'
-import type { FetchArticleDetailOptions } from '../../features/content/api/articleDetail'
-import type { ContentRecommendationItem } from '../../types/content'
-import { fetchContentArticle } from '../../features/content/api/article'
-import type { fetchArticleComments } from '../../features/content/api/articleActions'
 import { mapContentArticleToMusicDetail } from '../../features/content/presentation/musicDetail'
-import { fetchRelatedRecommendations } from '../../features/recommendation/api/relatedContent'
+import { useStandardArticleDetail, type UseStandardArticleDetailOptions } from './useArticleDetail'
 
-async function fetchCanonicalMusicDetail(id: string, options: FetchArticleDetailOptions = {}) {
-  const article = await fetchContentArticle(id, { baseURL: options.apiBase, signal: options.signal })
-  return mapContentArticleToMusicDetail(article)
-}
-
-async function fetchCanonicalMusicRecommendations(id: string, options: FetchArticleDetailOptions = {}) {
-  return fetchRelatedRecommendations(id, { apiBase: options.apiBase, signal: options.signal })
-}
-
-export interface UseMusicDetailOptions extends Omit<FetchArticleDetailOptions, 'fetcher'> {
-  fetcher?: (id: string, options?: FetchArticleDetailOptions) => Promise<MusicDetailDTO>
-  commentsFetcher?: typeof fetchArticleComments
-  commentPagination?: CommentPagination
-  recommendationsFetcher?: (id: string, options?: FetchArticleDetailOptions) => Promise<ContentRecommendationItem[]>
-  initialDetail?: MusicDetailDTO | Ref<MusicDetailDTO | null | undefined>
-  autoLoadOnIdChange?: boolean
-  viewerKey?: Ref<string>
-}
+export type UseMusicDetailOptions = UseStandardArticleDetailOptions<MusicDetailDTO>
 
 export function useMusicDetail(id: string | Ref<string>, options: UseMusicDetailOptions = {}) {
-  const { detail, pending, error, loaded, load, loadDeferred, deferredPending, deferredErrors, retrySection } = useContentDetail<MusicDetailDTO, FetchArticleDetailOptions>(id, {
-    fetcher: options.fetcher ?? fetchCanonicalMusicDetail,
+  return useStandardArticleDetail(id, {
     createEmpty: createEmptyMusicDetail,
-    requestOptions: { apiBase: options.apiBase, authToken: options.authToken },
-    initialDetail: options.initialDetail,
-    autoLoadOnIdChange: options.autoLoadOnIdChange,
-    viewerKey: options.viewerKey,
-    mergeBase: mergeArticleDetailBase,
-    mapLoadedDetail: value => ({ ...value, comments: [], recommendations: [] }),
-    deferredSections: {
-      comments: articleCommentsSection<MusicDetailDTO>(options.commentPagination, options.commentsFetcher),
-      recommendations: {
-        fetcher: options.recommendationsFetcher ?? fetchCanonicalMusicRecommendations,
-        apply(value, recommendations: ContentRecommendationItem[]) { return { ...value, recommendations } }
-      }
-    }
-  })
-  return {
-    commentsError: deferredErrors.comments!, recommendationsError: deferredErrors.recommendations!, retrySection, detail, pending, error, loaded, load, loadDeferred, commentsPending: deferredPending.comments!, recommendationsPending: deferredPending.recommendations! }
+    mapArticle: mapContentArticleToMusicDetail
+  }, options)
 }
