@@ -10,7 +10,7 @@
  *   - 编辑（传入 topicId）：草稿可改全部字段并可发布；已发布/待审/被驳回
  *     只能改正文域字段（版块/类型/投票锁定），被驳回帖保存后自动重新送审。
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { useI18n, useRuntimeConfig, navigateTo } from '#imports'
 import ContentRichTextEditor from '../content/editor/ContentRichTextEditor.vue'
 import ForumSubjectPicker from './ForumSubjectPicker.vue'
@@ -101,7 +101,22 @@ const distinctPollOptions = computed(() => [...new Set(pollOptions.value.map(opt
 const submitting = ref(false)
 const savingDraft = ref(false)
 const bodyImagesPending = ref(false)
-const savedSnapshot = ref('')
+interface EditorDraftBaseline {
+  board: string
+  type: ForumTopicType
+  title: string
+  coverImage: string
+  topicName: string
+  tags: readonly string[]
+  content: string
+  viewAccess: ForumViewAccess
+  pollEnabled: boolean
+  pollKind: ForumPollKind
+  pollDuration: number | 'keep'
+  pollOptions: readonly string[]
+}
+
+const savedBaseline = shallowRef<EditorDraftBaseline | null>(null)
 const formError = ref<string | null>(null)
 const coverFileInput = ref<HTMLInputElement | null>(null)
 const canWrite = computed(() => isAuthenticated.value && !loadingTopic.value
@@ -125,17 +140,48 @@ const hasContent = computed(() =>
   content.value.replace(/<[^>]*>/g, '').trim().length > 0 || /<img\b/i.test(content.value)
 )
 
-function computeSnapshot(): string {
-  return JSON.stringify([
-    board.value, type.value, title.value, coverImage.value,
-    topicName.value, tags.value, content.value, viewAccess.value,
-    pollEnabled.value, pollKind.value, pollDuration.value, pollOptions.value
-  ])
+function sameStringList(left: readonly string[], right: readonly string[]): boolean {
+  if (left.length !== right.length) return false
+  for (let i = 0; i < left.length; i += 1) {
+    if (left[i] !== right[i]) return false
+  }
+  return true
 }
 
-const dirty = computed(() =>
-  !loadingTopic.value && Boolean(savedSnapshot.value) && computeSnapshot() !== savedSnapshot.value
-)
+function captureBaseline(): EditorDraftBaseline {
+  return {
+    board: board.value,
+    type: type.value,
+    title: title.value,
+    coverImage: coverImage.value,
+    topicName: topicName.value,
+    tags: [...tags.value],
+    content: content.value,
+    viewAccess: viewAccess.value,
+    pollEnabled: pollEnabled.value,
+    pollKind: pollKind.value,
+    pollDuration: pollDuration.value,
+    pollOptions: [...pollOptions.value]
+  }
+}
+
+const dirty = computed(() => {
+  if (loadingTopic.value) return false
+  const baseline = savedBaseline.value
+  if (!baseline) return false
+  return board.value !== baseline.board
+    || type.value !== baseline.type
+    || title.value !== baseline.title
+    || coverImage.value !== baseline.coverImage
+    || topicName.value !== baseline.topicName
+    || viewAccess.value !== baseline.viewAccess
+    || pollEnabled.value !== baseline.pollEnabled
+    || pollKind.value !== baseline.pollKind
+    || pollDuration.value !== baseline.pollDuration
+    || !sameStringList(tags.value, baseline.tags)
+    || !sameStringList(pollOptions.value, baseline.pollOptions)
+    || content.value !== baseline.content
+})
 const boardOptions = computed(() => boards.value.map(item => ({ value: item.slug, label: item.name })))
 const VIEW_ACCESS_OPTIONS: ForumViewAccess[] = ['PUBLIC', 'SIGNIN', 'REPLY', 'VIP']
 const viewAccessOptions = computed(() => VIEW_ACCESS_OPTIONS.map(option => ({
@@ -217,6 +263,7 @@ function resetForm() {
   pollOptions.value = ['', '']
   submitting.value = false
   savingDraft.value = false
+  savedBaseline.value = null
   formError.value = null
 }
 
@@ -231,10 +278,11 @@ async function loadTopic() {
   }
   loadingTopic.value = true
   try {
-    await loadBoards()
-    if (!request.current()) return
     if (target) {
-      const detail = await fetchForumTopic(target, { apiBase, signal: request.signal })
+      const [, detail] = await Promise.all([
+        loadBoards(),
+        fetchForumTopic(target, { apiBase, signal: request.signal })
+      ])
       if (!request.current()) return
       loadedStatus.value = detail.status
       loadedVersion.value = detail.version ?? null
@@ -255,6 +303,8 @@ async function loadTopic() {
         pollOptions.value = detail.poll.options.map(option => option.label)
       }
     } else {
+      await loadBoards()
+      if (!request.current()) return
       const draft = handoff.consume(sessionKey.value)
       if (draft) {
         if (draft.board && boards.value.some(item => item.slug === draft.board)) {
@@ -273,7 +323,7 @@ async function loadTopic() {
       }
     }
     if (!board.value) board.value = boards.value.find(item => item.slug === props.initialBoard)?.slug ?? boards.value[0]?.slug ?? ''
-    savedSnapshot.value = computeSnapshot()
+    savedBaseline.value = captureBaseline()
   } catch (err) {
     if (err instanceof ApiError) err.silent = true
     if (request.current()) {
@@ -393,7 +443,7 @@ async function submit() {
         poll: buildPollSpec()
       }, options)
       if (!request.current()) return
-      savedSnapshot.value = computeSnapshot()
+      savedBaseline.value = captureBaseline()
       feedback.success({
         title: created.status === 'PENDING' ? t('forum.editor.pendingNotice') : t('forum.editor.success')
       })
@@ -406,14 +456,14 @@ async function submit() {
     if (status === 'DRAFT') {
       const published = await publishForumTopic(target, options)
       if (!request.current()) return
-      savedSnapshot.value = computeSnapshot()
+      savedBaseline.value = captureBaseline()
       feedback.success({
         title: published.status === 'PENDING' ? t('forum.editor.pendingNotice') : t('forum.editor.success')
       })
       await navigateTo(published.status === 'PUBLISHED' ? `/community/topic/${published.id}` : '/creator/topics')
       return
     }
-    savedSnapshot.value = computeSnapshot()
+    savedBaseline.value = captureBaseline()
     feedback.success({ title: t('forum.editor.updateSuccess') })
     await navigateTo(status === 'PUBLISHED' ? `/community/topic/${target}` : '/creator/topics')
   } catch (err) {
@@ -451,7 +501,7 @@ async function saveDraft() {
       await updateForumTopic(target, buildUpdatePayload(), options)
     }
     if (!request.current()) return
-    savedSnapshot.value = computeSnapshot()
+    savedBaseline.value = captureBaseline()
     feedback.success({ title: t('forum.editor.draftSaved') })
     await navigateTo('/creator/topics')
   } catch (err) {
