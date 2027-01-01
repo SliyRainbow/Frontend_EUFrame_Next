@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n, useRoute } from '#imports'
 import AppFooter from './AppFooter.vue'
 import AppSidebar from './AppSidebar.vue'
@@ -42,6 +42,7 @@ const route = useRoute()
 const { isCollapsed } = useSidebarState()
 const isMobileSidebarOpen = ref(false)
 const isMobileSidebarMounted = ref(false)
+const mobileSidebarOpenKeys = reactive(new Set<string>())
 const mobileDrawerElement = ref<HTMLElement | null>(null)
 const contentElement = ref<HTMLElement | null>(null)
 const footerDock = ref<HTMLElement | null>(null)
@@ -351,6 +352,7 @@ function skipToMainContent(event: MouseEvent) {
         :brand-label-key="brandLabelKey"
         :badges="navigationBadges"
         :mode="shellMode"
+        :open-keys="mobileSidebarOpenKeys"
         @toggle-collapse="closeMobileSidebar"
         @navigate="closeMobileSidebar"
       />

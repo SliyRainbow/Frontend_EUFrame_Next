@@ -297,7 +297,7 @@ test('signed-in forum controls remain usable with a long board name on narrow sc
     expect(menu.x + menu.width).toBeLessThanOrEqual(width)
     await page.keyboard.press('Escape')
     await forum.getByTestId('forum-tools-menu').click()
-    await expect(page.getByRole('menuitem')).toHaveText(['版块目录', '待审队列'])
+    await expect(page.getByRole('menuitem')).toHaveText(['完整编辑器', '版块目录', '待审队列'])
     await page.keyboard.press('Escape')
     await page.screenshot({ path: info.outputPath(`moderator-toolbar-${width}.png`), animations: 'disabled', scale: 'css' })
   }
