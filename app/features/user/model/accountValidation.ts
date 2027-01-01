@@ -88,33 +88,3 @@ export function validateLogin(v: LoginFormValues, t: Translator): string | null 
   // 登录态不强制密码格式（用户可能用历史短密码，让后端拒就够了）。
   return null
 }
-
-export interface RegisterFormValues {
-  username: string
-  nickname?: string
-  email: string
-  password: string
-  confirmPassword: string
-}
-
-export function validateRegister(
-  v: RegisterFormValues,
-  t: Translator,
-  rules?: AccountPolicyRules
-): string | null {
-  if (!v.username.trim() || !v.email.trim() || !v.password.trim()) {
-    return t('auth.errors.registerRequired')
-  }
-  const usernameErr = validateUsername(v.username, t, rules)
-  if (usernameErr) return usernameErr
-  if (v.nickname?.trim()) {
-    const nicknameErr = validateNickname(v.nickname.trim(), t)
-    if (nicknameErr) return nicknameErr
-  }
-  const emailErr = validateEmail(v.email, t)
-  if (emailErr) return emailErr
-  const passwordErr = validatePassword(v.password, t, rules)
-  if (passwordErr) return passwordErr
-  if (v.password !== v.confirmPassword) return t('auth.errors.passwordMismatch')
-  return null
-}
