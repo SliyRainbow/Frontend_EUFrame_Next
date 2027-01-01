@@ -21,6 +21,9 @@
 
 - `feature` 为开发分支，`main` 为主线；上线时同步经过验证的源码，保留可追溯的部署记录。
 - 项目仍处于 Dev 阶段，不自动创建 GitHub Release，也不因修复部署擅自增加版本号或标签。
+- `main` 分支保护规则集模板存放在 `.github/rulesets/main-protection.json`（`enforcement: "active"`，作用目标 `~DEFAULT_BRANCH`）：禁止删除分支、禁止强制推送（`non_fast_forward`）、要求通过 Pull Request 合并（`required_approving_review_count: 0`，避免阻塞单人维护流程），并将 `.github/workflows/quality.yml` 中的 `quality` 任务设为必需状态检查（不要把各个 `browser` 矩阵分片单独设为必需检查，因为仅文档变更的 PR 会跳过浏览器分片）。
+  - 首次在 GitHub 应用规则集：`gh api --method POST /repos/SliyRainbow/Frontend_EUFrame_Next/rulesets --input .github/rulesets/main-protection.json`
+  - 更新已有规则集：`gh api --method PUT /repos/SliyRainbow/Frontend_EUFrame_Next/rulesets/<ruleset_id> --input .github/rulesets/main-protection.json`
 
 ## 本地质量检查与 CI 对齐
 
