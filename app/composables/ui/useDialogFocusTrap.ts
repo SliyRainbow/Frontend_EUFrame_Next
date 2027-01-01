@@ -60,6 +60,28 @@ function getFocusableControls(element: HTMLElement): HTMLElement[] {
  */
 export function useDialogFocusTrap(options: UseDialogFocusTrapOptions) {
   let returnFocusTo: HTMLElement | null = null
+  let pendingInitialFocus = false
+
+  function applyInitialFocus() {
+    if (typeof document === 'undefined' || !pendingInitialFocus || !toValue(options.open)) return
+
+    const initialTarget = toValue(options.initialFocus)
+    if (initialTarget instanceof HTMLElement) {
+      pendingInitialFocus = false
+      if (document.activeElement !== initialTarget) {
+        initialTarget.focus({ preventScroll: true })
+      }
+      return
+    }
+
+    const element = options.container.value
+    if (element) {
+      pendingInitialFocus = false
+      if (!element.contains(document.activeElement)) {
+        element.focus({ preventScroll: true })
+      }
+    }
+  }
 
   function handleKeydown(event: KeyboardEvent) {
     if (!toValue(options.open) || event.isComposing || event.defaultPrevented) return
@@ -96,6 +118,12 @@ export function useDialogFocusTrap(options: UseDialogFocusTrapOptions) {
     }
   }
 
+  watch(options.container, (element) => {
+    if (element && pendingInitialFocus && toValue(options.open)) {
+      applyInitialFocus()
+    }
+  }, { flush: 'post' })
+
   watch(() => toValue(options.open), async (open) => {
     if (typeof document === 'undefined') return
 
@@ -108,20 +136,13 @@ export function useDialogFocusTrap(options: UseDialogFocusTrapOptions) {
         : fallback instanceof HTMLElement
           ? fallback
           : null
+      pendingInitialFocus = true
       await nextTick()
-      if (!toValue(options.open)) return
-      const element = options.container.value
-      const initialTarget = toValue(options.initialFocus)
-      if (initialTarget instanceof HTMLElement) {
-        if (document.activeElement !== initialTarget) {
-          initialTarget.focus({ preventScroll: true })
-        }
-      } else if (element && !element.contains(document.activeElement)) {
-        element.focus({ preventScroll: true })
-      }
+      applyInitialFocus()
       return
     }
 
+    pendingInitialFocus = false
     const target = returnFocusTo
     returnFocusTo = null
     if (options.restoreFocus === false) return
