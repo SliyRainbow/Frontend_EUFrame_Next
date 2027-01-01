@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 import UIcon from './UIcon.vue'
 import { useFloatingPanel } from '../../composables/ui/useFloatingPanel'
+import { useOutsidePointerDown } from '../../composables/ui/useOutsidePointerDown'
 import { createTransitionInteraction } from '../../utils/uiMotion'
 
 export interface UMdMenuItem {
@@ -149,22 +150,8 @@ function handleMenuKeydown(event: KeyboardEvent) {
   }
 }
 
-function handleDocumentPointerDown(event: PointerEvent) {
-  const target = event.target as Node | null
-  if (target && (rootRef.value?.contains(target) || menuRef.value?.contains(target))) return
-  closeMenu()
-}
-
 // 只在打开期间监听：信息流里每张卡片都有一个菜单，常驻监听会随卡片数量线性增长
-watch(open, (isOpen) => {
-  if (typeof document === 'undefined') return
-  if (isOpen) document.addEventListener('pointerdown', handleDocumentPointerDown)
-  else document.removeEventListener('pointerdown', handleDocumentPointerDown)
-})
-
-onBeforeUnmount(() => {
-  if (typeof document !== 'undefined') document.removeEventListener('pointerdown', handleDocumentPointerDown)
-})
+useOutsidePointerDown([rootRef, menuRef], () => closeMenu(), open)
 
 watch(() => props.disabled, (disabled) => {
   if (disabled) closeMenu()

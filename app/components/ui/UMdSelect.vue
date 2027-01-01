@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 import UIcon from './UIcon.vue'
+import { useOutsidePointerDown } from '../../composables/ui/useOutsidePointerDown'
 import { createTransitionInteraction } from '../../utils/uiMotion'
 
 export interface UMdSelectOption {
@@ -219,12 +220,7 @@ function handleKeydown(event: KeyboardEvent) {
   }
 }
 
-function handleDocumentPointerDown(event: PointerEvent) {
-  const target = event.target as Node | null
-  if (open.value && (!target || (!rootRef.value?.contains(target) && !listboxRef.value?.contains(target)))) {
-    closeList()
-  }
-}
+useOutsidePointerDown([rootRef, listboxRef], () => closeList(), open)
 
 function cancelScheduledPlacement() {
   if (placementFrameId !== null && typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
@@ -256,12 +252,10 @@ function handleViewportChange(event?: Event) {
 watch(open, (isOpen) => {
   if (typeof window === 'undefined') return
   if (isOpen) {
-    document.addEventListener('pointerdown', handleDocumentPointerDown)
     window.addEventListener('resize', handleViewportChange, RESIZE_LISTENER_OPTIONS)
     window.addEventListener('scroll', handleViewportChange, SCROLL_LISTENER_OPTIONS)
   } else {
     cancelScheduledPlacement()
-    document.removeEventListener('pointerdown', handleDocumentPointerDown)
     window.removeEventListener('resize', handleViewportChange, RESIZE_LISTENER_OPTIONS)
     window.removeEventListener('scroll', handleViewportChange, SCROLL_LISTENER_OPTIONS)
   }
@@ -269,9 +263,6 @@ watch(open, (isOpen) => {
 
 onBeforeUnmount(() => {
   cancelScheduledPlacement()
-  if (typeof document !== 'undefined') {
-    document.removeEventListener('pointerdown', handleDocumentPointerDown)
-  }
   if (typeof window !== 'undefined') {
     window.removeEventListener('resize', handleViewportChange, RESIZE_LISTENER_OPTIONS)
     window.removeEventListener('scroll', handleViewportChange, SCROLL_LISTENER_OPTIONS)
