@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n, useRoute } from '#imports'
 import AppFooter from './AppFooter.vue'
 import AppSidebar from './AppSidebar.vue'
@@ -41,6 +41,8 @@ const route = useRoute()
 
 const { isCollapsed } = useSidebarState()
 const isMobileSidebarOpen = ref(false)
+const isMobileSidebarMounted = ref(false)
+const mobileSidebarOpenKeys = reactive(new Set<string>())
 const mobileDrawerElement = ref<HTMLElement | null>(null)
 const contentElement = ref<HTMLElement | null>(null)
 const footerDock = ref<HTMLElement | null>(null)
@@ -214,14 +216,60 @@ watch(themeEditor.open, (open) => { if (open) closeMobileSidebar() })
 watch(authDialog, ({ open }) => { if (open) closeMobileSidebar() })
 
 const MOBILE_SIDEBAR_DRAWER_ID = 'mobile-sidebar-drawer'
+const MOBILE_DRAWER_UNMOUNT_FALLBACK_MS = 260
+let mobileDrawerUnmountTimer: ReturnType<typeof setTimeout> | null = null
+
+function clearMobileDrawerUnmountTimer() {
+  if (mobileDrawerUnmountTimer !== null) {
+    clearTimeout(mobileDrawerUnmountTimer)
+    mobileDrawerUnmountTimer = null
+  }
+}
+
+function finishMobileDrawerClose() {
+  clearMobileDrawerUnmountTimer()
+  if (!isMobileSidebarOpen.value) {
+    isMobileSidebarMounted.value = false
+  }
+}
+
+function openMobileSidebar() {
+  clearMobileDrawerUnmountTimer()
+  isMobileSidebarMounted.value = true
+  isMobileSidebarOpen.value = true
+}
 
 function toggleMobileSidebar() {
-  isMobileSidebarOpen.value = !isMobileSidebarOpen.value
+  if (isMobileSidebarOpen.value) {
+    closeMobileSidebar()
+    return
+  }
+  openMobileSidebar()
 }
 
 function closeMobileSidebar() {
+  if (!isMobileSidebarOpen.value) return
   isMobileSidebarOpen.value = false
+  if (!isMobileSidebarMounted.value) return
+  if (prefersReducedMotion()) {
+    finishMobileDrawerClose()
+    return
+  }
+  clearMobileDrawerUnmountTimer()
+  mobileDrawerUnmountTimer = setTimeout(finishMobileDrawerClose, MOBILE_DRAWER_UNMOUNT_FALLBACK_MS)
 }
+
+function handleMobileDrawerTransitionEnd(event: TransitionEvent) {
+  if (
+    event.target === mobileDrawerElement.value
+    && event.propertyName === 'transform'
+    && !isMobileSidebarOpen.value
+  ) {
+    finishMobileDrawerClose()
+  }
+}
+
+onBeforeUnmount(clearMobileDrawerUnmountTimer)
 
 const { handleKeydown: handleMobileDrawerKeydown } = useDialogFocusTrap({
   open: isMobileSidebarOpen,
@@ -295,13 +343,16 @@ function skipToMainContent(event: MouseEvent) {
         isMobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'
       ]"
       @keydown="handleMobileDrawerKeydown"
+      @transitionend="handleMobileDrawerTransitionEnd"
     >
       <AppSidebar
+        v-if="isMobileSidebarMounted"
         :collapsed="false"
         :groups="visibleNavigationGroups"
         :brand-label-key="brandLabelKey"
         :badges="navigationBadges"
         :mode="shellMode"
+        :open-keys="mobileSidebarOpenKeys"
         @toggle-collapse="closeMobileSidebar"
         @navigate="closeMobileSidebar"
       />

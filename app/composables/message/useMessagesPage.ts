@@ -6,7 +6,8 @@ import { useSeo } from '../ui/useSeo'
 import { useRequestScope } from '../ui/useRequestScope'
 import { useMessageCenter } from './useMessageCenter'
 import {
-  canRecallMessage,
+  getMessageRecallDeadlineMs,
+  MESSAGE_RECALL_WINDOW_MS,
   type ChatMessageDTO,
   type ConversationDTO
 } from '../../features/message/api/messages'
@@ -20,6 +21,8 @@ import { ApiError } from '../../services/http'
 import { useFeedback } from '../ui/useFeedback'
 
 export type MessageCenterTab = 'chats' | 'system' | 'interactions'
+
+const MAX_RECALL_TIMER_DELAY_MS = MESSAGE_RECALL_WINDOW_MS + 1_000
 
 export function useMessagesPage() {
   const { t } = useI18n()
@@ -60,6 +63,8 @@ export function useMessagesPage() {
   const pendingMediaAssetId = ref<string | null>(null)
   const imageUploading = ref(false)
   const nowMs = ref(Date.now())
+  const isMounted = ref(false)
+  const isDocumentVisible = ref(typeof document === 'undefined' ? true : document.visibilityState !== 'hidden')
   const recallingIds = ref<Record<string, boolean>>({})
   const hideTarget = ref<ConversationDTO | null>(null)
   const hideSubmitting = ref(false)
@@ -70,6 +75,32 @@ export function useMessagesPage() {
     return center.conversations.value.find(conversation => conversation.otherUserId === id) ?? null
   })
   const activeMessages = computed(() => center.activeMessages.value)
+  const recallDeadlines = computed(() => {
+    const currentUserId = myId.value
+    if (!currentUserId) return [] as Array<{ id: string, deadlineMs: number }>
+    const entries: Array<{ id: string, deadlineMs: number }> = []
+    for (const msg of activeMessages.value) {
+      const deadlineMs = getMessageRecallDeadlineMs(msg, currentUserId)
+      if (deadlineMs !== null) entries.push({ id: msg.id, deadlineMs })
+    }
+    return entries
+  })
+  const recallWindow = computed(() => {
+    const currentNow = nowMs.value
+    const ids = new Set<string>()
+    let nextExpiryMs: number | null = null
+    for (const entry of recallDeadlines.value) {
+      if (currentNow <= entry.deadlineMs) {
+        ids.add(entry.id)
+        if (nextExpiryMs === null || entry.deadlineMs < nextExpiryMs) {
+          nextExpiryMs = entry.deadlineMs
+        }
+      }
+    }
+    return { ids, nextExpiryMs }
+  })
+  const recallableIds = computed(() => recallWindow.value.ids)
+  const nextRecallExpiryMs = computed(() => recallWindow.value.nextExpiryMs)
   const canSend = computed(() =>
     center.connected.value
     && !imageUploading.value
@@ -270,10 +301,11 @@ export function useMessagesPage() {
   }
 
   function isRecallable(msg: ChatMessageDTO): boolean {
-    return canRecallMessage(msg, myId.value, nowMs.value)
+    return recallableIds.value.has(msg.id)
   }
 
   async function onRecallMessage(msg: ChatMessageDTO) {
+    nowMs.value = Date.now()
     if (recallingIds.value[msg.id] || !isRecallable(msg)) return
     recallingIds.value = { ...recallingIds.value, [msg.id]: true }
     try {
@@ -334,22 +366,89 @@ export function useMessagesPage() {
     }
   }
 
-  let recallTickTimer: ReturnType<typeof setInterval> | null = null
-  const onVisibility = () => { void center.reconcileVisibleConversation() }
+  let recallExpiryTimer: ReturnType<typeof setTimeout> | null = null
+  let scheduledRecallExpiryMs: number | null = null
+
+  function clearRecallExpiryTimer() {
+    if (recallExpiryTimer !== null) {
+      clearTimeout(recallExpiryTimer)
+      recallExpiryTimer = null
+    }
+    scheduledRecallExpiryMs = null
+  }
+
+  function scheduleRecallExpiryTimer() {
+    if (
+      disposed
+      || !isMounted.value
+      || !isAuthenticated.value
+      || activeTab.value !== 'chats'
+      || activeConversation.value === null
+      || !isDocumentVisible.value
+    ) {
+      clearRecallExpiryTimer()
+      return
+    }
+    const targetExpiryMs = nextRecallExpiryMs.value
+    if (targetExpiryMs === null) {
+      clearRecallExpiryTimer()
+      return
+    }
+    if (recallExpiryTimer !== null && scheduledRecallExpiryMs === targetExpiryMs) return
+    clearRecallExpiryTimer()
+    const delayMs = Math.min(Math.max(0, targetExpiryMs - Date.now()) + 1, MAX_RECALL_TIMER_DELAY_MS)
+    scheduledRecallExpiryMs = targetExpiryMs
+    recallExpiryTimer = setTimeout(() => {
+      recallExpiryTimer = null
+      scheduledRecallExpiryMs = null
+      nowMs.value = Date.now()
+      scheduleRecallExpiryTimer()
+    }, delayMs)
+  }
+
+  const onVisibility = () => {
+    const visible = typeof document === 'undefined' ? true : document.visibilityState !== 'hidden'
+    isDocumentVisible.value = visible
+    if (visible) nowMs.value = Date.now()
+    void center.reconcileVisibleConversation()
+  }
   onMounted(() => {
+    isDocumentVisible.value = typeof document === 'undefined' ? true : document.visibilityState !== 'hidden'
+    if (isDocumentVisible.value) nowMs.value = Date.now()
     document.addEventListener('visibilitychange', onVisibility)
-    recallTickTimer = setInterval(() => { nowMs.value = Date.now() }, 5000)
+    isMounted.value = true
   })
   onBeforeUnmount(() => {
     document.removeEventListener('visibilitychange', onVisibility)
-    if (recallTickTimer !== null) clearInterval(recallTickTimer)
-    recallTickTimer = null
+    isMounted.value = false
+    clearRecallExpiryTimer()
     pendingMediaAssetId.value = null
     center.closeConversation()
     disposed = true
     cancelScroll()
     if (burstTimer !== null) window.clearTimeout(burstTimer)
   })
+
+  watch(activeTab, (tab) => {
+    if (tab === 'chats') nowMs.value = Date.now()
+  })
+
+  watch(activeConversation, (conversation) => {
+    if (conversation !== null) nowMs.value = Date.now()
+  })
+
+  watch(recallDeadlines, () => {
+    if (isMounted.value && activeTab.value === 'chats' && activeConversation.value !== null && isDocumentVisible.value) {
+      nowMs.value = Date.now()
+    }
+  })
+
+  watch(
+    [isMounted, isAuthenticated, activeTab, activeConversation, isDocumentVisible, nextRecallExpiryMs],
+    () => {
+      scheduleRecallExpiryTimer()
+    }
+  )
 
   watch(sessionKey, () => {
     shopContact.value = null

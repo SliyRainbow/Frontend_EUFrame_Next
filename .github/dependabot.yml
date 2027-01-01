@@ -18,52 +18,48 @@ updates:
     groups:
       pinia-ecosystem:
         patterns:
-          - 'pinia'
+          - pinia
           - '@pinia/*'
         update-types:
+          - major
           - minor
           - patch
       vitest-ecosystem:
         patterns:
-          - 'vitest'
+          - vitest
           - '@vitest/*'
           - '@nuxt/test-utils'
         update-types:
+          - major
           - minor
           - patch
-      typescript-ecosystem:
+      nuxt-eslint-typescript:
         patterns:
-          - 'typescript'
           - '@nuxt/eslint'
-          - 'vue-tsc'
+          - '@nuxt/eslint-*'
+          - eslint
+          - '@typescript-eslint/*'
+          - typescript
+          - vue-tsc
         update-types:
+          - major
           - minor
           - patch
       npm-dependencies:
         patterns:
           - '*'
+        exclude-patterns:
+          - pinia
+          - '@pinia/*'
+          - vitest
+          - '@vitest/*'
+          - '@nuxt/test-utils'
+          - '@nuxt/eslint'
+          - '@nuxt/eslint-*'
+          - eslint
+          - '@typescript-eslint/*'
+          - typescript
+          - vue-tsc
         update-types:
           - minor
           - patch
-    ignore:
-      - dependency-name: 'pinia'
-        update-types:
-          - 'version-update:semver-major'
-      - dependency-name: '@pinia/*'
-        update-types:
-          - 'version-update:semver-major'
-      - dependency-name: 'vitest'
-        update-types:
-          - 'version-update:semver-major'
-      - dependency-name: '@vitest/*'
-        update-types:
-          - 'version-update:semver-major'
-      - dependency-name: '@nuxt/test-utils'
-        update-types:
-          - 'version-update:semver-major'
-      - dependency-name: 'typescript'
-        update-types:
-          - 'version-update:semver-major'
-      - dependency-name: '@nuxt/eslint'
-        update-types:
-          - 'version-update:semver-major'

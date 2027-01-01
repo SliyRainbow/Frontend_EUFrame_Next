@@ -231,10 +231,12 @@ describe('AccountOrdersPage keyword search & Buy Again', () => {
     const buyAgainBtn = wrapper.get('[data-testid="orders-buy-again-55"]')
     await buyAgainBtn.trigger('click')
     expect(buyAgainBtn.attributes('disabled')).toBeDefined()
+    expect(cartApi.addCartItem).toHaveBeenCalledTimes(2)
 
-    // Duplicate click while in-flight is ignored
+    // Duplicate click while in-flight is ignored and triggers no extra requests
     await buyAgainBtn.trigger('click')
-    expect(cartApi.addCartItem).toHaveBeenCalledTimes(1)
+    expect(buyAgainBtn.attributes('disabled')).toBeDefined()
+    expect(cartApi.addCartItem).toHaveBeenCalledTimes(2)
 
     resolveFirst({ itemId: 'c1', skuId: '201', quantity: 2 })
     await flushPromises()

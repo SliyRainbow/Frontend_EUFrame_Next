@@ -1028,6 +1028,96 @@ describe('MessagesPage deep link with ?with=', () => {
     wrapper.unmount()
   })
 
+  it('hides the recall button at exact expiry without polling and runs 0 timers when idle or hidden', async () => {
+    vi.useFakeTimers()
+    const baseMs = Date.parse('2026-05-16T10:01:00Z')
+    vi.setSystemTime(baseMs)
+    const setIntervalSpy = vi.spyOn(globalThis, 'setInterval')
+    const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout')
+    const setDocumentVisibility = (state: DocumentVisibilityState) => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value: state })
+    }
+
+    setSession('tok', '10')
+    setMockRoute({ path: '/messages', query: { with: '42', name: 'Alice' } })
+
+    const soonExpiringIso = new Date(baseMs - 110_000).toISOString()
+    const laterExpiringIso = new Date(baseMs - 90_000).toISOString()
+    const expiredIso = new Date(baseMs - 240_000).toISOString()
+
+    const fetcher = vi.fn(async (url: string) => {
+      if (url === '/api/v1/messages/conversations') return { data: [] }
+      if (url === '/api/v1/messages/unread') return { data: { total: 0 } }
+      if (url === '/api/v1/messages/conversations/42/read') return { data: { updated: 0 } }
+      if (url === '/api/v1/messages/history') {
+        return {
+          data: {
+            list: [
+              { id: '701', senderId: '10', receiverId: '42', content: 'old', type: 1, status: 2, createdAt: expiredIso },
+              { id: '702', senderId: '10', receiverId: '42', content: 'soon', type: 1, status: 1, createdAt: soonExpiringIso },
+              { id: '703', senderId: '10', receiverId: '42', content: 'later', type: 1, status: 1, createdAt: laterExpiringIso }
+            ],
+            page: 0,
+            size: 30,
+            total: 3,
+            hasMore: false
+          }
+        }
+      }
+      return { data: undefined }
+    }) as unknown as MessageFetcher
+
+    const socket = createFakeSocket()
+    useMessageCenter({ clientOverride: socket, fetcher })
+
+    const wrapper = mount(MessagesPage, { global })
+    try {
+      await flushPromises()
+      await flushPromises()
+
+      expect(setIntervalSpy).not.toHaveBeenCalled()
+      expect(wrapper.find('[data-testid="messages-recall-701"]').exists()).toBe(false)
+      expect(wrapper.find('[data-testid="messages-recall-702"]').exists()).toBe(true)
+      expect(wrapper.find('[data-testid="messages-recall-703"]').exists()).toBe(true)
+
+      // Message 702 expires at 10_001ms
+      await vi.advanceTimersByTimeAsync(10_000)
+      await flushPromises()
+      expect(wrapper.find('[data-testid="messages-recall-702"]').exists()).toBe(true)
+
+      await vi.advanceTimersByTimeAsync(1)
+      await flushPromises()
+      expect(wrapper.find('[data-testid="messages-recall-702"]').exists()).toBe(false)
+      expect(wrapper.find('[data-testid="messages-recall-703"]').exists()).toBe(true)
+
+      // Hide tab while message 703 is still recallable, advance past expiry, then return to visible
+      setDocumentVisibility('hidden')
+      document.dispatchEvent(new Event('visibilitychange'))
+      await flushPromises()
+      setTimeoutSpy.mockClear()
+
+      await vi.advanceTimersByTimeAsync(25_000)
+      expect(setTimeoutSpy).not.toHaveBeenCalled()
+
+      setDocumentVisibility('visible')
+      document.dispatchEvent(new Event('visibilitychange'))
+      await flushPromises()
+      expect(wrapper.find('[data-testid="messages-recall-703"]').exists()).toBe(false)
+
+      // Remaining 5 minutes idle triggers 0 timer wakeups
+      setTimeoutSpy.mockClear()
+      await vi.advanceTimersByTimeAsync(5 * 60 * 1000)
+      expect(setTimeoutSpy).not.toHaveBeenCalled()
+      expect(setIntervalSpy).not.toHaveBeenCalled()
+    } finally {
+      setDocumentVisibility('visible')
+      wrapper.unmount()
+      setIntervalSpy.mockRestore()
+      setTimeoutSpy.mockRestore()
+      vi.useRealTimers()
+    }
+  })
+
   it('hides a conversation after confirmation, removes it from the list, and closes the active chat', async () => {
     setSession('tok', '10')
     setMockRoute({ path: '/messages', query: {} })

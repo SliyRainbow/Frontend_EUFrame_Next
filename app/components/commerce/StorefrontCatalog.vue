@@ -16,6 +16,7 @@ import { useStorefront } from '../../composables/commerce/useStorefront'
 import type { StorefrontDiscoveryHandle } from '../../composables/commerce/useStorefrontDiscovery'
 import { usePageLoadState } from '../../composables/ui/usePageLoadState'
 import { useReducedMotion } from '../../composables/ui/useReducedMotion'
+import { useStickySentinel } from '../../composables/ui/useStickySentinel'
 import { useViewportPinnedBar } from '../../composables/ui/useViewportPinnedBar'
 import { useScrollPaddingOffset } from '../../composables/ui/useScrollPadding'
 import {
@@ -108,7 +109,7 @@ const stickySentinel = ref<HTMLElement | null>(null)
 const filterAnchor = ref<HTMLElement | null>(null)
 const filterBarRef = ref<HTMLElement | null>(null)
 const filterBarSpacerRef = ref<HTMLElement | null>(null)
-const filterBarStuck = ref(false)
+const filterBarStuck = useStickySentinel(stickySentinel)
 const {
   isPinned: filterBarPinned,
   pinnedStyle: filterBarPinnedStyle,
@@ -119,19 +120,10 @@ const {
 })
 useScrollPaddingOffset(filterBarRef)
 
-let stickyContainer: HTMLElement | null = null
-
-function syncFilterBarStuck() {
-  const sentinel = stickySentinel.value
-  const container = stickyContainer
-  if (!sentinel || !container) return
-  filterBarStuck.value = sentinel.getBoundingClientRect().bottom <= container.getBoundingClientRect().top + 0.5
-}
-
 async function scrollToShelfTop() {
   await nextTick()
   const anchor = filterAnchor.value
-  const main = stickyContainer ?? anchor?.closest<HTMLElement>('[data-testid="app-content"]') ?? null
+  const main = anchor?.closest<HTMLElement>('[data-testid="app-content"]') ?? null
   if (!anchor || !main) return
   const targetTop = main.scrollTop + anchor.getBoundingClientRect().top - main.getBoundingClientRect().top - main.clientTop
   scrollMainToWithCalibration(main, Math.max(0, Math.ceil(targetTop)))
@@ -285,18 +277,13 @@ function observeIndicatorContainers() {
   resizeObserver.disconnect()
   if (categoriesRef.value) resizeObserver.observe(categoriesRef.value)
   if (sortRef.value) resizeObserver.observe(sortRef.value)
-  if (stickyContainer) resizeObserver.observe(stickyContainer)
 }
 
 onMounted(() => {
-  stickyContainer = stickySentinel.value?.closest<HTMLElement>('[data-testid="app-content"]') ?? null
-  stickyContainer?.addEventListener('scroll', syncFilterBarStuck, { passive: true })
-  syncFilterBarStuck()
   syncCategoryIndicator(false)
   syncSortIndicator(false)
   if (typeof ResizeObserver !== 'undefined') {
     resizeObserver = new ResizeObserver(() => {
-      syncFilterBarStuck()
       syncCategoryIndicator(false)
       syncSortIndicator(false)
     })
@@ -304,18 +291,11 @@ onMounted(() => {
   }
 })
 onBeforeUnmount(() => {
-  stickyContainer?.removeEventListener('scroll', syncFilterBarStuck)
-  stickyContainer = null
   resizeObserver?.disconnect()
 })
 
-watch([categoriesRef, sortRef, stickySentinel], () => {
-  if (!stickyContainer && stickySentinel.value) {
-    stickyContainer = stickySentinel.value.closest<HTMLElement>('[data-testid="app-content"]')
-    stickyContainer?.addEventListener('scroll', syncFilterBarStuck, { passive: true })
-  }
+watch([categoriesRef, sortRef], () => {
   observeIndicatorContainers()
-  syncFilterBarStuck()
   syncCategoryIndicator(false)
   syncSortIndicator(false)
 })

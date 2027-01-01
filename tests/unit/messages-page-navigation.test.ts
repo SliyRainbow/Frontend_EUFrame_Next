@@ -3,6 +3,7 @@ import { renderToString } from '@vue/server-renderer'
 import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks, setMockRoute, useRouter } from '#imports'
 import { useMessagesPage } from '../../app/composables/message/useMessagesPage'
+import { MESSAGE_RECALL_WINDOW_MS, type ChatMessageDTO, type ConversationDTO } from '../../app/features/message/api/messages'
 
 const api = vi.hoisted(() => ({ profile: vi.fn(), contact: vi.fn(), auth: {} as Record<string, unknown>, center: {} as Record<string, unknown> }))
 vi.mock('../../app/features/commerce/api/shop', () => ({ fetchShopContact: api.contact }))
@@ -22,7 +23,8 @@ beforeEach(() => {
   api.auth = { sessionKey, currentUser: ref({ id: '10' }), isAuthenticated: ref(true) }
   api.center = { activeOtherUserId, activeMessages: ref([]), conversations: ref([]), initializedUserId: ref('10'),
     closeConversation: vi.fn(() => { activeOtherUserId.value = null }), ensureReady: vi.fn(async () => {}),
-    seedConversation: vi.fn(), sendMessage: vi.fn(), openConversation: vi.fn(async (id: string) => { activeOtherUserId.value = id }) }
+    seedConversation: vi.fn(), sendMessage: vi.fn(), openConversation: vi.fn(async (id: string) => { activeOtherUserId.value = id }),
+    reconcileVisibleConversation: vi.fn(async () => {}), recallMessage: vi.fn(async () => {}) }
   api.profile.mockReset()
   api.contact.mockReset()
   setMockRoute({ path: '/messages', query: { with: '42' } })
@@ -178,4 +180,215 @@ it('renders a signed-in deep link on the server without starting browser chat or
     expect(api.center.openConversation).not.toHaveBeenCalled()
     expect(useRouter().replace).not.toHaveBeenCalled()
   } finally { vi.unstubAllGlobals() }
+})
+
+describe('recall expiry one-shot timer', () => {
+  function makeConversation(otherUserId = '42'): ConversationDTO {
+    return {
+      otherUserId,
+      otherUserName: 'Alice',
+      otherUserAvatar: '',
+      lastMessage: 'hi',
+      time: '2026-05-16T10:00:00Z',
+      unreadCount: 0
+    }
+  }
+
+  function makeMessage(overrides: Partial<ChatMessageDTO> = {}): ChatMessageDTO {
+    return {
+      id: '500',
+      senderId: '10',
+      receiverId: '42',
+      content: 'hello',
+      type: 1,
+      status: 1,
+      createdAt: '2026-05-16T10:00:00Z',
+      ...overrides
+    }
+  }
+
+  function setDocumentVisibility(state: DocumentVisibilityState) {
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: state
+    })
+  }
+
+  it('triggers 0 timer wakeups over a 5-minute idle chat when no message is recallable', async () => {
+    vi.useFakeTimers()
+    const baseMs = Date.parse('2026-05-16T10:10:00Z')
+    vi.setSystemTime(baseMs)
+    const setIntervalSpy = vi.spyOn(globalThis, 'setInterval')
+    const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout')
+    const activeMessages = ref<ChatMessageDTO[]>([
+      makeMessage({ id: '501', createdAt: new Date(baseMs - 300_000).toISOString() }),
+      makeMessage({ id: '502', senderId: '42', receiverId: '10', createdAt: new Date(baseMs - 10_000).toISOString() })
+    ])
+    const conversations = ref<ConversationDTO[]>([makeConversation('42')])
+    activeOtherUserId.value = '42'
+    api.center.activeMessages = activeMessages
+    api.center.conversations = conversations
+    setMockRoute({ path: '/messages', query: { with: '42' } })
+    const wrapper = mount(Harness)
+    try {
+      await flushPromises()
+      setTimeoutSpy.mockClear()
+      setIntervalSpy.mockClear()
+
+      expect(state.isRecallable(activeMessages.value[0]!)).toBe(false)
+      expect(state.isRecallable(activeMessages.value[1]!)).toBe(false)
+
+      await vi.advanceTimersByTimeAsync(5 * 60 * 1000)
+      expect(setIntervalSpy).not.toHaveBeenCalled()
+      expect(setTimeoutSpy).not.toHaveBeenCalled()
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      wrapper.unmount()
+      setIntervalSpy.mockRestore()
+      setTimeoutSpy.mockRestore()
+      vi.useRealTimers()
+    }
+  })
+
+  it('schedules a single one-shot setTimeout per expiry boundary and chains to the next recallable message', async () => {
+    vi.useFakeTimers()
+    const baseMs = Date.parse('2026-05-16T10:01:00Z')
+    vi.setSystemTime(baseMs)
+    const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout')
+    const firstMsg = makeMessage({ id: '601', createdAt: new Date(baseMs - 90_000).toISOString() })
+    const secondMsg = makeMessage({ id: '602', createdAt: new Date(baseMs - 60_000).toISOString() })
+    const activeMessages = ref<ChatMessageDTO[]>([firstMsg, secondMsg])
+    const conversations = ref<ConversationDTO[]>([makeConversation('42')])
+    activeOtherUserId.value = '42'
+    api.center.activeMessages = activeMessages
+    api.center.conversations = conversations
+    setMockRoute({ path: '/messages', query: { with: '42' } })
+    const wrapper = mount(Harness)
+    try {
+      await flushPromises()
+      expect(state.isRecallable(firstMsg)).toBe(true)
+      expect(state.isRecallable(secondMsg)).toBe(true)
+      expect(setTimeoutSpy).toHaveBeenCalledTimes(1)
+      expect(setTimeoutSpy).toHaveBeenLastCalledWith(expect.any(Function), 30_001)
+
+      // Exactly at 120s boundary is still recallable
+      await vi.advanceTimersByTimeAsync(30_000)
+      expect(state.isRecallable(firstMsg)).toBe(true)
+      expect(state.isRecallable(secondMsg)).toBe(true)
+
+      // 1ms past the boundary expires firstMsg and schedules the one-shot timer for secondMsg
+      await vi.advanceTimersByTimeAsync(1)
+      expect(state.isRecallable(firstMsg)).toBe(false)
+      expect(state.isRecallable(secondMsg)).toBe(true)
+      expect(setTimeoutSpy).toHaveBeenCalledTimes(2)
+      expect(setTimeoutSpy).toHaveBeenLastCalledWith(expect.any(Function), 30_000)
+
+      // Expire secondMsg -> no further timers scheduled
+      await vi.advanceTimersByTimeAsync(30_000)
+      expect(state.isRecallable(secondMsg)).toBe(false)
+      expect(vi.getTimerCount()).toBe(0)
+
+      await vi.advanceTimersByTimeAsync(5 * 60 * 1000)
+      expect(setTimeoutSpy).toHaveBeenCalledTimes(2)
+    } finally {
+      wrapper.unmount()
+      setTimeoutSpy.mockRestore()
+      vi.useRealTimers()
+    }
+  })
+
+  it('pauses the timer when hidden or on non-chat tabs and refreshes immediately on return', async () => {
+    vi.useFakeTimers()
+    const baseMs = Date.parse('2026-05-16T10:01:00Z')
+    vi.setSystemTime(baseMs)
+    const recentMsg = makeMessage({ id: '701', createdAt: new Date(baseMs - 100_000).toISOString() })
+    const activeMessages = ref<ChatMessageDTO[]>([recentMsg])
+    const conversations = ref<ConversationDTO[]>([makeConversation('42')])
+    activeOtherUserId.value = '42'
+    api.center.activeMessages = activeMessages
+    api.center.conversations = conversations
+    setMockRoute({ path: '/messages', query: { with: '42' } })
+    const wrapper = mount(Harness)
+    try {
+      await flushPromises()
+      expect(state.isRecallable(recentMsg)).toBe(true)
+      expect(vi.getTimerCount()).toBe(1)
+
+      // Switching away from chats tab cancels the timer
+      state.activeTab.value = 'system'
+      await nextTick()
+      expect(vi.getTimerCount()).toBe(0)
+
+      // Switching back to chats tab reschedules
+      state.activeTab.value = 'chats'
+      await nextTick()
+      expect(vi.getTimerCount()).toBe(1)
+
+      // Hiding the document cancels the timer
+      setDocumentVisibility('hidden')
+      document.dispatchEvent(new Event('visibilitychange'))
+      await nextTick()
+      expect(vi.getTimerCount()).toBe(0)
+
+      // Advance past expiry while hidden -> no timer wakes up
+      await vi.advanceTimersByTimeAsync(30_000)
+      expect(vi.getTimerCount()).toBe(0)
+
+      // Returning to visible immediately refreshes nowMs and hides the expired recall action
+      setDocumentVisibility('visible')
+      document.dispatchEvent(new Event('visibilitychange'))
+      await nextTick()
+      expect(state.isRecallable(recentMsg)).toBe(false)
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      setDocumentVisibility('visible')
+      wrapper.unmount()
+      vi.useRealTimers()
+    }
+  })
+
+  it('clamps future-skewed timestamps, rejects post-expiry onRecallMessage clicks, and clears on unmount', async () => {
+    vi.useFakeTimers()
+    const baseMs = Date.parse('2026-05-16T10:00:00Z')
+    vi.setSystemTime(baseMs)
+    const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout')
+    const skewedMsg = makeMessage({ id: '801', createdAt: new Date(baseMs + 180_000).toISOString() })
+    const activeMessages = ref<ChatMessageDTO[]>([skewedMsg])
+    const conversations = ref<ConversationDTO[]>([makeConversation('42')])
+    activeOtherUserId.value = '42'
+    api.center.activeMessages = activeMessages
+    api.center.conversations = conversations
+    setMockRoute({ path: '/messages', query: { with: '42' } })
+    const wrapper = mount(Harness)
+    try {
+      await flushPromises()
+      expect(setTimeoutSpy).toHaveBeenCalledTimes(1)
+      expect(setTimeoutSpy).toHaveBeenLastCalledWith(expect.any(Function), MESSAGE_RECALL_WINDOW_MS + 1_000)
+
+      // If wall clock jumps past expiry while tab is hidden (no timer running), onRecallMessage still rejects
+      setDocumentVisibility('hidden')
+      document.dispatchEvent(new Event('visibilitychange'))
+      await nextTick()
+      vi.setSystemTime(baseMs + 180_000 + MESSAGE_RECALL_WINDOW_MS + 5)
+      await state.onRecallMessage(skewedMsg)
+      expect(api.center.recallMessage).not.toHaveBeenCalled()
+      expect(state.isRecallable(skewedMsg)).toBe(false)
+
+      // Re-add a fresh recallable message, return to visible, and verify unmount clears pending timeout
+      const freshMsg = makeMessage({ id: '802', createdAt: new Date(Date.now() - 10_000).toISOString() })
+      activeMessages.value = [freshMsg]
+      setDocumentVisibility('visible')
+      document.dispatchEvent(new Event('visibilitychange'))
+      await nextTick()
+      expect(vi.getTimerCount()).toBe(1)
+
+      wrapper.unmount()
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      setDocumentVisibility('visible')
+      wrapper.unmount()
+      setTimeoutSpy.mockRestore()
+      vi.useRealTimers()
+    }
+  })
 })
