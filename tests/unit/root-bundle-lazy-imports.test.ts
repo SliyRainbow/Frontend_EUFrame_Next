@@ -129,6 +129,29 @@ describe('root entry lazy-loading regression guards', () => {
     expect(source).toMatch(/<ContentDraftPreviewDialog\b[^>]*\bv-if="previewOpen"/)
   })
 
+  it('keeps ReviewWorkbench, ReviewModeratorEditor, and media preview stages out of static imports in admin content review', () => {
+    const panelSource = readAppFile('app/components/admin/content/AdminContentPanel.vue')
+    expect(panelSource).not.toMatch(/^\s*import\s+[^\n]*ReviewWorkbench\.vue/m)
+    expect(panelSource).toContain('defineAsyncComponent(() => import(\'../review/ReviewWorkbench.vue\'))')
+
+    const workbenchSource = readAppFile('app/components/admin/review/ReviewWorkbench.vue')
+    expect(workbenchSource).not.toMatch(/^\s*import\s+(?!type\b)[^\n]*ReviewModeratorEditor\.vue/m)
+    expect(workbenchSource).toContain('defineAsyncComponent(() => import(\'./ReviewModeratorEditor.vue\'))')
+
+    const previewSource = readAppFile('app/components/admin/review/ReviewArticlePreview.vue')
+    for (const { name, importPath } of [
+      { name: 'GalleryImageCollection.vue', importPath: '../../content/detail/GalleryImageCollection.vue' },
+      { name: 'MusicPlayer.vue', importPath: '../../content/music/MusicPlayer.vue' },
+      { name: 'VideoPlayerPanel.vue', importPath: '../../content/detail/VideoPlayerPanel.vue' },
+      { name: 'ReviewGamePreview.vue', importPath: './preview/ReviewGamePreview.vue' },
+      { name: 'ReviewLiteraturePreview.vue', importPath: './preview/ReviewLiteraturePreview.vue' },
+      { name: 'ReviewVideoEpisodes.vue', importPath: './preview/ReviewVideoEpisodes.vue' }
+    ]) {
+      expect(previewSource, name).not.toMatch(new RegExp(`^\\s*import\\s+[^\\n]*${name.replace('.', '\\.')}`, 'm'))
+      expect(previewSource, name).toContain(`defineAsyncComponent(() => import('${importPath}'))`)
+    }
+  })
+
   it('keeps gsap out of static imports and consolidates dynamic import(\'gsap\') into app/utils/gsap.ts', () => {
     const loaderSource = readAppFile('app/utils/gsap.ts')
     expect(loaderSource).not.toMatch(/^\s*import\s+(?!type\b)[^\n]*['"]gsap['"]/m)

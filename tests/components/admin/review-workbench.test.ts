@@ -2,7 +2,7 @@
  * 审核台：待审的是什么决定底部的结论条与可用的处置；修订稿送审时先给改动清单、可以切换对照两个版本，
  * 这期间不能做审核员修订（修订稿一通过就会整份替换线上内容）；动作只发出意图，由页面处理。
  */
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import ReviewWorkbench from '../../../app/components/admin/review/ReviewWorkbench.vue'
 import type { ContentArticleDetail } from '../../../app/features/content/model/article'
 import type { ContentReviewDetail } from '../../../app/features/content/model/review'
@@ -109,6 +109,8 @@ describe('ReviewWorkbench', () => {
       },
       global
     })
+    await vi.dynamicImportSettled()
+    await flushPromises()
     const source = () => wrapper.get('[data-testid="video-player-stub"]').attributes('data-source')
     expect(source()).toBe('/media/101')
 

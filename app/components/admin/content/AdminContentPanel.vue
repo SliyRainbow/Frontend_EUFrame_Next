@@ -4,7 +4,7 @@
  * - 默认聚焦新投稿与修订稿待审队列（`view = 'queue'`），审结后自动流转下一篇；
  * - 同页无缝切换全量作品、已发布与已驳回目录视图，并支持 `?review=` 深链直达单篇审核台。
  */
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n, useRoute, useRouter } from '#imports'
 import PageHeader from '../../ui/PageHeader.vue'
 import AdminListToolbar, { type AdminToolbarTab } from '../AdminListToolbar.vue'
@@ -13,7 +13,6 @@ import ReviewListTable, { type ReviewListEntry } from '../review/ReviewListTable
 import LoadErrorState from '../../ui/LoadErrorState.vue'
 import PaginationBar from '../../shared/PaginationBar.vue'
 import ReviewReasonDialog from '../review/ReviewReasonDialog.vue'
-import ReviewWorkbench from '../review/ReviewWorkbench.vue'
 import { ADMIN_CONTENT_VIEWS, useAdminContentList, type AdminContentView } from '../../../composables/admin/useAdminContentList'
 import { useAdminNavBadges } from '../../../composables/admin/useAdminNavBadges'
 import { useReviewWorkbench } from '../../../composables/admin/useReviewWorkbench'
@@ -34,6 +33,8 @@ import {
 import { ApiError } from '../../../services/http'
 import { isValidId, routeParamId } from '../../../utils/id'
 import { safeImageUrl } from '../../../utils/safeUrl'
+
+const ReviewWorkbench = defineAsyncComponent(() => import('../review/ReviewWorkbench.vue'))
 
 const emit = defineEmits<{
   'update:workspaceOpen': [open: boolean]
