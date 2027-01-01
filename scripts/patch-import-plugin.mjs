@@ -70,9 +70,30 @@ export function patchPluginSource(filename, source) {
 
 const supportedVersions = new Set(['4.17.1', '4.20.5'])
 
+async function resolvePluginDirectory() {
+  const candidates = [
+    fileURLToPath(new URL('../node_modules/eslint-plugin-import-x/', import.meta.url)),
+    fileURLToPath(new URL('../node_modules/@nuxt/eslint-config/node_modules/eslint-plugin-import-x/', import.meta.url))
+  ]
+  for (const directory of candidates) {
+    try {
+      const manifest = JSON.parse(await readFile(resolve(directory, 'package.json'), 'utf8'))
+      return { directory, manifest }
+    } catch (error) {
+      if (error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT') continue
+      throw error
+    }
+  }
+  return null
+}
+
 async function main() {
-  const directory = fileURLToPath(new URL('../node_modules/eslint-plugin-import-x/', import.meta.url))
-  const manifest = JSON.parse(await readFile(resolve(directory, 'package.json'), 'utf8'))
+  const resolved = await resolvePluginDirectory()
+  if (!resolved) {
+    process.stdout.write('Skipping eslint-plugin-import-x compatibility patch (package not installed).\n')
+    return
+  }
+  const { directory, manifest } = resolved
   if (!supportedVersions.has(manifest.version)) throw new Error('Review the minimatch patch for the new eslint-plugin-import-x version')
   const files = await Promise.all(Object.keys(specifications).map(async (filename) => {
     const path = resolve(directory, filename)
