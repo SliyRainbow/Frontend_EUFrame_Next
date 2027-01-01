@@ -4,7 +4,7 @@ import { useI18n } from '#imports'
 import IconButton from '../../ui/IconButton.vue'
 import CarouselPagination from '../common/CarouselPagination.vue'
 import { useReducedMotion } from '../../../composables/ui/useReducedMotion'
-import { safeImageUrl } from '../../../utils/safeUrl'
+import { useSafeImageSet } from '../../../composables/ui/useSafeImageSet'
 import { vImageFailure } from '../../../utils/imageFailure'
 import type { GameCardData } from '../../../types/content'
 import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
@@ -33,7 +33,7 @@ const posterGeneration = ref(0)
 const posterInteraction = createTransitionInteraction()
 const pendingFocus = ref('')
 const activeIndex = ref(0)
-const failedCovers = ref(new Set<string>())
+const { resolve: resolveCover, has: hasCover, markFailed: markCoverFailed } = useSafeImageSet()
 const games = computed(() => props.items.slice(0, 6))
 const activeGame = computed(() => games.value[activeIndex.value] ?? null)
 const { interacting, handlers: swipeHandlers } = useCarouselSwipe({ enabled: () => !props.loading && games.value.length > 1, onSwipe: move })
@@ -108,15 +108,6 @@ function afterPosterEnter(element: Element) {
   pendingFocus.value = ''
 }
 
-function hasCover(game: GameCardData): boolean {
-  const url = safeImageUrl(game.coverUrl)
-  return Boolean(url && !failedCovers.value.has(url))
-}
-
-function markCoverFailed(source: string) {
-  failedCovers.value.add(source)
-}
-
 async function onKeyDown(event: KeyboardEvent) {
   if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || props.loading || !games.value.length) return
   const fromChoice = (event.target as Element).closest('[data-game-choice]')
@@ -184,8 +175,8 @@ watch(() => games.value.map(item => item.id), (ids, previous) => {
                 <Transition v-for="(game, index) in games" :key="game.id" name="game-cover" :css="!reducedMotion">
                   <div v-show="index === activeIndex" class="game-showcase__artwork" aria-hidden="true">
                     <img
-                      v-if="hasCover(game)" v-image-failure="markCoverFailed" :data-testid="index === activeIndex ? 'game-showcase-cover' : undefined"
-                      class="game-showcase__image" :src="safeImageUrl(game.coverUrl)" alt="" draggable="false"
+                      v-if="hasCover(game.coverUrl)" v-image-failure="markCoverFailed" :data-testid="index === activeIndex ? 'game-showcase-cover' : undefined"
+                      class="game-showcase__image" :src="resolveCover(game.coverUrl)" alt="" draggable="false"
                       :loading="index === activeIndex || index === (activeIndex + 1) % games.length ? 'eager' : 'lazy'" decoding="async"
                     >
                     <div v-else :data-testid="index === activeIndex ? 'game-showcase-empty-cover' : undefined" class="game-showcase__empty-cover">
@@ -266,7 +257,7 @@ watch(() => games.value.map(item => item.id), (ids, previous) => {
         <button v-for="item in mobilePreviews" :key="item.side" type="button" data-testid="game-mobile-preview" class="game-showcase__mobile-preview" :class="`is-${item.side}`" :aria-label="t('pages.games.shelves.popular.selectGame', { title: item.game.title })" @click="selectGame(item.index)">
           <Transition name="game-preview-cover" :css="!reducedMotion">
             <div :key="item.game.id" class="game-showcase__preview-artwork">
-              <img v-if="hasCover(item.game)" v-image-failure="markCoverFailed" :src="safeImageUrl(item.game.coverUrl)" alt="" class="h-full w-full object-cover" loading="lazy">
+              <img v-if="hasCover(item.game.coverUrl)" v-image-failure="markCoverFailed" :src="resolveCover(item.game.coverUrl)" alt="" class="h-full w-full object-cover" loading="lazy">
               <ContentCoverPlaceholder v-else kind="game" :title="item.game.title" />
             </div>
           </Transition>
@@ -290,7 +281,7 @@ watch(() => games.value.map(item => item.id), (ids, previous) => {
           >
             <CarouselProgress v-if="index === activeIndex" :progress="autoplayProgress" class="game-showcase__choice-progress" />
             <span class="game-showcase__choice-media">
-              <img v-if="hasCover(game)" v-image-failure="markCoverFailed" :src="safeImageUrl(game.coverUrl)" alt="" draggable="false" loading="lazy">
+              <img v-if="hasCover(game.coverUrl)" v-image-failure="markCoverFailed" :src="resolveCover(game.coverUrl)" alt="" draggable="false" loading="lazy">
               <ContentCoverPlaceholder v-else kind="game" :title="game.title" />
             </span>
             <span class="game-showcase__choice-title text-xs font-medium">{{ game.title }}</span>

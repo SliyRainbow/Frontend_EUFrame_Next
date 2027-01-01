@@ -6,7 +6,7 @@ import ActionLink from '../../ui/ActionLink.vue'
 import { useReducedMotion } from '../../../composables/ui/useReducedMotion'
 import CarouselPagination from '../common/CarouselPagination.vue'
 import type { MusicTrackData } from '../../../types/music'
-import { safeImageUrl } from '../../../utils/safeUrl'
+import { useSafeImageSet } from '../../../composables/ui/useSafeImageSet'
 import { vImageFailure } from '../../../utils/imageFailure'
 import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
 import ContentPublisherAvatar from '../common/ContentPublisherAvatar.vue'
@@ -26,11 +26,7 @@ const focused = ref(false)
 const tagsOpen = ref(false)
 const reducedMotion = useReducedMotion()
 const stage = ref<HTMLElement | null>(null)
-const failedCovers = ref(new Set<string>())
-
-function markCoverFailed(source: string) {
-  failedCovers.value.add(source)
-}
+const { resolve: resolveCover, has: hasCover, markFailed: markCoverFailed } = useSafeImageSet()
 
 const turning = ref(false)
 let turningTimer: ReturnType<typeof setTimeout> | undefined
@@ -179,9 +175,9 @@ watch(() => items.value.map(item => item.id), (ids, previous) => {
         >
           <div class="music-feature-carousel__jacket">
             <img
-              v-if="safeImageUrl(item.coverUrl) && !failedCovers.has(safeImageUrl(item.coverUrl))"
+              v-if="hasCover(item.coverUrl)"
               v-image-failure="markCoverFailed"
-              :src="safeImageUrl(item.coverUrl)"
+              :src="resolveCover(item.coverUrl)"
               alt=""
               draggable="false"
               class="music-feature-carousel__image pointer-events-none h-full w-full object-cover"
