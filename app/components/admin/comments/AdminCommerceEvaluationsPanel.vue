@@ -19,7 +19,7 @@ import LoadErrorState from '../../ui/LoadErrorState.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
-import { ApiError } from '../../../services/http'
+import { useAdminErrorHandler } from '../../../composables/admin/useAdminErrorHandler'
 import { safeImageUrl } from '../../../utils/safeUrl'
 import { isValidId, routeParamId } from '../../../utils/id'
 import {
@@ -49,6 +49,7 @@ const { t, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const feedback = useFeedback()
+const handleError = useAdminErrorHandler()
 const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
 
@@ -157,11 +158,6 @@ function rememberLabels(items: ModerationEvaluation[]) {
   }
   rememberedProductNames.value = nextProducts
   rememberedUserNames.value = nextUsers
-}
-
-function handleError(error: unknown) {
-  if (error instanceof ApiError) error.silent = true
-  feedback.error(error instanceof Error ? error : t('admin.common.operationFailed'))
 }
 
 function syncQueryToRoute() {

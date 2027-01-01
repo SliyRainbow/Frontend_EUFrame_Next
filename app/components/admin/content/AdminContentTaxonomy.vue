@@ -19,6 +19,7 @@ import ModalDialog from '../../ui/ModalDialog.vue'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
+import { useAdminErrorHandler } from '../../../composables/admin/useAdminErrorHandler'
 import {
   createAdminTaxonomyTerm,
   deleteAdminTaxonomyTerm,
@@ -62,6 +63,7 @@ const { t, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const feedback = useFeedback()
+const handleError = useAdminErrorHandler('admin.taxonomy.saveFailed')
 const apiBase = useRuntimeConfig().public.apiBase as string | undefined
 const { sessionKey } = useAuthSession()
 const reads = useRequestScope(sessionKey)
@@ -269,11 +271,6 @@ const availableParentTerms = computed<ContentTaxonomyTerm[]>(() => {
       && (candidate.active || candidate.id === termForm.parentId))
     .sort((a, b) => a.position - b.position)
 })
-
-function handleError(error: unknown, fallbackKey = 'admin.taxonomy.saveFailed') {
-  if (error instanceof ApiError) error.silent = true
-  feedback.error(error instanceof Error ? error : t(fallbackKey))
-}
 
 async function loadCatalog() {
   const request = reads.begin(true)

@@ -16,6 +16,7 @@ import { ApiError } from '../../services/http'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useFeedback } from '../ui/useFeedback'
 import { useRequestScope } from '../ui/useRequestScope'
+import { useAdminErrorHandler } from './useAdminErrorHandler'
 
 const PAGE_SIZE = 20
 
@@ -28,6 +29,7 @@ const PAGE_SIZE = 20
 export function useAdminForumTags() {
   const { t } = useI18n()
   const feedback = useFeedback()
+  const handleError = useAdminErrorHandler()
   const apiBase = useRuntimeConfig().public.apiBase as string | undefined
 
   const filter = ref<AdminForumTagFilter>('TOPIC')
@@ -79,11 +81,6 @@ export function useAdminForumTags() {
     purgeConfirmOpen.value = false
     purgeSubmitting.value = false
   }, { flush: 'sync' })
-
-  function handleError(error: unknown) {
-    if (error instanceof ApiError) error.silent = true
-    feedback.error(error instanceof Error ? error : t('admin.common.operationFailed'))
-  }
 
   async function loadTags(targetPage = page.value.page) {
     const request = reads.begin(true)

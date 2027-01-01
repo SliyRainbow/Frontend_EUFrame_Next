@@ -5,11 +5,10 @@
  * - 紧接封面下方为去嵌套盒的「作者与状态一体头」（剔除冗余工程 ID 与乐观锁版本号），再以同心圆角分段胶囊切换「概览 / 素材 / 记录」；
  * - 素材列表统一支持页内灯箱看图与后台授权许可下载，彻底杜绝直连 `/content` 触发网关 `embedding` 或 `403` 拦截。
  */
-import { computed, ref, useId, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, useId, watch } from 'vue'
 import { useI18n } from '#imports'
 import { createTablistIds } from '../../../composables/ui/useTablist'
 import StatusBadge, { type StatusTone } from '../../ui/StatusBadge.vue'
-import InspectorGameDeliverables from './inspector/InspectorGameDeliverables.vue'
 import ReviewEmptyState from './ReviewEmptyState.vue'
 import ReviewInspectorPanel from './ReviewInspectorPanel.vue'
 import ReviewInspectorTabs from './ReviewInspectorTabs.vue'
@@ -23,6 +22,8 @@ import { safeImageUrl } from '../../../utils/safeUrl'
 import { formatFileSize } from '../../../utils/fileSize'
 import { textOf } from '../../../utils/controlValue'
 import { formatBusinessTimestamp } from '../../../utils/dateTime'
+
+const InspectorGameDeliverables = defineAsyncComponent(() => import('./inspector/InspectorGameDeliverables.vue'))
 
 interface InspectorSpecItem {
   key: string

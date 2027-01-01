@@ -11,10 +11,9 @@ import LoadErrorState from '../../ui/LoadErrorState.vue'
 import PaginationBar from '../../shared/PaginationBar.vue'
 import AdminCommerceStatus from './AdminCommerceStatus.vue'
 import { useAdminNavBadges } from '../../../composables/admin/useAdminNavBadges'
-import { useFeedback } from '../../../composables/ui/useFeedback'
+import { useAdminErrorHandler } from '../../../composables/admin/useAdminErrorHandler'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
-import { ApiError } from '../../../services/http'
 import { fetchAdminAfterSales } from '../../../features/commerce/api/afterSaleAdmin'
 import type { AfterSale, AfterSaleStatus } from '../../../features/commerce/model/afterSale'
 import { formatOrderTime } from '../../../features/commerce/presentation/order'
@@ -35,7 +34,7 @@ const DEFAULT_FILTER: Filter = 'ESCALATED'
 const { t, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
-const feedback = useFeedback()
+const handleError = useAdminErrorHandler()
 const navBadges = useAdminNavBadges()
 const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
@@ -92,11 +91,6 @@ const columns = computed<AdminTableColumn[]>(() => [
   { key: 'dueAt', label: t(`${PAGE}.columns.dueAt`), width: '9.5rem' },
   { key: 'actions', label: t(`${PAGE}.columns.actions`), width: '6rem', align: 'right' }
 ])
-
-function handleError(error: unknown) {
-  if (error instanceof ApiError) error.silent = true
-  feedback.error(error instanceof Error ? error : t('admin.common.operationFailed'))
-}
 
 function fetchPage(pageNumber: number, signal: AbortSignal) {
   return fetchAdminAfterSales({

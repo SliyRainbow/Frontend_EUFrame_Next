@@ -15,7 +15,7 @@ import { useAdminNavBadges } from '../../../composables/admin/useAdminNavBadges'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
-import { ApiError } from '../../../services/http'
+import { useAdminErrorHandler } from '../../../composables/admin/useAdminErrorHandler'
 import { formatBusinessTimestamp } from '../../../utils/dateTime'
 import {
   approveMerchantApplication,
@@ -27,6 +27,7 @@ import type { MerchantApplicationStatus } from '../../../features/commerce/model
 
 const { t, locale } = useI18n()
 const feedback = useFeedback()
+const handleError = useAdminErrorHandler()
 const navBadges = useAdminNavBadges()
 const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
@@ -54,11 +55,6 @@ watch(sessionKey, () => {
   rows.value = []; totalPages.value = 0; totalElements.value = 0; page.value = 1
   pending.value = false; loadFailed.value = false; busyId.value = null; rejecting.value = null; viewing.value = null; rejectReason.value = ''
 }, { flush: 'sync' })
-
-function handleError(error: unknown) {
-  if (error instanceof ApiError) error.silent = true
-  feedback.error(error instanceof Error ? error : t('admin.common.operationFailed'))
-}
 
 const columns = computed<AdminTableColumn[]>(() => [
   { key: 'shopName', label: t('admin.merchantApplications.columns.shopName'), width: '14rem' },

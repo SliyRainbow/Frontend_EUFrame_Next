@@ -20,7 +20,7 @@ import DataTable, { type AdminTableColumn } from '../DataTable.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
-import { ApiError } from '../../../services/http'
+import { useAdminErrorHandler } from '../../../composables/admin/useAdminErrorHandler'
 import {
   createAdminForumBoard,
   createAdminForumBoardCategory,
@@ -62,6 +62,7 @@ type ForumTreeRow
 
 const { t } = useI18n()
 const feedback = useFeedback()
+const handleError = useAdminErrorHandler()
 const { isAdministrator, sessionKey } = useAuthSession()
 const reads = useRequestScope(sessionKey)
 const writes = useRequestScope(sessionKey)
@@ -317,11 +318,6 @@ async function load() {
     if (request.current()) pending.value = false
     request.finish()
   }
-}
-
-function handleError(error: unknown) {
-  if (error instanceof ApiError) error.silent = true
-  feedback.error(error instanceof Error ? error : t('admin.common.operationFailed'))
 }
 
 function openCreateBoard(presetCategoryId?: string) {

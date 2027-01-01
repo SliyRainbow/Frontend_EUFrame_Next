@@ -57,7 +57,7 @@ describe('AppSidebar', () => {
     expect(wrapper.findAll('[data-testid="sidebar-icon"]').length).toBeGreaterThan(0)
 
     for (const icon of wrapper.findAll('[data-testid="sidebar-icon"]')) {
-      expect(icon.attributes('name')).toMatch(/^i-lucide-/)
+      expect(icon.attributes('name')).toMatch(/^i-(?:lucide|mdi)-/)
       expect(icon.attributes('name')).not.toMatch(emojiPattern)
     }
   })
@@ -101,9 +101,9 @@ describe('AppSidebar', () => {
     const videoIcon = wrapper.get('[data-nav-key="video"] [data-testid="sidebar-icon"]')
 
     expect(homeIcon.attributes('data-icon-variant')).toBe('linear')
-    expect(homeIcon.attributes('name')).toBe('i-lucide-house-outline')
+    expect(homeIcon.attributes('name')).toBe('i-mdi-home-outline')
     expect(videoIcon.attributes('data-icon-variant')).toBe('filled')
-    expect(videoIcon.attributes('name')).toBe('i-lucide-video-filled')
+    expect(videoIcon.attributes('name')).toBe('i-mdi-video')
   })
 
   it('hides labels and keeps accessible names when collapsed', () => {

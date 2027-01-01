@@ -15,6 +15,7 @@ import PaginationBar from '../../shared/PaginationBar.vue'
 import ReviewReasonDialog from '../review/ReviewReasonDialog.vue'
 import { ADMIN_CONTENT_VIEWS, useAdminContentList, type AdminContentView } from '../../../composables/admin/useAdminContentList'
 import { useAdminNavBadges } from '../../../composables/admin/useAdminNavBadges'
+import { useAdminErrorHandler } from '../../../composables/admin/useAdminErrorHandler'
 import { useReviewWorkbench } from '../../../composables/admin/useReviewWorkbench'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
@@ -47,6 +48,7 @@ const router = useRouter()
 const list = useAdminContentList()
 const desk = useReviewWorkbench()
 const feedback = useFeedback()
+const handleError = useAdminErrorHandler()
 const navBadges = useAdminNavBadges()
 const { sessionKey } = useAuthSession()
 const transitions = useRequestScope(sessionKey)
@@ -134,11 +136,6 @@ function statusBadgeTone(status: AdminContentItem['status']): StatusTone {
   if (status === 'REJECTED') return 'danger'
   if (status === 'IN_REVIEW') return 'warning'
   return 'neutral'
-}
-
-function handleError(error: unknown) {
-  if (error instanceof ApiError) error.silent = true
-  feedback.error(error instanceof Error ? error : t('admin.common.operationFailed'))
 }
 
 async function reload() {
