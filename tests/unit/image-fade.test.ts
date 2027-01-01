@@ -86,6 +86,39 @@ describe('image fade', () => {
     expect(img.hasAttribute(IMAGE_PENDING_ATTR)).toBe(true)
   })
 
+  it('skips querySelectorAll for direct img and childless leaf insertions while scanning container subtrees', async () => {
+    stop = observeImageFade(document.body)
+
+    const directImg = document.createElement('img')
+    directImg.src = '/direct.webp'
+    Object.defineProperty(directImg, 'complete', { configurable: true, get: () => false })
+    const directImgQuerySpy = vi.spyOn(directImg, 'querySelectorAll')
+
+    const leafSpan = document.createElement('span')
+    leafSpan.textContent = 'caption'
+    const leafQuerySpy = vi.spyOn(leafSpan, 'querySelectorAll')
+
+    const container = document.createElement('div')
+    const nestedImg = document.createElement('img')
+    nestedImg.src = '/nested.webp'
+    Object.defineProperty(nestedImg, 'complete', { configurable: true, get: () => false })
+    container.append(nestedImg)
+    const containerQuerySpy = vi.spyOn(container, 'querySelectorAll')
+
+    document.body.append(directImg, leafSpan, container)
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(directImg.hasAttribute(IMAGE_PENDING_ATTR)).toBe(true)
+    expect(directImg.style.opacity).toBe('0')
+    expect(directImgQuerySpy).not.toHaveBeenCalled()
+
+    expect(leafQuerySpy).not.toHaveBeenCalled()
+
+    expect(containerQuerySpy).toHaveBeenCalledWith('img')
+    expect(nestedImg.hasAttribute(IMAGE_PENDING_ATTR)).toBe(true)
+    expect(nestedImg.style.opacity).toBe('0')
+  })
+
   it('skips the transition when the user asks for reduced motion', async () => {
     vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true })))
     const img = makeImage()

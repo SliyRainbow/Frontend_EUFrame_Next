@@ -136,12 +136,17 @@ export function observeImageFade(root: ParentNode & Node = document): () => void
 
   const observer = new MutationObserver((records) => {
     for (const record of records) {
-      record.addedNodes.forEach((node) => {
-        if (node.nodeType !== Node.ELEMENT_NODE) return
+      for (const node of record.addedNodes) {
+        if (node.nodeType !== Node.ELEMENT_NODE) continue
         const element = node as Element
-        if (element instanceof HTMLImageElement) prepare(element)
-        element.querySelectorAll('img').forEach(prepare)
-      })
+        if (element instanceof HTMLImageElement) {
+          prepare(element)
+          continue
+        }
+        if (element.childElementCount > 0) {
+          element.querySelectorAll('img').forEach(prepare)
+        }
+      }
     }
   })
   observer.observe(root, { childList: true, subtree: true })

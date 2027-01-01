@@ -241,4 +241,77 @@ describe('recommendation impressions', () => {
     expect(reportRecommendationExposure).toHaveBeenCalledWith(second.recommendationTracking, ['43'], false, expect.any(Object))
     wrapper.unmount()
   })
+
+  it('skips querySelectorAll on childless leaf mutations while observing direct, container, and nested matching cards', async () => {
+    const { Component } = createDynamicHarness([makeItem('42'), makeItem('43'), makeItem('44'), makeItem('45'), makeItem('46')])
+    const wrapper = mount(Component)
+    const rootEl = wrapper.element as HTMLElement
+
+    observeSpy.mockClear()
+    unobserveSpy.mockClear()
+
+    // 1. Childless non-matching leaf element skips querySelectorAll on add and remove.
+    const leaf = document.createElement('span')
+    leaf.textContent = 'meta'
+    const leafQuerySpy = vi.spyOn(leaf, 'querySelectorAll')
+    rootEl.append(leaf)
+    await flushPromises()
+    leaf.remove()
+    await flushPromises()
+    expect(leafQuerySpy).not.toHaveBeenCalled()
+    expect(observeSpy).not.toHaveBeenCalled()
+
+    // 2. Direct childless card insertion and removal skips querySelectorAll while still observing/unobserving.
+    const directCard = document.createElement('div')
+    directCard.setAttribute('data-testid', 'content-feedback-card')
+    directCard.setAttribute('data-article-id', '43')
+    directCard.textContent = 'Direct'
+    const directCardQuerySpy = vi.spyOn(directCard, 'querySelectorAll')
+    rootEl.append(directCard)
+    await flushPromises()
+    expect(observeSpy).toHaveBeenCalledWith(directCard)
+    expect(directCardQuerySpy).not.toHaveBeenCalled()
+
+    directCard.remove()
+    await flushPromises()
+    expect(unobserveSpy).toHaveBeenCalledWith(directCard)
+    expect(directCardQuerySpy).not.toHaveBeenCalled()
+
+    // 3. Non-matching container subtree observes and unobserves nested cards.
+    const container = document.createElement('section')
+    const subtreeCard = document.createElement('div')
+    subtreeCard.setAttribute('data-testid', 'content-feedback-card')
+    subtreeCard.setAttribute('data-article-id', '44')
+    container.append(subtreeCard)
+    const containerQuerySpy = vi.spyOn(container, 'querySelectorAll')
+    rootEl.append(container)
+    await flushPromises()
+    expect(containerQuerySpy).toHaveBeenCalledTimes(1)
+    expect(observeSpy).toHaveBeenCalledWith(subtreeCard)
+
+    container.remove()
+    await flushPromises()
+    expect(containerQuerySpy).toHaveBeenCalledTimes(2)
+    expect(unobserveSpy).toHaveBeenCalledWith(subtreeCard)
+
+    // 4. Matching element that also contains a nested matching element visits both.
+    const outerCard = document.createElement('div')
+    outerCard.setAttribute('data-testid', 'content-feedback-card')
+    outerCard.setAttribute('data-article-id', '45')
+    const innerCard = document.createElement('div')
+    innerCard.setAttribute('data-testid', 'content-feedback-card')
+    innerCard.setAttribute('data-article-id', '46')
+    outerCard.append(innerCard)
+    rootEl.append(outerCard)
+    await flushPromises()
+    expect(observeSpy).toHaveBeenCalledWith(outerCard)
+    expect(observeSpy).toHaveBeenCalledWith(innerCard)
+
+    outerCard.remove()
+    await flushPromises()
+    expect(unobserveSpy).toHaveBeenCalledWith(outerCard)
+    expect(unobserveSpy).toHaveBeenCalledWith(innerCard)
+
+    wrapper.unmount()
+  })
 })
