@@ -12,16 +12,14 @@ import {
   type GalleryImageDraft,
   type GalleryLayout
 } from '../../../features/content/model/draft'
-import {
-  DOWNLOAD_POLICIES,
-  isDownloadPolicy,
-  resolveAssetDownloadPolicy,
-  type ContentDownloadSettings,
-  type DownloadPolicy
+import type {
+  ContentDownloadSettings,
+  DownloadPolicy
 } from '../../../features/content/model/downloadSettings'
 import type { MediaAssetSummary } from '../../../features/media/model/asset'
 import { useUploadPolicy } from '../../../composables/system/useUploadPolicy'
 import { siteImageSrc, transferFiles } from '../../../features/content/editor/richTextImage'
+import { useDownloadPolicyEditor } from '../../../composables/content/useDownloadPolicyEditor'
 import { useGalleryImageUploads } from '../../../composables/content/useGalleryImageUploads'
 import { useRadiogroup } from '../../../composables/ui/useRadiogroup'
 
@@ -77,35 +75,30 @@ const uploads = useGalleryImageUploads({
 
 const selected = computed(() => selectedIndex.value === null ? null : props.images[selectedIndex.value] ?? null)
 const listIssue = computed(() => props.issues.find(issue => issue.path === 'gallery.images'))
-const downloadOptions = computed(() => DOWNLOAD_POLICIES.map(value => ({
-  value,
-  label: t(`download.settings.policies.${value}`)
-})))
-const batchPolicyValue = computed<string>(() => {
-  if (!props.images.length) return 'ALLOW'
-  const first = resolveAssetDownloadPolicy(props.downloadSettings, props.images[0]?.assetId)
-  return props.images.every(image => resolveAssetDownloadPolicy(props.downloadSettings, image.assetId) === first)
-    ? first
-    : 'MIXED'
+const {
+  downloadOptions,
+  policyOf,
+  setPolicy,
+  resolveBatchPolicy,
+  setBatchPolicy
+} = useDownloadPolicyEditor({
+  settings: () => props.downloadSettings,
+  onUpdate: (assetId, policy) => emit('update:downloadPolicy', assetId, policy),
+  onBatchUpdate: (assetIds, policy) => emit('update:batchDownloadPolicy', assetIds, policy)
 })
+const batchPolicyValue = computed<string>(() => resolveBatchPolicy(props.images.map(image => image.assetId)))
 const batchDownloadOptions = computed(() => (
   batchPolicyValue.value === 'MIXED'
     ? [{ value: 'MIXED', label: t('creator.gallery.mixedDownloadPolicy') }, ...downloadOptions.value]
     : downloadOptions.value
 ))
 
-function policyOf(assetId: string | undefined): DownloadPolicy {
-  return resolveAssetDownloadPolicy(props.downloadSettings, assetId)
-}
-
 function updateSelectedPolicy(next: string) {
-  if (!selected.value?.assetId || !isDownloadPolicy(next)) return
-  emit('update:downloadPolicy', selected.value.assetId, next)
+  setPolicy(selected.value?.assetId, next)
 }
 
 function updateBatchPolicy(next: string) {
-  if (!isDownloadPolicy(next) || !props.images.length) return
-  emit('update:batchDownloadPolicy', props.images.map(image => image.assetId).filter(Boolean), next)
+  setBatchPolicy(props.images.map(image => image.assetId), next)
 }
 const rejectionMessage = computed(() => {
   const rejection = uploads.rejection.value

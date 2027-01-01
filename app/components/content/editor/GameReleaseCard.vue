@@ -5,15 +5,13 @@
  * 选好资源文件后按文件名预填平台与架构（作者没改过默认值时），粘贴网盘链接后按域名预填名称（名称还空着时）；
  * 站内安装包与网盘链接均在此卡片内就地配置下载条件，保持交互与视觉对称一致。
  */
-import {
-  DOWNLOAD_POLICIES,
-  isDownloadPolicy,
-  resolveAssetDownloadPolicy,
-  type ContentDownloadSettings,
-  type DownloadPolicy
+import type {
+  ContentDownloadSettings,
+  DownloadPolicy
 } from '../../../features/content/model/downloadSettings'
 import { computed } from 'vue'
 import { useI18n } from '#imports'
+import { useDownloadPolicyEditor } from '../../../composables/content/useDownloadPolicyEditor'
 import MediaAssetField from './MediaAssetField.vue'
 import UMdSelect from '../../ui/UMdSelect.vue'
 import {
@@ -53,20 +51,13 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const path = computed(() => `game.releases.${props.index}`)
-const downloadOptions = computed(() => DOWNLOAD_POLICIES.map(value => ({ value, label: t(`download.settings.policies.${value}`) })))
+const { downloadOptions, policyOf, setPolicy } = useDownloadPolicyEditor({
+  settings: () => props.downloadSettings,
+  onUpdate: (assetId, policy) => emit('update:downloadPolicy', assetId, policy)
+})
 const platformOptions = computed(() => GAME_PLATFORMS.map(value => ({ value, label: t(`creator.game.platforms.${value}`) })))
 const architectureOptions = computed(() => GAME_ARCHITECTURES.map(value => ({ value, label: t(`creator.game.architectures.${value}`) })))
 const title = computed(() => props.release.versionName.trim() || t('creator.game.unnamedRelease'))
-
-function policyOf(assetId: string | undefined): DownloadPolicy {
-  return resolveAssetDownloadPolicy(props.downloadSettings, assetId)
-}
-
-function setPackagePolicy(assetId: string | undefined, next: string) {
-  if (assetId && isDownloadPolicy(next)) {
-    emit('update:downloadPolicy', assetId, next)
-  }
-}
 
 function update(patch: Partial<GameReleaseDraft>) {
   emit('update:release', { ...props.release, ...patch })
@@ -195,7 +186,7 @@ function value(event: Event): string {
             <span class="block text-sm font-medium leading-5">{{ t('creator.game.packageLabel') }}</span>
             <input :value="item.label" maxlength="100" :placeholder="t('creator.game.packageLabelPlaceholder')" class="h-11 w-full rounded-lg bg-[var(--md-sys-color-surface-container-high)] px-3 text-sm outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]" @input="updatePackage(packageIndex, { label: value($event) })">
           </label>
-          <UMdSelect size="md" :disabled="!item.assetId" :model-value="policyOf(item.assetId)" :options="downloadOptions" :label="t('download.settings.permission')" :test-id="`game-package-policy-${index}-${packageIndex}`" @update:model-value="setPackagePolicy(item.assetId, $event)" />
+          <UMdSelect size="md" :disabled="!item.assetId" :model-value="policyOf(item.assetId)" :options="downloadOptions" :label="t('download.settings.permission')" :test-id="`game-package-policy-${index}-${packageIndex}`" @update:model-value="setPolicy(item.assetId, $event)" />
           <UMdSelect size="md" :model-value="item.platform" :options="platformOptions" :label="t('creator.game.platform')" :test-id="`game-package-platform-${index}-${packageIndex}`" @update:model-value="updatePackage(packageIndex, { platform: $event as GamePlatform })" />
           <UMdSelect size="md" :model-value="item.architecture" :options="architectureOptions" :label="t('creator.game.architecture')" :test-id="`game-package-architecture-${index}-${packageIndex}`" @update:model-value="updatePackage(packageIndex, { architecture: $event as GameArchitecture })" />
         </div>
