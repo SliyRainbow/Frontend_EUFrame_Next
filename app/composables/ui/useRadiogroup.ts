@@ -1,5 +1,11 @@
 import { computed, nextTick, ref, toValue, useId, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
-import { escapeAttrValue, isRtlContainer, sanitizeAriaIdSegment } from './ariaHelpers'
+import {
+  findEdgeEnabledIndex,
+  findWrappedEnabledIndex,
+  focusAriaElementById,
+  isRtlContainer,
+  sanitizeAriaIdSegment
+} from './ariaHelpers'
 
 export interface RadiogroupRootAttrs {
   role: 'radiogroup'
@@ -133,34 +139,7 @@ export function useRadiogroup<T extends string | number = string>(
   }
 
   function focusOption(key: T): void {
-    const targetId = optionId(key)
-    const host = radiogroupRef.value
-    const inHost = host?.querySelector<HTMLElement>(`[id="${escapeAttrValue(targetId)}"]`)
-    if (inHost) {
-      inHost.focus()
-      return
-    }
-    if (typeof document !== 'undefined') {
-      const byId = document.getElementById(targetId)
-      if (byId instanceof HTMLElement) {
-        byId.focus()
-      }
-    }
-  }
-
-  function findEdgeEnabledIndex(fromStart: boolean): number {
-    const list = resolvedKeys.value
-    const count = list.length
-    if (count === 0) return -1
-    const isDisabled = options.isDisabled
-    if (!isDisabled) return fromStart ? 0 : count - 1
-    if (fromStart) {
-      return list.findIndex(key => !isDisabled(key))
-    }
-    for (let i = count - 1; i >= 0; i -= 1) {
-      if (!isDisabled(list[i]!)) return i
-    }
-    return -1
+    focusAriaElementById(radiogroupRef.value, optionId(key))
   }
 
   function findNextEnabledIndex(startIndex: number, step: number): number {
@@ -168,21 +147,13 @@ export function useRadiogroup<T extends string | number = string>(
     const count = list.length
     if (count === 0) return -1
     const isDisabled = options.isDisabled
-    const direction = step >= 0 ? 1 : -1
 
     if (resolvedWrap.value) {
-      if (!isDisabled) {
-        return ((startIndex + step) % count + count) % count
-      }
-      let candidate = ((startIndex + step) % count + count) % count
-      for (let tried = 0; tried < count; tried += 1) {
-        if (!isDisabled(list[candidate]!)) return candidate
-        candidate = ((candidate + direction) % count + count) % count
-      }
-      return -1
+      return findWrappedEnabledIndex(list, startIndex, step, isDisabled)
     }
 
     // Bounded (non-wrapping) traversal: step within [0, count - 1], skipping disabled options.
+    const direction = step >= 0 ? 1 : -1
     let candidate = startIndex + step
     while (candidate >= 0 && candidate < count) {
       if (!isDisabled || !isDisabled(list[candidate]!)) return candidate
@@ -193,7 +164,7 @@ export function useRadiogroup<T extends string | number = string>(
     if (startIndex >= 0 && startIndex < count && (!isDisabled || !isDisabled(list[startIndex]!))) {
       return startIndex
     }
-    return findEdgeEnabledIndex(direction < 0)
+    return findEdgeEnabledIndex(list, direction < 0, isDisabled)
   }
 
   function onKeydown(event: KeyboardEvent): void {
@@ -204,14 +175,14 @@ export function useRadiogroup<T extends string | number = string>(
 
     const rtl = isRtlContainer(radiogroupRef.value)
     const verticalStep = resolvedInvertVertical.value ? -1 : 1
-    const startIndex = activeIndex.value >= 0 ? activeIndex.value : findEdgeEnabledIndex(true)
+    const startIndex = activeIndex.value >= 0 ? activeIndex.value : findEdgeEnabledIndex(list, true, options.isDisabled)
     if (startIndex < 0) return
 
     let nextIndex = -1
     if (event.key === 'Home') {
-      nextIndex = findEdgeEnabledIndex(true)
+      nextIndex = findEdgeEnabledIndex(list, true, options.isDisabled)
     } else if (event.key === 'End') {
-      nextIndex = findEdgeEnabledIndex(false)
+      nextIndex = findEdgeEnabledIndex(list, false, options.isDisabled)
     } else if (event.key === 'ArrowRight') {
       nextIndex = findNextEnabledIndex(startIndex, rtl ? -1 : 1)
     } else if (event.key === 'ArrowLeft') {

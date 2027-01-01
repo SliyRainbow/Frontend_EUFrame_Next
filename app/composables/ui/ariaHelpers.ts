@@ -36,3 +36,66 @@ export function isRtlContainer(host: HTMLElement | null): boolean {
   }
   return false
 }
+
+/**
+ * Focuses an ARIA descendant element by ID, preferring lookup within the provided host container
+ * and falling back to `document.getElementById` when the host is unavailable or does not contain it.
+ */
+export function focusAriaElementById(host: HTMLElement | null, targetId: string): void {
+  const inHost = host?.querySelector<HTMLElement>(`[id="${escapeAttrValue(targetId)}"]`)
+  if (inHost) {
+    inHost.focus()
+    return
+  }
+  if (typeof document !== 'undefined') {
+    const byId = document.getElementById(targetId)
+    if (byId instanceof HTMLElement) {
+      byId.focus()
+    }
+  }
+}
+
+/**
+ * Returns the index of the first (when `fromStart` is `true`) or last enabled item in `list`,
+ * or `-1` when the list is empty or every item is disabled.
+ */
+export function findEdgeEnabledIndex<T>(
+  list: readonly T[],
+  fromStart: boolean,
+  isDisabled?: (key: T) => boolean
+): number {
+  const count = list.length
+  if (count === 0) return -1
+  if (!isDisabled) return fromStart ? 0 : count - 1
+  if (fromStart) {
+    return list.findIndex(key => !isDisabled(key))
+  }
+  for (let i = count - 1; i >= 0; i -= 1) {
+    if (!isDisabled(list[i]!)) return i
+  }
+  return -1
+}
+
+/**
+ * Advances from `startIndex` by `step` with wrap-around, skipping items for which `isDisabled`
+ * returns `true`. Returns `-1` when `list` is empty or every item is disabled.
+ */
+export function findWrappedEnabledIndex<T>(
+  list: readonly T[],
+  startIndex: number,
+  step: number,
+  isDisabled?: (key: T) => boolean
+): number {
+  const count = list.length
+  if (count === 0) return -1
+  if (!isDisabled) {
+    return ((startIndex + step) % count + count) % count
+  }
+  const direction = step >= 0 ? 1 : -1
+  let candidate = ((startIndex + step) % count + count) % count
+  for (let tried = 0; tried < count; tried += 1) {
+    if (!isDisabled(list[candidate]!)) return candidate
+    candidate = ((candidate + direction) % count + count) % count
+  }
+  return -1
+}

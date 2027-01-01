@@ -1,5 +1,11 @@
 import { computed, nextTick, ref, toValue, useId, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
-import { escapeAttrValue, isRtlContainer, sanitizeAriaIdSegment } from './ariaHelpers'
+import {
+  findEdgeEnabledIndex,
+  findWrappedEnabledIndex,
+  focusAriaElementById,
+  isRtlContainer,
+  sanitizeAriaIdSegment
+} from './ariaHelpers'
 
 export type TablistOrientation = 'horizontal' | 'vertical' | 'grid'
 
@@ -172,51 +178,7 @@ export function useTablist<T extends string | number = string>(
   }
 
   function focusTab(key: T): void {
-    const targetId = tabId(key)
-    const host = tablistRef.value
-    const inHost = host?.querySelector<HTMLElement>(`[id="${escapeAttrValue(targetId)}"]`)
-    if (inHost) {
-      inHost.focus()
-      return
-    }
-    if (typeof document !== 'undefined') {
-      const byId = document.getElementById(targetId)
-      if (byId instanceof HTMLElement) {
-        byId.focus()
-      }
-    }
-  }
-
-  function findNextEnabledIndex(startIndex: number, step: number): number {
-    const list = resolvedKeys.value
-    const count = list.length
-    if (count === 0) return -1
-    const isDisabled = options.isDisabled
-    if (!isDisabled) {
-      return ((startIndex + step) % count + count) % count
-    }
-    const direction = step >= 0 ? 1 : -1
-    let candidate = ((startIndex + step) % count + count) % count
-    for (let tried = 0; tried < count; tried += 1) {
-      if (!isDisabled(list[candidate]!)) return candidate
-      candidate = ((candidate + direction) % count + count) % count
-    }
-    return -1
-  }
-
-  function findEdgeEnabledIndex(fromStart: boolean): number {
-    const list = resolvedKeys.value
-    const count = list.length
-    if (count === 0) return -1
-    const isDisabled = options.isDisabled
-    if (!isDisabled) return fromStart ? 0 : count - 1
-    if (fromStart) {
-      return list.findIndex(key => !isDisabled(key))
-    }
-    for (let i = count - 1; i >= 0; i -= 1) {
-      if (!isDisabled(list[i]!)) return i
-    }
-    return -1
+    focusAriaElementById(tablistRef.value, tabId(key))
   }
 
   function onKeydown(event: KeyboardEvent): void {
@@ -231,32 +193,32 @@ export function useTablist<T extends string | number = string>(
     let nextIndex = -1
 
     if (event.key === 'Home') {
-      nextIndex = findEdgeEnabledIndex(true)
+      nextIndex = findEdgeEnabledIndex(list, true, options.isDisabled)
     } else if (event.key === 'End') {
-      nextIndex = findEdgeEnabledIndex(false)
+      nextIndex = findEdgeEnabledIndex(list, false, options.isDisabled)
     } else if (orientation === 'horizontal') {
       if (event.key === 'ArrowRight') {
-        nextIndex = findNextEnabledIndex(currentIndex, rtl ? -1 : 1)
+        nextIndex = findWrappedEnabledIndex(list, currentIndex, rtl ? -1 : 1, options.isDisabled)
       } else if (event.key === 'ArrowLeft') {
-        nextIndex = findNextEnabledIndex(currentIndex, rtl ? 1 : -1)
+        nextIndex = findWrappedEnabledIndex(list, currentIndex, rtl ? 1 : -1, options.isDisabled)
       }
     } else if (orientation === 'vertical') {
       if (event.key === 'ArrowDown') {
-        nextIndex = findNextEnabledIndex(currentIndex, 1)
+        nextIndex = findWrappedEnabledIndex(list, currentIndex, 1, options.isDisabled)
       } else if (event.key === 'ArrowUp') {
-        nextIndex = findNextEnabledIndex(currentIndex, -1)
+        nextIndex = findWrappedEnabledIndex(list, currentIndex, -1, options.isDisabled)
       }
     } else if (orientation === 'grid') {
       if (event.key === 'ArrowRight') {
-        nextIndex = findNextEnabledIndex(currentIndex, rtl ? -1 : 1)
+        nextIndex = findWrappedEnabledIndex(list, currentIndex, rtl ? -1 : 1, options.isDisabled)
       } else if (event.key === 'ArrowLeft') {
-        nextIndex = findNextEnabledIndex(currentIndex, rtl ? 1 : -1)
+        nextIndex = findWrappedEnabledIndex(list, currentIndex, rtl ? 1 : -1, options.isDisabled)
       } else if (event.key === 'ArrowDown') {
         const step = detectGridColumns(tablistRef.value, count)
-        nextIndex = findNextEnabledIndex(currentIndex, step)
+        nextIndex = findWrappedEnabledIndex(list, currentIndex, step, options.isDisabled)
       } else if (event.key === 'ArrowUp') {
         const step = detectGridColumns(tablistRef.value, count)
-        nextIndex = findNextEnabledIndex(currentIndex, -step)
+        nextIndex = findWrappedEnabledIndex(list, currentIndex, -step, options.isDisabled)
       }
     }
 
