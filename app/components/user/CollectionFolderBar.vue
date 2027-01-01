@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onScopeDispose, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from '#imports'
+import { useDebouncedTimer } from '../../composables/ui/useDebouncedTimer'
 import SearchField from '../ui/SearchField.vue'
 import UIcon from '../ui/UIcon.vue'
 import type { CollectionFolder } from '../../features/content/api/collectionFolders'
@@ -44,14 +45,7 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 const keywordInput = ref(props.keyword)
-let searchTimer: ReturnType<typeof setTimeout> | null = null
-
-function cancelScheduledSearch() {
-  if (searchTimer !== null) {
-    clearTimeout(searchTimer)
-    searchTimer = null
-  }
-}
+const { schedule: scheduleSearch, cancel: cancelScheduledSearch } = useDebouncedTimer(SEARCH_DEBOUNCE_MS)
 
 watch(() => props.keyword, (next) => {
   if (next !== keywordInput.value) {
@@ -60,16 +54,12 @@ watch(() => props.keyword, (next) => {
   }
 })
 
-onScopeDispose(cancelScheduledSearch)
-
 function onKeywordInput(value: string) {
   const clamped = value.slice(0, COLLECTION_MAX_KEYWORD_LENGTH)
   keywordInput.value = clamped
-  cancelScheduledSearch()
-  searchTimer = setTimeout(() => {
-    searchTimer = null
+  scheduleSearch(() => {
     emit('update:keyword', clamped.trim())
-  }, SEARCH_DEBOUNCE_MS)
+  })
 }
 
 function onKeywordSubmit(value: string) {

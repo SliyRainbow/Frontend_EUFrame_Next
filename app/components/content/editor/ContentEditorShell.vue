@@ -1,15 +1,9 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, toRef } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, toRef } from 'vue'
 import { useI18n } from '#imports'
 import ArticleDownloadSettings from './ArticleDownloadSettings.vue'
 import CommonFieldsForm from './CommonFieldsForm.vue'
-import ContentDraftPreviewDialog from './ContentDraftPreviewDialog.vue'
 import EditorStatusBar from './EditorStatusBar.vue'
-import GalleryImageEditor from './GalleryImageEditor.vue'
-import GameContentEditor from './GameContentEditor.vue'
-import LiteratureChaptersEditor from './LiteratureChaptersEditor.vue'
-import MusicTrackEditor from './MusicTrackEditor.vue'
-import VideoEpisodeEditor from './VideoEpisodeEditor.vue'
 import ModalDialog from '../../ui/ModalDialog.vue'
 import UnsavedChangesGuard from '../../ui/UnsavedChangesGuard.vue'
 import type { ContentDraft } from '../../../features/content/model/draft'
@@ -24,6 +18,13 @@ import { useContentEditor, type UseContentEditorOptions } from '../../../composa
 import { useSiteSettings } from '../../../composables/system/useSiteSettings'
 import { formatBusinessTimestamp } from '../../../utils/dateTime'
 import { resolveErrorMessage } from '../../../utils/errorMessage'
+
+const ContentDraftPreviewDialog = defineAsyncComponent(() => import('./ContentDraftPreviewDialog.vue'))
+const GalleryImageEditor = defineAsyncComponent(() => import('./GalleryImageEditor.vue'))
+const GameContentEditor = defineAsyncComponent(() => import('./GameContentEditor.vue'))
+const LiteratureChaptersEditor = defineAsyncComponent(() => import('./LiteratureChaptersEditor.vue'))
+const MusicTrackEditor = defineAsyncComponent(() => import('./MusicTrackEditor.vue'))
+const VideoEpisodeEditor = defineAsyncComponent(() => import('./VideoEpisodeEditor.vue'))
 
 const props = defineProps<{
   initialDraft: ContentDraft
@@ -342,7 +343,7 @@ onBeforeUnmount(() => {
       @reload="reload"
     />
 
-    <ContentDraftPreviewDialog :open="previewOpen" :draft="draft" @close="previewOpen = false" />
+    <ContentDraftPreviewDialog v-if="previewOpen" :open="previewOpen" :draft="draft" @close="previewOpen = false" />
 
     <ModalDialog :open="confirmingDiscard" data-testid="editor-discard-dialog" icon="i-lucide-undo-2" :title="t('creator.editor.notice.confirmDiscardTitle')" @close="confirmingDiscard = false">
       <p class="ui-dialog-lead">

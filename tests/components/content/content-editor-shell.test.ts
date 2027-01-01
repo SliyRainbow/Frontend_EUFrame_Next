@@ -44,6 +44,8 @@ describe('ContentEditorShell', () => {
       },
       global
     })
+    await vi.dynamicImportSettled()
+    await flushPromises()
 
     await wrapper.get('[data-testid="content-title-input"]').setValue('Launch video')
     await wrapper.get('[data-testid="video-empty-add"]').trigger('click')
@@ -119,6 +121,8 @@ describe('ContentEditorShell', () => {
         },
         global
       })
+      await vi.dynamicImportSettled()
+      await flushPromises()
 
       expect(wrapper.get('[data-testid="game-supported-hosts"]').text()).toContain('百度网盘')
       await wrapper.get('[data-testid="content-title-input"]').setValue('星之旅途')
@@ -155,6 +159,8 @@ describe('ContentEditorShell', () => {
       props: { initialDraft: createContentDraft('MUSIC'), serviceOverrides: { createArticle } },
       global
     })
+    await vi.dynamicImportSettled()
+    await flushPromises()
 
     await wrapper.get('[data-testid="editor-submit"]').trigger('click')
     await flushPromises()
@@ -208,6 +214,8 @@ describe('ContentEditorShell', () => {
         }
       }
     })
+    await vi.dynamicImportSettled()
+    await flushPromises()
 
     // 类型专有的媒体区换成了章节编辑：新小说自带第一章
     expect(wrapper.find('[data-testid="literature-chapters-editor"]').exists()).toBe(true)
@@ -377,6 +385,7 @@ describe('ContentEditorShell', () => {
       expect(wrapper.get('[data-testid="editor-preview"]').attributes('disabled')).toBeUndefined()
 
       await wrapper.get('[data-testid="editor-preview"]').trigger('click')
+      await vi.dynamicImportSettled()
       await flushPromises()
 
       const dialog = document.querySelector('[data-testid="editor-preview-dialog"]')
@@ -427,6 +436,7 @@ describe('ContentEditorShell', () => {
 
     try {
       await wrapper.get('[data-testid="editor-preview"]').trigger('click')
+      await vi.dynamicImportSettled()
       await flushPromises()
 
       const dialog = document.querySelector('[data-testid="editor-preview-dialog"]')
@@ -467,6 +477,7 @@ describe('ContentEditorShell', () => {
 
     try {
       await wrapper.get('[data-testid="editor-preview"]').trigger('click')
+      await vi.dynamicImportSettled()
       await flushPromises()
 
       const dialog = document.querySelector('[data-testid="editor-preview-dialog"]')
@@ -519,6 +530,7 @@ describe('ContentEditorShell', () => {
     })
     try {
       await musicWrapper.get('[data-testid="editor-preview"]').trigger('click')
+      await vi.dynamicImportSettled()
       await flushPromises()
       const musicSection = document.querySelector('[data-testid="editor-preview-type-section"]')?.textContent ?? ''
       expect(musicSection).toContain('Midnight Echoes')
@@ -540,6 +552,7 @@ describe('ContentEditorShell', () => {
     })
     try {
       await galleryWrapper.get('[data-testid="editor-preview"]').trigger('click')
+      await vi.dynamicImportSettled()
       await flushPromises()
       const gallerySection = document.querySelector('[data-testid="editor-preview-type-section"]')?.textContent ?? ''
       expect(gallerySection).toContain('网格')
@@ -568,6 +581,7 @@ describe('ContentEditorShell', () => {
     })
     try {
       await gameWrapper.get('[data-testid="editor-preview"]').trigger('click')
+      await vi.dynamicImportSettled()
       await flushPromises()
       const gameSection = document.querySelector('[data-testid="editor-preview-type-section"]')?.textContent ?? ''
       expect(gameSection).toContain('Starlight Studio')
@@ -610,5 +624,46 @@ describe('ContentEditorShell', () => {
     await flushPromises()
 
     expect(wrapper.get('[data-testid="editor-preview"]').attributes('disabled')).toBeUndefined()
+  })
+
+  it('does not mount ContentDraftPreviewDialog while previewOpen is false and mounts it only when opened', async () => {
+    let previewMountCount = 0
+    const wrapper = mount(ContentEditorShell, {
+      props: {
+        initialDraft: createContentDraft('VIDEO'),
+        serviceOverrides: { autosave: false }
+      },
+      global: {
+        stubs: {
+          ...global.stubs,
+          ContentDraftPreviewDialog: {
+            props: ['open', 'draft'],
+            emits: ['close'],
+            mounted() {
+              previewMountCount += 1
+            },
+            template: '<div data-testid="preview-dialog-stub" :data-open="String(open)"><button data-testid="preview-stub-close" @click="$emit(\'close\')">close</button></div>'
+          }
+        }
+      }
+    })
+    await vi.dynamicImportSettled()
+    await flushPromises()
+
+    expect(previewMountCount).toBe(0)
+    expect(wrapper.find('[data-testid="preview-dialog-stub"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="editor-preview"]').trigger('click')
+    await vi.dynamicImportSettled()
+    await flushPromises()
+
+    expect(previewMountCount).toBe(1)
+    expect(wrapper.get('[data-testid="preview-dialog-stub"]').attributes('data-open')).toBe('true')
+
+    await wrapper.get('[data-testid="preview-stub-close"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="preview-dialog-stub"]').exists()).toBe(false)
+    wrapper.unmount()
   })
 })

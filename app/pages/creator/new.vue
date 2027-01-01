@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRoute, useRouter } from '#imports'
-import ContentEditorShell from '../../components/content/editor/ContentEditorShell.vue'
-import ForumTopicEditor from '../../components/forum/ForumTopicEditor.vue'
 import { useSeo } from '../../composables/ui/useSeo'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { isCreatorPublishTypeEnabled } from '../../features/system/model/sitePolicy'
 import { createSameLayoutPageTransition } from '../../utils/routeTransition'
 import { CONTENT_DRAFT_TYPES, createContentDraft, isContentDraftType, type ContentDraftType } from '../../features/content/model/draft'
 import { CONTENT_TYPE_ICONS } from '../../features/content/presentation/typeIcons'
+
+const ContentEditorShell = defineAsyncComponent(() => import('../../components/content/editor/ContentEditorShell.vue'))
+const ForumTopicEditor = defineAsyncComponent(() => import('../../components/forum/ForumTopicEditor.vue'))
 
 definePageMeta({ layout: 'default', layoutProps: { mode: 'creator' }, middleware: 'auth' })
 
