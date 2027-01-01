@@ -12,6 +12,7 @@ import ActionButton from '../../../ui/ActionButton.vue'
 import LoadErrorState from '../../../ui/LoadErrorState.vue'
 import RichTextContent from '../../../shared/RichTextContent.vue'
 import { useLiteratureReaderPreferences } from '../../../../composables/content/useLiteratureReaderPreferences'
+import { useOutsidePointerDown } from '../../../../composables/ui/useOutsidePointerDown'
 import { useReducedMotion } from '../../../../composables/ui/useReducedMotion'
 import { useRequestScope } from '../../../../composables/ui/useRequestScope'
 import { fetchReviewChapter, fetchReviewChapters } from '../../../../features/content/api/review'
@@ -548,26 +549,21 @@ function onWindowKeydown(event: KeyboardEvent) {
   }
 }
 
+useOutsidePointerDown([tocPopoverRef, tocTriggerWrapRef], () => {
+  tocOpen.value = false
+}, tocOpen, { capture: true })
+
+useOutsidePointerDown([typoPopoverRef, typoTriggerWrapRef], () => {
+  typographyOpen.value = false
+}, typographyOpen, { capture: true })
+
 onMounted(() => {
   window.addEventListener('keydown', onWindowKeydown)
-  document.addEventListener('pointerdown', onDocumentPointerDown, true)
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onWindowKeydown)
-  document.removeEventListener('pointerdown', onDocumentPointerDown, true)
 })
-
-function onDocumentPointerDown(event: PointerEvent) {
-  const target = event.target
-  if (!(target instanceof Node)) return
-  if (tocOpen.value && !tocPopoverRef.value?.contains(target) && !tocTriggerWrapRef.value?.contains(target)) {
-    tocOpen.value = false
-  }
-  if (typographyOpen.value && !typoPopoverRef.value?.contains(target) && !typoTriggerWrapRef.value?.contains(target)) {
-    typographyOpen.value = false
-  }
-}
 </script>
 
 <!-- Material Web components use native named slots; Vue's deprecated slot-attribute rule only targets Vue components. -->
