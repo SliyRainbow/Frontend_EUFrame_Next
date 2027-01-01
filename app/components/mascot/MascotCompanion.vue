@@ -15,7 +15,7 @@ import { CubismCoreModel, loadCubismCore, loadCubismPlayback } from '../../featu
 import type { LoadedMascotAssets, MascotGesture, MascotPhase } from '../../features/mascot/engine/types'
 import { MascotWebGLRenderer } from '../../features/mascot/engine/webglRenderer'
 import { useMascotCompanion } from '../../composables/mascot/useMascotCompanion'
-import { prefersReducedMotion } from '../../composables/ui/useReducedMotion'
+import { useMascotPointerTracking } from '../../composables/mascot/useMascotPointerTracking'
 import MascotAssistantPopover from './MascotAssistantPopover.vue'
 
 const MANIFEST_URL = '/mascot/model/manifest.json'
@@ -25,8 +25,6 @@ const EXPANDED_IDLE_FPS = 18
 const PEEKING_ACTIVE_FPS = 30
 const PEEKING_IDLE_FPS = 12
 const IDLE_AFTER_MS = 3000
-const PEEK_TILT_COS = Math.cos((30 * Math.PI) / 180)
-const PEEK_TILT_SIN = Math.sin((30 * Math.PI) / 180)
 
 const { t } = useI18n()
 const rootEl = ref<HTMLElement | null>(null)
@@ -62,6 +60,23 @@ const companion = useMascotCompanion({
     wakeLoop()
   }
 })
+
+const pointerTracking = useMascotPointerTracking({
+  stageEl,
+  enabled: () => phase.value === 'ready' && !companion.workspaceHidden.value,
+  peeking: () => companion.collapsed.value,
+  invalidateOnSidebarTransition: true,
+  onTarget(target) {
+    if (!behavior) return
+    behavior.target = target
+    lastInteractedAt = performance.now()
+    wakeLoop()
+  },
+  onLeave() {
+    if (behavior) behavior.target = { x: 0, y: 0 }
+  }
+})
+const reducedMotion = pointerTracking.reducedMotion
 
 const signLabel = computed(() => `${companion.signState.value.title} · ${companion.signState.value.subtitle}`)
 
@@ -205,22 +220,38 @@ function scheduleNextTick() {
 function runFrame(now: number) {
   rafId = 0
   if (!shouldAnimate() || !renderer || !behavior) return
-  const reduced = prefersReducedMotion()
+  const reduced = reducedMotion.value
+  const targetSignAlpha = companion.collapsed.value ? 0 : 1
+  const targetHover = companion.collapsed.value && peekHovered.value ? 1 : 0
+
+  if (reduced) {
+    signAlpha = targetSignAlpha
+    peekHoverAmount = targetHover
+    try {
+      behavior.step(1 / 60, {
+        tracking: false,
+        trackingStrength: 1,
+        physicsScale: 1,
+        reducedMotion: true,
+        curious: false
+      })
+      drawSingleFrame()
+      lastRenderAt = now
+    } catch {
+      phase.value = 'fallback'
+      stopLoop()
+    }
+    return
+  }
+
   const dt = lastFrameTime ? Math.min(0.12, (now - lastFrameTime) / 1000) : 1 / 60
   lastFrameTime = now
   physicsAccumulator += dt
 
-  const targetSignAlpha = companion.collapsed.value ? 0 : 1
-  const targetHover = companion.collapsed.value && peekHovered.value ? 1 : 0
-  if (reduced) {
-    signAlpha = targetSignAlpha
-    peekHoverAmount = targetHover
-  } else {
-    signAlpha += (targetSignAlpha - signAlpha) * Math.min(1, dt * 12)
-    if (Math.abs(targetSignAlpha - signAlpha) < 0.008) signAlpha = targetSignAlpha
-    peekHoverAmount += (targetHover - peekHoverAmount) * Math.min(1, dt * 11)
-    if (Math.abs(targetHover - peekHoverAmount) < 0.008) peekHoverAmount = targetHover
-  }
+  signAlpha += (targetSignAlpha - signAlpha) * Math.min(1, dt * 12)
+  if (Math.abs(targetSignAlpha - signAlpha) < 0.008) signAlpha = targetSignAlpha
+  peekHoverAmount += (targetHover - peekHoverAmount) * Math.min(1, dt * 11)
+  if (Math.abs(targetHover - peekHoverAmount) < 0.008) peekHoverAmount = targetHover
 
   try {
     while (physicsAccumulator >= 1 / 60) {
@@ -228,7 +259,7 @@ function runFrame(now: number) {
         tracking: true,
         trackingStrength: 1,
         physicsScale: 1,
-        reducedMotion: reduced,
+        reducedMotion: false,
         curious: companion.collapsed.value && peekHovered.value
       })
       physicsAccumulator -= 1 / 60
@@ -238,7 +269,7 @@ function runFrame(now: number) {
       drawSingleFrame()
       lastRenderAt = now
     }
-    if (!reduced) scheduleNextTick()
+    scheduleNextTick()
   } catch {
     phase.value = 'fallback'
     stopLoop()
@@ -247,12 +278,6 @@ function runFrame(now: number) {
 
 function wakeLoop() {
   if (!shouldAnimate()) return
-  if (prefersReducedMotion()) {
-    signAlpha = companion.collapsed.value ? 0 : 1
-    behavior?.step(1 / 60, { reducedMotion: true })
-    drawSingleFrame()
-    return
-  }
   if (idleTimer) {
     clearTimeout(idleTimer)
     idleTimer = null
@@ -291,7 +316,7 @@ async function ensureModelLoaded() {
       physics: assets.physics
     })
     const createdBehavior = new MascotBehaviorController(playback, createdModel.parameters)
-    const reduced = prefersReducedMotion()
+    const reduced = reducedMotion.value
     for (let warm = 0; warm < 24; warm++) {
       createdBehavior.step(1 / 60, { reducedMotion: reduced })
     }
@@ -307,7 +332,9 @@ async function ensureModelLoaded() {
     await nextTick()
     syncRendererSize()
     drawSingleFrame()
-    wakeLoop()
+    if (!reducedMotion.value) {
+      wakeLoop()
+    }
   } catch {
     if (!disposed && !abort.signal.aborted) {
       phase.value = 'fallback'
@@ -334,39 +361,6 @@ function handleCollapseToPeek() {
   companion.setCollapsed(true)
   lastInteractedAt = performance.now()
   wakeLoop()
-}
-
-function handleWindowPointerMove(event: PointerEvent) {
-  if (!behavior || event.pointerType === 'touch' || !stageEl.value || companion.workspaceHidden.value) {
-    return
-  }
-  const rect = stageEl.value.getBoundingClientRect()
-  if (!rect.width || !rect.height) return
-  const faceX = rect.left + rect.width * (companion.collapsed.value ? 0.62 : 0.5)
-  const faceY = rect.top + rect.height * 0.38
-  const rawX = (event.clientX - faceX) / Math.max(240, window.innerWidth * 0.42)
-  const rawY = (faceY - event.clientY) / Math.max(200, window.innerHeight * 0.42)
-
-  if (companion.collapsed.value) {
-    // 左侧栏向右顺时针歪头 +30° 时将屏幕方向投影回模型局部正交轴，确保探头时视线精准跟随光标
-    const localX = rawX * PEEK_TILT_COS - rawY * PEEK_TILT_SIN
-    const localY = rawX * PEEK_TILT_SIN + rawY * PEEK_TILT_COS
-    behavior.target = {
-      x: Math.max(-1, Math.min(1, localX)),
-      y: Math.max(-1, Math.min(1, localY))
-    }
-  } else {
-    behavior.target = {
-      x: Math.max(-1, Math.min(1, rawX)),
-      y: Math.max(-1, Math.min(1, rawY))
-    }
-  }
-  lastInteractedAt = performance.now()
-  wakeLoop()
-}
-
-function handleDocumentPointerLeave() {
-  if (behavior) behavior.target = { x: 0, y: 0 }
 }
 
 function handleWindowPointerDown(event: PointerEvent) {
@@ -400,7 +394,9 @@ function handleVisibilityChange() {
 watch([() => companion.signState.value, signFocused], () => {
   if (phase.value === 'ready') {
     renderer?.setSign(companion.signState.value, signFocused.value && !companion.collapsed.value)
-    drawSingleFrame()
+    if (!reducedMotion.value) {
+      drawSingleFrame()
+    }
     wakeLoop()
   }
 })
@@ -409,7 +405,9 @@ watch(() => companion.collapsed.value, () => {
   lastInteractedAt = performance.now()
   nextTick(() => {
     syncRendererSize()
-    drawSingleFrame()
+    if (!reducedMotion.value) {
+      drawSingleFrame()
+    }
     wakeLoop()
   })
 })
@@ -421,19 +419,28 @@ watch(() => companion.workspaceHidden.value, (isHidden) => {
     void ensureModelLoaded()
   } else {
     nextTick(() => {
+      pointerTracking.invalidateRect()
       syncRendererSize()
-      drawSingleFrame()
+      if (!reducedMotion.value) {
+        drawSingleFrame()
+      }
       wakeLoop()
     })
   }
 })
 
+watch(reducedMotion, (reduced) => {
+  if (phase.value !== 'ready') return
+  if (reduced) {
+    stopLoop()
+  }
+  wakeLoop()
+})
+
 onMounted(() => {
-  window.addEventListener('pointermove', handleWindowPointerMove, { passive: true })
   window.addEventListener('pointerdown', handleWindowPointerDown, { passive: true })
   window.addEventListener('keydown', handleWindowKeydown)
   window.addEventListener('resize', handleWindowResize)
-  document.addEventListener('pointerleave', handleDocumentPointerLeave)
   document.addEventListener('visibilitychange', handleVisibilityChange)
 
   if (!companion.workspaceHidden.value) {
@@ -450,11 +457,9 @@ onBeforeUnmount(() => {
   disposed = true
   stopLoop()
   loadAbort?.abort()
-  window.removeEventListener('pointermove', handleWindowPointerMove)
   window.removeEventListener('pointerdown', handleWindowPointerDown)
   window.removeEventListener('keydown', handleWindowKeydown)
   window.removeEventListener('resize', handleWindowResize)
-  document.removeEventListener('pointerleave', handleDocumentPointerLeave)
   document.removeEventListener('visibilitychange', handleVisibilityChange)
   renderer?.dispose(true)
   renderer = null
