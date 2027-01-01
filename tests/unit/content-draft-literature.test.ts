@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import LiteratureChaptersEditor from '../../app/components/content/editor/LiteratureChaptersEditor.vue'
+import ContentDraftPreviewDialog from '../../app/components/content/editor/ContentDraftPreviewDialog.vue'
 import * as literatureDraft from '../../app/features/content/model/literatureDraft'
 import {
   LITERATURE_CHAPTER_MAX_BODY,
@@ -17,7 +18,11 @@ import {
   type LiteratureChapterDraft,
   type LiteratureContent
 } from '../../app/features/content/model/literatureDraft'
-import type { ContentDraftValidationIssue } from '../../app/features/content/model/draft'
+import {
+  createContentDraft,
+  type ContentDraftValidationIssue,
+  type LiteratureContentDraft
+} from '../../app/features/content/model/draft'
 
 /** 已保存、正文还没加载的一章 */
 function saved(chapterId: string, title: string, wordCount = 10): LiteratureChapterDraft {
@@ -164,6 +169,144 @@ describe('LiteratureChaptersEditor word-count caching', () => {
       expect(wordCountSpy).toHaveBeenCalledWith(expect.objectContaining({ key: 'chapter:1', bodyHtml: '<p>一二三四五六</p>' }))
       expect(wrapper.get('[data-testid="literature-chapter-word-count"]').text()).toContain('6')
       expect(wrapper.text()).toContain('13')
+      wrapper.unmount()
+    } finally {
+      wordCountSpy.mockRestore()
+    }
+  })
+})
+
+function literatureDraftWith(chapters: LiteratureChapterDraft[]): LiteratureContentDraft {
+  return {
+    ...createContentDraft('LITERATURE'),
+    title: '长篇测试',
+    literature: { chapters }
+  }
+}
+
+const previewDialogStubs = {
+  UIcon: { props: ['name'], template: '<span :data-icon="name" />' },
+  ModalDialog: {
+    props: ['open', 'title'],
+    template: '<div v-if="open" data-testid="editor-preview-dialog"><slot /><slot name="actions" /></div>'
+  },
+  ContentCoverBanner: { props: ['url', 'alt', 'variant'], template: '<img :src="url" :alt="alt" />' },
+  RichTextContent: { props: ['html'], template: '<div data-testid="rich-text-stub">{{ html }}</div>' }
+}
+
+describe('ContentDraftPreviewDialog word-count caching', () => {
+  it('computes each chapter once on open, zero times on tab switches, and only the edited chapter on update', async () => {
+    const ch1 = withLoadedBody(saved('1', '第一章', 2), '<p>一二</p>')
+    const ch2 = withLoadedBody(saved('2', '第二章', 3), '<p>三四五</p>')
+    const ch3 = withLoadedBody(saved('3', '第三章', 4), '<p>六七八九</p>')
+    const wordCountSpy = vi.spyOn(literatureDraft, 'literatureChapterWordCount')
+
+    try {
+      const wrapper = mount(ContentDraftPreviewDialog, {
+        props: {
+          open: false,
+          draft: literatureDraftWith([ch1, ch2, ch3])
+        },
+        global: { stubs: previewDialogStubs }
+      })
+
+      // While closed, ModalDialog guards the slot with v-if="open" so word counts stay lazy
+      expect(wordCountSpy).toHaveBeenCalledTimes(0)
+
+      // Opening the preview computes each chapter exactly once
+      await wrapper.setProps({ open: true })
+      expect(wordCountSpy).toHaveBeenCalledTimes(3)
+      expect(wrapper.get('[data-testid="editor-preview-literature-summary"]').text()).toContain('9')
+      wordCountSpy.mockClear()
+
+      // Switching chapter tabs triggers zero word-count recomputations
+      await wrapper.get('[data-testid="editor-preview-chapter-1"]').trigger('click')
+      await wrapper.get('[data-testid="editor-preview-chapter-2"]').trigger('click')
+      await wrapper.get('[data-testid="editor-preview-chapter-0"]').trigger('click')
+      expect(wordCountSpy).toHaveBeenCalledTimes(0)
+
+      // Editing a single chapter recomputes only that chapter
+      const editedCh2 = { ...ch2, bodyHtml: '<p>三四五六七</p>' }
+      await wrapper.setProps({ draft: literatureDraftWith([ch1, editedCh2, ch3]) })
+      expect(wordCountSpy).toHaveBeenCalledTimes(1)
+      expect(wordCountSpy).toHaveBeenCalledWith(expect.objectContaining({ key: 'chapter:2', bodyHtml: '<p>三四五六七</p>' }))
+      expect(wrapper.get('[data-testid="editor-preview-literature-summary"]').text()).toContain('11')
+      wordCountSpy.mockClear()
+
+      // Removing a chapter prunes its cache entry without recomputing remaining chapters
+      await wrapper.setProps({ draft: literatureDraftWith([ch1, editedCh2]) })
+      expect(wordCountSpy).toHaveBeenCalledTimes(0)
+      expect(wrapper.get('[data-testid="editor-preview-literature-summary"]').text()).toContain('7')
+
+      wrapper.unmount()
+    } finally {
+      wordCountSpy.mockRestore()
+    }
+  })
+
+  it('invalidates unloaded chapters when server wordCount changes or bodyHtml loads', async () => {
+    const unloaded = saved('10', '未加载章', 120)
+    const loaded = withLoadedBody(saved('11', '已加载章', 5), '<p>一二三四五</p>')
+    const wordCountSpy = vi.spyOn(literatureDraft, 'literatureChapterWordCount')
+
+    try {
+      const wrapper = mount(ContentDraftPreviewDialog, {
+        props: {
+          open: true,
+          draft: literatureDraftWith([unloaded, loaded])
+        },
+        global: { stubs: previewDialogStubs }
+      })
+
+      expect(wordCountSpy).toHaveBeenCalledTimes(2)
+      expect(wrapper.get('[data-testid="editor-preview-literature-summary"]').text()).toContain('125')
+      wordCountSpy.mockClear()
+
+      // Server wordCount update on unloaded chapter invalidates only that chapter
+      const updatedServerCount = { ...unloaded, wordCount: 250 }
+      await wrapper.setProps({ draft: literatureDraftWith([updatedServerCount, loaded]) })
+      expect(wordCountSpy).toHaveBeenCalledTimes(1)
+      expect(wordCountSpy).toHaveBeenCalledWith(expect.objectContaining({ key: 'chapter:10', wordCount: 250 }))
+      expect(wrapper.get('[data-testid="editor-preview-literature-summary"]').text()).toContain('255')
+      wordCountSpy.mockClear()
+
+      // Loading bodyHtml invalidates only that chapter
+      const nowLoaded = withLoadedBody(updatedServerCount, '<p>十个字的正文内容测试</p>')
+      await wrapper.setProps({ draft: literatureDraftWith([nowLoaded, loaded]) })
+      expect(wordCountSpy).toHaveBeenCalledTimes(1)
+      expect(wordCountSpy).toHaveBeenCalledWith(expect.objectContaining({ key: 'chapter:10', bodyHtml: '<p>十个字的正文内容测试</p>' }))
+      expect(wrapper.get('[data-testid="editor-preview-literature-summary"]').text()).toContain('15')
+
+      wrapper.unmount()
+    } finally {
+      wordCountSpy.mockRestore()
+    }
+  })
+
+  it('avoids rescanning a 200-chapter loaded draft across open and ten tab switches', async () => {
+    const chapterBody = `<p>${'文学预览正文测试内容'.repeat(200)}</p>`
+    const chapters = Array.from({ length: 200 }, (_, index) => (
+      withLoadedBody(saved(String(index + 1), `第 ${index + 1} 章`, 2000), chapterBody)
+    ))
+    const wordCountSpy = vi.spyOn(literatureDraft, 'literatureChapterWordCount')
+
+    try {
+      const wrapper = mount(ContentDraftPreviewDialog, {
+        props: {
+          open: true,
+          draft: literatureDraftWith(chapters)
+        },
+        global: { stubs: previewDialogStubs }
+      })
+
+      expect(wordCountSpy).toHaveBeenCalledTimes(200)
+      wordCountSpy.mockClear()
+
+      for (let tab = 1; tab <= 10; tab += 1) {
+        await wrapper.get(`[data-testid="editor-preview-chapter-${tab}"]`).trigger('click')
+      }
+
+      expect(wordCountSpy).toHaveBeenCalledTimes(0)
       wrapper.unmount()
     } finally {
       wordCountSpy.mockRestore()

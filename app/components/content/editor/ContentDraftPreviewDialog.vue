@@ -33,9 +33,38 @@ const isLiterature = computed(() => props.draft.type === 'LITERATURE')
 const literatureChapters = computed<readonly LiteratureChapterDraft[]>(() => (
   props.draft.type === 'LITERATURE' ? props.draft.literature.chapters : []
 ))
-const totalLiteratureWords = computed(() => (
-  literatureChapters.value.reduce((sum, chapter) => sum + literatureChapterWordCount(chapter), 0)
-))
+const wordCountCache = new Map<string, { bodyHtml: string | null, wordCount: number, count: number }>()
+const chapterWordCounts = computed<Map<string, number>>(() => {
+  const counts = new Map<string, number>()
+  const activeKeys = new Set<string>()
+  for (const chapter of literatureChapters.value) {
+    activeKeys.add(chapter.key)
+    const cached = wordCountCache.get(chapter.key)
+    if (
+      cached
+      && cached.bodyHtml === chapter.bodyHtml
+      && (chapter.bodyHtml !== null || cached.wordCount === chapter.wordCount)
+    ) {
+      counts.set(chapter.key, cached.count)
+      continue
+    }
+    const count = literatureChapterWordCount(chapter)
+    wordCountCache.set(chapter.key, { bodyHtml: chapter.bodyHtml, wordCount: chapter.wordCount, count })
+    counts.set(chapter.key, count)
+  }
+  for (const key of wordCountCache.keys()) {
+    if (!activeKeys.has(key)) wordCountCache.delete(key)
+  }
+  return counts
+})
+function wordCountOf(chapter: LiteratureChapterDraft): number {
+  return chapterWordCounts.value.get(chapter.key) ?? literatureChapterWordCount(chapter)
+}
+const totalLiteratureWords = computed(() => {
+  let sum = 0
+  for (const count of chapterWordCounts.value.values()) sum += count
+  return sum
+})
 const selectedChapter = computed<LiteratureChapterDraft | null>(() => {
   const chapters = literatureChapters.value
   if (!chapters.length) return null
@@ -214,7 +243,7 @@ function handleCoverError() {
                   @click="selectedChapterKey = chapter.key"
                 >
                   <span class="truncate">{{ index + 1 }}. {{ chapter.title.trim() || t('creator.literature.chapters.untitled') }}</span>
-                  <span class="shrink-0 opacity-80">· {{ t('creator.literature.chapters.words', { count: literatureChapterWordCount(chapter) }) }}</span>
+                  <span class="shrink-0 opacity-80">· {{ t('creator.literature.chapters.words', { count: wordCountOf(chapter) }) }}</span>
                 </button>
               </li>
             </ul>
@@ -229,7 +258,7 @@ function handleCoverError() {
                   {{ selectedChapter.title.trim() || t('creator.literature.chapters.untitled') }}
                 </h5>
                 <span class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
-                  {{ t('creator.literature.chapters.words', { count: literatureChapterWordCount(selectedChapter) }) }}
+                  {{ t('creator.literature.chapters.words', { count: wordCountOf(selectedChapter) }) }}
                 </span>
               </div>
 
