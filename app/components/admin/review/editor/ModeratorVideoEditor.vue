@@ -4,7 +4,7 @@
  * - 以分集（P1..Pn）为聚合单元，在同一张分集卡片内直观对照并管理「分集标题 + 视频片源 + 可选分集海报 + 多语字幕轨（VTT/SRT/ASS/SSA）」；
  * - 每项媒体资源右侧直接附带下载门槛选择框，上传新字幕时自动识别格式与双语/语种标签，彻底消除原先扁平媒体表与附件表的割裂感。
  */
-import { inject } from 'vue'
+import { computed, inject } from 'vue'
 import { useI18n } from '#imports'
 import { useModeratorAssetUpload } from '../../../../composables/admin/useModeratorAssetUpload'
 import { swapAdjacentItem, useModeratorMediaEditor } from '../../../../composables/admin/useModeratorMediaEditor'
@@ -19,6 +19,13 @@ import {
   type VideoEpisodeDraft,
   type VideoSubtitleDraft
 } from '../../../../features/content/model/videoDraft'
+import {
+  applySubtitleLanguageChange,
+  buildSubtitleLanguageOptions,
+  mergeReplacedSubtitleMetadata,
+  removeSubtitleTrackWithFallback,
+  type SubtitleLanguageOption
+} from '../../../../features/content/model/videoSubtitleHelpers'
 import { textOf } from '../../../../utils/controlValue'
 
 const props = withDefaults(defineProps<{
@@ -47,22 +54,15 @@ const { policyOptions, policyOf, setPolicy, assetLabel } = useModeratorMediaEdit
   onPolicyChange: (assetId, policy) => emit('update:policy', assetId, policy)
 })
 
-function defaultLabelForLanguage(languageTag: string): string {
-  const matched = SUBTITLE_LANGUAGE_CODES.find(code => code.toLowerCase() === languageTag.trim().toLowerCase())
-  if (!matched || matched === 'und') return ''
-  return t(`creator.video.subtitles.languages.${matched}`)
-}
-
-function languageOptionsFor(currentTag: string): Array<{ value: string, label: string }> {
-  const options: Array<{ value: string, label: string }> = SUBTITLE_LANGUAGE_CODES.map(code => ({
+const baseLanguageOptions = computed<SubtitleLanguageOption[]>(() =>
+  SUBTITLE_LANGUAGE_CODES.map(code => ({
     value: code,
     label: t(`creator.video.subtitles.languages.${code}`)
   }))
-  const trimmed = currentTag.trim()
-  if (trimmed && !options.some(opt => opt.value.toLowerCase() === trimmed.toLowerCase())) {
-    options.unshift({ value: trimmed, label: trimmed })
-  }
-  return options
+)
+
+function languageOptionsFor(currentTag: string): SubtitleLanguageOption[] {
+  return buildSubtitleLanguageOptions(currentTag, baseLanguageOptions.value)
 }
 
 function updateEpisode(index: number, patch: Partial<VideoEpisodeDraft>) {
@@ -171,16 +171,15 @@ function clearEpisodePoster(episodeIndex: number) {
 }
 
 function buildSubtitleDraft(existingSubtitles: VideoSubtitleDraft[], assetId: string, filename: string): VideoSubtitleDraft {
-  const created = createVideoSubtitle(existingSubtitles)
-  const inferred = inferSubtitleMetadataFromFilename(filename)
-  const targetLanguage = inferred.languageTag ?? created.languageTag
-  created.assetId = assetId
-  if (inferred.format) created.format = inferred.format
-  created.languageTag = targetLanguage
-  created.label = inferred.bilingual
-    ? t('creator.video.subtitles.bilingualZhEn')
-    : defaultLabelForLanguage(targetLanguage)
-  return created
+  return mergeReplacedSubtitleMetadata(
+    createVideoSubtitle(existingSubtitles),
+    {
+      assetId,
+      ...inferSubtitleMetadataFromFilename(filename),
+      bilingualLabel: t('creator.video.subtitles.bilingualZhEn')
+    },
+    baseLanguageOptions.value
+  )
 }
 
 function addEpisodeSubtitle(episodeIndex: number) {
@@ -218,19 +217,19 @@ function addEpisodeSubtitlesFromLibrary(episodeIndex: number) {
 function applyReplacedSubtitle(episodeIndex: number, subtitleIndex: number, assetId: string, filename: string, previousPolicy: DownloadPolicy) {
   const current = props.episodes[episodeIndex]?.subtitles[subtitleIndex]
   if (!current) return
-  const inferred = inferSubtitleMetadataFromFilename(filename)
-  const previousAutoLabel = defaultLabelForLanguage(current.languageTag)
-  const canReplaceLabel = !current.label.trim() || current.label.trim() === previousAutoLabel
-  const targetLanguage = inferred.languageTag ?? current.languageTag
-  const nextLabel = canReplaceLabel
-    ? (inferred.bilingual ? t('creator.video.subtitles.bilingualZhEn') : defaultLabelForLanguage(targetLanguage))
-    : current.label
-  patchSubtitle(episodeIndex, subtitleIndex, {
-    assetId,
-    ...(inferred.format ? { format: inferred.format } : {}),
-    languageTag: targetLanguage,
-    label: nextLabel
-  })
+  patchSubtitle(
+    episodeIndex,
+    subtitleIndex,
+    mergeReplacedSubtitleMetadata(
+      current,
+      {
+        assetId,
+        ...inferSubtitleMetadataFromFilename(filename),
+        bilingualLabel: t('creator.video.subtitles.bilingualZhEn')
+      },
+      baseLanguageOptions.value
+    )
+  )
   emit('update:policy', assetId, previousPolicy)
 }
 
@@ -272,12 +271,11 @@ function patchSubtitle(episodeIndex: number, subtitleIndex: number, patch: Parti
 function updateSubtitleLanguage(episodeIndex: number, subtitleIndex: number, nextLang: string) {
   const current = props.episodes[episodeIndex]?.subtitles[subtitleIndex]
   if (!current) return
-  const prevAuto = defaultLabelForLanguage(current.languageTag)
-  const syncLabel = !current.label.trim() || current.label.trim() === prevAuto
-  patchSubtitle(episodeIndex, subtitleIndex, {
-    languageTag: nextLang,
-    ...(syncLabel ? { label: defaultLabelForLanguage(nextLang) } : {})
-  })
+  patchSubtitle(
+    episodeIndex,
+    subtitleIndex,
+    applySubtitleLanguageChange(current, nextLang, baseLanguageOptions.value)
+  )
 }
 
 function toggleDefaultSubtitle(episodeIndex: number, subtitleIndex: number) {
@@ -296,11 +294,9 @@ function toggleDefaultSubtitle(episodeIndex: number, subtitleIndex: number) {
 function removeSubtitle(episodeIndex: number, subtitleIndex: number) {
   const ep = props.episodes[episodeIndex]
   if (!ep) return
-  const remaining = ep.subtitles.filter((_, idx) => idx !== subtitleIndex)
-  if (remaining.length > 0 && !remaining.some(item => item.defaultSubtitle)) {
-    remaining[0] = { ...remaining[0]!, defaultSubtitle: true }
-  }
-  updateEpisode(episodeIndex, { subtitles: remaining })
+  updateEpisode(episodeIndex, {
+    subtitles: removeSubtitleTrackWithFallback(ep.subtitles, subtitleIndex)
+  })
 }
 </script>
 
