@@ -15,6 +15,13 @@ interface CarouselAutoplayOptions {
   onAdvance: () => void
 }
 
+/** 判断焦点是否已离开当前容器（移出到外部节点、非节点目标或窗口外）。 */
+export function hasFocusLeftContainer(event: FocusEvent): boolean {
+  const container = event.currentTarget
+  const nextTarget = event.relatedTarget
+  return !(container instanceof HTMLElement && nextTarget instanceof Node && container.contains(nextTarget))
+}
+
 /** 轮播与装饰性进度共用时钟，暂停期间保留已经经过的展示时间。 */
 export function useCarouselAutoplay(options: CarouselAutoplayOptions) {
   const progress = shallowRef<CarouselAutoplayProgress>({ durationMs: options.intervalMs, elapsedMs: 0, running: false, revision: 0 })

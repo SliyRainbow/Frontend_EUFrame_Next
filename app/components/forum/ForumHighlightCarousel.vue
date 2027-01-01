@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import CarouselPagination from '../content/common/CarouselPagination.vue'
-import { useCarouselAutoplay } from '../../composables/ui/useCarouselAutoplay'
+import { hasFocusLeftContainer, useCarouselAutoplay } from '../../composables/ui/useCarouselAutoplay'
 import { useCarouselSwipe } from '../../composables/ui/useCarouselSwipe'
 import { useReducedMotion } from '../../composables/ui/useReducedMotion'
 import { vImageFailure } from '../../utils/imageFailure'
@@ -43,7 +43,7 @@ function select(index: number) {
   if (restoreFocus) void nextTick(() => stage.value?.querySelector<HTMLElement>('[data-testid="forum-highlight-link"]')?.focus({ preventScroll: true }))
 }
 function onFocusOut(event: FocusEvent) {
-  if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) focused.value = false
+  if (hasFocusLeftContainer(event)) focused.value = false
 }
 function position(index: number) {
   const offset = (index - active.value + items.value.length) % items.value.length

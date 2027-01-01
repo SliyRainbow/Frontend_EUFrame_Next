@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { defineComponent, h, ref } from 'vue'
-import { useCarouselAutoplay } from '../../app/composables/ui/useCarouselAutoplay'
+import { hasFocusLeftContainer, useCarouselAutoplay } from '../../app/composables/ui/useCarouselAutoplay'
 
 function mountAutoplay() {
   const enabled = ref(true)
@@ -206,4 +206,38 @@ it('stops active timers and resets elapsedMs if reduced motion turns on mid-sess
     await vi.advanceTimersByTimeAsync(1)
     expect(autoplay.onAdvance).toHaveBeenCalledTimes(1)
   } finally { autoplay.wrapper.unmount() }
+})
+
+describe('hasFocusLeftContainer', () => {
+  function createFocusEvent(currentTarget: EventTarget | null, relatedTarget: EventTarget | null) {
+    const event = new FocusEvent('focusout', { relatedTarget })
+    Object.defineProperty(event, 'currentTarget', { value: currentTarget })
+    return event
+  }
+
+  it('returns false when focus moves to a descendant or stays on the container itself', () => {
+    const container = document.createElement('section')
+    const child = document.createElement('button')
+    container.append(child)
+
+    expect(hasFocusLeftContainer(createFocusEvent(container, child))).toBe(false)
+    expect(hasFocusLeftContainer(createFocusEvent(container, container))).toBe(false)
+  })
+
+  it('returns true when focus moves outside the container, to null, or to a non-Node target', () => {
+    const container = document.createElement('section')
+    const outside = document.createElement('button')
+
+    expect(hasFocusLeftContainer(createFocusEvent(container, outside))).toBe(true)
+    expect(hasFocusLeftContainer(createFocusEvent(container, null))).toBe(true)
+    expect(hasFocusLeftContainer(createFocusEvent(container, window))).toBe(true)
+  })
+
+  it('returns safely without throwing when currentTarget is not an HTMLElement', () => {
+    const child = document.createElement('button')
+
+    expect(hasFocusLeftContainer(createFocusEvent(null, child))).toBe(true)
+    expect(hasFocusLeftContainer(createFocusEvent(window, child))).toBe(true)
+    expect(hasFocusLeftContainer(createFocusEvent(document, child))).toBe(true)
+  })
 })

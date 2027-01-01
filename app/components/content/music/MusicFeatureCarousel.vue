@@ -12,7 +12,7 @@ import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
 import ContentPublisherAvatar from '../common/ContentPublisherAvatar.vue'
 import ContentCoverScrim from '../common/ContentCoverScrim.vue'
 import { useCarouselSwipe } from '../../../composables/ui/useCarouselSwipe'
-import { useCarouselAutoplay } from '../../../composables/ui/useCarouselAutoplay'
+import { hasFocusLeftContainer, useCarouselAutoplay } from '../../../composables/ui/useCarouselAutoplay'
 import ContentCardTags from '../common/ContentCardTags.vue'
 import { parseCssDurationMs } from '../../../utils/uiMotion'
 
@@ -117,7 +117,7 @@ async function selectPreview(index: number) {
 }
 
 function onFocusOut(event: FocusEvent) {
-  if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) focused.value = false
+  if (hasFocusLeftContainer(event)) focused.value = false
 }
 
 watch(() => items.value.map(item => item.id), (ids, previous) => {
