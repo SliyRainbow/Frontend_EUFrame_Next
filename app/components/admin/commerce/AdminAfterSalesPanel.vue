@@ -2,7 +2,7 @@
 /**
  * 售后裁定面板：集中处理申请平台介入的售后纠纷及失败退款重试。
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { useI18n, useRoute, useRouter, useRuntimeConfig } from '#imports'
 import PageHeader from '../../ui/PageHeader.vue'
 import AdminListToolbar, { type AdminToolbarTab } from '../AdminListToolbar.vue'
@@ -10,7 +10,6 @@ import DataTable, { type AdminTableColumn } from '../DataTable.vue'
 import LoadErrorState from '../../ui/LoadErrorState.vue'
 import PaginationBar from '../../shared/PaginationBar.vue'
 import AdminCommerceStatus from './AdminCommerceStatus.vue'
-import AdminAfterSaleDetailDialog from './AdminAfterSaleDetailDialog.vue'
 import { useAdminNavBadges } from '../../../composables/admin/useAdminNavBadges'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
@@ -21,6 +20,8 @@ import type { AfterSale, AfterSaleStatus } from '../../../features/commerce/mode
 import { formatOrderTime } from '../../../features/commerce/presentation/order'
 import { useMoneyFormatter } from '../../../composables/commerce/useMoneyFormatter'
 import { isValidId, routeParamId } from '../../../utils/id'
+
+const AdminAfterSaleDetailDialog = defineAsyncComponent(() => import('./AdminAfterSaleDetailDialog.vue'))
 
 const PAGE = 'admin.afterSales'
 const PAGE_SIZE = 20
@@ -59,8 +60,13 @@ const loadFailed = ref(false)
 const { sessionKey, isAuthenticated, isAdministrator } = useAuthSession()
 const requestedId = computed(idFromQuery)
 const viewingId = computed(() => isAuthenticated.value && isAdministrator.value ? requestedId.value : null)
+const detailMounted = ref(viewingId.value !== null)
 const reads = useRequestScope(computed(() => JSON.stringify([sessionKey.value, filter.value])))
 let mounted = false
+
+watch(viewingId, (id) => {
+  if (id !== null) detailMounted.value = true
+}, { flush: 'sync' })
 
 watch(sessionKey, () => {
   rows.value = []
@@ -259,7 +265,7 @@ onMounted(() => { mounted = true; void load(1) })
     </div>
 
     <ClientOnly>
-      <AdminAfterSaleDetailDialog :after-sale-id="viewingId" @close="closeDetail" @changed="onAfterSaleChanged" />
+      <AdminAfterSaleDetailDialog v-if="detailMounted" :after-sale-id="viewingId" @close="closeDetail" @changed="onAfterSaleChanged" />
     </ClientOnly>
   </section>
 </template>

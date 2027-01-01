@@ -199,6 +199,7 @@ describe('AdminCommerceOrdersPage', () => {
     expect(wrapper.find('[data-testid="admin-order-detail-drawer"]').exists()).toBe(false)
 
     await wrapper.get('[data-testid="admin-orders-view-42"]').trigger('click')
+    await vi.dynamicImportSettled()
     await flushPromises()
 
     expect(api.fetchAdminOrder).toHaveBeenCalledWith('42', expect.anything())
@@ -208,6 +209,36 @@ describe('AdminCommerceOrdersPage', () => {
     const drawer = wrapper.get('[data-testid="admin-order-detail-drawer"]')
     expect(drawer.text()).toContain('EU20260922001')
     expect(drawer.text()).toContain('夜流微光')
+  })
+
+  it('defers mounting the order detail panel until first open and handles subsequent opens cleanly', async () => {
+    api.fetchAdminOrder
+      .mockResolvedValueOnce({ order: order({ id: '42', orderNo: 'EU20260922001' }), timeline: [], payments: [], afterSales: [], refunds: [] })
+      .mockResolvedValueOnce({ order: order({ id: '43', orderNo: 'EU20260922002' }), timeline: [], payments: [], afterSales: [], refunds: [] })
+    const wrapper = mount(OrdersPage, { global })
+    await flushPromises()
+
+    expect(wrapper.findComponent({ name: 'AdminOrderDetailPanel' }).exists()).toBe(false)
+    expect(api.fetchAdminOrder).not.toHaveBeenCalled()
+
+    await wrapper.get('[data-testid="admin-orders-view-42"]').trigger('click')
+    await vi.dynamicImportSettled()
+    await flushPromises()
+
+    expect(wrapper.findComponent({ name: 'AdminOrderDetailPanel' }).exists()).toBe(true)
+    expect(api.fetchAdminOrder).toHaveBeenCalledWith('42', expect.anything())
+    expect(wrapper.get('[data-testid="admin-order-detail-drawer"]').text()).toContain('EU20260922001')
+
+    await wrapper.get('[data-testid="admin-order-drawer-close"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.findComponent({ name: 'AdminOrderDetailPanel' }).exists()).toBe(false)
+
+    await wrapper.get('[data-testid="admin-orders-view-43"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.findComponent({ name: 'AdminOrderDetailPanel' }).exists()).toBe(true)
+    expect(api.fetchAdminOrder).toHaveBeenLastCalledWith('43', expect.anything())
+    expect(wrapper.get('[data-testid="admin-order-detail-drawer"]').text()).toContain('EU20260922002')
   })
 })
 

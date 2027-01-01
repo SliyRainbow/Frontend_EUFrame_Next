@@ -134,14 +134,23 @@ describe('AdminCommerceProductsPage · review detail', () => {
     api.fetchAdminProducts.mockResolvedValue(pageOf([listing]))
   })
 
+  async function settleAsyncDetail() {
+    await vi.dynamicImportSettled()
+    await flushPromises()
+  }
+
   it('shows the cover in the row and opens the whole listing the buyer would see', async () => {
     const wrapper = mount(ProductsPage, { global })
     await flushPromises()
 
+    expect(wrapper.findComponent({ name: 'AdminProductDetailDialog' }).exists()).toBe(false)
     expect(wrapper.get('[data-testid="admin-products-thumbnail-1"] img').attributes('src')).toBe('https://cdn.example.com/cover.png')
     expect(wrapper.get('tbody tr').text()).toContain('2 张图')
 
     await wrapper.get('[data-testid="admin-products-view-1"]').trigger('click')
+    await settleAsyncDetail()
+
+    expect(wrapper.findComponent({ name: 'AdminProductDetailDialog' }).exists()).toBe(true)
 
     // 每次都从 wrapper 重新查：Teleport 打桩后弹层重渲染会换掉节点，缓存的 DOMWrapper 会失联
     const detail = () => wrapper.get('[data-testid="admin-product-detail"]')
@@ -168,12 +177,14 @@ describe('AdminCommerceProductsPage · review detail', () => {
     await flushPromises()
 
     await wrapper.get('[data-testid="admin-products-view-1"]').trigger('click')
+    await settleAsyncDetail()
     await wrapper.get('[data-testid="admin-product-detail-approve"]').trigger('click')
     await flushPromises()
 
     expect(api.approveProduct).toHaveBeenCalledWith('1', '', expect.anything())
     expect(api.fetchAdminProducts).toHaveBeenCalledTimes(2)
     expect(wrapper.find('[data-testid="admin-product-detail"]').exists()).toBe(false)
+    expect(wrapper.findComponent({ name: 'AdminProductDetailDialog' }).exists()).toBe(true)
   })
 
   it('asks for a reason before rejecting from the detail', async () => {
@@ -181,6 +192,7 @@ describe('AdminCommerceProductsPage · review detail', () => {
     await flushPromises()
 
     await wrapper.get('[data-testid="admin-products-view-1"]').trigger('click')
+    await settleAsyncDetail()
     await wrapper.get('[data-testid="admin-product-detail-reject"]').trigger('click')
 
     expect(api.rejectProduct).not.toHaveBeenCalled()
@@ -190,17 +202,26 @@ describe('AdminCommerceProductsPage · review detail', () => {
 
   it('falls back to the cover without a gallery and says so when there is no image at all', async () => {
     api.fetchAdminProducts.mockResolvedValue(pageOf([
-      product({ id: '1', imageUrls: [], coverUrl: 'https://cdn.example.com/cover.png' }),
-      product({ id: '2', imageUrls: [], coverUrl: null, status: 'LISTED' })
+      product({ id: '1', title: '有封面商品', imageUrls: [], coverUrl: 'https://cdn.example.com/cover.png' }),
+      product({ id: '2', title: '无图商品', imageUrls: [], coverUrl: null, status: 'LISTED' })
     ]))
     const wrapper = mount(ProductsPage, { global })
     await flushPromises()
 
+    expect(wrapper.findComponent({ name: 'AdminProductDetailDialog' }).exists()).toBe(false)
+
     await wrapper.get('[data-testid="admin-products-view-1"]').trigger('click')
+    await settleAsyncDetail()
+    expect(wrapper.findComponent({ name: 'AdminProductDetailDialog' }).exists()).toBe(true)
     expect(wrapper.get('[data-testid="admin-product-detail-main-image"]').attributes('href')).toBe('https://cdn.example.com/cover.png')
     expect(wrapper.find('[data-testid="admin-product-detail-gallery"]').exists()).toBe(false)
 
+    await wrapper.get('[data-testid="admin-product-detail"] .ui-dialog-btn--text').trigger('click')
+    expect(wrapper.find('[data-testid="admin-product-detail"]').exists()).toBe(false)
+    expect(wrapper.findComponent({ name: 'AdminProductDetailDialog' }).exists()).toBe(true)
+
     await wrapper.get('[data-testid="admin-products-view-2"]').trigger('click')
+    expect(wrapper.get('[data-testid="admin-product-detail"]').attributes('aria-label')).toBe('无图商品')
     expect(wrapper.find('[data-testid="admin-product-detail-no-image"]').exists()).toBe(true)
     // 审核队列之外没有通过/驳回可点
     expect(wrapper.find('[data-testid="admin-product-detail-approve"]').exists()).toBe(false)

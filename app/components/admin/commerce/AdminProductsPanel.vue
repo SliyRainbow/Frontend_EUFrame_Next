@@ -10,7 +10,6 @@ import DataTable, { type AdminTableColumn } from '../DataTable.vue'
 import LoadErrorState from '../../ui/LoadErrorState.vue'
 import ModalDialog from '../../ui/ModalDialog.vue'
 import PaginationBar from '../../shared/PaginationBar.vue'
-import AdminProductDetailDialog from './AdminProductDetailDialog.vue'
 import AdminProductCategorySelect from './AdminProductCategorySelect.vue'
 import { safeImageUrl } from '../../../utils/safeUrl'
 import { useAdminNavBadges } from '../../../composables/admin/useAdminNavBadges'
@@ -62,6 +61,7 @@ const reason = ref('')
 const editing = ref<AdminProduct | null>(null)
 const editForm = ref({ title: '', subtitle: '', description: '', coverUrl: '', categoryId: '' })
 const ContentRichTextEditor = defineAsyncComponent(() => import('../../content/editor/ContentRichTextEditor.vue'))
+const AdminProductDetailDialog = defineAsyncComponent(() => import('./AdminProductDetailDialog.vue'))
 
 const categories = ref<AdminProductCategory[] | null>(null)
 const categoriesLoading = ref(false)
@@ -70,10 +70,15 @@ const categoryNotice = ref<{ kind: 'retired', name: string } | { kind: 'missing'
 
 const deleting = ref<AdminProduct | null>(null)
 const viewing = ref<AdminProduct | null>(null)
+const detailMounted = ref(false)
 const { sessionKey } = useAuthSession()
 const reads = useRequestScope(() => JSON.stringify([sessionKey.value, status.value, page.value]))
 const writes = useRequestScope(sessionKey)
 const categoryReads = useRequestScope(sessionKey)
+
+watch(viewing, (product) => {
+  if (product !== null) detailMounted.value = true
+}, { flush: 'sync' })
 
 watch(sessionKey, () => {
   rows.value = []; totalPages.value = 0; totalElements.value = 0; page.value = 1
@@ -415,6 +420,7 @@ onMounted(() => { void load() })
     </div>
 
     <AdminProductDetailDialog
+      v-if="detailMounted"
       :product="viewing"
       :busy="busyId !== null"
       @close="viewing = null"

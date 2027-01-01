@@ -119,11 +119,16 @@ async function typeInto(wrapper: ReturnType<typeof mount>, testid: string, value
   await field.trigger('input')
 }
 
+async function settleAsyncDetail() {
+  await vi.dynamicImportSettled()
+  await flushPromises()
+}
+
 async function openFromAddressBar(detail: AfterSaleDetail) {
   setMockRoute({ path: '/admin/commerce/after-sales', query: { id: detail.afterSale.id } })
   api.fetchAdminAfterSale.mockResolvedValue(detail)
   const wrapper = mount(AfterSalesPage, { global })
-  await flushPromises()
+  await settleAsyncDetail()
   return wrapper
 }
 
@@ -132,7 +137,7 @@ it('can retry a failed detail request from the open dialog', async () => {
   api.fetchAdminAfterSales.mockResolvedValue(pageOf([]))
   api.fetchAdminAfterSale.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(detailOf(afterSale()))
   const wrapper = mount(AfterSalesPage, { global })
-  await flushPromises()
+  await settleAsyncDetail()
   await wrapper.get('[data-testid="admin-after-sale-load-retry"]').trigger('click')
   await flushPromises()
   expect(wrapper.find('[data-testid="admin-after-sale-view"]').exists()).toBe(true)
@@ -247,14 +252,25 @@ describe('AdminCommerceAfterSalesPage', () => {
     const wrapper = mount(AfterSalesPage, { global })
     await flushPromises()
 
+    expect(wrapper.findComponent({ name: 'AdminAfterSaleDetailDialog' }).exists()).toBe(false)
+    expect(api.fetchAdminAfterSale).not.toHaveBeenCalled()
+
     await wrapper.get('[data-testid="admin-after-sales-view-501"]').trigger('click')
-    await flushPromises()
+    await settleAsyncDetail()
+    expect(wrapper.findComponent({ name: 'AdminAfterSaleDetailDialog' }).exists()).toBe(true)
     expect(useRouter().replace).toHaveBeenLastCalledWith({ query: expect.objectContaining({ id: '501' }) })
     expect(wrapper.find('[data-testid="admin-after-sale-view"]').exists()).toBe(true)
 
     await wrapper.get('[data-testid="admin-after-sale-close"]').trigger('click')
     expect(useRouter().replace).toHaveBeenLastCalledWith({ query: expect.objectContaining({ id: undefined }) })
     expect(wrapper.find('[data-testid="admin-after-sale-view"]').exists()).toBe(false)
+    expect(wrapper.findComponent({ name: 'AdminAfterSaleDetailDialog' }).exists()).toBe(true)
+
+    api.fetchAdminAfterSale.mockResolvedValueOnce(detailOf(afterSale({ id: '502', orderId: '43', orderNo: 'EU20260922002', status: 'REFUNDING' })))
+    await wrapper.get('[data-testid="admin-after-sales-view-502"]').trigger('click')
+    await flushPromises()
+    expect(api.fetchAdminAfterSale).toHaveBeenLastCalledWith('502', expect.anything())
+    expect(wrapper.get('[data-testid="admin-after-sale-detail"]').text()).toContain('EU20260922002')
   })
 
   it('denies only with a reason written to the buyer, then reloads the list and the detail', async () => {
