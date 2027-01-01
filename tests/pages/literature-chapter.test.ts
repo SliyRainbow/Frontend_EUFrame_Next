@@ -172,6 +172,58 @@ describe('literature chapter reader page', () => {
     wrapper.unmount()
   })
 
+  it('dismisses TOC and settings popovers on outside pointerdown in capture phase while ignoring inside clicks', async () => {
+    stubFetch({ '/api/v1/content/articles/9': article, '/api/v1/content/articles/9/chapters/12': () => chapter() })
+    const addSpy = vi.spyOn(document, 'addEventListener')
+    const removeSpy = vi.spyOn(document, 'removeEventListener')
+    const wrapper = mount(Host, { attachTo: document.body, global })
+    await flushPromises()
+
+    try {
+      expect(addSpy.mock.calls.filter(([type]) => type === 'pointerdown')).toHaveLength(0)
+
+      const tocToggle = wrapper.get('[data-testid="literature-chapter-toc-open"]')
+      const settingsToggle = wrapper.get('[data-testid="literature-chapter-settings-open"]')
+      const surface = wrapper.get('[data-testid="literature-chapter-surface"]')
+
+      await tocToggle.trigger('click')
+      expect(tocToggle.attributes('aria-expanded')).toBe('true')
+      expect(addSpy.mock.calls.filter(([type, , capture]) => type === 'pointerdown' && capture === true)).toHaveLength(1)
+
+      // Clicking inside toggle or TOC panel must not dismiss
+      tocToggle.element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+      wrapper.get('[data-testid="literature-chapter-toc"]').element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+      await flushPromises()
+      expect(tocToggle.attributes('aria-expanded')).toBe('true')
+
+      // Clicking outside dismisses TOC and removes capture listener
+      surface.element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+      await flushPromises()
+      expect(tocToggle.attributes('aria-expanded')).toBe('false')
+      expect(removeSpy.mock.calls.filter(([type, , capture]) => type === 'pointerdown' && capture === true)).toHaveLength(1)
+
+      await settingsToggle.trigger('click')
+      expect(settingsToggle.attributes('aria-expanded')).toBe('true')
+      expect(addSpy.mock.calls.filter(([type, , capture]) => type === 'pointerdown' && capture === true)).toHaveLength(2)
+
+      // Clicking inside settings toggle or settings panel must not dismiss
+      settingsToggle.element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+      wrapper.get('[data-testid="literature-chapter-settings"]').element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+      await flushPromises()
+      expect(settingsToggle.attributes('aria-expanded')).toBe('true')
+
+      // Clicking outside dismisses settings and removes capture listener
+      surface.element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+      await flushPromises()
+      expect(settingsToggle.attributes('aria-expanded')).toBe('false')
+      expect(removeSpy.mock.calls.filter(([type, , capture]) => type === 'pointerdown' && capture === true)).toHaveLength(2)
+    } finally {
+      wrapper.unmount()
+      addSpy.mockRestore()
+      removeSpy.mockRestore()
+    }
+  })
+
   it('hydrates legacy reader preferences missing theme as default', async () => {
     window.localStorage.setItem(READER_PREFERENCES_STORAGE_KEY, JSON.stringify({
       fontFamily: 'serif',

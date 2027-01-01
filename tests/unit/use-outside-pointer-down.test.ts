@@ -152,4 +152,87 @@ describe('useOutsidePointerDown', () => {
     outside.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
     expect(onOutside).toHaveBeenCalledTimes(1)
   })
+
+  it('defaults to bubble phase when options are omitted', () => {
+    const addSpy = vi.spyOn(document, 'addEventListener')
+    const removeSpy = vi.spyOn(document, 'removeEventListener')
+    const onOutside = vi.fn<(event: PointerEvent) => void>()
+    const rootRef = ref<HTMLElement | null>(root)
+
+    outside.addEventListener('pointerdown', event => event.stopPropagation())
+
+    scope.run(() => {
+      useOutsidePointerDown(rootRef, onOutside)
+    })
+
+    const addCall = addSpy.mock.calls.find(([type]) => type === 'pointerdown')
+    expect(addCall?.[2]).toBe(false)
+
+    outside.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    expect(onOutside).not.toHaveBeenCalled()
+
+    scope.stop()
+    const removeCall = removeSpy.mock.calls.find(([type]) => type === 'pointerdown')
+    expect(removeCall?.[2]).toBe(false)
+  })
+
+  it('registers and removes a capture-phase listener when capture is true', async () => {
+    const addSpy = vi.spyOn(document, 'addEventListener')
+    const removeSpy = vi.spyOn(document, 'removeEventListener')
+    const onOutside = vi.fn<(event: PointerEvent) => void>()
+    const rootRef = ref<HTMLElement | null>(root)
+    const enabled = ref(false)
+
+    outside.addEventListener('pointerdown', event => event.stopPropagation())
+
+    scope.run(() => {
+      useOutsidePointerDown(rootRef, onOutside, enabled, { capture: true })
+    })
+
+    expect(addSpy.mock.calls.filter(([type]) => type === 'pointerdown')).toHaveLength(0)
+
+    enabled.value = true
+    await nextTick()
+    const addCalls = addSpy.mock.calls.filter(([type]) => type === 'pointerdown')
+    expect(addCalls).toHaveLength(1)
+    expect(addCalls[0]?.[2]).toBe(true)
+
+    // Inside target is still ignored in capture phase
+    child.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    expect(onOutside).not.toHaveBeenCalled()
+
+    // Outside target triggers callback even when bubble propagation is stopped
+    const event = new PointerEvent('pointerdown', { bubbles: true })
+    outside.dispatchEvent(event)
+    expect(onOutside).toHaveBeenCalledTimes(1)
+    expect(onOutside).toHaveBeenCalledWith(event)
+
+    enabled.value = false
+    await nextTick()
+    const removeCalls = removeSpy.mock.calls.filter(([type]) => type === 'pointerdown')
+    expect(removeCalls).toHaveLength(1)
+    expect(removeCalls[0]?.[2]).toBe(true)
+
+    outside.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    expect(onOutside).toHaveBeenCalledTimes(1)
+  })
+
+  it('removes the capture-phase listener when the reactive scope is disposed', () => {
+    const removeSpy = vi.spyOn(document, 'removeEventListener')
+    const onOutside = vi.fn<(event: PointerEvent) => void>()
+    const rootRef = ref<HTMLElement | null>(root)
+
+    scope.run(() => {
+      useOutsidePointerDown(rootRef, onOutside, true, { capture: true })
+    })
+
+    scope.stop()
+
+    const removeCalls = removeSpy.mock.calls.filter(([type]) => type === 'pointerdown')
+    expect(removeCalls).toHaveLength(1)
+    expect(removeCalls[0]?.[2]).toBe(true)
+
+    outside.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    expect(onOutside).not.toHaveBeenCalled()
+  })
 })

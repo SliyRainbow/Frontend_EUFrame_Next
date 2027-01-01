@@ -6,11 +6,12 @@
  * 面板 Teleport 到 body、贴着 anchor（@ 按钮）fixed 定位：宿主常在可横向滚动的工具栏或 overflow: hidden 的外框里，
  * 就地 absolute 会被裁掉。点面板和按钮以外的地方关闭；上下键挑人、回车确认、Esc 关闭并把焦点还给按钮。
  */
-import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import { fetchSearchResult, type SearchUser } from '../../../features/discovery/api/search'
 import { useDebouncedTimer } from '../../../composables/ui/useDebouncedTimer'
 import { useFloatingPanel } from '../../../composables/ui/useFloatingPanel'
+import { useOutsidePointerDown } from '../../../composables/ui/useOutsidePointerDown'
 
 const props = withDefaults(defineProps<{
   /** 面板是否展开；关闭时清空关键词与结果，避免下次打开闪旧数据。 */
@@ -82,17 +83,10 @@ watch(keyword, (value) => {
   scheduleSearch(() => void runSearch(trimmed))
 })
 
-function onDocumentPointerDown(event: PointerEvent) {
-  const target = event.target as Node | null
-  if (!target || panel.value?.contains(target) || props.anchor?.contains(target)) return
-  emit('close')
-}
+useOutsidePointerDown([panel, () => props.anchor], () => emit('close'), () => props.open)
 
 watch(() => props.open, async (open) => {
-  if (typeof document === 'undefined') return
-  document.removeEventListener('pointerdown', onDocumentPointerDown)
   if (open) {
-    document.addEventListener('pointerdown', onDocumentPointerDown)
     await nextTick()
     searchInput.value?.focus({ preventScroll: true })
     return
@@ -130,10 +124,6 @@ function closeByKeyboard() {
   emit('close')
   props.anchor?.focus({ preventScroll: true })
 }
-
-onBeforeUnmount(() => {
-  if (typeof document !== 'undefined') document.removeEventListener('pointerdown', onDocumentPointerDown)
-})
 </script>
 
 <template>

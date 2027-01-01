@@ -191,4 +191,63 @@ describe('ReviewLiteraturePreview', () => {
     wrapper.unmount()
     scroller.remove()
   })
+
+  it('attaches capture-phase pointerdown listeners only while TOC or typography popovers are open and dismisses on outside clicks', async () => {
+    const fetchChapter = loader({ 1: '<p>第一章正文</p>', 2: '<p>第二章正文</p>' })
+    const addSpy = vi.spyOn(document, 'addEventListener')
+    const removeSpy = vi.spyOn(document, 'removeEventListener')
+    const wrapper = mount(ReviewLiteraturePreview, {
+      attachTo: document.body,
+      props: { articleId: '5', chapters: [chapter('1', '一'), chapter('2', '二')], fetchChapter },
+      global
+    })
+    await flushPromises()
+
+    try {
+      // Closed on mount: no document pointerdown listener attached
+      expect(addSpy.mock.calls.filter(([type]) => type === 'pointerdown')).toHaveLength(0)
+
+      const tocToggle = wrapper.get('[data-testid="review-literature-toc-toggle"]')
+      const typoToggle = wrapper.get('[data-testid="review-literature-typography-toggle"]')
+      const body = wrapper.get('[data-testid="review-chapter-body"]')
+
+      // Open TOC -> attaches capture listener
+      await tocToggle.trigger('click')
+      expect(tocToggle.attributes('aria-expanded')).toBe('true')
+      expect(addSpy.mock.calls.filter(([type, , capture]) => type === 'pointerdown' && capture === true)).toHaveLength(1)
+
+      // Clicking inside TOC toggle or popover does not dismiss
+      tocToggle.element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+      wrapper.get('[data-testid="review-chapter-0"]').element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+      await flushPromises()
+      expect(tocToggle.attributes('aria-expanded')).toBe('true')
+
+      // Clicking outside dismisses TOC and removes listener
+      body.element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+      await flushPromises()
+      expect(tocToggle.attributes('aria-expanded')).toBe('false')
+      expect(removeSpy.mock.calls.filter(([type, , capture]) => type === 'pointerdown' && capture === true)).toHaveLength(1)
+
+      // Open typography -> attaches capture listener
+      await typoToggle.trigger('click')
+      expect(typoToggle.attributes('aria-expanded')).toBe('true')
+      expect(addSpy.mock.calls.filter(([type, , capture]) => type === 'pointerdown' && capture === true)).toHaveLength(2)
+
+      // Clicking inside typography toggle or popover does not dismiss
+      typoToggle.element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+      wrapper.get('[data-testid="review-literature-typography-panel"]').element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+      await flushPromises()
+      expect(typoToggle.attributes('aria-expanded')).toBe('true')
+
+      // Clicking outside dismisses typography and removes listener
+      body.element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+      await flushPromises()
+      expect(typoToggle.attributes('aria-expanded')).toBe('false')
+      expect(removeSpy.mock.calls.filter(([type, , capture]) => type === 'pointerdown' && capture === true)).toHaveLength(2)
+    } finally {
+      wrapper.unmount()
+      addSpy.mockRestore()
+      removeSpy.mockRestore()
+    }
+  })
 })

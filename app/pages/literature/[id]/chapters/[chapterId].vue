@@ -26,6 +26,7 @@ import {
 import { useReportDialog } from '../../../../composables/moderation/useReportDialog'
 import { useSiteSettings } from '../../../../composables/system/useSiteSettings'
 import { useFeedback } from '../../../../composables/ui/useFeedback'
+import { useOutsidePointerDown } from '../../../../composables/ui/useOutsidePointerDown'
 import { useRequestScope } from '../../../../composables/ui/useRequestScope'
 import { useSeo } from '../../../../composables/ui/useSeo'
 import { useReducedMotion } from '../../../../composables/ui/useReducedMotion'
@@ -128,29 +129,13 @@ function selectChapter(id: string) {
   else tocOpen.value = false
 }
 
-watch(tocOpen, (open, _previous, onCleanup) => {
-  if (!open || typeof document === 'undefined') return
-  const dismissOutside = (event: PointerEvent) => {
-    const target = event.target
-    if (target instanceof Node && !tocPanel.value?.contains(target) && !tocToggle.value?.contains(target)) {
-      tocOpen.value = false
-    }
-  }
-  document.addEventListener('pointerdown', dismissOutside, true)
-  onCleanup(() => document.removeEventListener('pointerdown', dismissOutside, true))
-})
+useOutsidePointerDown([tocPanel, tocToggle], () => {
+  tocOpen.value = false
+}, tocOpen, { capture: true })
 
-watch(settingsOpen, (open, _previous, onCleanup) => {
-  if (!open || typeof document === 'undefined') return
-  const dismissOutside = (event: PointerEvent) => {
-    const target = event.target
-    if (target instanceof Node && !settingsLayer.value?.contains(target) && !settingsToggle.value?.contains(target)) {
-      settingsOpen.value = false
-    }
-  }
-  document.addEventListener('pointerdown', dismissOutside, true)
-  onCleanup(() => document.removeEventListener('pointerdown', dismissOutside, true))
-})
+useOutsidePointerDown([settingsLayer, settingsToggle], () => {
+  settingsOpen.value = false
+}, settingsOpen, { capture: true })
 
 // 只滚动目录列表，避免定位当前章节时把正文的阅读位置也带走。
 function revealCurrentChapter() {
