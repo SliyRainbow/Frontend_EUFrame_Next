@@ -5,6 +5,8 @@
  * 衣柜钉住：按种类分组，标出穿戴中与已过期；穿上、卸下之后就地改标记并把新样子交给当前用户的资料；
  * 限时的给续费入口（去旁边商城标签里对应的种类）。
  */
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks, setMockRoute, useRouter } from '#imports'
 import ShopPage from '../../app/pages/account/decoration-shop.vue'
@@ -83,19 +85,54 @@ describe('decoration shop page', () => {
     expect(wrapper.get('[data-testid="decoration-buy-1"]').text()).toBe('购买')
     expect(wrapper.get('[data-testid="decoration-buy-2"]').text()).toBe('续费')
     expect(wrapper.find('[data-testid="decoration-buy-3"]').exists()).toBe(false)
+    const freshCard = wrapper.findAll('[data-testid="decoration-card"]').find(node => node.attributes('data-item-id') === '1')!
+    const timedCard = wrapper.findAll('[data-testid="decoration-card"]').find(node => node.attributes('data-item-id') === '2')!
     const card = wrapper.findAll('[data-testid="decoration-card"]').find(node => node.attributes('data-item-id') === '3')!
+    expect(freshCard.find('[data-testid="decoration-card-badge"]').exists()).toBe(false)
+    expect(timedCard.get('[data-testid="decoration-card-badge"]').text()).toBe('已拥有 · 可续费')
     expect(card.get('[data-testid="decoration-card-badge"]').text()).toBe('已拥有')
     expect(card.get('[data-testid="decoration-card-meta"]').text()).toBe('500 积分 · 永久')
   })
 
-  it('opens the purchase for the item clicked', async () => {
-    api.fetchShopItems.mockResolvedValue(shelf([decoration()]))
+  it('defers mounting the purchase dialog until buy is clicked and updates ownership after purchase', async () => {
+    const item = decoration()
+    api.fetchShopItems.mockResolvedValue(shelf([item]))
+    api.fetchWardrobe
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([owned(item, { expiresAt: '2026-12-01T00:00:00Z' })])
+    api.purchaseDecoration.mockResolvedValue({
+      purchaseNo: 'DEC-001',
+      itemId: item.id,
+      paymentMethod: 'POINTS',
+      paidPoints: 500,
+      paidAmount: null,
+      expiresAt: '2026-12-01T00:00:00Z'
+    })
+
     const wrapper = mount(ShopPage, { global })
     await flushPromises()
 
     expect(api.fetchWardrobe).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('[data-testid="decoration-purchase-dialog"]').exists()).toBe(false)
+
     await wrapper.get('[data-testid="decoration-buy-1"]').trigger('click')
+    await vi.dynamicImportSettled()
+    await flushPromises()
     expect(wrapper.get('[data-testid="decoration-purchase-dialog"]').text()).toContain('购买装扮')
+
+    await wrapper.get('[data-testid="decoration-purchase-confirm"]').trigger('click')
+    await flushPromises()
+    expect(api.purchaseDecoration).toHaveBeenCalledTimes(1)
+    expect(api.fetchWardrobe).toHaveBeenCalledTimes(2)
+    expect(wrapper.get('[data-testid="decoration-buy-1"]').text()).toBe('续费')
+    expect(wrapper.get('[data-testid="decoration-card-badge"]').text()).toBe('已拥有 · 可续费')
+  })
+
+  it('lazy-loads DecorationPurchaseDialog via defineAsyncComponent and latches mounting with v-if', () => {
+    const source = readFileSync(resolve(process.cwd(), 'app/pages/account/decoration-shop.vue'), 'utf8')
+    expect(source).not.toMatch(/import\s+DecorationPurchaseDialog\s+from\s+['"]\.\.\/\.\.\/components\/decoration\/DecorationPurchaseDialog\.vue['"]/)
+    expect(source).toContain('defineAsyncComponent(() => import(\'../../components/decoration/DecorationPurchaseDialog.vue\'))')
+    expect(source).toContain('v-if="purchaseDialogMounted"')
   })
 
   it('switches kind through the address', async () => {

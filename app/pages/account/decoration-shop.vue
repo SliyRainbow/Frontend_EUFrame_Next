@@ -5,19 +5,17 @@
  *
  * 按钮按自己的衣柜写「购买 / 续费」，永久拥有的写「已拥有」不能再买。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRoute, useRouter } from '#imports'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 import DecorationCard, { type DecorationCardBadgeTone } from '../../components/decoration/DecorationCard.vue'
-import DecorationPurchaseDialog from '../../components/decoration/DecorationPurchaseDialog.vue'
 import { useDecorationShop } from '../../composables/decoration/useDecorationShop'
 import { useWardrobe } from '../../composables/decoration/useWardrobe'
 import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProfile'
 import { useSeo } from '../../composables/ui/useSeo'
 import {
   DECORATION_KINDS,
-  ownershipOf,
   type DecorationItem,
   type DecorationKind,
   type Ownership
@@ -25,6 +23,8 @@ import {
 import { kindLabel } from '../../features/decoration/presentation/decoration'
 import { durationLabel, priceSummary } from '../../features/wallet-pay/presentation/walletPrice'
 import { resolveErrorMessage } from '../../utils/errorMessage'
+
+const DecorationPurchaseDialog = defineAsyncComponent(() => import('../../components/decoration/DecorationPurchaseDialog.vue'))
 
 definePageMeta({ middleware: 'auth' })
 
@@ -43,15 +43,29 @@ const kind = computed<DecorationKind>(() => (isKind(route.query.kind) ? route.qu
 const shop = useDecorationShop(kind)
 const wardrobe = useWardrobe()
 
+const ownershipByItemId = computed<Map<string, Ownership>>(() => {
+  const index = new Map<string, Ownership>()
+  for (const entry of wardrobe.items.value) {
+    if (!index.has(entry.item.id)) {
+      index.set(entry.item.id, entry.expiresAt === null ? 'permanent' : 'timed')
+    }
+  }
+  return index
+})
+
 const buying = ref<DecorationItem | null>(null)
-const buyingOwnership = computed<Ownership>(() => (buying.value ? ownershipOf(buying.value.id, wardrobe.items.value) : 'none'))
+const purchaseDialogMounted = ref(false)
+watch(buying, (item) => {
+  if (item) purchaseDialogMounted.value = true
+})
+const buyingOwnership = computed<Ownership>(() => (buying.value ? ownershipByItemId.value.get(buying.value.id) ?? 'none' : 'none'))
 
 function chooseKind(next: DecorationKind) {
   void router.replace({ query: { ...route.query, kind: next } })
 }
 
 function ownership(item: DecorationItem): Ownership {
-  return ownershipOf(item.id, wardrobe.items.value)
+  return ownershipByItemId.value.get(item.id) ?? 'none'
 }
 
 function badgeOf(item: DecorationItem): { text: string, tone: DecorationCardBadgeTone } | null {
@@ -144,6 +158,7 @@ onMounted(() => { void wardrobe.load() })
     </template>
 
     <DecorationPurchaseDialog
+      v-if="purchaseDialogMounted"
       :item="buying"
       :ownership="buyingOwnership"
       @close="buying = null"
