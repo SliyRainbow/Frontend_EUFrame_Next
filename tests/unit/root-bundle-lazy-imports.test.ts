@@ -136,8 +136,17 @@ describe('root entry lazy-loading regression guards', () => {
 
     for (const file of [
       'app/utils/routeTransition.ts',
+      'app/composables/ui/useGsapReveal.ts',
       'app/components/content/home/HomeFeedPanel.vue',
-      'app/components/commerce/ProductPrice.vue',
+      'app/components/commerce/ProductPrice.vue'
+    ]) {
+      const source = readAppFile(file)
+      expect(source).not.toMatch(/^\s*import\s+(?!type\b)[^\n]*['"]gsap['"]/m)
+      expect(source).not.toContain('import(\'gsap\')')
+      expect(source).toContain('loadGsap')
+    }
+
+    for (const file of [
       'app/components/content/common/CardList.vue',
       'app/components/content/common/MasonryGrid.vue',
       'app/components/content/common/HorizontalShelf.vue'
@@ -145,7 +154,7 @@ describe('root entry lazy-loading regression guards', () => {
       const source = readAppFile(file)
       expect(source).not.toMatch(/^\s*import\s+(?!type\b)[^\n]*['"]gsap['"]/m)
       expect(source).not.toContain('import(\'gsap\')')
-      expect(source).toContain('loadGsap')
+      expect(source).toContain('useGsapReveal')
     }
   })
 
