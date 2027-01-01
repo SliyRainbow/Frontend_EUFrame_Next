@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { nextTick, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import MascotCompanion from '../../../app/components/mascot/MascotCompanion.vue'
@@ -48,9 +48,12 @@ describe('MascotCompanion + MascotAssistantPopover focus management', () => {
       const toggle = wrapper.get<HTMLButtonElement>('[data-testid="mascot-ask-toggle"]')
       toggle.element.focus()
 
-      // Open popover -> input receives initial focus.
+      // Open popover -> lazy async component resolves and input receives initial focus.
       await toggle.trigger('click')
-      await nextTick()
+      await vi.waitFor(() => {
+        expect(wrapper.find('[data-testid="mascot-assistant-input"]').exists()).toBe(true)
+      })
+      await flushPromises()
       await nextTick()
 
       const input = wrapper.get<HTMLInputElement>('[data-testid="mascot-assistant-input"]')

@@ -577,4 +577,64 @@ describe('useMascotCompanion DOM observer scoping and lazy resource scans', () =
     expect(cancelSpy).toHaveBeenCalledWith(secondFrameId)
     expect(queuedFrames.size).toBe(0)
   })
+
+  it('skips querySelector on childless leaf elements in document.body while still detecting nested modals', async () => {
+    setMockRoute({ path: '/' })
+    createAppContent()
+    const { api, wrapper } = mountCompanion()
+    expect(api.workspaceHidden.value).toBe(false)
+
+    // Inserting and removing childless leaf elements skips node.querySelector entirely
+    const leafSpan = document.createElement('span')
+    leafSpan.textContent = 'badge'
+    const leafDiv = document.createElement('div')
+    leafDiv.className = 'leaf-card'
+    const leafSpanQuerySpy = vi.spyOn(leafSpan, 'querySelector')
+    const leafDivQuerySpy = vi.spyOn(leafDiv, 'querySelector')
+
+    document.body.appendChild(leafSpan)
+    document.body.appendChild(leafDiv)
+    await flushObserverAndFrames()
+
+    leafSpan.remove()
+    leafDiv.remove()
+    await flushObserverAndFrames()
+
+    expect(leafSpanQuerySpy).not.toHaveBeenCalled()
+    expect(leafDivQuerySpy).not.toHaveBeenCalled()
+    expect(api.workspaceHidden.value).toBe(false)
+
+    // A childless <dialog open> matches via node.matches without calling querySelector
+    const leafDialog = document.createElement('dialog')
+    leafDialog.setAttribute('open', '')
+    const leafDialogQuerySpy = vi.spyOn(leafDialog, 'querySelector')
+    document.body.appendChild(leafDialog)
+    await flushObserverAndFrames()
+
+    expect(leafDialogQuerySpy).not.toHaveBeenCalled()
+    expect(api.workspaceHidden.value).toBe(true)
+
+    leafDialog.remove()
+    await flushObserverAndFrames()
+    expect(api.workspaceHidden.value).toBe(false)
+
+    // A container with child elements still runs querySelector to detect nested modals
+    const container = document.createElement('div')
+    const nestedDialog = document.createElement('dialog')
+    nestedDialog.setAttribute('open', '')
+    container.appendChild(nestedDialog)
+    const containerQuerySpy = vi.spyOn(container, 'querySelector')
+
+    document.body.appendChild(container)
+    await flushObserverAndFrames()
+
+    expect(containerQuerySpy).toHaveBeenCalled()
+    expect(api.workspaceHidden.value).toBe(true)
+
+    container.remove()
+    await flushObserverAndFrames()
+    expect(api.workspaceHidden.value).toBe(false)
+
+    wrapper.unmount()
+  })
 })

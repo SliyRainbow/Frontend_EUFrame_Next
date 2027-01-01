@@ -7,7 +7,7 @@
  * - 零延迟侧栏跟随：外层锚点直接绑定 `left: var(--sidebar-width)` 且不对 `left` 叠加二次过渡，与 `.app-shell` 的 `--sidebar-width` 插值同帧同步；展开态水平位移由内部容器 `transform` 独立完成；
  * - 紧凑相机裁切消除原始模型四周冗余透明留白，台词气泡与问答浮窗均采用绝对定位脱离文档流，弹出或消失全程角色零位移。
  */
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from '#imports'
 import { loadMascotAssets } from '../../features/mascot/engine/assets'
 import { MascotBehaviorController } from '../../features/mascot/engine/behavior'
@@ -17,7 +17,8 @@ import type { LoadedMascotAssets, MascotGesture, MascotPhase, MascotSignValue } 
 import { MascotWebGLRenderer } from '../../features/mascot/engine/webglRenderer'
 import { useMascotCompanion } from '../../composables/mascot/useMascotCompanion'
 import { useMascotPointerTracking } from '../../composables/mascot/useMascotPointerTracking'
-import MascotAssistantPopover from './MascotAssistantPopover.vue'
+
+const MascotAssistantPopover = defineAsyncComponent(() => import('./MascotAssistantPopover.vue'))
 
 const MANIFEST_URL = '/mascot/model/manifest.json'
 const FALLBACK_IMAGE_URL = '/mascot/model/fallback.png'
@@ -44,6 +45,7 @@ let renderer: MascotWebGLRenderer | null = null
 let behavior: MascotBehaviorController | null = null
 let loadAbort: AbortController | null = null
 let rafId = 0
+let resizeFrame = 0
 let idleTimer: ReturnType<typeof setTimeout> | null = null
 let lastFrameTime = 0
 let physicsAccumulator = 0
@@ -82,6 +84,8 @@ const pointerTracking = useMascotPointerTracking({
 const reducedMotion = pointerTracking.reducedMotion
 
 const signLabel = computed(() => `${companion.signState.value.title} · ${companion.signState.value.subtitle}`)
+const assistantVisible = computed(() => !companion.collapsed.value && companion.assistantOpen.value)
+const assistantMounted = ref(false)
 
 function shouldAnimate(): boolean {
   return (
@@ -404,9 +408,26 @@ function handleWindowKeydown(event: KeyboardEvent) {
   }
 }
 
+function cancelScheduledResize() {
+  if (resizeFrame) {
+    cancelAnimationFrame(resizeFrame)
+    resizeFrame = 0
+  }
+}
+
 function handleWindowResize() {
-  syncRendererSize()
-  if (phase.value === 'ready') drawSingleFrame()
+  if (disposed || resizeFrame) return
+  let ranSynchronously = false
+  const frameId = requestAnimationFrame(() => {
+    ranSynchronously = true
+    resizeFrame = 0
+    if (disposed) return
+    syncRendererSize()
+    if (phase.value === 'ready') drawSingleFrame()
+  })
+  if (!ranSynchronously) {
+    resizeFrame = frameId
+  }
 }
 
 function handleVisibilityChange() {
@@ -452,6 +473,12 @@ watch(() => companion.workspaceHidden.value, (isHidden) => {
   }
 })
 
+watch(assistantVisible, (open) => {
+  if (open) {
+    assistantMounted.value = true
+  }
+}, { immediate: true })
+
 watch(reducedMotion, (reduced) => {
   if (phase.value !== 'ready') return
   if (reduced) {
@@ -463,7 +490,7 @@ watch(reducedMotion, (reduced) => {
 onMounted(() => {
   window.addEventListener('pointerdown', handleWindowPointerDown, { passive: true })
   window.addEventListener('keydown', handleWindowKeydown)
-  window.addEventListener('resize', handleWindowResize)
+  window.addEventListener('resize', handleWindowResize, { passive: true })
   document.addEventListener('visibilitychange', handleVisibilityChange)
 
   if (!companion.workspaceHidden.value) {
@@ -481,6 +508,7 @@ onBeforeUnmount(() => {
   lastSignKey = ''
   signDirty = false
   stopLoop()
+  cancelScheduledResize()
   loadAbort?.abort()
   window.removeEventListener('pointerdown', handleWindowPointerDown)
   window.removeEventListener('keydown', handleWindowKeydown)
@@ -530,7 +558,8 @@ onBeforeUnmount(() => {
 
       <div class="mascot-dock__popover-slot">
         <MascotAssistantPopover
-          :open="!companion.collapsed.value && companion.assistantOpen.value"
+          v-if="assistantMounted"
+          :open="assistantVisible"
           :busy="companion.assistantBusy.value"
           :exchange="companion.exchange.value"
           :mascot-name="companion.mascotName.value"
