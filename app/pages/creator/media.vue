@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import EmptyState from '../../components/ui/EmptyState.vue'
 import LoadErrorState from '../../components/ui/LoadErrorState.vue'
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { definePageMeta, useI18n } from '#imports'
 import CreatorMobileTabs from '../../components/creator/CreatorMobileTabs.vue'
 import MediaAssetPreview from '../../components/content/editor/MediaAssetPreview.vue'
@@ -9,6 +9,7 @@ import ModalDialog from '../../components/ui/ModalDialog.vue'
 import SearchField from '../../components/ui/SearchField.vue'
 import UMdSelect from '../../components/ui/UMdSelect.vue'
 import { useMediaLibrary } from '../../composables/media/useMediaLibrary'
+import { useDebouncedTimer } from '../../composables/ui/useDebouncedTimer'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useSeo } from '../../composables/ui/useSeo'
 import {
@@ -40,17 +41,10 @@ const filename = ref('')
 const actionError = ref('')
 const searchInput = ref('')
 const bulkDeleteOpen = ref(false)
-let searchTimer: ReturnType<typeof setTimeout> | null = null
-
-function clearSearchTimer() {
-  if (searchTimer !== null) {
-    clearTimeout(searchTimer)
-    searchTimer = null
-  }
-}
+const { schedule: scheduleSearch, cancel: cancelScheduledSearch } = useDebouncedTimer(300)
 
 function applyKeyword(raw: string) {
-  clearSearchTimer()
+  cancelScheduledSearch()
   const normalized = raw.trim().slice(0, MEDIA_KEYWORD_MAX_LENGTH)
   if (normalized === keyword.value) return
   keyword.value = normalized
@@ -58,10 +52,9 @@ function applyKeyword(raw: string) {
 
 function onSearchInput(value: string) {
   searchInput.value = value
-  clearSearchTimer()
-  searchTimer = setTimeout(() => {
+  scheduleSearch(() => {
     applyKeyword(value)
-  }, 300)
+  })
 }
 
 function onSearchSubmit(value: string) {
@@ -134,8 +127,6 @@ async function confirmBulkDelete() {
 function date(value: string) {
   return formatBusinessTimestamp(value, { locale: locale.value, preset: 'mediumDate' })
 }
-
-onBeforeUnmount(() => { clearSearchTimer() })
 </script>
 
 <template>

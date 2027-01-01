@@ -8,7 +8,7 @@
  *
  * 作品、收藏、评论与关注数据均由正式 API 加载。
  */
-import { computed, onScopeDispose, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRoute, useRouter, useRuntimeConfig } from '#imports'
 import ProfileHero from '../../components/user/ProfileHero.vue'
 import LoadErrorState from '../../components/ui/LoadErrorState.vue'
@@ -35,6 +35,7 @@ import CardList from '../../components/content/common/CardList.vue'
 import type { UserProfileVO } from '../../features/user/api/profile'
 import { useAuthDialog } from '../../composables/auth/useAuthDialog'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
+import { useDebouncedTimer } from '../../composables/ui/useDebouncedTimer'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useFollow } from '../../composables/user/useFollow'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
@@ -225,16 +226,7 @@ const WORKS_SORT_OPTIONS: readonly WorksSortOption[] = AUTHOR_WORKS_SORT_OPTIONS
 const WORKS_SEARCH_DEBOUNCE_MS = 300
 
 const worksKeywordInput = ref('')
-let worksSearchTimer: ReturnType<typeof setTimeout> | null = null
-
-function cancelScheduledWorksSearch() {
-  if (worksSearchTimer !== null) {
-    clearTimeout(worksSearchTimer)
-    worksSearchTimer = null
-  }
-}
-
-onScopeDispose(cancelScheduledWorksSearch)
+const { schedule: scheduleWorksSearch, cancel: cancelScheduledWorksSearch } = useDebouncedTimer(WORKS_SEARCH_DEBOUNCE_MS)
 
 const hasActiveWorksFilters = computed(() => (
   content.worksType.value !== 'ALL' || content.worksKeyword.value.length > 0
@@ -268,12 +260,10 @@ function onSelectWorksSort(sort: WorksSortOption) {
 function onWorksKeywordInput(value: string) {
   const clamped = value.slice(0, AUTHOR_WORKS_MAX_KEYWORD_LENGTH)
   worksKeywordInput.value = clamped
-  cancelScheduledWorksSearch()
-  worksSearchTimer = setTimeout(() => {
-    worksSearchTimer = null
+  scheduleWorksSearch(() => {
     const id = userId.value
     if (id) void content.searchWorks(id, clamped)
-  }, WORKS_SEARCH_DEBOUNCE_MS)
+  })
 }
 
 function onWorksKeywordSubmit(value: string) {

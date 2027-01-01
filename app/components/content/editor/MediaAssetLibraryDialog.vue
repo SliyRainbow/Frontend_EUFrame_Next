@@ -16,6 +16,7 @@ import {
   type MediaAssetCatalogLoader
 } from '../../../composables/media/useMediaAssetCatalog'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
+import { useDebouncedTimer } from '../../../composables/ui/useDebouncedTimer'
 import { useTablist } from '../../../composables/ui/useTablist'
 import type { MediaAssetKind, MediaAssetSummary } from '../../../features/media/model/asset'
 import MediaAssetLibraryOption from './MediaAssetLibraryOption.vue'
@@ -81,7 +82,7 @@ const searchInput = ref('')
 const activeKeyword = ref('')
 const activeKindFilter = ref<MediaAssetKind | ''>('')
 const activeScope = ref('')
-let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null
+const { schedule: scheduleSearch, cancel: cancelScheduledSearch } = useDebouncedTimer(220)
 
 const allowedKinds = computed<readonly MediaAssetKind[]>(() => {
   if (props.kinds?.length) return props.kinds
@@ -134,13 +135,6 @@ const pickedSummary = computed(() => limited.value
   ? t('creator.mediaAsset.library.pickedOf', { count: picked.value.length, max: props.max })
   : t('creator.mediaAsset.library.picked', { count: picked.value.length }))
 
-function clearSearchTimer(): void {
-  if (searchDebounceTimer !== null) {
-    clearTimeout(searchDebounceTimer)
-    searchDebounceTimer = null
-  }
-}
-
 function resolveInitialScope(): string {
   if (props.defaultScope && props.scopes?.some(item => item.value === props.defaultScope)) {
     return props.defaultScope
@@ -151,19 +145,17 @@ function resolveInitialScope(): string {
 function onSearchInput(event: Event): void {
   const next = (event.target as HTMLInputElement).value
   searchInput.value = next
-  clearSearchTimer()
-  searchDebounceTimer = setTimeout(() => {
-    searchDebounceTimer = null
+  scheduleSearch(() => {
     if (!props.open) return
     const trimmed = next.trim()
     if (trimmed === activeKeyword.value) return
     activeKeyword.value = trimmed
     void catalog.reload()
-  }, 220)
+  })
 }
 
 function commitSearchNow(): void {
-  clearSearchTimer()
+  cancelScheduledSearch()
   const trimmed = searchInput.value.trim()
   if (trimmed === activeKeyword.value) return
   activeKeyword.value = trimmed
@@ -171,7 +163,7 @@ function commitSearchNow(): void {
 }
 
 function clearSearch(): void {
-  clearSearchTimer()
+  cancelScheduledSearch()
   searchInput.value = ''
   if (activeKeyword.value !== '') {
     activeKeyword.value = ''
@@ -241,7 +233,7 @@ function confirm(): void {
 
 watch(() => props.open, (open) => {
   if (import.meta.server) return
-  clearSearchTimer()
+  cancelScheduledSearch()
   if (!open) {
     document.body.style.removeProperty('overflow')
     return
@@ -268,7 +260,6 @@ watch(sessionKey, () => {
 }, { flush: 'sync' })
 
 onBeforeUnmount(() => {
-  clearSearchTimer()
   if (!import.meta.server) {
     document.body.style.removeProperty('overflow')
   }
