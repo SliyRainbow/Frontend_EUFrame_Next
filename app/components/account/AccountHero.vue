@@ -11,6 +11,7 @@ import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProf
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useFileUpload } from '../../composables/ui/useFileUpload'
 import type { UserProfileVO } from '../../features/user/api/profile'
+import { isAbortError } from '../../utils/abortError'
 import { resolveErrorMessage } from '../../utils/errorMessage'
 
 const props = defineProps<{
@@ -122,7 +123,7 @@ async function onCropped(blob: Blob) {
     await update(mode === 'avatar' ? { avatar: url } : { banner: url })
     feedback.success(t(mode === 'avatar' ? 'feedback.actions.avatarUpdated' : 'feedback.actions.bannerUpdated'))
   } catch (err) {
-    if (err instanceof DOMException && err.name === 'AbortError') return
+    if (isAbortError(err)) return
     // hero 下方已用 FormErrorAlert 展示 uploadError；标 silent 让全局钩子跳过 toast，避免重复。
     if (err && typeof err === 'object' && 'silent' in err) {
       ;(err as { silent: boolean }).silent = true

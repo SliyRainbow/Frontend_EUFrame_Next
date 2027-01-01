@@ -10,6 +10,7 @@ import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useFileUpload } from '../../../composables/ui/useFileUpload'
 import { useImageLightbox } from '../../../composables/ui/useImageLightbox'
 import type { MediaAssetSummary } from '../../../features/media/model/asset'
+import { isAbortError } from '../../../utils/abortError'
 import { resolveErrorMessage } from '../../../utils/errorMessage'
 import { extractMediaAssetId, mediaAssetContentUrl } from '../../../utils/mediaAssetUrl'
 import { safeImageUrl } from '../../../utils/safeUrl'
@@ -112,7 +113,7 @@ async function onFileSelected(event: Event) {
     naturalDimensions.value = ''
     emit('update:modelValue', uploadedUrl)
   } catch (err) {
-    if (err instanceof DOMException && err.name === 'AbortError') return
+    if (isAbortError(err)) return
     feedback.error(resolveErrorMessage(err, t, 'admin.common.operationFailed'))
   }
 }

@@ -27,6 +27,7 @@ import {
   type ThemeBackground,
   type ThemePalette
 } from '../../../features/theme/model/settings'
+import { isAbortError } from '../../../utils/abortError'
 import { resolveErrorMessage } from '../../../utils/errorMessage'
 
 const props = defineProps<{ palette: ThemePalette | null }>()
@@ -97,7 +98,7 @@ async function onFile(event: Event) {
     const image = background.value.image
     background.value = { ...background.value, style: 'IMAGE', image: { url, fit: image?.fit ?? 'COVER', position: image?.position ?? 'CENTER' } }
   } catch (reason) {
-    if (reason instanceof DOMException && reason.name === 'AbortError') return
+    if (isAbortError(reason)) return
     uploadError.value = resolveErrorMessage(reason, t, 'theme.background.uploadFailed')
   }
 }

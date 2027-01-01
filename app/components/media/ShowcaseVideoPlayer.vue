@@ -10,6 +10,7 @@ import { useI18n, useRuntimeConfig } from '#imports'
 import { useReducedMotion } from '../../composables/ui/useReducedMotion'
 import { resolveMediaReadRequest } from '../../features/media/api/read'
 import { createFmp4StreamSession, type Fmp4StreamSession } from '../../features/media/player/fmp4Session'
+import { isAbortError } from '../../utils/abortError'
 import { extractMediaAssetId } from '../../utils/mediaAssetUrl'
 import { formatPlaybackTime } from '../../utils/playbackTime'
 
@@ -152,7 +153,7 @@ async function loadSource() {
     }
   } catch (err) {
     if (seq !== resolveSequence) return
-    if (err && typeof err === 'object' && 'name' in err && err.name === 'AbortError') return
+    if (isAbortError(err)) return
     resolvedCrossOrigin.value = undefined
     resolvedSrc.value = props.src
   } finally {

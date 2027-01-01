@@ -238,11 +238,6 @@ export function normalizeHydratedEntry(
   }
 }
 
-export function isAbortError(error: unknown): boolean {
-  if (!error || typeof error !== 'object' || !('name' in error)) return false
-  return (error as { name?: string }).name === 'AbortError'
-}
-
 export function mergeUniqueItems(current: ContentFeedItem[], incoming: ContentFeedItem[]): ContentFeedItem[] {
   const seen = new Set(current.map(item => item.id))
   const unique = incoming.filter((item) => {

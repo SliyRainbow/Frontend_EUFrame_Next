@@ -15,6 +15,7 @@ import type { ForumTopicDetail, ForumViewAccess } from '../../../features/forum/
 import { FORUM_TITLE_MAX_LENGTH, forumTitleError } from '../../../features/forum/model/topicWriting'
 import { FORUM_SUBJECT_MAX_LENGTH } from '../../../features/forum/model/subject'
 import { forumHiddenRuleLabels } from '../../../features/forum/presentation/hiddenContent'
+import { isAbortError } from '../../../utils/abortError'
 import { safeImageUrl } from '../../../utils/safeUrl'
 import { extractMediaAssetId, mediaAssetContentUrl } from '../../../utils/mediaAssetUrl'
 import { textOf } from '../../../utils/controlValue'
@@ -143,7 +144,7 @@ async function onCoverFileChange(event: Event) {
   try {
     setCover(await uploadCover(file), file.name)
   } catch (err) {
-    if (err instanceof DOMException && err.name === 'AbortError') return
+    if (isAbortError(err)) return
     feedback.error(err instanceof Error ? err : t('admin.common.operationFailed'))
   }
 }

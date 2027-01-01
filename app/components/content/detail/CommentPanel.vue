@@ -15,6 +15,7 @@ import { useFileUpload } from '../../../composables/ui/useFileUpload'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { prefersReducedMotion } from '../../../composables/ui/useReducedMotion'
 import { ApiError } from '../../../services/http'
+import { isAbortError } from '../../../utils/abortError'
 import { resolveActionErrorMessage } from '../../../utils/errorMessage'
 import { safeImageUrl } from '../../../utils/safeUrl'
 import { vImageFailure } from '../../../utils/imageFailure'
@@ -255,7 +256,7 @@ async function pickImages(event: Event) {
     try {
       attachments.value = [...attachments.value, await upload(file)]
     } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') return
+      if (isAbortError(error)) return
       // 接口错误全局钩子已提示；格式、大小这类本地预检不经过钩子，要自己说
       if (!(error instanceof ApiError)) feedback.error(error instanceof Error ? error : String(error))
     }

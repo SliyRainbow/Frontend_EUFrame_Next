@@ -1,4 +1,5 @@
 import type { ArtplayerPlayback } from '../composables/content/videoPlayerTypes'
+import { isAbortError } from '../utils/abortError'
 
 interface PlaybackCancellations {
   reasons: WeakSet<object>
@@ -13,16 +14,12 @@ const registries: WeakMap<Window, PlaybackCancellations> = retainedRegistries in
   : new WeakMap()
 if (hotData) hotData.videoPlaybackRegistries = registries
 
-function isAbortReason(reason: unknown): reason is object & { name: 'AbortError' } {
-  return reason !== null && typeof reason === 'object' && 'name' in reason && reason.name === 'AbortError'
-}
-
 /** Keeps cancellation ownership until the browser window closes, including rejections after player removal. */
 function windowCancellations(): PlaybackCancellations {
   const existing = registries.get(window)
   const state: PlaybackCancellations = existing ?? { reasons: new WeakSet<object>(), handle: () => {} }
   state.handle = (event) => {
-    if (!isAbortReason(event.reason) || !state.reasons.has(event.reason)) return
+    if (!isAbortError(event.reason) || !state.reasons.has(event.reason)) return
     event.preventDefault()
     event.stopImmediatePropagation()
   }
@@ -42,7 +39,7 @@ export function videoPlaybackPlugin(player: { readonly video: HTMLVideoElement }
     try {
       await nativePlay()
     } catch (reason) {
-      if (isAbortReason(reason)) cancellations.reasons.add(reason)
+      if (isAbortError(reason)) cancellations.reasons.add(reason)
       throw reason
     }
   }
@@ -50,7 +47,7 @@ export function videoPlaybackPlugin(player: { readonly video: HTMLVideoElement }
 }
 
 export function isVideoPlaybackCancellation(reason: unknown): boolean {
-  return typeof window !== 'undefined' && isAbortReason(reason)
+  return typeof window !== 'undefined' && isAbortError(reason)
     && (registries.get(window)?.reasons.has(reason) ?? false)
 }
 

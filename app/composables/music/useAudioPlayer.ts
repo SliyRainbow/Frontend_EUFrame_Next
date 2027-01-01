@@ -1,6 +1,7 @@
 import { computed, onBeforeUnmount, ref, watch, type ComputedRef, type Ref } from 'vue'
 import { resolveMediaReadRequest } from '../../features/media/api/read'
 import type { MusicPlayableItem } from '../../features/content/model/musicDetail'
+import { isAbortError } from '../../utils/abortError'
 
 export interface AudioAdapter {
   src: string
@@ -238,7 +239,7 @@ export function createAudioPlayerController(
       // load() / pause() cancels pending play promises. A previous track must never
       // overwrite the loading or error state of the track the user just selected.
       if (request !== playbackRequest) return
-      if (reason && typeof reason === 'object' && 'name' in reason && reason.name === 'AbortError') {
+      if (isAbortError(reason)) {
         loading.value = false
         sync()
         return

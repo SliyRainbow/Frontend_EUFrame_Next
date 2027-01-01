@@ -1,6 +1,7 @@
 import { savePendingMediaUpload, removePendingMediaUpload } from './mediaUploadRecovery.client'
 import { parseUploadedMediaPart } from '../features/media/model/uploadRecovery'
 import { ApiError, type Fetcher } from '../services/http'
+import { isAbortError } from '../utils/abortError'
 import {
   abortMediaUploadSession,
   authorizeMediaUploadPart,
@@ -132,10 +133,6 @@ function createIdempotencyKey(): string {
 
 function abortError(): Error {
   return Object.assign(new Error('Upload aborted'), { name: 'AbortError' })
-}
-
-function isAbortError(error: unknown): boolean {
-  return error instanceof Error && error.name === 'AbortError'
 }
 
 function isMissingSession(error: unknown): boolean {

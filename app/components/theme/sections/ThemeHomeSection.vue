@@ -20,6 +20,7 @@ import {
   type HomeHero,
   type HomeLayout
 } from '../../../features/theme/model/settings'
+import { isAbortError } from '../../../utils/abortError'
 import { textOf } from '../../../utils/controlValue'
 import { resolveErrorMessage } from '../../../utils/errorMessage'
 
@@ -82,7 +83,7 @@ async function onFile(event: Event) {
     if (!isThemeImageUrl(url)) throw new Error(t('theme.background.imageRejected'))
     updateHero({ image: url })
   } catch (reason) {
-    if (reason instanceof DOMException && reason.name === 'AbortError') return
+    if (isAbortError(reason)) return
     uploadError.value = resolveErrorMessage(reason, t, 'theme.background.uploadFailed')
   }
 }

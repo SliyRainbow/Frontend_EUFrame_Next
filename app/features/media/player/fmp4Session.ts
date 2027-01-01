@@ -12,6 +12,7 @@ import {
   parseMfraFragments,
   parseUnindexedFmp4Header
 } from './fmp4Parser'
+import { isAbortError } from '../../../utils/abortError'
 import { readBoundedResponse, ResponseBodyTooLargeError } from '../../../utils/responseBody'
 
 export interface Fmp4StreamSession {
@@ -339,7 +340,7 @@ export async function prepareFmp4Stream(options: {
           } catch (err) {
             if (fetchAbort === controller) fetchAbort = null
             if (disposed) return
-            if (err && typeof err === 'object' && 'name' in err && err.name === 'AbortError') {
+            if (isAbortError(err)) {
               pumpRequested = true
               continue
             }

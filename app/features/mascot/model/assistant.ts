@@ -5,6 +5,7 @@
  * 不依赖外部第三方大模型，确保响应即时、隐私安全且不编造虚假馆藏。
  */
 import type { ContentSummary } from '../../content/model/summary'
+import { isAbortError } from '../../../utils/abortError'
 import { isEnglishLocale } from '../../../utils/locale'
 
 export type MascotSearchChannel = 'ALL' | 'VIDEO' | 'MUSIC' | 'LITERATURE' | 'GALLERY' | 'GAME'
@@ -338,7 +339,7 @@ export async function queryMascotAssistant(
           gesture: 'shake'
         }
   } catch (error) {
-    if (options.signal?.aborted || (error instanceof DOMException && error.name === 'AbortError')) {
+    if (options.signal?.aborted || isAbortError(error)) {
       throw error
     }
     return isEnglish

@@ -10,6 +10,8 @@
  * WebSocket 的短期 STOMP ticket 由独立认证协议签发和传递。
  */
 
+import { isAbortError } from '../utils/abortError'
+
 export interface ApiProblem {
   type: string
   title: string
@@ -188,12 +190,6 @@ function silentCopy(error: ApiError): ApiError {
   const copy = new ApiError(error.status, error.message, error.code, error.problem)
   copy.silent = true
   return copy
-}
-
-function isAbortError(err: unknown): boolean {
-  if (!err || typeof err !== 'object') return false
-  const candidate = err as { name?: unknown, cause?: { name?: unknown } | null }
-  return candidate.name === 'AbortError' || candidate.cause?.name === 'AbortError'
 }
 
 export interface BuildOptionsArgs {

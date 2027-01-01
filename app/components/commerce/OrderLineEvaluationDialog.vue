@@ -14,6 +14,7 @@ import { useFeedback } from '../../composables/ui/useFeedback'
 import { useFileUpload } from '../../composables/ui/useFileUpload'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../composables/ui/useRequestScope'
+import { isAbortError } from '../../utils/abortError'
 import { safeImageUrl } from '../../utils/safeUrl'
 import { ApiError } from '../../services/http'
 import { submitEvaluation } from '../../features/commerce/api/productEvaluation'
@@ -96,7 +97,7 @@ async function pickImages(event: Event) {
         if (!request.current()) return
         if (imageUrls.value.length < EVALUATION_MAX_IMAGES) imageUrls.value = [...imageUrls.value, url]
       } catch (error) {
-        if (!request.current() || (error instanceof DOMException && error.name === 'AbortError')) return
+        if (!request.current() || isAbortError(error)) return
         // 接口错误全局钩子已提示；类型/大小这类本地校验不经过钩子，要自己说
         if (!(error instanceof ApiError)) feedback.error(error instanceof Error ? error : t('pages.orders.operationFailed'))
       }
