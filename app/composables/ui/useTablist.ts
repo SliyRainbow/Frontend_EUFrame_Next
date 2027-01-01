@@ -1,4 +1,5 @@
 import { computed, nextTick, ref, toValue, useId, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
+import { escapeAttrValue, isRtlContainer, sanitizeAriaIdSegment } from './ariaHelpers'
 
 export type TablistOrientation = 'horizontal' | 'vertical' | 'grid'
 
@@ -62,13 +63,7 @@ export interface UseTablistReturn<T extends string | number = string> {
 /**
  * Sanitizes a key segment so generated DOM IDs remain valid CSS selectors and HTML IDs.
  */
-export function sanitizeTablistSegment(segment: string | number): string {
-  const normalized = String(segment)
-    .trim()
-    .replace(/[^a-zA-Z0-9_-]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-  return normalized || 'item'
-}
+export const sanitizeTablistSegment = sanitizeAriaIdSegment
 
 /**
  * Generates deterministic tab and tabpanel IDs for a given prefix and key.
@@ -81,23 +76,6 @@ export function createTablistIds(prefix: string, key: string | number): { tabId:
     tabId: `${safePrefix}-tab-${safeKey}`,
     panelId: `${safePrefix}-panel-${safeKey}`
   }
-}
-
-function escapeAttrValue(value: string): string {
-  return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')
-}
-
-function isRtlContainer(host: HTMLElement | null): boolean {
-  if (!host) return false
-  if (host.dir?.toLowerCase() === 'rtl') return true
-  if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
-    try {
-      return window.getComputedStyle(host).direction === 'rtl'
-    } catch {
-      return false
-    }
-  }
-  return false
 }
 
 function detectGridColumns(host: HTMLElement | null, total: number): number {
