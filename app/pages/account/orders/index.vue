@@ -12,11 +12,10 @@ import LoadErrorState from '../../../components/ui/LoadErrorState.vue'
  *
  * 支付/取消的可用性判定只在 model/order.ts 的 canPay/canCancel/isPointsPayable 一处。
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRoute, useRouter, useRuntimeConfig } from '#imports'
 import MerchantAvatar from '../../../components/commerce/MerchantAvatar.vue'
 import ContentPassOrderCard from '../../../components/commerce/ContentPassOrderCard.vue'
-import OrderDetailDialog from '../../../components/commerce/OrderDetailDialog.vue'
 import OrderLineThumbnail from '../../../components/commerce/OrderLineThumbnail.vue'
 import OrderPrice from '../../../components/commerce/OrderPrice.vue'
 import { fetchAccountOrders, type AccountOrder } from '../../../features/commerce/api/accountOrders'
@@ -46,6 +45,8 @@ import {
   type OrderStatus
 } from '../../../features/commerce/model/order'
 import { orderAmountLabelKey, orderTotalPrice } from '../../../features/commerce/presentation/order'
+
+const OrderDetailDialog = defineAsyncComponent(() => import('../../../components/commerce/OrderDetailDialog.vue'))
 
 definePageMeta({ middleware: 'auth' })
 
@@ -80,6 +81,7 @@ const busyId = ref<string | null>(null)
 const reorderingId = ref<string | null>(null)
 const cancelling = ref<Order | null>(null)
 const activeOrderId = ref<string | null>(null)
+const orderDetailMounted = ref(false)
 
 const hasActiveFilters = computed(() => status.value !== null || keyword.value.length > 0)
 
@@ -124,6 +126,10 @@ function closeOrderDetail() {
 watch(() => route.query?.orderId, () => {
   activeOrderId.value = readQueryOrderId()
 }, { immediate: true })
+
+watch(activeOrderId, (orderId) => {
+  if (orderId !== null) orderDetailMounted.value = true
+}, { immediate: true, flush: 'sync' })
 
 const { sessionKey, isAuthenticated } = useAuthSession()
 const identity = computed(() => JSON.stringify([sessionKey.value, status.value, keyword.value, page.value]))
@@ -633,6 +639,7 @@ onMounted(() => {
     />
 
     <OrderDetailDialog
+      v-if="orderDetailMounted"
       :open="activeOrderId !== null"
       :order-id="activeOrderId"
       @close="closeOrderDetail"
