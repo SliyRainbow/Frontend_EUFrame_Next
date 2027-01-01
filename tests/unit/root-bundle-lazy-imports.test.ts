@@ -44,6 +44,17 @@ describe('root entry lazy-loading regression guards', () => {
     expect(source).toContain('defineAsyncComponent(() => import(\'./ImageLightbox.vue\'))')
   })
 
+  it('keeps ImageCropperDialog out of static imports in AccountHero.vue and ShopAvatarField.vue', () => {
+    for (const file of [
+      'app/components/account/AccountHero.vue',
+      'app/components/commerce/ShopAvatarField.vue'
+    ]) {
+      const source = readAppFile(file)
+      expect(source).not.toMatch(/^\s*import\s+[^\n]*ImageCropperDialog\.vue/m)
+      expect(source).toContain('defineAsyncComponent(() => import(\'../shared/ImageCropperDialog.vue\'))')
+    }
+  })
+
   it('keeps SignInCalendar and popover body out of static imports in CheckInPopover.vue', () => {
     const source = readAppFile('app/components/layout/CheckInPopover.vue')
     expect(source).not.toMatch(/^\s*import\s+[^\n]*SignInCalendar\.vue/m)
