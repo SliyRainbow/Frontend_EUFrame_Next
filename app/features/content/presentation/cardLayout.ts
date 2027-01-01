@@ -1,4 +1,5 @@
-import { onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
+import { computed, type Ref } from 'vue'
+import { useMediaQuery } from '../../../composables/ui/useMediaQuery'
 import type { ContentType } from '../api/taxonomy'
 import type { GalleryCardData } from '../../../types/content'
 
@@ -32,21 +33,8 @@ export const CONTENT_CARD_COLUMNS = [
 
 /** 移动端紧凑双列使用 12px 间距，640px 及以上恢复 16px 标准间距。 */
 export function useContentCardGap(): Readonly<Ref<number>> {
-  const gap = ref(16)
-  let media: MediaQueryList | undefined
-  const sync = () => {
-    gap.value = media?.matches ? 12 : 16
-  }
-  onMounted(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
-    media = window.matchMedia('(max-width: 639px)')
-    sync()
-    media.addEventListener?.('change', sync)
-  })
-  onBeforeUnmount(() => {
-    media?.removeEventListener?.('change', sync)
-  })
-  return gap
+  const compact = useMediaQuery('(max-width: 639px)')
+  return computed(() => (compact.value ? 12 : 16))
 }
 
 /** 音乐首页、分类、榜单和搜索结果共用封面卡片网格，加载骨架采用相同列数。 */

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { ref } from 'vue'
 import { useI18n } from '#imports'
+import { useMediaQuery } from '../../../composables/ui/useMediaQuery'
 import { useViewportPinnedBar } from '../../../composables/ui/useViewportPinnedBar'
 import { useScrollPaddingOffset } from '../../../composables/ui/useScrollPadding'
 
@@ -31,19 +32,7 @@ const { isPinned, pinnedStyle, spacerStyle } = useViewportPinnedBar(toolbar, spa
 useScrollPaddingOffset(toolbar)
 
 // Material Web 会尝试聚焦首个未禁用的菜单项，桌面端需移除已在工具栏展示的操作。
-const compactActions = ref(false)
-let viewport: MediaQueryList | undefined
-
-function syncActions() {
-  compactActions.value = viewport?.matches ?? false
-}
-
-onMounted(() => {
-  viewport = window.matchMedia?.('(max-width: 780px)')
-  viewport?.addEventListener('change', syncActions)
-  syncActions()
-})
-onBeforeUnmount(() => viewport?.removeEventListener('change', syncActions))
+const compactActions = useMediaQuery('(max-width: 780px)')
 </script>
 
 <!-- Material Web components use native named slots. -->
