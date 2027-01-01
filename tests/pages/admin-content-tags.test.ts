@@ -120,7 +120,10 @@ describe('AdminContentTagsPage & RecommendationPage functional cohesion', () => 
     const wrapper = mount(RecommendationPage, { global })
     await flushPromises()
 
-    expect(wrapper.get('[data-testid="admin-search-engine-mode"]').text()).toContain('Meilisearch')
+    await wrapper.get('[data-testid="admin-discovery-section-switch-interests"]').trigger('click')
+    await vi.dynamicImportSettled()
+    await flushPromises()
+
     expect(wrapper.find('[data-testid="admin-interest-option-20"]').exists()).toBe(true)
 
     optionApi.saveInterestOptions.mockRejectedValueOnce(new Error('offline'))
@@ -132,6 +135,12 @@ describe('AdminContentTagsPage & RecommendationPage functional cohesion', () => 
     await wrapper.get('[data-testid="admin-interest-option-remove-20"]').trigger('click')
     await flushPromises()
     expect(optionApi.saveInterestOptions).toHaveBeenLastCalledWith([], expect.anything())
+
+    await wrapper.get('[data-testid="admin-discovery-section-switch-searchEngine"]').trigger('click')
+    await vi.dynamicImportSettled()
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="admin-search-engine-mode"]').text()).toContain('Meilisearch')
 
     await wrapper.get('[data-testid="admin-search-sync-delta"]').trigger('click')
     await flushPromises()
