@@ -134,7 +134,9 @@ export function useForumTopic(topicId: MaybeRefOrGetter<string>) {
   }, { flush: 'sync' })
   watch(snapshot, (value) => { if (value) void loadRelated() })
 
-  onMounted(() => { void loadRelated() })
+  onMounted(() => {
+    if (snapshot.value) void loadRelated()
+  })
 
   async function loadRelated() {
     if (!isValidId(id.value)) return
