@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from '#imports'
 import ContentPublisherAvatar from '../content/common/ContentPublisherAvatar.vue'
 import { formatContentDate } from '../../features/content/presentation/detailPresentation'
-import { safeImageUrl } from '../../utils/safeUrl'
+import { useSafeImageState } from '../../composables/ui/useSafeImageState'
 import { vImageFailure } from '../../utils/imageFailure'
 import type { ForumTopicSummary } from '../../features/forum/api/forum'
 import { formatForumScore, forumScoreIcon } from '../../features/forum/presentation/score'
@@ -11,9 +11,7 @@ import ForumSubjectLink from './ForumSubjectLink.vue'
 
 const props = withDefaults(defineProps<{ topic: ForumTopicSummary, showBoard?: boolean }>(), { showBoard: true })
 const { t, n } = useI18n()
-const coverUrl = computed(() => safeImageUrl(props.topic.coverImage))
-const failedCover = ref('')
-const showCover = computed(() => Boolean(coverUrl.value) && failedCover.value !== coverUrl.value)
+const { url: coverUrl, hasImage: showCover, onError: onCoverError } = useSafeImageState(() => props.topic.coverImage)
 const excerpt = computed(() => {
   const text = props.topic.excerpt.trim()
   return text.replace(/\s+/g, '') === props.topic.title.replace(/\s+/g, '') ? '' : text
@@ -54,7 +52,7 @@ const activityLabel = computed(() => t(props.topic.replyCount > 0 ? 'forum.feed.
       <img
         v-if="showCover"
         :key="coverUrl"
-        v-image-failure="source => { failedCover = source }"
+        v-image-failure="onCoverError"
         data-testid="forum-topic-preview"
         :src="coverUrl"
         alt=""

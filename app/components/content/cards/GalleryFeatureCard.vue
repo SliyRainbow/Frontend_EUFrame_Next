@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from '#imports'
 import ActionLink from '../../ui/ActionLink.vue'
-import { safeImageUrl } from '../../../utils/safeUrl'
+import { useSafeImageState } from '../../../composables/ui/useSafeImageState'
 import { vImageFailure } from '../../../utils/imageFailure'
 import type { GalleryCardData } from '../../../types/content'
 import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
@@ -15,13 +15,7 @@ const props = withDefaults(defineProps<{ data: GalleryCardData, active?: boolean
 const emit = defineEmits<{ 'tags-open-change': [open: boolean] }>()
 const { t } = useI18n()
 const isLongCover = computed(() => Number(props.data.coverWidth) > 0 && Number(props.data.coverHeight) > Number(props.data.coverWidth) * 2)
-const coverUrl = computed(() => safeImageUrl(props.data.coverUrl))
-const failedCover = ref('')
-watch(coverUrl, () => { failedCover.value = '' })
-
-function onCoverError(source: string) {
-  failedCover.value = source
-}
+const { url: coverUrl, hasImage: hasCover, onError: onCoverError } = useSafeImageState(() => props.data.coverUrl)
 </script>
 
 <template>
@@ -32,7 +26,7 @@ function onCoverError(source: string) {
     ><md-ripple /></NuxtLink>
     <div data-testid="gallery-feature-artwork" class="gallery-feature__artwork">
       <img
-        v-if="coverUrl && coverUrl !== failedCover" :key="coverUrl" v-image-failure="onCoverError" data-testid="gallery-feature-cover"
+        v-if="hasCover" :key="coverUrl" v-image-failure="onCoverError" data-testid="gallery-feature-cover"
         class="gallery-feature-card__image" :src="coverUrl" alt="" :loading="loading"
         decoding="async" draggable="false"
       >
