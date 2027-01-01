@@ -14,6 +14,7 @@ import {
   type DanmakuPreferences,
   type DanmakuRegexErrorCode
 } from '../../features/content/model/danmakuPreferences'
+import { readLocalJson, writeLocalJson } from '../../utils/localStorageJson'
 
 export const DANMAKU_PREFERENCES_STORAGE_KEY = 'euframe_danmaku_preferences_v1'
 export const DANMAKU_DISPLAY_SAVE_DEBOUNCE_MS = 250
@@ -23,25 +24,6 @@ export type AddDanmakuRegexError = DanmakuRegexErrorCode | 'duplicate' | 'limit'
 
 export interface UpdateDanmakuDisplayOptions {
   immediate?: boolean
-}
-
-function readLocalJson(key: string): unknown {
-  if (typeof window === 'undefined') return null
-  try {
-    const raw = window.localStorage.getItem(key)
-    return raw ? JSON.parse(raw) : null
-  } catch {
-    return null
-  }
-}
-
-function writeLocalJson(key: string, value: unknown): void {
-  if (typeof window === 'undefined') return
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value))
-  } catch {
-    // Fallback to in-memory session state if storage is unavailable.
-  }
 }
 
 /**

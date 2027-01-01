@@ -1,0 +1,48 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { readLocalJson, writeLocalJson } from '../../app/utils/localStorageJson'
+
+describe('localStorageJson', () => {
+  const storageKey = 'euframe_test_local_json'
+
+  beforeEach(() => {
+    window.localStorage.clear()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+    window.localStorage.clear()
+  })
+
+  it('writes and reads JSON values round-trip', () => {
+    const payload = { theme: 'sepia', fontSize: 'lg', nested: [1, 2, 3] }
+    writeLocalJson(storageKey, payload)
+    expect(readLocalJson(storageKey)).toEqual(payload)
+  })
+
+  it('returns null when key is missing or contains invalid JSON', () => {
+    expect(readLocalJson(storageKey)).toBeNull()
+
+    window.localStorage.setItem(storageKey, '{not valid json')
+    expect(readLocalJson(storageKey)).toBeNull()
+  })
+
+  it('swallows errors when localStorage throws during read or write', () => {
+    vi.spyOn(window.localStorage, 'getItem').mockImplementation(() => {
+      throw new Error('SecurityError')
+    })
+    vi.spyOn(window.localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError')
+    })
+
+    expect(() => writeLocalJson(storageKey, { a: 1 })).not.toThrow()
+    expect(readLocalJson(storageKey)).toBeNull()
+  })
+
+  it('is SSR-safe when window is undefined', () => {
+    vi.stubGlobal('window', undefined)
+
+    expect(() => writeLocalJson(storageKey, { a: 1 })).not.toThrow()
+    expect(readLocalJson(storageKey)).toBeNull()
+  })
+})

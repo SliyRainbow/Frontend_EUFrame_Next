@@ -20,6 +20,7 @@ import {
   type LiteratureReadingProgressMap
 } from '../../features/content/model/literatureReaderPreferences'
 import { isValidId } from '../../utils/id'
+import { readLocalJson, writeLocalJson } from '../../utils/localStorageJson'
 
 export const READER_PREFERENCES_STORAGE_KEY = 'euframe_literature_reader_prefs_v1'
 export const READING_PROGRESS_STORAGE_KEY = 'euframe_literature_reading_progress_v1'
@@ -30,25 +31,6 @@ export interface SaveReadingProgressOptions {
   scrollRatio?: number
   immediate?: boolean
   updatedAt?: number
-}
-
-function readLocalJson(key: string): unknown {
-  if (typeof window === 'undefined') return null
-  try {
-    const raw = window.localStorage.getItem(key)
-    return raw ? JSON.parse(raw) : null
-  } catch {
-    return null
-  }
-}
-
-function writeLocalJson(key: string, value: unknown): void {
-  if (typeof window === 'undefined') return
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value))
-  } catch {
-    // 隐私模式或存储配额耗尽时静默降级为当次会话内存态
-  }
 }
 
 /**
