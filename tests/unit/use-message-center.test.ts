@@ -13,7 +13,6 @@ import type {
   MessageSocketSubscriptionHandle
 } from '../../app/features/message/realtime/socket'
 import {
-  canRecallMessage,
   getMessageRecallDeadlineMs,
   MESSAGE_RECALL_WINDOW_MS,
   type ChatMessageDTO,
@@ -837,8 +836,7 @@ describe('useMessageCenter', () => {
   })
 
   describe('DM images, 2-minute recall, and conversation hiding', () => {
-    it('evaluates canRecallMessage strictly for own persisted non-recalled messages within 120 seconds', () => {
-      const baseMs = Date.parse('2026-05-16T10:01:00Z')
+    it('evaluates getMessageRecallDeadlineMs strictly for own persisted non-recalled messages', () => {
       const base = makeMessage({
         id: '500',
         senderId: '10',
@@ -846,15 +844,6 @@ describe('useMessageCenter', () => {
         createdAt: '2026-05-16T10:00:00Z',
         status: 1
       })
-      expect(canRecallMessage(base, '10', baseMs)).toBe(true)
-      // Exactly 120 seconds is still eligible; 120.001s is expired
-      expect(canRecallMessage(base, '10', Date.parse('2026-05-16T10:02:00Z'))).toBe(true)
-      expect(canRecallMessage(base, '10', Date.parse('2026-05-16T10:02:00.001Z'))).toBe(false)
-      // Peer's message, pending/tmp, failed, or already recalled are not recallable
-      expect(canRecallMessage(base, '7', baseMs)).toBe(false)
-      expect(canRecallMessage({ ...base, id: 'tmp-abc', pending: true }, '10', baseMs)).toBe(false)
-      expect(canRecallMessage({ ...base, status: -1 }, '10', baseMs)).toBe(false)
-      expect(canRecallMessage({ ...base, recalledAt: '2026-05-16T10:00:30Z' }, '10', baseMs)).toBe(false)
 
       // getMessageRecallDeadlineMs returns exact createdAt + 120s for eligible messages and null otherwise
       expect(getMessageRecallDeadlineMs(base, '10')).toBe(Date.parse(base.createdAt) + MESSAGE_RECALL_WINDOW_MS)

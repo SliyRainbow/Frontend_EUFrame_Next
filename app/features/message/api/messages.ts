@@ -73,15 +73,6 @@ export function getMessageRecallDeadlineMs(
   return createdAtMs + MESSAGE_RECALL_WINDOW_MS
 }
 
-export function canRecallMessage(
-  message: RecallableMessageCandidate,
-  currentUserId: string | null | undefined,
-  nowMs = Date.now()
-): boolean {
-  const deadlineMs = getMessageRecallDeadlineMs(message, currentUserId)
-  return deadlineMs !== null && nowMs <= deadlineMs
-}
-
 type ApiConversationDTO = Omit<ConversationDTO, 'otherUserId' | 'lastMessageId' | 'lastMessageSenderId'> & {
   otherUserId: ApiId
   lastMessageId?: ApiId | null
