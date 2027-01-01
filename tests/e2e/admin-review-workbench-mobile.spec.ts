@@ -1253,7 +1253,7 @@ test('forum and content review workbenches consolidate secondary/governance acti
   await expect(page.getByTestId('forum-workbench-title')).toHaveText('什么鬼？？？')
 
   const topicToggle = page.getByTestId('forum-inspector-toggle')
-  const infoButton = topicToggle.getByRole('button', { name: '帖子信息' })
+  const infoButton = topicToggle
   const topicPanel = page.getByTestId('forum-workbench-inspector')
   const topicDrawer = page.getByRole('dialog', { name: '帖子信息' })
   const topicCover = page.getByTestId('forum-workbench-cover')
