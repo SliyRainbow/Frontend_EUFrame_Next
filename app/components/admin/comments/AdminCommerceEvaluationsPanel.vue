@@ -20,6 +20,7 @@ import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { useAdminErrorHandler } from '../../../composables/admin/useAdminErrorHandler'
+import { useAdminPaginatedList } from '../../../composables/admin/useAdminPaginatedList'
 import { safeImageUrl } from '../../../utils/safeUrl'
 import { isValidId, routeParamId } from '../../../utils/id'
 import {
@@ -90,34 +91,35 @@ const authorUserId = ref<string>(parseIdQuery(route.query.userId))
 const rememberedProductNames = ref<Record<string, string>>({})
 const rememberedUserNames = ref<Record<string, string>>({})
 
-const rows = ref<ModerationEvaluation[]>([])
-const page = ref(1)
-const totalPages = ref(0)
-const totalElements = ref(0)
-const pending = ref(false)
-const loadFailed = ref(false)
 const busyId = ref<string | null>(null)
 const hiding = ref<ModerationEvaluation | null>(null)
 
 const { sessionKey } = useAuthSession()
-const reads = useRequestScope(() => JSON.stringify([
-  sessionKey.value,
-  visibility.value,
-  focus.value,
-  keyword.value,
-  productId.value,
-  authorUserId.value,
-  page.value
-]))
+const { rows, page, totalPages, totalElements, pending, loadFailed, load, reset } = useAdminPaginatedList({
+  identity: () => JSON.stringify([
+    sessionKey.value,
+    visibility.value,
+    focus.value,
+    keyword.value,
+    productId.value,
+    authorUserId.value
+  ]),
+  fetcher: (pageNumber, signal) => fetchAdminEvaluations({
+    visibility: visibility.value,
+    focus: focus.value,
+    keyword: keyword.value || undefined,
+    productId: productId.value || undefined,
+    authorUserId: authorUserId.value || undefined,
+    page: pageNumber,
+    size: PAGE_SIZE
+  }, { apiBase, signal }),
+  onLoaded: result => rememberLabels(result.content),
+  onError: handleError
+})
 const writes = useRequestScope(sessionKey)
 
 watch(sessionKey, () => {
-  rows.value = []
-  totalPages.value = 0
-  totalElements.value = 0
-  page.value = 1
-  pending.value = false
-  loadFailed.value = false
+  reset()
   busyId.value = null
   hiding.value = null
 }, { flush: 'sync' })
@@ -176,39 +178,9 @@ function syncQueryToRoute() {
   void router.replace({ query: nextQuery as Record<string, string | undefined> })
 }
 
-async function load() {
-  const request = reads.begin(true)
-  pending.value = true
-  loadFailed.value = false
-  try {
-    const result = await fetchAdminEvaluations({
-      visibility: visibility.value,
-      focus: focus.value,
-      keyword: keyword.value || undefined,
-      productId: productId.value || undefined,
-      authorUserId: authorUserId.value || undefined,
-      page: page.value,
-      size: PAGE_SIZE
-    }, { apiBase, signal: request.signal })
-    if (!request.current()) return
-    rows.value = result.content
-    rememberLabels(result.content)
-    totalPages.value = result.totalPages
-    totalElements.value = result.totalElements
-  } catch (error) {
-    if (!request.current()) return
-    loadFailed.value = true
-    handleError(error)
-  } finally {
-    if (request.current()) pending.value = false
-    request.finish()
-  }
-}
-
 function applyFilterChange() {
-  page.value = 1
   syncQueryToRoute()
-  void load()
+  void load(1)
 }
 
 function switchVisibility(next: string) {
@@ -252,8 +224,7 @@ function filterByUser(id: string, name?: string | null) {
 }
 
 function changePage(next: number) {
-  page.value = next
-  void load()
+  void load(next)
 }
 
 async function dispatch(target: ModerationEvaluation, action: (signal: AbortSignal) => Promise<unknown>, successKey: string) {

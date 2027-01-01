@@ -16,6 +16,7 @@ import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { useAdminErrorHandler } from '../../../composables/admin/useAdminErrorHandler'
+import { useAdminPaginatedList } from '../../../composables/admin/useAdminPaginatedList'
 import {
   fetchAdminWithdrawals,
   isAdminWithdrawalStale,
@@ -65,12 +66,6 @@ function pageFromQuery(): number {
 }
 
 const status = ref<WithdrawalStatus>(statusFromQuery())
-const rows = ref<AdminWithdrawal[]>([])
-const page = ref(pageFromQuery())
-const totalPages = ref(0)
-const totalElements = ref(0)
-const pending = ref(false)
-const loadFailed = ref(false)
 const busy = ref(false)
 
 const currentAdminId = computed(() => currentUser.value?.id ?? null)
@@ -79,7 +74,17 @@ const payingOut = ref<{ withdrawal: AdminWithdrawal, mode: 'start' | 'continue' 
 const payoutDialogMounted = ref(false)
 const rejecting = ref<AdminWithdrawal | null>(null)
 const rejectReason = ref('')
-const reads = useRequestScope(() => JSON.stringify([sessionKey.value, status.value]))
+const { rows, page, totalPages, totalElements, pending, loadFailed, load, reset } = useAdminPaginatedList({
+  identity: () => JSON.stringify([sessionKey.value, status.value]),
+  initialPage: pageFromQuery(),
+  fetcher: (pageNumber, signal) => fetchAdminWithdrawals(
+    { status: status.value, page: pageNumber, size: PAGE_SIZE },
+    { apiBase, signal }
+  ),
+  resolvePage: (result, target) => result.totalPages === 0 ? 1 : target,
+  onLoaded: () => syncQuery(),
+  onError: handleError
+})
 const writes = useRequestScope(() => JSON.stringify([sessionKey.value, rejecting.value?.id]))
 
 watch(payingOut, (value) => {
@@ -87,12 +92,11 @@ watch(payingOut, (value) => {
 }, { flush: 'sync' })
 
 watch(sessionKey, () => {
-  rows.value = []
+  reset()
+  page.value = 1
   payingOut.value = rejecting.value = null
   rejectReason.value = ''
-  page.value = 1
-  totalPages.value = totalElements.value = 0
-  pending.value = loadFailed.value = busy.value = false
+  busy.value = false
 }, { flush: 'sync' })
 
 const tabs = computed<AdminToolbarTab[]>(() => STATUSES.map(key => ({
@@ -134,48 +138,12 @@ function syncQuery() {
   void router.replace({ query: { ...route.query, status: nextStatus, page: nextPage } })
 }
 
-function fetchPage(target: WithdrawalStatus, pageNumber: number, signal: AbortSignal) {
-  return fetchAdminWithdrawals({ status: target, page: pageNumber, size: PAGE_SIZE }, { apiBase, signal })
-}
-
-async function load(nextPage = page.value) {
-  const current = status.value
-  const request = reads.begin(true)
-  pending.value = true
-  loadFailed.value = false
-  try {
-    let target = nextPage
-    let result = await fetchPage(current, target, request.signal)
-    if (!request.current()) return
-    const lastPage = Math.max(1, result.totalPages)
-    if (result.content.length === 0 && target > lastPage) {
-      target = lastPage
-      if (result.totalPages > 0) result = await fetchPage(current, target, request.signal)
-    }
-    if (!request.current()) return
-    rows.value = result.content
-    page.value = target
-    totalPages.value = result.totalPages
-    totalElements.value = result.totalElements
-    syncQuery()
-  } catch (error) {
-    if (!request.current()) return
-    loadFailed.value = true
-    handleError(error)
-  } finally {
-    if (request.current()) pending.value = false
-    request.finish()
-  }
-}
-
 function switchStatus(next: string) {
   const value = next as WithdrawalStatus
   if (value === status.value) return
   status.value = value
+  reset()
   page.value = 1
-  rows.value = []
-  totalPages.value = 0
-  totalElements.value = 0
   syncQuery()
   void load(1)
 }

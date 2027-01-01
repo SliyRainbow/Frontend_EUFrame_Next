@@ -14,6 +14,7 @@ import AdminCommerceStatus from './AdminCommerceStatus.vue'
 import BuyerAvatar from '../../commerce/BuyerAvatar.vue'
 import MerchantAvatar from '../../commerce/MerchantAvatar.vue'
 import { useAdminErrorHandler } from '../../../composables/admin/useAdminErrorHandler'
+import { useAdminPaginatedList } from '../../../composables/admin/useAdminPaginatedList'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { ApiError } from '../../../services/http'
@@ -52,20 +53,24 @@ const merchantId = ref(isValidId(queryText('merchantId')) ? queryText('merchantI
 const orderNo = ref(queryText('orderNo'))
 const orderNoInput = ref(orderNo.value)
 const activeOrderId = ref<string | null>(isValidId(queryText('orderId')) ? queryText('orderId') : null)
-const rows = ref<Order[]>([])
-const page = ref(1)
-const totalPages = ref(0)
-const totalElements = ref(0)
-const pending = ref(false)
-const loadFailed = ref(false)
 const dueCount = ref(0)
 const { sessionKey } = useAuthSession()
-const reads = useRequestScope(() => JSON.stringify([sessionKey.value, filter.value, merchantId.value, orderNo.value]))
+const { rows, page, totalPages, totalElements, pending, loadFailed, load, reset } = useAdminPaginatedList({
+  identity: () => JSON.stringify([sessionKey.value, filter.value, merchantId.value, orderNo.value]),
+  fetcher: (nextPage, signal) => fetchAdminOrders({
+    status: filter.value === 'ALL' ? null : filter.value,
+    merchantId: merchantId.value || null,
+    orderNo: orderNo.value || null,
+    page: nextPage,
+    size: PAGE_SIZE
+  }, { apiBase, signal }),
+  onError: handleError
+})
 const countReads = useRequestScope(sessionKey)
 
 watch(sessionKey, () => {
-  rows.value = []; totalPages.value = 0; totalElements.value = 0; page.value = 1
-  pending.value = false; loadFailed.value = false; dueCount.value = 0; orderNo.value = ''; orderNoInput.value = ''
+  reset()
+  dueCount.value = 0; orderNo.value = ''; orderNoInput.value = ''
   activeOrderId.value = null
 }, { flush: 'sync' })
 
@@ -93,33 +98,6 @@ const merchantFilterLabel = computed(() => {
   const name = rows.value.find(row => row.merchantId === merchantId.value)?.merchantName
   return t(`${PAGE}.merchantFilter`, { name: name || `#${merchantId.value}` })
 })
-
-async function load(nextPage = page.value) {
-  const request = reads.begin(true)
-  pending.value = true
-  loadFailed.value = false
-  try {
-    const result = await fetchAdminOrders({
-      status: filter.value === 'ALL' ? null : filter.value,
-      merchantId: merchantId.value || null,
-      orderNo: orderNo.value || null,
-      page: nextPage,
-      size: PAGE_SIZE
-    }, { apiBase, signal: request.signal })
-    if (!request.current()) return
-    rows.value = result.content
-    page.value = nextPage
-    totalPages.value = result.totalPages
-    totalElements.value = result.totalElements
-  } catch (error) {
-    if (!request.current()) return
-    loadFailed.value = true
-    handleError(error)
-  } finally {
-    if (request.current()) pending.value = false
-    request.finish()
-  }
-}
 
 async function loadDueCount() {
   const request = countReads.begin(true)

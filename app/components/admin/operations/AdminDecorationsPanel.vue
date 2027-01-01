@@ -17,6 +17,7 @@ import DecorationPreview from '../../decoration/DecorationPreview.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
+import { useAdminPaginatedList } from '../../../composables/admin/useAdminPaginatedList'
 import { deleteCatalogItem, fetchCatalog, type CatalogItem } from '../../../features/decoration/api/admin'
 import { DECORATION_KINDS, type DecorationKind } from '../../../features/decoration/model/decoration'
 import { kindLabel } from '../../../features/decoration/presentation/decoration'
@@ -29,23 +30,20 @@ const apiBase = useRuntimeConfig().public.apiBase as string | undefined
 const PAGE_SIZE = 20
 
 const kind = ref<DecorationKind | null>(null)
-const page = ref(1)
-const items = ref<CatalogItem[]>([])
-const totalPages = ref(0)
-const totalElements = ref(0)
-const pending = ref(false)
-const loadFailed = ref(false)
 
 const dialogOpen = ref(false)
 const editing = ref<CatalogItem | null>(null)
 const deleting = ref<CatalogItem | null>(null)
 const deletingBusy = ref(false)
 const { sessionKey } = useAuthSession()
-const reads = useRequestScope(() => JSON.stringify([sessionKey.value, kind.value, page.value]))
+const { rows: items, page, totalPages, totalElements, pending, loadFailed, load, reset } = useAdminPaginatedList({
+  identity: () => JSON.stringify([sessionKey.value, kind.value]),
+  fetcher: (pageNumber, signal) => fetchCatalog({ kind: kind.value, page: pageNumber, size: PAGE_SIZE }, { apiBase, signal })
+})
 const writes = useRequestScope(sessionKey)
 watch(sessionKey, () => {
-  items.value = []; page.value = 1; totalPages.value = 0; totalElements.value = 0
-  pending.value = false; loadFailed.value = false; deletingBusy.value = false; deleting.value = null; editing.value = null; dialogOpen.value = false
+  reset()
+  deletingBusy.value = false; deleting.value = null; editing.value = null; dialogOpen.value = false
 }, { flush: 'sync' })
 
 const columns = computed<AdminTableColumn[]>(() => [
@@ -56,24 +54,6 @@ const columns = computed<AdminTableColumn[]>(() => [
   { key: 'owners', label: t('admin.decorations.columns.owners'), align: 'right' },
   { key: 'actions', label: t('admin.users.columns.actions'), align: 'right' }
 ])
-
-async function load() {
-  const request = reads.begin(true)
-  pending.value = true
-  loadFailed.value = false
-  try {
-    const result = await fetchCatalog({ kind: kind.value, page: page.value, size: PAGE_SIZE }, { apiBase, signal: request.signal })
-    if (!request.current()) return
-    items.value = result.content
-    totalPages.value = result.totalPages
-    totalElements.value = result.totalElements
-  } catch {
-    if (request.current()) loadFailed.value = true
-  } finally {
-    if (request.current()) pending.value = false
-    request.finish()
-  }
-}
 
 const ALL_KEY = 'ALL'
 const kindTabs = computed<AdminToolbarTab[]>(() => [
@@ -86,8 +66,7 @@ function selectKindTab(next: string) {
 }
 
 watch(kind, () => {
-  page.value = 1
-  void load()
+  void load(1)
 })
 
 function openCreate() {
@@ -131,8 +110,7 @@ async function confirmDelete() {
 }
 
 function changePage(next: number) {
-  page.value = next
-  void load()
+  void load(next)
 }
 
 onMounted(() => { void load() })

@@ -14,6 +14,7 @@ import AdminProductCategorySelect from './AdminProductCategorySelect.vue'
 import { safeImageUrl } from '../../../utils/safeUrl'
 import { useAdminNavBadges } from '../../../composables/admin/useAdminNavBadges'
 import { useAdminErrorHandler } from '../../../composables/admin/useAdminErrorHandler'
+import { useAdminPaginatedList } from '../../../composables/admin/useAdminPaginatedList'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
@@ -48,12 +49,6 @@ const STATUS_FILTERS: ProductStatus[] = ['IN_REVIEW', 'LISTED', 'REJECTED', 'SUS
 const PAGE_SIZE = 20
 
 const status = ref<ProductStatus>('IN_REVIEW')
-const rows = ref<AdminProduct[]>([])
-const page = ref(1)
-const totalPages = ref(0)
-const totalElements = ref(0)
-const pending = ref(false)
-const loadFailed = ref(false)
 const busyId = ref<string | null>(null)
 
 const reasonTarget = ref<AdminProduct | null>(null)
@@ -74,7 +69,14 @@ const deleting = ref<AdminProduct | null>(null)
 const viewing = ref<AdminProduct | null>(null)
 const detailMounted = ref(false)
 const { sessionKey } = useAuthSession()
-const reads = useRequestScope(() => JSON.stringify([sessionKey.value, status.value, page.value]))
+const { rows, page, totalPages, totalElements, pending, loadFailed, load, reset } = useAdminPaginatedList({
+  identity: () => JSON.stringify([sessionKey.value, status.value]),
+  fetcher: (pageNumber, signal) => fetchAdminProducts(
+    { status: status.value, page: pageNumber, size: PAGE_SIZE },
+    { apiBase, signal }
+  ),
+  onError: handleError
+})
 const writes = useRequestScope(sessionKey)
 const categoryReads = useRequestScope(sessionKey)
 
@@ -83,8 +85,8 @@ watch(viewing, (product) => {
 }, { flush: 'sync' })
 
 watch(sessionKey, () => {
-  rows.value = []; totalPages.value = 0; totalElements.value = 0; page.value = 1
-  pending.value = false; loadFailed.value = false; busyId.value = null; reasonTarget.value = null; reason.value = ''
+  reset()
+  busyId.value = null; reasonTarget.value = null; reason.value = ''
   editing.value = null; deleting.value = null; viewing.value = null
   editForm.value = { title: '', subtitle: '', description: '', coverUrl: '', categoryId: '' }
   categories.value = null; categoriesLoading.value = false; categoriesFailed.value = false; categoryNotice.value = null
@@ -98,26 +100,6 @@ const columns = computed<AdminTableColumn[]>(() => [
   { key: 'actions', label: t('admin.products.columns.actions'), width: '21rem', align: 'right' }
 ])
 
-async function load() {
-  const request = reads.begin(true)
-  pending.value = true
-  loadFailed.value = false
-  try {
-    const result = await fetchAdminProducts({ status: status.value, page: page.value, size: PAGE_SIZE }, { apiBase, signal: request.signal })
-    if (!request.current()) return
-    rows.value = result.content
-    totalPages.value = result.totalPages
-    totalElements.value = result.totalElements
-  } catch (error) {
-    if (!request.current()) return
-    loadFailed.value = true
-    handleError(error)
-  } finally {
-    if (request.current()) pending.value = false
-    request.finish()
-  }
-}
-
 const statusTabs = computed<AdminToolbarTab[]>(() =>
   STATUS_FILTERS.map(filter => ({
     key: filter,
@@ -130,13 +112,11 @@ function switchStatus(next: string) {
   const resolved = next as ProductStatus
   if (status.value === resolved) return
   status.value = resolved
-  page.value = 1
-  void load()
+  void load(1)
 }
 
 function changePage(next: number) {
-  page.value = next
-  void load()
+  void load(next)
 }
 
 async function dispatch(target: AdminProduct, action: (signal: AbortSignal) => Promise<unknown>, successKey: string) {
