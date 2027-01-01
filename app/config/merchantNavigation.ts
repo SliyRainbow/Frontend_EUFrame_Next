@@ -1,4 +1,5 @@
 import type { NavigationGroup } from '../types/layout'
+import { cleanRoutePath } from '../utils/routePath'
 
 /** 待发货角标的取数键；layout 用它把计数喂给侧栏（与后台举报角标同一机制）。 */
 export const MERCHANT_PENDING_SHIPMENT_BADGE_KEY = 'merchant-pending-shipment'
@@ -28,10 +29,6 @@ export interface MerchantCommandCatalogEntry {
   groupLabelKey: string
   descriptionKey: string
   fields: MerchantCommandFieldSpec[]
-}
-
-function cleanPath(to: string): string {
-  return to.split(/[?#]/)[0] ?? to
 }
 
 /**
@@ -219,7 +216,7 @@ export function merchantCommandCatalog(options: { canCreateProducts?: boolean } 
  * 根据当前商户后台路径推导顶栏动态面包屑，覆盖列表页及售后详情、新建商品、编辑商品等二级子页。
  */
 export function resolveMerchantBreadcrumbs(path: string): MerchantBreadcrumbSegment[] {
-  const normalized = cleanPath(path)
+  const normalized = cleanRoutePath(path)
   if (normalized === '/merchant') {
     return [
       { key: 'merchant-overview', labelKey: 'merchant.nav.groups.overview' },
@@ -253,7 +250,7 @@ export function resolveMerchantBreadcrumbs(path: string): MerchantBreadcrumbSegm
 
   for (const group of merchantNavigationGroups) {
     for (const item of group.items) {
-      const itemPath = cleanPath(item.to)
+      const itemPath = cleanRoutePath(item.to)
       if (itemPath !== '/merchant' && (normalized === itemPath || normalized.startsWith(`${itemPath}/`))) {
         return [
           { key: group.key, labelKey: group.labelKey },
