@@ -2,13 +2,10 @@
 /**
  * 标签合并为同义词对话框：检索并选定目标规范标签，确认后由父容器执行存量作品标签迁移与同义词绑定。
  */
-import { computed, ref, watch } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from '#imports'
-import SearchField from '../../ui/SearchField.vue'
-import ModalDialog from '../../ui/ModalDialog.vue'
+import AdminTagMergeModal from '../AdminTagMergeModal.vue'
 import { fetchAdminContentTags } from '../../../features/content/api/tagAdmin'
-import { useAuthSession } from '../../../composables/auth/useAuthSession'
-import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import type { AdminContentTag, ContentTagRef } from '../../../features/content/model/tag'
 
 const props = defineProps<{
@@ -26,122 +23,47 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const CANDIDATE_LIMIT = 8
 
-const keyword = ref('')
-const candidates = ref<AdminContentTag[]>([])
-const searching = ref(false)
-const searched = ref(false)
-const selected = ref<ContentTagRef | null>(null)
-const { sessionKey } = useAuthSession()
-const identity = computed(() => JSON.stringify([sessionKey.value, props.source?.id]))
-const searches = useRequestScope(identity)
-
 const title = computed(() => props.source ? t('admin.contentTags.merge.title', { name: props.source.name }) : '')
 
-watch(identity, () => {
-  keyword.value = ''
-  candidates.value = []
-  searched.value = false
-  selected.value = null
-  searching.value = false
-}, { flush: 'sync' })
+async function searchCandidates(query: string, signal: AbortSignal): Promise<AdminContentTag[]> {
+  const page = await fetchAdminContentTags(
+    { keyword: query, page: 1, size: CANDIDATE_LIMIT + 1 },
+    { apiBase: props.apiBase, signal }
+  )
+  return page.items
+    .filter(tag => tag.canonical === null && tag.id !== props.source?.id)
+    .slice(0, CANDIDATE_LIMIT)
+}
 
-async function search(value: string) {
-  const query = value.trim()
-  searches.invalidate()
-  selected.value = null
-  if (!query) {
-    candidates.value = []
-    searched.value = false
-    searching.value = false
-    return
-  }
-  const request = searches.begin()
-  searching.value = true
-  try {
-    const page = await fetchAdminContentTags({ keyword: query, page: 1, size: CANDIDATE_LIMIT + 1 }, { apiBase: props.apiBase, signal: request.signal })
-    if (!request.current()) return
-    candidates.value = page.items
-      .filter(tag => tag.canonical === null && tag.id !== props.source?.id)
-      .slice(0, CANDIDATE_LIMIT)
-    searched.value = true
-  } catch {
-    // 提示由全局 http 钩子负责；候选保持原样
-  } finally {
-    if (request.current()) searching.value = false
-    request.finish()
-  }
+function candidateSupportingText(tag: AdminContentTag): string {
+  return t('admin.contentTags.usage', { count: tag.usageCount })
+}
+
+function consequenceText(selected: ContentTagRef): string {
+  if (!props.source) return ''
+  return t('admin.contentTags.merge.consequence', {
+    alias: props.source.name,
+    canonical: selected.name,
+    count: props.source.usageCount
+  })
 }
 </script>
 
-<!-- Material Web components expose native named slots. -->
 <template>
-  <ModalDialog
+  <AdminTagMergeModal
     :open="source !== null"
-    data-testid="admin-tag-merge-dialog"
-    icon="i-lucide-merge"
+    :identity-key="source?.id ?? ''"
     :title="title"
-    max-width="32rem"
-    @close="!merging && emit('close')"
-  >
-    <div v-if="source" class="ui-dialog-form">
-      <p class="ui-dialog-lead">
-        {{ t('admin.contentTags.merge.hint') }}
-      </p>
-      <SearchField
-        v-model="keyword"
-        test-id="admin-tag-merge-search"
-        :placeholder="t('admin.contentTags.merge.searchPlaceholder')"
-        :disabled="merging"
-        @search="search"
-      />
-      <md-list v-if="candidates.length" data-testid="admin-tag-merge-candidates" class="merge-candidates">
-        <md-list-item
-          v-for="tag in candidates"
-          :key="tag.id"
-          type="button"
-          :data-testid="`admin-tag-merge-candidate-${tag.id}`"
-          :class="{ 'merge-candidates__item--active': selected?.id === tag.id }"
-          @click="selected = { id: tag.id, name: tag.name }"
-        >
-          <span slot="headline">{{ tag.name }}</span>
-          <span slot="supporting-text">{{ t('admin.contentTags.usage', { count: tag.usageCount }) }}</span>
-          <UIcon v-if="selected?.id === tag.id" slot="end" name="i-lucide-check" />
-        </md-list-item>
-      </md-list>
-      <p v-else-if="searched && !searching" class="ui-dialog-lead !mb-0">
-        {{ t('admin.contentTags.merge.noCandidates') }}
-      </p>
-
-      <p
-        v-if="selected"
-        data-testid="admin-tag-merge-consequence"
-        class="m-0 rounded-[var(--md-sys-shape-medium)] bg-[var(--md-sys-color-surface-container-low)] px-3 py-2.5 text-sm leading-relaxed text-[var(--md-sys-color-on-surface)]"
-      >
-        {{ t('admin.contentTags.merge.consequence', { alias: source.name, canonical: selected.name, count: source.usageCount }) }}
-      </p>
-    </div>
-    <template #actions>
-      <button type="button" :disabled="merging" class="ui-dialog-btn ui-dialog-btn--text" @click="!merging && emit('close')">
-        {{ t('common.cancel') }}
-      </button>
-      <button
-        type="button"
-        data-testid="admin-tag-merge-confirm"
-        :disabled="!selected || merging"
-        class="ui-dialog-btn ui-dialog-btn--primary"
-        @click="selected && emit('confirm', selected)"
-      >
-        {{ t('admin.contentTags.merge.confirm') }}
-      </button>
-    </template>
-  </ModalDialog>
+    :hint="t('admin.contentTags.merge.hint')"
+    :search-placeholder="t('admin.contentTags.merge.searchPlaceholder')"
+    :no-candidates-text="t('admin.contentTags.merge.noCandidates')"
+    :confirm-text="t('admin.contentTags.merge.confirm')"
+    :merging="merging"
+    test-id-prefix="admin-tag-merge"
+    :search-candidates="searchCandidates"
+    :consequence-text="consequenceText"
+    :candidate-supporting-text="candidateSupportingText"
+    @close="emit('close')"
+    @confirm="emit('confirm', $event)"
+  />
 </template>
-
-<style scoped>
-.merge-candidates {
-  max-height: 16rem;
-  overflow-y: auto;
-  background: transparent;
-}
-.merge-candidates__item--active { background: var(--md-sys-color-secondary-container); }
-</style>
