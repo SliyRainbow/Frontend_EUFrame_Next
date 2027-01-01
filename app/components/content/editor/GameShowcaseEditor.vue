@@ -8,7 +8,6 @@ import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import ModalDialog from '../../ui/ModalDialog.vue'
 import GameShowcaseCard from './GameShowcaseCard.vue'
-import MediaAssetLibraryDialog from './MediaAssetLibraryDialog.vue'
 import {
   createGameShowcaseMedia,
   type ContentDraftValidationIssue,
@@ -26,6 +25,7 @@ import { mediaAssetContentUrl } from '../../../utils/mediaAssetUrl'
 import { safeImageUrl, safeMediaUrl } from '../../../utils/safeUrl'
 
 const ImageLightbox = defineAsyncComponent(() => import('../common/ImageLightbox.vue'))
+const MediaAssetLibraryDialog = defineAsyncComponent(() => import('./MediaAssetLibraryDialog.vue'))
 
 const props = defineProps<{
   media: GameShowcaseMediaDraft[]
@@ -444,6 +444,7 @@ function endDrag(): void {
     >
 
     <MediaAssetLibraryDialog
+      v-if="libraryOpen"
       v-model:open="libraryOpen"
       :kind="libraryKind"
       multiple

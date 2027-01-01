@@ -598,13 +598,20 @@ describe('ReviewModeratorEditor', () => {
     })
     await flushPromises()
 
+    // 0. 未打开选图弹窗时，不挂载 MediaAssetLibraryDialog 实例
+    expect(document.body.querySelector('[data-testid="media-asset-library-dialog"]')).toBeNull()
+
     // 1. 右栏封面卡从原作者媒体库选图
     await wrapper.get('[data-testid="review-cover-pick-library"]').trigger('click')
+    await vi.dynamicImportSettled()
     await flushPromises()
+    expect(document.body.style.overflow).toBe('hidden')
     document.body.querySelector<HTMLElement>('[data-testid="media-library-item-9501"]')?.click()
     await flushPromises()
     document.body.querySelector<HTMLElement>('[data-testid="media-library-confirm"]')?.click()
     await flushPromises()
+    expect(document.body.style.overflow).toBe('')
+    expect(document.body.querySelector('[data-testid="media-asset-library-dialog"]')).toBeNull()
     expect(wrapper.find('[data-testid="review-cover-clear"]').exists()).toBe(true)
 
     // 2. 视频分集从原作者媒体库补挂双语 ASS 字幕（自动推断语种与双语标签）

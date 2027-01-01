@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { Extension, type EditorOptions } from '@tiptap/core'
 import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state'
 import StarterKit from '@tiptap/starter-kit'
 import { EditorContent, useEditor } from '@tiptap/vue-3'
 import { useI18n } from '#imports'
 import UMdMenu, { type UMdMenuItem } from '../../ui/UMdMenu.vue'
-import MediaAssetLibraryDialog from './MediaAssetLibraryDialog.vue'
 import MentionPicker from './MentionPicker.vue'
 import { MentionNode } from '../../../features/content/editor/mentionNode'
 import { CollapsibleContent, HiddenContent, QuoteTone, ScriptMarks, Spoiler } from '../../../features/content/editor/richTextBlocks'
@@ -22,6 +21,8 @@ import {
 } from '../../../features/content/editor/richTextImage'
 import { useRichTextImageUpload } from '../../../composables/content/useRichTextImageUpload'
 import { useScrollPaddingOffset } from '../../../composables/ui/useScrollPadding'
+
+const MediaAssetLibraryDialog = defineAsyncComponent(() => import('./MediaAssetLibraryDialog.vue'))
 
 const props = withDefaults(defineProps<{
   modelValue: string
@@ -626,7 +627,7 @@ function insertMention(user: { id: string, label: string }) {
     </div>
 
     <MediaAssetLibraryDialog
-      v-if="imageUpload"
+      v-if="imageUpload && imageLibraryOpen"
       v-model:open="imageLibraryOpen"
       kind="IMAGE"
       multiple

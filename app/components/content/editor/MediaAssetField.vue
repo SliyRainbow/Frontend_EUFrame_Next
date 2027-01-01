@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, shallowRef, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
@@ -16,10 +16,11 @@ import {
 } from '../../../features/content/model/downloadSettings'
 import { useMediaUpload, type MediaUploadTaskView } from '../../../composables/media/useMediaUpload'
 import { useUploadPolicy } from '../../../composables/system/useUploadPolicy'
-import MediaAssetLibraryDialog from './MediaAssetLibraryDialog.vue'
 import MediaAssetPreview from './MediaAssetPreview.vue'
 import ModalDialog from '../../ui/ModalDialog.vue'
 import UMdSelect from '../../ui/UMdSelect.vue'
+
+const MediaAssetLibraryDialog = defineAsyncComponent(() => import('./MediaAssetLibraryDialog.vue'))
 
 const props = withDefaults(defineProps<{
   modelValue: string
@@ -327,6 +328,7 @@ watch(() => props.modelValue, (assetId) => {
     </div>
 
     <MediaAssetLibraryDialog
+      v-if="libraryOpen"
       :open="libraryOpen"
       :kind="mediaKind"
       :selected="selectedAsset"

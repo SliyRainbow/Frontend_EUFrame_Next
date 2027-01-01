@@ -79,6 +79,53 @@ describe('root entry lazy-loading regression guards', () => {
     }
   })
 
+  it('keeps MediaAssetLibraryDialog out of static imports and v-if gated across editor and uploader components', () => {
+    const cases = [
+      {
+        file: 'app/components/content/editor/MediaAssetField.vue',
+        importPath: './MediaAssetLibraryDialog.vue',
+        guard: 'libraryOpen'
+      },
+      {
+        file: 'app/components/content/editor/ContentRichTextEditor.vue',
+        importPath: './MediaAssetLibraryDialog.vue',
+        guard: 'imageUpload && imageLibraryOpen'
+      },
+      {
+        file: 'app/components/content/editor/GalleryImageEditor.vue',
+        importPath: './MediaAssetLibraryDialog.vue',
+        guard: 'libraryOpen'
+      },
+      {
+        file: 'app/components/content/editor/GameShowcaseEditor.vue',
+        importPath: './MediaAssetLibraryDialog.vue',
+        guard: 'libraryOpen'
+      },
+      {
+        file: 'app/components/merchant/SkuImagePicker.vue',
+        importPath: '../content/editor/MediaAssetLibraryDialog.vue',
+        guard: 'libraryOpen'
+      },
+      {
+        file: 'app/components/merchant/ProductGalleryUploader.vue',
+        importPath: '../content/editor/MediaAssetLibraryDialog.vue',
+        guard: 'libraryOpen'
+      },
+      {
+        file: 'app/components/admin/review/ReviewModeratorEditor.vue',
+        importPath: '../../content/editor/MediaAssetLibraryDialog.vue',
+        guard: 'mediaLibrary.open.value'
+      }
+    ]
+
+    for (const { file, importPath, guard } of cases) {
+      const source = readAppFile(file)
+      expect(source, file).not.toMatch(/^\s*import\s+[^\n]*MediaAssetLibraryDialog\.vue/m)
+      expect(source, file).toContain(`defineAsyncComponent(() => import('${importPath}'))`)
+      expect(source, file).toMatch(new RegExp(`<MediaAssetLibraryDialog\\b[^>]*\\bv-if="${guard.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`))
+    }
+  })
+
   it('keeps ImageCropperDialog out of static imports in AccountHero.vue and ShopAvatarField.vue', () => {
     for (const file of [
       'app/components/account/AccountHero.vue',
