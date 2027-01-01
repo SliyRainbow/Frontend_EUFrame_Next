@@ -1,8 +1,7 @@
 <script setup lang="ts">
 /** 音乐唱片头舱卡片展示作品与发布者，供分区货架、聚合信息流和个人主页复用。 */
-import { computed, ref } from 'vue'
 import type { MusicTrackData } from '../../../types/music'
-import { safeImageUrl } from '../../../utils/safeUrl'
+import { useSafeImageState } from '../../../composables/ui/useSafeImageState'
 import { vImageFailure } from '../../../utils/imageFailure'
 import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
 import ContentCardTags from '../common/ContentCardTags.vue'
@@ -10,12 +9,8 @@ import ContentCardSummary from '../common/ContentCardSummary.vue'
 
 const props = withDefaults(defineProps<{ data: MusicTrackData, rank?: number }>(), { rank: 0 })
 
-const failedCover = ref('')
-const failedAvatar = ref('')
-const coverUrl = computed(() => safeImageUrl(props.data.coverUrl))
-const hasCover = computed(() => Boolean(coverUrl.value && coverUrl.value !== failedCover.value))
-const avatarUrl = computed(() => safeImageUrl(props.data.avatarUrl))
-const hasAvatar = computed(() => Boolean(avatarUrl.value && avatarUrl.value !== failedAvatar.value))
+const { url: coverUrl, hasImage: hasCover, onError: onCoverError } = useSafeImageState(() => props.data.coverUrl)
+const { url: avatarUrl, hasImage: hasAvatar, onError: onAvatarError } = useSafeImageState(() => props.data.avatarUrl)
 </script>
 
 <template>
@@ -48,7 +43,7 @@ const hasAvatar = computed(() => Boolean(avatarUrl.value && avatarUrl.value !== 
         >
           <img
             v-if="hasCover"
-            v-image-failure="source => { failedCover = source }"
+            v-image-failure="onCoverError"
             decoding="async"
             class="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02] motion-reduce:transition-none"
             :src="coverUrl"
@@ -94,7 +89,7 @@ const hasAvatar = computed(() => Boolean(avatarUrl.value && avatarUrl.value !== 
         class="mt-auto flex min-w-0 items-center gap-1.5 pt-0.5 text-[11px] text-slate-500 dark:text-slate-400"
         :title="data.author"
       >
-        <img v-if="hasAvatar" v-image-failure="source => { failedAvatar = source }" decoding="async" data-testid="music-mini-card-avatar" class="size-5 shrink-0 rounded-full object-cover" :src="avatarUrl" :alt="data.author" loading="lazy">
+        <img v-if="hasAvatar" v-image-failure="onAvatarError" decoding="async" data-testid="music-mini-card-avatar" class="size-5 shrink-0 rounded-full object-cover" :src="avatarUrl" :alt="data.author" loading="lazy">
         <span v-else data-testid="music-mini-card-avatar-fallback" class="grid size-5 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500" role="img" :aria-label="data.author">
           <UIcon name="i-lucide-user" class="size-3" aria-hidden="true" />
         </span>

@@ -1,17 +1,16 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from '#imports'
 import ContentPublisherAvatar from '../content/common/ContentPublisherAvatar.vue'
 import { formatContentDate } from '../../features/content/presentation/detailPresentation'
-import { safeImageUrl } from '../../utils/safeUrl'
+import { useSafeImageState } from '../../composables/ui/useSafeImageState'
 import { vImageFailure } from '../../utils/imageFailure'
 import type { ForumTopicSummary } from '../../features/forum/api/forum'
 import { formatForumScore, forumScoreIcon } from '../../features/forum/presentation/score'
 
 const props = withDefaults(defineProps<{ topic: ForumTopicSummary, compact?: boolean, showBoard?: boolean }>(), { compact: false, showBoard: true })
 const { t, n } = useI18n()
-const failedCover = ref('')
-const cover = computed(() => safeImageUrl(props.topic.coverImage))
+const { url: coverUrl, hasImage: hasCover, onError: onCoverError } = useSafeImageState(() => props.topic.coverImage)
 const activityAt = computed(() => props.topic.lastReplyAt || props.topic.createdAt)
 const activityLabel = computed(() => t(props.topic.replyCount > 0 ? 'forum.feed.lastReply' : 'forum.feed.published'))
 
@@ -71,12 +70,12 @@ const badges = computed(() => {
       </div>
     </div>
 
-    <span v-if="!compact && cover" class="forum-topic__cover" aria-hidden="true">
+    <span v-if="!compact && coverUrl" class="forum-topic__cover" aria-hidden="true">
       <img
-        v-if="failedCover !== cover"
-        :key="cover"
-        v-image-failure="source => { failedCover = source }"
-        :src="cover"
+        v-if="hasCover"
+        :key="coverUrl"
+        v-image-failure="onCoverError"
+        :src="coverUrl"
         alt=""
         loading="lazy"
         decoding="async"

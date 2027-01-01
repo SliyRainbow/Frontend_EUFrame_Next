@@ -4,8 +4,8 @@
  * 默认保留自然比例；书籍使用统一 3:4 框，横幅按响应式宽高比居中裁切铺满。
  * 没有封面或图片加载失败时整块不显示，不拿占位图充数。
  */
-import { computed, ref, watch } from 'vue'
-import { safeImageUrl } from '../../../utils/safeUrl'
+import { computed } from 'vue'
+import { useSafeImageState } from '../../../composables/ui/useSafeImageState'
 import { vImageFailure } from '../../../utils/imageFailure'
 
 const props = withDefaults(defineProps<{
@@ -16,20 +16,18 @@ const props = withDefaults(defineProps<{
   variant?: 'natural' | 'book' | 'banner'
 }>(), { width: null, height: null, variant: 'natural' })
 const emit = defineEmits<{ error: [] }>()
-const failed = ref(false)
-const source = computed(() => safeImageUrl(props.url))
+const { url: source, hasImage: hasCover, onError: onCoverError } = useSafeImageState(() => props.url)
 const hasDimensions = computed(() => Number.isFinite(props.width) && Number.isFinite(props.height)
   && (props.width ?? 0) > 0 && (props.height ?? 0) > 0)
-watch(source, () => { failed.value = false })
 function markCoverFailed() {
-  failed.value = true
+  onCoverError()
   emit('error')
 }
 </script>
 
 <template>
   <div
-    v-if="source && !failed"
+    v-if="hasCover"
     class="w-full overflow-hidden rounded-[var(--md-sys-shape-large)] bg-[var(--md-sys-color-surface-container-high)]"
     :class="{ 'aspect-[3/4]': variant === 'book', 'aspect-video sm:aspect-[2/1]': variant === 'banner' }"
   >

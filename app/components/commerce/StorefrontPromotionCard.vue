@@ -1,18 +1,16 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from '#imports'
 import UIcon from '../ui/UIcon.vue'
 import ProductPrice from './ProductPrice.vue'
 import { hasPrice, type StorefrontProduct } from '../../features/commerce/model/storefront'
 import { productDiscountLabel } from '../../features/commerce/presentation/promotion'
-import { safeImageUrl } from '../../utils/safeUrl'
+import { useSafeImageState } from '../../composables/ui/useSafeImageState'
 import { vImageFailure } from '../../utils/imageFailure'
 
 const props = defineProps<{ product: StorefrontProduct }>()
 const { t } = useI18n()
-const coverUrl = computed(() => safeImageUrl(props.product.coverUrl))
-const failedCover = ref('')
-watch(coverUrl, () => { failedCover.value = '' })
+const { url: coverUrl, hasImage: hasCover, onError: onCoverError } = useSafeImageState(() => props.product.coverUrl)
 const priced = computed(() => hasPrice(props.product))
 const originalAmount = computed(() => props.product.minPriceAmount !== null ? props.product.originalAmount : null)
 const originalPoints = computed(() => props.product.minPricePoints !== null ? props.product.originalPoints : null)
@@ -22,7 +20,7 @@ const discountLabel = computed(() => props.product.productDiscount ? productDisc
 <template>
   <NuxtLink :to="`/market/${encodeURIComponent(product.id)}`" class="storefront-promotion" :class="{ 'storefront-promotion--sold-out': product.soldOut }" data-testid="storefront-promotion-product">
     <div class="storefront-promotion__image">
-      <img v-if="coverUrl && failedCover !== coverUrl" :key="coverUrl" v-image-failure="source => { failedCover = source }" :src="coverUrl" alt="" width="320" height="320" loading="lazy" decoding="async">
+      <img v-if="hasCover" :key="coverUrl" v-image-failure="onCoverError" :src="coverUrl" alt="" width="320" height="320" loading="lazy" decoding="async">
       <UIcon v-else-if="!product.soldOut" name="i-lucide-package" class="size-8" aria-hidden="true" />
       <div v-if="product.soldOut" data-testid="storefront-promotion-sold-out" class="product-sold-out product-sold-out--compact">
         <span class="product-sold-out__badge">

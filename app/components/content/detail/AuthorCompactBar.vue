@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from '#imports'
 import LevelBadge from '../../shared/LevelBadge.vue'
 import ActionButton from '../../ui/ActionButton.vue'
-import { safeImageUrl } from '../../../utils/safeUrl'
+import { useSafeImageState } from '../../../composables/ui/useSafeImageState'
 import { vImageFailure } from '../../../utils/imageFailure'
 import type { ArticleAuthorView } from '../../../features/content/api/articleDetail'
 
@@ -36,12 +36,7 @@ function authorText(key: string): string {
   return te(scopedKey) ? t(scopedKey) : t(`video.detail.author.${key}`)
 }
 const followLabel = computed(() => authorText(props.author.followed ? 'followed' : 'follow'))
-const avatarUrl = computed(() => safeImageUrl(props.author.avatarUrl))
-const failedImage = ref('')
-watch(avatarUrl, () => { failedImage.value = '' })
-function markImageFailed(source: string) {
-  failedImage.value = source
-}
+const { url: avatarUrl, hasImage: hasAvatar, onError: onAvatarError } = useSafeImageState(() => props.author.avatarUrl)
 </script>
 
 <template>
@@ -59,7 +54,7 @@ function markImageFailed(source: string) {
     </template>
     <template v-else>
       <button type="button" class="flex min-w-0 flex-1 items-center gap-2.5 text-left group cursor-pointer" :aria-label="author.nickname" @click="emit('view-author')">
-        <img v-if="avatarUrl && avatarUrl !== failedImage" v-image-failure="markImageFailed" data-testid="author-compact-avatar" class="size-11 shrink-0 rounded-full object-cover ring-2 ring-white dark:ring-slate-800 shadow-xs" :src="avatarUrl" :alt="author.nickname" loading="lazy" decoding="async">
+        <img v-if="hasAvatar" v-image-failure="onAvatarError" data-testid="author-compact-avatar" class="size-11 shrink-0 rounded-full object-cover ring-2 ring-white dark:ring-slate-800 shadow-xs" :src="avatarUrl" :alt="author.nickname" loading="lazy" decoding="async">
         <div v-else data-testid="author-compact-avatar" class="grid size-11 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500 shadow-xs">
           <UIcon name="i-lucide-user" class="size-5" />
         </div>
