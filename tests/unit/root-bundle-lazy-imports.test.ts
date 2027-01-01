@@ -172,6 +172,21 @@ describe('root entry lazy-loading regression guards', () => {
     }
   })
 
+  it('keeps buyer order detail and sub-view dialogs out of static imports and latch-mounted', () => {
+    const ordersSource = readAppFile('app/pages/account/orders/index.vue')
+    expect(ordersSource).not.toMatch(/^\s*import\s+[^\n]*OrderDetailDialog\.vue/m)
+    expect(ordersSource).toContain('defineAsyncComponent(() => import(\'../../../components/commerce/OrderDetailDialog.vue\'))')
+    expect(ordersSource).toMatch(/<OrderDetailDialog\b[^>]*\bv-if="orderDetailMounted"/)
+
+    const detailSource = readAppFile('app/components/commerce/OrderDetailDialog.vue')
+    expect(detailSource).not.toMatch(/^\s*import\s+[^\n]*AfterSaleRequestDialog\.vue/m)
+    expect(detailSource).not.toMatch(/^\s*import\s+[^\n]*OrderLineEvaluationDialog\.vue/m)
+    expect(detailSource).toContain('defineAsyncComponent(() => import(\'./AfterSaleRequestDialog.vue\'))')
+    expect(detailSource).toContain('defineAsyncComponent(() => import(\'./OrderLineEvaluationDialog.vue\'))')
+    expect(detailSource).toMatch(/<AfterSaleRequestDialog\b[^>]*\bv-if="afterSaleMounted\b/)
+    expect(detailSource).toMatch(/<OrderLineEvaluationDialog\b[^>]*\bv-if="evaluationMounted"/)
+  })
+
   it('keeps type-specific editors and ContentDraftPreviewDialog out of static imports in ContentEditorShell.vue', () => {
     const source = readAppFile('app/components/content/editor/ContentEditorShell.vue')
     for (const component of [

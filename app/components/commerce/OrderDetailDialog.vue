@@ -6,15 +6,13 @@
  * 点击「申请售后」或「评价」时在同一弹窗壳体内平滑切换为表单视图，不叠加第二层弹窗；
  * 订单信息与费用明细双栏并排消除空白区，状态流转留痕收敛为紧凑底栏。
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { navigateTo, useI18n, useRuntimeConfig } from '#imports'
 import { submitPaymentForm } from '../../features/commerce/api/paymentSubmit'
 import type { OnlinePaymentChannel } from '../../features/commerce/api/paymentChannels'
-import AfterSaleRequestDialog from './AfterSaleRequestDialog.vue'
 import OrderAmountSummary from './OrderAmountSummary.vue'
 import OrderItems from './OrderItems.vue'
 import OrderLineEvaluation from './OrderLineEvaluation.vue'
-import OrderLineEvaluationDialog from './OrderLineEvaluationDialog.vue'
 import OrderPrice from './OrderPrice.vue'
 import OrderTimeline from './OrderTimeline.vue'
 import PaymentChannelDialog from './PaymentChannelDialog.vue'
@@ -71,6 +69,9 @@ import {
   type OrderStatus
 } from '../../features/commerce/model/order'
 
+const AfterSaleRequestDialog = defineAsyncComponent(() => import('./AfterSaleRequestDialog.vue'))
+const OrderLineEvaluationDialog = defineAsyncComponent(() => import('./OrderLineEvaluationDialog.vue'))
+
 const props = defineProps<{
   open: boolean
   orderId: string | null
@@ -108,8 +109,18 @@ const syncing = ref(false)
 
 const evaluationsByLine = ref<ReadonlyMap<string, MyEvaluation> | null>(null)
 const evaluatingLine = ref<OrderLine | null>(null)
+const evaluationMounted = ref(false)
 const afterSales = ref<AfterSale[] | null>(null)
 const requestingAfterSale = ref(false)
+const afterSaleMounted = ref(false)
+
+watch(requestingAfterSale, (open) => {
+  if (open) afterSaleMounted.value = true
+}, { flush: 'sync' })
+
+watch(evaluatingLine, (line) => {
+  if (line !== null) evaluationMounted.value = true
+}, { flush: 'sync' })
 
 const activeSubView = computed<'after-sale' | 'evaluation' | null>(() => {
   if (requestingAfterSale.value && order.value && requestableTypes.value.length > 0) return 'after-sale'
@@ -488,7 +499,7 @@ onMounted(() => {
         <template v-else>
           <!-- 同弹窗内平滑切换：申请售后子视图 -->
           <AfterSaleRequestDialog
-            v-if="requestableTypes.length"
+            v-if="afterSaleMounted && requestableTypes.length"
             embedded
             :open="requestingAfterSale"
             :order="order"
@@ -502,6 +513,7 @@ onMounted(() => {
 
           <!-- 同弹窗内平滑切换：评价商品子视图 -->
           <OrderLineEvaluationDialog
+            v-if="evaluationMounted"
             embedded
             :order-id="order.id"
             :line="evaluatingLine"

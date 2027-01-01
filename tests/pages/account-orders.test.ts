@@ -15,7 +15,9 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import { navigateTo, resetNuxtImportMocks, setMockRoute } from '#imports'
 import OrdersPage from '../../app/pages/account/orders/index.vue'
+import AfterSaleRequestDialog from '../../app/components/commerce/AfterSaleRequestDialog.vue'
 import OrderDetailDialog from '../../app/components/commerce/OrderDetailDialog.vue'
+import OrderLineEvaluationDialog from '../../app/components/commerce/OrderLineEvaluationDialog.vue'
 import { ApiError } from '../../app/services/http'
 import { useAuthSession } from '../../app/composables/auth/useAuthSession'
 import type { AfterSale } from '../../app/features/commerce/model/afterSale'
@@ -349,14 +351,32 @@ describe('AccountOrdersPage', () => {
     const wrapper = mount(OrdersPage, { global })
     await flushPromises()
 
+    expect(wrapper.findComponent(OrderDetailDialog).exists()).toBe(false)
+    expect(orderApi.fetchOrderDetail).not.toHaveBeenCalled()
+
     await wrapper.get('[data-testid="orders-detail-42"]').trigger('click')
+    await vi.dynamicImportSettled()
     await flushPromises()
 
+    expect(wrapper.findComponent(OrderDetailDialog).exists()).toBe(true)
     expect(orderApi.fetchOrderDetail).toHaveBeenCalledWith('42', expect.anything())
     expect(wrapper.get('[data-testid="order-detail-status"]').text()).toBe('待支付')
     await wrapper.get('[data-testid="order-detail-close"]').trigger('click')
     await flushPromises()
     expect(wrapper.find('[data-testid="order-detail-page"]').exists()).toBe(false)
+  })
+
+  it('opens OrderDetailDialog immediately when deep-linked via ?orderId query', async () => {
+    setMockRoute({ path: '/account/orders', query: { orderId: '42' } })
+    orderApi.fetchOrderDetail.mockResolvedValue({ order: order(), events: [] })
+    const wrapper = mount(OrdersPage, { global })
+    await vi.dynamicImportSettled()
+    await flushPromises()
+
+    expect(wrapper.findComponent(OrderDetailDialog).exists()).toBe(true)
+    expect(orderApi.fetchOrderDetail).toHaveBeenCalledWith('42', expect.anything())
+    expect(wrapper.get('[data-testid="order-detail-status"]').text()).toBe('待支付')
+    wrapper.unmount()
   })
 
   it('formats order createdAt in Asia/Shanghai and preserves empty/invalid fallbacks', async () => {
@@ -678,7 +698,11 @@ describe('AccountOrderDetailPage · reviews', () => {
     const wrapper = mountDetail()
     await flushPromises()
 
+    expect(wrapper.findComponent(OrderLineEvaluationDialog).exists()).toBe(false)
     await wrapper.get('[data-testid="order-line-evaluate-1001"]').trigger('click')
+    await vi.dynamicImportSettled()
+    await flushPromises()
+    expect(wrapper.findComponent(OrderLineEvaluationDialog).exists()).toBe(true)
     expect(wrapper.find('[data-testid="order-evaluation-dialog"]').exists()).toBe(true)
     await wrapper.get('[data-testid="evaluation-star-5"]').trigger('click')
     await wrapper.get('[data-testid="order-evaluation-submit"]').trigger('click')
@@ -688,6 +712,29 @@ describe('AccountOrderDetailPage · reviews', () => {
     expect(wrapper.find('[data-testid="order-evaluation-dialog"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="order-line-evaluation-1001"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="order-line-evaluate-1001"]').exists()).toBe(false)
+  })
+
+  it('defers mounting OrderLineEvaluationDialog until first open and preserves draft text across close/reopen', async () => {
+    const wrapper = mountDetail()
+    await flushPromises()
+
+    expect(wrapper.findComponent(OrderLineEvaluationDialog).exists()).toBe(false)
+    await wrapper.get('[data-testid="order-line-evaluate-1001"]').trigger('click')
+    await vi.dynamicImportSettled()
+    await flushPromises()
+
+    await wrapper.get('[data-testid="evaluation-star-4"]').trigger('click')
+    const textarea = wrapper.get('[data-testid="order-evaluation-content"]')
+    ;(textarea.element as HTMLTextAreaElement).value = '包装完好，做工细腻'
+    await textarea.trigger('input')
+
+    await wrapper.get('[data-testid="order-detail-subview-back"]').trigger('click')
+    expect(wrapper.find('[data-testid="order-evaluation-dialog"]').exists()).toBe(false)
+    expect(wrapper.findComponent(OrderLineEvaluationDialog).exists()).toBe(true)
+
+    await wrapper.get('[data-testid="order-line-evaluate-1001"]').trigger('click')
+    expect((wrapper.get('[data-testid="order-evaluation-content"]').element as HTMLTextAreaElement).value).toBe('包装完好，做工细腻')
+    wrapper.unmount()
   })
 })
 
@@ -742,7 +789,11 @@ describe('AccountOrderDetailPage · after-sales', () => {
     const wrapper = await mountWith(paid())
 
     expect(afterSaleApi.fetchOrderAfterSales).toHaveBeenCalledWith('42', expect.anything())
+    expect(wrapper.findComponent(AfterSaleRequestDialog).exists()).toBe(false)
     await wrapper.get('[data-testid="order-detail-request-after-sale"]').trigger('click')
+    await vi.dynamicImportSettled()
+    await flushPromises()
+    expect(wrapper.findComponent(AfterSaleRequestDialog).exists()).toBe(true)
 
     // 同一弹窗原地切换为售后填写视图，不额外叠加第二层 dialog
     expect(wrapper.findAll('[role="dialog"]')).toHaveLength(1)
@@ -776,6 +827,8 @@ describe('AccountOrderDetailPage · after-sales', () => {
       shipment: shipment({ carrier: '顺丰', trackingNo: 'SF1', shippedAt: '2026-09-21T09:00:00Z' }) }))
 
     await wrapper.get('[data-testid="order-detail-request-after-sale"]').trigger('click')
+    await vi.dynamicImportSettled()
+    await flushPromises()
     expect(wrapper.find('[data-testid="after-sale-request-type-refund_only"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="after-sale-request-type-return_and_refund"]').exists()).toBe(true)
     expect(wrapper.get('[data-testid="after-sale-request-refund"]').text()).toContain('退回 ¥79.80 到你的余额')
@@ -828,6 +881,8 @@ describe('AccountOrderDetailPage · after-sales', () => {
     const wrapper = await mountWith(paid())
 
     await wrapper.get('[data-testid="order-detail-request-after-sale"]').trigger('click')
+    await vi.dynamicImportSettled()
+    await flushPromises()
     await typeInto(wrapper, 'after-sale-request-reason', '拍错了')
     afterSaleApi.fetchOrderAfterSales.mockResolvedValue([afterSale()])
     await wrapper.get('[data-testid="after-sale-request-submit"]').trigger('click')
