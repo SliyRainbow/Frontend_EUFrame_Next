@@ -32,7 +32,7 @@ const VIDEO_PLAYER_SELECTOR = '.art-video-player'
 
 function nodeMatchesSelector(node: Node, selector: string): boolean {
   if (!(node instanceof Element)) return false
-  return node.matches(selector) || Boolean(node.querySelector(selector))
+  return node.matches(selector) || (node.childElementCount > 0 && Boolean(node.querySelector(selector)))
 }
 
 function inspectModalMutations(records: MutationRecord[]): { checkModal: boolean, syncVideoPlayer: boolean } {

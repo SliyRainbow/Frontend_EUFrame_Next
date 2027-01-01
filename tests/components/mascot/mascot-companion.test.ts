@@ -349,4 +349,73 @@ describe('MascotCompanion scroll sign coalescing and reduced motion', () => {
 
     wrapper.unmount()
   })
+
+  it('coalesces window resize events onto a single RAF with a passive listener and cancels pending resize RAF on unmount', async () => {
+    reducedMotionMatches = true
+    const addListenerSpy = vi.spyOn(window, 'addEventListener')
+    const cancelSpy = vi.mocked(window.cancelAnimationFrame)
+
+    const wrapper = mount(MascotCompanion, { global })
+    await flushPromises()
+    await flushPromises()
+
+    expect(addListenerSpy).toHaveBeenCalledWith('resize', expect.any(Function), { passive: true })
+
+    const stageEl = wrapper.get<HTMLElement>('[data-testid="mascot-stage"]').element
+    Object.defineProperty(stageEl, 'clientWidth', { configurable: true, value: 180 })
+    Object.defineProperty(stageEl, 'clientHeight', { configurable: true, value: 240 })
+
+    engineMocks.rendererResize.mockClear()
+    engineMocks.rendererRender.mockClear()
+    expect(queuedFrames.size).toBe(0)
+
+    // Burst 5 resize events within one frame -> zero synchronous resize/render, 1 queued RAF
+    for (let i = 0; i < 5; i += 1) {
+      window.dispatchEvent(new Event('resize'))
+    }
+    expect(engineMocks.rendererResize).not.toHaveBeenCalled()
+    expect(engineMocks.rendererRender).not.toHaveBeenCalled()
+    expect(queuedFrames.size).toBe(1)
+
+    // Flushing the single RAF performs exactly one resize and one render
+    flushSingleFrameBatch(16)
+    expect(engineMocks.rendererResize).toHaveBeenCalledTimes(1)
+    expect(engineMocks.rendererRender).toHaveBeenCalledTimes(1)
+    expect(queuedFrames.size).toBe(0)
+
+    // Schedule another resize frame and unmount before it runs -> pending RAF is canceled
+    engineMocks.rendererResize.mockClear()
+    engineMocks.rendererRender.mockClear()
+    window.dispatchEvent(new Event('resize'))
+    expect(queuedFrames.size).toBe(1)
+    const pendingResizeFrameId = [...queuedFrames.keys()][0]!
+
+    wrapper.unmount()
+    expect(cancelSpy).toHaveBeenCalledWith(pendingResizeFrameId)
+    expect(queuedFrames.size).toBe(0)
+    expect(engineMocks.rendererResize).not.toHaveBeenCalled()
+    expect(engineMocks.rendererRender).not.toHaveBeenCalled()
+  })
+
+  it('mounts MascotAssistantPopover lazily on first open and keeps it latched on close for exit transitions', async () => {
+    const wrapper = mount(MascotCompanion, { global })
+    await flushPromises()
+    await flushPromises()
+
+    // Closed initially -> async popover is not mounted yet
+    expect(wrapper.find('[data-testid="mascot-assistant-popover-stub"]').exists()).toBe(false)
+
+    // Opening mounts the popover lazily
+    const toggle = wrapper.get('[data-testid="mascot-ask-toggle"]')
+    await toggle.trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="mascot-assistant-popover-stub"]').exists()).toBe(true)
+
+    // Closing keeps the popover mounted (latched) so <Transition> exit animations can run
+    await toggle.trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="mascot-assistant-popover-stub"]').exists()).toBe(true)
+
+    wrapper.unmount()
+  })
 })
