@@ -47,34 +47,6 @@ export function ensureExtendedMdiIcons(): Promise<void> {
   return extendedMdiPromise
 }
 
-const legacyMdiAliases: Record<string, string> = {
-  'book-open-filled': 'book-open-page-variant',
-  'file-check-filled': 'file-check',
-  'gamepad-2-filled': 'gamepad-variant',
-  'globe-outline': 'web',
-  'globe-filled': 'earth',
-  'hard-drive-outline': 'database-outline',
-  'hard-drive-filled': 'database',
-  'house-outline': 'home-outline',
-  'house-filled': 'home',
-  'image-filled': 'image',
-  'layout-dashboard-filled': 'view-dashboard',
-  'log-in-outline': 'login-variant',
-  'log-in-filled': 'login',
-  'mail-outline': 'email-outline',
-  'mail-filled': 'email',
-  'megaphone-filled': 'bullhorn',
-  'message-square-filled': 'message-text',
-  'music-note-filled': 'music-note',
-  'shopping-bag-filled': 'shopping',
-  'toggle-right-filled': 'toggle-switch',
-  'trending-up-outline': 'chart-line-variant',
-  'trending-up-filled': 'chart-line',
-  'user-cog-filled': 'account-cog',
-  'users-filled': 'account-group',
-  'video-filled': 'video'
-}
-
 function includesIcon(collection: IconifyJSON, name: string): boolean {
   return Boolean(collection.icons[name] || collection.aliases?.[name])
 }
@@ -101,9 +73,6 @@ export function resolveLocalIconName(name: string): string {
     return `lucide:${icon}`
   }
   if (prefix === 'mdi' && hasMdiIcon(icon)) return `mdi:${icon}`
-
-  const legacyName = legacyMdiAliases[icon]
-  if (legacyName && hasMdiIcon(legacyName)) return `mdi:${legacyName}`
   if (hasMdiIcon(icon)) return `mdi:${icon}`
 
   return 'lucide:circle-help'

@@ -110,25 +110,25 @@ const resolvedGroups = computed(() => props.groups ?? defaultGroups)
  * state and filled icons are the active state.
  */
 const sidebarIconVariants: Record<string, { linear: string, filled: string }> = {
-  'i-lucide-house': { linear: 'i-lucide-house-outline', filled: 'i-lucide-house-filled' },
-  'i-lucide-video': { linear: 'i-lucide-video-outline', filled: 'i-lucide-video-filled' },
-  'i-lucide-music': { linear: 'i-lucide-music-note-outline', filled: 'i-lucide-music-note-filled' },
-  'i-lucide-image': { linear: 'i-lucide-image-outline', filled: 'i-lucide-image-filled' },
-  'i-lucide-book-open': { linear: 'i-lucide-book-open', filled: 'i-lucide-book-open-filled' },
-  'i-lucide-gamepad-2': { linear: 'i-lucide-gamepad-2', filled: 'i-lucide-gamepad-2-filled' },
-  'i-lucide-message-square': { linear: 'i-lucide-message-square', filled: 'i-lucide-message-square-filled' },
-  'i-lucide-shopping-bag': { linear: 'i-lucide-shopping-bag', filled: 'i-lucide-shopping-bag-filled' },
-  'i-lucide-layout-dashboard': { linear: 'i-lucide-layout-dashboard', filled: 'i-lucide-layout-dashboard-filled' },
-  'i-lucide-users': { linear: 'i-lucide-users', filled: 'i-lucide-users-filled' },
-  'i-lucide-file-check': { linear: 'i-lucide-file-check', filled: 'i-lucide-file-check-filled' },
-  'i-lucide-trending-up': { linear: 'i-lucide-trending-up-outline', filled: 'i-lucide-trending-up-filled' },
-  'i-lucide-globe': { linear: 'i-lucide-globe-outline', filled: 'i-lucide-globe-filled' },
-  'i-lucide-toggle-right': { linear: 'i-lucide-toggle-right', filled: 'i-lucide-toggle-right-filled' },
-  'i-lucide-user-cog': { linear: 'i-lucide-user-cog', filled: 'i-lucide-user-cog-filled' },
-  'i-lucide-hard-drive': { linear: 'i-lucide-hard-drive-outline', filled: 'i-lucide-hard-drive-filled' },
-  'i-lucide-mail': { linear: 'i-lucide-mail-outline', filled: 'i-lucide-mail-filled' },
-  'i-lucide-log-in': { linear: 'i-lucide-log-in-outline', filled: 'i-lucide-log-in-filled' },
-  'i-lucide-megaphone': { linear: 'i-lucide-megaphone', filled: 'i-lucide-megaphone-filled' }
+  'i-lucide-house': { linear: 'i-mdi-home-outline', filled: 'i-mdi-home' },
+  'i-lucide-video': { linear: 'i-mdi-video-outline', filled: 'i-mdi-video' },
+  'i-lucide-music': { linear: 'i-mdi-music-note-outline', filled: 'i-mdi-music-note' },
+  'i-lucide-image': { linear: 'i-mdi-image-outline', filled: 'i-mdi-image' },
+  'i-lucide-book-open': { linear: 'i-lucide-book-open', filled: 'i-mdi-book-open-page-variant' },
+  'i-lucide-gamepad-2': { linear: 'i-lucide-gamepad-2', filled: 'i-mdi-gamepad-variant' },
+  'i-lucide-message-square': { linear: 'i-lucide-message-square', filled: 'i-mdi-message-text' },
+  'i-lucide-shopping-bag': { linear: 'i-lucide-shopping-bag', filled: 'i-mdi-shopping' },
+  'i-lucide-layout-dashboard': { linear: 'i-lucide-layout-dashboard', filled: 'i-mdi-view-dashboard' },
+  'i-lucide-users': { linear: 'i-lucide-users', filled: 'i-mdi-account-group' },
+  'i-lucide-file-check': { linear: 'i-lucide-file-check', filled: 'i-mdi-file-check' },
+  'i-lucide-trending-up': { linear: 'i-mdi-chart-line-variant', filled: 'i-mdi-chart-line' },
+  'i-lucide-globe': { linear: 'i-mdi-web', filled: 'i-mdi-earth' },
+  'i-lucide-toggle-right': { linear: 'i-lucide-toggle-right', filled: 'i-mdi-toggle-switch' },
+  'i-lucide-user-cog': { linear: 'i-lucide-user-cog', filled: 'i-mdi-account-cog' },
+  'i-lucide-hard-drive': { linear: 'i-mdi-database-outline', filled: 'i-mdi-database' },
+  'i-lucide-mail': { linear: 'i-mdi-email-outline', filled: 'i-mdi-email' },
+  'i-lucide-log-in': { linear: 'i-mdi-login-variant', filled: 'i-mdi-login' },
+  'i-lucide-megaphone': { linear: 'i-lucide-megaphone', filled: 'i-mdi-bullhorn' }
 }
 
 function sidebarIcon(item: NavigationItem, active: boolean): string {

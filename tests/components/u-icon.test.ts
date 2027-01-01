@@ -33,10 +33,10 @@ describe('UIcon local collections', () => {
     }
   })
 
-  it('keeps explicit MDI names and legacy aliases compatible', () => {
+  it('resolves explicit MDI names to the bundled MDI collection', () => {
     expect(resolveLocalIconName('i-mdi-account-multiple')).toBe('mdi:account-multiple')
-    expect(resolveLocalIconName('i-lucide-house-outline')).toBe('mdi:home-outline')
-    expect(resolveLocalIconName('i-lucide-video-filled')).toBe('mdi:video')
+    expect(resolveLocalIconName('i-mdi-home-outline')).toBe('mdi:home-outline')
+    expect(resolveLocalIconName('i-mdi-video')).toBe('mdi:video')
   })
 
   it('bundles every icon the app names literally, so none falls back to the question mark', () => {
