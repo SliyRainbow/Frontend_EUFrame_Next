@@ -59,6 +59,11 @@ function pageOf(content: ModerationEvaluation[]) {
   return { content, totalElements: content.length, totalPages: 1, number: 1, size: 20 }
 }
 
+async function settleAsyncPanel() {
+  await vi.dynamicImportSettled()
+  await flushPromises()
+}
+
 async function typeInto(wrapper: ReturnType<typeof mount>, testid: string, value: string) {
   const field = wrapper.get(`[data-testid="${testid}"]`)
   ;(field.element as HTMLInputElement).value = value
@@ -92,7 +97,7 @@ describe('AdminCommerceEvaluationsPage', () => {
 
   it('always shows the buyer, merchant reply, moderator name, and row actions', async () => {
     const wrapper = mount(CommentsPage, { global })
-    await flushPromises()
+    await settleAsyncPanel()
 
     expect(api.fetchAdminEvaluations).toHaveBeenCalledWith(
       expect.objectContaining({ visibility: 'all', page: 1, size: 20 }),
@@ -117,7 +122,7 @@ describe('AdminCommerceEvaluationsPage', () => {
   it('supports preset reasons or custom reason to hide and reloads afterwards', async () => {
     api.hideEvaluation.mockResolvedValue(row({ hiddenAt: '2026-09-23T08:00:00Z' }))
     const wrapper = mount(CommentsPage, { global })
-    await flushPromises()
+    await settleAsyncPanel()
 
     await wrapper.get('[data-testid="admin-evaluations-hide-9001"]').trigger('click')
     const confirm = wrapper.get('[data-testid="admin-evaluations-hide-confirm"]')
@@ -142,7 +147,7 @@ describe('AdminCommerceEvaluationsPage', () => {
   it('unhides without a dialog and reloads', async () => {
     api.unhideEvaluation.mockResolvedValue(row({ id: '9002' }))
     const wrapper = mount(CommentsPage, { global })
-    await flushPromises()
+    await settleAsyncPanel()
 
     await wrapper.get('[data-testid="admin-evaluations-unhide-9002"]').trigger('click')
     await flushPromises()
@@ -153,7 +158,7 @@ describe('AdminCommerceEvaluationsPage', () => {
 
   it('filters by visibility tab, inspection focus, buyer and product', async () => {
     const wrapper = mount(CommentsPage, { global })
-    await flushPromises()
+    await settleAsyncPanel()
 
     await wrapper.get('[data-testid="admin-evaluations-toolbar-tab-hidden"]').trigger('click')
     await flushPromises()

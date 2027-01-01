@@ -6,17 +6,18 @@
  * - `forum`：帖子评论（社区主楼与楼中楼跨帖巡检、精彩回复标记与删除审计）；
  * - `commerce`：商品评价（商城星级评价、买家晒图、差评筛查与违规屏蔽处置）。
  */
-import { computed, ref, useId, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, useId, watch } from 'vue'
 import { useI18n, useRoute, useRouter } from '#imports'
 import PageHeader from '../../ui/PageHeader.vue'
 import AdminSectionSwitch, { type AdminSwitchOption } from '../AdminSectionSwitch.vue'
 import { createTablistIds } from '../../../composables/ui/useTablist'
-import AdminCommentsPanel from './AdminCommentsPanel.vue'
-import AdminForumRepliesPanel from './AdminForumRepliesPanel.vue'
-import AdminCommerceEvaluationsPanel from './AdminCommerceEvaluationsPanel.vue'
 import { useAdminNavBadges } from '../../../composables/admin/useAdminNavBadges'
 
 export type AdminCommentScope = 'works' | 'forum' | 'commerce'
+
+const AdminCommentsPanel = defineAsyncComponent(() => import('./AdminCommentsPanel.vue'))
+const AdminForumRepliesPanel = defineAsyncComponent(() => import('./AdminForumRepliesPanel.vue'))
+const AdminCommerceEvaluationsPanel = defineAsyncComponent(() => import('./AdminCommerceEvaluationsPanel.vue'))
 
 const { t } = useI18n()
 const route = useRoute()

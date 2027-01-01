@@ -4,6 +4,8 @@
  * 钉住：地址栏带来的条件（只看某人 / 某部作品）会用于查询并显示成可移除的条件；删除要写原因，
  * 根评论提示会连带回复；删完重拉并提示删了几条；老站游客没有可点开的账号；已删除里看得到谁删的、为什么。
  */
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks, setMockRoute, useRouter } from '#imports'
 import CommentsPage from '../../app/pages/admin/comments/index.vue'
@@ -72,6 +74,11 @@ function pageOf(content: ModerationComment[]) {
   return { content, totalElements: content.length, totalPages: content.length ? 1 : 0, number: 0, size: 20 }
 }
 
+async function settleAsyncPanel() {
+  await vi.dynamicImportSettled()
+  await flushPromises()
+}
+
 async function typeInto(wrapper: ReturnType<typeof mount>, testid: string, value: string) {
   const field = wrapper.get(`[data-testid="${testid}"]`)
   ;(field.element as HTMLInputElement).value = value
@@ -98,9 +105,24 @@ describe('AdminCommentsPage', () => {
     ]))
   })
 
+  it('lazy-loads all three moderation panels via defineAsyncComponent without static imports', () => {
+    const source = readFileSync(
+      resolve(process.cwd(), 'app/components/admin/comments/AdminCommentsWorkspace.vue'),
+      'utf8'
+    )
+    for (const component of [
+      'AdminCommentsPanel.vue',
+      'AdminForumRepliesPanel.vue',
+      'AdminCommerceEvaluationsPanel.vue'
+    ]) {
+      expect(source, component).not.toMatch(new RegExp(`^\\s*import\\s+[^\\n]*${component.replace('.', '\\.')}`, 'm'))
+      expect(source, component).toContain(`defineAsyncComponent(() => import('./${component}'))`)
+    }
+  })
+
   it('lists visible comments newest first, linking each to its place in the work', async () => {
     const wrapper = mount(CommentsPage, { global })
-    await flushPromises()
+    await settleAsyncPanel()
 
     expect(api.fetchModerationComments).toHaveBeenCalledWith({
       status: 'visible', keyword: '', articleId: '', userId: '', page: 1, size: 20
@@ -121,7 +143,7 @@ describe('AdminCommentsPage', () => {
   it('reads the author and work filters from the address bar and lets them be removed', async () => {
     setMockRoute({ path: '/admin/comments', query: { userId: '9', articleId: 'abc' } })
     const wrapper = mount(CommentsPage, { global })
-    await flushPromises()
+    await settleAsyncPanel()
 
     // 不是合法编号的条件直接忽略，不拿去查
     expect(api.fetchModerationComments).toHaveBeenCalledWith(expect.objectContaining({ userId: '9', articleId: '' }), expect.objectContaining({ signal: expect.any(AbortSignal) }))
@@ -137,7 +159,7 @@ describe('AdminCommentsPage', () => {
 
   it('narrows to one work from a row', async () => {
     const wrapper = mount(CommentsPage, { global })
-    await flushPromises()
+    await settleAsyncPanel()
 
     await wrapper.get('[data-testid="admin-comments-only-article-501"]').trigger('click')
     await flushPromises()
@@ -149,7 +171,7 @@ describe('AdminCommentsPage', () => {
   it('deletes with a reason, warns that the replies go too, and reloads', async () => {
     api.deleteModerationComment.mockResolvedValue({ articleId: '77', deletedCount: 3 })
     const wrapper = mount(CommentsPage, { global })
-    await flushPromises()
+    await settleAsyncPanel()
 
     await wrapper.get('[data-testid="admin-comments-delete-501"]').trigger('click')
     expect(wrapper.get('[data-testid="comment-delete-replies"]').text()).toContain('2 条回复将一并删除')
@@ -168,7 +190,7 @@ describe('AdminCommentsPage', () => {
 
   it('does not warn about replies when deleting a reply', async () => {
     const wrapper = mount(CommentsPage, { global })
-    await flushPromises()
+    await settleAsyncPanel()
 
     await wrapper.get('[data-testid="admin-comments-delete-502"]').trigger('click')
 
@@ -181,7 +203,7 @@ describe('AdminCommentsPage', () => {
     ]))
     api.approveModerationComment.mockResolvedValue({ articleId: '77', commentId: '501' })
     const wrapper = mount(CommentsPage, { global })
-    await flushPromises()
+    await settleAsyncPanel()
 
     await wrapper.findAll('[data-testid="admin-comments-toolbar"] [role="tab"]')[1]!.trigger('click')
     await flushPromises()
@@ -206,7 +228,7 @@ describe('AdminCommentsPage', () => {
       status: 'DELETED', deletedBy: '1', deletedByName: '审核员乙', deletedAt: '2026-09-27T01:00:00Z', deleteReason: '广告引流'
     })]))
     const wrapper = mount(CommentsPage, { global })
-    await flushPromises()
+    await settleAsyncPanel()
 
     await wrapper.findAll('[data-testid="admin-comments-toolbar"] [role="tab"]')[2]!.trigger('click')
     await flushPromises()
@@ -247,7 +269,7 @@ describe('AdminCommentsPage', () => {
       })
     ]))
     const wrapper = mount(CommentsPage, { global })
-    await flushPromises()
+    await settleAsyncPanel()
 
     const replyRow = wrapper.findAll('tbody tr')[0]!
     const quote = replyRow.get('[data-testid="comment-parent-quote"]')
@@ -272,7 +294,7 @@ describe('AdminCommentsPage', () => {
       comment({ id: '601', content: '太棒啦 [g=小马/flutteryay.png]' })
     ]))
     const wrapper = mount(CommentsPage, { global })
-    await flushPromises()
+    await settleAsyncPanel()
 
     const row = wrapper.get('tbody tr')
     const smileyImg = row.get('[data-testid="smiley-text"] img')
@@ -352,15 +374,19 @@ describe('AdminCommentsPage', () => {
     forumRepliesApi.deleteAdminForumReply.mockResolvedValue(undefined)
 
     const wrapper = mount(CommentsPage, { global })
-    await flushPromises()
+    await settleAsyncPanel()
 
     expect(wrapper.get('[data-testid="admin-comments-scope-works"]').attributes('aria-selected')).toBe('true')
+    expect(wrapper.find('[data-testid="admin-comments-toolbar"]').exists()).toBe(true)
+    expect(forumRepliesApi.fetchAdminForumReplies).not.toHaveBeenCalled()
+    expect(commerceEvaluationsApi.fetchAdminEvaluations).not.toHaveBeenCalled()
 
     // 切换到「帖子评论」分栏
     await wrapper.get('[data-testid="admin-comments-scope-forum"]').trigger('click')
-    await flushPromises()
+    await settleAsyncPanel()
 
     expect(useRouter().replace).toHaveBeenLastCalledWith({ query: { scope: 'forum' } })
+    expect(commerceEvaluationsApi.fetchAdminEvaluations).not.toHaveBeenCalled()
     expect(forumRepliesApi.fetchAdminForumReplies).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'PUBLISHED', page: 1, size: 20 }),
       expect.objectContaining({ signal: expect.any(AbortSignal) })
@@ -397,9 +423,17 @@ describe('AdminCommentsPage', () => {
 
     // 切换到「商品评价」分栏
     await wrapper.get('[data-testid="admin-comments-scope-commerce"]').trigger('click')
-    await flushPromises()
+    await settleAsyncPanel()
     expect(useRouter().replace).toHaveBeenLastCalledWith({ query: { scope: 'commerce' } })
+    expect(wrapper.find('[data-testid="admin-evaluations-panel"]').exists()).toBe(true)
     expect(commerceEvaluationsApi.fetchAdminEvaluations).toHaveBeenCalled()
+
+    // 切回「作品评论」分栏，验证三个标签来回切换后渲染正常
+    await wrapper.get('[data-testid="admin-comments-scope-works"]').trigger('click')
+    await settleAsyncPanel()
+    expect(useRouter().replace).toHaveBeenLastCalledWith({ query: {} })
+    expect(wrapper.find('[data-testid="admin-comments-toolbar"]').exists()).toBe(true)
+    expect(api.fetchModerationComments).toHaveBeenCalledTimes(2)
     wrapper.unmount()
   })
 })
