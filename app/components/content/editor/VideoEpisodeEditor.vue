@@ -5,10 +5,10 @@
  * 每集支持按播放顺序编排视频文件、可选分集海报，以及基于对象存储直传的多语言字幕轨
  * （严格对齐 Artplayer 原生支持的 VTT / SRT / ASS / SSA 四种字幕格式），并支持就地配置各项媒体下载条件。
  */
-import { computed } from 'vue'
 import { useI18n } from '#imports'
 import UMdSelect from '../../ui/UMdSelect.vue'
 import MediaAssetField from './MediaAssetField.vue'
+import { useDownloadPolicyEditor } from '../../../composables/content/useDownloadPolicyEditor'
 import {
   SUBTITLE_LANGUAGE_CODES,
   createVideoEpisode,
@@ -18,12 +18,9 @@ import {
   type VideoEpisodeDraft,
   type VideoSubtitleDraft
 } from '../../../features/content/model/draft'
-import {
-  DOWNLOAD_POLICIES,
-  isDownloadPolicy,
-  resolveAssetDownloadPolicy,
-  type ContentDownloadSettings,
-  type DownloadPolicy
+import type {
+  ContentDownloadSettings,
+  DownloadPolicy
 } from '../../../features/content/model/downloadSettings'
 
 const props = withDefaults(defineProps<{
@@ -42,20 +39,10 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-const downloadOptions = computed(() => DOWNLOAD_POLICIES.map(value => ({
-  value,
-  label: t(`download.settings.policies.${value}`)
-})))
-
-function policyOf(assetId: string | undefined): DownloadPolicy {
-  return resolveAssetDownloadPolicy(props.downloadSettings, assetId)
-}
-
-function setPolicy(assetId: string | undefined, next: string) {
-  if (assetId && isDownloadPolicy(next)) {
-    emit('update:downloadPolicy', assetId, next)
-  }
-}
+const { downloadOptions, policyOf, setPolicy } = useDownloadPolicyEditor({
+  settings: () => props.downloadSettings,
+  onUpdate: (assetId, policy) => emit('update:downloadPolicy', assetId, policy)
+})
 
 function defaultLabelForLanguage(languageTag: string): string {
   const matched = SUBTITLE_LANGUAGE_CODES.find(code => code.toLowerCase() === languageTag.trim().toLowerCase())

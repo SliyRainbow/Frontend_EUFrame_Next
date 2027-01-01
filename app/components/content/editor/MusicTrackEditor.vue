@@ -10,6 +10,7 @@ import { computed, reactive } from 'vue'
 import { useI18n } from '#imports'
 import UMdSelect from '../../ui/UMdSelect.vue'
 import MediaAssetField from './MediaAssetField.vue'
+import { useDownloadPolicyEditor } from '../../../composables/content/useDownloadPolicyEditor'
 import {
   createMusicTrack,
   inferLyricsFormatFromFilename,
@@ -17,12 +18,9 @@ import {
   type MusicLyricsDraft,
   type MusicTrackDraft
 } from '../../../features/content/model/draft'
-import {
-  DOWNLOAD_POLICIES,
-  isDownloadPolicy,
-  resolveAssetDownloadPolicy,
-  type ContentDownloadSettings,
-  type DownloadPolicy
+import type {
+  ContentDownloadSettings,
+  DownloadPolicy
 } from '../../../features/content/model/downloadSettings'
 
 const props = withDefaults(defineProps<{
@@ -46,25 +44,15 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const openLyrics = reactive<Record<string, boolean>>({})
 
-const downloadOptions = computed(() => DOWNLOAD_POLICIES.map(value => ({
-  value,
-  label: t(`download.settings.policies.${value}`)
-})))
+const { downloadOptions, policyOf, setPolicy } = useDownloadPolicyEditor({
+  settings: () => props.downloadSettings,
+  onUpdate: (assetId, policy) => emit('update:downloadPolicy', assetId, policy)
+})
 
 const lyricsFormatOptions = computed(() => ([
   { value: 'LRC', label: t('creator.music.lyricsSection.formats.LRC') },
   { value: 'PLAIN', label: t('creator.music.lyricsSection.formats.PLAIN') }
 ]))
-
-function policyOf(assetId: string | undefined): DownloadPolicy {
-  return resolveAssetDownloadPolicy(props.downloadSettings, assetId)
-}
-
-function setPolicy(assetId: string | undefined, next: string) {
-  if (assetId && isDownloadPolicy(next)) {
-    emit('update:downloadPolicy', assetId, next)
-  }
-}
 
 function trackKey(track: MusicTrackDraft, index: number): string {
   return track.trackId ?? `track-${index}`
