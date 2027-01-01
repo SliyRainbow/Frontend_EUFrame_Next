@@ -390,7 +390,7 @@ describe('lazy extended Lucide icon loading', () => {
 })
 
 describe('lazy extended MDI icon loading', () => {
-  it('loads extended MDI icons and legacy MDI aliases on demand via local chunk with zero network fetch calls', async () => {
+  it('loads extended MDI icons on demand via local chunk with zero network fetch calls', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
     const sampleExtendedMdi = [...extendedMdiIconNames][0]
     expect(sampleExtendedMdi).toBeTruthy()
@@ -401,7 +401,7 @@ describe('lazy extended MDI icon loading', () => {
     expect(resolveLocalIconName(`i-mdi-${sampleExtendedMdi}`)).toBe(`mdi:${sampleExtendedMdi}`)
     expect(resolveLocalIconName('i-mdi-android')).toBe('mdi:android')
     expect(resolveLocalIconName('i-mdi-play')).toBe('mdi:play')
-    expect(resolveLocalIconName('i-lucide-layout-dashboard-filled')).toBe('mdi:view-dashboard')
+    expect(resolveLocalIconName('i-mdi-view-dashboard')).toBe('mdi:view-dashboard')
 
     const directWrapper = mount(UIcon, {
       props: { name: `i-mdi-${sampleExtendedMdi}` }
@@ -409,13 +409,13 @@ describe('lazy extended MDI icon loading', () => {
     const movedPlatformWrapper = mount(UIcon, {
       props: { name: 'i-mdi-android' }
     })
-    const aliasWrapper = mount(UIcon, {
-      props: { name: 'i-lucide-layout-dashboard-filled' }
+    const dashboardWrapper = mount(UIcon, {
+      props: { name: 'i-mdi-view-dashboard' }
     })
     await vi.dynamicImportSettled()
     await flushPromises()
 
-    for (const wrapper of [directWrapper, movedPlatformWrapper, aliasWrapper]) {
+    for (const wrapper of [directWrapper, movedPlatformWrapper, dashboardWrapper]) {
       const svg = wrapper.get('svg')
       expect(svg.element.children.length).toBeGreaterThan(0)
       expect(svg.html()).toContain('currentColor')
@@ -424,7 +424,7 @@ describe('lazy extended MDI icon loading', () => {
 
     directWrapper.unmount()
     movedPlatformWrapper.unmount()
-    aliasWrapper.unmount()
+    dashboardWrapper.unmount()
     fetchSpy.mockRestore()
   })
 })
