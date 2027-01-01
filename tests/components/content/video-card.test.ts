@@ -145,4 +145,25 @@ describe('VideoCard', () => {
     expect(badge.classes()).toEqual(expect.arrayContaining(['absolute', 'left-2', 'top-2', 'backdrop-blur']))
     expect(ranked.get('[data-testid="video-card-thumb"]').find('[data-testid="video-card-rank"]').exists()).toBe(true)
   })
+
+  it('falls back on broken cover and avatar images and recovers when URLs change', async () => {
+    const widthSpy = vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(800)
+    try {
+      const initial = { ...sample, coverUrl: '/covers/broken.jpg', avatarUrl: '/avatars/broken.png' }
+      const wrapper = mount(VideoCard, { props: { data: initial }, global })
+
+      await wrapper.get('[data-testid="video-card-cover"]').trigger('error')
+      await wrapper.get('[data-testid="video-card-avatar"]').trigger('error')
+      expect(wrapper.find('[data-testid="video-card-cover"]').exists()).toBe(false)
+      expect(wrapper.find('[data-testid="content-cover-placeholder"]').exists()).toBe(true)
+      expect(wrapper.find('[data-testid="video-card-avatar"]').exists()).toBe(false)
+      expect(wrapper.find('[data-testid="video-card-avatar-fallback"]').exists()).toBe(true)
+
+      await wrapper.setProps({ data: { ...initial, coverUrl: '/covers/fixed.jpg', avatarUrl: '/avatars/fixed.png' } })
+      expect(wrapper.get('[data-testid="video-card-cover"]').attributes('src')).toBe('/covers/fixed.jpg')
+      expect(wrapper.get('[data-testid="video-card-avatar"]').attributes('src')).toBe('/avatars/fixed.png')
+    } finally {
+      widthSpy.mockRestore()
+    }
+  })
 })

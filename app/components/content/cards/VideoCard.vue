@@ -4,9 +4,9 @@
  *
  * 封面保持视频比例，标签支持展开；悬停和键盘聚焦遵循共享卡片交互规范。
  */
-import { computed, ref, watch } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from '#imports'
-import { safeImageUrl } from '../../../utils/safeUrl'
+import { useSafeImageState } from '../../../composables/ui/useSafeImageState'
 import { vImageFailure } from '../../../utils/imageFailure'
 import type { VideoCardData } from '../../../types/content'
 import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
@@ -15,22 +15,10 @@ import ContentCardSummary from '../common/ContentCardSummary.vue'
 
 const props = withDefaults(defineProps<{ data: VideoCardData, rank?: number }>(), { rank: 0 })
 const { t } = useI18n()
-const coverFailed = ref(false)
-const avatarFailed = ref(false)
-
-const coverUrl = computed(() => safeImageUrl(props.data.coverUrl))
-const hasCover = computed(() => Boolean(coverUrl.value && !coverFailed.value))
-const avatarUrl = computed(() => safeImageUrl(props.data.avatarUrl))
-const hasAvatar = computed(() => Boolean(avatarUrl.value && !avatarFailed.value))
+const { url: coverUrl, hasImage: hasCover, onError: onCoverError } = useSafeImageState(() => props.data.coverUrl)
+const { url: avatarUrl, hasImage: hasAvatar, onError: onAvatarError } = useSafeImageState(() => props.data.avatarUrl)
 
 const detailHref = computed(() => `/video/${encodeURIComponent(props.data.id)}`)
-
-watch(coverUrl, () => {
-  coverFailed.value = false
-})
-watch(() => props.data.avatarUrl, () => {
-  avatarFailed.value = false
-})
 </script>
 
 <template>
@@ -45,7 +33,7 @@ watch(() => props.data.avatarUrl, () => {
     >
       <img
         v-if="hasCover"
-        v-image-failure="() => { coverFailed = true }"
+        v-image-failure="onCoverError"
         decoding="async"
         data-testid="video-card-cover"
         class="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
@@ -83,7 +71,7 @@ watch(() => props.data.avatarUrl, () => {
       >
         <img
           v-if="hasAvatar"
-          v-image-failure="() => { avatarFailed = true }"
+          v-image-failure="onAvatarError"
           decoding="async"
           data-testid="video-card-avatar"
           class="size-5 shrink-0 rounded-full object-cover"

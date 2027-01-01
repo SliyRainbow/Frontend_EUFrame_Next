@@ -237,4 +237,103 @@ describe('section content cards', () => {
       vi.useRealTimers()
     }
   })
+
+  it('falls back on broken cover and avatar images and recovers when URLs change across cards', async () => {
+    const widthSpy = vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(800)
+    try {
+      const galleryData = {
+        id: 'gallery-fallback',
+        title: 'Gallery',
+        author: 'Artist',
+        coverUrl: '/broken-gallery.jpg',
+        avatarUrl: '/broken-gallery-avatar.jpg',
+        ratio: '1:1' as const,
+        thumbHue: 0,
+        likes: '1',
+        views: '2',
+        ago: 'Today',
+        tags: []
+      }
+      const gallery = mount(GalleryCard, { global, props: { data: galleryData } })
+      await gallery.get('[data-testid="gallery-card-cover"]').trigger('error')
+      await gallery.get('[data-testid="gallery-card-avatar"]').trigger('error')
+      expect(gallery.find('[data-testid="gallery-card-cover"]').exists()).toBe(false)
+      expect(gallery.find('[data-testid="content-cover-placeholder"]').exists()).toBe(true)
+      expect(gallery.find('[data-testid="gallery-card-avatar"]').exists()).toBe(false)
+      expect(gallery.find('[data-testid="gallery-card-avatar-fallback"]').exists()).toBe(true)
+
+      await gallery.setProps({ data: { ...galleryData, coverUrl: '/fixed-gallery.jpg', avatarUrl: '/fixed-gallery-avatar.jpg' } })
+      expect(gallery.get('[data-testid="gallery-card-cover"]').attributes('src')).toBe('/fixed-gallery.jpg')
+      expect(gallery.get('[data-testid="gallery-card-avatar"]').attributes('src')).toBe('/fixed-gallery-avatar.jpg')
+
+      const bookData = {
+        id: 'book-fallback',
+        title: 'Book',
+        summary: 'Summary',
+        author: 'Writer',
+        coverUrl: '/broken-book.jpg',
+        avatarUrl: '/broken-book-avatar.jpg',
+        words: '1000',
+        views: '3',
+        likes: '1',
+        tags: [],
+        readingMinutes: 5
+      }
+      const book = mount(LiteratureBookCard, { global, props: { data: bookData } })
+      await book.get('[data-testid="literature-book-card-cover"] img').trigger('error')
+      await book.get('[data-testid="literature-book-card-avatar"]').trigger('error')
+      expect(book.find('[data-testid="literature-book-card-cover"] img').exists()).toBe(false)
+      expect(book.find('[data-testid="content-cover-placeholder"]').exists()).toBe(true)
+      expect(book.find('[data-testid="literature-book-card-avatar"]').exists()).toBe(false)
+      expect(book.find('[data-testid="literature-book-card-avatar-fallback"]').exists()).toBe(true)
+
+      await book.setProps({ data: { ...bookData, coverUrl: '/fixed-book.jpg', avatarUrl: '/fixed-book-avatar.jpg' } })
+      expect(book.get('[data-testid="literature-book-card-cover"] img').attributes('src')).toBe('/fixed-book.jpg')
+      expect(book.get('[data-testid="literature-book-card-avatar"]').attributes('src')).toBe('/fixed-book-avatar.jpg')
+
+      vi.useFakeTimers()
+      try {
+        const gameData = {
+          id: 'game-fallback',
+          title: 'Game',
+          summary: 'Summary',
+          author: 'Studio',
+          coverUrl: '/game-cover-1.jpg',
+          avatarUrl: '/broken-game-avatar.jpg',
+          ratio: '16:9' as const,
+          thumbHue: 0,
+          engine: 'Godot 4',
+          platforms: ['WINDOWS' as const],
+          screenshots: ['/shot-a.jpg', '/shot-b.jpg'],
+          tags: [],
+          views: '10',
+          likes: '4',
+          ago: 'Today'
+        }
+        const game = mount(GameCard, { global, props: { data: gameData } })
+
+        await game.get('[data-testid="game-card"]').trigger('mouseenter')
+        await vi.advanceTimersByTimeAsync(320)
+        await game.get('[data-testid="game-card-shot-0"]').trigger('load')
+        expect(game.find('[data-testid="game-card-progress"]').exists()).toBe(true)
+
+        await game.get('[data-testid="game-card-cover"]').trigger('error')
+        await game.get('[data-testid="game-card-avatar"]').trigger('error')
+        expect(game.find('[data-testid="game-card-cover"]').exists()).toBe(false)
+        expect(game.find('[data-testid="content-cover-placeholder"]').exists()).toBe(true)
+        expect(game.find('[data-testid="game-card-avatar"]').exists()).toBe(false)
+        expect(game.find('[data-testid="game-card-avatar-fallback"]').exists()).toBe(true)
+
+        // Changing coverUrl recovers the cover image and stops active hover preview
+        await game.setProps({ data: { ...gameData, coverUrl: '/game-cover-2.jpg', avatarUrl: '/fixed-game-avatar.jpg' } })
+        expect(game.get('[data-testid="game-card-cover"]').attributes('src')).toBe('/game-cover-2.jpg')
+        expect(game.get('[data-testid="game-card-avatar"]').attributes('src')).toBe('/fixed-game-avatar.jpg')
+        expect(game.find('[data-testid="game-card-progress"]').exists()).toBe(false)
+      } finally {
+        vi.useRealTimers()
+      }
+    } finally {
+      widthSpy.mockRestore()
+    }
+  })
 })
