@@ -22,7 +22,8 @@ const setup = () => scope.run(() => useAdminForumHighlights())!
 it('moves content while retaining each position version and preserves edits on conflicts', async () => {
   const form = setup()
   await form.load()
-  form.move(0, 1)
+  form.movePick(0, 1)
+  expect(form.items.value.map(item => item.topicId)).toEqual(['2', '1'])
   expect(form.slots.value.slice(0, 2).map(slot => [slot.topicId, slot.position, slot.version])).toEqual([['2', 1, 0], ['1', 2, 1]])
   api.save.mockRejectedValue(new ApiError(409, 'conflict'))
   await form.save()
@@ -46,8 +47,9 @@ it('ignores an old save after account changes and prevents duplicate saves', asy
   session.isBackoffice.value = false
   session.sessionKey.value = 'B'
   complete(slots())
-  await saving
+  await expect(saving).resolves.toBe(false)
   await flushPromises()
   expect(form.slots.value).toEqual([])
-  expect(form.saved.value).toBe(false)
+  expect(form.items.value).toEqual([])
+  expect(form.loaded.value).toBe(false)
 })

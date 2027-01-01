@@ -54,7 +54,6 @@ export function useAdminForumHighlights(options: { autoLoad?: boolean } = {}) {
   const pending = ref(false)
   const saving = ref(false)
   const error = ref<string | null>(null)
-  const saved = ref(false)
   const conflict = ref(false)
 
   const pickerOpen = ref(false)
@@ -121,7 +120,6 @@ export function useAdminForumHighlights(options: { autoLoad?: boolean } = {}) {
     pending.value = false
     saving.value = false
     searching.value = false
-    saved.value = false
     conflict.value = false
   }
 
@@ -137,7 +135,6 @@ export function useAdminForumHighlights(options: { autoLoad?: boolean } = {}) {
       baseline.value = JSON.stringify(rows)
       loaded.value = true
       conflict.value = false
-      saved.value = false
     } catch (reason) {
       if (reason instanceof ApiError) reason.silent = true
       if (request.current()) error.value = resolveErrorMessage(reason, t, 'forum.highlight.loadFailed')
@@ -307,7 +304,6 @@ export function useAdminForumHighlights(options: { autoLoad?: boolean } = {}) {
     const request = requests.begin()
     saving.value = true
     error.value = null
-    saved.value = false
     const payload: ForumHighlightWrite[] = slots.value.map(slot => ({
       position: slot.position,
       topicId: slot.topicId,
@@ -322,7 +318,6 @@ export function useAdminForumHighlights(options: { autoLoad?: boolean } = {}) {
       if (!request.current()) return false
       slots.value = rows
       baseline.value = JSON.stringify(rows)
-      saved.value = true
       conflict.value = false
       feedback.success(t('forum.highlight.saved'))
       return true
@@ -336,39 +331,6 @@ export function useAdminForumHighlights(options: { autoLoad?: boolean } = {}) {
     } finally {
       if (request.current()) saving.value = false
       request.finish()
-    }
-  }
-
-  function move(index: number, direction: -1 | 1) {
-    const destination = index + direction
-    const from = slots.value[index]
-    const to = slots.value[destination]
-    if (!from || !to || saving.value || pending.value) return
-    slots.value[index] = { ...to, position: from.position, version: from.version }
-    slots.value[destination] = { ...from, position: to.position, version: to.version }
-  }
-
-  function clear(index: number) {
-    const slot = slots.value[index]
-    if (slot && !saving.value) {
-      slots.value[index] = {
-        ...slot,
-        ...emptySlotPayload()
-      }
-    }
-  }
-
-  function select(index: number, topic: AdminForumTopicItem) {
-    const slot = slots.value[index]
-    if (!slot || saving.value || slots.value.some(item => item.topicId === topic.id)) return
-    cacheCandidateMeta([topic])
-    slots.value[index] = {
-      ...slot,
-      topicId: topic.id,
-      title: topic.title,
-      coverImage: topic.coverImage,
-      available: true,
-      enabled: true
     }
   }
 
@@ -390,7 +352,6 @@ export function useAdminForumHighlights(options: { autoLoad?: boolean } = {}) {
     pending,
     saving,
     error,
-    saved,
     conflict,
     dirty,
     pickedIdSet,
@@ -402,7 +363,6 @@ export function useAdminForumHighlights(options: { autoLoad?: boolean } = {}) {
     searchError,
     topicMetaById,
     load,
-    search,
     searchCandidates: search,
     openPicker,
     closePicker,
@@ -414,9 +374,6 @@ export function useAdminForumHighlights(options: { autoLoad?: boolean } = {}) {
     updateSchedule,
     clearSchedule,
     resetDraft,
-    save,
-    move,
-    clear,
-    select
+    save
   }
 }
