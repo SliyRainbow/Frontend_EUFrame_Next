@@ -51,9 +51,12 @@ const activeIndex = ref(-1)
 const interaction = createTransitionInteraction()
 const placement = ref<'top' | 'bottom'>('bottom')
 const SELECT_MAX_HEIGHT = 480
+const SCROLL_LISTENER_OPTIONS: AddEventListenerOptions = { capture: true, passive: true }
+const RESIZE_LISTENER_OPTIONS: AddEventListenerOptions = { passive: true }
 const maxListHeight = ref(SELECT_MAX_HEIGHT)
 const listFitsWithoutScroll = ref(true)
 const fixedPosition = ref<Record<string, string>>({})
+let placementFrameId: number | null = null
 
 const selectedIndex = computed(() => props.options.findIndex(option => option.value === props.modelValue))
 const selectedOption = computed(() => props.options[selectedIndex.value])
@@ -107,14 +110,27 @@ function updatePlacement() {
   maxListHeight.value = resolved
   listFitsWithoutScroll.value = naturalHeight > 0 && naturalHeight <= resolved
   if (props.menuPositioning === 'fixed') {
-    fixedPosition.value = {
-      position: 'fixed',
-      zIndex: '90',
-      left: `${Math.round(rect.left)}px`,
-      width: `${Math.round(rect.width)}px`,
-      ...(placement.value === 'bottom'
-        ? { top: `${Math.round(rect.bottom + gap)}px`, bottom: 'auto' }
-        : { bottom: `${Math.round(viewportHeight - rect.top + gap)}px`, top: 'auto' })
+    const nextLeft = `${Math.round(rect.left)}px`
+    const nextWidth = `${Math.round(rect.width)}px`
+    const nextTop = placement.value === 'bottom' ? `${Math.round(rect.bottom + gap)}px` : 'auto'
+    const nextBottom = placement.value === 'bottom' ? 'auto' : `${Math.round(viewportHeight - rect.top + gap)}px`
+    const current = fixedPosition.value
+    if (
+      current.position !== 'fixed'
+      || current.zIndex !== '90'
+      || current.left !== nextLeft
+      || current.width !== nextWidth
+      || current.top !== nextTop
+      || current.bottom !== nextBottom
+    ) {
+      fixedPosition.value = {
+        position: 'fixed',
+        zIndex: '90',
+        left: nextLeft,
+        width: nextWidth,
+        top: nextTop,
+        bottom: nextBottom
+      }
     }
   }
 }
@@ -131,6 +147,7 @@ async function openList(initialIndex = selectedIndex.value) {
 
 function closeList({ restoreFocus = false } = {}) {
   if (!open.value) return
+  cancelScheduledPlacement()
   open.value = false
   activeIndex.value = -1
   if (restoreFocus) nextTick(() => triggerRef.value?.focus())
@@ -209,27 +226,56 @@ function handleDocumentPointerDown(event: PointerEvent) {
   }
 }
 
-function handleViewportChange() {
-  if (open.value) updatePlacement()
+function cancelScheduledPlacement() {
+  if (placementFrameId !== null && typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
+    window.cancelAnimationFrame(placementFrameId)
+  }
+  placementFrameId = null
+}
+
+function handleViewportChange(event?: Event) {
+  if (!open.value) return
+  if (
+    event?.type === 'scroll'
+    && listboxRef.value
+    && (event.target === listboxRef.value || (event.target instanceof Node && listboxRef.value.contains(event.target)))
+  ) {
+    return
+  }
+  if (typeof window === 'undefined' || typeof window.requestAnimationFrame !== 'function') {
+    updatePlacement()
+    return
+  }
+  if (placementFrameId !== null) return
+  placementFrameId = window.requestAnimationFrame(() => {
+    placementFrameId = null
+    if (open.value) updatePlacement()
+  })
 }
 
 watch(open, (isOpen) => {
   if (typeof window === 'undefined') return
   if (isOpen) {
     document.addEventListener('pointerdown', handleDocumentPointerDown)
-    window.addEventListener('resize', handleViewportChange)
-    window.addEventListener('scroll', handleViewportChange, true)
+    window.addEventListener('resize', handleViewportChange, RESIZE_LISTENER_OPTIONS)
+    window.addEventListener('scroll', handleViewportChange, SCROLL_LISTENER_OPTIONS)
   } else {
+    cancelScheduledPlacement()
     document.removeEventListener('pointerdown', handleDocumentPointerDown)
-    window.removeEventListener('resize', handleViewportChange)
-    window.removeEventListener('scroll', handleViewportChange, true)
+    window.removeEventListener('resize', handleViewportChange, RESIZE_LISTENER_OPTIONS)
+    window.removeEventListener('scroll', handleViewportChange, SCROLL_LISTENER_OPTIONS)
   }
 })
 
 onBeforeUnmount(() => {
-  document.removeEventListener('pointerdown', handleDocumentPointerDown)
-  window.removeEventListener('resize', handleViewportChange)
-  window.removeEventListener('scroll', handleViewportChange, true)
+  cancelScheduledPlacement()
+  if (typeof document !== 'undefined') {
+    document.removeEventListener('pointerdown', handleDocumentPointerDown)
+  }
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('resize', handleViewportChange, RESIZE_LISTENER_OPTIONS)
+    window.removeEventListener('scroll', handleViewportChange, SCROLL_LISTENER_OPTIONS)
+  }
 })
 
 watch(() => props.disabled, (disabled) => {

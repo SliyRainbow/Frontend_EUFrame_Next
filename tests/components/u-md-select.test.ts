@@ -104,12 +104,237 @@ describe('UMdSelect', () => {
 
     await wrapper.get('[role="combobox"]').trigger('click')
     expect(addDocument.mock.calls.filter(([type]) => type === 'pointerdown')).toHaveLength(1)
-    expect(addWindow.mock.calls.filter(([type]) => ['resize', 'scroll'].includes(type))).toHaveLength(2)
+    const addResizeCall = addWindow.mock.calls.find(([type]) => String(type) === 'resize')
+    const addScrollCall = addWindow.mock.calls.find(([type]) => String(type) === 'scroll')
+    expect(addResizeCall?.[2]).toEqual({ passive: true })
+    expect(addScrollCall?.[2]).toEqual({ capture: true, passive: true })
+
     await wrapper.get('[role="combobox"]').trigger('keydown', { key: 'Escape' })
     expect(removeDocument.mock.calls.filter(([type]) => type === 'pointerdown')).toHaveLength(1)
-    expect(removeWindow.mock.calls.filter(([type]) => ['resize', 'scroll'].includes(type))).toHaveLength(2)
+    const removeResizeCall = removeWindow.mock.calls.find(([type]) => String(type) === 'resize')
+    const removeScrollCall = removeWindow.mock.calls.find(([type]) => String(type) === 'scroll')
+    expect(removeResizeCall?.[2]).toEqual({ passive: true })
+    expect(removeScrollCall?.[2]).toEqual({ capture: true, passive: true })
     wrapper.unmount()
     vi.restoreAllMocks()
+  })
+
+  it('coalesces burst scroll and resize events to one placement measurement per animation frame', async () => {
+    const scheduled = new Map<number, FrameRequestCallback>()
+    let nextFrameId = 1
+    const rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      const id = nextFrameId++
+      scheduled.set(id, cb)
+      return id
+    })
+    const cancelSpy = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+      scheduled.delete(id)
+    })
+
+    const wrapper = mountSelect()
+    const triggerEl = wrapper.get('[role="combobox"]').element as HTMLElement
+    const rectSpy = vi.spyOn(triggerEl, 'getBoundingClientRect').mockReturnValue({
+      left: 100, top: 160, right: 320, bottom: 208, width: 220, height: 48, x: 100, y: 160, toJSON: () => ({})
+    } as DOMRect)
+
+    await wrapper.get('[role="combobox"]').trigger('click')
+    await wrapper.vm.$nextTick()
+    rectSpy.mockClear()
+
+    // Burst of scroll and resize events in a single frame
+    window.dispatchEvent(new Event('scroll'))
+    window.dispatchEvent(new Event('scroll'))
+    window.dispatchEvent(new Event('resize'))
+    window.dispatchEvent(new Event('scroll'))
+    window.dispatchEvent(new Event('resize'))
+
+    expect(rafSpy).toHaveBeenCalledTimes(1)
+    expect(rectSpy).toHaveBeenCalledTimes(0)
+
+    // Flush the animation frame
+    const callbacks = Array.from(scheduled.values())
+    scheduled.clear()
+    callbacks.forEach(cb => cb(16))
+
+    expect(rectSpy).toHaveBeenCalledTimes(1)
+
+    // A subsequent event in the next frame schedules a new frame
+    window.dispatchEvent(new Event('resize'))
+    expect(rafSpy).toHaveBeenCalledTimes(2)
+    expect(cancelSpy).toHaveBeenCalledTimes(0)
+
+    wrapper.unmount()
+    expect(cancelSpy).toHaveBeenCalledTimes(1)
+    vi.restoreAllMocks()
+  })
+
+  it('ignores internal listbox scroll events while still repositioning on ancestor container scroll', async () => {
+    const scheduled: FrameRequestCallback[] = []
+    const rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      scheduled.push(cb)
+      return scheduled.length
+    })
+
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const wrapper = mount(UMdSelect, {
+      attachTo: host,
+      props: {
+        modelValue: 'PUBLIC',
+        options,
+        label: 'Visibility',
+        testId: 'visibility-select'
+      },
+      global: { stubs: { UIcon } }
+    })
+
+    const triggerEl = wrapper.get('[role="combobox"]').element as HTMLElement
+    const rectSpy = vi.spyOn(triggerEl, 'getBoundingClientRect').mockReturnValue({
+      left: 100, top: 160, right: 320, bottom: 208, width: 220, height: 48, x: 100, y: 160, toJSON: () => ({})
+    } as DOMRect)
+
+    await wrapper.get('[role="combobox"]').trigger('click')
+    await wrapper.vm.$nextTick()
+    rectSpy.mockClear()
+
+    // Scrolling inside the listbox itself must be ignored
+    const listboxEl = wrapper.get('[role="listbox"]').element as HTMLElement
+    listboxEl.dispatchEvent(new Event('scroll'))
+    expect(rafSpy).toHaveBeenCalledTimes(0)
+    expect(rectSpy).toHaveBeenCalledTimes(0)
+
+    // Scrolling an ancestor overflow container must still schedule a placement update via capture phase
+    host.dispatchEvent(new Event('scroll'))
+    expect(rafSpy).toHaveBeenCalledTimes(1)
+    scheduled.splice(0).forEach(cb => cb(16))
+    expect(rectSpy).toHaveBeenCalledTimes(1)
+
+    wrapper.unmount()
+    host.remove()
+    vi.restoreAllMocks()
+  })
+
+  it('cancels pending animation frames when closing or unmounting before the frame runs', async () => {
+    const scheduled = new Map<number, FrameRequestCallback>()
+    let nextFrameId = 10
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      const id = nextFrameId++
+      scheduled.set(id, cb)
+      return id
+    })
+    const cancelSpy = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+      scheduled.delete(id)
+    })
+
+    const wrapper = mountSelect()
+    const triggerEl = wrapper.get('[role="combobox"]').element as HTMLElement
+    const rectSpy = vi.spyOn(triggerEl, 'getBoundingClientRect').mockReturnValue({
+      left: 100, top: 160, right: 320, bottom: 208, width: 220, height: 48, x: 100, y: 160, toJSON: () => ({})
+    } as DOMRect)
+
+    // Close before frame runs
+    await wrapper.get('[role="combobox"]').trigger('click')
+    await wrapper.vm.$nextTick()
+    rectSpy.mockClear()
+
+    window.dispatchEvent(new Event('scroll'))
+    expect(scheduled.size).toBe(1)
+
+    await wrapper.get('[role="combobox"]').trigger('keydown', { key: 'Escape' })
+    expect(cancelSpy).toHaveBeenCalledWith(10)
+    expect(scheduled.size).toBe(0)
+    expect(rectSpy).toHaveBeenCalledTimes(0)
+
+    // Reopen and unmount before frame runs
+    await wrapper.get('[role="combobox"]').trigger('click')
+    await wrapper.vm.$nextTick()
+    rectSpy.mockClear()
+
+    window.dispatchEvent(new Event('resize'))
+    expect(scheduled.size).toBe(1)
+
+    wrapper.unmount()
+    expect(cancelSpy).toHaveBeenCalledWith(11)
+    expect(scheduled.size).toBe(0)
+    expect(rectSpy).toHaveBeenCalledTimes(0)
+
+    vi.restoreAllMocks()
+  })
+
+  it('skips redundant fixedPosition reactive writes when coordinates are unchanged and updates when moved', async () => {
+    const scheduled: FrameRequestCallback[] = []
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      scheduled.push(cb)
+      return scheduled.length
+    })
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 900 })
+
+    const wrapper = mountSelect({ menuPositioning: 'fixed' })
+    const triggerEl = wrapper.get('[role="combobox"]').element as HTMLElement
+    let currentRect = {
+      left: 100.2, top: 160.4, right: 320.2, bottom: 208.4, width: 220.1, height: 48, x: 100.2, y: 160.4, toJSON: () => ({})
+    }
+    vi.spyOn(triggerEl, 'getBoundingClientRect').mockImplementation(() => currentRect as DOMRect)
+
+    await wrapper.get('[role="combobox"]').trigger('click')
+    await wrapper.vm.$nextTick()
+
+    const listboxEl = document.body.querySelector('[role="listbox"]') as HTMLElement
+    expect(listboxEl).toBeTruthy()
+    expect(listboxEl.style.left).toBe('100px')
+    expect(listboxEl.style.top).toBe('216px')
+
+    // Sub-pixel change that rounds to the same coordinates should not rewrite styles
+    const setPropertySpy = vi.spyOn(listboxEl.style, 'setProperty')
+    currentRect = { ...currentRect, left: 100.4, bottom: 208.1 }
+    window.dispatchEvent(new Event('scroll'))
+    scheduled.splice(0).forEach(cb => cb(16))
+    await wrapper.vm.$nextTick()
+    expect(setPropertySpy).not.toHaveBeenCalled()
+
+    // Meaningful coordinate change updates the fixed position
+    currentRect = { ...currentRect, left: 140, bottom: 250, top: 202 }
+    window.dispatchEvent(new Event('scroll'))
+    scheduled.splice(0).forEach(cb => cb(32))
+    await wrapper.vm.$nextTick()
+    expect(listboxEl.style.left).toBe('140px')
+    expect(listboxEl.style.top).toBe('258px')
+
+    wrapper.unmount()
+    vi.restoreAllMocks()
+  })
+
+  it('falls back to synchronous placement updates when requestAnimationFrame is unavailable', async () => {
+    const originalRaf = window.requestAnimationFrame
+    Object.defineProperty(window, 'requestAnimationFrame', {
+      configurable: true,
+      writable: true,
+      value: undefined
+    })
+
+    try {
+      const wrapper = mountSelect()
+      const triggerEl = wrapper.get('[role="combobox"]').element as HTMLElement
+      const rectSpy = vi.spyOn(triggerEl, 'getBoundingClientRect').mockReturnValue({
+        left: 100, top: 160, right: 320, bottom: 208, width: 220, height: 48, x: 100, y: 160, toJSON: () => ({})
+      } as DOMRect)
+
+      await wrapper.get('[role="combobox"]').trigger('click')
+      await wrapper.vm.$nextTick()
+      rectSpy.mockClear()
+
+      window.dispatchEvent(new Event('resize'))
+      expect(rectSpy).toHaveBeenCalledTimes(1)
+
+      wrapper.unmount()
+    } finally {
+      Object.defineProperty(window, 'requestAnimationFrame', {
+        configurable: true,
+        writable: true,
+        value: originalRaf
+      })
+      vi.restoreAllMocks()
+    }
   })
 
   it('accommodates 8 options without artificial 280px scrollbar truncation when viewport space permits', async () => {
