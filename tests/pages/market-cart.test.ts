@@ -34,7 +34,9 @@ const global = {
 }
 
 function checkoutItemIds(wrapper: ReturnType<typeof mount>): string[] | null {
-  const source = wrapper.findComponent(CheckoutDialogStub).props('source') as { items: CartItem[] } | null
+  const dialog = wrapper.findComponent(CheckoutDialogStub)
+  if (!dialog.exists()) return null
+  const source = dialog.props('source') as { items: CartItem[] } | null
   return source ? source.items.map(entry => entry.itemId) : null
 }
 
@@ -177,8 +179,22 @@ describe('MarketCartPage', () => {
     // 39.90×2 + 10.10×1 = 89.90，精确字符串求和
     expect(wrapper.get('[data-testid="cart-total"]').text()).toContain('¥89.90')
 
+    expect(wrapper.findComponent(CheckoutDialogStub).exists()).toBe(false)
     expect(checkoutItemIds(wrapper)).toBeNull()
     await wrapper.get('[data-testid="cart-checkout"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.findComponent(CheckoutDialogStub).exists()).toBe(true)
+    expect(checkoutItemIds(wrapper)).toEqual(['11', '12'])
+
+    wrapper.findComponent(CheckoutDialogStub).vm.$emit('close')
+    await flushPromises()
+    // 关闭后保持挂载以保留 ModalDialog 退场过渡
+    expect(wrapper.findComponent(CheckoutDialogStub).exists()).toBe(true)
+    expect(checkoutItemIds(wrapper)).toBeNull()
+
+    // 再次点击去结算应立即重新打开
+    await wrapper.get('[data-testid="cart-checkout"]').trigger('click')
+    await flushPromises()
     expect(checkoutItemIds(wrapper)).toEqual(['11', '12'])
   })
 

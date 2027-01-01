@@ -4,14 +4,13 @@
  *
  * 加载失败提供重试，切换商品或账号后丢弃旧响应；未登录的购买操作进入认证流程。
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { useI18n, useRoute, useRuntimeConfig } from '#imports'
 import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 import ProductEvaluationSection from '../../components/commerce/ProductEvaluationSection.vue'
 import ProductImageGallery from '../../components/commerce/ProductImageGallery.vue'
 import ProductPrice from '../../components/commerce/ProductPrice.vue'
 import RichTextContent from '../../components/shared/RichTextContent.vue'
-import CheckoutDialog from '../../components/commerce/checkout/CheckoutDialog.vue'
 import ProductPricingPanel from '../../components/commerce/ProductPricingPanel.vue'
 import StorefrontShopHeader from '../../components/commerce/StorefrontShopHeader.vue'
 import QuantityStepper from '../../components/commerce/QuantityStepper.vue'
@@ -39,6 +38,8 @@ import { richTextToPlainText } from '../../features/content/presentation/richTex
 import { formatContentDate } from '../../features/content/presentation/detailPresentation'
 import { priceOptionsLabel } from '../../features/commerce/presentation/order'
 import { purchaseLimit, skuInStock, type ProductSku } from '../../features/commerce/model/storefront'
+
+const CheckoutDialog = defineAsyncComponent(() => import('../../components/commerce/checkout/CheckoutDialog.vue'))
 
 const { t } = useI18n()
 const route = useRoute()
@@ -204,6 +205,10 @@ function shareProduct() {
 
 /** 结算使用当前商品、规格与数量的快照。 */
 const checkoutSource = ref<CheckoutSource | null>(null)
+const checkoutMounted = ref(false)
+watch(checkoutSource, (source) => {
+  if (source) checkoutMounted.value = true
+})
 
 function buyNow() {
   const sku = detail.selectedSku.value
@@ -459,7 +464,7 @@ useSeo({
       </div>
     </article>
 
-    <CheckoutDialog :source="checkoutSource" @close="checkoutSource = null" />
+    <CheckoutDialog v-if="checkoutMounted" :source="checkoutSource" @close="checkoutSource = null" />
   </div>
 </template>
 
