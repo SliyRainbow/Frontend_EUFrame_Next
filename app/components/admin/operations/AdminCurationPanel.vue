@@ -28,6 +28,7 @@ import {
 } from '../../../features/content/api/channelHeroPicks'
 import type { ContentType } from '../../../features/content/api/taxonomy'
 import { formatContentDate } from '../../../features/content/presentation/detailPresentation'
+import { fromLocalDateTimeInput, toLocalDateTimeInput } from '../../../utils/localDateTime'
 import { safeImageUrl } from '../../../utils/safeUrl'
 import { vImageFailure } from '../../../utils/imageFailure'
 
@@ -269,13 +270,6 @@ function readInputValue(event: Event): string {
   return (event.target as EventTarget & { value?: string }).value ?? ''
 }
 
-function toLocalDateTimeInput(iso: string | null | undefined): string {
-  if (!iso) return ''
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return ''
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
-}
-
 function isScheduleExpanded(item: UnifiedCurationItem): boolean {
   return Boolean(item.startsAt || item.endsAt || expandedSchedules.value[item.id])
 }
@@ -288,9 +282,7 @@ function toggleSchedulePanel(id: string) {
 }
 
 function updateItemSchedule(index: number, key: 'startsAt' | 'endsAt', event: Event) {
-  const raw = readInputValue(event).trim()
-  const iso = raw ? new Date(raw).toISOString() : null
-  forumState.updateSchedule(index, key, iso)
+  forumState.updateSchedule(index, key, fromLocalDateTimeInput(readInputValue(event)))
 }
 
 function clearItemSchedule(index: number, id: string) {

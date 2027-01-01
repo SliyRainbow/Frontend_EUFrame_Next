@@ -10,6 +10,7 @@ import { useImageLightbox } from '../../../composables/ui/useImageLightbox'
 import { countVisibleTopicCharacters } from '../../../features/forum/presentation/topicInspection'
 import type { AdminForumBoard, AdminForumTopicItem, AdminForumTopicStatus } from '../../../features/forum/api/admin'
 import type { ForumTopicDetail } from '../../../features/forum/api/forum'
+import { formatBusinessTimestamp } from '../../../utils/dateTime'
 import { safeImageUrl } from '../../../utils/safeUrl'
 
 type Tab = 'overview' | 'history'
@@ -54,11 +55,12 @@ const authorAvatar = computed(() => avatarFailed.value ? '' : safeImageUrl(props
 const resolvedCover = computed(() => props.detail?.contentMasked ? '' : safeImageUrl(props.detail?.coverImage ?? props.topic.coverImage ?? ''))
 
 const createdAt = computed(() => props.detail?.createdAt || props.topic.createdAt)
-const formattedDate = computed(() => {
-  const date = new Date(createdAt.value)
-  if (Number.isNaN(date.getTime())) return createdAt.value
-  return new Intl.DateTimeFormat(locale.value, { dateStyle: 'short', timeStyle: 'short' }).format(date)
-})
+const formattedDate = computed(() => formatBusinessTimestamp(createdAt.value, {
+  locale: locale.value,
+  preset: 'shortDateTime',
+  emptyFallback: '',
+  invalidFallback: 'raw'
+}))
 const formattedLength = computed(() => new Intl.NumberFormat(locale.value).format(bodyLength.value))
 const primaryBadges = computed(() => {
   const badges = [{

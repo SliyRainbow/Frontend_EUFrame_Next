@@ -2,6 +2,7 @@
 import { computed, useId } from 'vue'
 import { useI18n } from '#imports'
 import type { ForumPoll } from '../../../features/forum/api/forum'
+import { formatBusinessTimestamp } from '../../../utils/dateTime'
 
 const props = defineProps<{ poll: ForumPoll }>()
 const { t, locale } = useI18n()
@@ -11,12 +12,15 @@ const totalVotes = computed(() => props.poll.options.reduce((sum, item) => sum +
 const hasVotes = computed(() => totalVotes.value > 0)
 const numberFormat = computed(() => new Intl.NumberFormat(locale.value))
 const percentFormat = computed(() => new Intl.NumberFormat(locale.value, { style: 'percent', maximumFractionDigits: 1 }))
-const dateFormat = computed(() => new Intl.DateTimeFormat(locale.value, { dateStyle: 'short', timeStyle: 'short' }))
 const deadline = computed(() => {
-  if (!props.poll.endAt) return props.poll.ended ? t(`${NS}.ended`) : ''
-  const date = new Date(props.poll.endAt)
-  if (Number.isNaN(date.getTime())) return props.poll.ended ? t(`${NS}.ended`) : ''
-  return t(props.poll.ended ? `${NS}.endedAt` : `${NS}.endsAt`, { date: dateFormat.value.format(date) })
+  const formatted = formatBusinessTimestamp(props.poll.endAt, {
+    locale: locale.value,
+    preset: 'shortDateTime',
+    emptyFallback: '',
+    invalidFallback: 'fallback'
+  })
+  if (!formatted) return props.poll.ended ? t(`${NS}.ended`) : ''
+  return t(props.poll.ended ? `${NS}.endedAt` : `${NS}.endsAt`, { date: formatted })
 })
 
 const multiple = computed(() => props.poll.kind === 'MULTIPLE')
