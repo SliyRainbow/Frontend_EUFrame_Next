@@ -9,7 +9,7 @@ function pad(value: number): string {
 }
 
 /** ISO 时刻 → 输入框的值；空或非法为空串。 */
-export function toLocalDateTimeInput(iso: string | null): string {
+export function toLocalDateTimeInput(iso: string | null | undefined): string {
   if (!iso) return ''
   const time = new Date(iso)
   if (!Number.isFinite(time.getTime())) return ''

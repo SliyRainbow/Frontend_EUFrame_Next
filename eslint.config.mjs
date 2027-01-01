@@ -489,6 +489,10 @@ const uiStatePatterns = [{
   group: ['**/composables/**', '**/components/**', '**/stores/**', '**/runtime/**'],
   message: 'Transport and model layers must not depend on UI state. Put pure shared policy in utils.'
 }]
+const noDoubleAssertionRule = {
+  selector: 'TSAsExpression > TSAsExpression',
+  message: '双重断言会绕过类型系统。请改用类型守卫或适配器；确属外部库边界时就地 disable 并说明理由。'
+}
 
 export default withNuxt({
   ignores: [
@@ -528,10 +532,16 @@ export default withNuxt({
     'no-restricted-imports': ['error', { patterns: sourceIsolationPatterns }],
     // `x as unknown as T` 会绕过全部类型检查。确有外部库边界需要时，就地写一行
     // eslint-disable 说明为什么不可避免——让每一次绕过都是被审查过的决定，而不是习惯。
-    'no-restricted-syntax': ['error', {
-      selector: 'TSAsExpression > TSAsExpression',
-      message: '双重断言会绕过类型系统。请改用类型守卫或适配器；确属外部库边界时就地 disable 并说明理由。'
+    'no-restricted-syntax': ['error', noDoubleAssertionRule, {
+      selector: 'NewExpression[callee.type="MemberExpression"][callee.object.name="Intl"][callee.property.name="DateTimeFormat"]',
+      message: '禁止直接调用 new Intl.DateTimeFormat(...)，请改用 app/utils/dateTime.ts 中的 formatBusinessTimestamp 以固定业务时区 Asia/Shanghai。'
     }]
+  }
+}, {
+  // 业务时区日期时间工具模块内部允许直接使用 Intl.DateTimeFormat，仍保留双重断言约束。
+  files: ['app/utils/dateTime.ts', 'app/utils/relativeTime.ts', 'app/utils/messageTime.ts'],
+  rules: {
+    'no-restricted-syntax': ['error', noDoubleAssertionRule]
   }
 }, {
   files: ['server/**/*.ts'],

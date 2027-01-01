@@ -10,6 +10,7 @@ export type BusinessDatePreset
   = | 'date'
     | 'dateTime'
     | 'shortDateTime'
+    | 'mediumDate'
     | 'mediumDateTime'
     | 'shortMonthDate'
     | 'shortMonthDateTime'
@@ -44,6 +45,9 @@ const BUSINESS_DATE_PRESETS: Record<Exclude<BusinessDatePreset, 'isoDate' | 'iso
   shortDateTime: {
     dateStyle: 'short',
     timeStyle: 'short'
+  },
+  mediumDate: {
+    dateStyle: 'medium'
   },
   mediumDateTime: {
     dateStyle: 'medium',

@@ -20,7 +20,7 @@ import {
   type MediaAssetStatus,
   type MediaAssetSummary
 } from '../../features/media/model/asset'
-import { BUSINESS_TIME_ZONE } from '../../utils/dateTime'
+import { formatBusinessTimestamp } from '../../utils/dateTime'
 
 definePageMeta({ layout: 'default', layoutProps: { mode: 'creator' }, middleware: 'auth' })
 const { t, locale } = useI18n()
@@ -132,7 +132,7 @@ async function confirmBulkDelete() {
 }
 
 function date(value: string) {
-  return new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeZone: BUSINESS_TIME_ZONE }).format(new Date(value))
+  return formatBusinessTimestamp(value, { locale: locale.value, preset: 'mediumDate' })
 }
 
 onBeforeUnmount(() => { clearSearchTimer() })

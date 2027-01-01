@@ -6,7 +6,7 @@ import { useViewportPinnedBar } from '../../composables/ui/useViewportPinnedBar'
 import { documentationRoutes } from '../../config/documentation'
 import type { DocumentDetail, DocumentSummary } from '../../features/content/model/documentation'
 import { richTextToPlainText } from '../../features/content/presentation/richTextSanitizer'
-import { BUSINESS_TIME_ZONE } from '../../utils/dateTime'
+import { formatBusinessTimestamp } from '../../utils/dateTime'
 import RichTextContent from '../shared/RichTextContent.vue'
 import DocumentationMobileSheet from './DocumentationMobileSheet.vue'
 
@@ -46,7 +46,10 @@ const {
 } = useDocumentationOutline(body, () => props.document.bodyHtml)
 
 const formattedUpdatedAt = computed(() => t('documentation.updated', {
-  date: new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeZone: BUSINESS_TIME_ZONE }).format(new Date(props.document.updatedAt))
+  date: formatBusinessTimestamp(props.document.updatedAt, {
+    locale: locale.value,
+    preset: 'mediumDate'
+  })
 }))
 
 const readingMinutes = computed(() => {

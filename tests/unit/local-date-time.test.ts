@@ -12,6 +12,8 @@ describe('local date-time input', () => {
 
   it('treats empty or malformed values as not filled in', () => {
     expect(toLocalDateTimeInput(null)).toBe('')
+    expect(toLocalDateTimeInput(undefined)).toBe('')
+    expect(toLocalDateTimeInput('')).toBe('')
     expect(toLocalDateTimeInput('not a date')).toBe('')
     expect(fromLocalDateTimeInput('')).toBeNull()
     expect(fromLocalDateTimeInput('2026-10-20')).toBeNull()
