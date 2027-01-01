@@ -145,6 +145,8 @@ test('creator video multi-language subtitles editor and music direct-upload lyri
   await page.getByTestId('editor-save').click()
   await expect.poll(() => savedVideoPayload?.video?.episodes[0]?.subtitles[1]?.defaultSubtitle).toBe(true)
   expect(savedVideoPayload?.video?.episodes[0]?.subtitles[0]?.defaultSubtitle).toBe(false)
+  await expect(page.getByTestId('editor-save')).toBeEnabled()
+  await expect(page.getByTestId('editor-dirty-state')).toHaveText(/All changes saved|所有更改已保存/)
 
   // 通过客户端路由进入音乐投稿编辑器，避免 SSR 越过浏览器路由拦截
   await page.evaluate(async () => {
