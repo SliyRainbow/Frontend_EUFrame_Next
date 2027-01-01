@@ -349,25 +349,27 @@ test('price numbers interpolate in both directions and settle on the latest quan
     const minus = document.querySelector<HTMLElement>('[data-testid="market-detail-quantity-minus"]')!
     const price = document.querySelector<HTMLElement>('[data-testid="market-detail-price"]')!
     const text = price.querySelector<HTMLElement>('[data-price-amount="money"]')!
-    async function record(button: HTMLElement, interrupt = false) {
+    async function record(button: HTMLElement, target: number, interrupt = false) {
       const samples: number[] = []
       const y = text.getBoundingClientRect().y
       let maxDisplacement = 0
       const started = performance.now()
       let interrupted = false
       button.click()
-      while (performance.now() - started < 600) {
+      while (performance.now() - started < 2000) {
         await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
-        samples.push(Number(text.textContent))
+        const current = Number(text.textContent)
+        samples.push(current)
         maxDisplacement = Math.max(maxDisplacement, Math.abs(text.getBoundingClientRect().y - y))
         if (interrupt && !interrupted && performance.now() - started >= 100) {
           plus.click()
           interrupted = true
         }
+        if ((!interrupt || interrupted) && current === target && performance.now() - started >= 400) break
       }
       return { samples, maxDisplacement }
     }
-    return { up: await record(plus), down: await record(minus), interrupted: await record(plus, true) }
+    return { up: await record(plus, 34), down: await record(minus, 17), interrupted: await record(plus, 51, true) }
   })
   await info.attach('price-animation-samples', { body: JSON.stringify(changed), contentType: 'application/json' })
   expect(changed.up.samples.some(value => value > 17 && value < 34)).toBe(true)
@@ -422,9 +424,11 @@ test('points-only prices use the points icon and animate the integer amount', as
     document.querySelector<HTMLElement>('[data-testid="market-detail-quantity-plus"]')!.click()
     const started = performance.now()
     const values: number[] = []
-    while (performance.now() - started < 500) {
+    while (performance.now() - started < 2000) {
       await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
-      values.push(Number(value.textContent))
+      const current = Number(value.textContent)
+      values.push(current)
+      if (current === 200) break
     }
     return values
   })

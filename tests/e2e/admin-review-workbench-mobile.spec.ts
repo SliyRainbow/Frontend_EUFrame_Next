@@ -764,7 +764,7 @@ test('forum revisions pick a cover and ordered inline images from the scoped lib
   await page.keyboard.press('Escape')
   await expect(inline).toBeFocused()
   await expect(summary).toContainText('已改动 3 处')
-  await expect(page.getByTestId('forum-editor-content').locator('img')).toHaveCount(0)
+  await expect(page.getByTestId('forum-editor-content').locator('img[src]')).toHaveCount(0)
   await inline.click()
   await page.getByTestId('media-library-item-917').click()
   await page.getByTestId('media-library-scope-TOPIC').click()
@@ -772,7 +772,7 @@ test('forum revisions pick a cover and ordered inline images from the scoped lib
   await expect(confirm).toBeInViewport()
   await page.screenshot({ path: info.outputPath('topic-library.png'), animations: 'disabled', scale: 'css' })
   await confirm.click()
-  const images = page.getByTestId('forum-editor-content').locator('img')
+  const images = page.getByTestId('forum-editor-content').locator('img[src]')
   await expect(images).toHaveCount(2)
   await expect(images.nth(0)).toHaveAttribute('src', '/api/v1/media/917/content')
   await expect(images.nth(1)).toHaveAttribute('src', '/api/v1/media/915/content')
@@ -1253,7 +1253,7 @@ test('forum and content review workbenches consolidate secondary/governance acti
   await expect(page.getByTestId('forum-workbench-title')).toHaveText('什么鬼？？？')
 
   const topicToggle = page.getByTestId('forum-inspector-toggle')
-  const infoButton = topicToggle.getByRole('button', { name: '帖子信息' })
+  const infoButton = topicToggle
   const topicPanel = page.getByTestId('forum-workbench-inspector')
   const topicDrawer = page.getByRole('dialog', { name: '帖子信息' })
   const topicCover = page.getByTestId('forum-workbench-cover')

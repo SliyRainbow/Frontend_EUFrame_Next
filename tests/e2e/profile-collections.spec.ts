@@ -42,6 +42,10 @@ async function mockProfile(page: Page, context: BrowserContext) {
   await page.route('**/api/v1/me/privacy', route => fulfill(route, {
     followingListPublic: true, followerListPublic: true, birthdayPublic: false, profileVisibility: 'PUBLIC'
   }))
+  await page.route('**/api/v1/me/blocks', route => fulfill(route, []))
+  await page.route('**/api/v1/messages/notifications/preferences', route => fulfill(route, {
+    muteAll: false, muteReplies: false, muteLikes: false, muteFollows: false, muteMentions: false, muteSystem: false
+  }))
   await page.route('**/api/v1/auth/login', async (route) => {
     signedIn = true
     await context.addCookies([{ name: 'euframe_session_hint', value: '1', url: new URL(route.request().url()).origin }])

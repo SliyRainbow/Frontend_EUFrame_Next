@@ -25,7 +25,7 @@ const {
   fullBleed: true,
   pinAtRest: false
 })
-useScrollPaddingOffset(headerRef)
+useScrollPaddingOffset(headerRef, { active: () => Boolean(props.stuck) })
 const { category, sort, section } = useContentDiscovery(props.type)
 const { catalog } = useContentTaxonomyCatalog()
 const categories = computed(() => catalog.value.terms
