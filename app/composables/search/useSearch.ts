@@ -1,4 +1,5 @@
 import { getCurrentScope, onScopeDispose, ref, shallowRef } from 'vue'
+import { useDebouncedTimer } from '../ui/useDebouncedTimer'
 import { ApiError } from '../../services/http'
 import {
   fetchSearchOverview,
@@ -30,14 +31,13 @@ export function useSearchSuggestions(options: UseSearchSuggestionsOptions = {}) 
   const pending = ref(false)
   const error = shallowRef<unknown>(null)
   const impl = options.fetchSuggestionsImpl ?? fetchSuggestions
-  let timer: ReturnType<typeof setTimeout> | undefined
+  const timer = useDebouncedTimer(options.debounceMs ?? 250)
   let controller: AbortController | undefined
   let sequence = 0
   let disposed = false
 
   function reset() {
-    clearTimeout(timer)
-    timer = undefined
+    timer.cancel()
     controller?.abort()
     controller = undefined
     sequence += 1
@@ -51,25 +51,26 @@ export function useSearchSuggestions(options: UseSearchSuggestionsOptions = {}) 
     const value = keyword.trim()
     if (disposed || value.length < (options.minLength ?? 1)) return
     const expected = sequence
-    timer = setTimeout(async () => {
-      if (disposed || expected !== sequence) return
-      timer = undefined
-      const request = new AbortController()
-      controller = request
-      pending.value = true
-      try {
-        const items = await impl(value, { apiBase: options.apiBase, fetcher: options.fetcher, signal: request.signal })
-        if (!disposed && expected === sequence) suggestions.value = items
-      } catch (failure) {
-        if (failure instanceof ApiError) failure.silent = true
-        if (!disposed && expected === sequence) error.value = failure
-      } finally {
-        if (expected === sequence) {
-          pending.value = false
-          controller = undefined
+    timer.schedule(() => {
+      void (async () => {
+        if (disposed || expected !== sequence) return
+        const request = new AbortController()
+        controller = request
+        pending.value = true
+        try {
+          const items = await impl(value, { apiBase: options.apiBase, fetcher: options.fetcher, signal: request.signal })
+          if (!disposed && expected === sequence) suggestions.value = items
+        } catch (failure) {
+          if (failure instanceof ApiError) failure.silent = true
+          if (!disposed && expected === sequence) error.value = failure
+        } finally {
+          if (expected === sequence) {
+            pending.value = false
+            controller = undefined
+          }
         }
-      }
-    }, options.debounceMs ?? 250)
+      })()
+    })
   }
 
   if (getCurrentScope()) onScopeDispose(() => { disposed = true; reset() })
