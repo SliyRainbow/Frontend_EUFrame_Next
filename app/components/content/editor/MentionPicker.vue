@@ -9,6 +9,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import { fetchSearchResult, type SearchUser } from '../../../features/discovery/api/search'
+import { useDebouncedTimer } from '../../../composables/ui/useDebouncedTimer'
 import { useFloatingPanel } from '../../../composables/ui/useFloatingPanel'
 
 const props = withDefaults(defineProps<{
@@ -40,19 +41,12 @@ const floating = useFloatingPanel(() => props.anchor, panel, () => props.open, {
 const activeOptionId = computed(() => activeIndex.value >= 0 ? optionId(activeIndex.value) : undefined)
 
 const DEBOUNCE_MS = 250
-let timer: ReturnType<typeof setTimeout> | null = null
+const { schedule: scheduleSearch, cancel: cancelScheduledSearch } = useDebouncedTimer(DEBOUNCE_MS)
 /** 只认最后一次请求的结果，避免慢响应覆盖快响应。 */
 let sequence = 0
 
 function optionId(index: number): string {
   return `${listboxId}-${index}`
-}
-
-function clearTimer() {
-  if (timer) {
-    clearTimeout(timer)
-    timer = null
-  }
 }
 
 function showResults(users: SearchUser[]) {
@@ -76,7 +70,7 @@ async function runSearch(term: string) {
 }
 
 watch(keyword, (value) => {
-  clearTimer()
+  cancelScheduledSearch()
   // 作废还没回来的旧关键词请求；防抖期间就显示「搜索中」，不先闪一下「没有找到」
   sequence += 1
   const trimmed = value.trim()
@@ -85,7 +79,7 @@ watch(keyword, (value) => {
     showResults([])
     return
   }
-  timer = setTimeout(() => void runSearch(trimmed), DEBOUNCE_MS)
+  scheduleSearch(() => void runSearch(trimmed))
 })
 
 function onDocumentPointerDown(event: PointerEvent) {
@@ -103,7 +97,7 @@ watch(() => props.open, async (open) => {
     searchInput.value?.focus({ preventScroll: true })
     return
   }
-  clearTimer()
+  cancelScheduledSearch()
   sequence += 1
   keyword.value = ''
   results.value = []
@@ -138,7 +132,6 @@ function closeByKeyboard() {
 }
 
 onBeforeUnmount(() => {
-  clearTimer()
   if (typeof document !== 'undefined') document.removeEventListener('pointerdown', onDocumentPointerDown)
 })
 </script>

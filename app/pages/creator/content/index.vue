@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import EmptyState from '../../../components/ui/EmptyState.vue'
 import LoadErrorState from '../../../components/ui/LoadErrorState.vue'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { definePageMeta, useI18n, useRouter, useRuntimeConfig } from '#imports'
 import PaginationBar from '../../../components/shared/PaginationBar.vue'
 import CreatorMobileTabs from '../../../components/creator/CreatorMobileTabs.vue'
@@ -13,6 +13,7 @@ import { useCreatorWorks } from '../../../composables/content/useCreatorWorks'
 import { deleteContentArticle } from '../../../features/content/api/authoring'
 import { resolveArticleDetailRoute, resolveCreatorEditRoute } from '../../../features/content/presentation/articleDetailRoute'
 import { CONTENT_TYPE_ICONS } from '../../../features/content/presentation/typeIcons'
+import { useDebouncedTimer } from '../../../composables/ui/useDebouncedTimer'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useSeo } from '../../../composables/ui/useSeo'
 import { formatBusinessTimestamp } from '../../../utils/dateTime'
@@ -42,7 +43,7 @@ const deleting = ref<CreatorWorkItem | null>(null)
 const deletePending = ref(false)
 const searchInput = ref('')
 const bulkAction = ref<BulkActionKind | null>(null)
-let searchTimer: ReturnType<typeof setTimeout> | null = null
+const { schedule: scheduleSearch, cancel: cancelScheduledSearch } = useDebouncedTimer(300)
 
 useSeo({ title: () => t('creator.works.seoTitle'), robots: 'noindex,nofollow' })
 
@@ -126,15 +127,8 @@ function openPrimaryWork(item: CreatorWorkItem) {
   editWork(item)
 }
 
-function clearSearchTimer() {
-  if (searchTimer !== null) {
-    clearTimeout(searchTimer)
-    searchTimer = null
-  }
-}
-
 async function applyKeyword(raw: string) {
-  clearSearchTimer()
+  cancelScheduledSearch()
   const normalized = raw.trim().slice(0, CREATOR_WORKS_KEYWORD_MAX_LENGTH)
   if (normalized === works.keyword.value) return
   try { await works.setKeyword(normalized) } catch { /* visible page error */ }
@@ -142,10 +136,9 @@ async function applyKeyword(raw: string) {
 
 function onSearchInput(value: string) {
   searchInput.value = value
-  clearSearchTimer()
-  searchTimer = setTimeout(() => {
+  scheduleSearch(() => {
     void applyKeyword(value)
-  }, 300)
+  })
 }
 
 function onSearchSubmit(value: string) {
@@ -241,7 +234,6 @@ async function goToPage(page: number) {
 }
 
 onMounted(() => { void reload() })
-onBeforeUnmount(() => { clearSearchTimer() })
 </script>
 
 <template>

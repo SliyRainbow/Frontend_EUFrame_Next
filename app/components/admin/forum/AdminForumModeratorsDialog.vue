@@ -5,10 +5,11 @@
  * 任免只有管理员能做（后端把这组端点放在 /api/v1/admin/** 下），版主自己不能发展下线。
  * 选人复用站内用户搜索（与 @ 提及同一个接口），避免让管理员手填用户 id。
  */
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import ModalDialog from '../../ui/ModalDialog.vue'
 import ConfirmDialog from '../../ui/ConfirmDialog.vue'
+import { useDebouncedTimer } from '../../../composables/ui/useDebouncedTimer'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
@@ -46,19 +47,10 @@ const candidates = ref<SearchUser[]>([])
 const searching = ref(false)
 
 const SEARCH_DEBOUNCE_MS = 250
-let timer: ReturnType<typeof setTimeout> | null = null
-
-function clearTimer() {
-  if (timer) {
-    clearTimeout(timer)
-    timer = null
-  }
-}
-
-onBeforeUnmount(clearTimer)
+const { schedule: scheduleSearch, cancel: cancelScheduledSearch } = useDebouncedTimer(SEARCH_DEBOUNCE_MS)
 
 watch(identity, () => {
-  clearTimer()
+  cancelScheduledSearch()
   keyword.value = ''
   candidates.value = []
   moderators.value = []
@@ -84,13 +76,13 @@ async function load(boardId: string) {
 }
 
 watch(keyword, (value) => {
-  clearTimer()
+  cancelScheduledSearch()
   searches.invalidate()
   candidates.value = []
   searching.value = false
   const term = value.trim()
   if (!term || !props.board || !isAuthenticated.value) return
-  timer = setTimeout(() => void search(term), SEARCH_DEBOUNCE_MS)
+  scheduleSearch(() => void search(term))
 }, { flush: 'sync' })
 
 async function search(term: string) {
@@ -153,7 +145,7 @@ function confirmRevoke() {
 }
 
 function close() {
-  clearTimer()
+  cancelScheduledSearch()
   pendingRevoke.value = null
   reads.invalidate()
   searches.invalidate()
