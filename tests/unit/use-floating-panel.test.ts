@@ -98,20 +98,106 @@ describe('useFloatingPanel', () => {
     expect(floating.style.value.left).toBe('8px')
   })
 
-  it('follows the trigger on scroll and listens only while open', async () => {
+  it('follows the trigger on scroll with passive listeners and listens only while open', async () => {
     const add = vi.spyOn(window, 'addEventListener')
     const remove = vi.spyOn(window, 'removeEventListener')
     panelSize(256, 100)
     const { open, floating } = await openAt(rect(50, 100))
-    expect(add).toHaveBeenCalledWith('scroll', expect.any(Function), true)
+    expect(add).toHaveBeenCalledWith('resize', expect.any(Function), { passive: true })
+    expect(add).toHaveBeenCalledWith('scroll', expect.any(Function), { capture: true, passive: true })
 
     vi.mocked(anchor.getBoundingClientRect).mockReturnValue(rect(50, 40))
     window.dispatchEvent(new Event('scroll'))
     expect(floating.style.value.top).toBe('86px')
 
+    // Subsequent scroll events still update under synchronous rAF stubs
+    vi.mocked(anchor.getBoundingClientRect).mockReturnValue(rect(50, 20))
+    window.dispatchEvent(new Event('scroll'))
+    expect(floating.style.value.top).toBe('66px')
+
     open.value = false
     await flushPromises()
+    expect(remove).toHaveBeenCalledWith('resize', expect.any(Function))
     expect(remove).toHaveBeenCalledWith('scroll', expect.any(Function), true)
+  })
+
+  it('coalesces burst scroll and resize events to one animation frame per burst', async () => {
+    const queued: FrameRequestCallback[] = []
+    let nextId = 1
+    const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      queued.push(callback)
+      return nextId++
+    })
+    const cancelRaf = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {})
+    panelSize(256, 100)
+    const { floating } = await openAt(rect(50, 100))
+    const getRect = vi.mocked(anchor.getBoundingClientRect)
+    getRect.mockClear()
+
+    getRect.mockReturnValue(rect(50, 80))
+    window.dispatchEvent(new Event('scroll'))
+    getRect.mockReturnValue(rect(50, 60))
+    window.dispatchEvent(new Event('scroll'))
+    getRect.mockReturnValue(rect(50, 40))
+    window.dispatchEvent(new Event('resize'))
+
+    expect(raf).toHaveBeenCalledTimes(1)
+    expect(cancelRaf).not.toHaveBeenCalled()
+    expect(getRect).not.toHaveBeenCalled()
+
+    queued.shift()!(16)
+    expect(getRect).toHaveBeenCalledTimes(1)
+    expect(floating.style.value.top).toBe('86px')
+
+    // A new scroll after the frame finishes schedules a fresh frame
+    getRect.mockReturnValue(rect(50, 20))
+    window.dispatchEvent(new Event('scroll'))
+    expect(raf).toHaveBeenCalledTimes(2)
+    queued.shift()!(32)
+    expect(floating.style.value.top).toBe('66px')
+  })
+
+  it('cancels a pending animation frame on close and schedules cleanly when reopened', async () => {
+    const queued: FrameRequestCallback[] = []
+    let nextId = 10
+    const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      queued.push(callback)
+      return nextId++
+    })
+    const cancelRaf = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {})
+    panelSize(256, 100)
+    const { open, floating } = await openAt(rect(50, 100))
+
+    window.dispatchEvent(new Event('scroll'))
+    expect(raf).toHaveBeenCalledTimes(1)
+
+    open.value = false
+    await flushPromises()
+    expect(cancelRaf).toHaveBeenCalledWith(10)
+
+    // Reopen and scroll again: frame was reset to 0 so a new frame is scheduled
+    vi.mocked(anchor.getBoundingClientRect).mockReturnValue(rect(50, 70))
+    open.value = true
+    await flushPromises()
+    expect(floating.style.value.top).toBe('116px')
+
+    vi.mocked(anchor.getBoundingClientRect).mockReturnValue(rect(50, 30))
+    window.dispatchEvent(new Event('scroll'))
+    expect(raf).toHaveBeenCalledTimes(2)
+    queued[1]!(32)
+    expect(floating.style.value.top).toBe('76px')
+  })
+
+  it('cancels a pending animation frame when the effect scope is disposed', async () => {
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 25)
+    const cancelRaf = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {})
+    panelSize(256, 100)
+    await openAt(rect(50, 100))
+
+    window.dispatchEvent(new Event('scroll'))
+    scope.stop()
+
+    expect(cancelRaf).toHaveBeenCalledWith(25)
   })
 
   it('does not start listening when it was closed again before it could be positioned', async () => {
@@ -126,6 +212,7 @@ describe('useFloatingPanel', () => {
     open.value = false
     await flushPromises()
 
-    expect(add).not.toHaveBeenCalledWith('scroll', expect.any(Function), true)
+    expect(add).not.toHaveBeenCalledWith('resize', expect.any(Function), expect.anything())
+    expect(add).not.toHaveBeenCalledWith('scroll', expect.any(Function), expect.anything())
   })
 })
