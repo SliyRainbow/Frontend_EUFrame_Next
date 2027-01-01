@@ -2,7 +2,7 @@
 /**
  * 订单总览面板：检索全站交易订单、物流进度与支付售后记录，支持右侧抽屉查看详情。
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { navigateTo, useI18n, useRoute, useRouter, useRuntimeConfig } from '#imports'
 import PageHeader from '../../ui/PageHeader.vue'
 import AdminListToolbar, { type AdminToolbarTab } from '../AdminListToolbar.vue'
@@ -11,7 +11,6 @@ import LoadErrorState from '../../ui/LoadErrorState.vue'
 import SideSheet from '../../ui/SideSheet.vue'
 import PaginationBar from '../../shared/PaginationBar.vue'
 import AdminCommerceStatus from './AdminCommerceStatus.vue'
-import AdminOrderDetailPanel from './AdminOrderDetailPanel.vue'
 import BuyerAvatar from '../../commerce/BuyerAvatar.vue'
 import MerchantAvatar from '../../commerce/MerchantAvatar.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
@@ -23,6 +22,8 @@ import { isCashPayable, isPointsPayable, type Order, type OrderStatus } from '..
 import { formatOrderTime } from '../../../features/commerce/presentation/order'
 import { useMoneyFormatter } from '../../../composables/commerce/useMoneyFormatter'
 import { isValidId, routeParamId } from '../../../utils/id'
+
+const AdminOrderDetailPanel = defineAsyncComponent(() => import('./AdminOrderDetailPanel.vue'))
 
 const PAGE = 'admin.orders'
 const PAGE_SIZE = 20

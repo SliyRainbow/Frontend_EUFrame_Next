@@ -86,6 +86,11 @@ async function typeInto(wrapper: ReturnType<typeof mount>, testid: string, value
   await field.trigger('input')
 }
 
+async function settleAsyncDetail() {
+  await vi.dynamicImportSettled()
+  await flushPromises()
+}
+
 describe('AdminCommerceMerchantsPage', () => {
   beforeEach(() => {
     resetNuxtImportMocks()
@@ -237,7 +242,7 @@ describe('AdminCommerceMerchantsPage', () => {
     await flushPromises()
 
     await wrapper.get('[data-testid="admin-merchants-detail-12"]').trigger('click')
-    await flushPromises()
+    await settleAsyncDetail()
 
     expect(api.fetchMerchantEvents).toHaveBeenCalledWith('12', expect.anything())
     const first = wrapper.get('[data-testid="admin-merchants-event-1"]').text()
@@ -254,9 +259,13 @@ describe('AdminCommerceMerchantsPage', () => {
     const wrapper = mount(MerchantsPage, { global })
     await flushPromises()
 
-    await wrapper.get('[data-testid="admin-merchants-detail-11"]').trigger('click')
-    await flushPromises()
+    expect(wrapper.findComponent({ name: 'AdminMerchantDetailDialog' }).exists()).toBe(false)
+    expect(api.fetchMerchantFunds).not.toHaveBeenCalled()
 
+    await wrapper.get('[data-testid="admin-merchants-detail-11"]').trigger('click')
+    await settleAsyncDetail()
+
+    expect(wrapper.findComponent({ name: 'AdminMerchantDetailDialog' }).exists()).toBe(true)
     expect(api.fetchMerchantFunds).toHaveBeenCalledWith('11', expect.anything())
     // 列表里已经有这家店：详情不再取一遍
     expect(api.fetchAdminMerchant).not.toHaveBeenCalled()
@@ -275,7 +284,13 @@ describe('AdminCommerceMerchantsPage', () => {
 
     await wrapper.get('[data-testid="admin-merchant-detail-close"]').trigger('click')
     expect(wrapper.find('[data-testid="admin-merchant-detail"]').exists()).toBe(false)
+    expect(wrapper.findComponent({ name: 'AdminMerchantDetailDialog' }).exists()).toBe(true)
     expect(useRouter().replace).toHaveBeenLastCalledWith({ query: { id: undefined } })
+
+    await wrapper.get('[data-testid="admin-merchants-detail-12"]').trigger('click')
+    await flushPromises()
+    expect(api.fetchMerchantFunds).toHaveBeenLastCalledWith('12', expect.anything())
+    expect(wrapper.get('[data-testid="admin-merchant-detail"]').attributes('aria-label')).toBe('「星屑工坊」')
   })
 
   it('reports a funds failure only in the funds area and still shows the history', async () => {
@@ -285,7 +300,7 @@ describe('AdminCommerceMerchantsPage', () => {
     await flushPromises()
 
     await wrapper.get('[data-testid="admin-merchants-detail-12"]').trigger('click')
-    await flushPromises()
+    await settleAsyncDetail()
 
     expect(wrapper.get('[data-testid="admin-merchant-funds-failed"]').text()).toContain('资金加载失败')
     expect(failure.silent).toBe(true)
@@ -298,7 +313,7 @@ describe('AdminCommerceMerchantsPage', () => {
     setMockRoute({ path: '/admin/commerce/merchants', query: { id: '99' } })
     api.fetchAdminMerchant.mockResolvedValue(merchant({ id: '99', displayName: '远方的店', status: 'SUSPENDED', ownerName: '阿远' }))
     const wrapper = mount(MerchantsPage, { global })
-    await flushPromises()
+    await settleAsyncDetail()
 
     expect(api.fetchAdminMerchant).toHaveBeenCalledWith('99', expect.anything())
     expect(api.fetchMerchantFunds).toHaveBeenCalledWith('99', expect.anything())
@@ -314,7 +329,7 @@ describe('AdminCommerceMerchantsPage', () => {
     setMockRoute({ path: '/admin/commerce/merchants', query: { id: '99' } })
     api.fetchAdminMerchant.mockRejectedValue(new ApiError(404, '店铺不存在', 'api.commerce.fetchAdminMerchant'))
     const wrapper = mount(MerchantsPage, { global })
-    await flushPromises()
+    await settleAsyncDetail()
 
     expect(wrapper.get('[data-testid="admin-merchant-detail"]').attributes('aria-label')).toBe('店铺 #99')
     expect(wrapper.find('[data-testid="admin-merchant-detail-shop-failed"]').exists()).toBe(true)
@@ -327,6 +342,7 @@ describe('AdminCommerceMerchantsPage', () => {
     const wrapper = mount(MerchantsPage, { global })
     await flushPromises()
 
+    expect(wrapper.findComponent({ name: 'AdminMerchantDetailDialog' }).exists()).toBe(false)
     expect(wrapper.find('[data-testid="admin-merchant-detail"]').exists()).toBe(false)
     expect(api.fetchMerchantFunds).not.toHaveBeenCalled()
   })
