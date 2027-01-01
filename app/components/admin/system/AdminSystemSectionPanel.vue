@@ -4,16 +4,11 @@
  * - 按 `entry.id` 独立隔离草稿（例如 `announcement` 与 `maintenance` 虽共享后端 `announcement` 配置记录，但前端草稿互不串台）；
  * - 统一接入 `UnsavedChangesGuard` 拦截未保存状态下的跨分组切换与路由离开。
  */
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import PageHeader from '../../ui/PageHeader.vue'
 import StatusBadge from '../../ui/StatusBadge.vue'
 import UnsavedChangesGuard from '../../ui/UnsavedChangesGuard.vue'
-import StorageLocationManager from '../storage/StorageLocationManager.vue'
-import UploadPolicyEditor from './UploadPolicyEditor.vue'
-import MailTestPanel from './MailTestPanel.vue'
-import QuoteLibraryEditor from './QuoteLibraryEditor.vue'
-import SettingsImageField from './SettingsImageField.vue'
 import AdminSettingsRail from './AdminSettingsRail.vue'
 import { parseRechargePresets } from '../../../features/commerce/model/rechargeSettings'
 import { normalizeSiteQuotes, validSiteQuotes, type SiteQuote } from '../../../features/system/model/siteQuotes'
@@ -30,6 +25,12 @@ import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { useAdminErrorHandler } from '../../../composables/admin/useAdminErrorHandler'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { selectedOf, textOf } from '../../../utils/controlValue'
+
+const StorageLocationManager = defineAsyncComponent(() => import('../storage/StorageLocationManager.vue'))
+const UploadPolicyEditor = defineAsyncComponent(() => import('./UploadPolicyEditor.vue'))
+const MailTestPanel = defineAsyncComponent(() => import('./MailTestPanel.vue'))
+const QuoteLibraryEditor = defineAsyncComponent(() => import('./QuoteLibraryEditor.vue'))
+const SettingsImageField = defineAsyncComponent(() => import('./SettingsImageField.vue'))
 
 const props = defineProps<{
   entry?: AdminSettingsEntry
