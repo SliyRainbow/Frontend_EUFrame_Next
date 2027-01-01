@@ -59,6 +59,8 @@ const props = defineProps<{
   /** `NavigationItem.badgeKey` → 待办数。侧栏只查表渲染，不关心数字从哪来。 */
   badges?: Record<string, number>
   mode?: AppShellMode
+  /** 可选外部持久化的展开分组集合，用于移动端抽屉卸载后保留手动展开状态。 */
+  openKeys?: Set<string>
 }>()
 
 const emit = defineEmits<{
@@ -142,7 +144,7 @@ function badgeLabel(count: number): string {
   return count > 99 ? '99+' : String(count)
 }
 
-const openKeys = reactive(new Set<string>())
+const openKeys = props.openKeys ?? reactive(new Set<string>())
 const WORKSPACE_ROOTS = new Set(['/', '/admin', '/merchant', '/creator'])
 
 function hasChildren(item: NavigationItem): boolean {

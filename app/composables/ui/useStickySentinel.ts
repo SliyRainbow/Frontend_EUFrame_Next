@@ -12,11 +12,19 @@ export function useStickySentinel(sentinelRef: Readonly<Ref<HTMLElement | null>>
   const isStuck = ref(false)
   let observer: IntersectionObserver | null = null
   let observedSentinel: HTMLElement | null = null
+  let observedRoot: HTMLElement | null = null
   let mounted = false
+
+  function syncOnScrollEnd() {
+    if (!observedSentinel || !observedRoot) return
+    isStuck.value = observedSentinel.getBoundingClientRect().bottom <= observedRoot.getBoundingClientRect().top + 0.5
+  }
 
   function disconnect() {
     observer?.disconnect()
     observer = null
+    observedRoot?.removeEventListener('scrollend', syncOnScrollEnd)
+    observedRoot = null
     observedSentinel = null
   }
 
@@ -34,6 +42,7 @@ export function useStickySentinel(sentinelRef: Readonly<Ref<HTMLElement | null>>
     }
     isStuck.value = false
     observedSentinel = sentinel
+    observedRoot = root
     observer = new IntersectionObserver(
       (entries) => {
         const entry = entries[entries.length - 1]
@@ -43,6 +52,7 @@ export function useStickySentinel(sentinelRef: Readonly<Ref<HTMLElement | null>>
       { root, threshold: 0, rootMargin: '-1px 0px 0px 0px' }
     )
     observer.observe(sentinel)
+    root.addEventListener('scrollend', syncOnScrollEnd, { passive: true })
   }
 
   onMounted(() => {

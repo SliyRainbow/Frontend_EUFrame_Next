@@ -23,6 +23,7 @@ const helper = createInternalModuleMatcher.toString().replaceAll('\r\n', '\n')
 const specifications = {
   'lib/rules/no-internal-modules.js': {
     hash: 'e8e65c1449e1ade45229001595b08f33fc879c4673e0c9be9013dd1df87acd21',
+    nativeHashes: ['07a0d1ee317a0a5bce76ee947585bba6a4f4247cbe28d29cd0e61143a1350aa6'],
     replacements: [
       ['import { makeRe } from \'minimatch\';', 'import { Minimatch } from \'minimatch\';', 1],
       ['const allowRegexps =', `${helper}\n        const allowRegexps =`, 1],
@@ -31,6 +32,7 @@ const specifications = {
   },
   'lib/index.cjs': {
     hash: '0d09a1c49ba7f3ec5030e246f81075ee5630cf216429e1db1ea7829bf4c52357',
+    nativeHashes: ['dd84af68731b52cdc653c92f11bbfab679c52fcd1498630ae578cf3b6b81c7aa'],
     replacements: [
       ['const allowRegexps =', `${helper}\n\t\tconst allowRegexps =`, 1],
       ['.map((p) => (0, minimatch.makeRe)(p))', '.map(pattern => createInternalModuleMatcher(pattern, minimatch.Minimatch))', 2]
@@ -56,7 +58,9 @@ function transform(source, replacements, reverse = false) {
 export function patchPluginSource(filename, source) {
   const specification = specifications[filename]
   if (!specification) throw new Error('Unsupported import plugin file')
-  if (digest(source) === specification.hash) return transform(source, specification.replacements)
+  const sourceHash = digest(source)
+  if (specification.nativeHashes?.includes(sourceHash)) return source
+  if (sourceHash === specification.hash) return transform(source, specification.replacements)
   const original = transform(source, specification.replacements, true)
   if (digest(original) !== specification.hash || transform(original, specification.replacements) !== source) {
     throw new Error('Import plugin source changed; review the minimatch compatibility patch')
@@ -64,10 +68,12 @@ export function patchPluginSource(filename, source) {
   return source
 }
 
+const supportedVersions = new Set(['4.17.1', '4.20.5'])
+
 async function main() {
   const directory = fileURLToPath(new URL('../node_modules/eslint-plugin-import-x/', import.meta.url))
   const manifest = JSON.parse(await readFile(resolve(directory, 'package.json'), 'utf8'))
-  if (manifest.version !== '4.17.1') throw new Error('Review the minimatch patch for the new eslint-plugin-import-x version')
+  if (!supportedVersions.has(manifest.version)) throw new Error('Review the minimatch patch for the new eslint-plugin-import-x version')
   const files = await Promise.all(Object.keys(specifications).map(async (filename) => {
     const path = resolve(directory, filename)
     const source = await readFile(path, 'utf8')
@@ -76,7 +82,7 @@ async function main() {
   for (const file of files) {
     if (file.source !== file.patched) await writeFile(file.path, file.patched)
   }
-  process.stdout.write('Verified eslint-plugin-import-x 4.17.1 minimatch 11 compatibility patch.\n')
+  process.stdout.write(`Verified eslint-plugin-import-x ${manifest.version} minimatch 11 compatibility.\n`)
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
