@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import LoadErrorState from '../../components/ui/LoadErrorState.vue'
-import { computed } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useRoute } from '#imports'
 import ArticleActionRail from '../../components/content/common/ArticleActionRail.vue'
 import VideoPlayerPanel from '../../components/content/detail/VideoPlayerPanel.vue'
@@ -10,10 +10,8 @@ import VideoEpisodeList from '../../components/content/detail/VideoEpisodeList.v
 import VideoDanmakuList from '../../components/content/detail/VideoDanmakuList.vue'
 import ContentRecommendationList from '../../components/content/detail/ContentRecommendationList.vue'
 import CommentPanel from '../../components/content/detail/CommentPanel.vue'
-import ReportDialog from '../../components/moderation/ReportDialog.vue'
 import { useReportDialog } from '../../composables/moderation/useReportDialog'
 import { useContentDownload } from '../../composables/content/useContentDownload'
-import ContentDownloadDialog from '../../components/content/detail/ContentDownloadDialog.vue'
 import ContentDescription from '../../components/content/detail/ContentDescription.vue'
 import ContentDetailLayout from '../../components/content/detail/ContentDetailLayout.vue'
 import ContentDetailHeader from '../../components/content/detail/ContentDetailHeader.vue'
@@ -82,8 +80,19 @@ const {
   handleViewUser
 } = useVideoDetailPage()
 
+const ReportDialog = defineAsyncComponent(() => import('../../components/moderation/ReportDialog.vue'))
+const ContentDownloadDialog = defineAsyncComponent(() => import('../../components/content/detail/ContentDownloadDialog.vue'))
+
 const report = useReportDialog()
+const reportDialogMounted = ref(false)
+watch(report.isOpen, (open) => {
+  if (open) reportDialogMounted.value = true
+}, { immediate: true })
 const contentDownload = useContentDownload()
+const downloadDialogMounted = ref(false)
+watch(contentDownload.isOpen, (open) => {
+  if (open) downloadDialogMounted.value = true
+}, { immediate: true })
 const reportRoute = useRoute()
 /** 举报目标 id 取路由参数：本页 detail 由 composable 托管，不单独暴露 id。 */
 const reportArticleId = computed(() => {
@@ -274,12 +283,14 @@ const reportArticleId = computed(() => {
       </template>
     </ContentDetailLayout>
     <ReportDialog
+      v-if="reportDialogMounted"
       :open="report.isOpen.value"
       :submitting="report.submitting.value"
       @submit="report.submit"
       @close="report.close"
     />
     <ContentDownloadDialog
+      v-if="downloadDialogMounted"
       :open="contentDownload.isOpen.value"
       :groups="contentDownload.groups.value"
       :downloading="contentDownload.downloading.value"

@@ -7,14 +7,13 @@ import LoadErrorState from '../../../../components/ui/LoadErrorState.vue'
  * - 桌面与平板（>= 640px）：从顶栏「目录」按钮正下方展开双列浮层卡片；
  * - 窄屏手机（< 640px）：从内容区底部上滑出半屏 Bottom Sheet。
  */
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { createError, navigateTo, useAsyncData, useI18n, useRequestFetch, useRoute, useRouter, useRuntimeConfig } from '#imports'
 import RichTextContent from '../../../../components/shared/RichTextContent.vue'
 import CommentPanel from '../../../../components/content/detail/CommentPanel.vue'
 import ContentRatingGate from '../../../../components/content/detail/ContentRatingGate.vue'
 import LiteratureReaderSettings from '../../../../components/content/detail/LiteratureReaderSettings.vue'
 import LiteratureTableOfContents from '../../../../components/content/detail/LiteratureTableOfContents.vue'
-import ReportDialog from '../../../../components/moderation/ReportDialog.vue'
 import IconButton from '../../../../components/ui/IconButton.vue'
 import { useAuthDialog } from '../../../../composables/auth/useAuthDialog'
 import { useAuthSession } from '../../../../composables/auth/useAuthSession'
@@ -53,12 +52,18 @@ import { richTextToPlainText } from '../../../../features/content/presentation/r
 import { isValidId, routeParamId } from '../../../../utils/id'
 import { UI_TRANSITION_MS } from '../../../../utils/uiMotion'
 
+const ReportDialog = defineAsyncComponent(() => import('../../../../components/moderation/ReportDialog.vue'))
+
 const { t, locale } = useI18n()
 const { isAuthenticated, currentUser, sessionKey } = useAuthSession()
 const { openAuthDialog } = useAuthDialog()
 const feedback = useFeedback()
 const siteSettings = useSiteSettings()
 const report = useReportDialog()
+const reportDialogMounted = ref(false)
+watch(report.isOpen, (open) => {
+  if (open) reportDialogMounted.value = true
+}, { immediate: true })
 const route = useRoute()
 const router = useRouter()
 const apiBase = useRuntimeConfig().public.apiBase as string | undefined
@@ -909,6 +914,7 @@ function retry() {
     </LoadErrorState>
 
     <ReportDialog
+      v-if="reportDialogMounted"
       :open="report.isOpen.value"
       :submitting="report.submitting.value"
       @submit="report.submit"

@@ -19,7 +19,6 @@ import ForumBoardCardSkeleton from '../../../components/forum/ForumBoardCardSkel
 import ForumPollPanel from '../../../components/forum/ForumPollPanel.vue'
 import ForumRelatedTopicsCard from '../../../components/forum/ForumRelatedTopicsCard.vue'
 import ForumTopicDetailSkeleton from '../../../components/forum/ForumTopicDetailSkeleton.vue'
-import ReportDialog from '../../../components/moderation/ReportDialog.vue'
 import { submitReport, type ReportReason } from '../../../features/moderation/api/reports'
 import ConfirmDialog from '../../../components/ui/ConfirmDialog.vue'
 import ForumModeratorMenu from '../../../components/forum/ForumModeratorMenu.vue'
@@ -48,6 +47,7 @@ import { routeParamId, isValidId } from '../../../utils/id'
 import { safeImageUrl } from '../../../utils/safeUrl'
 
 const ImageLightbox = defineAsyncComponent(() => import('../../../components/content/common/ImageLightbox.vue'))
+const ReportDialog = defineAsyncComponent(() => import('../../../components/moderation/ReportDialog.vue'))
 
 const route = useRoute()
 const router = useRouter()
@@ -428,6 +428,10 @@ async function onConfirmDelete() {
 
 /** 举报弹窗：null 关闭，'topic' 举报整帖，其余为回复 id。 */
 const reportTarget = ref<'topic' | string | null>(null)
+const reportDialogMounted = ref(false)
+watch(reportTarget, (target) => {
+  if (target !== null) reportDialogMounted.value = true
+}, { immediate: true })
 const reportBusy = ref(false)
 watch(pageIdentity, () => {
   confirmTarget.value = null
@@ -682,6 +686,7 @@ const typeBadge = computed(() => {
         @close="confirmTarget = null"
       />
       <ReportDialog
+        v-if="reportDialogMounted"
         :open="reportTarget !== null"
         :submitting="reportBusy"
         @submit="onSubmitReport"

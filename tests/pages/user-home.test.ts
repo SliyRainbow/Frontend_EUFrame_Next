@@ -812,6 +812,7 @@ describe('user home favourites', () => {
     await wrapper.get('[data-testid="collection-card-menu-602"]').trigger('click')
     await flushPromises()
     await wrapper.get('[data-testid="collection-card-menu-602-item-move"]').trigger('click')
+    await vi.dynamicImportSettled()
     await flushPromises()
 
     expect(wrapper.find('[data-testid="collection-move-dialog"]').exists()).toBe(true)
