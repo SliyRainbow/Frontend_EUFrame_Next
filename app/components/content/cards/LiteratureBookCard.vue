@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /** 文学卡片按自身宽度调整布局，与骨架共用封面比例和宽度断点。 */
-import { computed, ref, watch } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from '#imports'
-import { safeImageUrl } from '../../../utils/safeUrl'
+import { useSafeImageState } from '../../../composables/ui/useSafeImageState'
 import { vImageFailure } from '../../../utils/imageFailure'
 import type { LiteratureBookData } from '../../../types/content'
 import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
@@ -12,15 +12,8 @@ import ContentCardSummary from '../common/ContentCardSummary.vue'
 const props = withDefaults(defineProps<{ data: LiteratureBookData, rank?: number }>(), { rank: 0 })
 const { t } = useI18n()
 
-const coverFailed = ref(false)
-const avatarFailed = ref(false)
-watch(() => props.data.coverUrl, () => { coverFailed.value = false })
-watch(() => props.data.avatarUrl, () => { avatarFailed.value = false })
-
-const coverUrl = computed(() => safeImageUrl(props.data.coverUrl))
-const hasCover = computed(() => Boolean(coverUrl.value && !coverFailed.value))
-const avatarUrl = computed(() => safeImageUrl(props.data.avatarUrl))
-const hasAvatar = computed(() => Boolean(avatarUrl.value && !avatarFailed.value))
+const { url: coverUrl, hasImage: hasCover, onError: onCoverError } = useSafeImageState(() => props.data.coverUrl)
+const { url: avatarUrl, hasImage: hasAvatar, onError: onAvatarError } = useSafeImageState(() => props.data.avatarUrl)
 
 const readingTimeText = computed(() => {
   const minutes = props.data.readingMinutes
@@ -45,7 +38,7 @@ const detailHref = computed(() => `/literature/${encodeURIComponent(props.data.i
       >
         <img
           v-if="hasCover"
-          v-image-failure="() => { coverFailed = true }"
+          v-image-failure="onCoverError"
           decoding="async"
           class="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02] motion-reduce:transition-none"
           :src="coverUrl"
@@ -96,7 +89,7 @@ const detailHref = computed(() => `/literature/${encodeURIComponent(props.data.i
           <span data-testid="literature-book-card-author" :title="data.author" class="flex min-w-0 items-center gap-1.5">
             <img
               v-if="hasAvatar"
-              v-image-failure="() => { avatarFailed = true }"
+              v-image-failure="onAvatarError"
               decoding="async"
               data-testid="literature-book-card-avatar"
               class="size-5 shrink-0 rounded-full object-cover"

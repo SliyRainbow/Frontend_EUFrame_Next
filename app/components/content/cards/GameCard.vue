@@ -7,6 +7,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import { useReducedMotion } from '../../../composables/ui/useReducedMotion'
+import { useSafeImageState } from '../../../composables/ui/useSafeImageState'
 import { safeImageUrl } from '../../../utils/safeUrl'
 import { vImageFailure } from '../../../utils/imageFailure'
 import type { GameCardData } from '../../../types/content'
@@ -30,8 +31,8 @@ const props = withDefaults(defineProps<{
 const { t } = useI18n()
 const reducedMotion = useReducedMotion()
 
-const coverFailed = ref(false)
-const avatarFailed = ref(false)
+const { url: coverUrl, hasImage: hasCover, onError: onCoverError } = useSafeImageState(() => props.data.coverUrl)
+const { url: avatarUrl, hasImage: hasAvatar, onError: onAvatarError } = useSafeImageState(() => props.data.avatarUrl)
 const failedShots = ref<ReadonlySet<string>>(new Set())
 const loadedShots = ref<ReadonlySet<string>>(new Set())
 const previewMounted = ref(false)
@@ -59,10 +60,8 @@ function stopPreview() {
 }
 
 watch(() => props.data.coverUrl, () => {
-  coverFailed.value = false
   stopPreview()
 })
-watch(() => props.data.avatarUrl, () => { avatarFailed.value = false })
 watch(() => props.data.screenshots, () => {
   failedShots.value = new Set()
   loadedShots.value = new Set()
@@ -73,11 +72,6 @@ watch(reducedMotion, (reduced) => {
   if (reduced) stopPreview()
 })
 onBeforeUnmount(clearTimers)
-
-const coverUrl = computed(() => safeImageUrl(props.data.coverUrl))
-const hasCover = computed(() => Boolean(coverUrl.value && !coverFailed.value))
-const avatarUrl = computed(() => safeImageUrl(props.data.avatarUrl))
-const hasAvatar = computed(() => Boolean(avatarUrl.value && !avatarFailed.value))
 
 const platforms = computed(() => normalizeGamePlatforms(props.data.platforms))
 const engineLabel = computed(() => props.data.engine?.trim() ?? '')
@@ -205,7 +199,7 @@ function onShotError(url: string) {
       >
         <img
           v-if="hasCover"
-          v-image-failure="() => { coverFailed = true }"
+          v-image-failure="onCoverError"
           decoding="async"
           data-testid="game-card-cover"
           class="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02] motion-reduce:transition-none"
@@ -303,7 +297,7 @@ function onShotError(url: string) {
       >
         <img
           v-if="hasAvatar"
-          v-image-failure="() => { avatarFailed = true }"
+          v-image-failure="onAvatarError"
           decoding="async"
           data-testid="game-card-avatar"
           class="size-5 shrink-0 rounded-full object-cover"

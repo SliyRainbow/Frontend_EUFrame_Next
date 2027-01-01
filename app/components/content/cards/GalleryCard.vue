@@ -7,7 +7,7 @@
  * 标签自然换行；内容较多时图片随卡片增高，标签搜索与作品导航保持独立。
  */
 import { computed, ref, watch } from 'vue'
-import { safeImageUrl } from '../../../utils/safeUrl'
+import { useSafeImageState } from '../../../composables/ui/useSafeImageState'
 import { vImageFailure } from '../../../utils/imageFailure'
 import type { GalleryCardData } from '../../../types/content'
 import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
@@ -24,14 +24,8 @@ watch(() => props.data.id, () => { tagsOpen.value = false })
 
 const aspectRatio = computed(() => getGalleryCoverAspectRatio(props.data))
 
-const coverFailed = ref(false)
-const avatarFailed = ref(false)
-watch(() => props.data.coverUrl, () => { coverFailed.value = false })
-watch(() => props.data.avatarUrl, () => { avatarFailed.value = false })
-const coverUrl = computed(() => safeImageUrl(props.data.coverUrl))
-const hasCover = computed(() => Boolean(coverUrl.value && !coverFailed.value))
-const avatarUrl = computed(() => safeImageUrl(props.data.avatarUrl))
-const hasAvatar = computed(() => Boolean(avatarUrl.value && !avatarFailed.value))
+const { url: coverUrl, hasImage: hasCover, onError: onCoverError } = useSafeImageState(() => props.data.coverUrl)
+const { url: avatarUrl, hasImage: hasAvatar, onError: onAvatarError } = useSafeImageState(() => props.data.avatarUrl)
 const detailHref = computed(() => `/gallery/${encodeURIComponent(props.data.id)}`)
 </script>
 
@@ -52,7 +46,7 @@ const detailHref = computed(() => `/gallery/${encodeURIComponent(props.data.id)}
     <div data-testid="gallery-card-media" class="gallery-card__media relative bg-[var(--ef-content-card-media)]">
       <img
         v-if="hasCover"
-        v-image-failure="() => { coverFailed = true }"
+        v-image-failure="onCoverError"
         decoding="async"
         data-testid="gallery-card-cover"
         class="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
@@ -84,7 +78,7 @@ const detailHref = computed(() => `/gallery/${encodeURIComponent(props.data.id)}
       <div class="flex min-w-0 items-center gap-1.5 text-xs">
         <img
           v-if="hasAvatar"
-          v-image-failure="() => { avatarFailed = true }"
+          v-image-failure="onAvatarError"
           decoding="async"
           data-testid="gallery-card-avatar"
           class="size-4 shrink-0 rounded-full object-cover"
