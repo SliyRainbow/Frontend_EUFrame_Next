@@ -15,7 +15,7 @@ import FormField from '../../ui/FormField.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
-import { ApiError } from '../../../services/http'
+import { useAdminErrorHandler } from '../../../composables/admin/useAdminErrorHandler'
 import {
   activateCategory,
   createCategory,
@@ -36,6 +36,7 @@ import {
 
 const { t } = useI18n()
 const feedback = useFeedback()
+const handleError = useAdminErrorHandler()
 const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
 
@@ -91,11 +92,6 @@ const formIsValid = computed(() =>
   && form.value.displayName.trim().length <= CATEGORY_NAME_MAX_LENGTH
   && form.value.description.length <= CATEGORY_DESCRIPTION_MAX_LENGTH
 )
-
-function handleError(error: unknown) {
-  if (error instanceof ApiError) error.silent = true
-  feedback.error(error instanceof Error ? error : t('admin.common.operationFailed'))
-}
 
 async function load() {
   const request = reads.begin(true)

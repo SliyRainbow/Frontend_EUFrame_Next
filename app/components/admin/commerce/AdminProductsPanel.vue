@@ -13,6 +13,7 @@ import PaginationBar from '../../shared/PaginationBar.vue'
 import AdminProductCategorySelect from './AdminProductCategorySelect.vue'
 import { safeImageUrl } from '../../../utils/safeUrl'
 import { useAdminNavBadges } from '../../../composables/admin/useAdminNavBadges'
+import { useAdminErrorHandler } from '../../../composables/admin/useAdminErrorHandler'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
@@ -38,6 +39,7 @@ import {
 
 const { t } = useI18n()
 const feedback = useFeedback()
+const handleError = useAdminErrorHandler()
 const navBadges = useAdminNavBadges()
 const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
@@ -87,11 +89,6 @@ watch(sessionKey, () => {
   editForm.value = { title: '', subtitle: '', description: '', coverUrl: '', categoryId: '' }
   categories.value = null; categoriesLoading.value = false; categoriesFailed.value = false; categoryNotice.value = null
 }, { flush: 'sync' })
-
-function handleError(error: unknown) {
-  if (error instanceof ApiError) error.silent = true
-  feedback.error(error instanceof Error ? error : t('admin.common.operationFailed'))
-}
 
 const columns = computed<AdminTableColumn[]>(() => [
   { key: 'product', label: t('admin.products.columns.product') },

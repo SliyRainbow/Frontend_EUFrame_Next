@@ -12,6 +12,7 @@ import AdminCopyableText from './AdminCopyableText.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
+import { useAdminErrorHandler } from '../../../composables/admin/useAdminErrorHandler'
 import { ApiError } from '../../../services/http'
 import {
   isAdminWithdrawalStale,
@@ -46,6 +47,7 @@ const PAGE = 'admin.withdrawals'
 
 const { t } = useI18n()
 const feedback = useFeedback()
+const handleError = useAdminErrorHandler()
 const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
 const { sessionKey } = useAuthSession()
@@ -105,12 +107,6 @@ watch(() => props.withdrawal, (withdrawal) => {
 }, { immediate: true })
 watch(sessionKey, () => { session += 1; reset(); emit('close') }, { flush: 'sync' })
 onScopeDispose(() => { session += 1; reset() })
-
-function handleError(error: unknown) {
-  // 弹窗里就地提示，置 silent 阻止全局 http-errors 插件再弹一次
-  if (error instanceof ApiError) error.silent = true
-  feedback.error(error instanceof Error ? error : t('admin.common.operationFailed'))
-}
 
 /** 页面过时了：提示、让页面重拉；弹窗还是这一次的就关掉。 */
 function settleStale(opened: number) {

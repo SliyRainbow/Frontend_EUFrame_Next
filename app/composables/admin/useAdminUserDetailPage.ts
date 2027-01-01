@@ -4,7 +4,7 @@ import { useAdminUserDetail } from './useAdminUsers'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useRequestScope } from '../ui/useRequestScope'
 import { useFeedback } from '../ui/useFeedback'
-import { ApiError } from '../../services/http'
+import { useAdminErrorHandler } from './useAdminErrorHandler'
 import type { AdminUserUpdatePayload, AdminWalletUpdatePayload } from '../../features/user/api/admin'
 import { adjustAdminUserGrowth, type AdminGrowthAdjustPayload, type AdminGrowthAdjustType } from '../../features/user/api/growthAdmin'
 import { isValidId } from '../../utils/id'
@@ -33,6 +33,7 @@ export function useAdminUserDetailPage(userId: Readonly<Ref<string>>) {
   const apiBase = useRuntimeConfig().public.apiBase as string | undefined
   const detail = useAdminUserDetail(userId)
   const feedback = useFeedback()
+  const handleError = useAdminErrorHandler()
   const hasValidUserId = computed(() => isValidId(userId.value))
   const { sessionKey, isAdministrator } = useAuthSession()
   const identity = computed(() => JSON.stringify([sessionKey.value, userId.value]))
@@ -75,11 +76,6 @@ export function useAdminUserDetailPage(userId: Readonly<Ref<string>>) {
     profileForm.password = ''
     profileForm.role = (user.role as AdminUserUpdatePayload['role']) || 'USER'
     profileForm.status = user.status === 1 ? 'ACTIVE' : 'BANNED'
-  }
-
-  function handleError(error: unknown) {
-    if (error instanceof ApiError) error.silent = true
-    feedback.error(error instanceof Error ? error : t('admin.common.operationFailed'))
   }
 
   async function reload() {

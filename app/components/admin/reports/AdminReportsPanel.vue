@@ -17,6 +17,7 @@ import PaginationBar from '../../shared/PaginationBar.vue'
 import AdminReportHandleDialog, { type ReportTargetAction } from './AdminReportHandleDialog.vue'
 import { useAdminNavBadges } from '../../../composables/admin/useAdminNavBadges'
 import { useAdminReportBadge } from '../../../composables/admin/useAdminReportBadge'
+import { useAdminErrorHandler } from '../../../composables/admin/useAdminErrorHandler'
 import { muteUser } from '../../../features/moderation/api/sanctionAdmin'
 import { deleteAdminForumReply, takeDownAdminForumTopic } from '../../../features/forum/api/admin'
 import { deleteModerationComment } from '../../../features/content/api/commentModeration'
@@ -35,6 +36,7 @@ import type { ReportTargetType } from '../../../features/moderation/api/reports'
 
 const { t, locale } = useI18n()
 const feedback = useFeedback()
+const handleError = useAdminErrorHandler()
 const reportBadge = useAdminReportBadge()
 const navBadges = useAdminNavBadges()
 
@@ -174,11 +176,6 @@ function pickType(next: ReportTargetType | '', event: Event) {
   }
   targetType.value = next
   void load(1)
-}
-
-function handleError(error: unknown) {
-  if (error instanceof ApiError) error.silent = true
-  feedback.error(error instanceof Error ? error : t('admin.common.operationFailed'))
 }
 
 function openHandle(report: AdminReportItem, action: 'resolve' | 'dismiss') {

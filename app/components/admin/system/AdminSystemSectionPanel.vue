@@ -27,7 +27,7 @@ import { useAdminSystemConfig } from '../../../composables/admin/useAdminSystemC
 import { broadcastSiteSettingsChanged, useSiteSettings } from '../../../composables/system/useSiteSettings'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
-import { ApiError } from '../../../services/http'
+import { useAdminErrorHandler } from '../../../composables/admin/useAdminErrorHandler'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { selectedOf, textOf } from '../../../utils/controlValue'
 
@@ -39,6 +39,7 @@ const { t } = useI18n()
 const sys = useAdminSystemConfig()
 const siteSettings = useSiteSettings()
 const feedback = useFeedback()
+const handleError = useAdminErrorHandler()
 const { isAdministrator, sessionKey } = useAuthSession()
 const reads = useRequestScope(sessionKey)
 const writes = useRequestScope(sessionKey)
@@ -144,11 +145,6 @@ function buildAllDrafts() {
 
 buildAllDrafts()
 watch(sessionKey, () => { savingEntryId.value = null; buildAllDrafts() }, { flush: 'sync' })
-
-function handleError(err: unknown) {
-  if (err instanceof ApiError) err.silent = true
-  feedback.error(err instanceof Error ? err : t('admin.common.operationFailed'))
-}
 
 const isCustomEditor = computed(() => activeEntry.value?.id === 'storage' || activeEntry.value?.id === 'upload-policy')
 

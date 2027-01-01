@@ -18,6 +18,7 @@ import LoadErrorState from '../../ui/LoadErrorState.vue'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
+import { useAdminErrorHandler } from '../../../composables/admin/useAdminErrorHandler'
 import { fetchContentSearchEngineStatus, synchronizeContentSearchIndex } from '../../../features/content/api/tagAdmin'
 import type { ContentSearchEngineStatus, ContentTagRef } from '../../../features/content/model/tag'
 import { fetchInterestOptions, saveInterestOptions } from '../../../features/recommendation/api/interestOptionAdmin'
@@ -33,6 +34,7 @@ const searchEnginePanelIds = createTablistIds(sectionTabsPrefix, 'searchEngine')
 const route = useRoute()
 const router = useRouter()
 const feedback = useFeedback()
+const handleError = useAdminErrorHandler()
 const apiBase = useRuntimeConfig().public.apiBase as string | undefined
 const { sessionKey } = useAuthSession()
 const reads = useRequestScope(sessionKey)
@@ -87,11 +89,6 @@ watch(sessionKey, () => {
   optionsError.value = null
   savingOptions.value = false
 }, { flush: 'sync' })
-
-function handleError(error: unknown) {
-  if (error instanceof ApiError) error.silent = true
-  feedback.error(error instanceof Error ? error : t('admin.common.operationFailed'))
-}
 
 async function loadSearchStatus() {
   const request = reads.begin(true)
