@@ -39,6 +39,7 @@ import {
 
 const props = defineProps<{
   orderId: string
+  paid?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -98,21 +99,30 @@ async function load() {
   const request = reads.begin(true)
   if (!request.current()) return
   const target = props.orderId
+  const knownPaid = props.paid === true || Boolean(detail.value?.order.order.paidAt)
   pending.value = true
   loadFailed.value = false
   try {
-    const result = await fetchMerchantOrderDetail(target, { apiBase, signal: request.signal })
+    const detailPromise = fetchMerchantOrderDetail(target, { apiBase, signal: request.signal })
+    const afterSalesPromise: Promise<AfterSale[] | null> | null = knownPaid
+      ? fetchMerchantOrderAfterSales(target, { apiBase, signal: request.signal }).catch((failure) => {
+          if (!request.current() && failure instanceof ApiError) failure.silent = true
+          return null
+        })
+      : null
+    const result = await detailPromise
     if (!request.current()) return
     detail.value = result
     loaded.value = true
     afterSales.value = []
     if (result.order.order.paidAt) {
-      try {
-        const sales = await fetchMerchantOrderAfterSales(target, { apiBase, signal: request.signal })
-        if (request.current()) afterSales.value = sales
-      } catch (failure) {
-        if (!request.current() && failure instanceof ApiError) failure.silent = true
-      }
+      const sales = afterSalesPromise
+        ? await afterSalesPromise
+        : await fetchMerchantOrderAfterSales(target, { apiBase, signal: request.signal }).catch((failure) => {
+            if (!request.current() && failure instanceof ApiError) failure.silent = true
+            return null
+          })
+      if (request.current() && sales !== null) afterSales.value = sales
     }
   } catch (failure) {
     if (request.current()) loadFailed.value = true

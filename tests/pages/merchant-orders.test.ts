@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { apiProblem } from '../fixtures/api-problem'
 /**
  * 商户平台的订单页（列表 + 详情）。
@@ -153,6 +155,7 @@ describe('MerchantOrdersPage', () => {
     useMerchantWorkspace().reset()
     for (const mock of Object.values(merchantOrderApi)) mock.mockReset()
     for (const spy of Object.values(feedback)) spy.mockClear()
+    afterSaleApi.fetchMerchantOrderAfterSales.mockReset().mockResolvedValue([])
     merchantOrderApi.fetchMerchantOrderSummary.mockResolvedValue(emptySummary)
     setMockRoute({ path: '/merchant/orders', query: {} })
   })
@@ -354,10 +357,52 @@ describe('MerchantOrdersPage', () => {
     expect(wrapper.find('[data-testid="merchant-order-detail-drawer"]').exists()).toBe(true)
     expect(merchantOrderApi.fetchMerchantOrderDetail).toHaveBeenCalledWith('42', expect.anything())
   })
+
+  it('lazy-loads MerchantOrderDetailPanel via defineAsyncComponent instead of a static import', () => {
+    const source = readFileSync(resolve(process.cwd(), 'app/pages/merchant/orders/index.vue'), 'utf8')
+    expect(source).not.toMatch(/^\s*import\s+[^\n]*MerchantOrderDetailPanel\.vue/m)
+    expect(source).toContain('defineAsyncComponent(() => import(\'../../../components/merchant/MerchantOrderDetailPanel.vue\'))')
+  })
+
+  it('dispatches order detail and after-sales concurrently when opening a paid order from the list', async () => {
+    merchantOrderApi.fetchMerchantOrders.mockResolvedValue(page([order()]))
+    let releaseDetail!: (value: unknown) => void
+    merchantOrderApi.fetchMerchantOrderDetail.mockReturnValue(new Promise((resolvePromise) => { releaseDetail = resolvePromise }))
+    afterSaleApi.fetchMerchantOrderAfterSales.mockResolvedValue([afterSale()])
+
+    const wrapper = mount(MerchantOrdersPage, { global })
+    await flushPromises()
+
+    await wrapper.get('[data-testid="merchant-order-open-42"]').trigger('click')
+    await flushPromises()
+
+    expect(merchantOrderApi.fetchMerchantOrderDetail).toHaveBeenCalledWith('42', expect.anything())
+    expect(afterSaleApi.fetchMerchantOrderAfterSales).toHaveBeenCalledWith('42', expect.anything())
+
+    releaseDetail({ order: { order: order(), buyerName: '阿绫' }, events: [] })
+    await flushPromises()
+    expect(wrapper.find('[data-testid="merchant-order-detail-after-sale-hold"]').exists()).toBe(true)
+  })
+
+  it('never fetches after-sales when opening an unpaid order from the list', async () => {
+    const unpaid = order({ id: '43', orderNo: 'EU2', status: 'PENDING_PAYMENT', paymentMethod: null, paidAt: null })
+    merchantOrderApi.fetchMerchantOrders.mockResolvedValue(page([unpaid]))
+    merchantOrderApi.fetchMerchantOrderDetail.mockResolvedValue({ order: { order: unpaid, buyerName: '阿绫' }, events: [] })
+
+    const wrapper = mount(MerchantOrdersPage, { global })
+    await flushPromises()
+
+    await wrapper.get('[data-testid="merchant-order-open-43"]').trigger('click')
+    await flushPromises()
+
+    expect(merchantOrderApi.fetchMerchantOrderDetail).toHaveBeenCalledWith('43', expect.anything())
+    expect(afterSaleApi.fetchMerchantOrderAfterSales).not.toHaveBeenCalled()
+  })
 })
 
 describe('MerchantOrderDetailPanel', () => {
-  const mountDetail = () => mount(MerchantOrderDetailPanel, { props: { orderId: '42' }, global })
+  const mountDetail = (props: { orderId?: string, paid?: boolean } = {}) =>
+    mount(MerchantOrderDetailPanel, { props: { orderId: '42', ...props }, global })
 
   beforeEach(() => {
     resetNuxtImportMocks()
@@ -526,5 +571,36 @@ describe('MerchantOrderDetailPanel', () => {
 
     expect(wrapper.get('[data-testid="merchant-order-detail-panel"]').text()).toContain('已退款')
     expect(wrapper.find('[data-testid="merchant-order-detail-ship"]').exists()).toBe(false)
+  })
+
+  it('fetches detail and after-sales concurrently when paid prop is true and isolates after-sales failures', async () => {
+    let releaseDetail!: (value: unknown) => void
+    merchantOrderApi.fetchMerchantOrderDetail.mockReturnValue(new Promise((resolvePromise) => { releaseDetail = resolvePromise }))
+    afterSaleApi.fetchMerchantOrderAfterSales.mockRejectedValue(new ApiError(500, 'after-sales unavailable'))
+
+    const wrapper = mountDetail({ paid: true })
+    await flushPromises()
+
+    expect(merchantOrderApi.fetchMerchantOrderDetail).toHaveBeenCalledWith('42', expect.anything())
+    expect(afterSaleApi.fetchMerchantOrderAfterSales).toHaveBeenCalledWith('42', expect.anything())
+
+    releaseDetail({ order: { order: order(), buyerName: '阿绫' }, events: [] })
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="merchant-order-detail-error"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="merchant-order-detail-panel"]').text()).toContain('EU20260922001')
+    expect(wrapper.find('[data-testid="merchant-order-detail-after-sales"]').exists()).toBe(false)
+  })
+
+  it('does not fetch after-sales when paid prop is false for an unpaid order', async () => {
+    merchantOrderApi.fetchMerchantOrderDetail.mockResolvedValue({
+      order: { order: order({ status: 'PENDING_PAYMENT', paymentMethod: null, paidAt: null }), buyerName: '阿绫' }, events: []
+    })
+
+    mountDetail({ paid: false })
+    await flushPromises()
+
+    expect(merchantOrderApi.fetchMerchantOrderDetail).toHaveBeenCalledWith('42', expect.anything())
+    expect(afterSaleApi.fetchMerchantOrderAfterSales).not.toHaveBeenCalled()
   })
 })

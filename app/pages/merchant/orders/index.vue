@@ -11,12 +11,11 @@ import LoadErrorState from '../../../components/ui/LoadErrorState.vue'
  * 列表不逐单去取售后（那是 N 次请求）；买家申请了退款还没处理完的单，发货时后端回 409 after_sale_pending，
  * 这里说明原因并重拉，详情页会禁用发货并给出售后链接。
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRoute, useRouter } from '#imports'
 import StatusBadge, { type StatusTone } from '../../../components/ui/StatusBadge.vue'
 import PageHeader from '../../../components/ui/PageHeader.vue'
 import EmptyState from '../../../components/ui/EmptyState.vue'
-import MerchantOrderDetailPanel from '../../../components/merchant/MerchantOrderDetailPanel.vue'
 import MerchantSuspendedNotice from '../../../components/merchant/MerchantSuspendedNotice.vue'
 import BuyerAvatar from '../../../components/commerce/BuyerAvatar.vue'
 import OrderLineThumbnail from '../../../components/commerce/OrderLineThumbnail.vue'
@@ -40,6 +39,8 @@ import {
 } from '../../../features/commerce/model/order'
 import { formatOrderTime } from '../../../features/commerce/presentation/order'
 import { isZeroAmount } from '../../../utils/amount'
+
+const MerchantOrderDetailPanel = defineAsyncComponent(() => import('../../../components/merchant/MerchantOrderDetailPanel.vue'))
 
 definePageMeta({ layout: 'merchant', middleware: ['merchant'] })
 
@@ -95,6 +96,12 @@ function selectFilter(filter: OrderStatus | null, event: Event) {
 // ---------------------------------------------------------------------------
 
 const activeOrderId = ref<string | null>(null)
+const activeOrderPaid = computed<boolean | undefined>(() => {
+  if (!activeOrderId.value) return undefined
+  const matched = orders.orders.value.find(item => item.order.id === activeOrderId.value)
+  if (!matched) return undefined
+  return Boolean(matched.order.paidAt)
+})
 const shipping = ref<Order | null>(null)
 const shipForm = ref({ carrier: '', trackingNo: '', note: '' })
 watch(sessionKey, () => {
@@ -460,6 +467,7 @@ useSeo({ title: () => t('merchant.orders.title'), robots: 'noindex,nofollow' })
       <MerchantOrderDetailPanel
         v-if="activeOrderId"
         :order-id="activeOrderId"
+        :paid="activeOrderPaid"
         @shipped="handleDrawerShipped"
       />
     </SideSheet>
