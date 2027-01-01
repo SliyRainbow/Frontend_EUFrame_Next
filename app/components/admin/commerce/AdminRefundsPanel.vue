@@ -16,6 +16,7 @@ import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { useAdminErrorHandler } from '../../../composables/admin/useAdminErrorHandler'
+import { useAdminPaginatedList } from '../../../composables/admin/useAdminPaginatedList'
 import {
   fetchAdminRefunds,
   resolveRefund,
@@ -52,11 +53,6 @@ function tabFromQuery(): Tab {
 const tab = ref<Tab>(tabFromQuery())
 const refundRows = ref<Refund[]>([])
 const dueRows = ref<CashPayment[]>([])
-const page = ref(1)
-const totalPages = ref(0)
-const totalElements = ref(0)
-const pending = ref(false)
-const loadFailed = ref(false)
 const busy = ref(false)
 
 const resolving = ref<Refund | null>(null)
@@ -65,18 +61,27 @@ const resolutionNote = ref('')
 const returning = ref<CashPayment | null>(null)
 
 const { sessionKey } = useAuthSession()
-const reads = useRequestScope(() => JSON.stringify([sessionKey.value, tab.value]))
+const { page, totalPages, totalElements, pending, loadFailed, load, reset } = useAdminPaginatedList({
+  identity: () => JSON.stringify([sessionKey.value, tab.value]),
+  fetcher: async (pageNumber, signal) => tab.value === 'due'
+    ? await fetchRefundsDue({ page: pageNumber, size: PAGE_SIZE }, { apiBase, signal })
+    : await fetchAdminRefunds({ status: tab.value === 'unknown' ? 'UNKNOWN' : 'FAILED', page: pageNumber, size: PAGE_SIZE }, { apiBase, signal }),
+  onLoaded: (result) => {
+    if (tab.value === 'due') dueRows.value = result.content as CashPayment[]
+    else refundRows.value = result.content as Refund[]
+  },
+  onError: handleError
+})
 const writes = useRequestScope(() => JSON.stringify([sessionKey.value, resolving.value?.id, returning.value?.payNo]))
 
 watch(sessionKey, () => {
+  reset()
   refundRows.value = []
   dueRows.value = []
   resolving.value = returning.value = null
   conclusion.value = null
   resolutionNote.value = ''
-  page.value = 1
-  totalPages.value = totalElements.value = 0
-  pending.value = loadFailed.value = busy.value = false
+  busy.value = false
 }, { flush: 'sync' })
 
 const tabs = computed<AdminToolbarTab[]>(() => TABS.map(key => ({
@@ -110,49 +115,13 @@ const resolutionValid = computed(() => {
     && length > 0 && length <= REFUND_RESOLUTION_NOTE_MAX_LENGTH
 })
 
-function fetchPage(pageNumber: number, signal: AbortSignal) {
-  return tab.value === 'due'
-    ? fetchRefundsDue({ page: pageNumber, size: PAGE_SIZE }, { apiBase, signal })
-    : fetchAdminRefunds({ status: tab.value === 'unknown' ? 'UNKNOWN' : 'FAILED', page: pageNumber, size: PAGE_SIZE }, { apiBase, signal })
-}
-
-async function load(nextPage = page.value) {
-  const current = tab.value
-  const request = reads.begin(true)
-  pending.value = true
-  loadFailed.value = false
-  try {
-    let target = nextPage
-    let result = await fetchPage(target, request.signal)
-    if (!request.current()) return
-    if (result.content.length === 0 && result.totalPages > 0 && target > result.totalPages) {
-      target = result.totalPages
-      result = await fetchPage(target, request.signal)
-    }
-    if (!request.current()) return
-    if (current === 'due') dueRows.value = result.content as CashPayment[]
-    else refundRows.value = result.content as Refund[]
-    page.value = target
-    totalPages.value = result.totalPages
-    totalElements.value = result.totalElements
-  } catch (error) {
-    if (!request.current()) return
-    loadFailed.value = true
-    handleError(error)
-  } finally {
-    if (request.current()) pending.value = false
-    request.finish()
-  }
-}
-
 function switchTab(next: string) {
   const value = next as Tab
   if (value === tab.value) return
   tab.value = value
+  reset()
   refundRows.value = []
   dueRows.value = []
-  totalPages.value = 0
-  totalElements.value = 0
   void router.replace({ query: { ...route.query, tab: value === 'unknown' ? undefined : value } })
   void load(1)
 }

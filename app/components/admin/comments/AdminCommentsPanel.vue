@@ -17,6 +17,7 @@ import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { useAdminNavBadges } from '../../../composables/admin/useAdminNavBadges'
 import { useAdminErrorHandler } from '../../../composables/admin/useAdminErrorHandler'
+import { useAdminPaginatedList } from '../../../composables/admin/useAdminPaginatedList'
 import { approveModerationComment, deleteModerationComment, fetchModerationComments } from '../../../features/content/api/commentModeration'
 import type { CommentModerationStatus, ModerationComment } from '../../../features/content/model/commentModeration'
 import { resolveArticleDetailRoute } from '../../../features/content/presentation/articleDetailRoute'
@@ -61,20 +62,26 @@ const keyword = ref(keywordInput.value)
 const articleId = ref(queryId('articleId'))
 const userId = ref(queryId('userId'))
 
-const rows = ref<ModerationComment[]>([])
-const page = ref(1)
-const totalPages = ref(0)
-const totalElements = ref(0)
-const pending = ref(false)
-const loadFailed = ref(false)
 const deleting = ref<ModerationComment | null>(null)
 const busy = ref(false)
 const { sessionKey } = useAuthSession()
-const reads = useRequestScope(() => JSON.stringify([sessionKey.value, status.value, keyword.value, articleId.value, userId.value]))
+const { rows, page, totalPages, totalElements, pending, loadFailed, load, reset } = useAdminPaginatedList({
+  identity: () => JSON.stringify([sessionKey.value, status.value, keyword.value, articleId.value, userId.value]),
+  fetcher: (pageNumber, signal) => fetchModerationComments({
+    status: status.value,
+    keyword: keyword.value,
+    articleId: articleId.value,
+    userId: userId.value,
+    page: pageNumber,
+    size: PAGE_SIZE
+  }, { signal }),
+  resolvePage: result => result.number + 1,
+  onError: handleError
+})
 const writes = useRequestScope(sessionKey)
 watch(sessionKey, () => {
-  rows.value = []; page.value = 1; totalPages.value = 0; totalElements.value = 0
-  pending.value = false; loadFailed.value = false; busy.value = false; deleting.value = null; keyword.value = ''; keywordInput.value = ''
+  reset()
+  busy.value = false; deleting.value = null; keyword.value = ''; keywordInput.value = ''
 }, { flush: 'sync' })
 
 const ARTICLE_TYPE_ICONS: Record<string, string> = {
@@ -125,43 +132,6 @@ const userFilterLabel = computed(() => {
   const name = rows.value.find(row => row.authorId === userId.value)?.authorName
   return t(`${PAGE}.filters.user`, { name: name || `#${userId.value}` })
 })
-
-function fetchPage(pageNumber: number, signal: AbortSignal) {
-  return fetchModerationComments({
-    status: status.value,
-    keyword: keyword.value,
-    articleId: articleId.value,
-    userId: userId.value,
-    page: pageNumber,
-    size: PAGE_SIZE
-  }, { signal })
-}
-
-async function load(nextPage = page.value) {
-  const request = reads.begin(true)
-  pending.value = true
-  loadFailed.value = false
-  try {
-    let result = await fetchPage(nextPage, request.signal)
-    if (!request.current()) return
-    if (result.content.length === 0 && result.totalPages > 0 && nextPage > result.totalPages) {
-      result = await fetchPage(result.totalPages, request.signal)
-    }
-    if (!request.current()) return
-    rows.value = result.content
-    page.value = result.number + 1
-    totalPages.value = result.totalPages
-    totalElements.value = result.totalElements
-  } catch (error) {
-    if (request.current()) {
-      loadFailed.value = true
-      handleError(error)
-    }
-  } finally {
-    if (request.current()) pending.value = false
-    request.finish()
-  }
-}
 
 function applyFilters() {
   if (props.syncQuery) {

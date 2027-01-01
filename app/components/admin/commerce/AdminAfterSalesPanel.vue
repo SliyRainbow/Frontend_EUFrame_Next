@@ -12,8 +12,8 @@ import PaginationBar from '../../shared/PaginationBar.vue'
 import AdminCommerceStatus from './AdminCommerceStatus.vue'
 import { useAdminNavBadges } from '../../../composables/admin/useAdminNavBadges'
 import { useAdminErrorHandler } from '../../../composables/admin/useAdminErrorHandler'
+import { useAdminPaginatedList } from '../../../composables/admin/useAdminPaginatedList'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
-import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { fetchAdminAfterSales } from '../../../features/commerce/api/afterSaleAdmin'
 import type { AfterSale, AfterSaleStatus } from '../../../features/commerce/model/afterSale'
 import { formatOrderTime } from '../../../features/commerce/presentation/order'
@@ -50,28 +50,29 @@ function idFromQuery(): string | null {
 }
 
 const filter = ref<Filter>(filterFromQuery())
-const rows = ref<AfterSale[]>([])
-const page = ref(1)
-const totalPages = ref(0)
-const totalElements = ref(0)
-const pending = ref(false)
-const loadFailed = ref(false)
 const { sessionKey, isAuthenticated, isAdministrator } = useAuthSession()
 const requestedId = computed(idFromQuery)
 const viewingId = computed(() => isAuthenticated.value && isAdministrator.value ? requestedId.value : null)
 const detailMounted = ref(viewingId.value !== null)
-const reads = useRequestScope(computed(() => JSON.stringify([sessionKey.value, filter.value])))
 let mounted = false
+
+const { rows, page, totalPages, totalElements, pending, loadFailed, load, reset } = useAdminPaginatedList({
+  identity: () => JSON.stringify([sessionKey.value, filter.value]),
+  enabled: () => isAuthenticated.value && isAdministrator.value,
+  fetcher: (pageNumber, signal) => fetchAdminAfterSales({
+    status: filter.value === 'ALL' ? null : filter.value,
+    page: pageNumber,
+    size: PAGE_SIZE
+  }, { apiBase, signal }),
+  onError: handleError
+})
 
 watch(viewingId, (id) => {
   if (id !== null) detailMounted.value = true
 }, { flush: 'sync' })
 
 watch(sessionKey, () => {
-  rows.value = []
-  totalPages.value = totalElements.value = 0
-  pending.value = loadFailed.value = false
-  page.value = 1
+  reset()
   if (mounted && isAuthenticated.value && isAdministrator.value) void load(1)
 }, { flush: 'sync' })
 
@@ -91,42 +92,6 @@ const columns = computed<AdminTableColumn[]>(() => [
   { key: 'dueAt', label: t(`${PAGE}.columns.dueAt`), width: '9.5rem' },
   { key: 'actions', label: t(`${PAGE}.columns.actions`), width: '6rem', align: 'right' }
 ])
-
-function fetchPage(pageNumber: number, signal: AbortSignal) {
-  return fetchAdminAfterSales({
-    status: filter.value === 'ALL' ? null : filter.value,
-    page: pageNumber,
-    size: PAGE_SIZE
-  }, { apiBase, signal })
-}
-
-async function load(nextPage = page.value) {
-  if (!isAuthenticated.value || !isAdministrator.value) return
-  const request = reads.begin(true)
-  pending.value = true
-  loadFailed.value = false
-  try {
-    let target = nextPage
-    let result = await fetchPage(target, request.signal)
-    if (!request.current()) return
-    if (result.content.length === 0 && result.totalPages > 0 && target > result.totalPages) {
-      target = result.totalPages
-      result = await fetchPage(target, request.signal)
-      if (!request.current()) return
-    }
-    rows.value = result.content
-    page.value = target
-    totalPages.value = result.totalPages
-    totalElements.value = result.totalElements
-  } catch (error) {
-    if (!request.current()) return
-    loadFailed.value = true
-    handleError(error)
-  } finally {
-    if (request.current()) pending.value = false
-    request.finish()
-  }
-}
 
 function syncQuery(id: string | null = requestedId.value) {
   void router.replace({
