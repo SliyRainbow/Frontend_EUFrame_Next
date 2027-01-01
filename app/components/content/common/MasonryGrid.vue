@@ -8,8 +8,7 @@
 import { nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
 import { CONTENT_CARD_COLUMNS } from '../../../features/content/presentation/cardLayout'
-import { prefersReducedMotion } from '../../../composables/ui/useReducedMotion'
-import { getLoadedGsap, loadGsap } from '../../../utils/gsap'
+import { useGsapReveal } from '../../../composables/ui/useGsapReveal'
 
 interface CellLayout {
   top: number
@@ -49,13 +48,14 @@ const initialLayoutReady = ref(false)
  * （斜向滑动看起来像 bug）。jump 完成后下一帧翻回 false。
  */
 const suppressTransition = ref(false)
-const feedEntering = ref(false)
 const activeCols = ref(1)
+const { entering: feedEntering, reveal: revealInitialItems } = useGsapReveal(containerRef, {
+  enabled: () => props.animated,
+  selector: '[data-masonry-cell]'
+})
 
 let resizeObserver: ResizeObserver | null = null
 let rafId: number | null = null
-let revealTargets: HTMLElement[] = []
-let hasRevealed = false
 let lastObservedWidth = 0
 let lastWidth = 0
 let lastCols = 0
@@ -82,49 +82,6 @@ function pickColumns(width: number): number {
     if (width >= bp.minWidth) return bp.columns
   }
   return 1
-}
-
-async function revealInitialItems() {
-  if (!props.animated || hasRevealed) return
-  await nextTick()
-
-  const container = containerRef.value
-  if (!container) return
-
-  const cells = Array.from(container.querySelectorAll<HTMLElement>('[data-masonry-cell]'))
-  if (!cells.length) return
-
-  hasRevealed = true
-  revealTargets = cells
-  feedEntering.value = true
-
-  if (prefersReducedMotion()) {
-    feedEntering.value = false
-    return
-  }
-
-  let gsap = getLoadedGsap()
-  if (!gsap) {
-    try {
-      gsap = await loadGsap()
-    } catch {
-      feedEntering.value = false
-      return
-    }
-  }
-  gsap.fromTo(cells, { autoAlpha: 0, y: 14 }, {
-    autoAlpha: 1,
-    y: 0,
-    duration: 0.42,
-    stagger: 0.035,
-    ease: 'power3.out',
-    onComplete: () => {
-      feedEntering.value = false
-      requestAnimationFrame(() => {
-        gsap.set(cells, { clearProps: 'opacity,transform,visibility' })
-      })
-    }
-  })
 }
 
 function setCellRef(id: string | number, el: Element | ComponentPublicInstance | null) {
@@ -371,11 +328,6 @@ onBeforeUnmount(() => {
   assignedCols.clear()
   lastRealKeys = []
   if (rafId !== null) cancelAnimationFrame(rafId)
-  const gsap = getLoadedGsap()
-  if (revealTargets.length && gsap) {
-    gsap.killTweensOf(revealTargets)
-    gsap.set(revealTargets, { clearProps: 'opacity,transform,visibility' })
-  }
 })
 
 defineExpose({ relayout })

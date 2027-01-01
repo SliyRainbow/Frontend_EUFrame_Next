@@ -4,8 +4,8 @@ import { useI18n } from '#imports'
 import IconButton from '../../ui/IconButton.vue'
 import EmptyState from '../../ui/EmptyState.vue'
 import LoadErrorState from '../../ui/LoadErrorState.vue'
+import { useGsapReveal } from '../../../composables/ui/useGsapReveal'
 import { useReducedMotion } from '../../../composables/ui/useReducedMotion'
-import { getLoadedGsap, loadGsap } from '../../../utils/gsap'
 
 const props = withDefaults(defineProps<{
   title: string
@@ -31,10 +31,14 @@ const { t } = useI18n()
 const reducedMotion = useReducedMotion()
 const canPrevious = ref(false)
 const canNext = ref(false)
-const shelfEntering = ref(false)
 let resizeObserver: ResizeObserver | null = null
-let revealTargets: HTMLElement[] = []
-let hasRevealed = false
+
+const { entering: shelfEntering, reveal: revealInitialItems } = useGsapReveal(scroller, {
+  enabled: () => props.animated,
+  x: 24,
+  delay: 0.4,
+  reducedMotion
+})
 
 function updateBoundaries() {
   const element = scroller.value
@@ -50,50 +54,6 @@ function move(direction: -1 | 1) {
   element.scrollBy({ left: direction * Math.max(element.clientWidth * 0.8, 240), behavior: reducedMotion.value ? 'auto' : 'smooth' })
 }
 
-async function revealInitialItems() {
-  if (!props.animated || hasRevealed) return
-  await nextTick()
-
-  const element = scroller.value
-  if (!element) return
-
-  const cards = Array.from(element.children).filter((child): child is HTMLElement => child instanceof HTMLElement)
-  if (!cards.length) return
-
-  hasRevealed = true
-  revealTargets = cards
-  shelfEntering.value = true
-
-  if (reducedMotion.value) {
-    shelfEntering.value = false
-    return
-  }
-
-  let gsap = getLoadedGsap()
-  if (!gsap) {
-    try {
-      gsap = await loadGsap()
-    } catch {
-      shelfEntering.value = false
-      return
-    }
-  }
-  gsap.fromTo(cards, { autoAlpha: 0, x: 24 }, {
-    autoAlpha: 1,
-    x: 0,
-    duration: 0.42,
-    delay: 0.4,
-    stagger: 0.035,
-    ease: 'power3.out',
-    onComplete: () => {
-      shelfEntering.value = false
-      requestAnimationFrame(() => {
-        gsap.set(cards, { clearProps: 'opacity,transform,visibility' })
-      })
-    }
-  })
-}
-
 onMounted(() => {
   updateBoundaries()
   void revealInitialItems()
@@ -104,24 +64,12 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   resizeObserver?.disconnect()
-  const gsap = getLoadedGsap()
-  if (revealTargets.length && gsap) {
-    gsap.killTweensOf(revealTargets)
-    gsap.set(revealTargets, { clearProps: 'opacity,transform,visibility' })
-  }
 })
 watch(() => [props.loading, props.empty, props.error], () => {
   void nextTick(() => {
     updateBoundaries()
     void revealInitialItems()
   })
-})
-watch(reducedMotion, (reduced) => {
-  if (!reduced || !revealTargets.length) return
-  const gsap = getLoadedGsap()
-  gsap?.killTweensOf(revealTargets)
-  shelfEntering.value = false
-  gsap?.set(revealTargets, { clearProps: 'opacity,transform,visibility' })
 })
 </script>
 
