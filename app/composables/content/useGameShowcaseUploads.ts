@@ -1,11 +1,9 @@
-import { computed, getCurrentScope, onScopeDispose, ref, shallowRef, type Ref } from 'vue'
-import { useMediaUpload } from '../media/useMediaUpload'
-import { batchUploadSlots } from '../../runtime/mediaUploadSlots.client'
-import type { UploadTask } from '../../runtime/mediaUpload.client'
+import { ref, type Ref } from 'vue'
 import type { MediaUploadTaskStatus } from '../../features/media/model/upload'
 import type { GameShowcaseMediaKind } from '../../features/content/model/gameDraft'
 import { checkUpload, fileExtension } from '../../utils/uploadPolicy'
 import { useUploadPolicy } from '../system/useUploadPolicy'
+import { useOrderedBatchUploads } from './useOrderedBatchUploads'
 
 export interface GameShowcaseUploadView {
   id: string
@@ -36,12 +34,6 @@ export interface UseGameShowcaseUploadsOptions {
   onUploaded: (items: DeliveredShowcaseUpload[]) => void
 }
 
-interface Entry {
-  task: UploadTask
-  kind: GameShowcaseMediaKind
-  previewUrl: string
-}
-
 /**
  * 游戏宣传展示区（视频 + 截图）的有序批量上传队列。
  *
@@ -49,23 +41,12 @@ interface Entry {
  * 并同时维护总槽位与视频槽位配额。上传完成后按用户选择的原始顺序交付。
  */
 export function useGameShowcaseUploads(options: UseGameShowcaseUploadsOptions) {
-  const upload = useMediaUpload()
   const policy = useUploadPolicy()
-  const entries = shallowRef<Entry[]>([])
-  const previews = new Map<string, string>()
   const rejection = ref<GameShowcaseUploadRejection | null>(null)
-
-  const pending = computed<GameShowcaseUploadView[]>(() => entries.value.map((entry) => {
-    const view = upload.tasks.value.find(task => task.id === entry.task.id)
-    return {
-      id: entry.task.id,
-      fileName: entry.task.file.name,
-      kind: entry.kind,
-      previewUrl: entry.previewUrl,
-      progress: view?.progress ?? 0,
-      status: view?.status ?? entry.task.status
-    }
-  }))
+  const batch = useOrderedBatchUploads<GameShowcaseMediaKind, GameShowcaseUploadView>({
+    onDelivered: items => options.onUploaded(items.map(({ assetId, meta }) => ({ assetId, kind: meta }))),
+    projectView: (base, kind) => ({ ...base, kind })
+  })
 
   function classifyFile(file: File): GameShowcaseMediaKind | null {
     const imageRule = policy.rule('image')
@@ -83,8 +64,8 @@ export function useGameShowcaseUploads(options: UseGameShowcaseUploadsOptions) {
 
   function add(files: File[]): void {
     if (!files.length) return
-    const pendingVideos = entries.value.filter(entry => entry.kind === 'VIDEO').length
-    let totalBudget = Math.max(0, options.remainingTotal() - entries.value.length)
+    const pendingVideos = batch.entries.value.filter(entry => entry.meta === 'VIDEO').length
+    let totalBudget = Math.max(0, options.remainingTotal() - batch.entries.value.length)
     let videoBudget = Math.max(0, options.remainingVideos() - pendingVideos)
 
     const unsupported: string[] = []
@@ -116,75 +97,16 @@ export function useGameShowcaseUploads(options: UseGameShowcaseUploadsOptions) {
       : null
 
     if (!accepted.length) return
-    const added: Entry[] = accepted.map(({ file, kind }) => ({
-      task: upload.createTask(file, kind),
-      kind,
-      previewUrl: URL.createObjectURL(file)
-    }))
-    entries.value = [...entries.value, ...added]
-    added.forEach(entry => void start(entry))
+    batch.enqueue(accepted.map(({ file, kind }) => ({ file, mediaKind: kind, meta: kind })))
   }
-
-  async function start(entry: Entry): Promise<void> {
-    try {
-      await batchUploadSlots.run(() => entry.task.start())
-    } catch {
-      // 失败项留在队列内等待作者重试或移除
-    }
-    deliver()
-  }
-
-  function deliver(): void {
-    const remaining: Entry[] = []
-    const delivered: DeliveredShowcaseUpload[] = []
-    let blocked = false
-    for (const entry of entries.value) {
-      const status = entry.task.status
-      const assetId = entry.task.completion?.assetId ?? entry.task.session?.assetId
-      if (!blocked && status === 'completed' && assetId) {
-        previews.set(assetId, entry.previewUrl)
-        upload.removeTask(entry.task)
-        delivered.push({ assetId, kind: entry.kind })
-        continue
-      }
-      if (status !== 'failed') blocked = true
-      remaining.push(entry)
-    }
-    entries.value = remaining
-    if (delivered.length) options.onUploaded(delivered)
-  }
-
-  function find(id: string): Entry | undefined {
-    return entries.value.find(entry => entry.task.id === id)
-  }
-
-  function retry(id: string): void {
-    const entry = find(id)
-    if (entry) void start(entry)
-  }
-
-  function dismiss(id: string): void {
-    const entry = find(id)
-    if (!entry) return
-    upload.removeTask(entry.task)
-    URL.revokeObjectURL(entry.previewUrl)
-    entries.value = entries.value.filter(item => item !== entry)
-    deliver()
-  }
-
-  if (getCurrentScope()) onScopeDispose(() => {
-    entries.value.forEach(entry => URL.revokeObjectURL(entry.previewUrl))
-    previews.forEach(url => URL.revokeObjectURL(url))
-    previews.clear()
-  })
 
   return {
-    pending,
+    pending: batch.pending,
     rejection: rejection as Readonly<Ref<GameShowcaseUploadRejection | null>>,
     add,
-    retry,
-    dismiss,
+    retry: batch.retry,
+    dismiss: batch.dismiss,
     clearRejection: () => { rejection.value = null },
-    previewFor: (assetId: string) => previews.get(assetId)
+    previewFor: batch.previewFor
   }
 }
