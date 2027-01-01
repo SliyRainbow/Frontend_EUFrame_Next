@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n, useRequestFetch, useRuntimeConfig, useState } from '#imports'
 import { useSeo } from '../composables/ui/useSeo'
 import { useReducedMotion } from '../composables/ui/useReducedMotion'
@@ -17,8 +17,9 @@ import { fetchRecommendations } from '../features/recommendation/api/recommendat
 import type { Fetcher } from '../services/http'
 import HomeChannelTabIcon from '../components/content/home/HomeChannelTabIcon.vue'
 import HomeFeedPanel from '../components/content/home/HomeFeedPanel.vue'
-import HomeFollowingPanel from '../components/content/home/HomeFollowingPanel.vue'
-import InterestOnboarding from '../components/recommendation/InterestOnboarding.vue'
+
+const HomeFollowingPanel = defineAsyncComponent(() => import('../components/content/home/HomeFollowingPanel.vue'))
+const InterestOnboarding = defineAsyncComponent(() => import('../components/recommendation/InterestOnboarding.vue'))
 
 const { t } = useI18n()
 const config = useRuntimeConfig()

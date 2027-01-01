@@ -291,6 +291,20 @@ describe('IndexPage home channels', () => {
     expect(wrapper.getComponent(HomeFollowingPanelStub).props('active')).toBe(false)
   })
 
+  it('mounts the following panel immediately when the homepage opens on the following tab', () => {
+    useState<'recommended' | 'latest' | 'following'>('home-active-feed-tab', () => 'recommended').value = 'following'
+    const wrapper = mount(IndexPage, { global })
+
+    expect(wrapper.find('[data-testid="home-feed-stage-following"]').exists()).toBe(true)
+    expect(wrapper.getComponent(HomeFollowingPanelStub).props('active')).toBe(true)
+    expect(mocks.useContentFeed).toHaveBeenNthCalledWith(1, expect.objectContaining({
+      cacheKey: 'home-feed:recommended', immediate: false
+    }))
+    expect(mocks.useContentFeed).toHaveBeenNthCalledWith(2, expect.objectContaining({
+      cacheKey: 'home-feed:latest', immediate: false
+    }))
+  })
+
   it('switches immediately, loads latest on demand, and returns to the cached panel', async () => {
     const latestRequest = deferred<void>()
     vi.mocked(latestFeed.ensureLoaded).mockReturnValueOnce(latestRequest.promise)
