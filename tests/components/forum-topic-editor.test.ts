@@ -2,19 +2,22 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { nextTick, ref } from 'vue'
 import { navigateTo, resetNuxtImportMocks } from '#imports'
 import ForumTopicEditor from '../../app/components/forum/ForumTopicEditor.vue'
+import UnsavedChangesGuard from '../../app/components/ui/UnsavedChangesGuard.vue'
 import { useForumQuickPostHandoff } from '../../app/composables/forum/useForumQuickPostHandoff'
 import type { ForumTopicDetail } from '../../app/features/forum/api/forum'
 
 const api = vi.hoisted(() => ({ createForumTopic: vi.fn(), fetchForumTopic: vi.fn(), publishForumTopic: vi.fn(), updateForumTopic: vi.fn() }))
 const feedback = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
+const boardsApi = vi.hoisted(() => ({ load: vi.fn<() => Promise<void>>(async () => {}) }))
+const uploadApi = vi.hoisted(() => ({ upload: vi.fn<(file: File) => Promise<string>>() }))
 vi.mock('../../app/features/forum/api/forum', () => api)
 vi.mock('../../app/composables/ui/useFeedback', () => ({ useFeedback: () => feedback }))
 const session = { sessionKey: ref('A'), isAuthenticated: ref(true) }
 vi.mock('../../app/composables/auth/useAuthSession', () => ({ useAuthSession: () => session }))
 vi.mock('../../app/composables/forum/useForumBoards', () => ({ useForumBoards: () => ({
-  boards: ref([{ slug: 'general', name: 'General' }, { slug: 'water', name: 'Water' }]), load: async () => {}
+  boards: ref([{ slug: 'general', name: 'General' }, { slug: 'water', name: 'Water' }]), load: boardsApi.load
 }) }))
-vi.mock('../../app/composables/ui/useFileUpload', () => ({ useFileUpload: () => ({ uploading: ref(false), accept: ref('.png'), upload: vi.fn() }) }))
+vi.mock('../../app/composables/ui/useFileUpload', () => ({ useFileUpload: () => ({ uploading: ref(false), accept: ref('.png'), upload: uploadApi.upload }) }))
 vi.mock('../../app/composables/system/useUploadPolicy', () => ({ useUploadPolicy: () => ({ hint: () => '' }) }))
 
 function detail(title: string): ForumTopicDetail {
@@ -30,8 +33,12 @@ let wrapper: VueWrapper
 function setup(topicId?: string, extraProps: { initialBoard?: string, initialPoll?: boolean } = {}) {
   wrapper = mount(ForumTopicEditor, { props: { topicId, ...extraProps }, global: { stubs: {
     UIcon: true,
-    UMdSelect: { props: ['modelValue', 'testId'], template: '<div :data-testid="testId" :data-value="modelValue" />' },
-    ForumSubjectPicker: { props: ['modelValue'], template: '<input data-testid="editor-subject" :value="modelValue" />' },
+    UMdSelect: { name: 'UMdSelect', props: ['modelValue', 'testId'], emits: ['update:modelValue'], template: '<div :data-testid="testId" :data-value="modelValue" />' },
+    ForumSubjectPicker: {
+      props: ['modelValue'],
+      emits: ['update:modelValue'],
+      template: '<input data-testid="editor-subject" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />'
+    },
     ClientOnly: { template: '<slot />' },
     ContentRichTextEditor: { props: ['modelValue'], emits: ['update:modelValue'],
       template: '<textarea data-testid="body" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />' }
@@ -50,6 +57,8 @@ describe('forum editor request ownership', () => {
     session.isAuthenticated.value = true
     Object.values(api).forEach(mock => mock.mockReset())
     Object.values(feedback).forEach(mock => mock.mockReset())
+    boardsApi.load.mockReset().mockResolvedValue(undefined)
+    uploadApi.upload.mockReset()
   })
   afterEach(() => wrapper?.unmount())
 
@@ -214,5 +223,174 @@ describe('forum editor request ownership', () => {
     expect(wrapper.get<HTMLInputElement>('[data-testid="editor-title"]').element.value).toBe('')
     expect(wrapper.get<HTMLTextAreaElement>('[data-testid="body"]').element.value).toBe('')
     expect(useForumQuickPostHandoff().pending.value).toBeNull()
+  })
+
+  it('starts board catalog and topic detail fetches concurrently in edit mode', async () => {
+    const boardsReady = deferred<void>()
+    const topicReady = deferred<ForumTopicDetail>()
+    boardsApi.load.mockReturnValueOnce(boardsReady.promise)
+    api.fetchForumTopic.mockReturnValueOnce(topicReady.promise)
+
+    setup('42')
+    await nextTick()
+
+    expect(boardsApi.load).toHaveBeenCalledTimes(1)
+    expect(api.fetchForumTopic).toHaveBeenCalledTimes(1)
+    expect(api.fetchForumTopic.mock.calls[0]![0]).toBe('42')
+    expect(wrapper.getComponent(UnsavedChangesGuard).props('dirty')).toBe(false)
+
+    topicReady.resolve(detail('Loaded concurrently'))
+    await flushPromises()
+    // Form waits for both promises to finish before committing loaded state
+    expect(wrapper.get<HTMLInputElement>('[data-testid="editor-title"]').element.value).toBe('')
+
+    boardsReady.resolve()
+    await flushPromises()
+    expect(wrapper.get<HTMLInputElement>('[data-testid="editor-title"]').element.value).toBe('Loaded concurrently')
+    expect(wrapper.getComponent(UnsavedChangesGuard).props('dirty')).toBe(false)
+  })
+
+  it('aborts and ignores stale concurrent edit responses when topicId changes in flight', async () => {
+    const boardsFirst = deferred<void>()
+    const topicFirst = deferred<ForumTopicDetail>()
+    const boardsSecond = deferred<void>()
+    const topicSecond = deferred<ForumTopicDetail>()
+    boardsApi.load.mockReturnValueOnce(boardsFirst.promise).mockReturnValueOnce(boardsSecond.promise)
+    api.fetchForumTopic.mockReturnValueOnce(topicFirst.promise).mockReturnValueOnce(topicSecond.promise)
+
+    setup('1')
+    await nextTick()
+    expect(api.fetchForumTopic).toHaveBeenCalledTimes(1)
+
+    await wrapper.setProps({ topicId: '2' })
+    await nextTick()
+    expect(api.fetchForumTopic).toHaveBeenCalledTimes(2)
+    expect(api.fetchForumTopic.mock.calls[0]![1].signal.aborted).toBe(true)
+
+    boardsFirst.resolve()
+    topicFirst.resolve(detail('Stale first topic'))
+    await flushPromises()
+    expect(wrapper.get<HTMLInputElement>('[data-testid="editor-title"]').element.value).toBe('')
+
+    boardsSecond.resolve()
+    topicSecond.resolve({ ...detail('Fresh second topic'), id: '2' })
+    await flushPromises()
+    expect(wrapper.get<HTMLInputElement>('[data-testid="editor-title"]').element.value).toBe('Fresh second topic')
+    expect(wrapper.getComponent(UnsavedChangesGuard).props('dirty')).toBe(false)
+  })
+
+  it('tracks dirty state accurately across all editable fields without JSON.stringify', async () => {
+    api.fetchForumTopic.mockResolvedValueOnce({
+      ...detail('Original title'),
+      coverImage: '/api/v1/media/1/content',
+      labels: [
+        { kind: 'TOPIC', name: 'Original subject' },
+        { kind: 'TAG', name: 'tag1' }
+      ],
+      poll: {
+        kind: 'SINGLE',
+        endAt: null,
+        voterCount: 0,
+        options: [{ label: 'Option A' }, { label: 'Option B' }]
+      }
+    } as unknown as ForumTopicDetail)
+    api.updateForumTopic.mockResolvedValue(detail('Original title'))
+
+    setup('1')
+    await flushPromises()
+
+    const isDirty = () => wrapper.getComponent(UnsavedChangesGuard).props('dirty')
+    expect(isDirty()).toBe(false)
+
+    const stringifySpy = vi.spyOn(JSON, 'stringify')
+    try {
+      // Title edit and revert
+      await wrapper.get('[data-testid="editor-title"]').setValue('Edited title')
+      expect(isDirty()).toBe(true)
+      await wrapper.get('[data-testid="editor-title"]').setValue('Original title')
+      expect(isDirty()).toBe(false)
+
+      // Content edit and revert
+      await wrapper.get('[data-testid="body"]').setValue('<p>Updated body</p>')
+      expect(isDirty()).toBe(true)
+      await wrapper.get('[data-testid="body"]').setValue('<p>Private draft body</p>')
+      expect(isDirty()).toBe(false)
+
+      // Board select edit and revert
+      const selects = wrapper.findAllComponents({ name: 'UMdSelect' })
+      const boardSelect = selects.find(c => c.props('testId') === 'editor-board')!
+      boardSelect.vm.$emit('update:modelValue', 'water')
+      await nextTick()
+      expect(isDirty()).toBe(true)
+      boardSelect.vm.$emit('update:modelValue', 'general')
+      await nextTick()
+      expect(isDirty()).toBe(false)
+
+      // Type toggle and revert
+      await wrapper.get('[data-testid="editor-type-question"]').trigger('click')
+      expect(isDirty()).toBe(true)
+      await wrapper.get('[data-testid="editor-type-discussion"]').trigger('click')
+      expect(isDirty()).toBe(false)
+
+      // View access select and revert
+      const accessSelect = selects.find(c => c.props('testId') === 'editor-view-access')!
+      accessSelect.vm.$emit('update:modelValue', 'VIP')
+      await nextTick()
+      expect(isDirty()).toBe(true)
+      accessSelect.vm.$emit('update:modelValue', 'PUBLIC')
+      await nextTick()
+      expect(isDirty()).toBe(false)
+
+      // Subject edit and revert
+      await wrapper.get('[data-testid="editor-subject"]').setValue('Changed subject')
+      expect(isDirty()).toBe(true)
+      await wrapper.get('[data-testid="editor-subject"]').setValue('Original subject')
+      expect(isDirty()).toBe(false)
+
+      // Tag add and remove
+      await wrapper.get('[data-testid="editor-tag-input"]').setValue('tag2')
+      await wrapper.get('[data-testid="editor-tag-input"]').trigger('keydown.enter')
+      expect(isDirty()).toBe(true)
+      const tagRemoveButtons = wrapper.findAll('button').filter(b => b.attributes('aria-label')?.includes('tag2'))
+      await tagRemoveButtons[0]!.trigger('click')
+      expect(isDirty()).toBe(false)
+
+      // Poll kind, duration, in-place option edit, and toggle
+      await wrapper.get('[data-testid="editor-poll-kind-multiple"]').trigger('click')
+      expect(isDirty()).toBe(true)
+      await wrapper.get('[data-testid="editor-poll-kind-single"]').trigger('click')
+      expect(isDirty()).toBe(false)
+
+      const durationSelect = wrapper.findAllComponents({ name: 'UMdSelect' }).find(c => c.props('testId') === 'editor-poll-duration')!
+      durationSelect.vm.$emit('update:modelValue', '7')
+      await nextTick()
+      expect(isDirty()).toBe(true)
+      durationSelect.vm.$emit('update:modelValue', '0')
+      await nextTick()
+      expect(isDirty()).toBe(false)
+
+      const pollOptionInputs = wrapper.findAll('[data-testid="forum-poll-card"] input[type="text"]')
+      await pollOptionInputs[0]!.setValue('Option A edited')
+      expect(isDirty()).toBe(true)
+      await pollOptionInputs[0]!.setValue('Option A')
+      expect(isDirty()).toBe(false)
+
+      await wrapper.get('[data-testid="editor-poll-toggle"]').setValue(false)
+      expect(isDirty()).toBe(true)
+      await wrapper.get('[data-testid="editor-poll-toggle"]').setValue(true)
+      expect(isDirty()).toBe(false)
+
+      // Cover image removal marks dirty, and saving draft resets baseline
+      await wrapper.get('.forum-field-cover button:not([data-testid="editor-cover-upload"])').trigger('click')
+      expect(isDirty()).toBe(true)
+
+      expect(stringifySpy).not.toHaveBeenCalled()
+
+      await wrapper.get('[data-testid="editor-save-draft"]').trigger('click')
+      await flushPromises()
+      expect(isDirty()).toBe(false)
+    } finally {
+      stringifySpy.mockRestore()
+    }
   })
 })
