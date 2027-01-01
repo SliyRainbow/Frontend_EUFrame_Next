@@ -94,7 +94,7 @@ test('readers search the dedicated catalog and navigate the document outline', a
   const reader = page.getByTestId('documentation-reader')
   await expect(reader.getByRole('heading', { level: 1 })).toHaveText('注册与登录')
   await expect(reader.locator('#document-section-2')).toHaveText('登录站点')
-  expect(await reader.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+  await expect.poll(() => reader.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
   await page.screenshot({ path: info.outputPath('documentation-reader.png'), scale: 'css' })
 })
 

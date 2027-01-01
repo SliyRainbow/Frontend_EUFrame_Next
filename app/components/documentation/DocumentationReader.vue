@@ -381,7 +381,7 @@ function handleBackToTop() {
 .documentation-mobile-bar::before {
   content: '';
   position: absolute;
-  inset: -1px 0 0;
+  inset: -1px 0;
   z-index: -1;
   pointer-events: none;
   box-shadow:
