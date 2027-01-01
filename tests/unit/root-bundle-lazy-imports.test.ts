@@ -44,6 +44,41 @@ describe('root entry lazy-loading regression guards', () => {
     expect(source).toContain('defineAsyncComponent(() => import(\'./ImageLightbox.vue\'))')
   })
 
+  it('keeps ImageLightbox out of static imports across detail, commerce, and editor views', () => {
+    const cases = [
+      {
+        file: 'app/pages/community/topic/[id].vue',
+        importPath: '../../../components/content/common/ImageLightbox.vue'
+      },
+      {
+        file: 'app/components/content/detail/GalleryImageCollection.vue',
+        importPath: '../common/ImageLightbox.vue'
+      },
+      {
+        file: 'app/components/content/detail/GameDetailHero.vue',
+        importPath: '../common/ImageLightbox.vue'
+      },
+      {
+        file: 'app/components/commerce/ProductImageGallery.vue',
+        importPath: '../content/common/ImageLightbox.vue'
+      },
+      {
+        file: 'app/components/commerce/EvaluationPhotos.vue',
+        importPath: '../content/common/ImageLightbox.vue'
+      },
+      {
+        file: 'app/components/content/editor/GameShowcaseEditor.vue',
+        importPath: '../common/ImageLightbox.vue'
+      }
+    ]
+
+    for (const { file, importPath } of cases) {
+      const source = readAppFile(file)
+      expect(source, file).not.toMatch(/^\s*import\s+[^\n]*ImageLightbox\.vue/m)
+      expect(source, file).toContain(`defineAsyncComponent(() => import('${importPath}'))`)
+    }
+  })
+
   it('keeps ImageCropperDialog out of static imports in AccountHero.vue and ShopAvatarField.vue', () => {
     for (const file of [
       'app/components/account/AccountHero.vue',

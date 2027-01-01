@@ -42,6 +42,8 @@ describe('gallery detail components', () => {
     expect(wrapper.findAll('[data-testid="gallery-detail-image"]')).toHaveLength(30)
     await finishImage(wrapper.findAll<HTMLImageElement>('img')[0]!)
     await wrapper.findAll('[data-testid="gallery-detail-image"]')[0]!.trigger('click')
+    await vi.dynamicImportSettled()
+    await nextTick()
     // get() 找不到即抛错，无需再断言 exists()
     const overlay = wrapper.get('dialog')
     expect(overlay.get('.image-lightbox__image').attributes('src')).toBe('/image-0.jpg')
@@ -92,6 +94,8 @@ describe('gallery detail components', () => {
     await finishImage(wrapper.get<HTMLImageElement>('img'), 200, 100)
     expect(frame.element.style.aspectRatio).toBe('200 / 100')
     await wrapper.get('[data-testid="gallery-detail-image"]').trigger('click')
+    await vi.dynamicImportSettled()
+    await nextTick()
     expect(wrapper.get('.image-lightbox__image').attributes('src')).toBe('/image-0.jpg')
   })
 
@@ -133,6 +137,8 @@ describe('gallery detail components', () => {
     expect(wrapper.findAll('[data-testid="gallery-detail-image"]')).toHaveLength(1)
     expect(wrapper.get('[data-testid="gallery-view-all-images"]').text()).toContain('3')
     await wrapper.get('[data-testid="gallery-view-all-images"]').trigger('click')
+    await vi.dynamicImportSettled()
+    await nextTick()
     const dialog = wrapper.get('dialog')
     await dialog.findAll('button.image-lightbox__step')[1]!.trigger('click')
     expect(dialog.get('.image-lightbox__image').attributes('src')).toBe('/image-1.jpg')
@@ -159,6 +165,8 @@ describe('gallery detail components', () => {
     const firstImg = wrapper.findAll<HTMLImageElement>('img')[0]!
     await finishImage(firstImg, 1200, 1600)
     await wrapper.findAll('[data-testid="gallery-detail-image"]')[0]!.trigger('click')
+    await vi.dynamicImportSettled()
+    await nextTick()
 
     const overlay = wrapper.get('dialog')
     await overlay.get('[data-testid="image-lightbox-toggle"]').trigger('click')

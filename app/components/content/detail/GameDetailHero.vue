@@ -5,17 +5,18 @@
  * 2. 含试玩视频或多张实机截图时，展示 16:9 主舞台与下方横向缩略图轨；截图保持静止浏览不自动乱跳，
  *    切换条目时自动暂停视频，点击任意截图可在全屏灯箱中连续检视全部图片。
  */
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import { useReducedMotion } from '../../../composables/ui/useReducedMotion'
 import { useTablist } from '../../../composables/ui/useTablist'
 import { safeImageUrl } from '../../../utils/safeUrl'
 import type { GameShowcaseItemView } from '../../../features/content/model/gameDetail'
 import { hasGameInfo, type GameInfoSummary } from '../../../features/content/presentation/gameInfo'
-import ImageLightbox from '../common/ImageLightbox.vue'
 import LoadErrorState from '../../ui/LoadErrorState.vue'
 import ShowcaseVideoPlayer from '../../media/ShowcaseVideoPlayer.vue'
 import GameInfoFacts from './GameInfoFacts.vue'
+
+const ImageLightbox = defineAsyncComponent(() => import('../common/ImageLightbox.vue'))
 
 const props = withDefaults(defineProps<{
   url?: string

@@ -98,6 +98,8 @@ describe('EvaluationItem', () => {
     expect(wrapper.findAll('[data-testid^="evaluation-photo-"]').filter(node => node.element.tagName === 'BUTTON')).toHaveLength(2)
 
     await wrapper.get('[data-testid="evaluation-photo-1"]').trigger('click')
+    await vi.dynamicImportSettled()
+    await nextTick()
     const viewer = wrapper.get('[data-testid="evaluation-photo-viewer"]')
     expect(viewer.element.tagName).toBe('DIALOG')
     expect(viewer.get('.image-lightbox__image').attributes('src')).toBe('https://cdn.example.com/b.png')
@@ -118,6 +120,7 @@ describe('EvaluationItem', () => {
     try {
       const thumbnail = wrapper.get('[data-testid="evaluation-photo-0"]')
       await thumbnail.trigger('click')
+      await vi.dynamicImportSettled()
       await nextTick()
       const viewer = wrapper.get('[data-testid="evaluation-photo-viewer"]')
       expect(viewer.get('.image-lightbox__image').attributes('src')).toBe('https://cdn.example.com/a.png')

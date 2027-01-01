@@ -4,11 +4,10 @@ import LoadErrorState from '../../../components/ui/LoadErrorState.vue'
  * 帖子详情复用文章布局、操作栏及作者卡。
  * 宽屏侧栏展示作者、版块和相关帖子；窄屏将侧栏信息排在正文与回复之间。
  */
-import { computed, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useI18n, useRoute, useRouter, navigateTo } from '#imports'
 import ContentDetailLayout from '../../../components/content/detail/ContentDetailLayout.vue'
 import ContentCoverBanner from '../../../components/content/detail/ContentCoverBanner.vue'
-import ImageLightbox from '../../../components/content/common/ImageLightbox.vue'
 import ArticleActionRail from '../../../components/content/common/ArticleActionRail.vue'
 import AuthorProfileCard from '../../../components/content/detail/AuthorProfileCard.vue'
 import CommentPanel from '../../../components/content/detail/CommentPanel.vue'
@@ -47,6 +46,8 @@ import { formatContentDate } from '../../../features/content/presentation/detail
 import { formatMessageTime } from '../../../utils/messageTime'
 import { routeParamId, isValidId } from '../../../utils/id'
 import { safeImageUrl } from '../../../utils/safeUrl'
+
+const ImageLightbox = defineAsyncComponent(() => import('../../../components/content/common/ImageLightbox.vue'))
 
 const route = useRoute()
 const router = useRouter()
