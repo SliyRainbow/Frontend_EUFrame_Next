@@ -204,15 +204,74 @@ describe('OrderLineEvaluationDialog', () => {
   })
 
   it('does not add an old photo to another line or continue uploading the old selection', async () => {
-    let finish!: (url: string) => void
-    uploader.upload.mockReturnValueOnce(new Promise((resolve) => { finish = resolve }))
+    let finishFirst!: (url: string) => void
+    let finishSecond!: (url: string) => void
+    uploader.upload
+      .mockReturnValueOnce(new Promise((resolve) => { finishFirst = resolve }))
+      .mockReturnValueOnce(new Promise((resolve) => { finishSecond = resolve }))
     const wrapper = mount(OrderLineEvaluationDialog, { props: { orderId: '42', line: line() }, global })
-    await pickFiles(wrapper, [image('old.png'), image('never-upload.png')])
+    await pickFiles(wrapper, [image('old-1.png'), image('old-2.png'), image('never-upload.png')])
     await wrapper.setProps({ line: line({ id: '1002' }) })
-    finish('https://cdn.example.com/old.png')
+    finishFirst('https://cdn.example.com/old-1.png')
+    finishSecond('https://cdn.example.com/old-2.png')
     await flushPromises()
     expect(wrapper.findAll('[data-testid^="order-evaluation-photo-remove-"]')).toHaveLength(0)
-    expect(uploader.upload).toHaveBeenCalledTimes(1)
+    expect(uploader.upload).toHaveBeenCalledTimes(2)
+    wrapper.unmount()
+  })
+
+  it('uploads up to 2 photos concurrently, preserves selection order, and keeps partial successes', async () => {
+    const resolves: Array<(url: string) => void> = []
+    const rejects: Array<(err: Error) => void> = []
+    let active = 0
+    let peak = 0
+    uploader.upload.mockImplementation(() => {
+      active += 1
+      peak = Math.max(peak, active)
+      return new Promise<string>((resolve, reject) => {
+        resolves.push((url) => { active -= 1; resolve(url) })
+        rejects.push((err) => { active -= 1; reject(err) })
+      })
+    })
+    evaluationApi.submitEvaluation.mockResolvedValue({ id: '9', orderLineId: '1001', score: 5 })
+    const wrapper = mount(OrderLineEvaluationDialog, { props: { orderId: '42', line: line() }, global })
+    await wrapper.get('[data-testid="evaluation-star-5"]').trigger('click')
+
+    const input = wrapper.get('[data-testid="order-evaluation-file"]')
+    Object.defineProperty(input.element, 'files', {
+      value: [image('1.png'), image('2.png'), image('bad.png'), image('4.png')],
+      configurable: true
+    })
+    await input.trigger('change')
+
+    expect(uploader.upload).toHaveBeenCalledTimes(2)
+    expect(active).toBe(2)
+
+    // Second finishes before first
+    resolves[1]!('https://cdn.example.com/2.png')
+    await flushPromises()
+    expect(uploader.upload).toHaveBeenCalledTimes(3)
+
+    // Third fails, first finishes
+    rejects[2]!(new Error('文件损坏'))
+    resolves[0]!('https://cdn.example.com/1.png')
+    await flushPromises()
+    expect(uploader.upload).toHaveBeenCalledTimes(4)
+
+    resolves[3]!('https://cdn.example.com/4.png')
+    await flushPromises()
+
+    expect(peak).toBe(2)
+    expect(feedback.error).toHaveBeenCalledTimes(1)
+    await submitButton(wrapper).trigger('click')
+    await flushPromises()
+    expect(evaluationApi.submitEvaluation.mock.calls[0]?.[2]).toMatchObject({
+      imageUrls: [
+        'https://cdn.example.com/1.png',
+        'https://cdn.example.com/2.png',
+        'https://cdn.example.com/4.png'
+      ]
+    })
     wrapper.unmount()
   })
 })

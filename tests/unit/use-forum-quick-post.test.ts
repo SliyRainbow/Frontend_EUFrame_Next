@@ -201,17 +201,76 @@ describe('quick forum publishing', () => {
 
   it('stops queued attachments after the account changes without altering the new draft', async () => {
     const { form } = setup()
-    const upload = deferred<string>()
-    api.upload.mockReturnValueOnce(upload.promise)
-    const adding = form.addImages([new File(['x'], 'first.png'), new File(['y'], 'second.png')])
+    const first = deferred<string>()
+    const second = deferred<string>()
+    api.upload
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise)
+    const adding = form.addImages([
+      new File(['x'], 'first.png'),
+      new File(['y'], 'second.png'),
+      new File(['z'], 'third.png')
+    ])
     session.sessionKey.value = 'B'
     form.title.value = '另一个账号的草稿'
-    upload.resolve('/api/v1/media/1/content')
+    first.resolve('/api/v1/media/1/content')
+    second.resolve('/api/v1/media/2/content')
     await adding
-    expect(api.upload).toHaveBeenCalledTimes(1)
+    expect(api.upload).toHaveBeenCalledTimes(2)
     expect(form.images.value).toEqual([])
     expect(form.title.value).toBe('另一个账号的草稿')
     expect(form.busy.value).toBe(false)
+  })
+
+  it('uploads up to 2 attachments concurrently, preserves selection and cover order, and retains partial successes', async () => {
+    const { form } = setup()
+    const gates = [deferred<string>(), deferred<string>(), deferred<string>(), deferred<string>()]
+    let active = 0
+    let peak = 0
+    api.upload.mockImplementation(async () => {
+      const gate = gates.shift()!
+      active += 1
+      peak = Math.max(peak, active)
+      try {
+        return await gate.promise
+      } finally {
+        active -= 1
+      }
+    })
+
+    const [g1, g2, g3, g4] = gates
+    const adding = form.addImages([
+      new File(['1'], '1.png'),
+      new File(['2'], '2.png'),
+      new File(['3'], 'bad.png'),
+      new File(['4'], '4.png')
+    ])
+
+    expect(api.upload).toHaveBeenCalledTimes(2)
+    expect(active).toBe(2)
+
+    // Second finishes before first
+    g2!.resolve('/api/v1/media/2/content')
+    await flushPromises()
+    expect(api.upload).toHaveBeenCalledTimes(3)
+
+    // Third fails, first finishes
+    g3!.reject(new Error('上传失败'))
+    g1!.resolve('/api/v1/media/1/content')
+    await flushPromises()
+    expect(api.upload).toHaveBeenCalledTimes(4)
+
+    g4!.resolve('/api/v1/media/4/content')
+    await adding
+
+    expect(peak).toBe(2)
+    expect(form.images.value.map(item => ({ name: item.name, state: item.state, url: item.url }))).toEqual([
+      { name: '1.png', state: 'ready', url: '/api/v1/media/1/content' },
+      { name: '2.png', state: 'ready', url: '/api/v1/media/2/content' },
+      { name: 'bad.png', state: 'failed', url: '' },
+      { name: '4.png', state: 'ready', url: '/api/v1/media/4/content' }
+    ])
+    expect(form.cover.value).toBe('/api/v1/media/1/content')
   })
 
   it('does not submit or upload without an authenticated session', async () => {

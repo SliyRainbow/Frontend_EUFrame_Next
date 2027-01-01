@@ -25,6 +25,7 @@ import {
 } from '../../features/commerce/model/evaluation'
 import type { OrderLine } from '../../features/commerce/model/order'
 import { textOf } from '../../utils/controlValue'
+import { batchUploadSlots } from '../../runtime/mediaUploadSlots.client'
 
 const props = withDefaults(defineProps<{
   orderId: string
@@ -52,12 +53,16 @@ const content = ref('')
 const imageUrls = ref<string[]>([])
 const anonymous = ref(false)
 const submitting = ref(false)
+const batchUploading = ref(false)
 const fileInput = ref<HTMLInputElement | null>(null)
 const { sessionKey } = useAuthSession()
 const owner = computed(() => JSON.stringify([sessionKey.value, props.orderId]))
 const identity = computed(() => JSON.stringify([owner.value, props.line?.id ?? null]))
 const requests = useRequestScope(identity)
-watch(identity, () => { submitting.value = false }, { flush: 'sync' })
+watch(identity, () => {
+  submitting.value = false
+  batchUploading.value = false
+}, { flush: 'sync' })
 
 /** 草稿属于哪一行：重开同一行保留，换一行才清空。 */
 let draftLineId: string | null = null
@@ -76,33 +81,47 @@ watch(() => props.line?.id, (id) => {
 }, { immediate: true, flush: 'sync' })
 
 const remainingSlots = computed(() => EVALUATION_MAX_IMAGES - imageUrls.value.length)
-const canSubmit = computed(() => props.line !== null && score.value >= 1 && !submitting.value && !uploading.value)
+const isUploading = computed(() => uploading.value || batchUploading.value)
+const canSubmit = computed(() => props.line !== null && score.value >= 1 && !submitting.value && !isUploading.value)
 
 async function pickImages(event: Event) {
   const input = event.target as HTMLInputElement
   const picked = [...(input.files ?? [])]
   input.value = ''
-  if (!props.line || uploading.value) return
-  const request = requests.begin()
+  if (!props.line || isUploading.value) return
   const accepted = picked.slice(0, remainingSlots.value)
   if (accepted.length < picked.length) {
     feedback.warning(t('pages.orders.evaluation.photoLimit', { max: EVALUATION_MAX_IMAGES }))
   }
-  // 逐张传：一张失败不影响其余几张，顺序也与选择顺序一致
+  if (!accepted.length) return
+  const request = requests.begin()
+  const results = Array.from<string | null>({ length: accepted.length }).fill(null)
+  batchUploading.value = true
+  // 限流并发传：一张失败不影响其余几张，落盘顺序与选择顺序一致
   try {
-    for (const file of accepted) {
-      if (!request.current()) return
-      try {
-        const url = await upload(file)
+    await Promise.all(accepted.map((file, index) =>
+      batchUploadSlots.run(async () => {
         if (!request.current()) return
-        if (imageUrls.value.length < EVALUATION_MAX_IMAGES) imageUrls.value = [...imageUrls.value, url]
-      } catch (error) {
-        if (!request.current() || isAbortError(error)) return
-        // 接口错误全局钩子已提示；类型/大小这类本地校验不经过钩子，要自己说
-        if (!(error instanceof ApiError)) feedback.error(error instanceof Error ? error : t('pages.orders.operationFailed'))
-      }
+        try {
+          const url = await upload(file)
+          if (!request.current()) return
+          results[index] = url
+        } catch (error) {
+          if (!request.current() || isAbortError(error)) return
+          // 接口错误全局钩子已提示；类型/大小这类本地校验不经过钩子，要自己说
+          if (!(error instanceof ApiError)) feedback.error(error instanceof Error ? error : t('pages.orders.operationFailed'))
+        }
+      })
+    ))
+    if (!request.current()) return
+    const uploaded = results.filter((url): url is string => url !== null)
+    if (uploaded.length) {
+      imageUrls.value = [...imageUrls.value, ...uploaded].slice(0, EVALUATION_MAX_IMAGES)
     }
-  } finally { request.finish() }
+  } finally {
+    if (request.current()) batchUploading.value = false
+    request.finish()
+  }
 }
 
 function removeImage(index: number) {
@@ -204,12 +223,12 @@ async function submit() {
             v-if="remainingSlots > 0"
             type="button"
             data-testid="order-evaluation-add-photo"
-            :disabled="uploading || undefined"
+            :disabled="isUploading || undefined"
             class="grid size-20 place-items-center rounded-xl border border-dashed border-slate-300 text-[var(--md-sys-color-on-surface-variant)] transition hover:border-[var(--md-sys-color-primary)] hover:text-[var(--md-sys-color-primary)] disabled:opacity-60 dark:border-slate-700"
             :aria-label="t('pages.orders.evaluation.addPhoto')"
             @click="fileInput?.click()"
           >
-            <UIcon :name="uploading ? 'i-lucide-loader-2' : 'i-lucide-image-plus'" :class="['size-5', uploading && 'animate-spin']" />
+            <UIcon :name="isUploading ? 'i-lucide-loader-2' : 'i-lucide-image-plus'" :class="['size-5', isUploading && 'animate-spin']" />
           </button>
           <input
             ref="fileInput"
@@ -327,12 +346,12 @@ async function submit() {
             v-if="remainingSlots > 0"
             type="button"
             data-testid="order-evaluation-add-photo"
-            :disabled="uploading || undefined"
+            :disabled="isUploading || undefined"
             class="grid size-20 place-items-center rounded-[var(--md-sys-shape-small)] border border-dashed border-[var(--md-sys-color-outline)] text-[var(--md-sys-color-on-surface-variant)] transition hover:text-[var(--md-sys-color-primary)] disabled:opacity-60"
             :aria-label="t('pages.orders.evaluation.addPhoto')"
             @click="fileInput?.click()"
           >
-            <UIcon :name="uploading ? 'i-lucide-loader-2' : 'i-lucide-image-plus'" :class="['size-6', uploading && 'animate-spin']" />
+            <UIcon :name="isUploading ? 'i-lucide-loader-2' : 'i-lucide-image-plus'" :class="['size-6', isUploading && 'animate-spin']" />
           </button>
           <input
             ref="fileInput"

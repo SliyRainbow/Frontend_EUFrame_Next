@@ -4,7 +4,7 @@
  *
  * 列表与加载状态由父级提供，提交、点赞和回复通过事件交由页面协调。
  */
-import { computed, nextTick, ref, useId, watch } from 'vue'
+import { computed, nextTick, onScopeDispose, ref, useId, watch } from 'vue'
 import { useI18n } from '#imports'
 import type { ArticleCommentView } from '../../../features/content/api/articleDetail'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
@@ -19,6 +19,7 @@ import { isAbortError } from '../../../utils/abortError'
 import { resolveActionErrorMessage } from '../../../utils/errorMessage'
 import { safeImageUrl } from '../../../utils/safeUrl'
 import { vImageFailure } from '../../../utils/imageFailure'
+import { batchUploadSlots } from '../../../runtime/mediaUploadSlots.client'
 import type { ArticleCommentSubmitPayload, CommentSubmitResult } from '../../../composables/content/useArticleComments'
 import CommentThreadItem from './CommentThreadItem.vue'
 import { usePublicAppearances } from '../../../composables/decoration/usePublicAppearances'
@@ -182,12 +183,18 @@ const placeholder = computed(() => !creationAllowed.value
 // ---------- 贴图与代码块（仅论坛的多行编辑框） ----------
 
 const { uploading, upload, accept: imageAccept } = useFileUpload()
+const batchUploading = ref(false)
+const isUploading = computed(() => uploading.value || batchUploading.value)
 const feedback = useFeedback()
 const fileInputRef = ref<HTMLInputElement | null>(null)
 const { el: draftTextareaRef, resize: resizeDraft } = useAutoGrowTextarea(draft)
+let disposed = false
+onScopeDispose(() => {
+  disposed = true
+})
 
 const isSubmitting = computed(() => Boolean(props.submitting) || localSubmitting.value)
-const isBusy = computed(() => isSubmitting.value || uploading.value)
+const isBusy = computed(() => isSubmitting.value || isUploading.value)
 
 // 只贴图不写字也是一条有效回复
 const buttonDisabled = computed(() => !creationAllowed.value || isBusy.value
@@ -252,14 +259,33 @@ async function pickImages(event: Event) {
   const input = event.target as HTMLInputElement
   const files = [...(input.files ?? [])]
   input.value = ''
-  for (const file of files) {
-    try {
-      attachments.value = [...attachments.value, await upload(file)]
-    } catch (error) {
-      if (isAbortError(error)) return
-      // 接口错误全局钩子已提示；格式、大小这类本地预检不经过钩子，要自己说
-      if (!(error instanceof ApiError)) feedback.error(error instanceof Error ? error : String(error))
-    }
+  if (!files.length || isUploading.value) return
+  const results = Array.from<string | null>({ length: files.length }).fill(null)
+  let aborted = false
+  batchUploading.value = true
+  try {
+    await Promise.all(files.map((file, index) =>
+      batchUploadSlots.run(async () => {
+        if (disposed || aborted) return
+        try {
+          const url = await upload(file)
+          if (disposed || aborted) return
+          results[index] = url
+        } catch (error) {
+          if (isAbortError(error)) {
+            aborted = true
+            return
+          }
+          // 接口错误全局钩子已提示；格式、大小这类本地预检不经过钩子，要自己说
+          if (!disposed && !(error instanceof ApiError)) feedback.error(error instanceof Error ? error : String(error))
+        }
+      })
+    ))
+    if (disposed || aborted) return
+    const uploaded = results.filter((url): url is string => url !== null)
+    if (uploaded.length) attachments.value = [...attachments.value, ...uploaded]
+  } finally {
+    if (!disposed) batchUploading.value = false
   }
 }
 
@@ -538,13 +564,13 @@ watch(
               <button
                 type="button"
                 data-testid="comment-attach-image"
-                :disabled="!creationAllowed || uploading || isSubmitting"
+                :disabled="!creationAllowed || isUploading || isSubmitting"
                 :title="t('common.commentEditor.attachImage')"
                 :aria-label="t('common.commentEditor.attachImage')"
                 class="grid size-8 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:bg-slate-800"
                 @click="fileInputRef?.click()"
               >
-                <UIcon :name="uploading ? 'i-lucide-loader-2' : 'i-lucide-image'" :class="['size-5', uploading && 'animate-spin']" />
+                <UIcon :name="isUploading ? 'i-lucide-loader-2' : 'i-lucide-image'" :class="['size-5', isUploading && 'animate-spin']" />
               </button>
               <input
                 ref="fileInputRef"
