@@ -1,4 +1,5 @@
 import { computed, ref, toValue, useId, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
+import { sanitizeAriaIdSegment } from './ariaHelpers'
 
 export interface ComboboxInputAttrs {
   'role': 'combobox'
@@ -60,13 +61,7 @@ export interface UseComboboxReturn {
 /**
  * Sanitizes an ID segment so generated DOM IDs remain valid CSS selectors and HTML IDs.
  */
-export function sanitizeComboboxSegment(segment: string | number): string {
-  const normalized = String(segment)
-    .trim()
-    .replace(/[^a-zA-Z0-9_-]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-  return normalized || 'item'
-}
+export const sanitizeComboboxSegment = sanitizeAriaIdSegment
 
 /**
  * Shared WAI-ARIA APG Combobox Pattern composable:
