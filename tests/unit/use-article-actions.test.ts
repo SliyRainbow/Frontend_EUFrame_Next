@@ -133,4 +133,41 @@ describe('useArticleActions', () => {
 
     picker.closeCollectionPicker()
   })
+
+  it('preserves an in-flight or synced refresh when initialize is called for the same identity', async () => {
+    let resolveStatus!: (value: { liked: boolean, collected: boolean }) => void
+    let capturedSignal: AbortSignal | undefined
+    const onStatusChange = vi.fn()
+    const scope = effectScope()
+    const state = scope.run(() => useArticleActions({
+      articleId: '7',
+      actions: ref([]),
+      isAuthenticated: true,
+      initialStatus: () => ({ liked: false, collected: false }),
+      onStatusChange,
+      services: {
+        fetchStatus: (_id, options) => {
+          capturedSignal = options?.signal
+          return new Promise((resolve) => { resolveStatus = resolve })
+        },
+        setLike: vi.fn(async () => true),
+        setCollect: vi.fn(async () => true)
+      }
+    }))!
+
+    const loading = state.refresh()
+    state.initialize()
+    expect(capturedSignal?.aborted).toBe(false)
+
+    resolveStatus({ liked: true, collected: false })
+    await loading
+    expect(state.activeKeys.value).toEqual(['like'])
+
+    // Subsequent initialize() for the same identity must not overwrite synced status
+    onStatusChange.mockClear()
+    state.initialize()
+    expect(state.activeKeys.value).toEqual(['like'])
+    expect(onStatusChange).toHaveBeenCalledWith({ liked: true, collected: false })
+    scope.stop()
+  })
 })
