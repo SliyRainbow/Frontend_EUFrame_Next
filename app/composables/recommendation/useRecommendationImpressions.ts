@@ -17,12 +17,14 @@ function sameTracking(a: RecommendationTracking | undefined, b: RecommendationTr
   return a.batchId === b.batchId && a.type === b.type && a.category === b.category
 }
 
-function collectCards(node: Node): Element[] {
-  if (typeof Element === 'undefined' || !(node instanceof Element)) return []
-  const cards: Element[] = []
-  if (node.matches(CARD_SELECTOR)) cards.push(node)
-  cards.push(...node.querySelectorAll(CARD_SELECTOR))
-  return cards
+function forEachCard(node: Node, visit: (card: Element) => void) {
+  if (typeof Element === 'undefined' || !(node instanceof Element)) return
+  if (node.matches(CARD_SELECTOR)) visit(node)
+  if (node.childElementCount > 0) {
+    for (const card of node.querySelectorAll(CARD_SELECTOR)) {
+      visit(card)
+    }
+  }
 }
 
 /** 一个列表共用一个观察器；卡片至少半数可见且持续一秒后批量上报真实曝光。 */
@@ -125,17 +127,19 @@ export function useRecommendationImpressions(root: Ref<HTMLElement | null>, item
   function handleMutations(records: MutationRecord[]) {
     const container = root.value
     if (!container || !observer) return
+    const handleRemovedCard = (card: Element) => {
+      if (!container.contains(card)) unobserveCard(card)
+    }
+    const handleAddedCard = (card: Element) => {
+      if (container.contains(card)) observeCard(card)
+    }
     for (const record of records) {
       for (const node of record.removedNodes) {
-        for (const card of collectCards(node)) {
-          if (!container.contains(card)) unobserveCard(card)
-        }
+        forEachCard(node, handleRemovedCard)
       }
       if (trackedItems.length === 0) continue
       for (const node of record.addedNodes) {
-        for (const card of collectCards(node)) {
-          if (container.contains(card)) observeCard(card)
-        }
+        forEachCard(node, handleAddedCard)
       }
     }
   }
