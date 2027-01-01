@@ -5,14 +5,15 @@
  * 采用首次激活挂载 + `v-show` 保活切换，确保用户在页签间核对参数时不会丢失一次性签发的
  * `clientSecret` / `PAT` 明文，同时避免切回已访问页签时重复触发列表请求。
  */
-import { reactive, ref } from 'vue'
+import { defineAsyncComponent, reactive, ref } from 'vue'
 import { useI18n } from '#imports'
 import { documentationRoutes } from '../../config/documentation'
 import { useSeo } from '../../composables/ui/useSeo'
 import { useTablist } from '../../composables/ui/useTablist'
-import DeveloperAuthorizedAppsPanel from '../../components/account/developer/DeveloperAuthorizedAppsPanel.vue'
 import DeveloperOAuthAppsPanel from '../../components/account/developer/DeveloperOAuthAppsPanel.vue'
-import DeveloperPersonalTokensPanel from '../../components/account/developer/DeveloperPersonalTokensPanel.vue'
+
+const DeveloperAuthorizedAppsPanel = defineAsyncComponent(() => import('../../components/account/developer/DeveloperAuthorizedAppsPanel.vue'))
+const DeveloperPersonalTokensPanel = defineAsyncComponent(() => import('../../components/account/developer/DeveloperPersonalTokensPanel.vue'))
 
 type CredentialTab = 'applications' | 'tokens' | 'authorized'
 
