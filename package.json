@@ -33,7 +33,7 @@
     "@material/web": "^2.5.0",
     "@nuxtjs/color-mode": "^4.2.0",
     "@nuxtjs/i18n": "10.8.0",
-    "@pinia/nuxt": "^0.11.3",
+    "@pinia/nuxt": "^1.0.4",
     "@stomp/stompjs": "^7.5.0",
     "@tiptap/starter-kit": "3.35.3",
     "@tiptap/vue-3": "3.35.3",
@@ -41,6 +41,7 @@
     "artplayer-plugin-danmuku": "^5.3.0",
     "echarts": "6.1.0",
     "gsap": "^3.15.1",
+    "h3": "^1.15.11",
     "htmlparser2": "^12.0.0",
     "nuxt": "4.7.1",
     "nuxt-security": "2.7.0",
@@ -66,9 +67,9 @@
     "happy-dom": "21.0.4",
     "lefthook": "^2.3.3",
     "tailwindcss": "^4.3.3",
-    "typescript": "^7.1.2",
-    "vite": "7.3.8",
-    "vitest": "4.1.12",
+    "typescript": "^6.0.3",
+    "vite": "8.4.6",
+    "vitest": "5.1.2",
     "vue-tsc": "^3.4.5"
   },
   "overrides": {
@@ -78,13 +79,10 @@
     "fontless": {
       "esbuild": "0.28.1"
     },
-    "glob": "14.0.6",
-    "minimatch": "11.0.12",
+    "glob": "15.0.20",
+    "minimatch": "11.0.33",
     "semver": "7.8.6",
-    "nuxt": {
-      "vite": "8.3.7"
-    },
-    "tar": "8.1.7",
+    "tar": "8.2.3",
     "websocket-driver": "0.8.3"
   }
 }

@@ -33,6 +33,7 @@ export NUXT_PUBLIC_WS_BASE=http://127.0.0.1:8080
 export NUXT_PUBLIC_SITE_URL=https://ci.invalid
 ```
 
+- 依赖安装与锁文件校验（不加 `--legacy-peer-deps` 或 `--force`）：`npm ci`（快速验证锁文件与 peer 依赖兼容性可执行 `npm ci --dry-run`）
 - 依赖安全审计：`npm run audit:dependencies`
 - 代码规范与格式检查（零警告 + `@nuxt/eslint` 样式规则）：`npm run lint`（自动修复可执行 `npm run lint:fix`；若更新了 `nuxt.config.ts` 中的 ESLint 配置，请先执行 `rm -f .nuxt/eslint.config.mjs && npx nuxt prepare`）
 - 应用与测试类型检查：`NODE_OPTIONS=--max-old-space-size=3072 npm run typecheck`
