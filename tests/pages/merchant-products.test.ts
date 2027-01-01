@@ -6,11 +6,16 @@
  * 2. 一体化工作台对既有分类、主图图册（首图即封面）、参数表、富文本详情与规格标识的无损往返；
  * 3. 单规格一步上架、多规格批量填充与编码判重、媒体库选图及停用分类兜底规则。
  */
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { flushPromises, mount } from '@vue/test-utils'
 import { navigateTo, resetNuxtImportMocks } from '#imports'
 import ContentRichTextEditor from '../../app/components/content/editor/ContentRichTextEditor.vue'
 import MediaAssetLibraryDialog from '../../app/components/content/editor/MediaAssetLibraryDialog.vue'
+import MerchantProductDiscountDialog from '../../app/components/merchant/MerchantProductDiscountDialog.vue'
 import MerchantProductEditorForm from '../../app/components/merchant/MerchantProductEditorForm.vue'
+import MerchantQuickSkuDialog from '../../app/components/merchant/MerchantQuickSkuDialog.vue'
+import ModalDialog from '../../app/components/ui/ModalDialog.vue'
 import MerchantProductsPage from '../../app/pages/merchant/products/index.vue'
 import { useMerchantWorkspace } from '../../app/composables/commerce/useMerchantWorkspace'
 import type { ProductWorkspaceInput } from '../../app/features/commerce/api/merchantProduct'
@@ -65,6 +70,16 @@ const mediaCatalogApi = vi.hoisted(() => ({ listMediaAssets: vi.fn() }))
 vi.mock('../../app/features/media/api/assets', async importOriginal => ({
   ...(await importOriginal<typeof import('../../app/features/media/api/assets')>()),
   ...mediaCatalogApi
+}))
+
+const merchantPromotionApi = vi.hoisted(() => ({
+  fetchProductDiscount: vi.fn(),
+  saveProductDiscount: vi.fn(),
+  cancelProductDiscount: vi.fn()
+}))
+vi.mock('../../app/features/commerce/api/merchantPromotion', async importOriginal => ({
+  ...(await importOriginal<typeof import('../../app/features/commerce/api/merchantPromotion')>()),
+  ...merchantPromotionApi
 }))
 
 const CATEGORIES = [
@@ -315,6 +330,32 @@ describe('merchant products list · actions, deletion and suspended shop', () =>
     shop.products = []
     shop.deleteProduct.mockReset().mockResolvedValue(true)
     shop.saveSku.mockReset().mockResolvedValue(product())
+    merchantPromotionApi.fetchProductDiscount.mockReset().mockResolvedValue(null)
+    merchantPromotionApi.saveProductDiscount.mockReset().mockImplementation(
+      async (productId: string, input: Record<string, unknown>) => ({ productId, ...input })
+    )
+    merchantPromotionApi.cancelProductDiscount.mockReset().mockResolvedValue(undefined)
+  })
+
+  it('lazy-loads MerchantQuickSkuDialog and MerchantProductDiscountDialog with latch guards', () => {
+    const source = readFileSync(resolve(process.cwd(), 'app/pages/merchant/products/index.vue'), 'utf8')
+    expect(source).not.toMatch(/^\s*import\s+[^\n]*MerchantQuickSkuDialog\.vue/m)
+    expect(source).not.toMatch(/^\s*import\s+[^\n]*MerchantProductDiscountDialog\.vue/m)
+    expect(source).toContain('defineAsyncComponent(() => import(\'../../../components/merchant/MerchantQuickSkuDialog.vue\'))')
+    expect(source).toContain('defineAsyncComponent(() => import(\'../../../components/merchant/MerchantProductDiscountDialog.vue\'))')
+    expect(source).toMatch(/<MerchantQuickSkuDialog\b[^>]*\bv-if="quickSkuMounted"/)
+    expect(source).toMatch(/<MerchantProductDiscountDialog\b[^>]*\bv-if="discountDialogMounted"/)
+  })
+
+  it('skips mounting quick SKU and product discount dialogs on initial render', async () => {
+    shop.products = [product({ id: '31', status: 'LISTED' })]
+    const wrapper = mount(MerchantProductsPage, { global })
+    await flushPromises()
+
+    expect(wrapper.findComponent(MerchantQuickSkuDialog).exists()).toBe(false)
+    expect(wrapper.findComponent(MerchantProductDiscountDialog).exists()).toBe(false)
+    expect(wrapper.findAllComponents(ModalDialog)).toHaveLength(1)
+    expect(merchantPromotionApi.fetchProductDiscount).not.toHaveBeenCalled()
   })
 
   it('navigates to dedicated create/edit pages and allows deleting delisted/draft products only', async () => {
@@ -349,8 +390,11 @@ describe('merchant products list · actions, deletion and suspended shop', () =>
     const wrapper = mount(MerchantProductsPage, { global })
     await flushPromises()
 
+    expect(wrapper.findComponent(MerchantQuickSkuDialog).exists()).toBe(false)
+
     await wrapper.get('[data-testid="merchant-products-quick-sku-901"]').trigger('click')
     await flushPromises()
+    expect(wrapper.findComponent(MerchantQuickSkuDialog).exists()).toBe(true)
     await typeInto(wrapper, 'merchant-quick-sku-amount', '29.90')
     await typeInto(wrapper, 'merchant-quick-sku-stock', '88')
     await wrapper.get('[data-testid="merchant-quick-sku-save"]').trigger('click')
@@ -361,6 +405,44 @@ describe('merchant products list · actions, deletion and suspended shop', () =>
       priceAmount: '29.90',
       stockQuantity: 88
     }))
+    // 关闭后保持已挂载状态（latch-mount），不触发重复卸载/重建
+    expect(wrapper.findComponent(MerchantQuickSkuDialog).exists()).toBe(true)
+    expect(wrapper.find('[data-testid="merchant-quick-sku-dialog"]').exists()).toBe(false)
+  })
+
+  it('lazy-mounts the product discount dialog on first open and submits updates', async () => {
+    merchantPromotionApi.fetchProductDiscount.mockResolvedValue({
+      productId: '31',
+      name: '限时特惠',
+      rate: '0.80',
+      startsAt: '2025-10-01T00:00:00Z',
+      endsAt: null
+    })
+    shop.products = [product({ id: '31', status: 'LISTED' })]
+    const wrapper = mount(MerchantProductsPage, { global })
+    await flushPromises()
+
+    expect(wrapper.findComponent(MerchantProductDiscountDialog).exists()).toBe(false)
+    expect(merchantPromotionApi.fetchProductDiscount).not.toHaveBeenCalled()
+
+    await wrapper.get('[data-testid="merchant-products-product-discount-31"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.findComponent(MerchantProductDiscountDialog).exists()).toBe(true)
+    expect(wrapper.find('[data-testid="merchant-product-discount-dialog"]').exists()).toBe(true)
+    expect(merchantPromotionApi.fetchProductDiscount).toHaveBeenCalledWith('31', expect.anything())
+
+    await typeInto(wrapper, 'merchant-product-discount-name', '周年直降')
+    await wrapper.get('[data-testid="merchant-product-discount-save"]').trigger('click')
+    await flushPromises()
+
+    expect(merchantPromotionApi.saveProductDiscount).toHaveBeenCalledWith('31', expect.objectContaining({
+      name: '周年直降',
+      rate: '0.80',
+      endsAt: null
+    }), expect.anything())
+    expect(wrapper.findComponent(MerchantProductDiscountDialog).exists()).toBe(true)
+    expect(wrapper.find('[data-testid="merchant-product-discount-dialog"]').exists()).toBe(false)
   })
 
   it('leaves a suspended shop a read-only list and falls back on broken cover images', async () => {
