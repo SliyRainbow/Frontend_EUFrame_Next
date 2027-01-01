@@ -6,7 +6,7 @@
  * 开关放在历史上面：暂停记录、清空历史，都在看得见这些记录的地方做；个性化推荐的开关在推荐设置里。
  * 两份数据都是私人的，只在浏览器里取（见 useViewHistory）。
  */
-import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n } from '#imports'
 import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
@@ -16,6 +16,7 @@ import ViewHistoryList from '../../components/recommendation/ViewHistoryList.vue
 import ModalDialog from '../../components/ui/ModalDialog.vue'
 import { useRecommendationPrivacy } from '../../composables/recommendation/useRecommendationPrivacy'
 import { useViewHistory } from '../../composables/recommendation/useViewHistory'
+import { useDebouncedTimer } from '../../composables/ui/useDebouncedTimer'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useSeo } from '../../composables/ui/useSeo'
 import {
@@ -40,14 +41,7 @@ const history = useViewHistory()
 const privacy = useRecommendationPrivacy()
 const confirmingClear = ref(false)
 const keywordInput = ref('')
-let searchTimer: ReturnType<typeof setTimeout> | null = null
-
-function cancelScheduledSearch() {
-  if (searchTimer !== null) {
-    clearTimeout(searchTimer)
-    searchTimer = null
-  }
-}
+const { schedule: scheduleSearch, cancel: cancelScheduledSearch } = useDebouncedTimer(SEARCH_DEBOUNCE_MS)
 
 const { sessionKey } = useAuthSession()
 watch(sessionKey, () => {
@@ -55,8 +49,6 @@ watch(sessionKey, () => {
   cancelScheduledSearch()
   keywordInput.value = ''
 }, { flush: 'sync' })
-
-onScopeDispose(cancelScheduledSearch)
 
 const loadFailed = computed(() => history.error.value !== null)
 const navigationDisabled = computed(() => history.pending.value || history.clearing.value || history.removing.value.length > 0)
@@ -73,11 +65,9 @@ function selectType(nextType: ViewHistoryMediaType | null) {
 function onKeywordInput(value: string) {
   const clamped = value.slice(0, VIEW_HISTORY_MAX_KEYWORD_LENGTH)
   keywordInput.value = clamped
-  cancelScheduledSearch()
-  searchTimer = setTimeout(() => {
-    searchTimer = null
+  scheduleSearch(() => {
     void history.setKeyword(clamped)
-  }, SEARCH_DEBOUNCE_MS)
+  })
 }
 
 function onKeywordSubmit(value: string) {
