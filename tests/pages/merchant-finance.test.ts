@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { apiProblem } from '../fixtures/api-problem'
 /**
  * 商户平台的资金页。
@@ -108,6 +110,13 @@ async function mountPage() {
   return wrapper
 }
 
+/** 首次打开懒加载弹窗：点击触发后等待异步组件解析完成。 */
+async function openDialog(wrapper: VueWrapper, triggerTestId: string) {
+  await wrapper.get(`[data-testid="${triggerTestId}"]`).trigger('click')
+  await vi.dynamicImportSettled()
+  await flushPromises()
+}
+
 /** 驱动 Material Web 文本框：与站内其它表单测试同一手法。 */
 async function fill(wrapper: VueWrapper, testId: string, value: string) {
   const field = wrapper.get(`[data-testid="${testId}"]`)
@@ -183,11 +192,55 @@ describe('MerchantFinancePage', () => {
     wrapper.unmount()
   })
 
+  it('lazy-loads payout account form and withdrawal dialog via defineAsyncComponent with v-if latch guards', () => {
+    const source = readFileSync(resolve(process.cwd(), 'app/pages/merchant/finance.vue'), 'utf8')
+    expect(source).not.toMatch(/^\s*import\s+[^\n]*MerchantPayoutAccountForm\.vue/m)
+    expect(source).not.toMatch(/^\s*import\s+[^\n]*MerchantWithdrawalDialog\.vue/m)
+    expect(source).toContain('defineAsyncComponent(() => import(\'../../components/merchant/MerchantPayoutAccountForm.vue\'))')
+    expect(source).toContain('defineAsyncComponent(() => import(\'../../components/merchant/MerchantWithdrawalDialog.vue\'))')
+    expect(source).toMatch(/<MerchantPayoutAccountForm\b[^>]*\bv-if="accountFormMounted"/)
+    expect(source).toMatch(/<MerchantWithdrawalDialog\b[^>]*\bv-if="withdrawalDialogMounted && account && funds && policy"/)
+  })
+
+  it('defers mounting both finance dialogs until first open and keeps them mounted after close', async () => {
+    const wrapper = await mountPage()
+    await vi.dynamicImportSettled()
+    await flushPromises()
+
+    expect(wrapper.findComponent({ name: 'MerchantPayoutAccountForm' }).exists()).toBe(false)
+    expect(wrapper.findComponent({ name: 'MerchantWithdrawalDialog' }).exists()).toBe(false)
+
+    // 打开收款账户弹窗：仅挂载收款账户弹窗，提现弹窗仍未挂载
+    await openDialog(wrapper, 'merchant-finance-account-edit')
+    expect(wrapper.findComponent({ name: 'MerchantPayoutAccountForm' }).exists()).toBe(true)
+    expect(wrapper.find('[data-testid="merchant-payout-account-dialog"]').exists()).toBe(true)
+    expect(wrapper.findComponent({ name: 'MerchantWithdrawalDialog' }).exists()).toBe(false)
+
+    // 关闭后保持挂载（锁存），弹窗内容收起
+    await wrapper.get('[data-testid="merchant-payout-account-dialog"] button.ui-dialog-btn--text').trigger('click')
+    expect(wrapper.find('[data-testid="merchant-payout-account-dialog"]').exists()).toBe(false)
+    expect(wrapper.findComponent({ name: 'MerchantPayoutAccountForm' }).exists()).toBe(true)
+
+    // 打开提现弹窗：解析并挂载，关闭后同样保持挂载以保留未提交金额
+    await openDialog(wrapper, 'merchant-finance-apply')
+    expect(wrapper.findComponent({ name: 'MerchantWithdrawalDialog' }).exists()).toBe(true)
+    expect(wrapper.find('[data-testid="merchant-withdrawal-dialog"]').exists()).toBe(true)
+    await fill(wrapper, 'merchant-withdrawal-amount', '120')
+    await wrapper.get('[data-testid="merchant-withdrawal-dialog"] button.ui-dialog-btn--text').trigger('click')
+    expect(wrapper.find('[data-testid="merchant-withdrawal-dialog"]').exists()).toBe(false)
+    expect(wrapper.findComponent({ name: 'MerchantWithdrawalDialog' }).exists()).toBe(true)
+
+    // 再次打开时草稿金额仍在
+    await wrapper.get('[data-testid="merchant-finance-apply"]').trigger('click')
+    expect(fieldValue(wrapper, 'merchant-withdrawal-amount')).toBe('120')
+    wrapper.unmount()
+  })
+
   it('clears a payout form on logout and ignores the previous save result', async () => {
     let resolve!: (value: PayoutAccount) => void
     api.savePayoutAccount.mockReturnValue(new Promise((res) => { resolve = res }))
     const wrapper = await mountPage()
-    await wrapper.get('[data-testid="merchant-finance-account-edit"]').trigger('click')
+    await openDialog(wrapper, 'merchant-finance-account-edit')
     await fill(wrapper, 'merchant-payout-account-holder', '旧账户')
     await fill(wrapper, 'merchant-payout-account-no', 'old@example.test')
     await fill(wrapper, 'merchant-payout-account-password', 'FixturePassword1234')
@@ -250,7 +303,7 @@ describe('MerchantFinancePage', () => {
     expect(blocker.attributes('data-blocker')).toBe('accountMissing')
     expect(blocker.text()).toContain('还没有设置收款账户')
 
-    await wrapper.get('[data-testid="merchant-finance-blocker-account"]').trigger('click')
+    await openDialog(wrapper, 'merchant-finance-blocker-account')
     const dialog = wrapper.get('[data-testid="merchant-payout-account-dialog"]')
     expect(dialog.attributes('aria-label')).toBe('设置收款账户')
     expect(dialog.text()).toContain('保存后不再显示完整账号；修改不影响已经申请的提现')
@@ -302,7 +355,7 @@ describe('MerchantFinancePage', () => {
     api.requestWithdrawal.mockResolvedValue(created)
     const wrapper = await mountPage()
 
-    await wrapper.get('[data-testid="merchant-finance-apply"]').trigger('click')
+    await openDialog(wrapper, 'merchant-finance-apply')
     const dialog = wrapper.get('[data-testid="merchant-withdrawal-dialog"]')
     expect(dialog.get('[data-testid="merchant-withdrawal-account"]').text()).toContain('支付宝 **** 6789')
     expect(dialog.get('[data-testid="merchant-withdrawal-available"]').text()).toContain('¥275.00')
@@ -347,7 +400,7 @@ describe('MerchantFinancePage', () => {
   it('fills in the whole available amount in one tap', async () => {
     const wrapper = await mountPage()
 
-    await wrapper.get('[data-testid="merchant-finance-apply"]').trigger('click')
+    await openDialog(wrapper, 'merchant-finance-apply')
     await wrapper.get('[data-testid="merchant-withdrawal-all"]').trigger('click')
 
     expect(fieldValue(wrapper, 'merchant-withdrawal-amount')).toBe('275.00')
@@ -358,7 +411,7 @@ describe('MerchantFinancePage', () => {
     api.requestWithdrawal.mockRejectedValue(conflict('commerce.withdrawal.pending_exists', '已有一笔提现在等平台处理，处理完再申请'))
     const wrapper = await mountPage()
 
-    await wrapper.get('[data-testid="merchant-finance-apply"]').trigger('click')
+    await openDialog(wrapper, 'merchant-finance-apply')
     await fill(wrapper, 'merchant-withdrawal-amount', '150')
     api.fetchSettlementSummary.mockResolvedValue(funds({ withdrawingAmount: '150', availableAmount: '125' }))
     api.fetchWithdrawals.mockResolvedValue(pageOf([withdrawal({ id: '7', amount: '150' })]))

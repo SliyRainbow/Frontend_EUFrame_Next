@@ -5,13 +5,11 @@ import LoadErrorState from '../../components/ui/LoadErrorState.vue'
  *
  * 申请提现按资金、账户和政策共同判定，操作后刷新相关数据；店铺暂停经营不限制资金查询和合规提现。
  */
-import { computed, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, shallowRef, watch } from 'vue'
 import { definePageMeta, useI18n, useRuntimeConfig } from '#imports'
 import PageHeader from '../../components/ui/PageHeader.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
-import MerchantPayoutAccountForm from '../../components/merchant/MerchantPayoutAccountForm.vue'
 import MerchantSettlementRecord from '../../components/merchant/MerchantSettlementRecord.vue'
-import MerchantWithdrawalDialog from '../../components/merchant/MerchantWithdrawalDialog.vue'
 import MerchantWithdrawalRecord from '../../components/merchant/MerchantWithdrawalRecord.vue'
 import PaginationBar from '../../components/shared/PaginationBar.vue'
 import ModalDialog from '../../components/ui/ModalDialog.vue'
@@ -45,6 +43,9 @@ import {
 } from '../../features/commerce/presentation/merchantFinance'
 
 definePageMeta({ layout: 'merchant', middleware: ['merchant'] })
+
+const MerchantPayoutAccountForm = defineAsyncComponent(() => import('../../components/merchant/MerchantPayoutAccountForm.vue'))
+const MerchantWithdrawalDialog = defineAsyncComponent(() => import('../../components/merchant/MerchantWithdrawalDialog.vue'))
 
 const { t } = useI18n()
 const feedback = useFeedback()
@@ -209,7 +210,15 @@ function onTabChange(event: Event) {
 // ---------------------------------------------------------------------------
 
 const accountFormOpen = ref(false)
+const accountFormMounted = ref(false)
 const withdrawalOpen = ref(false)
+const withdrawalDialogMounted = ref(false)
+watch(accountFormOpen, (open) => {
+  if (open) accountFormMounted.value = true
+}, { flush: 'sync' })
+watch(withdrawalOpen, (open) => {
+  if (open) withdrawalDialogMounted.value = true
+}, { flush: 'sync' })
 /** 正在确认撤回的那一笔。 */
 const cancelling = ref<Withdrawal | null>(null)
 const cancelBusy = ref(false)
@@ -573,6 +582,7 @@ useSeo({ title: () => t(`${PAGE}.title`), robots: 'noindex,nofollow' })
     </section>
 
     <MerchantPayoutAccountForm
+      v-if="accountFormMounted"
       :open="accountFormOpen"
       :account="account"
       @close="accountFormOpen = false"
@@ -580,7 +590,7 @@ useSeo({ title: () => t(`${PAGE}.title`), robots: 'noindex,nofollow' })
     />
 
     <MerchantWithdrawalDialog
-      v-if="account && funds && policy"
+      v-if="withdrawalDialogMounted && account && funds && policy"
       :open="withdrawalOpen"
       :account="account"
       :funds="funds"
