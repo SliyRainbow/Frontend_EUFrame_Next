@@ -218,9 +218,9 @@ describe('AppShell', () => {
           stubs: {
             ...global.stubs,
             ClientOnly: { template: '<slot />' },
-            MascotCompanion: true,
+            MascotCompanion: { template: '<div />' },
             MiniPlayerBar: true,
-            ThemeEditorPanel: true
+            ThemeEditorPanel: { template: '<div />' }
           }
         }
       })
