@@ -2,7 +2,7 @@
 /**
  * 提现打款面板：处理商户提现申请认领、线下转账流水登记与驳回。
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { useI18n, useRoute, useRouter, useRuntimeConfig } from '#imports'
 import PageHeader from '../../ui/PageHeader.vue'
 import AdminListToolbar, { type AdminToolbarTab } from '../AdminListToolbar.vue'
@@ -11,7 +11,6 @@ import LoadErrorState from '../../ui/LoadErrorState.vue'
 import ModalDialog from '../../ui/ModalDialog.vue'
 import PaginationBar from '../../shared/PaginationBar.vue'
 import AdminCopyableText from './AdminCopyableText.vue'
-import AdminWithdrawalPayoutDialog from './AdminWithdrawalPayoutDialog.vue'
 import { useAdminNavBadges } from '../../../composables/admin/useAdminNavBadges'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useFeedback } from '../../../composables/ui/useFeedback'
@@ -32,6 +31,8 @@ import {
 import { formatOrderTime } from '../../../features/commerce/presentation/order'
 import { useMoneyFormatter } from '../../../composables/commerce/useMoneyFormatter'
 import { routeParamId } from '../../../utils/id'
+
+const AdminWithdrawalPayoutDialog = defineAsyncComponent(() => import('./AdminWithdrawalPayoutDialog.vue'))
 
 const PAGE = 'admin.withdrawals'
 const PAGE_SIZE = 20
@@ -75,10 +76,15 @@ const busy = ref(false)
 const currentAdminId = computed(() => currentUser.value?.id ?? null)
 
 const payingOut = ref<{ withdrawal: AdminWithdrawal, mode: 'start' | 'continue' } | null>(null)
+const payoutDialogMounted = ref(false)
 const rejecting = ref<AdminWithdrawal | null>(null)
 const rejectReason = ref('')
 const reads = useRequestScope(() => JSON.stringify([sessionKey.value, status.value]))
 const writes = useRequestScope(() => JSON.stringify([sessionKey.value, rejecting.value?.id]))
+
+watch(payingOut, (value) => {
+  if (value !== null) payoutDialogMounted.value = true
+}, { flush: 'sync' })
 
 watch(sessionKey, () => {
   rows.value = []
@@ -394,6 +400,7 @@ onMounted(() => { void load() })
     </div>
 
     <AdminWithdrawalPayoutDialog
+      v-if="payoutDialogMounted"
       :withdrawal="payingOut?.withdrawal ?? null"
       :mode="payingOut?.mode ?? 'start'"
       @close="payingOut = null"
