@@ -11,7 +11,7 @@ import { MascotBehaviorController } from '../../features/mascot/engine/behavior'
 import { CubismCoreModel, loadCubismCore, loadCubismPlayback } from '../../features/mascot/engine/cubismCore'
 import type { LoadedMascotAssets, MascotGesture, MascotPhase, MascotSignValue } from '../../features/mascot/engine/types'
 import { MascotWebGLRenderer } from '../../features/mascot/engine/webglRenderer'
-import { prefersReducedMotion } from '../../composables/ui/useReducedMotion'
+import { useMascotPointerTracking } from '../../composables/mascot/useMascotPointerTracking'
 
 const props = defineProps<{
   signTitle: string
@@ -51,6 +51,22 @@ let physicsAccumulator = 0
 let lastRenderAt = 0
 let lastInteractedAt = 0
 let disposed = false
+
+const pointerTracking = useMascotPointerTracking({
+  stageEl,
+  enabled: () => phase.value === 'ready',
+  invalidateOnScroll: true,
+  onTarget(target) {
+    if (!behavior) return
+    behavior.target = target
+    lastInteractedAt = performance.now()
+    wakeLoop()
+  },
+  onLeave() {
+    if (behavior) behavior.target = { x: 0, y: 0 }
+  }
+})
+const reducedMotion = pointerTracking.reducedMotion
 
 function shouldAnimate(): boolean {
   return !disposed && phase.value === 'ready' && typeof document !== 'undefined' && !document.hidden
@@ -106,7 +122,25 @@ function scheduleNext() {
 function runFrame(now: number) {
   rafId = 0
   if (!shouldAnimate() || !renderer || !behavior) return
-  const reduced = prefersReducedMotion()
+  const reduced = reducedMotion.value
+
+  if (reduced) {
+    try {
+      behavior.step(1 / 60, {
+        tracking: false,
+        trackingStrength: 0.85,
+        physicsScale: 1,
+        reducedMotion: true
+      })
+      drawFrame()
+      lastRenderAt = now
+    } catch {
+      phase.value = 'fallback'
+      stopLoop()
+    }
+    return
+  }
+
   const dt = lastFrameTime ? Math.min(0.12, (now - lastFrameTime) / 1000) : 1 / 60
   lastFrameTime = now
   physicsAccumulator += dt
@@ -117,7 +151,7 @@ function runFrame(now: number) {
         tracking: true,
         trackingStrength: 0.85,
         physicsScale: 1,
-        reducedMotion: reduced
+        reducedMotion: false
       })
       physicsAccumulator -= 1 / 60
     }
@@ -127,7 +161,7 @@ function runFrame(now: number) {
       drawFrame()
       lastRenderAt = now
     }
-    if (!reduced) scheduleNext()
+    scheduleNext()
   } catch {
     phase.value = 'fallback'
     stopLoop()
@@ -136,11 +170,6 @@ function runFrame(now: number) {
 
 function wakeLoop() {
   if (!shouldAnimate()) return
-  if (prefersReducedMotion()) {
-    behavior?.step(1 / 60, { reducedMotion: true })
-    drawFrame()
-    return
-  }
   if (idleTimer) {
     clearTimeout(idleTimer)
     idleTimer = null
@@ -189,7 +218,7 @@ async function loadModel() {
       physics: assets.physics
     })
     const ctrl = new MascotBehaviorController(playback, model.parameters)
-    const reduced = prefersReducedMotion()
+    const reduced = reducedMotion.value
     for (let warm = 0; warm < 24; warm++) {
       ctrl.step(1 / 60, { reducedMotion: reduced })
     }
@@ -204,30 +233,14 @@ async function loadModel() {
     await nextTick()
     syncSize()
     drawFrame()
-    wakeLoop()
+    if (!reducedMotion.value) {
+      wakeLoop()
+    }
   } catch {
     if (!disposed && !abort.signal.aborted) {
       phase.value = 'fallback'
     }
   }
-}
-
-function handlePointerMove(event: PointerEvent) {
-  if (!behavior || event.pointerType === 'touch' || !stageEl.value) return
-  const rect = stageEl.value.getBoundingClientRect()
-  if (!rect.width || !rect.height) return
-  const faceX = rect.left + rect.width * 0.5
-  const faceY = rect.top + rect.height * 0.38
-  behavior.target = {
-    x: Math.max(-1, Math.min(1, (event.clientX - faceX) / Math.max(240, window.innerWidth * 0.42))),
-    y: Math.max(-1, Math.min(1, (faceY - event.clientY) / Math.max(200, window.innerHeight * 0.42)))
-  }
-  lastInteractedAt = performance.now()
-  wakeLoop()
-}
-
-function handlePointerLeave() {
-  if (behavior) behavior.target = { x: 0, y: 0 }
 }
 
 function handleResize() {
@@ -251,15 +264,23 @@ function handleTap() {
 
 watch(signValue, () => {
   if (phase.value === 'ready') {
-    drawFrame()
+    if (!reducedMotion.value) {
+      drawFrame()
+    }
     wakeLoop()
   }
 })
 
+watch(reducedMotion, (reduced) => {
+  if (phase.value !== 'ready') return
+  if (reduced) {
+    stopLoop()
+  }
+  wakeLoop()
+})
+
 onMounted(() => {
-  window.addEventListener('pointermove', handlePointerMove, { passive: true })
   window.addEventListener('resize', handleResize)
-  document.addEventListener('pointerleave', handlePointerLeave)
   document.addEventListener('visibilitychange', handleVisibilityChange)
   void loadModel()
 })
@@ -268,9 +289,7 @@ onBeforeUnmount(() => {
   disposed = true
   stopLoop()
   loadAbort?.abort()
-  window.removeEventListener('pointermove', handlePointerMove)
   window.removeEventListener('resize', handleResize)
-  document.removeEventListener('pointerleave', handlePointerLeave)
   document.removeEventListener('visibilitychange', handleVisibilityChange)
   renderer?.dispose(true)
   renderer = null
