@@ -15,6 +15,9 @@ export interface FloatingPanelOptions {
 
 export type FloatingPanelStyle = Pick<CSSProperties, 'position' | 'top' | 'bottom' | 'left' | 'maxHeight' | 'overflowY'>
 
+const RESIZE_LISTENER_OPTIONS: AddEventListenerOptions = { passive: true }
+const SCROLL_LISTENER_OPTIONS: AddEventListenerOptions = { capture: true, passive: true }
+
 /**
  * 贴着触发元素的浮动面板（下拉菜单、@ 选人）。
  *
@@ -79,19 +82,33 @@ export function useFloatingPanel(
     }
   }
 
+  function cancelScheduled(): void {
+    if (frame !== 0 && typeof window !== 'undefined') {
+      cancelAnimationFrame(frame)
+    }
+    frame = 0
+  }
+
   function schedule(): void {
-    cancelAnimationFrame(frame)
-    frame = requestAnimationFrame(update)
+    if (frame !== 0) return
+    let ranSynchronously = false
+    const scheduledFrame = requestAnimationFrame(() => {
+      ranSynchronously = true
+      frame = 0
+      update()
+    })
+    if (!ranSynchronously) frame = scheduledFrame
   }
 
   function listen(active: boolean): void {
     if (typeof window === 'undefined') return
     if (active) {
-      window.addEventListener('resize', schedule)
-      window.addEventListener('scroll', schedule, true)
+      window.addEventListener('resize', schedule, RESIZE_LISTENER_OPTIONS)
+      window.addEventListener('scroll', schedule, SCROLL_LISTENER_OPTIONS)
     } else {
       window.removeEventListener('resize', schedule)
       window.removeEventListener('scroll', schedule, true)
+      cancelScheduled()
     }
   }
 
@@ -107,7 +124,7 @@ export function useFloatingPanel(
 
   if (getCurrentScope()) onScopeDispose(() => {
     listen(false)
-    if (typeof window !== 'undefined') cancelAnimationFrame(frame)
+    cancelScheduled()
   })
 
   return { style, placement, update }
