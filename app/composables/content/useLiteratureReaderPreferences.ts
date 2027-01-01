@@ -1,6 +1,7 @@
 import { computed, getCurrentInstance, getCurrentScope, onMounted, onScopeDispose, watch } from 'vue'
 import { useRuntimeConfig, useState } from '#imports'
 import { useAuthSession } from '../auth/useAuthSession'
+import { useDebouncedTimer } from '../ui/useDebouncedTimer'
 import {
   fetchLiteratureReadingProgress,
   saveLiteratureReadingProgress
@@ -101,7 +102,7 @@ export function useLiteratureReadingProgress() {
   )
 
   let lastSentAt = 0
-  let localWriteTimer: ReturnType<typeof setTimeout> | undefined
+  const localWriteTimer = useDebouncedTimer(READING_PROGRESS_LOCAL_DEBOUNCE_MS)
   const pendingLocalWrites = new Map<string, LiteratureReadingProgressEntry>()
   let syncTimer: ReturnType<typeof setTimeout> | undefined
   let pendingSync: { articleId: string, entry: LiteratureReadingProgressEntry, userId: string } | null = null
@@ -143,10 +144,7 @@ export function useLiteratureReadingProgress() {
   }
 
   function flushLocalWrites() {
-    if (localWriteTimer !== undefined) {
-      clearTimeout(localWriteTimer)
-      localWriteTimer = undefined
-    }
+    localWriteTimer.cancel()
     if (pendingLocalWrites.size === 0) return
     const queued = Array.from(pendingLocalWrites.entries())
     pendingLocalWrites.clear()
@@ -168,13 +166,7 @@ export function useLiteratureReadingProgress() {
       flushLocalWrites()
       return
     }
-    if (localWriteTimer !== undefined) {
-      clearTimeout(localWriteTimer)
-    }
-    localWriteTimer = setTimeout(() => {
-      localWriteTimer = undefined
-      flushLocalWrites()
-    }, READING_PROGRESS_LOCAL_DEBOUNCE_MS)
+    localWriteTimer.schedule(flushLocalWrites)
   }
 
   async function pushToServer(

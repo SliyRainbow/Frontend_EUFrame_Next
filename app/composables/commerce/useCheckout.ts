@@ -7,6 +7,7 @@ import { useFeedback } from '../ui/useFeedback'
 import { useCurrentUserProfile } from '../user/useCurrentUserProfile'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useRequestScope } from '../ui/useRequestScope'
+import { useDebouncedTimer } from '../ui/useDebouncedTimer'
 import {
   submitConfirmedCheckout,
   isOrderAlreadyPaidError,
@@ -139,12 +140,11 @@ export function useCheckout(options: UseCheckoutOptions = {}) {
   /** 报价对得上眼下的规格与数量。 */
   const quoteFresh = computed(() => quoteKey.value !== null && quotedKey.value === quoteKey.value)
 
-  let quoteTimer: ReturnType<typeof setTimeout> | null = null
+  const quoteTimer = useDebouncedTimer(QUOTE_DEBOUNCE_MS)
   let quoteController: AbortController | null = null
 
   function cancelPendingQuote() {
-    if (quoteTimer) clearTimeout(quoteTimer)
-    quoteTimer = null
+    quoteTimer.cancel()
     quoteController?.abort()
     quoteController = null
   }
@@ -179,7 +179,7 @@ export function useCheckout(options: UseCheckoutOptions = {}) {
     const input = quoteInput.value!
     // 刚打开立刻报价；之后连点数量的那几下合成一次
     if (quotedKey.value === null) void refreshQuote(key, input)
-    else quoteTimer = setTimeout(() => { quoteTimer = null; void refreshQuote(key, input) }, QUOTE_DEBOUNCE_MS)
+    else quoteTimer.schedule(() => { void refreshQuote(key, input) })
   })
 
   /**
