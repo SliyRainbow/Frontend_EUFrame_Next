@@ -64,7 +64,6 @@
     "@vue/test-utils": "2.6.0",
     "esbuild": "0.28.2",
     "eslint": "10.17.0",
-    "eslint-plugin-import-x": "4.20.5",
     "happy-dom": "21.0.4",
     "lefthook": "^2.3.3",
     "tailwindcss": "^4.3.3",
