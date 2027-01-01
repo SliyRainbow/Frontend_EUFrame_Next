@@ -62,20 +62,23 @@ describe('root entry lazy-loading regression guards', () => {
     expect(source).toContain('defineAsyncComponent(() => import(\'./CheckInPopoverPanel.vue\'))')
   })
 
-  it('keeps gsap out of static imports in app/utils/routeTransition.ts', () => {
-    const source = readAppFile('app/utils/routeTransition.ts')
-    expect(source).not.toMatch(/^\s*import\s+(?!type\b)[^\n]*['"]gsap['"]/m)
-    expect(source).toContain('import(\'gsap\')')
-  })
+  it('keeps gsap out of static imports and consolidates dynamic import(\'gsap\') into app/utils/gsap.ts', () => {
+    const loaderSource = readAppFile('app/utils/gsap.ts')
+    expect(loaderSource).not.toMatch(/^\s*import\s+(?!type\b)[^\n]*['"]gsap['"]/m)
+    expect(loaderSource).toContain('import(\'gsap\')')
 
-  it('keeps gsap out of static imports in HomeFeedPanel.vue and ProductPrice.vue', () => {
     for (const file of [
+      'app/utils/routeTransition.ts',
       'app/components/content/home/HomeFeedPanel.vue',
-      'app/components/commerce/ProductPrice.vue'
+      'app/components/commerce/ProductPrice.vue',
+      'app/components/content/common/CardList.vue',
+      'app/components/content/common/MasonryGrid.vue',
+      'app/components/content/common/HorizontalShelf.vue'
     ]) {
       const source = readAppFile(file)
       expect(source).not.toMatch(/^\s*import\s+(?!type\b)[^\n]*['"]gsap['"]/m)
-      expect(source).toContain('import(\'gsap\')')
+      expect(source).not.toContain('import(\'gsap\')')
+      expect(source).toContain('loadGsap')
     }
   })
 

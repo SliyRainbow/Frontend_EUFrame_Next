@@ -1,25 +1,7 @@
 import { nextTick } from 'vue'
 import { createTransitionInteraction } from './uiMotion'
 import { prefersReducedMotion } from '../composables/ui/useReducedMotion'
-
-type GsapInstance = typeof import('gsap')['gsap']
-
-let gsapModule: GsapInstance | null = null
-let gsapPromise: Promise<GsapInstance> | null = null
-
-function loadGsap(): Promise<GsapInstance> {
-  if (gsapModule) return Promise.resolve(gsapModule)
-  gsapPromise ??= import('gsap')
-    .then((mod) => {
-      gsapModule = mod.gsap
-      return mod.gsap
-    })
-    .catch((error) => {
-      gsapPromise = null
-      throw error
-    })
-  return gsapPromise
-}
+import { getLoadedGsap, loadGsap, type GsapInstance } from './gsap'
 
 interface RouteWithLayout {
   fullPath?: string
@@ -186,8 +168,9 @@ export function animateCrossLayoutContentFallback(root: ParentNode = document): 
       }
     )
   }
-  if (gsapModule) {
-    run(gsapModule)
+  const loadedGsap = getLoadedGsap()
+  if (loadedGsap) {
+    run(loadedGsap)
     return
   }
   void loadGsap().then(run).catch(() => {
@@ -197,8 +180,9 @@ export function animateCrossLayoutContentFallback(root: ParentNode = document): 
 }
 
 function clearTransitionStyles(element: Element) {
-  if (gsapModule) {
-    gsapModule.set(element, { clearProps: 'opacity,transform,visibility' })
+  const loadedGsap = getLoadedGsap()
+  if (loadedGsap) {
+    loadedGsap.set(element, { clearProps: 'opacity,transform,visibility' })
     return
   }
   if (element instanceof HTMLElement) {
@@ -226,7 +210,7 @@ export function createSameLayoutPageTransition(applyPendingScroll: (element: Ele
 
   function cancelTransition(element: Element) {
     nextToken(element)
-    gsapModule?.killTweensOf(element)
+    getLoadedGsap()?.killTweensOf(element)
     finishTransition(element)
   }
 
@@ -236,14 +220,15 @@ export function createSameLayoutPageTransition(applyPendingScroll: (element: Ele
     css: false,
     onBeforeLeave(element: Element) {
       nextToken(element)
-      gsapModule?.killTweensOf(element)
+      const loadedGsap = getLoadedGsap()
+      loadedGsap?.killTweensOf(element)
       interaction.suspend(element)
       if (prefersReducedMotion()) {
         finishTransition(element)
         return
       }
       notifyPageTransition('start')
-      gsapModule?.set(element, { autoAlpha: 1, y: 0 })
+      loadedGsap?.set(element, { autoAlpha: 1, y: 0 })
     },
     onLeave(element: Element, done: () => void) {
       if (prefersReducedMotion()) {
@@ -267,8 +252,9 @@ export function createSameLayoutPageTransition(applyPendingScroll: (element: Ele
         })
       }
 
-      if (gsapModule) {
-        animate(gsapModule)
+      const loadedGsap = getLoadedGsap()
+      if (loadedGsap) {
+        animate(loadedGsap)
         return
       }
 
@@ -282,15 +268,16 @@ export function createSameLayoutPageTransition(applyPendingScroll: (element: Ele
     },
     onBeforeEnter(element: Element) {
       nextToken(element)
-      gsapModule?.killTweensOf(element)
+      const loadedGsap = getLoadedGsap()
+      loadedGsap?.killTweensOf(element)
       interaction.suspend(element)
       if (prefersReducedMotion()) {
         finishTransition(element)
         return
       }
       notifyPageTransition('start')
-      if (gsapModule) {
-        gsapModule.set(element, { autoAlpha: 0, y: 5 })
+      if (loadedGsap) {
+        loadedGsap.set(element, { autoAlpha: 0, y: 5 })
       } else if (element instanceof HTMLElement) {
         element.style.opacity = '0'
       }
@@ -324,8 +311,9 @@ export function createSameLayoutPageTransition(applyPendingScroll: (element: Ele
         })
       }
 
-      if (gsapModule) {
-        animate(gsapModule, false)
+      const loadedGsap = getLoadedGsap()
+      if (loadedGsap) {
+        animate(loadedGsap, false)
         return
       }
 
