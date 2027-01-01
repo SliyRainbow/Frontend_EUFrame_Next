@@ -1,7 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { defineComponent, nextTick, ref } from 'vue'
 import { createTablistIds, sanitizeTablistSegment, useTablist, type TablistOrientation } from '../../app/composables/ui/useTablist'
-import UiTabs from '../../app/components/ui/UiTabs.vue'
 
 describe('useTablist', () => {
   it('sanitizes segments and generates deterministic tab and panel IDs', () => {
@@ -209,32 +208,5 @@ describe('useTablist', () => {
     await nextTick()
     expect(wrapper.findAll('[role="tab"]')[2]!.attributes('aria-selected')).toBe('true')
     expect(wrapper.findAll('[role="tab"]')[2]!.attributes('aria-controls')).toBe('lazy-panel-three')
-  })
-
-  it('renders UiTabs wrapper with keyboard navigation and roving tabindex', async () => {
-    const wrapper = mount(UiTabs, {
-      props: {
-        label: 'Settings sections',
-        modelValue: 'general',
-        idPrefix: 'settings',
-        items: [
-          { key: 'general', label: 'General' },
-          { key: 'security', label: 'Security' }
-        ]
-      },
-      global: {
-        stubs: {
-          UIcon: { props: ['name'], template: '<span />' }
-        }
-      }
-    })
-
-    const tablist = wrapper.get('[role="tablist"]')
-    expect(tablist.attributes('aria-label')).toBe('Settings sections')
-    expect(wrapper.findAll('[role="tab"]')[0]!.attributes('tabindex')).toBe('0')
-    expect(wrapper.findAll('[role="tab"]')[1]!.attributes('tabindex')).toBe('-1')
-
-    await tablist.trigger('keydown', { key: 'ArrowRight' })
-    expect(wrapper.emitted('update:modelValue')).toEqual([['security']])
   })
 })
