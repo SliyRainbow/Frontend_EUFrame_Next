@@ -2,13 +2,13 @@
 /**
  * 注册表单。后台要求注册验证邮箱时多一步：先往邮箱发验证码，凭码注册。
  */
-import { computed, ref, useId, watch } from 'vue'
+import { computed, ref, useId } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import AuthFieldShell from './AuthFieldShell.vue'
 import VerificationCodeField from './VerificationCodeField.vue'
 import FormErrorAlert from '../ui/FormErrorAlert.vue'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
-import { useResendCooldown } from '../../composables/auth/useResendCooldown'
+import { useVerificationCodeSender } from '../../composables/auth/useVerificationCodeSender'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useFormErrorState } from '../../composables/ui/useFormErrorState'
@@ -31,15 +31,25 @@ const confirmPassword = ref('')
 const code = ref('')
 const { error, errorSequence, clearFormError, setFormError, isFieldInvalid, showApiError } = useFormErrorState<RegisterField>()
 const busy = ref(false)
-const sendingCode = ref(false)
 const emit = defineEmits<{ success: [] }>()
 const { t } = useI18n()
 const apiBase = useRuntimeConfig().public.apiBase as string | undefined
 const { register } = useAuthSession()
 const siteSettings = useSiteSettings()
 const feedback = useFeedback()
-const cooldown = useResendCooldown()
 const errorId = `auth-register-error-${useId()}`
+
+const { sending: sendingCode, remaining, send: sendCode } = useVerificationCodeSender({
+  email,
+  t,
+  request: value => requestRegistrationCode(value, { apiBase }),
+  clearFormError,
+  setFormError,
+  showApiError,
+  errorFields: ['email'],
+  resetOnEmailChange: true,
+  onSent: () => feedback.success(t('auth.code.sent'))
+})
 
 const needsCode = computed(() => siteSettings.settings.value.registration.requireEmailVerification)
 const policyRules = computed(() => ({
@@ -49,29 +59,6 @@ const policyRules = computed(() => ({
 const usernamePlaceholder = computed(() =>
   t('auth.register.usernamePlaceholder', { min: policyRules.value.usernameMinLength })
 )
-
-// 倒计时只管刚发过的那个邮箱：改了邮箱可以马上给新地址发
-watch(email, () => cooldown.reset())
-
-async function sendCode() {
-  clearFormError()
-  const emailError = validateEmail(email.value, t)
-  if (emailError) {
-    setFormError(emailError, ['email'])
-    return
-  }
-  if (sendingCode.value || cooldown.cooling.value) return
-  sendingCode.value = true
-  try {
-    await requestRegistrationCode(email.value, { apiBase })
-    cooldown.start()
-    feedback.success(t('auth.code.sent'))
-  } catch (err) {
-    showApiError(err, ['email'], t)
-  } finally {
-    sendingCode.value = false
-  }
-}
 
 function validateRegisterFields(): { message: string, fields: RegisterField[] } | null {
   if (!username.value.trim() || !email.value.trim() || !password.value.trim()) {
@@ -177,7 +164,7 @@ async function submitRegister() {
       v-if="needsCode"
       v-model="code"
       test-id="auth-register-code"
-      :remaining="cooldown.remaining.value"
+      :remaining="remaining"
       :sending="sendingCode"
       :invalid="isFieldInvalid('code')"
       :described-by="isFieldInvalid('code') ? errorId : undefined"
