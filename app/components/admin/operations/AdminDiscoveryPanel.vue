@@ -6,14 +6,11 @@
  * 2. 新用户首次访问冷启动兴趣引导词条排序与管理（`AdminInterestOptionsEditor`）；
  * 3. 全文检索与同义词引擎（Meilisearch / PostgreSQL）实时健康状态与索引同步（`AdminSearchEngineStatusCard`）。
  */
-import { computed, onMounted, ref, useId, watch } from 'vue'
+import { computed, defineAsyncComponent, reactive, ref, useId, watch } from 'vue'
 import { useI18n, useRoute, useRouter, useRuntimeConfig } from '#imports'
 import PageHeader from '../../ui/PageHeader.vue'
 import AdminSectionSwitch, { type AdminSwitchOption } from '../AdminSectionSwitch.vue'
 import { createTablistIds } from '../../../composables/ui/useTablist'
-import AdminInterestOptionsEditor from '../content/AdminInterestOptionsEditor.vue'
-import AdminSearchEngineStatusCard from '../content/AdminSearchEngineStatusCard.vue'
-import AdminRecommendationMetrics from '../recommendation/AdminRecommendationMetrics.vue'
 import LoadErrorState from '../../ui/LoadErrorState.vue'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useFeedback } from '../../../composables/ui/useFeedback'
@@ -23,6 +20,10 @@ import { fetchContentSearchEngineStatus, synchronizeContentSearchIndex } from '.
 import type { ContentSearchEngineStatus, ContentTagRef } from '../../../features/content/model/tag'
 import { fetchInterestOptions, saveInterestOptions } from '../../../features/recommendation/api/interestOptionAdmin'
 import { ApiError } from '../../../services/http'
+
+const AdminInterestOptionsEditor = defineAsyncComponent(() => import('../content/AdminInterestOptionsEditor.vue'))
+const AdminSearchEngineStatusCard = defineAsyncComponent(() => import('../content/AdminSearchEngineStatusCard.vue'))
+const AdminRecommendationMetrics = defineAsyncComponent(() => import('../recommendation/AdminRecommendationMetrics.vue'))
 
 type DiscoveryTab = 'metrics' | 'interests' | 'searchEngine'
 
@@ -48,6 +49,11 @@ function resolveTab(raw: unknown): DiscoveryTab {
 }
 
 const activeTab = ref<DiscoveryTab>(resolveTab(route.query.tab))
+const activatedTabs = reactive<Record<DiscoveryTab, boolean>>({
+  metrics: activeTab.value === 'metrics',
+  interests: activeTab.value === 'interests',
+  searchEngine: activeTab.value === 'searchEngine'
+})
 
 watch(() => route.query.tab, (raw) => {
   const next = resolveTab(raw)
@@ -73,6 +79,8 @@ const sectionOptions = computed<AdminSwitchOption[]>(() => [
 ])
 
 const searchStatus = ref<ContentSearchEngineStatus | null>(null)
+const searchStatusLoaded = ref(false)
+const searchStatusPending = ref(false)
 const syncing = ref(false)
 const interestOptions = ref<ContentTagRef[]>([])
 const optionsLoaded = ref(false)
@@ -82,22 +90,29 @@ const savingOptions = ref(false)
 
 watch(sessionKey, () => {
   searchStatus.value = null
+  searchStatusLoaded.value = false
+  searchStatusPending.value = false
   syncing.value = false
   interestOptions.value = []
   optionsLoaded.value = false
   optionsPending.value = false
   optionsError.value = null
   savingOptions.value = false
+  ensureTabLoaded(activeTab.value)
 }, { flush: 'sync' })
 
 async function loadSearchStatus() {
   const request = reads.begin(true)
+  searchStatusPending.value = true
   try {
     const status = await fetchContentSearchEngineStatus({ apiBase, signal: request.signal })
-    if (request.current()) searchStatus.value = status
+    if (!request.current()) return
+    searchStatus.value = status
+    searchStatusLoaded.value = true
   } catch (error) {
     if (error instanceof ApiError) error.silent = true
   } finally {
+    if (request.current()) searchStatusPending.value = false
     request.finish()
   }
 }
@@ -159,10 +174,19 @@ async function syncSearch(fullRebuild: boolean) {
   }
 }
 
-onMounted(() => {
-  void loadSearchStatus()
-  void loadInterestOptions()
-})
+function ensureTabLoaded(tab: DiscoveryTab) {
+  if (import.meta.server) return
+  if (tab === 'interests' && !optionsLoaded.value && !optionsPending.value) {
+    void loadInterestOptions()
+  } else if (tab === 'searchEngine' && !searchStatusLoaded.value && !searchStatusPending.value) {
+    void loadSearchStatus()
+  }
+}
+
+watch(activeTab, (tab) => {
+  activatedTabs[tab] = true
+  ensureTabLoaded(tab)
+}, { immediate: true })
 </script>
 
 <template>
@@ -178,12 +202,13 @@ onMounted(() => {
       :model-value="activeTab"
       :aria-label="t('admin.recommendationMetrics.workspaceTitle')"
       :id-prefix="sectionTabsPrefix"
-      panel-mode="multi"
+      panel-mode="single"
       test-id="admin-discovery-section-switch"
       @update:model-value="switchTab"
     />
 
     <div
+      v-if="activatedTabs.metrics"
       v-show="activeTab === 'metrics'"
       :id="metricsPanelIds.panelId"
       role="tabpanel"
@@ -193,6 +218,7 @@ onMounted(() => {
     </div>
 
     <div
+      v-if="activatedTabs.interests"
       v-show="activeTab === 'interests'"
       :id="interestsPanelIds.panelId"
       role="tabpanel"
@@ -220,6 +246,7 @@ onMounted(() => {
     </div>
 
     <div
+      v-if="activatedTabs.searchEngine"
       v-show="activeTab === 'searchEngine'"
       :id="searchEnginePanelIds.panelId"
       role="tabpanel"
