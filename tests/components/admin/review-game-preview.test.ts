@@ -248,6 +248,8 @@ describe('InspectorGameDeliverables & ReviewInspector game integration', () => {
       props: { detail, article: gameArticle, note: '' },
       global
     })
+    await vi.dynamicImportSettled()
+    await flushPromises()
 
     // 素材计数 = 1 张封面 + 1 个安装包 + 1 条网盘外链 = 3（安装包不重复计入两次）
     expect(wrapper.get('[data-testid="review-inspector-tab-media"]').text()).toContain('3')
