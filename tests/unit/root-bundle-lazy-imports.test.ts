@@ -70,6 +70,14 @@ describe('root entry lazy-loading regression guards', () => {
     expect(source).toContain('defineAsyncComponent(() => import(\'../../components/forum/ForumTopicEditor.vue\'))')
   })
 
+  it('keeps HomeFollowingPanel and InterestOnboarding out of static imports in app/pages/index.vue', () => {
+    const source = readAppFile('app/pages/index.vue')
+    expect(source).not.toMatch(/^\s*import\s+[^\n]*HomeFollowingPanel\.vue/m)
+    expect(source).not.toMatch(/^\s*import\s+[^\n]*InterestOnboarding\.vue/m)
+    expect(source).toContain('defineAsyncComponent(() => import(\'../components/content/home/HomeFollowingPanel.vue\'))')
+    expect(source).toContain('defineAsyncComponent(() => import(\'../components/recommendation/InterestOnboarding.vue\'))')
+  })
+
   it('keeps type-specific editors and ContentDraftPreviewDialog out of static imports in ContentEditorShell.vue', () => {
     const source = readAppFile('app/components/content/editor/ContentEditorShell.vue')
     for (const component of [
