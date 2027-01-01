@@ -5,10 +5,24 @@ import {
   findWrappedEnabledIndex,
   focusAriaElementById,
   isRtlContainer,
+  normalizeAriaAttribute,
   sanitizeAriaIdSegment
 } from '../../app/composables/ui/ariaHelpers'
 
 describe('ariaHelpers', () => {
+  describe('normalizeAriaAttribute', () => {
+    it('normalizes booleans to string tokens, preserves string tokens, and passes through undefined', () => {
+      expect(normalizeAriaAttribute(true)).toBe('true')
+      expect(normalizeAriaAttribute(false)).toBe('false')
+      expect(normalizeAriaAttribute('true')).toBe('true')
+      expect(normalizeAriaAttribute('false')).toBe('false')
+      expect(normalizeAriaAttribute('mixed')).toBe('mixed')
+      expect(normalizeAriaAttribute('menu')).toBe('menu')
+      expect(normalizeAriaAttribute('page')).toBe('page')
+      expect(normalizeAriaAttribute(undefined)).toBeUndefined()
+    })
+  })
+
   describe('sanitizeAriaIdSegment', () => {
     it('normalizes whitespace and punctuation into selector-safe ID segments', () => {
       expect(sanitizeAriaIdSegment('  foo/bar:baz  ')).toBe('foo-bar-baz')

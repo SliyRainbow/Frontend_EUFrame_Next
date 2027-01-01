@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed } from 'vue'
 import type {
   AriaBooleanState,
   AriaCurrentState,
   AriaHaspopupState,
   AriaPressedState
-} from './IconButton.vue'
+} from '../../composables/ui/ariaHelpers'
+import { useButtonAriaAttributes } from '../../composables/ui/useButtonAriaAttributes'
 import UIcon from './UIcon.vue'
 
 const props = withDefaults(defineProps<{
@@ -38,16 +38,13 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{ click: [event: MouseEvent] }>()
 
-function normalizeAria<T extends string>(value: boolean | T | undefined): 'true' | 'false' | T | undefined {
-  if (value === undefined) return undefined
-  return typeof value === 'boolean' ? (value ? 'true' : 'false') : value
-}
-
-const resolvedAriaExpanded = computed(() => normalizeAria(props.ariaExpanded))
-const resolvedAriaPressed = computed(() => normalizeAria(props.ariaPressed))
-const resolvedAriaControls = computed(() => props.ariaControls || undefined)
-const resolvedAriaHaspopup = computed(() => normalizeAria(props.ariaHaspopup))
-const resolvedAriaCurrent = computed(() => normalizeAria(props.ariaCurrent))
+const {
+  resolvedAriaExpanded,
+  resolvedAriaPressed,
+  resolvedAriaControls,
+  resolvedAriaHaspopup,
+  resolvedAriaCurrent
+} = useButtonAriaAttributes(props)
 
 function click(event: MouseEvent) {
   if (!props.disabled) emit('click', event)

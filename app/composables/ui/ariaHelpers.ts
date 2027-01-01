@@ -1,6 +1,20 @@
 /**
- * Shared ARIA DOM helpers used across UI composables (combobox, radiogroup, tablist).
+ * Shared ARIA DOM helpers used across UI composables (combobox, radiogroup, tablist) and button primitives.
  */
+
+export type AriaBooleanState = boolean | 'true' | 'false'
+export type AriaPressedState = AriaBooleanState | 'mixed'
+export type AriaHaspopupState = AriaBooleanState | 'menu' | 'listbox' | 'tree' | 'grid' | 'dialog'
+export type AriaCurrentState = AriaBooleanState | 'page' | 'step' | 'location' | 'date' | 'time'
+
+/**
+ * Normalizes boolean or string ARIA attribute values into DOM-ready string tokens (`'true'` / `'false'` / token),
+ * returning `undefined` when unset so Vue omits the attribute.
+ */
+export function normalizeAriaAttribute<T extends string>(value: boolean | T | undefined): 'true' | 'false' | T | undefined {
+  if (value === undefined) return undefined
+  return typeof value === 'boolean' ? (value ? 'true' : 'false') : value
+}
 
 /**
  * Sanitizes an ID segment so generated DOM IDs remain valid CSS selectors and HTML IDs.
