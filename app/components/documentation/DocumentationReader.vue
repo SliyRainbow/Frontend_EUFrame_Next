@@ -381,9 +381,12 @@ function handleBackToTop() {
 .documentation-mobile-bar::before {
   content: '';
   position: absolute;
-  inset: -1px -1.5px 0;
+  inset: -1px 0 0;
   z-index: -1;
   pointer-events: none;
+  box-shadow:
+    -1.5px 0 var(--ef-sticky-host-surface, var(--md-sys-color-surface)),
+    1.5px 0 var(--ef-sticky-host-surface, var(--md-sys-color-surface));
   background: linear-gradient(
     90deg,
     var(--ef-sticky-host-surface, var(--md-sys-color-surface)) 0px,
