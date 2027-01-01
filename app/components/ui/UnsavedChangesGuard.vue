@@ -4,8 +4,9 @@
  * - 站内离开当前路由（`onBeforeRouteLeave`）或切换动态段参数（`onBeforeRouteUpdate`，如 `/admin/system/site` -> `/admin/system/mail`）先弹确认；
  * - 关闭或刷新浏览器标签页交由原生 `beforeunload` 提示。
  */
-import { onBeforeUnmount, ref, watch } from 'vue'
+import { onBeforeUnmount, ref } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useI18n } from '#imports'
+import { useBeforeUnloadGuard } from '../../composables/ui/useBeforeUnloadGuard'
 import ModalDialog from './ModalDialog.vue'
 
 const props = defineProps<{ dirty: boolean }>()
@@ -33,25 +34,8 @@ onBeforeRouteUpdate((to, from) => {
   return confirmNavigation()
 })
 
-function warnBeforeUnload(event: BeforeUnloadEvent) {
-  if (props.dirty) event.preventDefault()
-}
-
-let unloadBound = false
-function syncUnloadGuard(dirty: boolean) {
-  if (typeof window === 'undefined') return
-  if (dirty && !unloadBound) {
-    window.addEventListener('beforeunload', warnBeforeUnload)
-    unloadBound = true
-  } else if (!dirty && unloadBound) {
-    window.removeEventListener('beforeunload', warnBeforeUnload)
-    unloadBound = false
-  }
-}
-
-watch(() => props.dirty, syncUnloadGuard, { immediate: true })
+useBeforeUnloadGuard(() => props.dirty)
 onBeforeUnmount(() => {
-  syncUnloadGuard(false)
   answer(false)
 })
 </script>

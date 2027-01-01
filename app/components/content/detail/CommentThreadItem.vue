@@ -176,24 +176,33 @@ watch(() => props.editable, (allowed) => {
 })
 
 watch(
-  [() => props.editingIds, () => props.comment],
   () => {
     const id = editingId.value
-    if (!id || !editPendingSave.value) return
-    if (isEditingBusy(id)) return
+    if (!id || !editPendingSave.value) return null
+    const busy = isEditingBusy(id)
     const target = findTargetInThread(id)
+    return [busy, Boolean(target), target?.content, target?.contentHtml, target?.editedAt] as const
+  },
+  (state, prevState) => {
+    if (!state) return
+    const [busy, found, content, contentHtml, editedAt] = state
+    if (busy) return
     const snapshot = editSnapshot.value
-    if (!target || !snapshot
-      || target.content !== snapshot.content
-      || target.contentHtml !== snapshot.contentHtml
-      || target.editedAt !== snapshot.editedAt) {
+    const changed = !found || !snapshot
+      || content !== snapshot.content
+      || contentHtml !== snapshot.contentHtml
+      || editedAt !== snapshot.editedAt
+    if (changed) {
       editingId.value = null
       editDraft.value = ''
       editSnapshot.value = null
+      editPendingSave.value = false
+      return
     }
-    editPendingSave.value = false
-  },
-  { deep: true }
+    if (prevState) {
+      editPendingSave.value = false
+    }
+  }
 )
 
 const { t } = useI18n()

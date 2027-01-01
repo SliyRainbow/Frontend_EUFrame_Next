@@ -2,12 +2,26 @@ import { computed, defineComponent, ref, toValue, watch } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
 import { useForumTopic } from '../../app/composables/forum/useForumTopic'
-import type { ForumReply, ForumReplyPage, ForumTopicDetail } from '../../app/features/forum/api/forum'
+import type { ForumReply, ForumReplyPage, ForumTopicDetail, ForumTopicSummary } from '../../app/features/forum/api/forum'
 import { ApiError } from '../../app/services/http'
+
+const hydratedState = vi.hoisted(() => ({ data: undefined as unknown }))
 
 vi.mock('#imports', async (original) => {
   const imports = await original<typeof import('#imports')>()
   return { ...imports, useAsyncData: (...args: Parameters<typeof imports.useAsyncData>) => {
+    if (hydratedState.data !== undefined) {
+      const initial = hydratedState.data
+      hydratedState.data = undefined
+      return {
+        data: ref(initial),
+        pending: ref(false),
+        error: ref<unknown>(undefined),
+        refresh: vi.fn(async () => undefined),
+        execute: vi.fn(async () => undefined),
+        clear: vi.fn()
+      }
+    }
     const result = imports.useAsyncData(...args)
     const key = args[0]
     watch(() => typeof key === 'function' ? key() : typeof key === 'string' ? key : key.value, () => { void result.refresh() })
@@ -50,6 +64,7 @@ function setup() {
 describe('forum topic response ownership', () => {
   beforeEach(() => {
     resetNuxtImportMocks()
+    hydratedState.data = undefined
     session.sessionKey.value = 'A:1'
     Object.values(api).forEach(fn => fn.mockReset())
     api.fetchForumTopic.mockImplementation(async (id: string) => detail(id))
@@ -313,5 +328,42 @@ describe('forum topic response ownership', () => {
     expect(topic.replies.value[0]?.editedAt).toBe('2026-07-19T03:00:00Z')
     expect(topic.highlightedReplies.value[0]?.contentHtml).toBe('<p>Revised</p>')
     expect(topic.highlightedReplies.value[0]?.editedAt).toBe('2026-07-19T03:00:00Z')
+  })
+
+  it('fetches related topics once on client-side navigation after the snapshot resolves', async () => {
+    const pendingDetail = deferred<ForumTopicDetail>()
+    const relatedTopics = [{ id: '2', title: 'Related Topic' }] as ForumTopicSummary[]
+    api.fetchForumTopic.mockReturnValueOnce(pendingDetail.promise)
+    api.fetchRelatedForumTopics.mockResolvedValueOnce(relatedTopics)
+
+    const { topic, wrapper } = setup()
+    expect(api.fetchRelatedForumTopics).not.toHaveBeenCalled()
+
+    pendingDetail.resolve(detail('1'))
+    await flushPromises()
+
+    expect(api.fetchRelatedForumTopics).toHaveBeenCalledTimes(1)
+    expect(api.fetchRelatedForumTopics).toHaveBeenCalledWith('1', 5, expect.objectContaining({ signal: expect.any(AbortSignal) }))
+    expect(topic.related.value).toEqual(relatedTopics)
+    wrapper.unmount()
+  })
+
+  it('fetches related topics once on SSR hydration when the snapshot is already populated at mount', async () => {
+    const relatedTopics = [{ id: '3', title: 'Hydrated Related Topic' }] as ForumTopicSummary[]
+    api.fetchRelatedForumTopics.mockResolvedValueOnce(relatedTopics)
+    hydratedState.data = {
+      owner: JSON.stringify(['1', 'A:1']),
+      detail: detail('1'),
+      replyPage: page('initial')
+    }
+
+    const { topic, wrapper } = setup()
+    await flushPromises()
+
+    expect(api.fetchForumTopic).not.toHaveBeenCalled()
+    expect(api.fetchRelatedForumTopics).toHaveBeenCalledTimes(1)
+    expect(api.fetchRelatedForumTopics).toHaveBeenCalledWith('1', 5, expect.objectContaining({ signal: expect.any(AbortSignal) }))
+    expect(topic.related.value).toEqual(relatedTopics)
+    wrapper.unmount()
   })
 })

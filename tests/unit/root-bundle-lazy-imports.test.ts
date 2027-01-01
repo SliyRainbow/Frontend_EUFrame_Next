@@ -62,6 +62,30 @@ describe('root entry lazy-loading regression guards', () => {
     expect(source).toContain('defineAsyncComponent(() => import(\'./CheckInPopoverPanel.vue\'))')
   })
 
+  it('keeps creator editors out of static imports in app/pages/creator/new.vue', () => {
+    const source = readAppFile('app/pages/creator/new.vue')
+    expect(source).not.toMatch(/^\s*import\s+[^\n]*ContentEditorShell\.vue/m)
+    expect(source).not.toMatch(/^\s*import\s+[^\n]*ForumTopicEditor\.vue/m)
+    expect(source).toContain('defineAsyncComponent(() => import(\'../../components/content/editor/ContentEditorShell.vue\'))')
+    expect(source).toContain('defineAsyncComponent(() => import(\'../../components/forum/ForumTopicEditor.vue\'))')
+  })
+
+  it('keeps type-specific editors and ContentDraftPreviewDialog out of static imports in ContentEditorShell.vue', () => {
+    const source = readAppFile('app/components/content/editor/ContentEditorShell.vue')
+    for (const component of [
+      'ContentDraftPreviewDialog.vue',
+      'GalleryImageEditor.vue',
+      'GameContentEditor.vue',
+      'LiteratureChaptersEditor.vue',
+      'MusicTrackEditor.vue',
+      'VideoEpisodeEditor.vue'
+    ]) {
+      expect(source).not.toMatch(new RegExp(`^\\s*import\\s+[^\\n]*${component.replace('.', '\\.')}`, 'm'))
+      expect(source).toContain(`defineAsyncComponent(() => import('./${component}'))`)
+    }
+    expect(source).toMatch(/<ContentDraftPreviewDialog\b[^>]*\bv-if="previewOpen"/)
+  })
+
   it('keeps gsap out of static imports and consolidates dynamic import(\'gsap\') into app/utils/gsap.ts', () => {
     const loaderSource = readAppFile('app/utils/gsap.ts')
     expect(loaderSource).not.toMatch(/^\s*import\s+(?!type\b)[^\n]*['"]gsap['"]/m)
