@@ -16,6 +16,7 @@ import ThemePaletteSection from './sections/ThemePaletteSection.vue'
 import ThemeTypographySection from './sections/ThemeTypographySection.vue'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useThemeEditor } from '../../composables/theme/useThemeEditor'
+import { useBeforeUnloadGuard } from '../../composables/ui/useBeforeUnloadGuard'
 import { useMaterialWebGroups } from '../../composables/ui/useMaterialWebGroups'
 import { applyPreset, THEME_PRESETS } from '../../features/theme/model/presets'
 import { defaultThemeSettings } from '../../features/theme/model/settings'
@@ -79,30 +80,13 @@ function onKeydown(event: KeyboardEvent) {
   else requestClose()
 }
 
-function warnBeforeUnload(event: BeforeUnloadEvent) {
-  if (editor.dirty.value) event.preventDefault()
-}
-
-let unloadBound = false
-function syncUnloadGuard(dirty: boolean) {
-  if (typeof window === 'undefined') return
-  if (dirty && !unloadBound) {
-    window.addEventListener('beforeunload', warnBeforeUnload)
-    unloadBound = true
-  } else if (!dirty && unloadBound) {
-    window.removeEventListener('beforeunload', warnBeforeUnload)
-    unloadBound = false
-  }
-}
-
-watch(editor.dirty, syncUnloadGuard, { immediate: true })
+useBeforeUnloadGuard(editor.dirty)
 
 onMounted(() => {
   window.addEventListener('keydown', onKeydown)
 })
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown)
-  syncUnloadGuard(false)
 })
 </script>
 
