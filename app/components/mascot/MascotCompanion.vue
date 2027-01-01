@@ -9,18 +9,14 @@
  */
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from '#imports'
-import { loadMascotAssets } from '../../features/mascot/engine/assets'
-import { MascotBehaviorController } from '../../features/mascot/engine/behavior'
-import { CubismCoreModel, loadCubismCore, loadCubismPlayback } from '../../features/mascot/engine/cubismCore'
 import { quantizeMascotSignProgress } from '../../features/mascot/engine/surface'
-import type { LoadedMascotAssets, MascotGesture, MascotPhase, MascotSignValue } from '../../features/mascot/engine/types'
-import { MascotWebGLRenderer } from '../../features/mascot/engine/webglRenderer'
+import type { MascotGesture, MascotSignValue } from '../../features/mascot/engine/types'
 import { useMascotCompanion } from '../../composables/mascot/useMascotCompanion'
 import { useMascotPointerTracking } from '../../composables/mascot/useMascotPointerTracking'
+import { useMascotRuntime } from '../../composables/mascot/useMascotRuntime'
 
 const MascotAssistantPopover = defineAsyncComponent(() => import('./MascotAssistantPopover.vue'))
 
-const MANIFEST_URL = '/mascot/model/manifest.json'
 const FALLBACK_IMAGE_URL = '/mascot/model/fallback.png'
 const EXPANDED_ACTIVE_FPS = 45
 const EXPANDED_IDLE_FPS = 18
@@ -33,96 +29,103 @@ const rootEl = ref<HTMLElement | null>(null)
 const stageEl = ref<HTMLElement | null>(null)
 const canvasEl = ref<HTMLCanvasElement | null>(null)
 const askToggleEl = ref<HTMLButtonElement | null>(null)
-const phase = ref<MascotPhase>('idle')
 const signFocused = ref(false)
 const peekHovered = ref(false)
 const characterStyle = shallowRef<Record<string, string> | null>(null)
 const signStyle = shallowRef<Record<string, string> | null>(null)
 
-let loadedAssets: LoadedMascotAssets | null = null
-let coreModel: CubismCoreModel | null = null
-let renderer: MascotWebGLRenderer | null = null
-let behavior: MascotBehaviorController | null = null
-let loadAbort: AbortController | null = null
-let rafId = 0
 let resizeFrame = 0
-let idleTimer: ReturnType<typeof setTimeout> | null = null
-let lastFrameTime = 0
-let physicsAccumulator = 0
-let lastRenderAt = 0
-let lastInteractedAt = 0
 let signAlpha = 0
 let peekHoverAmount = 0
 let lastSignKey = ''
 let signDirty = false
-let disposed = false
 
 const companion = useMascotCompanion({
   onSpeak(text, gesture) {
-    lastInteractedAt = performance.now()
-    behavior?.say(text)
-    if (gesture) behavior?.gesture(gesture as MascotGesture)
-    wakeLoop()
+    runtime.markInteracted()
+    runtime.say(text)
+    if (gesture) runtime.gesture(gesture as MascotGesture)
+    runtime.wakeLoop()
   }
 })
 
 const pointerTracking = useMascotPointerTracking({
   stageEl,
-  enabled: () => phase.value === 'ready' && !companion.workspaceHidden.value,
+  enabled: () => runtime.phase.value === 'ready' && !companion.workspaceHidden.value,
   peeking: () => companion.collapsed.value,
   invalidateOnSidebarTransition: true,
   onTarget(target) {
-    if (!behavior) return
-    behavior.target = target
-    lastInteractedAt = performance.now()
-    wakeLoop()
+    if (!runtime.getBehavior()) return
+    runtime.setTarget(target)
+    runtime.markInteracted()
+    runtime.wakeLoop()
   },
   onLeave() {
-    if (behavior) behavior.target = { x: 0, y: 0 }
+    runtime.setTarget({ x: 0, y: 0 })
   }
 })
 const reducedMotion = pointerTracking.reducedMotion
 
+const runtime = useMascotRuntime({
+  stageEl,
+  canvasEl,
+  reducedMotion,
+  canAnimate: () => !companion.workspaceHidden.value,
+  resolveDpr: () => Math.min(window.devicePixelRatio || 1, 2),
+  getTargetFps({ now, lastInteractedAt, isBusy }) {
+    const targetSignAlpha = companion.collapsed.value ? 0 : 1
+    const targetHover = companion.collapsed.value && peekHovered.value ? 1 : 0
+    if (Math.abs(signAlpha - targetSignAlpha) > 0.01 || Math.abs(peekHoverAmount - targetHover) > 0.01) {
+      return EXPANDED_ACTIVE_FPS
+    }
+    const idle = !isBusy && (now - lastInteractedAt >= IDLE_AFTER_MS)
+    if (companion.collapsed.value) {
+      return idle ? PEEKING_IDLE_FPS : PEEKING_ACTIVE_FPS
+    }
+    return idle ? EXPANDED_IDLE_FPS : EXPANDED_ACTIVE_FPS
+  },
+  idleThresholdFps: 35,
+  stepOptions: reduced => ({
+    tracking: !reduced,
+    trackingStrength: 1,
+    physicsScale: 1,
+    reducedMotion: reduced,
+    curious: !reduced && companion.collapsed.value && peekHovered.value
+  }),
+  beforePhysicsStep(dt, reduced) {
+    const targetSignAlpha = companion.collapsed.value ? 0 : 1
+    const targetHover = companion.collapsed.value && peekHovered.value ? 1 : 0
+    if (reduced) {
+      signAlpha = targetSignAlpha
+      peekHoverAmount = targetHover
+      return
+    }
+    signAlpha += (targetSignAlpha - signAlpha) * Math.min(1, dt * 12)
+    if (Math.abs(targetSignAlpha - signAlpha) < 0.008) signAlpha = targetSignAlpha
+    peekHoverAmount += (targetHover - peekHoverAmount) * Math.min(1, dt * 11)
+    if (Math.abs(targetHover - peekHoverAmount) < 0.008) peekHoverAmount = targetHover
+  },
+  onBeforeRender(renderer) {
+    renderer.setSignAlpha(signAlpha)
+    renderer.setPeekHover(peekHoverAmount)
+    syncRendererSign()
+    signDirty = false
+  },
+  onAfterRender() {
+    syncHitAreas()
+  },
+  shouldForceRender: () => signDirty,
+  onReady() {
+    signAlpha = companion.collapsed.value ? 0 : 1
+    lastSignKey = ''
+    signDirty = false
+  }
+})
+const phase = runtime.phase
+
 const signLabel = computed(() => `${companion.signState.value.title} · ${companion.signState.value.subtitle}`)
 const assistantVisible = computed(() => !companion.collapsed.value && companion.assistantOpen.value)
 const assistantMounted = ref(false)
-
-function shouldAnimate(): boolean {
-  return (
-    !disposed
-    && phase.value === 'ready'
-    && !companion.workspaceHidden.value
-    && typeof document !== 'undefined'
-    && !document.hidden
-  )
-}
-
-function currentTargetFps(): number {
-  const targetSignAlpha = companion.collapsed.value ? 0 : 1
-  const targetHover = companion.collapsed.value && peekHovered.value ? 1 : 0
-  if (Math.abs(signAlpha - targetSignAlpha) > 0.01 || Math.abs(peekHoverAmount - targetHover) > 0.01) {
-    return EXPANDED_ACTIVE_FPS
-  }
-  const idle = !behavior?.isBusy && (performance.now() - lastInteractedAt >= IDLE_AFTER_MS)
-  if (companion.collapsed.value) {
-    return idle ? PEEKING_IDLE_FPS : PEEKING_ACTIVE_FPS
-  }
-  return idle ? EXPANDED_IDLE_FPS : EXPANDED_ACTIVE_FPS
-}
-
-function stopLoop() {
-  if (rafId) {
-    cancelAnimationFrame(rafId)
-    rafId = 0
-  }
-  if (idleTimer) {
-    clearTimeout(idleTimer)
-    idleTimer = null
-  }
-  lastFrameTime = 0
-  physicsAccumulator = 0
-  lastRenderAt = 0
-}
 
 let lastCharBox: [number, number, number, number] | null = null
 let lastSignBox: [number, number, number, number] | null = null
@@ -138,6 +141,7 @@ function boxUnchanged(prev: [number, number, number, number] | null, next: [numb
 }
 
 function syncHitAreas() {
+  const renderer = runtime.getRenderer()
   if (!renderer || phase.value !== 'ready') {
     if (characterStyle.value !== null) characterStyle.value = null
     if (signStyle.value !== null) signStyle.value = null
@@ -192,15 +196,6 @@ function syncHitAreas() {
   }
 }
 
-function syncRendererSize() {
-  if (!renderer || !stageEl.value) return
-  const width = stageEl.value.clientWidth || stageEl.value.getBoundingClientRect().width
-  const height = stageEl.value.clientHeight || stageEl.value.getBoundingClientRect().height
-  if (width > 0 && height > 0) {
-    renderer.resize(width, height, Math.min(window.devicePixelRatio || 1, 2))
-  }
-}
-
 function serializeSignState(value: MascotSignValue, focused: boolean): string {
   return JSON.stringify([
     value.title,
@@ -212,6 +207,7 @@ function serializeSignState(value: MascotSignValue, focused: boolean): string {
 }
 
 function syncRendererSign(): boolean {
+  const renderer = runtime.getRenderer()
   if (!renderer) return false
   const focused = signFocused.value && !companion.collapsed.value
   const nextKey = serializeSignState(companion.signState.value, focused)
@@ -222,176 +218,25 @@ function syncRendererSign(): boolean {
   return true
 }
 
-function drawSingleFrame() {
-  if (!renderer || !behavior) return
-  renderer.setSignAlpha(signAlpha)
-  renderer.setPeekHover(peekHoverAmount)
-  syncRendererSign()
-  signDirty = false
-  renderer.render(behavior.values)
-  syncHitAreas()
-}
-
-function scheduleNextTick() {
-  if (!shouldAnimate()) return
-  const fps = currentTargetFps()
-  const delay = 1000 / fps - (performance.now() - lastRenderAt)
-  if (fps < 35 && delay > 2) {
-    idleTimer = setTimeout(() => {
-      idleTimer = null
-      if (shouldAnimate()) rafId = requestAnimationFrame(runFrame)
-    }, delay)
-  } else {
-    rafId = requestAnimationFrame(runFrame)
-  }
-}
-
-function runFrame(now: number) {
-  rafId = 0
-  if (!shouldAnimate() || !renderer || !behavior) return
-  const reduced = reducedMotion.value
-  const targetSignAlpha = companion.collapsed.value ? 0 : 1
-  const targetHover = companion.collapsed.value && peekHovered.value ? 1 : 0
-
-  if (reduced) {
-    signAlpha = targetSignAlpha
-    peekHoverAmount = targetHover
-    try {
-      behavior.step(1 / 60, {
-        tracking: false,
-        trackingStrength: 1,
-        physicsScale: 1,
-        reducedMotion: true,
-        curious: false
-      })
-      drawSingleFrame()
-      lastRenderAt = now
-    } catch {
-      phase.value = 'fallback'
-      stopLoop()
-    }
-    return
-  }
-
-  const dt = lastFrameTime ? Math.min(0.12, (now - lastFrameTime) / 1000) : 1 / 60
-  lastFrameTime = now
-  physicsAccumulator += dt
-
-  signAlpha += (targetSignAlpha - signAlpha) * Math.min(1, dt * 12)
-  if (Math.abs(targetSignAlpha - signAlpha) < 0.008) signAlpha = targetSignAlpha
-  peekHoverAmount += (targetHover - peekHoverAmount) * Math.min(1, dt * 11)
-  if (Math.abs(targetHover - peekHoverAmount) < 0.008) peekHoverAmount = targetHover
-
-  try {
-    while (physicsAccumulator >= 1 / 60) {
-      behavior.step(1 / 60, {
-        tracking: true,
-        trackingStrength: 1,
-        physicsScale: 1,
-        reducedMotion: false,
-        curious: companion.collapsed.value && peekHovered.value
-      })
-      physicsAccumulator -= 1 / 60
-    }
-    const fps = currentTargetFps()
-    if (signDirty || !lastRenderAt || now - lastRenderAt >= 1000 / fps - 1) {
-      drawSingleFrame()
-      lastRenderAt = now
-    }
-    scheduleNextTick()
-  } catch {
-    phase.value = 'fallback'
-    stopLoop()
-  }
-}
-
-function wakeLoop() {
-  if (!shouldAnimate()) return
-  if (idleTimer) {
-    clearTimeout(idleTimer)
-    idleTimer = null
-  }
-  if (!rafId) rafId = requestAnimationFrame(runFrame)
-}
-
-async function ensureModelLoaded() {
-  if (disposed || phase.value === 'loading' || phase.value === 'ready') return
-  await nextTick()
-  const canvas = canvasEl.value
-  if (!canvas || disposed) return
-
-  phase.value = 'loading'
-  loadAbort?.abort()
-  const abort = new AbortController()
-  loadAbort = abort
-
-  try {
-    const quality = window.matchMedia('(max-width: 768px)').matches ? 'low' : 'high'
-    const [core, PlaybackCtor, assets] = await Promise.all([
-      loadCubismCore('/mascot/vendor/'),
-      loadCubismPlayback('/mascot/vendor/'),
-      loadMascotAssets(new URL(MANIFEST_URL, window.location.origin).href, { signal: abort.signal, quality })
-    ])
-    if (disposed || abort.signal.aborted) {
-      assets.release()
-      return
-    }
-
-    const createdModel = new CubismCoreModel(core, assets.moc, assets.manifest.bounds)
-    const createdRenderer = new MascotWebGLRenderer(canvas, createdModel, assets.images, assets.manifest.surfaces)
-    const playback = new PlaybackCtor({
-      parameters: createdModel.parameters,
-      motion: assets.motion,
-      physics: assets.physics
-    })
-    const createdBehavior = new MascotBehaviorController(playback, createdModel.parameters)
-    const reduced = reducedMotion.value
-    for (let warm = 0; warm < 24; warm++) {
-      createdBehavior.step(1 / 60, { reducedMotion: reduced })
-    }
-
-    loadedAssets = assets
-    coreModel = createdModel
-    renderer = createdRenderer
-    behavior = createdBehavior
-    signAlpha = companion.collapsed.value ? 0 : 1
-    lastSignKey = ''
-    signDirty = false
-    phase.value = 'ready'
-    lastInteractedAt = performance.now()
-
-    await nextTick()
-    syncRendererSize()
-    drawSingleFrame()
-    if (!reducedMotion.value) {
-      wakeLoop()
-    }
-  } catch {
-    if (!disposed && !abort.signal.aborted) {
-      phase.value = 'fallback'
-    }
-  }
-}
-
 function setPeekHovered(hovered: boolean) {
   peekHovered.value = hovered
-  lastInteractedAt = performance.now()
-  wakeLoop()
+  runtime.markInteracted()
+  runtime.wakeLoop()
 }
 
 function handleExpandFromPeek() {
   peekHovered.value = false
   companion.setCollapsed(false)
-  lastInteractedAt = performance.now()
-  behavior?.gesture('greet')
-  wakeLoop()
+  runtime.markInteracted()
+  runtime.gesture('greet')
+  runtime.wakeLoop()
 }
 
 function handleCollapseToPeek() {
   signFocused.value = false
   companion.setCollapsed(true)
-  lastInteractedAt = performance.now()
-  wakeLoop()
+  runtime.markInteracted()
+  runtime.wakeLoop()
 }
 
 function handleWindowPointerDown(event: PointerEvent) {
@@ -416,59 +261,50 @@ function cancelScheduledResize() {
 }
 
 function handleWindowResize() {
-  if (disposed || resizeFrame) return
+  if (runtime.isDisposed() || resizeFrame) return
   let ranSynchronously = false
   const frameId = requestAnimationFrame(() => {
     ranSynchronously = true
     resizeFrame = 0
-    if (disposed) return
-    syncRendererSize()
-    if (phase.value === 'ready') drawSingleFrame()
+    if (runtime.isDisposed()) return
+    runtime.syncSize()
+    if (phase.value === 'ready') runtime.drawFrame()
   })
   if (!ranSynchronously) {
     resizeFrame = frameId
   }
 }
 
-function handleVisibilityChange() {
-  if (document.hidden) {
-    behavior?.stop()
-    stopLoop()
-  } else {
-    wakeLoop()
-  }
-}
-
 watch([() => companion.signState.value, signFocused, () => companion.collapsed.value], () => {
   if (phase.value === 'ready' && syncRendererSign()) {
-    wakeLoop()
+    runtime.wakeLoop()
   }
 })
 
 watch(() => companion.collapsed.value, () => {
-  lastInteractedAt = performance.now()
+  runtime.markInteracted()
   nextTick(() => {
-    syncRendererSize()
+    runtime.syncSize()
     if (!reducedMotion.value) {
-      drawSingleFrame()
+      runtime.drawFrame()
     }
-    wakeLoop()
+    runtime.wakeLoop()
   })
 })
 
 watch(() => companion.workspaceHidden.value, (isHidden) => {
   if (isHidden) {
-    stopLoop()
+    runtime.stopLoop()
   } else if (phase.value === 'idle') {
-    void ensureModelLoaded()
+    void runtime.load()
   } else {
     nextTick(() => {
       pointerTracking.invalidateRect()
-      syncRendererSize()
+      runtime.syncSize()
       if (!reducedMotion.value) {
-        drawSingleFrame()
+        runtime.drawFrame()
       }
-      wakeLoop()
+      runtime.wakeLoop()
     })
   }
 })
@@ -479,48 +315,28 @@ watch(assistantVisible, (open) => {
   }
 }, { immediate: true })
 
-watch(reducedMotion, (reduced) => {
-  if (phase.value !== 'ready') return
-  if (reduced) {
-    stopLoop()
-  }
-  wakeLoop()
-})
-
 onMounted(() => {
   window.addEventListener('pointerdown', handleWindowPointerDown, { passive: true })
   window.addEventListener('keydown', handleWindowKeydown)
   window.addEventListener('resize', handleWindowResize, { passive: true })
-  document.addEventListener('visibilitychange', handleVisibilityChange)
 
   if (!companion.workspaceHidden.value) {
     const idleRun = window.requestIdleCallback ?? ((cb: () => void) => setTimeout(cb, 180))
     idleRun(() => {
-      if (!disposed && !companion.workspaceHidden.value) {
-        void ensureModelLoaded()
+      if (!runtime.isDisposed() && !companion.workspaceHidden.value) {
+        void runtime.load()
       }
     })
   }
 })
 
 onBeforeUnmount(() => {
-  disposed = true
   lastSignKey = ''
   signDirty = false
-  stopLoop()
   cancelScheduledResize()
-  loadAbort?.abort()
   window.removeEventListener('pointerdown', handleWindowPointerDown)
   window.removeEventListener('keydown', handleWindowKeydown)
   window.removeEventListener('resize', handleWindowResize)
-  document.removeEventListener('visibilitychange', handleVisibilityChange)
-  renderer?.dispose(true)
-  renderer = null
-  coreModel?.dispose()
-  coreModel = null
-  loadedAssets?.release()
-  loadedAssets = null
-  behavior = null
 })
 </script>
 
