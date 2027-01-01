@@ -20,7 +20,7 @@
 | 分区加载状态 | `components/content/common/ContentDiscoverySection` | 传 `type` 与 `hero` 信息流句柄，精选内容放入 `hero` 插槽；统一管理探索列表，整页无可展示内容且失败时合并为一个居中提示，并一起重试相关请求 |
 | 操作确认 | `components/ui/ConfirmDialog` | 传 `open`、`message`；`@confirm` 提交，`@close` 关闭；通过 `submitting` 和 `confirmDisabled` 阻止重复操作 |
 | 业务表单弹窗 | `components/ui/ModalDialog` | 复用视口边界、焦点管理和过渡；业务表单保留自己的正文和操作插槽 |
-| 胶囊页签切换 | `components/ui/UiTabs` / `composables/ui/useTablist` | 遵循 WAI-ARIA APG Tabs 模式：统一提供流动 `tabindex`、`ArrowLeft`/`ArrowRight`/`Home`/`End`（可选 `ArrowUp`/`ArrowDown` 网格/纵向）循环导航、RTL 方向适配、`nextTick` 焦点保持，以及 `id`/`aria-controls`/`role="tabpanel"`/`aria-labelledby` 联动；自定义样式页签直接复用 `useTablist` |
+| 胶囊页签切换 | `composables/ui/useTablist` | 遵循 WAI-ARIA APG Tabs 模式：统一提供流动 `tabindex`、`ArrowLeft`/`ArrowRight`/`Home`/`End`（可选 `ArrowUp`/`ArrowDown` 网格/纵向）循环导航、RTL 方向适配、`nextTick` 焦点保持，以及 `id`/`aria-controls`/`role="tabpanel"`/`aria-labelledby` 联动；自定义样式页签直接复用 `useTablist` |
 
 `StatePanel` 只负责空状态和失败状态共用的排版；业务页面使用对应的语义组件。
 
