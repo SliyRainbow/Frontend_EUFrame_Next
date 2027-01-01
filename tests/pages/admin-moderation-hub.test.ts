@@ -212,6 +212,7 @@ describe('Dedicated Forum, Forum Boards, and Moderator Applications pages', () =
     )
 
     await wrapper.get('[data-testid="admin-forum-preview"]').trigger('click')
+    await vi.dynamicImportSettled()
     await flushPromises()
 
     expect(forumTopicApi.fetchForumTopic).toHaveBeenCalledWith('701', expect.any(Object))
@@ -226,6 +227,7 @@ describe('Dedicated Forum, Forum Boards, and Moderator Applications pages', () =
     await wrapper.get('[data-testid="side-sheet-close"]').trigger('click')
 
     await wrapper.get('[data-testid="forum-workbench-start-editing"]').trigger('click')
+    await vi.dynamicImportSettled()
     await flushPromises()
     const editor = wrapper.get('[data-testid="forum-moderator-editor"]')
     expect(editor.text()).toContain('讨论帖')
@@ -280,6 +282,7 @@ describe('Dedicated Forum, Forum Boards, and Moderator Applications pages', () =
     forumAdminApi.moderateAdminForumTopic.mockResolvedValue(undefined)
 
     const wrapper = mount(ForumPage, { global })
+    await vi.dynamicImportSettled()
     await flushPromises()
 
     expect(forumTopicApi.fetchForumTopic).toHaveBeenCalledWith('808', expect.any(Object))
@@ -311,6 +314,7 @@ describe('Dedicated Forum, Forum Boards, and Moderator Applications pages', () =
     // Enter inline moderator editor, revise title & audit note, and save
     forumAdminApi.reviseAdminForumTopic.mockResolvedValue(undefined)
     await wrapper.get('[data-testid="forum-workbench-start-editing"]').trigger('click')
+    await vi.dynamicImportSettled()
     await flushPromises()
     expect(wrapper.find('[data-testid="forum-moderator-editor"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="forum-inspector-toggle"]').exists()).toBe(false)
