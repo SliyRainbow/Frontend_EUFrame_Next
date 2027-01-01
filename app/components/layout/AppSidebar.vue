@@ -7,6 +7,7 @@ import type { AppShellMode, LocaleCode, NavigationChild, NavigationGroup, Naviga
 import UserMenu from './UserMenu.vue'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { prefersReducedMotion } from '../../composables/ui/useReducedMotion'
+import { cleanRoutePath } from '../../utils/routePath'
 import { safeImageUrl } from '../../utils/safeUrl'
 
 /**
@@ -151,10 +152,6 @@ function hasChildren(item: NavigationItem): boolean {
   return !!item.children && item.children.length > 0
 }
 
-function cleanPath(to: string): string {
-  return to.split('?')[0] ?? to
-}
-
 function matchesRoutePrefix(targetPath: string): boolean {
   if (WORKSPACE_ROOTS.has(targetPath)) return route.path === targetPath
   return route.path === targetPath || route.path.startsWith(`${targetPath}/`)
@@ -165,9 +162,9 @@ const allDeclaredPaths = computed<string[]>(() => {
   const paths = new Set<string>()
   for (const group of resolvedGroups.value) {
     for (const item of group.items) {
-      paths.add(cleanPath(item.to))
-      for (const extra of item.activePaths ?? []) paths.add(cleanPath(extra))
-      for (const child of item.children ?? []) paths.add(cleanPath(child.to))
+      paths.add(cleanRoutePath(item.to))
+      for (const extra of item.activePaths ?? []) paths.add(cleanRoutePath(extra))
+      for (const child of item.children ?? []) paths.add(cleanRoutePath(child.to))
     }
   }
   return [...paths]
@@ -187,15 +184,15 @@ function hasMoreSpecificSiblingMatch(targetPath: string, ownedPaths?: ReadonlySe
  */
 function isParentActive(item: NavigationItem): boolean {
   if (item.children?.some(child => isChildActive(child))) return true
-  const path = cleanPath(item.to)
-  const owned = new Set([path, ...(item.children ?? []).map(child => cleanPath(child.to))])
+  const path = cleanRoutePath(item.to)
+  const owned = new Set([path, ...(item.children ?? []).map(child => cleanRoutePath(child.to))])
   return matchesRoutePrefix(path) && !hasMoreSpecificSiblingMatch(path, owned)
 }
 
 function isLeafActive(item: NavigationItem): boolean {
   const candidates = item.activePaths?.length
-    ? item.activePaths.map(cleanPath)
-    : [cleanPath(item.to)]
+    ? item.activePaths.map(cleanRoutePath)
+    : [cleanRoutePath(item.to)]
   const owned = new Set(candidates)
   return candidates.some(path => matchesRoutePrefix(path) && !hasMoreSpecificSiblingMatch(path, owned))
 }
@@ -215,7 +212,7 @@ function childLabel(child: NavigationChild): string {
 }
 
 function isChildActive(child: NavigationChild): boolean {
-  const path = cleanPath(child.to)
+  const path = cleanRoutePath(child.to)
   const matchesExactOrNested = route.path === path || (
     !WORKSPACE_ROOTS.has(path)
     && route.path.startsWith(`${path}/`)

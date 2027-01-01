@@ -1,4 +1,5 @@
 import type { NavigationChild, NavigationGroup, NavigationItem } from '../types/layout'
+import { cleanRoutePath } from '../utils/routePath'
 import { adminSettingsCatalog, canEditAdminSetting, resolveAdminSettingsEntry } from './adminSettingsCatalog'
 
 /** 管理后台侧栏各待办队列的取数键；由 `useAdminNavBadges` 汇总后统一注入 `AppShell`。 */
@@ -54,10 +55,6 @@ export interface AdminCommandPageEntry {
 }
 
 const settingsById = Object.fromEntries(adminSettingsCatalog.map(entry => [entry.id, entry]))
-
-function cleanPath(to: string): string {
-  return to.split(/[?#]/)[0] ?? to
-}
 
 /**
  * 按领域高内聚组织的六大后台导航组（对标主流多业态 CMS 架构，每个业务模块自带列表与下属分类结构）：
@@ -377,7 +374,7 @@ export function adminNavigationPages(groups: AdminNavigationGroup[]): AdminComma
 
   const deduped = new Map<string, AdminCommandPageEntry>()
   for (const page of pages) {
-    const normalized = cleanPath(page.to)
+    const normalized = cleanRoutePath(page.to)
     if (!deduped.has(normalized)) deduped.set(normalized, page)
   }
   return Array.from(deduped.values())
@@ -387,7 +384,7 @@ export function adminNavigationPages(groups: AdminNavigationGroup[]): AdminComma
  * 根据当前后台路由解析顶栏动态面包屑层级。
  */
 export function resolveAdminBreadcrumbs(pathOrFullPath: string, isAdministrator: boolean): AdminBreadcrumbSegment[] {
-  const normalized = cleanPath(pathOrFullPath)
+  const normalized = cleanRoutePath(pathOrFullPath)
   if (normalized === '/admin') {
     return [
       { key: 'admin-overview', labelKey: 'admin.nav.groups.overview' },
@@ -446,7 +443,7 @@ export function resolveAdminBreadcrumbs(pathOrFullPath: string, isAdministrator:
       if (item.children?.length) {
         for (const child of item.children) {
           if (!child.labelKey) continue
-          const childPath = cleanPath(child.to)
+          const childPath = cleanRoutePath(child.to)
           if (normalized === childPath || normalized.startsWith(`${childPath}/`)) {
             if (!bestMatch || childPath.length > bestMatch.length) {
               bestMatch = {
@@ -461,7 +458,7 @@ export function resolveAdminBreadcrumbs(pathOrFullPath: string, isAdministrator:
           }
         }
       } else {
-        const itemPath = cleanPath(item.to)
+        const itemPath = cleanRoutePath(item.to)
         if (itemPath !== '/admin' && (normalized === itemPath || normalized.startsWith(`${itemPath}/`))) {
           if (!bestMatch || itemPath.length > bestMatch.length) {
             bestMatch = {
