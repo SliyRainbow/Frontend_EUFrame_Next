@@ -12,7 +12,7 @@ import LoadErrorState from '../../../components/ui/LoadErrorState.vue'
  *
  * 支付/取消的可用性判定只在 model/order.ts 的 canPay/canCancel/isPointsPayable 一处。
  */
-import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRoute, useRouter, useRuntimeConfig } from '#imports'
 import MerchantAvatar from '../../../components/commerce/MerchantAvatar.vue'
 import ContentPassOrderCard from '../../../components/commerce/ContentPassOrderCard.vue'
@@ -25,6 +25,7 @@ import SearchField from '../../../components/ui/SearchField.vue'
 import PaginationBar from '../../../components/shared/PaginationBar.vue'
 import ModalDialog from '../../../components/ui/ModalDialog.vue'
 import { useOrderBuyAgain } from '../../../composables/commerce/useOrderBuyAgain'
+import { useDebouncedTimer } from '../../../composables/ui/useDebouncedTimer'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
@@ -66,7 +67,7 @@ const SEARCH_DEBOUNCE_MS = 300
 const status = ref<OrderStatus | null>(null)
 const keywordInput = ref('')
 const keyword = ref('')
-let searchTimer: ReturnType<typeof setTimeout> | null = null
+const { schedule: scheduleSearch, cancel: cancelScheduledSearch } = useDebouncedTimer(SEARCH_DEBOUNCE_MS)
 const orders = ref<AccountOrder[]>([])
 const page = ref(1)
 const totalPages = ref(0)
@@ -81,15 +82,6 @@ const cancelling = ref<Order | null>(null)
 const activeOrderId = ref<string | null>(null)
 
 const hasActiveFilters = computed(() => status.value !== null || keyword.value.length > 0)
-
-function cancelScheduledSearch() {
-  if (searchTimer !== null) {
-    clearTimeout(searchTimer)
-    searchTimer = null
-  }
-}
-
-onScopeDispose(cancelScheduledSearch)
 
 function readQueryOrderId(): string | null {
   const raw = Array.isArray(route.query?.orderId) ? route.query.orderId[0] : route.query?.orderId
@@ -188,11 +180,9 @@ function applyKeyword(raw: string) {
 function onKeywordInput(value: string) {
   const clamped = value.slice(0, ORDER_SEARCH_MAX_KEYWORD_LENGTH)
   keywordInput.value = clamped
-  cancelScheduledSearch()
-  searchTimer = setTimeout(() => {
-    searchTimer = null
+  scheduleSearch(() => {
     applyKeyword(clamped)
-  }, SEARCH_DEBOUNCE_MS)
+  })
 }
 
 function onKeywordSubmit(value: string) {
