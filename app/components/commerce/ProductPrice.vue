@@ -4,26 +4,8 @@ import { useI18n } from '#imports'
 import UIcon from '../ui/UIcon.vue'
 import { useReducedMotion } from '../../composables/ui/useReducedMotion'
 import { formatMoneyAmount } from '../../utils/amount'
+import { getLoadedGsap, loadGsap, type GsapInstance } from '../../utils/gsap'
 import { priceOptionsLabel } from '../../features/commerce/presentation/order'
-
-type GsapInstance = typeof import('gsap')['gsap']
-
-let gsapModule: GsapInstance | null = null
-let gsapPromise: Promise<GsapInstance> | null = null
-
-function loadGsap(): Promise<GsapInstance> {
-  if (gsapModule) return Promise.resolve(gsapModule)
-  gsapPromise ??= import('gsap')
-    .then((mod) => {
-      gsapModule = mod.gsap
-      return mod.gsap
-    })
-    .catch((error) => {
-      gsapPromise = null
-      throw error
-    })
-  return gsapPromise
-}
 
 const props = withDefaults(defineProps<{
   amount?: string | null
@@ -73,8 +55,9 @@ watch([() => props.amount, () => props.points, () => props.animated, reducedMoti
       })
     }
 
-    if (gsapModule) {
-      startTween(gsapModule)
+    const loadedGsap = getLoadedGsap()
+    if (loadedGsap) {
+      startTween(loadedGsap)
       return
     }
 

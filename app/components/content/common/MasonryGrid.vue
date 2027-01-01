@@ -9,8 +9,7 @@ import { nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
 import { CONTENT_CARD_COLUMNS } from '../../../features/content/presentation/cardLayout'
 import { prefersReducedMotion } from '../../../composables/ui/useReducedMotion'
-
-let gsapModule: typeof import('gsap').gsap | null = null
+import { getLoadedGsap, loadGsap } from '../../../utils/gsap'
 
 interface CellLayout {
   top: number
@@ -104,8 +103,15 @@ async function revealInitialItems() {
     return
   }
 
-  gsapModule ??= (await import('gsap')).gsap
-  const gsap = gsapModule
+  let gsap = getLoadedGsap()
+  if (!gsap) {
+    try {
+      gsap = await loadGsap()
+    } catch {
+      feedEntering.value = false
+      return
+    }
+  }
   gsap.fromTo(cells, { autoAlpha: 0, y: 14 }, {
     autoAlpha: 1,
     y: 0,
@@ -365,9 +371,10 @@ onBeforeUnmount(() => {
   assignedCols.clear()
   lastRealKeys = []
   if (rafId !== null) cancelAnimationFrame(rafId)
-  if (revealTargets.length && gsapModule) {
-    gsapModule.killTweensOf(revealTargets)
-    gsapModule.set(revealTargets, { clearProps: 'opacity,transform,visibility' })
+  const gsap = getLoadedGsap()
+  if (revealTargets.length && gsap) {
+    gsap.killTweensOf(revealTargets)
+    gsap.set(revealTargets, { clearProps: 'opacity,transform,visibility' })
   }
 })
 
