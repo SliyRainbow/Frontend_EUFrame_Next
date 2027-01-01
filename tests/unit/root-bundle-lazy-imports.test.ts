@@ -113,6 +113,18 @@ describe('root entry lazy-loading regression guards', () => {
     expect(source).toContain('defineAsyncComponent(() => import(\'../components/recommendation/InterestOnboarding.vue\'))')
   })
 
+  it('keeps CheckoutDialog out of static imports and latch-mounted on market detail and cart pages', () => {
+    for (const file of [
+      'app/pages/market/[id].vue',
+      'app/pages/market/cart.vue'
+    ]) {
+      const source = readAppFile(file)
+      expect(source, file).not.toMatch(/^\s*import\s+[^\n]*CheckoutDialog\.vue/m)
+      expect(source, file).toContain('defineAsyncComponent(() => import(\'../../components/commerce/checkout/CheckoutDialog.vue\'))')
+      expect(source, file).toMatch(/<CheckoutDialog\b[^>]*\bv-if="checkoutMounted"/)
+    }
+  })
+
   it('keeps type-specific editors and ContentDraftPreviewDialog out of static imports in ContentEditorShell.vue', () => {
     const source = readAppFile('app/components/content/editor/ContentEditorShell.vue')
     for (const component of [

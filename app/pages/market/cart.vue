@@ -6,11 +6,10 @@ import LoadErrorState from '../../components/ui/LoadErrorState.vue'
  * 勾选状态由前端 `useCart` 维护，触发结算时在当前页唤起 `CheckoutDialog` 并传入当前已选条目的快照；
  * 已下架、删除或规格停用的失效条目禁用勾选并展示不可购买原因。
  */
-import { onMounted, ref, watch } from 'vue'
+import { defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n } from '#imports'
 import PageHeader from '../../components/ui/PageHeader.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
-import CheckoutDialog from '../../components/commerce/checkout/CheckoutDialog.vue'
 import MerchantAvatar from '../../components/commerce/MerchantAvatar.vue'
 import QuantityStepper from '../../components/commerce/QuantityStepper.vue'
 import type { CheckoutSource } from '../../composables/commerce/useCheckout'
@@ -20,6 +19,8 @@ import { useSeo } from '../../composables/ui/useSeo'
 import { safeImageUrl } from '../../utils/safeUrl'
 import { cartLineAmount, cartLinePoints, type CartItem } from '../../features/commerce/model/cart'
 import { MAX_PURCHASE_QUANTITY } from '../../features/commerce/model/storefront'
+
+const CheckoutDialog = defineAsyncComponent(() => import('../../components/commerce/checkout/CheckoutDialog.vue'))
 
 definePageMeta({ middleware: 'auth' })
 
@@ -54,6 +55,10 @@ function isUnavailableGroupBusy(groupItems: CartItem[]): boolean {
 
 /** 确认订单弹窗的来源；null 即关闭。交的是当前勾选的快照，弹窗打开后再勾选不影响这一单。 */
 const checkoutSource = ref<CheckoutSource | null>(null)
+const checkoutMounted = ref(false)
+watch(checkoutSource, (source) => {
+  if (source) checkoutMounted.value = true
+})
 
 function goCheckout() {
   if (cart.canCheckout.value) checkoutSource.value = { kind: 'cart', items: [...cart.selectedItems.value] }
@@ -269,6 +274,6 @@ watch(sessionKey, () => {
       </div>
     </template>
 
-    <CheckoutDialog :source="checkoutSource" @close="checkoutSource = null" />
+    <CheckoutDialog v-if="checkoutMounted" :source="checkoutSource" @close="checkoutSource = null" />
   </div>
 </template>

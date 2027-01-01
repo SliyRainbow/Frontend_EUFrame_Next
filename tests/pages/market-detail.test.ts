@@ -223,18 +223,32 @@ describe('MarketDetailPage', () => {
   it('buys now by opening the order confirmation on this page with the chosen variant and quantity', async () => {
     const wrapper = mount(MarketDetailPage, { global })
     await flushPromises()
-    const dialog = wrapper.findComponent(CheckoutDialogStub)
-    expect(dialog.props('source')).toBeNull()
+    expect(wrapper.findComponent(CheckoutDialogStub).exists()).toBe(false)
 
     await wrapper.get('[data-testid="market-detail-quantity-plus"]').trigger('click')
     await wrapper.get('[data-testid="market-detail-buy"]').trigger('click')
+    await flushPromises()
 
     // 弹窗拿到的就是本页已有的商品数据，不再为预览重取一遍
+    const dialog = wrapper.findComponent(CheckoutDialogStub)
+    expect(dialog.exists()).toBe(true)
     expect(dialog.props('source')).toMatchObject({ kind: 'direct', skuId: 's1', quantity: 2, product: { id: '100' } })
 
     dialog.vm.$emit('close')
     await flushPromises()
-    expect(dialog.props('source')).toBeNull()
+    // 关闭后保持挂载以保留 ModalDialog 退场过渡
+    expect(wrapper.findComponent(CheckoutDialogStub).exists()).toBe(true)
+    expect(wrapper.findComponent(CheckoutDialogStub).props('source')).toBeNull()
+
+    // 再次点击立即购买应立即复用已挂载弹窗重新打开
+    await wrapper.get('[data-testid="market-detail-buy"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.findComponent(CheckoutDialogStub).props('source')).toMatchObject({
+      kind: 'direct',
+      skuId: 's1',
+      quantity: 2,
+      product: { id: '100' }
+    })
   })
 
   it('sends a visitor to log in instead of opening the order confirmation', async () => {
@@ -245,7 +259,7 @@ describe('MarketDetailPage', () => {
     await wrapper.get('[data-testid="market-detail-buy"]').trigger('click')
 
     expect(openAuthDialog).toHaveBeenCalledWith('login')
-    expect(wrapper.findComponent(CheckoutDialogStub).props('source')).toBeNull()
+    expect(wrapper.findComponent(CheckoutDialogStub).exists()).toBe(false)
   })
 
   it('disables both buy actions when the product is sold out', async () => {
