@@ -10,6 +10,7 @@ import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { useThemeEditor } from '../../composables/theme/useThemeEditor'
 import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProfile'
 import { useFeedback } from '../../composables/ui/useFeedback'
+import { useOutsidePointerDown } from '../../composables/ui/useOutsidePointerDown'
 import { safeImageUrl } from '../../utils/safeUrl'
 
 const props = withDefaults(defineProps<{
@@ -78,9 +79,7 @@ function closeMenu({ restoreFocus = false } = {}) {
   if (restoreFocus) triggerRef.value?.focus()
 }
 
-function handleDocumentPointerDown(event: PointerEvent) {
-  if (open.value && !rootRef.value?.contains(event.target as Node)) closeMenu()
-}
+useOutsidePointerDown(rootRef, () => closeMenu(), open)
 
 function handleDocumentKeydown(event: KeyboardEvent) {
   if (event.key !== 'Escape' || !open.value) return
@@ -90,7 +89,6 @@ function handleDocumentKeydown(event: KeyboardEvent) {
 
 onMounted(() => {
   probeCapabilities()
-  document.addEventListener('pointerdown', handleDocumentPointerDown)
   document.addEventListener('keydown', handleDocumentKeydown)
 })
 
@@ -99,7 +97,6 @@ watch(isAuthenticated, (signedIn) => {
 })
 
 onBeforeUnmount(() => {
-  document.removeEventListener('pointerdown', handleDocumentPointerDown)
   document.removeEventListener('keydown', handleDocumentKeydown)
 })
 

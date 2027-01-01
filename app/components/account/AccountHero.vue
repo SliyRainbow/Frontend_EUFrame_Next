@@ -9,6 +9,7 @@ import ProfileHero from '../user/ProfileHero.vue'
 import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProfile'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useFileUpload } from '../../composables/ui/useFileUpload'
+import { useOutsidePointerDown } from '../../composables/ui/useOutsidePointerDown'
 import type { UserProfileVO } from '../../features/user/api/profile'
 import { isAbortError } from '../../utils/abortError'
 import { resolveErrorMessage } from '../../utils/errorMessage'
@@ -91,11 +92,9 @@ function handleBannerMenuEscape(event: KeyboardEvent) {
   bannerMenuTriggerRef.value?.focus({ preventScroll: true })
 }
 
-function handleDocumentPointerDown(event: PointerEvent) {
-  const target = event.target as Node | null
-  if (target && bannerMenuRef.value?.contains(target)) return
+useOutsidePointerDown(bannerMenuRef, () => {
   bannerMenuOpen.value = false
-}
+}, bannerMenuOpen)
 
 let clearPickedFileTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -115,15 +114,8 @@ watch(cropOpen, (isOpen) => {
   }, UI_TRANSITION_MS.dialog.leave)
 })
 
-watch(bannerMenuOpen, (isOpen) => {
-  if (typeof document === 'undefined') return
-  if (isOpen) document.addEventListener('pointerdown', handleDocumentPointerDown)
-  else document.removeEventListener('pointerdown', handleDocumentPointerDown)
-})
-
 onBeforeUnmount(() => {
   clearPickedFileTimerIfPending()
-  if (typeof document !== 'undefined') document.removeEventListener('pointerdown', handleDocumentPointerDown)
 })
 
 function onFilePicked(event: Event, mode: UploadMode) {

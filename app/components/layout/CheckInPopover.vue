@@ -2,6 +2,7 @@
 import { defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n, useRoute } from '#imports'
 import ActionButton from '../ui/ActionButton.vue'
+import { useOutsidePointerDown } from '../../composables/ui/useOutsidePointerDown'
 
 const CheckInPopoverPanel = defineAsyncComponent(() => import('./CheckInPopoverPanel.vue'))
 
@@ -43,11 +44,7 @@ function onTriggerClick() {
   openCalendar()
 }
 
-function onDocumentPointerDown(event: PointerEvent) {
-  if (open.value && !rootRef.value?.contains(event.target as Node)) {
-    closeCalendar()
-  }
-}
+useOutsidePointerDown(rootRef, closeCalendar, open)
 
 function onDocumentKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape' && open.value) {
@@ -56,13 +53,11 @@ function onDocumentKeydown(event: KeyboardEvent) {
 }
 
 onMounted(() => {
-  document.addEventListener('pointerdown', onDocumentPointerDown)
   document.addEventListener('keydown', onDocumentKeydown)
 })
 
 onBeforeUnmount(() => {
   if (closeTimer) clearTimeout(closeTimer)
-  document.removeEventListener('pointerdown', onDocumentPointerDown)
   document.removeEventListener('keydown', onDocumentKeydown)
 })
 
