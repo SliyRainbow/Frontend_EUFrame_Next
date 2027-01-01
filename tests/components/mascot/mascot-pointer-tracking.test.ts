@@ -382,4 +382,95 @@ describe('Mascot components pointer tracking regressions', () => {
 
     reducedWrapper.unmount()
   })
+
+  it('MascotMaintenanceStage coalesces window resize bursts onto a single rAF with a passive listener and cancels pending frames on unmount', async () => {
+    reducedMotionMatches = true
+    const addListenerSpy = vi.spyOn(window, 'addEventListener')
+    const cancelSpy = vi.mocked(window.cancelAnimationFrame)
+
+    const wrapper = mount(MascotMaintenanceStage, {
+      props: {
+        signTitle: '维护中',
+        signSubtitle: '稍候片刻',
+        label: '维护看板娘'
+      }
+    })
+    const stageEl = wrapper.get<HTMLElement>('[data-testid="maintenance-mascot-stage"]').element
+    stageEl.getBoundingClientRect = vi.fn<() => DOMRect>(() => createRect(400, 300, 200, 250))
+
+    await flushPromises()
+    await flushPromises()
+
+    expect(addListenerSpy).toHaveBeenCalledWith('resize', expect.any(Function), { passive: true })
+
+    engineState.resizeCalls = 0
+    engineState.renderCalls = 0
+    expect(rafQueue.size).toBe(0)
+
+    // Burst multiple resize events within one frame -> zero synchronous resize/render, 1 queued rAF
+    for (let i = 0; i < 10; i++) {
+      window.dispatchEvent(new Event('resize'))
+    }
+    expect(engineState.resizeCalls).toBe(0)
+    expect(engineState.renderCalls).toBe(0)
+    expect(rafQueue.size).toBe(1)
+
+    // Flushing the single rAF performs exactly one resize and one render
+    flushOneFrame(16)
+    expect(engineState.resizeCalls).toBe(1)
+    expect(engineState.renderCalls).toBe(1)
+    expect(rafQueue.size).toBe(0)
+
+    // Schedule another resize frame and unmount before it runs -> pending rAF is canceled and never runs after unmount
+    engineState.resizeCalls = 0
+    engineState.renderCalls = 0
+    window.dispatchEvent(new Event('resize'))
+    expect(rafQueue.size).toBe(1)
+    const pendingResizeFrameId = [...rafQueue.keys()][0]!
+
+    wrapper.unmount()
+    expect(cancelSpy).toHaveBeenCalledWith(pendingResizeFrameId)
+    expect(rafQueue.size).toBe(0)
+
+    window.dispatchEvent(new Event('resize'))
+    flushOneFrame(32)
+    expect(engineState.resizeCalls).toBe(0)
+    expect(engineState.renderCalls).toBe(0)
+  })
+
+  it('MascotMaintenanceStage does not leave resizeFrame stuck when requestAnimationFrame executes synchronously', async () => {
+    reducedMotionMatches = true
+    Object.defineProperty(window, 'requestAnimationFrame', {
+      configurable: true,
+      writable: true,
+      value: vi.fn<(cb: FrameRequestCallback) => number>((cb) => {
+        cb(16)
+        return 42
+      })
+    })
+
+    const wrapper = mount(MascotMaintenanceStage, {
+      props: {
+        signTitle: '维护中',
+        signSubtitle: '稍候片刻',
+        label: '维护看板娘'
+      }
+    })
+    const stageEl = wrapper.get<HTMLElement>('[data-testid="maintenance-mascot-stage"]').element
+    stageEl.getBoundingClientRect = vi.fn<() => DOMRect>(() => createRect(400, 300, 200, 250))
+
+    await flushPromises()
+    await flushPromises()
+
+    engineState.resizeCalls = 0
+    engineState.renderCalls = 0
+
+    window.dispatchEvent(new Event('resize'))
+    window.dispatchEvent(new Event('resize'))
+
+    expect(engineState.resizeCalls).toBe(2)
+    expect(engineState.renderCalls).toBe(2)
+
+    wrapper.unmount()
+  })
 })

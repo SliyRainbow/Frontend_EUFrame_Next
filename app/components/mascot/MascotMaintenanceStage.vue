@@ -26,6 +26,7 @@ const IDLE_AFTER_MS = 2500
 
 const stageEl = ref<HTMLElement | null>(null)
 const canvasEl = ref<HTMLCanvasElement | null>(null)
+let resizeFrame = 0
 
 const signValue = computed<MascotSignValue>(() => ({
   title: props.signTitle,
@@ -82,9 +83,26 @@ function nudge(gesture: MascotGesture = 'nod') {
 
 defineExpose({ nudge })
 
+function cancelScheduledResize() {
+  if (resizeFrame) {
+    cancelAnimationFrame(resizeFrame)
+    resizeFrame = 0
+  }
+}
+
 function handleResize() {
-  runtime.syncSize()
-  if (phase.value === 'ready') runtime.drawFrame()
+  if (runtime.isDisposed() || resizeFrame) return
+  let ranSynchronously = false
+  const frameId = requestAnimationFrame(() => {
+    ranSynchronously = true
+    resizeFrame = 0
+    if (runtime.isDisposed()) return
+    runtime.syncSize()
+    if (phase.value === 'ready') runtime.drawFrame()
+  })
+  if (!ranSynchronously) {
+    resizeFrame = frameId
+  }
 }
 
 function handleTap() {
@@ -102,11 +120,12 @@ watch(signValue, () => {
 })
 
 onMounted(() => {
-  window.addEventListener('resize', handleResize)
+  window.addEventListener('resize', handleResize, { passive: true })
   void runtime.load()
 })
 
 onBeforeUnmount(() => {
+  cancelScheduledResize()
   window.removeEventListener('resize', handleResize)
 })
 </script>
