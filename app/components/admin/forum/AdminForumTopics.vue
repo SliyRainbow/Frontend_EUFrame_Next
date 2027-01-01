@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** 论坛管理的帖子队列、目录和同页审核工作台。 */
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n, useRoute, useRouter } from '#imports'
 import PageHeader from '../../ui/PageHeader.vue'
 import ConfirmDialog from '../../ui/ConfirmDialog.vue'
@@ -10,7 +10,6 @@ import AdminListToolbar, { type AdminToolbarTab } from '../AdminListToolbar.vue'
 import type { StatusTone } from '../../ui/StatusBadge.vue'
 import ReviewListTable, { type ReviewListEntry } from '../review/ReviewListTable.vue'
 import PaginationBar from '../../shared/PaginationBar.vue'
-import AdminForumTopicWorkbench from './AdminForumTopicWorkbench.vue'
 import { useAdminNavBadges } from '../../../composables/admin/useAdminNavBadges'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
@@ -43,6 +42,8 @@ const VIEW_ORDER: readonly ForumTopicViewKey[] = [
   'REJECTED',
   'DELETED'
 ]
+
+const AdminForumTopicWorkbench = defineAsyncComponent(() => import('./AdminForumTopicWorkbench.vue'))
 
 const props = withDefaults(defineProps<{
   defaultView?: ForumTopicViewKey
@@ -405,8 +406,7 @@ function revise(payload: AdminForumTopicRevisionPayload, done: () => void) {
     if (!request.current()) return
     done()
     feedback.success(t('admin.forum.topics.reviseSuccess'))
-    await loadTopicDetail(current.id, current)
-    await load(page.value, true)
+    await Promise.all([loadTopicDetail(current.id, current), load(page.value, true)])
   })
 }
 

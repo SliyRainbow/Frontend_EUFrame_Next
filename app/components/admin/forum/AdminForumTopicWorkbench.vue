@@ -3,12 +3,11 @@
  * 帖子审阅与治理工作台。预览时复用作品审核的桌面信息栏和移动端抽屉，
  * 版块、阅读权限及运营状态由帖子详情提供。
  */
-import { computed, ref, useId, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, useId, watch } from 'vue'
 import { useI18n } from '#imports'
 import ForumRichText from '../../forum/ForumRichText.vue'
 import IconButton from '../../ui/IconButton.vue'
 import LoadErrorState from '../../ui/LoadErrorState.vue'
-import AdminForumTopicModeratorEditor from './AdminForumTopicModeratorEditor.vue'
 import AdminForumTopicInspector from './AdminForumTopicInspector.vue'
 import ReviewEmptyState from '../review/ReviewEmptyState.vue'
 import ReviewToolbar from '../review/ReviewToolbar.vue'
@@ -21,6 +20,8 @@ import type {
 import type { ForumTopicDetail } from '../../../features/forum/api/forum'
 import { useReducedMotion } from '../../../composables/ui/useReducedMotion'
 import { UI_TRANSITION_MS } from '../../../utils/uiMotion'
+
+const AdminForumTopicModeratorEditor = defineAsyncComponent(() => import('./AdminForumTopicModeratorEditor.vue'))
 
 const props = withDefaults(defineProps<{
   topic: AdminForumTopicItem
@@ -107,8 +108,8 @@ function onSaveRevision(payload: AdminForumTopicRevisionPayload) {
       :editor-status="moderatorEditorRef?.status"
       save-test-id="forum-editor-save"
       @back="editing ? (editing = false) : emit('close')"
-      @focus-note="moderatorEditorRef?.focusNote()"
-      @save="moderatorEditorRef?.triggerSave()"
+      @focus-note="moderatorEditorRef?.focusNote?.()"
+      @save="moderatorEditorRef?.triggerSave?.()"
     >
       <IconButton
         v-if="compact"

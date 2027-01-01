@@ -226,6 +226,16 @@ describe('root entry lazy-loading regression guards', () => {
     }
   })
 
+  it('keeps AdminForumTopicWorkbench and AdminForumTopicModeratorEditor out of static imports in admin forum moderation', () => {
+    const topicsSource = readAppFile('app/components/admin/forum/AdminForumTopics.vue')
+    expect(topicsSource).not.toMatch(/^\s*import\s+[^\n]*AdminForumTopicWorkbench\.vue/m)
+    expect(topicsSource).toContain('defineAsyncComponent(() => import(\'./AdminForumTopicWorkbench.vue\'))')
+
+    const workbenchSource = readAppFile('app/components/admin/forum/AdminForumTopicWorkbench.vue')
+    expect(workbenchSource).not.toMatch(/^\s*import\s+(?!type\b)[^\n]*AdminForumTopicModeratorEditor\.vue/m)
+    expect(workbenchSource).toContain('defineAsyncComponent(() => import(\'./AdminForumTopicModeratorEditor.vue\'))')
+  })
+
   it('keeps gsap out of static imports and consolidates dynamic import(\'gsap\') into app/utils/gsap.ts', () => {
     const loaderSource = readAppFile('app/utils/gsap.ts')
     expect(loaderSource).not.toMatch(/^\s*import\s+(?!type\b)[^\n]*['"]gsap['"]/m)
