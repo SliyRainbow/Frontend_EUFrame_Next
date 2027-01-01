@@ -16,7 +16,7 @@ import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { useAdminNavBadges } from '../../../composables/admin/useAdminNavBadges'
-import { ApiError } from '../../../services/http'
+import { useAdminErrorHandler } from '../../../composables/admin/useAdminErrorHandler'
 import { approveModerationComment, deleteModerationComment, fetchModerationComments } from '../../../features/content/api/commentModeration'
 import type { CommentModerationStatus, ModerationComment } from '../../../features/content/model/commentModeration'
 import { resolveArticleDetailRoute } from '../../../features/content/presentation/articleDetailRoute'
@@ -39,6 +39,7 @@ const { t, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const feedback = useFeedback()
+const handleError = useAdminErrorHandler()
 const navBadges = useAdminNavBadges()
 
 function queryId(key: 'articleId' | 'userId'): string {
@@ -124,11 +125,6 @@ const userFilterLabel = computed(() => {
   const name = rows.value.find(row => row.authorId === userId.value)?.authorName
   return t(`${PAGE}.filters.user`, { name: name || `#${userId.value}` })
 })
-
-function handleError(error: unknown) {
-  if (error instanceof ApiError) error.silent = true
-  feedback.error(error instanceof Error ? error : t('admin.common.operationFailed'))
-}
 
 function fetchPage(pageNumber: number, signal: AbortSignal) {
   return fetchModerationComments({

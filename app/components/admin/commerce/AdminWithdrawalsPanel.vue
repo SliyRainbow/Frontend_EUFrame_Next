@@ -16,7 +16,7 @@ import { useAdminNavBadges } from '../../../composables/admin/useAdminNavBadges'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
-import { ApiError } from '../../../services/http'
+import { useAdminErrorHandler } from '../../../composables/admin/useAdminErrorHandler'
 import {
   fetchAdminWithdrawals,
   isAdminWithdrawalStale,
@@ -43,6 +43,7 @@ const { t, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const feedback = useFeedback()
+const handleError = useAdminErrorHandler()
 const navBadges = useAdminNavBadges()
 const { currentUser, sessionKey } = useAuthSession()
 const config = useRuntimeConfig()
@@ -119,11 +120,6 @@ const rejectValid = computed(() => {
   const length = rejectReason.value.trim().length
   return length > 0 && length <= WITHDRAWAL_REJECT_REASON_MAX_LENGTH
 })
-
-function handleError(error: unknown) {
-  if (error instanceof ApiError) error.silent = true
-  feedback.error(error instanceof Error ? error : t('admin.common.operationFailed'))
-}
 
 function syncQuery() {
   const nextStatus = status.value === DEFAULT_STATUS ? undefined : status.value

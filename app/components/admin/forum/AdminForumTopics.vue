@@ -11,6 +11,7 @@ import type { StatusTone } from '../../ui/StatusBadge.vue'
 import ReviewListTable, { type ReviewListEntry } from '../review/ReviewListTable.vue'
 import PaginationBar from '../../shared/PaginationBar.vue'
 import { useAdminNavBadges } from '../../../composables/admin/useAdminNavBadges'
+import { useAdminErrorHandler } from '../../../composables/admin/useAdminErrorHandler'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope, type ScopedRequest } from '../../../composables/ui/useRequestScope'
@@ -63,6 +64,7 @@ const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const feedback = useFeedback()
+const handleError = useAdminErrorHandler()
 const navBadges = useAdminNavBadges()
 
 const activeView = ref<ForumTopicViewKey>(props.moderationOnly ? 'PENDING' : props.defaultView)
@@ -325,11 +327,6 @@ function pickView(key: string) {
 function search(next: string) {
   keyword.value = next
   void load(1)
-}
-
-function handleError(error: unknown) {
-  if (error instanceof ApiError) error.silent = true
-  feedback.error(error instanceof Error ? error : t('admin.common.operationFailed'))
 }
 
 function withBusy(id: string, run: (request: ScopedRequest) => Promise<void>) {

@@ -15,7 +15,7 @@ import AdminCopyableText from './AdminCopyableText.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
-import { ApiError } from '../../../services/http'
+import { useAdminErrorHandler } from '../../../composables/admin/useAdminErrorHandler'
 import {
   denyAfterSale,
   fetchAdminAfterSale,
@@ -53,6 +53,7 @@ const PAGE = 'admin.afterSales'
 
 const { t, locale } = useI18n()
 const feedback = useFeedback()
+const handleError = useAdminErrorHandler()
 const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
 const { sessionKey, isAuthenticated, isAdministrator } = useAuthSession()
@@ -94,12 +95,6 @@ watch(identity, () => {
   note.value = ''
   if (props.afterSaleId && isAuthenticated.value && isAdministrator.value) void load(props.afterSaleId)
 }, { flush: 'sync', immediate: true })
-
-function handleError(error: unknown) {
-  // 弹层里就地提示，置 silent 阻止全局 http-errors 插件再弹一次
-  if (error instanceof ApiError) error.silent = true
-  feedback.error(error instanceof Error ? error : t('admin.common.operationFailed'))
-}
 
 async function load(id: string) {
   const request = reads.begin(true)

@@ -19,7 +19,7 @@ import { useAdminGrowth } from '../../../composables/admin/useAdminGrowth'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
-import { ApiError } from '../../../services/http'
+import { useAdminErrorHandler } from '../../../composables/admin/useAdminErrorHandler'
 import type {
   AdminLevelRule,
   AdminSignInConfig,
@@ -31,6 +31,7 @@ type GrowthTab = 'levels' | 'tasks' | 'signin'
 const { t } = useI18n()
 const growth = useAdminGrowth()
 const feedback = useFeedback()
+const handleError = useAdminErrorHandler()
 const { sessionKey } = useAuthSession()
 const operations = useRequestScope(sessionKey)
 
@@ -130,11 +131,6 @@ const primaryCreateLabel = computed(() => {
   if (activeTab.value === 'tasks') return t('admin.growth.createTask')
   return t('admin.growth.createSignIn')
 })
-
-function handleError(err: unknown) {
-  if (err instanceof ApiError) err.silent = true
-  feedback.error(err instanceof Error ? err : t('admin.common.operationFailed'))
-}
 
 async function run(action: () => Promise<boolean>, messageKey?: string): Promise<boolean> {
   if (busy.value) return false

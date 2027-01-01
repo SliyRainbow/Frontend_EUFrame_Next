@@ -15,7 +15,7 @@ import { useAdminNavBadges } from '../../../composables/admin/useAdminNavBadges'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
-import { ApiError } from '../../../services/http'
+import { useAdminErrorHandler } from '../../../composables/admin/useAdminErrorHandler'
 import {
   fetchAdminRefunds,
   resolveRefund,
@@ -39,6 +39,7 @@ const { t, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const feedback = useFeedback()
+const handleError = useAdminErrorHandler()
 const navBadges = useAdminNavBadges()
 const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
@@ -108,11 +109,6 @@ const resolutionValid = computed(() => {
   return conclusion.value !== null && conclusions.value.includes(conclusion.value)
     && length > 0 && length <= REFUND_RESOLUTION_NOTE_MAX_LENGTH
 })
-
-function handleError(error: unknown) {
-  if (error instanceof ApiError) error.silent = true
-  feedback.error(error instanceof Error ? error : t('admin.common.operationFailed'))
-}
 
 function fetchPage(pageNumber: number, signal: AbortSignal) {
   return tab.value === 'due'

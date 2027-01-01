@@ -11,7 +11,7 @@ import { useI18n } from '#imports'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
-import { ApiError } from '../../../services/http'
+import { useAdminErrorHandler } from '../../../composables/admin/useAdminErrorHandler'
 import {
   MUTE_DURATION_OPTIONS,
   fetchUserSanctions,
@@ -34,6 +34,7 @@ const props = defineProps<{
 
 const { t, locale } = useI18n()
 const feedback = useFeedback()
+const handleError = useAdminErrorHandler()
 
 const records = ref<AdminSanctionRecord[]>([])
 const loading = ref(false)
@@ -54,11 +55,6 @@ watch(identity, () => {
 }, { flush: 'sync' })
 
 const active = computed(() => records.value.find(record => record.active) ?? null)
-
-function handleError(error: unknown) {
-  if (error instanceof ApiError) error.silent = true
-  feedback.error(error instanceof Error ? error : t('admin.common.operationFailed'))
-}
 
 async function load() {
   const request = reads.begin(true)

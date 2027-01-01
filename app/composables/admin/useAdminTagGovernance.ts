@@ -26,6 +26,7 @@ import { ApiError } from '../../services/http'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useFeedback } from '../ui/useFeedback'
 import { useRequestScope } from '../ui/useRequestScope'
+import { useAdminErrorHandler } from './useAdminErrorHandler'
 
 const PAGE_SIZE = 20
 const CANDIDATE_LIMIT = 12
@@ -39,6 +40,7 @@ const CANDIDATE_LIMIT = 12
 export function useAdminTagGovernance() {
   const { t } = useI18n()
   const feedback = useFeedback()
+  const handleError = useAdminErrorHandler()
   const apiBase = useRuntimeConfig().public.apiBase as string | undefined
 
   const keyword = ref('')
@@ -94,11 +96,6 @@ export function useAdminTagGovernance() {
     addingAliasFor.value = null
     addAliasPending.value = false
   }, { flush: 'sync' })
-
-  function handleError(error: unknown) {
-    if (error instanceof ApiError) error.silent = true
-    feedback.error(error instanceof Error ? error : t('admin.common.operationFailed'))
-  }
 
   async function loadTags(target = page.value.page) {
     const request = reads.begin(true)

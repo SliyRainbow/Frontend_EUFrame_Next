@@ -13,7 +13,7 @@ import PaginationBar from '../../shared/PaginationBar.vue'
 import AdminCommerceStatus from './AdminCommerceStatus.vue'
 import BuyerAvatar from '../../commerce/BuyerAvatar.vue'
 import MerchantAvatar from '../../commerce/MerchantAvatar.vue'
-import { useFeedback } from '../../../composables/ui/useFeedback'
+import { useAdminErrorHandler } from '../../../composables/admin/useAdminErrorHandler'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { ApiError } from '../../../services/http'
@@ -34,7 +34,7 @@ const FILTERS: Filter[] = ['ALL', 'PENDING_PAYMENT', 'PAID', 'SHIPPED', 'FULFILL
 const { t, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
-const feedback = useFeedback()
+const handleError = useAdminErrorHandler()
 const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
 
@@ -93,11 +93,6 @@ const merchantFilterLabel = computed(() => {
   const name = rows.value.find(row => row.merchantId === merchantId.value)?.merchantName
   return t(`${PAGE}.merchantFilter`, { name: name || `#${merchantId.value}` })
 })
-
-function handleError(error: unknown) {
-  if (error instanceof ApiError) error.silent = true
-  feedback.error(error instanceof Error ? error : t('admin.common.operationFailed'))
-}
 
 async function load(nextPage = page.value) {
   const request = reads.begin(true)

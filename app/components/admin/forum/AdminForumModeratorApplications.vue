@@ -15,7 +15,7 @@ import { useAdminNavBadges } from '../../../composables/admin/useAdminNavBadges'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
-import { ApiError } from '../../../services/http'
+import { useAdminErrorHandler } from '../../../composables/admin/useAdminErrorHandler'
 import { formatBusinessTimestamp } from '../../../utils/dateTime'
 import {
   fetchAdminForumModeratorApplications,
@@ -26,6 +26,7 @@ import {
 
 const { t, locale } = useI18n()
 const feedback = useFeedback()
+const handleError = useAdminErrorHandler()
 const navBadges = useAdminNavBadges()
 
 const STATUS_FILTERS: ReadonlyArray<AdminForumApplicationStatus | 'ALL'> = ['PENDING', 'ALL', 'APPROVED', 'REJECTED']
@@ -70,11 +71,6 @@ async function load() {
     if (request.current()) pending.value = false
     request.finish()
   }
-}
-
-function handleError(error: unknown) {
-  if (error instanceof ApiError) error.silent = true
-  feedback.error(error instanceof Error ? error : t('admin.common.operationFailed'))
 }
 
 function openDecision(target: AdminForumModeratorApplication, decision: 'approve' | 'reject') {
