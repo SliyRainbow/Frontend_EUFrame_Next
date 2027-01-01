@@ -103,9 +103,9 @@ export interface UseContentDetailPageOptions<T extends ContentDetailPageModel> {
   /** Optional SEO options builder; omit to skip registering useSeo (e.g. video). */
   seo?: (detail: Ref<T>) => SeoOptions
   /**
-   * Registers onMounted, watch(loaded), and watch(isAuthenticated) to synchronize action status
-   * and deferred sections when enabled (default true). Set to false when the caller owns its
-   * own lifecycle ordering (e.g. video socket + action refresh timing).
+   * Registers onMounted and watch(loaded) to synchronize action status and deferred sections when
+   * enabled (default true). Set to false when the caller owns its own lifecycle ordering (e.g.
+   * video socket + action refresh timing).
    */
   autoSyncLifecycle?: boolean
   /** Internal testing escape hatch to exercise SSR-only hooks outside a real Nitro server bundle. */
@@ -316,15 +316,13 @@ export function useContentDetailPage<T extends ContentDetailPageModel>(
     onMounted(() => {
       pageMounted.value = true
       void loadDeferred()
+      if (loaded.value) initializeActions()
+      void refreshActions()
     })
     watch(loaded, (value) => {
       if (!value) return
       initializeActions()
-      void refreshActions()
       if (pageMounted.value) void loadDeferred()
-    }, { immediate: true })
-    watch(isAuthenticated, () => {
-      if (loaded.value) void refreshActions()
     })
   }
 
