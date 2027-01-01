@@ -4,7 +4,7 @@
  *
  * 列表与加载状态由父级提供，提交、点赞和回复通过事件交由页面协调。
  */
-import { computed, nextTick, onScopeDispose, ref, useId, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onScopeDispose, ref, useId, watch } from 'vue'
 import { useI18n } from '#imports'
 import type { ArticleCommentView } from '../../../features/content/api/articleDetail'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
@@ -27,8 +27,9 @@ import InfiniteScrollSentinel from '../common/InfiniteScrollSentinel.vue'
 import FormErrorAlert from '../../ui/FormErrorAlert.vue'
 import IconButton from '../../ui/IconButton.vue'
 import LoadErrorState from '../../ui/LoadErrorState.vue'
-import MentionPicker from '../editor/MentionPicker.vue'
 import SmileyPicker from '../../shared/SmileyPicker.vue'
+
+const MentionPicker = defineAsyncComponent(() => import('../editor/MentionPicker.vue'))
 
 const props = defineProps<{
   comments: ArticleCommentView[]
@@ -156,7 +157,12 @@ const replyDraft = ref('')
 const mainMention = useMentionDraft(draft)
 const replyMention = useMentionDraft(replyDraft)
 const mentionPickerOpen = ref(false)
+const mentionPickerMounted = ref(false)
 const mentionButton = ref<HTMLButtonElement | null>(null)
+
+watch(mentionPickerOpen, (open) => {
+  if (open) mentionPickerMounted.value = true
+}, { flush: 'sync' })
 
 function pickMention(user: DraftMention) {
   mentionPickerOpen.value = false
@@ -607,7 +613,13 @@ watch(
               >
                 <UIcon name="i-lucide-at-sign" class="size-5" />
               </button>
-              <MentionPicker :open="mentionPickerOpen && !isSubmitting" :anchor="mentionButton" @select="pickMention" @close="mentionPickerOpen = false" />
+              <MentionPicker
+                v-if="mentionPickerMounted || (mentionPickerOpen && !isSubmitting)"
+                :open="mentionPickerOpen && !isSubmitting"
+                :anchor="mentionButton"
+                @select="pickMention"
+                @close="mentionPickerOpen = false"
+              />
             </template>
             <md-filled-button
               data-testid="comment-submit"
