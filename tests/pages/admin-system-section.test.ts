@@ -193,6 +193,8 @@ describe('admin system settings section', () => {
     api.fetchAllAdminSystemConfigs.mockResolvedValue([{ configKey: 'site_quotes', configValue: { enabled: true, entries: [{ text: '原有句子', source: '出处' }] } }])
     const wrapper = mount(Host, { global })
     await flushPromises()
+    await vi.dynamicImportSettled()
+    await flushPromises()
     await wrapper.get('[data-testid="quote-add"]').trigger('click')
     await typeInto(wrapper, 'quote-text-1', '新增句子')
     await typeInto(wrapper, 'quote-source-1', '新的出处')
@@ -211,6 +213,8 @@ describe('admin system settings section', () => {
     setMockRoute({ params: { section: 'site-quotes' }, path: '/admin/system/site-quotes' })
     api.fetchAllAdminSystemConfigs.mockResolvedValue([{ configKey: 'site_quotes', configValue: { enabled: false, entries: [] } }])
     const wrapper = mount(Host, { global })
+    await flushPromises()
+    await vi.dynamicImportSettled()
     await flushPromises()
     await wrapper.get('[data-testid="quote-add"]').trigger('click')
     await wrapper.get('form').trigger('submit')
@@ -254,6 +258,8 @@ describe('admin system settings section', () => {
       }]
     })
     const wrapper = mount(Host, { global })
+    await flushPromises()
+    await vi.dynamicImportSettled()
     await flushPromises()
 
     expect(fieldValue(wrapper, 'field-logoUrl')).toBe('/logo.svg')
