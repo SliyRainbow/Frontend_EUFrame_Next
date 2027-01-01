@@ -5,13 +5,11 @@
  * 采用横向均衡的多列卡片布局（商品主图与标题 / 售价 / 库存 / 操作），单规格商品直接在行内提供快捷调价补货，
  * 多规格商品在底部以对齐网格展开款式明细，消除空白间距与按钮高度不一致问题。
  */
-import { onMounted, ref, watch } from 'vue'
+import { defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { definePageMeta, navigateTo, useI18n } from '#imports'
 import StatusBadge, { type StatusTone } from '../../../components/ui/StatusBadge.vue'
 import OrderLineThumbnail from '../../../components/commerce/OrderLineThumbnail.vue'
 import PageHeader from '../../../components/ui/PageHeader.vue'
-import MerchantProductDiscountDialog from '../../../components/merchant/MerchantProductDiscountDialog.vue'
-import MerchantQuickSkuDialog from '../../../components/merchant/MerchantQuickSkuDialog.vue'
 import MerchantSuspendedNotice from '../../../components/merchant/MerchantSuspendedNotice.vue'
 import PaginationBar from '../../../components/shared/PaginationBar.vue'
 import EmptyState from '../../../components/ui/EmptyState.vue'
@@ -34,6 +32,9 @@ import {
 } from '../../../features/commerce/model/product'
 import { safeImageUrl } from '../../../utils/safeUrl'
 
+const MerchantProductDiscountDialog = defineAsyncComponent(() => import('../../../components/merchant/MerchantProductDiscountDialog.vue'))
+const MerchantQuickSkuDialog = defineAsyncComponent(() => import('../../../components/merchant/MerchantQuickSkuDialog.vue'))
+
 definePageMeta({ layout: 'merchant', middleware: ['merchant'] })
 
 const { t } = useI18n()
@@ -46,9 +47,19 @@ const STATUS_FILTERS: (ProductStatus | null)[]
   = [null, 'LISTED', 'IN_REVIEW', 'DRAFT', 'DELISTED', 'REJECTED', 'SUSPENDED']
 
 const productDiscountProduct = ref<{ id: string, title: string } | null>(null)
+const discountDialogMounted = ref(false)
 const quickSkuTarget = ref<{ product: Product, sku: ProductSku } | null>(null)
+const quickSkuMounted = ref(false)
 const deletingProduct = ref<Product | null>(null)
 const brokenCovers = ref<Record<string, string>>({})
+
+watch(productDiscountProduct, (target) => {
+  if (target !== null) discountDialogMounted.value = true
+}, { immediate: true, flush: 'sync' })
+
+watch(quickSkuTarget, (target) => {
+  if (target !== null) quickSkuMounted.value = true
+}, { immediate: true, flush: 'sync' })
 
 watch(sessionKey, () => {
   productDiscountProduct.value = null
@@ -531,6 +542,7 @@ useSeo({ title: () => t('merchant.products.title'), description: () => t('mercha
     />
 
     <MerchantQuickSkuDialog
+      v-if="quickSkuMounted"
       :open="quickSkuTarget !== null"
       :product="quickSkuTarget?.product ?? null"
       :sku="quickSkuTarget?.sku ?? null"
@@ -540,6 +552,7 @@ useSeo({ title: () => t('merchant.products.title'), description: () => t('mercha
     />
 
     <MerchantProductDiscountDialog
+      v-if="discountDialogMounted"
       :open="productDiscountProduct !== null"
       :product="productDiscountProduct"
       @close="productDiscountProduct = null"
