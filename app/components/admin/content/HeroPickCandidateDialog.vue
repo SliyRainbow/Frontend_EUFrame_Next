@@ -8,7 +8,7 @@ import { nextTick, ref, watch } from 'vue'
 import ModalDialog from '../../ui/ModalDialog.vue'
 import LoadErrorState from '../../ui/LoadErrorState.vue'
 import SearchField from '../../ui/SearchField.vue'
-import { safeImageUrl } from '../../../utils/safeUrl'
+import { useSafeImageSet } from '../../../composables/ui/useSafeImageSet'
 import { vImageFailure } from '../../../utils/imageFailure'
 
 export interface HeroPickCandidateView {
@@ -47,20 +47,11 @@ const emit = defineEmits<{
 const { t, n } = useI18n()
 const NS = 'admin.heroPicks.picker'
 const candidatesList = ref<HTMLElement | null>(null)
-const failedCovers = ref<Record<string, boolean>>({})
+const { resolve: validCover, markFailed: markCoverFailed, clear: clearFailedCovers } = useSafeImageSet()
 
 watch(() => props.open, (isOpen) => {
-  if (!isOpen) failedCovers.value = {}
+  if (!isOpen) clearFailedCovers()
 })
-
-function markCoverFailed(src: string) {
-  if (src) failedCovers.value = { ...failedCovers.value, [src]: true }
-}
-
-function validCover(raw: string | null | undefined): string {
-  const url = safeImageUrl(raw)
-  return url && !failedCovers.value[url] ? url : ''
-}
 
 async function selectCandidate(id: string) {
   emit('select', id)

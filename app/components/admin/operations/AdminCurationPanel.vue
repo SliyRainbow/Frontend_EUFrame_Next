@@ -29,7 +29,7 @@ import {
 import type { ContentType } from '../../../features/content/api/taxonomy'
 import { formatContentDate } from '../../../features/content/presentation/detailPresentation'
 import { fromLocalDateTimeInput, toLocalDateTimeInput } from '../../../utils/localDateTime'
-import { safeImageUrl } from '../../../utils/safeUrl'
+import { useSafeImageSet } from '../../../composables/ui/useSafeImageSet'
 import { vImageFailure } from '../../../utils/imageFailure'
 
 type CurationTabKey = ContentType | 'COMMUNITY'
@@ -83,7 +83,7 @@ const channelState = useAdminChannelHeroPicks(
 const forumState = useAdminForumHighlights({ autoLoad: initialTab === 'COMMUNITY' })
 
 const pendingNavigation = ref<{ kind: 'tab', tab: CurationTabKey } | { kind: 'reload' } | null>(null)
-const failedCovers = ref<Record<string, boolean>>({})
+const { resolve: validCover, markFailed: markCoverFailed } = useSafeImageSet()
 const expandedSchedules = ref<Record<string, boolean>>({})
 
 const tabs = computed<AdminToolbarTab[]>(() => [
@@ -255,15 +255,6 @@ const pickerEmptyText = computed(() =>
 function publicWorkPath(type: ContentType, articleId: string): string {
   const segment = type === 'GAME' ? 'games' : type.toLowerCase()
   return `/${segment}/${encodeURIComponent(articleId)}`
-}
-
-function markCoverFailed(src: string) {
-  if (src) failedCovers.value = { ...failedCovers.value, [src]: true }
-}
-
-function validCover(raw: string | null | undefined): string {
-  const url = safeImageUrl(raw)
-  return url && !failedCovers.value[url] ? url : ''
 }
 
 function readInputValue(event: Event): string {

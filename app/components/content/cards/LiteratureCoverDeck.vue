@@ -2,7 +2,7 @@
 import { nextTick, ref } from 'vue'
 import { useI18n } from '#imports'
 import type { LiteratureBookData } from '../../../types/content'
-import { safeImageUrl } from '../../../utils/safeUrl'
+import { useSafeImageSet } from '../../../composables/ui/useSafeImageSet'
 import { vImageFailure } from '../../../utils/imageFailure'
 import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
 
@@ -10,21 +10,13 @@ const props = withDefaults(defineProps<{ items: LiteratureBookData[], activeInde
 const emit = defineEmits<{ select: [index: number] }>()
 const { t } = useI18n()
 const deck = ref<HTMLElement | null>(null)
-const failedCovers = ref(new Set<string>())
+const { resolve: resolveCover, has: hasCover, markFailed: markCoverFailed } = useSafeImageSet()
 
 async function select(index: number) {
   if (index < 0 || index >= props.items.length || index === props.activeIndex) return
   emit('select', index)
   await nextTick()
   deck.value?.querySelector<HTMLAnchorElement>('[data-testid="literature-carousel-frame"]')?.focus({ preventScroll: true })
-}
-
-function hasCover(book: LiteratureBookData) {
-  const url = safeImageUrl(book.coverUrl)
-  return Boolean(url && !failedCovers.value.has(url))
-}
-function markCoverFailed(source: string) {
-  failedCovers.value.add(source)
 }
 
 function depth(index: number) {
@@ -48,7 +40,7 @@ function depth(index: number) {
           data-testid="literature-cover-card"
           :data-expanded="index === activeIndex"
         >
-          <img v-if="hasCover(book)" v-image-failure="markCoverFailed" :data-testid="index === activeIndex ? 'literature-carousel-cover' : undefined" class="literature-cover-deck__image" :src="safeImageUrl(book.coverUrl)" alt="" draggable="false" :loading="index === activeIndex ? 'eager' : 'lazy'" decoding="async">
+          <img v-if="hasCover(book.coverUrl)" v-image-failure="markCoverFailed" :data-testid="index === activeIndex ? 'literature-carousel-cover' : undefined" class="literature-cover-deck__image" :src="resolveCover(book.coverUrl)" alt="" draggable="false" :loading="index === activeIndex ? 'eager' : 'lazy'" decoding="async">
           <ContentCoverPlaceholder v-else kind="literature" :title="book.title" />
           <NuxtLink v-if="index === activeIndex" :to="`/literature/${encodeURIComponent(book.id)}`" :aria-label="book.title" data-testid="literature-carousel-frame" class="literature-cover-deck__hit">
             <md-ripple />

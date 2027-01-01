@@ -5,7 +5,7 @@ import IconButton from '../../ui/IconButton.vue'
 import { useReducedMotion } from '../../../composables/ui/useReducedMotion'
 import CarouselPagination from '../common/CarouselPagination.vue'
 import type { VideoCardData } from '../../../types/content'
-import { safeImageUrl } from '../../../utils/safeUrl'
+import { useSafeImageSet } from '../../../composables/ui/useSafeImageSet'
 import { vImageFailure } from '../../../utils/imageFailure'
 import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
 import ContentPublisherAvatar from '../common/ContentPublisherAvatar.vue'
@@ -27,7 +27,7 @@ const tagsOpen = ref(false)
 const thumbnails = ref<HTMLElement | null>(null)
 const reducedMotion = useReducedMotion()
 const direction = ref(1)
-const failedCovers = ref(new Set<string>())
+const { resolve: resolveCover, has: hasCover, markFailed: onCoverError } = useSafeImageSet()
 const { progress: autoplayProgress, reset: resetAutoplay, userPaused: autoplayPaused, togglePause: toggleAutoplayPause } = useCarouselAutoplay({
   intervalMs: 5000,
   enabled: () => !props.loading && slides.value.length > 1 && !reducedMotion.value,
@@ -66,15 +66,6 @@ function onFocusOut(event: FocusEvent) {
   if (hasFocusLeftContainer(event)) focused.value = false
 }
 
-function hasCover(item: VideoCardData) {
-  const url = safeImageUrl(item.coverUrl)
-  return Boolean(url && !failedCovers.value.has(url))
-}
-
-function onCoverError(source: string) {
-  failedCovers.value.add(source)
-}
-
 watch(() => active.value?.id, () => { tagsOpen.value = false; resetAutoplay() })
 watch(() => slides.value.map(item => item.id), (ids, previous) => {
   const id = previous?.[activeIndex.value]
@@ -102,8 +93,8 @@ watch(() => slides.value.map(item => item.id), (ids, previous) => {
           <Transition v-for="(item, index) in slides" :key="item.id" name="video-cover" :css="!reducedMotion">
             <div v-show="index === activeIndex" class="video-feature-carousel__artwork" aria-hidden="true">
               <img
-                v-if="hasCover(item)" v-image-failure="onCoverError" :data-testid="index === activeIndex ? 'video-hero-cover' : undefined"
-                class="video-feature-carousel__image" :src="safeImageUrl(item.coverUrl)" alt="" draggable="false"
+                v-if="hasCover(item.coverUrl)" v-image-failure="onCoverError" :data-testid="index === activeIndex ? 'video-hero-cover' : undefined"
+                class="video-feature-carousel__image" :src="resolveCover(item.coverUrl)" alt="" draggable="false"
                 decoding="async"
               >
               <div v-else :data-testid="index === activeIndex ? 'video-hero-empty-cover' : undefined">
@@ -162,7 +153,7 @@ watch(() => slides.value.map(item => item.id), (ids, previous) => {
             :aria-label="t('videoCarousel.select', { title: item.title })" :title="item.title" :aria-pressed="index === activeIndex"
             @click="select(index)" @keydown="onThumbnailKey($event, index)"
           >
-            <img v-if="hasCover(item)" v-image-failure="onCoverError" :src="safeImageUrl(item.coverUrl)" alt="" draggable="false" loading="lazy">
+            <img v-if="hasCover(item.coverUrl)" v-image-failure="onCoverError" :src="resolveCover(item.coverUrl)" alt="" draggable="false" loading="lazy">
             <ContentCoverPlaceholder v-else kind="video" :title="item.title" />
             <CarouselProgress v-if="index === activeIndex" :progress="autoplayProgress" variant="outline" />
             <md-ripple />
