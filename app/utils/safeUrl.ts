@@ -134,18 +134,3 @@ export function safeImageUrl(raw: string | null | undefined, fallback = ''): str
 
   return fallback
 }
-
-/**
- * 给 backgroundImage CSS 用：
- *   :style="{ backgroundImage: bgImage(profile.banner) }"
- *
- * 拼好 url(...) + 安全清洗，banner 缺失或不安全时返回 undefined（让 Vue 不渲染该样式）。
- * 同时 escape 一下 url 内的引号 / 反斜杠，避免 CSS 语法注入。
- */
-export function bgImage(raw: string | null | undefined): string | undefined {
-  const safe = safeUrl(raw)
-  if (!safe) return undefined
-  // CSS url(...) 里的危险字符仅限制于反斜杠和引号；做最小转义
-  const escaped = safe.replace(/\\/g, '\\\\').replace(/"/g, '\\"')
-  return `url("${escaped}")`
-}

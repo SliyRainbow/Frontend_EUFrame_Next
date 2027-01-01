@@ -5,7 +5,7 @@
  * 同时正常 URL（http/https/相对路径/data:image）仍然能正确通过。
  */
 import { describe, expect, it } from 'vitest'
-import { bgImage, safeImageUrl, safeInternalRoute, safeUrl } from '../../app/utils/safeUrl'
+import { safeImageUrl, safeInternalRoute, safeUrl } from '../../app/utils/safeUrl'
 
 describe('safeUrl', () => {
   it.each([
@@ -113,26 +113,5 @@ describe('safeImageUrl', () => {
     ['blob:https://example.com/1234']
   ])('preserves currently allowed image URL: %s', (input) => {
     expect(safeImageUrl(input)).toBe(input)
-  })
-})
-
-describe('bgImage', () => {
-  it('wraps a safe url into url("...")', () => {
-    expect(bgImage('https://x.com/a.jpg')).toBe('url("https://x.com/a.jpg")')
-  })
-
-  it('returns undefined when raw is empty / unsafe', () => {
-    expect(bgImage(null)).toBeUndefined()
-    expect(bgImage('javascript:alert(1)')).toBeUndefined()
-  })
-
-  it('escapes backslashes and quotes to avoid CSS syntax injection', () => {
-    // 含 " 的 URL 在标准 URL 类下是合法的（URL 不会拒），但 url(...) CSS 表达式里会逃逸字符串。
-    // bgImage 应该转义 " 和 \，确保攻击者就算偷渡了引号也跳不出 url("...") 边界。
-    const wrapped = bgImage('https://x.com/a")foo')
-    expect(wrapped).toBeDefined()
-    // 内容里的 " 必须被转义（前面加 \）；不能出现 `a")` 这样的"裸引号 + 闭括号"
-    expect(wrapped).not.toContain('a")')
-    expect(wrapped).toContain('a\\")')
   })
 })
