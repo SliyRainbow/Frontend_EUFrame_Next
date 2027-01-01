@@ -10,7 +10,7 @@ import ContentCardTags from '../common/ContentCardTags.vue'
 import LiteratureCoverDeck from './LiteratureCoverDeck.vue'
 import ContentPublisherAvatar from '../common/ContentPublisherAvatar.vue'
 import { useCarouselSwipe } from '../../../composables/ui/useCarouselSwipe'
-import { useCarouselAutoplay } from '../../../composables/ui/useCarouselAutoplay'
+import { hasFocusLeftContainer, useCarouselAutoplay } from '../../../composables/ui/useCarouselAutoplay'
 import { safeImageUrl } from '../../../utils/safeUrl'
 import { vImageFailure } from '../../../utils/imageFailure'
 import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
@@ -54,7 +54,7 @@ function move(direction: -1 | 1) {
 }
 
 function onFocusOut(event: FocusEvent) {
-  if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) focused.value = false
+  if (hasFocusLeftContainer(event)) focused.value = false
 }
 
 watch(() => books.value.map(book => book.id), (ids, previous) => {

@@ -8,7 +8,7 @@ import GalleryFeatureCard from './GalleryFeatureCard.vue'
 import CarouselPagination from '../common/CarouselPagination.vue'
 import ContentCoverScrim from '../common/ContentCoverScrim.vue'
 import ContentCoverToolbar from '../common/ContentCoverToolbar.vue'
-import { useCarouselAutoplay } from '../../../composables/ui/useCarouselAutoplay'
+import { hasFocusLeftContainer, useCarouselAutoplay } from '../../../composables/ui/useCarouselAutoplay'
 import { useCarouselSwipe } from '../../../composables/ui/useCarouselSwipe'
 import { useCarouselTap } from '../../../composables/ui/useCarouselTap'
 import { parseCssDurationMs } from '../../../utils/uiMotion'
@@ -221,7 +221,7 @@ function onViewportClick(event: MouseEvent) {
 }
 
 function onFocusOut(event: FocusEvent) {
-  if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) focused.value = false
+  if (hasFocusLeftContainer(event)) focused.value = false
 }
 
 function onWidthTransitionEnd(event: TransitionEvent) {

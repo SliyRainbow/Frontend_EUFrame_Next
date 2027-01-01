@@ -11,7 +11,7 @@ import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
 import ContentPublisherAvatar from '../common/ContentPublisherAvatar.vue'
 import ContentCardTags from '../common/ContentCardTags.vue'
 import CarouselProgress from '../common/CarouselProgress.vue'
-import { useCarouselAutoplay } from '../../../composables/ui/useCarouselAutoplay'
+import { hasFocusLeftContainer, useCarouselAutoplay } from '../../../composables/ui/useCarouselAutoplay'
 import { useCarouselSwipe } from '../../../composables/ui/useCarouselSwipe'
 import { useCarouselTap } from '../../../composables/ui/useCarouselTap'
 import { useElementWidth } from '../../../composables/ui/useElementWidth'
@@ -47,7 +47,7 @@ const { progress: autoplayProgress, reset: resetAutoplay, userPaused: autoplayPa
 })
 
 function onFocusOut(event: FocusEvent) {
-  if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) focused.value = false
+  if (hasFocusLeftContainer(event)) focused.value = false
 }
 
 function onFocusIn(event: FocusEvent) {

@@ -6,7 +6,7 @@ import UIcon from '../ui/UIcon.vue'
 import ProductPrice from './ProductPrice.vue'
 import StorefrontPromotionCard from './StorefrontPromotionCard.vue'
 import CarouselPagination from '../content/common/CarouselPagination.vue'
-import { useCarouselAutoplay } from '../../composables/ui/useCarouselAutoplay'
+import { hasFocusLeftContainer, useCarouselAutoplay } from '../../composables/ui/useCarouselAutoplay'
 import { useCarouselSwipe } from '../../composables/ui/useCarouselSwipe'
 import { useReducedMotion } from '../../composables/ui/useReducedMotion'
 import type { StorefrontDiscovery, StorefrontProduct } from '../../features/commerce/model/storefront'
@@ -71,7 +71,7 @@ function move(step: -1 | 1) {
   resetAutoplay()
 }
 function onFocusOut(event: FocusEvent) {
-  if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) focused.value = false
+  if (hasFocusLeftContainer(event)) focused.value = false
 }
 </script>
 
