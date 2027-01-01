@@ -16,6 +16,7 @@ import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { useAdminErrorHandler } from '../../../composables/admin/useAdminErrorHandler'
+import { useAdminPaginatedList } from '../../../composables/admin/useAdminPaginatedList'
 import { formatBusinessTimestamp } from '../../../utils/dateTime'
 import {
   approveMerchantApplication,
@@ -36,24 +37,25 @@ const STATUS_FILTERS: MerchantApplicationStatus[] = ['PENDING', 'APPROVED', 'REJ
 const PAGE_SIZE = 20
 
 const status = ref<MerchantApplicationStatus>('PENDING')
-const rows = ref<MerchantApplicationReviewItem[]>([])
-const page = ref(1)
-const totalPages = ref(0)
-const totalElements = ref(0)
-const pending = ref(false)
-const loadFailed = ref(false)
 const busyId = ref<string | null>(null)
 
 const rejecting = ref<MerchantApplicationReviewItem | null>(null)
 const viewing = ref<MerchantApplicationReviewItem | null>(null)
 const rejectReason = ref('')
 const { sessionKey } = useAuthSession()
-const reads = useRequestScope(() => JSON.stringify([sessionKey.value, status.value, page.value]))
+const { rows, page, totalPages, totalElements, pending, loadFailed, load, reset } = useAdminPaginatedList({
+  identity: () => JSON.stringify([sessionKey.value, status.value]),
+  fetcher: (pageNumber, signal) => fetchMerchantApplications(
+    { status: status.value, page: pageNumber, size: PAGE_SIZE },
+    { apiBase, signal }
+  ),
+  onError: handleError
+})
 const writes = useRequestScope(sessionKey)
 
 watch(sessionKey, () => {
-  rows.value = []; totalPages.value = 0; totalElements.value = 0; page.value = 1
-  pending.value = false; loadFailed.value = false; busyId.value = null; rejecting.value = null; viewing.value = null; rejectReason.value = ''
+  reset()
+  busyId.value = null; rejecting.value = null; viewing.value = null; rejectReason.value = ''
 }, { flush: 'sync' })
 
 const columns = computed<AdminTableColumn[]>(() => [
@@ -63,27 +65,6 @@ const columns = computed<AdminTableColumn[]>(() => [
   { key: 'review', label: t('admin.merchantApplications.columns.review'), width: '15rem' },
   { key: 'actions', label: t('admin.merchantApplications.columns.actions'), width: '15.5rem', align: 'right' }
 ])
-
-async function load() {
-  const request = reads.begin(true)
-  pending.value = true
-  loadFailed.value = false
-  try {
-    const result = await fetchMerchantApplications(
-      { status: status.value, page: page.value, size: PAGE_SIZE }, { apiBase, signal: request.signal })
-    if (!request.current()) return
-    rows.value = result.content
-    totalPages.value = result.totalPages
-    totalElements.value = result.totalElements
-  } catch (error) {
-    if (!request.current()) return
-    loadFailed.value = true
-    handleError(error)
-  } finally {
-    if (request.current()) pending.value = false
-    request.finish()
-  }
-}
 
 const statusTabs = computed<AdminToolbarTab[]>(() =>
   STATUS_FILTERS.map(filter => ({
@@ -97,13 +78,11 @@ function switchStatus(next: string) {
   const resolved = next as MerchantApplicationStatus
   if (status.value === resolved) return
   status.value = resolved
-  page.value = 1
-  void load()
+  void load(1)
 }
 
 function changePage(next: number) {
-  page.value = next
-  void load()
+  void load(next)
 }
 
 async function approve(row: MerchantApplicationReviewItem) {
