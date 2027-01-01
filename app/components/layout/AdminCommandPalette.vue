@@ -20,6 +20,7 @@ import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useMerchantWorkspace } from '../../composables/commerce/useMerchantWorkspace'
 import { useCombobox } from '../../composables/ui/useCombobox'
 import { useDialogFocusTrap } from '../../composables/ui/useDialogFocusTrap'
+import { cleanRoutePath } from '../../utils/routePath'
 
 interface CommandFieldTerm {
   key: string
@@ -70,10 +71,6 @@ const settingsByRoute = new Map<string, AdminSettingsEntry>(
   adminSettingsCatalog.map(entry => [entry.route, entry])
 )
 
-function cleanPath(to: string): string {
-  return to.split(/[?#]/)[0] ?? to
-}
-
 function buildFieldTerms(entry: AdminSettingsEntry | undefined): CommandFieldTerm[] {
   if (!entry) return []
   return fieldsForAdminSettingsEntry(entry).map(field => ({
@@ -107,7 +104,7 @@ const catalogEntries = computed<CommandEntry[]>(() => {
 
   const pages = adminNavigationPages(navigationGroupsForAdmin(isAdministrator.value))
   return pages.map((page) => {
-    const normalizedPath = cleanPath(page.to)
+    const normalizedPath = cleanRoutePath(page.to)
     const setting = settingsByRoute.get(normalizedPath)
     const commentScopeFields: CommandFieldTerm[] = normalizedPath === '/admin/comments'
       ? [
@@ -180,7 +177,7 @@ const flatResults = computed<CommandEntry[]>(() => {
     && isAdministrator.value
     && (t('admin.system.title').toLowerCase().includes(kw) || 'system settings'.includes(kw))
   ) {
-    const systemOverview = all.find(entry => cleanPath(entry.to) === '/admin/system')
+    const systemOverview = all.find(entry => cleanRoutePath(entry.to) === '/admin/system')
     if (systemOverview) return [systemOverview]
   }
   return []

@@ -437,6 +437,39 @@ describe('AppSidebar', () => {
     expect(collapsedRail.get('[data-testid="sidebar-docs"]').attributes('aria-label')).toBe('用户文档')
     expect(collapsedRail.find('[data-testid="sidebar-legal-links"]').exists()).toBe(false)
   })
+
+  it('strips hash fragments and combined query+hash when matching active navigation routes', () => {
+    setMockRoute({ path: '/merchant/settings' })
+    const wrapper = mount(AppSidebar, {
+      props: {
+        collapsed: false,
+        groups: [
+          {
+            key: 'merchant-shop',
+            labelKey: 'merchant.nav.groups.shop',
+            items: [
+              {
+                key: 'merchant-settings-hash',
+                to: '/merchant/settings#return-address',
+                icon: 'i-lucide-store',
+                labelKey: 'merchant.nav.items.settings'
+              },
+              {
+                key: 'merchant-settings-query-hash',
+                to: '/merchant/settings?tab=shipping#return-address',
+                icon: 'i-lucide-store',
+                labelKey: 'merchant.nav.items.settings'
+              }
+            ]
+          }
+        ]
+      },
+      global
+    })
+
+    expect(wrapper.get('[data-nav-key="merchant-settings-hash"]').attributes('data-active')).toBe('true')
+    expect(wrapper.get('[data-nav-key="merchant-settings-query-hash"]').attributes('data-active')).toBe('true')
+  })
 })
 
 describe('UserMenu', () => {
