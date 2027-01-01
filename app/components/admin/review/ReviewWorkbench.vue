@@ -5,13 +5,12 @@
  *   高危删除（及移动端次级动作）收纳进右上角 `⋯` 菜单；
  * - 左栏为无干扰媒介与文稿画布，右栏为一体式顶封高密度属性检查卡（`ReviewInspector`）。
  */
-import { computed, ref, useId, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, useId, watch } from 'vue'
 import { useI18n } from '#imports'
 import { useReviewInspector } from '../../../composables/admin/useReviewInspector'
 import IconButton from '../../ui/IconButton.vue'
 import ReviewArticlePreview from './ReviewArticlePreview.vue'
 import ReviewInspector from './ReviewInspector.vue'
-import ReviewModeratorEditor from './ReviewModeratorEditor.vue'
 import ReviewRevisionChanges from './ReviewRevisionChanges.vue'
 import ReviewToolbar from './ReviewToolbar.vue'
 import {
@@ -25,6 +24,8 @@ import type { ModeratorRevisionPayload } from '../../../features/content/api/rev
 import { useReducedMotion } from '../../../composables/ui/useReducedMotion'
 import { useTablist } from '../../../composables/ui/useTablist'
 import { UI_TRANSITION_MS } from '../../../utils/uiMotion'
+
+const ReviewModeratorEditor = defineAsyncComponent(() => import('./ReviewModeratorEditor.vue'))
 
 const props = withDefaults(defineProps<{
   detail: ContentReviewDetail
@@ -122,8 +123,8 @@ function onReject() {
       :busy="busy"
       :editor-status="moderatorEditorRef?.status"
       @back="editing ? (editing = false) : emit('close')"
-      @focus-note="moderatorEditorRef?.focusNote()"
-      @save="moderatorEditorRef?.triggerSave()"
+      @focus-note="moderatorEditorRef?.focusNote?.()"
+      @save="moderatorEditorRef?.triggerSave?.()"
     >
       <IconButton
         v-if="compact"

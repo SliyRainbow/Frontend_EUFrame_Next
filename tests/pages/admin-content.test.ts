@@ -85,6 +85,8 @@ describe('admin content review page', () => {
     expect(wrapper.get('[data-testid="admin-review-queue"]').text()).toContain('第一篇')
     await wrapper.get('[data-testid="queue-open-1"]').trigger('click')
     await flushPromises()
+    await vi.dynamicImportSettled()
+    await flushPromises()
     expect(wrapper.get('[data-testid="review-workbench-title"]').text()).toBe('第一篇')
 
     await wrapper.get('[data-testid="review-approve"]').trigger('click')
@@ -101,6 +103,8 @@ describe('admin content review page', () => {
     api.fetchReviewQueue.mockResolvedValue(page([]))
     api.fetchReviewDetail.mockResolvedValue(detail('1', '第一篇'))
     const wrapper = mount(ContentPage, { global })
+    await flushPromises()
+    await vi.dynamicImportSettled()
     await flushPromises()
 
     await wrapper.get('[data-testid="review-reject"]').trigger('click')
@@ -121,6 +125,8 @@ describe('admin content review page', () => {
     api.fetchReviewQueue.mockResolvedValue(page([]))
     api.fetchReviewDetail.mockResolvedValue(detail('1', '第一篇', { status: 'PUBLISHED', pending: null }))
     const wrapper = mount(ContentPage, { global })
+    await flushPromises()
+    await vi.dynamicImportSettled()
     await flushPromises()
 
     expect(wrapper.find('[data-testid="review-decision"]').exists()).toBe(false)

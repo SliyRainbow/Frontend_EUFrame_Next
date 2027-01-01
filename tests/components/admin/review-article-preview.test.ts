@@ -75,6 +75,7 @@ describe('ReviewArticlePreview', () => {
       },
       global
     })
+    await vi.dynamicImportSettled()
     await flushPromises()
 
     // 审核台的预览不带弹幕输入栏；多集选集紧贴左栏播放器底部一体呈现，标题与分类标签保持在右栏
@@ -109,6 +110,7 @@ describe('ReviewArticlePreview', () => {
       props: { article: article({ kind: 'VIDEO', episodes: [episode(1)] }) },
       global
     })
+    await vi.dynamicImportSettled()
     await flushPromises()
     expect(single.find('[data-testid="review-episodes"]').exists()).toBe(false)
   })
@@ -128,6 +130,8 @@ describe('ReviewArticlePreview', () => {
       props: { article: article({ kind: 'MUSIC', albumTitle: '专辑', albumArtist: '歌手', releaseDate: null, tracks: [track(1, '第一首的歌词'), track(2, null)] }) },
       global
     })
+    await vi.dynamicImportSettled()
+    await flushPromises()
 
     expect(wrapper.find('[data-testid="music-player"]').exists()).toBe(true)
     expect(wrapper.get('[data-testid="music-lyrics-panel"]').text()).toContain('第一首的歌词')
@@ -142,7 +146,7 @@ describe('ReviewArticlePreview', () => {
     expect(wrapper.find('[data-testid="music-lyrics-empty"]').exists()).toBe(true)
   })
 
-  it('renders game and literature signature stages independently above the body card and shows download policies', () => {
+  it('renders game and literature signature stages independently above the body card and shows download policies', async () => {
     const wrapper = mount(ReviewArticlePreview, {
       props: {
         article: article({
@@ -199,6 +203,8 @@ describe('ReviewArticlePreview', () => {
       },
       global
     })
+    await vi.dynamicImportSettled()
+    await flushPromises()
 
     expect(wrapper.find('[data-testid="review-cover"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="review-article-title"]').exists()).toBe(false)
@@ -216,6 +222,8 @@ describe('ReviewArticlePreview', () => {
       props: { article: article({ kind: 'GAME', developer: '', engine: '', releaseDate: null, releases: [], media: [] }) },
       global
     })
+    await vi.dynamicImportSettled()
+    await flushPromises()
     expect(plainGameWrapper.find('[data-testid="review-game-preview"]').exists()).toBe(false)
     expect(plainGameWrapper.find('[data-testid="review-article-card"]').exists()).toBe(true)
 
@@ -223,6 +231,8 @@ describe('ReviewArticlePreview', () => {
       props: { article: article({ kind: 'LITERATURE', wordCount: 1200, readingMinutes: 3, chapters: [] }) },
       global
     })
+    await vi.dynamicImportSettled()
+    await flushPromises()
     expect(novelWrapper.find('[data-testid="review-cover"]').exists()).toBe(false)
     expect(novelWrapper.get('[data-testid="review-article-stage"]').find('[data-testid="review-literature-preview"]').exists()).toBe(true)
     expect(novelWrapper.get('[data-testid="review-literature-foreword"]').text()).toContain('正文')
@@ -234,6 +244,7 @@ describe('ReviewArticlePreview', () => {
       props: { article: article({ kind: 'VIDEO', episodes: [episode(1)] }) },
       global
     })
+    await vi.dynamicImportSettled()
     await flushPromises()
 
     const card = wrapper.get('[data-testid="review-article-card"]')
@@ -242,7 +253,7 @@ describe('ReviewArticlePreview', () => {
     expect(card.get('[data-testid="review-article-body"]').text()).toContain('正文')
   })
 
-  it('starts gallery previews directly with an independent gallery stage above the body card and hides empty media stages across types', () => {
+  it('starts gallery previews directly with an independent gallery stage above the body card and hides empty media stages across types', async () => {
     const wrapper = mount(ReviewArticlePreview, {
       props: {
         article: article({
@@ -261,6 +272,8 @@ describe('ReviewArticlePreview', () => {
       },
       global
     })
+    await vi.dynamicImportSettled()
+    await flushPromises()
 
     expect(wrapper.find('[data-testid="review-cover"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="review-article-stage"]').find('[data-testid="gallery-image-collection"]').exists()).toBe(true)

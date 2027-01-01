@@ -8,23 +8,24 @@
  * - 游戏：独立「版本与下载资源核验」舞台（含安装包/网盘链接下载权限与展示媒体）
  * - 文学：独立「多章小说审阅台」舞台
  */
-import { computed, ref, useId, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, useId, watch } from 'vue'
 import { useI18n } from '#imports'
 import { createTablistIds } from '../../../composables/ui/useTablist'
 import RichTextContent from '../../shared/RichTextContent.vue'
-import GalleryImageCollection from '../../content/detail/GalleryImageCollection.vue'
-import MusicPlayer from '../../content/music/MusicPlayer.vue'
-import VideoPlayerPanel from '../../content/detail/VideoPlayerPanel.vue'
 import ReviewEmptyState from './ReviewEmptyState.vue'
-import ReviewGamePreview from './preview/ReviewGamePreview.vue'
-import ReviewLiteraturePreview from './preview/ReviewLiteraturePreview.vue'
-import ReviewVideoEpisodes from './preview/ReviewVideoEpisodes.vue'
 import { createNativeAudioAdapter, useAudioPlayer } from '../../../composables/music/useAudioPlayer'
 import { prefersReducedMotion } from '../../../composables/ui/useReducedMotion'
 import type { ContentArticleDetail } from '../../../features/content/model/article'
 import { mapGalleryImages } from '../../../features/content/presentation/galleryDetail'
 import { mapContentArticleToMusicDetail } from '../../../features/content/presentation/musicDetail'
 import { mapContentArticleToVideoDetail, playerForEpisode } from '../../../features/content/presentation/videoDetail'
+
+const GalleryImageCollection = defineAsyncComponent(() => import('../../content/detail/GalleryImageCollection.vue'))
+const MusicPlayer = defineAsyncComponent(() => import('../../content/music/MusicPlayer.vue'))
+const VideoPlayerPanel = defineAsyncComponent(() => import('../../content/detail/VideoPlayerPanel.vue'))
+const ReviewGamePreview = defineAsyncComponent(() => import('./preview/ReviewGamePreview.vue'))
+const ReviewLiteraturePreview = defineAsyncComponent(() => import('./preview/ReviewLiteraturePreview.vue'))
+const ReviewVideoEpisodes = defineAsyncComponent(() => import('./preview/ReviewVideoEpisodes.vue'))
 
 const props = withDefaults(defineProps<{
   article: ContentArticleDetail
