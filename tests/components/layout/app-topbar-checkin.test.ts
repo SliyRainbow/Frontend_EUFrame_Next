@@ -59,8 +59,10 @@ describe('AppTopbar', () => {
     session.currentUser.value = null
   })
 
-  it('renders search check-in notification and the submission entry', () => {
+  it('renders search check-in notification and the submission entry', async () => {
     const wrapper = mount(AppTopbar, { global })
+    await vi.dynamicImportSettled()
+    await flushPromises()
 
     expect(wrapper.get('[data-testid="app-topbar"]').classes()).toEqual(expect.arrayContaining(['h-16', 'px-4', 'sm:px-5']))
     expect(wrapper.get('[data-testid="topbar-search-wrap"]').classes()).toContain('sm:max-w-2xl')
@@ -157,6 +159,8 @@ describe('AppTopbar', () => {
 
   it('provides compact mobile controls and emits mobile sidebar toggle', async () => {
     const wrapper = mount(AppTopbar, { global })
+    await vi.dynamicImportSettled()
+    await flushPromises()
 
     expect(wrapper.get('[data-testid="topbar-mobile-menu"]').classes()).toEqual(expect.arrayContaining(['shrink-0', 'lg:hidden']))
     expect(wrapper.get('[data-testid="topbar-search-wrap"]').classes()).toEqual(expect.arrayContaining(['hidden', 'sm:block']))
@@ -172,6 +176,8 @@ describe('AppTopbar', () => {
 
   it('opens the mobile search overlay when the mobile trigger is tapped', async () => {
     const wrapper = mount(AppTopbar, { global, attachTo: document.body })
+    await vi.dynamicImportSettled()
+    await flushPromises()
 
     expect(document.querySelector('[data-testid="topbar-search-mobile-panel"]')).toBeNull()
 

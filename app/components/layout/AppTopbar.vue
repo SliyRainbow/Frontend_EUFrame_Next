@@ -2,7 +2,6 @@
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { preloadRouteComponents, useI18n, useRoute, useRouter } from '#imports'
 import CheckInPopover from './CheckInPopover.vue'
-import TopbarSearch from './TopbarSearch.vue'
 import IconButton from '../ui/IconButton.vue'
 import { resolveAdminBreadcrumbs } from '../../config/adminNavigation'
 import { resolveMerchantBreadcrumbs } from '../../config/merchantNavigation'
@@ -14,6 +13,7 @@ import { useUserTheme } from '../../composables/theme/useUserTheme'
 import { showsTopbarAction, type TopbarAction } from '../../features/theme/model/layout'
 import type { AppShellMode } from '../../types/layout'
 
+const TopbarSearch = defineAsyncComponent(() => import('./TopbarSearch.vue'))
 const AdminCommandPalette = defineAsyncComponent(() => import('./AdminCommandPalette.vue'))
 
 const { t } = useI18n()
@@ -63,9 +63,17 @@ const emit = defineEmits<{
   toggleMobileSidebar: []
 }>()
 
-const searchRef = ref<InstanceType<typeof TopbarSearch> | null>(null)
+const searchRef = ref<{ open: () => void | Promise<void> } | null>(null)
+const pendingSearchOpen = ref(false)
 const adminPaletteRef = ref<{ open: () => void | Promise<void> } | null>(null)
 const pendingPaletteOpen = ref(false)
+
+watch(searchRef, (search) => {
+  if (search && pendingSearchOpen.value) {
+    pendingSearchOpen.value = false
+    void search.open()
+  }
+})
 
 watch(adminPaletteRef, (palette) => {
   if (palette && pendingPaletteOpen.value) {
@@ -83,7 +91,11 @@ function openMobileSearch() {
     }
     return
   }
-  void searchRef.value?.open()
+  if (searchRef.value) {
+    void searchRef.value.open()
+  } else {
+    pendingSearchOpen.value = true
+  }
 }
 
 function prefetchRoute(path: string) {
