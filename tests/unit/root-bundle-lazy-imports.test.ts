@@ -154,6 +154,11 @@ describe('root entry lazy-loading regression guards', () => {
         file: 'app/components/admin/review/ReviewModeratorEditor.vue',
         importPath: '../../content/editor/MediaAssetLibraryDialog.vue',
         guard: 'mediaLibrary.open.value'
+      },
+      {
+        file: 'app/components/admin/forum/AdminForumTopicModeratorEditor.vue',
+        importPath: '../../content/editor/MediaAssetLibraryDialog.vue',
+        guard: 'libraryOpen'
       }
     ]
 
