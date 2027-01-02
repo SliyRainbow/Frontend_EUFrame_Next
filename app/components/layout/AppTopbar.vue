@@ -20,7 +20,7 @@ const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const { isAuthenticated, isAdministrator } = useAuthSession()
-const { totalUnread, hasAnyUnread, refreshUnreadTotal } = useMessageCenter()
+const { totalUnread, hasAnyUnread, connected, refreshUnreadTotal } = useMessageCenter()
 const siteSettings = useSiteSettings()
 
 const props = withDefaults(defineProps<{
@@ -110,13 +110,24 @@ function goCreator() {
   void router.push('/creator')
 }
 
-// 兜底轮询：仅在已登录且标签页可见时每隔 60s 执行 REST 兜底同步；未登录游客与后台隐藏标签页零定时器开销。
+// 兜底轮询：仅在已登录、实时消息通道未连接且标签页可见时每隔 60s 执行 REST 兜底同步；
+// 实时 WebSocket 已连接、未登录游客与后台隐藏标签页均保持零定时器开销。
 let pollTimer: ReturnType<typeof setInterval> | null = null
+function shouldPoll(): boolean {
+  return (
+    typeof window !== 'undefined'
+    && isAuthenticated.value
+    && !connected.value
+    && (typeof document === 'undefined' || document.visibilityState !== 'hidden')
+  )
+}
 function startPolling() {
-  if (pollTimer || typeof window === 'undefined' || !isAuthenticated.value) return
+  if (pollTimer || !shouldPoll()) return
   pollTimer = setInterval(() => {
-    if (isAuthenticated.value && (typeof document === 'undefined' || document.visibilityState !== 'hidden')) {
+    if (shouldPoll()) {
       void refreshUnreadTotal()
+    } else {
+      stopPolling()
     }
   }, 60_000)
 }
@@ -127,19 +138,40 @@ function stopPolling() {
 }
 
 let mounted = false
-watch(isAuthenticated, (authed) => {
+function syncPolling() {
   if (!mounted) return
-  if (authed) startPolling()
+  if (shouldPoll()) startPolling()
   else stopPolling()
+}
+function handleVisibilityChange() {
+  if (!mounted) return
+  if (document.visibilityState === 'hidden') {
+    stopPolling()
+    return
+  }
+  if (shouldPoll()) {
+    void refreshUnreadTotal()
+    startPolling()
+  }
+}
+
+watch([isAuthenticated, connected], () => {
+  syncPolling()
 })
 
 onMounted(() => {
   mounted = true
-  if (isAuthenticated.value) startPolling()
+  syncPolling()
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+  }
 })
 onBeforeUnmount(() => {
   mounted = false
   stopPolling()
+  if (typeof document !== 'undefined') {
+    document.removeEventListener('visibilitychange', handleVisibilityChange)
+  }
 })
 </script>
 
