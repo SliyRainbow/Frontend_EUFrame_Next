@@ -113,16 +113,29 @@ jobs:
             if (!summaryPath) process.exit(0);
             const assessmentPath = ".euframe-cache/dependency-audit/assessment.json";
             const lines = ["## Dependency Audit Summary", ""];
-            if (!fs.existsSync(assessmentPath)) {
-              lines.push("Audit assessment file was not generated.");
+            if (!fs.existsSync(assessmentPath) || fs.statSync(assessmentPath).size === 0) {
+              lines.push("Audit assessment file was not generated or is empty.");
             } else {
-              const data = JSON.parse(fs.readFileSync(assessmentPath, "utf8"));
-              const raw = data.rawCounts || {};
-              lines.push(`- Checked at: \`${data.checkedAt || "unknown"}\``);
-              lines.push(`- Blocking advisories: **${(data.blocking || []).length}**`);
-              lines.push(`- Verified rejected advisories: ${(data.rejected || []).length}`);
-              lines.push(`- Verified withdrawn advisories: ${(data.withdrawn || []).length}`);
-              lines.push(`- Raw npm audit counts: total=${raw.total ?? 0}, critical=${raw.critical ?? 0}, high=${raw.high ?? 0}, moderate=${raw.moderate ?? 0}, low=${raw.low ?? 0}, info=${raw.info ?? 0}`);
+              let data;
+              try {
+                const rawContent = fs.readFileSync(assessmentPath, "utf8").trim();
+                data = rawContent ? JSON.parse(rawContent) : null;
+              } catch {
+                data = null;
+              }
+              if (!data || typeof data !== "object" || Array.isArray(data)) {
+                lines.push("Failed to parse dependency audit assessment JSON.");
+              } else {
+                const raw = data.rawCounts && typeof data.rawCounts === "object" && !Array.isArray(data.rawCounts) ? data.rawCounts : {};
+                const blocking = Array.isArray(data.blocking) ? data.blocking : [];
+                const rejected = Array.isArray(data.rejected) ? data.rejected : [];
+                const withdrawn = Array.isArray(data.withdrawn) ? data.withdrawn : [];
+                lines.push(`- Checked at: \`${data.checkedAt || "unknown"}\``);
+                lines.push(`- Blocking advisories: **${blocking.length}**`);
+                lines.push(`- Verified rejected advisories: ${rejected.length}`);
+                lines.push(`- Verified withdrawn advisories: ${withdrawn.length}`);
+                lines.push(`- Raw npm audit counts: total=${raw.total ?? 0}, critical=${raw.critical ?? 0}, high=${raw.high ?? 0}, moderate=${raw.moderate ?? 0}, low=${raw.low ?? 0}, info=${raw.info ?? 0}`);
+              }
             }
             lines.push("");
             fs.appendFileSync(summaryPath, lines.join("\n"));
@@ -186,7 +199,7 @@ jobs:
           key: nuxt-output-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
 
   browser:
-    name: Browser tests (${{ matrix.shard }}/6)
+    name: Browser tests (${{ matrix.shard }}/8)
     needs: [browser-gate, build]
     if: needs.browser-gate.outputs.run_browser == 'true'
     runs-on: ubuntu-latest
@@ -194,7 +207,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -236,7 +249,11 @@ jobs:
           key: playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
 
       - name: Install Playwright system dependencies
-        run: npx playwright install-deps chromium
+        shell: bash
+        run: |
+          if ! npx playwright install-deps --dry-run chromium; then
+            npx playwright install-deps chromium
+          fi
 
       - name: Install Playwright Chromium
         if: steps.playwright-cache.outputs.cache-hit != 'true'
@@ -245,7 +262,7 @@ jobs:
       - name: End-to-end tests
         env:
           EUFRAME_E2E_SKIP_BUILD: '1'
-        run: npm run test:e2e -- --shard=${{ matrix.shard }}/6
+        run: npm run test:e2e -- --shard=${{ matrix.shard }}/8
 
       - name: Preserve browser failure reports
         if: failure() || cancelled()
