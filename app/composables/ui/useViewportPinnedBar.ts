@@ -1,4 +1,5 @@
-import { computed, onBeforeUnmount, onMounted, ref, watch, type CSSProperties, type Ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, type CSSProperties, type Ref } from 'vue'
+import { useAppContentScrollSync } from './useAppContentScrollSync'
 
 export interface UseViewportPinnedBarOptions {
   /**
@@ -54,10 +55,7 @@ export function useViewportPinnedBar(
     pinThreshold: number
   }
 
-  let scroller: HTMLElement | null = null
-  let resizeObserver: ResizeObserver | null = null
   let transitionRetryTimer: ReturnType<typeof setTimeout> | null = null
-  let scrollRafId: number | null = null
   let layoutCache: ViewportPinnedBarLayoutCache | null = null
 
   const isPinned = computed(() => rawPinned.value && !suspended.value)
@@ -84,13 +82,6 @@ export function useViewportPinnedBar(
       marginBottom: `${marginBottomPx.value}px`
     }
   })
-
-  function cancelScrollRaf() {
-    if (scrollRafId !== null && typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
-      window.cancelAnimationFrame(scrollRafId)
-    }
-    scrollRafId = null
-  }
 
   function isContainingEffect(value: string | undefined): boolean {
     return Boolean(value && value !== 'none')
@@ -196,7 +187,7 @@ export function useViewportPinnedBar(
     }
 
     const bar = barRef.value
-    const main = scroller ?? bar?.closest<HTMLElement>('[data-testid="app-content"]') ?? null
+    const main = getScroller()
     if (!bar || !main || typeof window === 'undefined') {
       rawPinned.value = false
       layoutCache = null
@@ -285,23 +276,6 @@ export function useViewportPinnedBar(
     }
   }
 
-  function handleScroll() {
-    if (typeof window === 'undefined') return
-    if (typeof window.requestAnimationFrame !== 'function') {
-      sync(false)
-      return
-    }
-    if (scrollRafId !== null) return
-    scrollRafId = window.requestAnimationFrame(() => {
-      scrollRafId = null
-      sync(false)
-    })
-  }
-
-  function handleResize() {
-    sync(true)
-  }
-
   function handleTransitionStart() {
     cancelScrollRaf()
     suspended.value = true
@@ -316,68 +290,37 @@ export function useViewportPinnedBar(
     sync(true)
   }
 
-  let mounted = false
-
-  function detachBarBindings() {
-    cancelScrollRaf()
-    layoutCache = null
-    scroller?.removeEventListener('scroll', handleScroll)
-    scroller = null
-    resizeObserver?.disconnect()
-  }
-
-  function attachBarBindings() {
-    if (!mounted || typeof window === 'undefined') return
-    detachBarBindings()
-    const bar = barRef.value
-    scroller = bar?.closest<HTMLElement>('[data-testid="app-content"]') ?? null
-    if (scroller) {
-      scroller.addEventListener('scroll', handleScroll, { passive: true })
-    }
-    if (resizeObserver) {
-      if (scroller) resizeObserver.observe(scroller)
-      if (bar) resizeObserver.observe(bar)
+  const { getScroller, cancelScrollRaf } = useAppContentScrollSync(barRef, {
+    onSync: sync,
+    onAttach: ({ resizeObserver }) => {
+      if (!resizeObserver || typeof document === 'undefined') return
       const announce = document.querySelector<HTMLElement>('[data-testid="global-announcement-region"]')
       if (announce) resizeObserver.observe(announce)
+    },
+    onDetach: () => {
+      layoutCache = null
     }
-    sync(true)
-  }
-
-  watch(barRef, () => {
-    attachBarBindings()
-  }, { flush: 'post' })
+  })
 
   onMounted(() => {
     if (typeof window === 'undefined') return
-    mounted = true
-    window.addEventListener('resize', handleResize, { passive: true })
     window.addEventListener('euframe:page-transition-start', handleTransitionStart)
     window.addEventListener('euframe:page-transition-end', handleTransitionEnd)
     window.addEventListener('euframe:sidebar-transition-start', handleTransitionStart)
     window.addEventListener('euframe:sidebar-transition-end', handleTransitionEnd)
-
-    if (typeof ResizeObserver !== 'undefined') {
-      resizeObserver = new ResizeObserver(() => sync(true))
-    }
-
-    attachBarBindings()
   })
 
   onBeforeUnmount(() => {
-    mounted = false
     if (transitionRetryTimer !== null) {
       clearTimeout(transitionRetryTimer)
       transitionRetryTimer = null
     }
-    detachBarBindings()
     if (typeof window !== 'undefined') {
-      window.removeEventListener('resize', handleResize)
       window.removeEventListener('euframe:page-transition-start', handleTransitionStart)
       window.removeEventListener('euframe:page-transition-end', handleTransitionEnd)
       window.removeEventListener('euframe:sidebar-transition-start', handleTransitionStart)
       window.removeEventListener('euframe:sidebar-transition-end', handleTransitionEnd)
     }
-    resizeObserver = null
   })
 
   return {
