@@ -1,18 +1,30 @@
 describe('nuxt runtime configuration', () => {
-  it('resolves the root i18n config file after the Nuxt UI migration', async () => {
+  it('resolves the root i18n config file and lazy-loads locale files after the Nuxt UI migration', async () => {
     vi.stubGlobal('defineNuxtConfig', (config: unknown) => config)
 
     const { default: config } = await import('../../nuxt.config')
+    const { readFile } = await import('node:fs/promises')
+    const { resolve } = await import('node:path')
+    const i18nConfigSource = await readFile(resolve(process.cwd(), 'i18n.config.ts'), 'utf8')
     const nuxtConfig = config as unknown as {
       i18n?: {
         restructureDir?: string
+        langDir?: string
+        locales?: Array<{ code?: string, file?: string }>
         vueI18n?: string
       }
     }
 
     expect(nuxtConfig).not.toHaveProperty('ui')
     expect(nuxtConfig.i18n?.restructureDir).toBe('.')
+    expect(nuxtConfig.i18n?.langDir).toBe('app/i18n/locales')
+    expect(nuxtConfig.i18n?.locales).toEqual([
+      expect.objectContaining({ code: 'zh-CN', file: 'zh-CN.ts' }),
+      expect.objectContaining({ code: 'en-US', file: 'en-US.ts' })
+    ])
     expect(nuxtConfig.i18n?.vueI18n).toBe('i18n.config.ts')
+    expect(i18nConfigSource).not.toContain('app/i18n/locales')
+    expect(i18nConfigSource).not.toMatch(/\bmessages\s*:/)
   })
 
   it('coordinates page and layout transitions without stacking full-height shells', async () => {
