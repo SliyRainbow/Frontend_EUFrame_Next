@@ -64,6 +64,7 @@ const panelWidth = ref(0)
 const masonryRef = ref<{ relayout: () => void } | null>(null)
 
 let panelResizeObserver: ResizeObserver | null = null
+let resizeRaf: number | null = null
 let shuffleToken = 0
 let shuffleStartedAt = 0
 let reloadStartedAt = 0
@@ -179,6 +180,26 @@ function syncPanelWidth() {
   if (width > 0) {
     panelWidth.value = width
   }
+}
+
+function scheduleSyncPanelWidth() {
+  if (typeof window === 'undefined' || typeof window.requestAnimationFrame !== 'function') {
+    syncPanelWidth()
+    return
+  }
+  if (resizeRaf !== null) return
+  resizeRaf = window.requestAnimationFrame(() => {
+    resizeRaf = null
+    syncPanelWidth()
+  })
+}
+
+function cancelPendingResizeSync() {
+  if (resizeRaf === null) return
+  if (typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
+    window.cancelAnimationFrame(resizeRaf)
+  }
+  resizeRaf = null
 }
 
 function clearPendingShuffleTransition() {
@@ -354,13 +375,14 @@ watch(() => props.active, async (active) => {
 onMounted(() => {
   syncPanelWidth()
   if (typeof ResizeObserver !== 'undefined' && root.value) {
-    panelResizeObserver = new ResizeObserver(() => syncPanelWidth())
+    panelResizeObserver = new ResizeObserver(scheduleSyncPanelWidth)
     panelResizeObserver.observe(root.value)
   }
 })
 
 onBeforeUnmount(() => {
   shuffleToken++
+  cancelPendingResizeSync()
   panelResizeObserver?.disconnect()
   panelResizeObserver = null
   clearPendingShuffleTransition()

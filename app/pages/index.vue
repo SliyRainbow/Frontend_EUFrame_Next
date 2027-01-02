@@ -102,11 +102,17 @@ function isFeedChannel(id: ChannelKey): id is FeedChannel {
 }
 
 /**
- * 关注面板挂载之前一个请求都不发——它要登录才有数据，从没点开过的人不该为它付这次往返。
- * 点开过一次之后就和另外两个面板一样常驻：切回来不必重建，取数也能在淡出动画期间就开始。
+ * 各频道面板在首次激活前不挂载：避免未点开过的频道在首屏渲染隐藏骨架屏、多余的 ResizeObserver 或发起请求。
+ * 点开过一次之后即保持挂载（配合 v-show），切回来不必重建，取数也能在淡出动画期间就开始。
  */
-const followingActivated = ref(activeTab.value === 'following')
-watch(activeTab, (id) => { if (id === 'following') followingActivated.value = true })
+const activatedChannels = reactive<Record<ChannelKey, boolean>>({
+  recommended: activeTab.value === 'recommended',
+  latest: activeTab.value === 'latest',
+  following: activeTab.value === 'following'
+})
+watch(activeTab, (id) => {
+  activatedChannels[id] = true
+})
 
 function currentVisibleChannel(): ChannelKey {
   // 过渡期间旧面板是 fading、新面板还是 hidden，所以任一时刻恰好只有一个不是 hidden
@@ -180,6 +186,7 @@ async function ensureChannelLoaded(id: ChannelKey) {
 }
 
 async function selectTab(id: ChannelKey) {
+  activatedChannels[id] = true
   if (id === activeTab.value) {
     tabBurstSeq[id]++
     return
@@ -450,42 +457,46 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="mx-auto w-full max-w-[96rem]">
-        <div
-          v-show="panelPhase.recommended !== 'hidden'"
-          data-testid="home-feed-stage-recommended"
-          class="transition-opacity duration-300"
-          :class="[
-            panelPhase.recommended === 'fading' ? 'opacity-0' : '',
-            entering.recommended ? 'is-panel-entering' : ''
-          ]"
-        >
-          <InterestOnboarding v-if="auth.isAuthenticated.value" @completed="reloadRecommended" />
-          <HomeFeedPanel
-            channel="recommended"
-            :feed="recommendedFeed"
-            :active="activeTab === 'recommended'"
-            :columns="homeLayout.columns"
-            :shuffling="activeShuffling"
-          />
-        </div>
-        <div
-          v-show="panelPhase.latest !== 'hidden'"
-          data-testid="home-feed-stage-latest"
-          class="transition-opacity duration-300"
-          :class="[
-            panelPhase.latest === 'fading' ? 'opacity-0' : '',
-            entering.latest ? 'is-panel-entering' : ''
-          ]"
-        >
-          <HomeFeedPanel
-            channel="latest"
-            :feed="latestFeed"
-            :active="activeTab === 'latest'"
-            :columns="homeLayout.columns"
-          />
-        </div>
-        <!-- 关注面板要点开过才挂载（见 followingActivated），之后与另外两个面板同样常驻 -->
-        <template v-if="followingActivated">
+        <template v-if="activatedChannels.recommended">
+          <div
+            v-show="panelPhase.recommended !== 'hidden'"
+            data-testid="home-feed-stage-recommended"
+            class="transition-opacity duration-300"
+            :class="[
+              panelPhase.recommended === 'fading' ? 'opacity-0' : '',
+              entering.recommended ? 'is-panel-entering' : ''
+            ]"
+          >
+            <InterestOnboarding v-if="auth.isAuthenticated.value" @completed="reloadRecommended" />
+            <HomeFeedPanel
+              channel="recommended"
+              :feed="recommendedFeed"
+              :active="activeTab === 'recommended'"
+              :columns="homeLayout.columns"
+              :shuffling="activeShuffling"
+            />
+          </div>
+        </template>
+        <template v-if="activatedChannels.latest">
+          <div
+            v-show="panelPhase.latest !== 'hidden'"
+            data-testid="home-feed-stage-latest"
+            class="transition-opacity duration-300"
+            :class="[
+              panelPhase.latest === 'fading' ? 'opacity-0' : '',
+              entering.latest ? 'is-panel-entering' : ''
+            ]"
+          >
+            <HomeFeedPanel
+              channel="latest"
+              :feed="latestFeed"
+              :active="activeTab === 'latest'"
+              :columns="homeLayout.columns"
+            />
+          </div>
+        </template>
+        <!-- 各频道面板均在首次激活后才挂载（见 activatedChannels），之后配合 v-show 常驻 -->
+        <template v-if="activatedChannels.following">
           <div
             v-show="panelPhase.following !== 'hidden'"
             data-testid="home-feed-stage-following"

@@ -320,6 +320,70 @@ describe('HomeFeedPanel', () => {
     expect(shuffleSkeletons.every(node => node.attributes('data-show-reason') === 'true')).toBe(true)
     wrapper.unmount()
   })
+
+  it('coalesces ResizeObserver notifications into a single animation frame and cancels pending frames on unmount', async () => {
+    let resizeCallback: ResizeObserverCallback | null = null
+    const observe = vi.fn()
+    const disconnect = vi.fn()
+    class MockResizeObserver {
+      constructor(callback: ResizeObserverCallback) {
+        resizeCallback = callback
+      }
+
+      observe = observe
+      unobserve = vi.fn()
+      disconnect = disconnect
+    }
+
+    const scheduledFrames = new Map<number, FrameRequestCallback>()
+    let nextFrameId = 1
+    const rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb: FrameRequestCallback) => {
+      const id = nextFrameId++
+      scheduledFrames.set(id, cb)
+      return id
+    })
+    const cancelRafSpy = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id: number) => {
+      scheduledFrames.delete(id)
+    })
+    vi.stubGlobal('ResizeObserver', MockResizeObserver)
+
+    try {
+      const wrapper = mountPanel(createFeed(), true, 'recommended')
+      const rootEl = wrapper.get('[data-testid="home-feed-panel-recommended"]').element as HTMLElement
+      let width = 900
+      Object.defineProperty(rootEl, 'clientWidth', { configurable: true, get: () => width })
+
+      expect(observe).toHaveBeenCalledWith(rootEl)
+      expect(resizeCallback).not.toBeNull()
+
+      // 同一帧内多次 ResizeObserver 通知仅调度一次 rAF
+      resizeCallback!([], {} as ResizeObserver)
+      width = 1280
+      resizeCallback!([], {} as ResizeObserver)
+      expect(rafSpy).toHaveBeenCalledTimes(1)
+      expect(wrapper.findAll('[data-testid="home-skeleton-column-track"]')).toHaveLength(0)
+
+      // 执行该帧回调后同步为最新宽度（1280 -> 4 列）
+      const firstFrameId = Array.from(scheduledFrames.keys())[0]!
+      scheduledFrames.get(firstFrameId)!(16)
+      scheduledFrames.delete(firstFrameId)
+      await nextTick()
+      expect(wrapper.findAll('[data-testid="home-skeleton-column-track"]')).toHaveLength(4)
+
+      // 再次触发 resize 后在帧执行前卸载组件：必须取消待执行帧并断开 observer
+      resizeCallback!([], {} as ResizeObserver)
+      expect(rafSpy).toHaveBeenCalledTimes(2)
+      const pendingFrameId = Array.from(scheduledFrames.keys())[0]!
+
+      wrapper.unmount()
+      expect(cancelRafSpy).toHaveBeenCalledWith(pendingFrameId)
+      expect(disconnect).toHaveBeenCalledTimes(1)
+    } finally {
+      rafSpy.mockRestore()
+      cancelRafSpy.mockRestore()
+      vi.unstubAllGlobals()
+    }
+  })
 })
 
 describe('HomeFeedPanel lazy GSAP loading', () => {
