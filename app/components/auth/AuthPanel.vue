@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import AuthLoginForm from './AuthLoginForm.vue'
 import SocialBrandIcon from './SocialBrandIcon.vue'
 import { safeInternalRoute } from '../../utils/safeUrl'
 import type { AuthMode } from '../../composables/auth/useAuthDialog'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
+import { useDebouncedTimer } from '../../composables/ui/useDebouncedTimer'
 import { prefersReducedMotion } from '../../composables/ui/useReducedMotion'
 import { documentationRoutes } from '../../config/documentation'
 
@@ -35,7 +36,7 @@ const MODE_HEIGHT_MS = 240
 
 const modeSlot = ref<HTMLElement | null>(null)
 const resizing = ref(false)
-let heightTimer: ReturnType<typeof setTimeout> | null = null
+const heightTimer = useDebouncedTimer(MODE_HEIGHT_MS + 60)
 
 function canAnimateHeight() {
   return typeof window !== 'undefined' && !prefersReducedMotion()
@@ -47,7 +48,7 @@ watch(() => props.mode, async (next, _previous, onCleanup) => {
   let cancelled = false
   onCleanup(() => {
     cancelled = true
-    if (heightTimer) clearTimeout(heightTimer)
+    heightTimer.cancel()
     slot.style.height = ''
     resizing.value = false
   })
@@ -72,15 +73,10 @@ watch(() => props.mode, async (next, _previous, onCleanup) => {
   }
 
   slot.style.height = `${target}px`
-  if (heightTimer) clearTimeout(heightTimer)
-  heightTimer = setTimeout(() => {
+  heightTimer.schedule(() => {
     slot.style.height = ''
     resizing.value = false
-  }, MODE_HEIGHT_MS + 60)
-})
-
-onBeforeUnmount(() => {
-  if (heightTimer) clearTimeout(heightTimer)
+  })
 })
 
 function startQqLogin() {

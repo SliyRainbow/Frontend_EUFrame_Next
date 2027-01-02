@@ -5,10 +5,11 @@
  * 遵循站点 Material You 纯色阶无描边规范，以馆长「溯光」举牌形象呈现温和的维护状态，
  * 不暴露后台管理入口，仅提供状态重检动作。
  */
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { navigateTo, useI18n, useRoute } from '#imports'
 import MascotMaintenanceStage from '../mascot/MascotMaintenanceStage.vue'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
+import { useDebouncedTimer } from '../../composables/ui/useDebouncedTimer'
 import { resolveSafeMaintenanceReturnPath } from '../../features/system/model/sitePolicy'
 
 const { t, locale } = useI18n()
@@ -18,7 +19,7 @@ const siteSettings = useSiteSettings()
 const mascotRef = ref<InstanceType<typeof MascotMaintenanceStage> | null>(null)
 const checking = ref(false)
 const bubbleText = ref<string | null>(null)
-let bubbleTimer: ReturnType<typeof setTimeout> | null = null
+const bubbleTimer = useDebouncedTimer(3200)
 
 const siteName = computed(() => siteSettings.site.value.siteName?.trim() || 'EUFrame')
 const mascotName = computed(() =>
@@ -30,11 +31,9 @@ const notice = computed(() => customNotice.value || t('maintenance.defaultNotice
 
 function showBubble(message: string) {
   bubbleText.value = message
-  if (bubbleTimer) clearTimeout(bubbleTimer)
-  bubbleTimer = setTimeout(() => {
+  bubbleTimer.schedule(() => {
     bubbleText.value = null
-    bubbleTimer = null
-  }, 3200)
+  })
 }
 
 function handleMascotTap() {
@@ -56,10 +55,6 @@ async function checkStatus() {
     checking.value = false
   }
 }
-
-onBeforeUnmount(() => {
-  if (bubbleTimer) clearTimeout(bubbleTimer)
-})
 </script>
 
 <template>
