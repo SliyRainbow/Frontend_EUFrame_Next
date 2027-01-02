@@ -29,10 +29,10 @@ env:
   NUXT_PUBLIC_SITE_URL: https://ci.invalid
 
 jobs:
-  quality:
+  browser-gate:
     if: github.event_name != 'pull_request' || github.event.action != 'labeled' || github.event.label.name == 'run-e2e'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 5
     outputs:
       run_browser: ${{ steps.browser-gate.outputs.run_browser }}
     steps:
@@ -81,6 +81,16 @@ jobs:
           else
             echo "run_browser=false" >> "$GITHUB_OUTPUT"
           fi
+
+  quality:
+    needs: browser-gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -142,8 +152,8 @@ jobs:
 
   build:
     name: Build production bundle
-    needs: quality
-    if: needs.quality.outputs.run_browser == 'true'
+    needs: browser-gate
+    if: needs.browser-gate.outputs.run_browser == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -177,8 +187,8 @@ jobs:
 
   browser:
     name: Browser tests (${{ matrix.shard }}/6)
-    needs: [quality, build]
-    if: needs.quality.outputs.run_browser == 'true'
+    needs: [browser-gate, build]
+    if: needs.browser-gate.outputs.run_browser == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     strategy:
@@ -235,7 +245,7 @@ jobs:
       - name: End-to-end tests
         env:
           EUFRAME_E2E_SKIP_BUILD: '1'
-        run: npm run test:e2e -- --shard=${{ matrix.shard }}/6 --workers=1
+        run: npm run test:e2e -- --shard=${{ matrix.shard }}/6
 
       - name: Preserve browser failure reports
         if: failure() || cancelled()
@@ -248,3 +258,50 @@ jobs:
           retention-days: 3
           compression-level: 9
           if-no-files-found: ignore
+
+  ci-gate:
+    needs: [browser-gate, quality, build, browser]
+    if: always() && (github.event_name != 'pull_request' || github.event.action != 'labeled' || github.event.label.name == 'run-e2e')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify required CI jobs
+        shell: bash
+        env:
+          BROWSER_GATE_RESULT: ${{ needs.browser-gate.result }}
+          RUN_BROWSER: ${{ needs.browser-gate.outputs.run_browser }}
+          QUALITY_RESULT: ${{ needs.quality.result }}
+          BUILD_RESULT: ${{ needs.build.result }}
+          BROWSER_RESULT: ${{ needs.browser.result }}
+        run: |
+          echo "browser-gate=${BROWSER_GATE_RESULT} run_browser=${RUN_BROWSER} quality=${QUALITY_RESULT} build=${BUILD_RESULT} browser=${BROWSER_RESULT}"
+
+          if [[ "$BROWSER_GATE_RESULT" != "success" ]]; then
+            echo "::error::browser-gate job did not succeed (result: ${BROWSER_GATE_RESULT})."
+            exit 1
+          fi
+
+          if [[ "$QUALITY_RESULT" != "success" ]]; then
+            echo "::error::quality job did not succeed (result: ${QUALITY_RESULT})."
+            exit 1
+          fi
+
+          if [[ "$RUN_BROWSER" == "true" ]]; then
+            if [[ "$BUILD_RESULT" != "success" ]]; then
+              echo "::error::build job did not succeed (result: ${BUILD_RESULT})."
+              exit 1
+            fi
+            if [[ "$BROWSER_RESULT" != "success" ]]; then
+              echo "::error::browser job did not succeed (result: ${BROWSER_RESULT})."
+              exit 1
+            fi
+          else
+            if [[ "$BUILD_RESULT" != "skipped" && "$BUILD_RESULT" != "success" ]]; then
+              echo "::error::build job had unexpected result when run_browser!=true (result: ${BUILD_RESULT})."
+              exit 1
+            fi
+            if [[ "$BROWSER_RESULT" != "skipped" && "$BROWSER_RESULT" != "success" ]]; then
+              echo "::error::browser job had unexpected result when run_browser!=true (result: ${BROWSER_RESULT})."
+              exit 1
+            fi
+          fi
