@@ -38,6 +38,12 @@ describe('root entry lazy-loading regression guards', () => {
     expect(source).toContain('defineAsyncComponent(() => import(\'./AdminCommandPalette.vue\'))')
   })
 
+  it('keeps TopbarSearch out of static imports in AppTopbar.vue', () => {
+    const source = readAppFile('app/components/layout/AppTopbar.vue')
+    expect(source).not.toMatch(/^\s*import\s+[^\n]*TopbarSearch\.vue/m)
+    expect(source).toContain('defineAsyncComponent(() => import(\'./TopbarSearch.vue\'))')
+  })
+
   it('keeps MiniPlayerBar out of static imports in AppShell.vue', () => {
     const source = readAppFile('app/components/layout/AppShell.vue')
     expect(source).not.toMatch(/^\s*import\s+[^\n]*MiniPlayerBar\.vue/m)
