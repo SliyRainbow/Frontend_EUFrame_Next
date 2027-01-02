@@ -4,14 +4,15 @@
  * - 我的举报：查看提交的举报处理进度、状态筛选、处置说明与时间戳。
  * - 处罚与申诉：查看生效及历史处罚记录、最新申诉状态，并在无待审申诉时发起申诉。
  */
-import { onMounted, reactive, ref, watch } from 'vue'
+import { defineAsyncComponent, onMounted, reactive, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRoute } from '#imports'
-import AccountModerationReportsPanel from '../../components/moderation/AccountModerationReportsPanel.vue'
-import AccountModerationSanctionsPanel from '../../components/moderation/AccountModerationSanctionsPanel.vue'
 import { useAccountModeration } from '../../composables/moderation/useAccountModeration'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useSeo } from '../../composables/ui/useSeo'
 import { useTablist } from '../../composables/ui/useTablist'
+
+const AccountModerationReportsPanel = defineAsyncComponent(() => import('../../components/moderation/AccountModerationReportsPanel.vue'))
+const AccountModerationSanctionsPanel = defineAsyncComponent(() => import('../../components/moderation/AccountModerationSanctionsPanel.vue'))
 
 definePageMeta({ middleware: 'auth' })
 

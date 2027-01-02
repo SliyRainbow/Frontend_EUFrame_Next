@@ -2,15 +2,16 @@
 /**
  * 我的处罚与申诉面板：展示生效中与历史处罚记录、最新申诉进度与审核说明，并提供发起申诉入口。
  */
-import { computed, ref } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import EmptyState from '../ui/EmptyState.vue'
 import LoadErrorState from '../ui/LoadErrorState.vue'
 import StatusBadge, { type StatusTone } from '../ui/StatusBadge.vue'
-import SanctionAppealDialog from './SanctionAppealDialog.vue'
 import type { MySanctionItem } from '../../features/moderation/api/sanctions'
 import { formatBusinessDateTime } from '../../utils/dateTime'
 import { resolveErrorMessage } from '../../utils/errorMessage'
+
+const SanctionAppealDialog = defineAsyncComponent(() => import('./SanctionAppealDialog.vue'))
 
 const props = defineProps<{
   sanctions: readonly MySanctionItem[]
@@ -28,7 +29,12 @@ const emit = defineEmits<{
 const { t, locale } = useI18n()
 
 const appealingSanction = ref<MySanctionItem | null>(null)
+const appealDialogMounted = ref(false)
 const appealError = ref<string | null>(null)
+
+watch(appealingSanction, (v) => {
+  if (v !== null) appealDialogMounted.value = true
+}, { flush: 'sync' })
 
 const appealingSummary = computed(() => {
   const target = appealingSanction.value
@@ -207,6 +213,7 @@ async function handleAppealSubmit(reason: string) {
     </ul>
 
     <SanctionAppealDialog
+      v-if="appealDialogMounted || appealingSanction !== null"
       :open="appealingSanction !== null"
       :submitting="submittingAppeal"
       :sanction-summary="appealingSummary"

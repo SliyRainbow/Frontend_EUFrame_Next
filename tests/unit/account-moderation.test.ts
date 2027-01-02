@@ -330,6 +330,8 @@ describe('AccountModerationSanctionsPanel', () => {
     })
 
     await wrapper.find('[data-testid="sanction-appeal-btn-201"]').trigger('click')
+    await vi.dynamicImportSettled()
+    await flushPromises()
     expect(wrapper.find('[data-testid="sanction-appeal-dialog"]').exists()).toBe(true)
 
     const submitBtn = wrapper.find('[data-testid="sanction-appeal-submit"]')
@@ -390,6 +392,8 @@ describe('/account/moderation page integration', () => {
 
     // Submit appeal for sanction 201 -> button becomes disabled with PENDING badge
     await wrapper.find('[data-testid="sanction-appeal-btn-201"]').trigger('click')
+    await vi.dynamicImportSettled()
+    await flushPromises()
     await wrapper.find('[data-testid="sanction-appeal-reason"]').setValue('请求复核')
     await wrapper.find('[data-testid="sanction-appeal-submit"]').trigger('click')
     await flushPromises()
