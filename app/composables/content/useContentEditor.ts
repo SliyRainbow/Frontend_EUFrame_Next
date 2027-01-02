@@ -3,6 +3,7 @@ import { useRuntimeConfig } from '#imports'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useDebouncedTimer } from '../ui/useDebouncedTimer'
 import { ApiError } from '../../services/http'
+import { readLocalJson, removeLocalJson, writeLocalJson } from '../../utils/localStorageJson'
 import { createUuid } from '../../utils/uuid'
 import {
   createContentArticle,
@@ -92,43 +93,30 @@ function buildDraftBackupKey(scope: string, draft: Pick<ContentDraft, 'id' | 'ty
 }
 
 function readLocalBackup(key: string, expectedType: ContentDraft['type']): ContentDraftBackup | null {
-  if (typeof window === 'undefined') return null
+  const parsed = readLocalJson(key) as Partial<ContentDraftBackup> | null
+  if (!parsed || typeof parsed !== 'object') return null
+  if (!parsed.draft || typeof parsed.draft !== 'object') return null
+  if (!isContentDraftType(parsed.draft.type) || parsed.draft.type !== expectedType) return null
+  if (typeof parsed.savedAt !== 'string' || !parsed.savedAt) return null
+  if (typeof parsed.baseVersion !== 'number' || !Number.isFinite(parsed.baseVersion)) return null
   try {
-    const raw = window.localStorage.getItem(key)
-    if (!raw) return null
-    const parsed = JSON.parse(raw) as Partial<ContentDraftBackup> | null
-    if (!parsed || typeof parsed !== 'object') return null
-    if (!parsed.draft || typeof parsed.draft !== 'object') return null
-    if (!isContentDraftType(parsed.draft.type) || parsed.draft.type !== expectedType) return null
-    if (typeof parsed.savedAt !== 'string' || !parsed.savedAt) return null
-    if (typeof parsed.baseVersion !== 'number' || !Number.isFinite(parsed.baseVersion)) return null
     return {
       draft: cloneContentDraft(parsed.draft as ContentDraft),
       savedAt: parsed.savedAt,
       baseVersion: parsed.baseVersion
     }
   } catch {
-    // 隐私模式 / localStorage 被禁 / 数据损坏：静默降级
+    // 数据结构损坏时静默降级
     return null
   }
 }
 
 function writeLocalBackup(key: string, backup: ContentDraftBackup): void {
-  if (typeof window === 'undefined') return
-  try {
-    window.localStorage.setItem(key, JSON.stringify(backup))
-  } catch {
-    // 配额不足或隐私模式禁用存储时静默降级，不阻塞编辑
-  }
+  writeLocalJson(key, backup)
 }
 
 function removeLocalBackup(key: string): void {
-  if (typeof window === 'undefined') return
-  try {
-    window.localStorage.removeItem(key)
-  } catch {
-    // 静默降级
-  }
+  removeLocalJson(key)
 }
 
 /**

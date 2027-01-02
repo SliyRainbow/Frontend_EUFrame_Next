@@ -18,6 +18,7 @@ import {
 } from '../../features/mascot/model/assistant'
 import type { MascotGesture } from '../../features/mascot/engine/types'
 import { fetchSearchResult } from '../../features/discovery/api/search'
+import { readLocalJson, writeLocalJson } from '../../utils/localStorageJson'
 import { useMusicPlayer } from '../music/useMusicPlayer'
 import { useSiteSettings } from '../system/useSiteSettings'
 import { useThemeEditor } from '../theme/useThemeEditor'
@@ -158,13 +159,8 @@ export function useMascotCompanion(hooks: {
   }
 
   function persistCollapsed(nextValue: boolean) {
-    if (typeof localStorage === 'undefined') return
-    try {
-      const payload: StoredMascotPrefs = { collapsed: nextValue }
-      localStorage.setItem(MASCOT_PREFS_KEY, JSON.stringify(payload))
-    } catch {
-      // 忽略无痕模式或存储配额限制
-    }
+    const payload: StoredMascotPrefs = { collapsed: nextValue }
+    writeLocalJson(MASCOT_PREFS_KEY, payload)
   }
 
   function setCollapsed(nextValue: boolean) {
@@ -545,14 +541,10 @@ export function useMascotCompanion(hooks: {
 
   onMounted(() => {
     isMounted = true
-    try {
-      const raw = localStorage.getItem(MASCOT_PREFS_KEY)
-      const parsed = raw ? JSON.parse(raw) as StoredMascotPrefs : null
-      if (typeof parsed?.collapsed === 'boolean') {
-        collapsed.value = parsed.collapsed
-      }
-    } catch {
-      // 存储读取失败时保持默认收起态
+    const rawPrefs = readLocalJson(MASCOT_PREFS_KEY)
+    const parsed = rawPrefs && typeof rawPrefs === 'object' ? rawPrefs as StoredMascotPrefs : null
+    if (typeof parsed?.collapsed === 'boolean') {
+      collapsed.value = parsed.collapsed
     }
 
     checkModalObstruction()

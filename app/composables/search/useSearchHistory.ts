@@ -1,5 +1,6 @@
 import { computed, getCurrentInstance, onMounted, toValue, type MaybeRefOrGetter } from 'vue'
 import { useState } from '#imports'
+import { readLocalJson, removeLocalJson, writeLocalJson } from '../../utils/localStorageJson'
 
 export type SearchHistoryMode = 'content' | 'mall'
 
@@ -47,25 +48,15 @@ export function normalizeSearchHistoryList(raw: unknown): string[] {
 }
 
 function readModeHistory(mode: SearchHistoryMode): string[] {
-  if (typeof window === 'undefined') return []
-  try {
-    const raw = window.localStorage.getItem(searchHistoryStorageKey(mode))
-    return raw ? normalizeSearchHistoryList(JSON.parse(raw)) : []
-  } catch {
-    return []
-  }
+  return normalizeSearchHistoryList(readLocalJson(searchHistoryStorageKey(mode)))
 }
 
 function writeModeHistory(mode: SearchHistoryMode, items: string[]): void {
-  if (typeof window === 'undefined') return
-  try {
-    if (items.length === 0) {
-      window.localStorage.removeItem(searchHistoryStorageKey(mode))
-    } else {
-      window.localStorage.setItem(searchHistoryStorageKey(mode), JSON.stringify(items))
-    }
-  } catch {
-    // Fallback to in-memory session state when localStorage is unavailable or full.
+  const key = searchHistoryStorageKey(mode)
+  if (items.length === 0) {
+    removeLocalJson(key)
+  } else {
+    writeLocalJson(key, items)
   }
 }
 
