@@ -16,12 +16,10 @@ import ForumBreadcrumb from '../../../components/forum/ForumBreadcrumb.vue'
 import ForumSubjectLink from '../../../components/forum/ForumSubjectLink.vue'
 import ForumBoardCard from '../../../components/forum/ForumBoardCard.vue'
 import ForumBoardCardSkeleton from '../../../components/forum/ForumBoardCardSkeleton.vue'
-import ForumPollPanel from '../../../components/forum/ForumPollPanel.vue'
 import ForumRelatedTopicsCard from '../../../components/forum/ForumRelatedTopicsCard.vue'
 import ForumTopicDetailSkeleton from '../../../components/forum/ForumTopicDetailSkeleton.vue'
 import { submitReport, type ReportReason } from '../../../features/moderation/api/reports'
 import ConfirmDialog from '../../../components/ui/ConfirmDialog.vue'
-import ForumModeratorMenu from '../../../components/forum/ForumModeratorMenu.vue'
 import { useForumBoards } from '../../../composables/forum/useForumBoards'
 import { useForumModeration } from '../../../composables/forum/useForumModeration'
 import { useForumTopic } from '../../../composables/forum/useForumTopic'
@@ -48,6 +46,8 @@ import { safeImageUrl } from '../../../utils/safeUrl'
 
 const ImageLightbox = defineAsyncComponent(() => import('../../../components/content/common/ImageLightbox.vue'))
 const ReportDialog = defineAsyncComponent(() => import('../../../components/moderation/ReportDialog.vue'))
+const ForumPollPanel = defineAsyncComponent(() => import('../../../components/forum/ForumPollPanel.vue'))
+const ForumModeratorMenu = defineAsyncComponent(() => import('../../../components/forum/ForumModeratorMenu.vue'))
 
 const route = useRoute()
 const router = useRouter()
@@ -568,6 +568,7 @@ const typeBadge = computed(() => {
             </template>
             <!-- 版主/管理员的治理动作：收在 ⋯ 菜单里，与楼主动作同一行同一量级 -->
             <ForumModeratorMenu
+              v-if="canModerateTopic"
               :topic="topic"
               @changed="refreshDetail"
               @removed="navigateTo('/community')"

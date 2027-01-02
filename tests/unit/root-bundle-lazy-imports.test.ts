@@ -263,6 +263,16 @@ describe('root entry lazy-loading regression guards', () => {
     expect(quickPostSource).toMatch(/<UnsavedChangesGuard\b[^>]*\bv-if="isAuthenticated"/)
   })
 
+  it('keeps ForumPollPanel and ForumModeratorMenu out of static imports on app/pages/community/topic/[id].vue', () => {
+    const topicSource = readAppFile('app/pages/community/topic/[id].vue')
+    expect(topicSource).not.toMatch(/^\s*import\s+[^\n]*ForumPollPanel\.vue/m)
+    expect(topicSource).not.toMatch(/^\s*import\s+[^\n]*ForumModeratorMenu\.vue/m)
+    expect(topicSource).toContain('defineAsyncComponent(() => import(\'../../../components/forum/ForumPollPanel.vue\'))')
+    expect(topicSource).toContain('defineAsyncComponent(() => import(\'../../../components/forum/ForumModeratorMenu.vue\'))')
+    expect(topicSource).toMatch(/<ForumModeratorMenu\b[^>]*\bv-if="canModerateTopic"/)
+    expect(topicSource).toMatch(/<ForumPollPanel\b[^>]*\bv-if="topic\.poll"/)
+  })
+
   it('keeps ForumSubjectPickerDialog and ModalDialog out of static imports in ForumSubjectPicker.vue', () => {
     const source = readAppFile('app/components/forum/ForumSubjectPicker.vue')
     expect(source).not.toMatch(/^\s*import\s+[^\n]*ForumSubjectPickerDialog\.vue/m)
