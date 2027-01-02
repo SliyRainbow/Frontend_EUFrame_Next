@@ -58,6 +58,8 @@ describe('branch protection manifest and workflow alignment', () => {
 
     expect(workflow.gateJob.id).toBe('ci-gate')
     expect(workflow.gateJob.needs).toEqual(expect.arrayContaining(['quality', 'build', 'browser']))
+    expect(workflow.qualityJob.id).toBe('quality')
+    expect(workflow.qualityJob.needs).toEqual(expect.arrayContaining(['static-checks', 'unit-tests']))
   })
 
   it('rejects a manifest requiring quality instead of ci-gate', () => {
@@ -72,6 +74,8 @@ describe('branch protection manifest and workflow alignment', () => {
 
   it.each([
     'quality',
+    'static-checks',
+    'unit-tests',
     'build',
     'browser',
     'browser-gate',
@@ -110,7 +114,12 @@ describe('branch protection manifest and workflow alignment', () => {
     const blockListYaml = `
 name: quality
 jobs:
+  static-checks:
+    runs-on: ubuntu-latest
+  unit-tests:
+    runs-on: ubuntu-latest
   quality:
+    needs: [static-checks, unit-tests]
     runs-on: ubuntu-latest
   build:
     runs-on: ubuntu-latest
@@ -130,7 +139,9 @@ jobs:
       name: 'ci-gate',
       needs: ['quality', 'build', 'browser']
     })
-    expect(validateWorkflow(blockListYaml).gateJob.id).toBe('final-gate')
+    const validated = validateWorkflow(blockListYaml)
+    expect(validated.gateJob.id).toBe('final-gate')
+    expect(validated.qualityJob.needs).toEqual(['static-checks', 'unit-tests'])
   })
 
   it('rejects workflows missing ci-gate, renaming ci-gate, or omitting required dependencies', () => {
@@ -160,6 +171,20 @@ jobs:
     runs-on: ubuntu-latest
 `
     expect(() => validateWorkflow(missingBrowser)).toThrow(/must depend on "browser" via needs/)
+
+    const missingUnitTests = `
+name: quality
+jobs:
+  static-checks:
+    runs-on: ubuntu-latest
+  quality:
+    needs: [static-checks]
+    runs-on: ubuntu-latest
+  ci-gate:
+    needs: [quality, build, browser]
+    runs-on: ubuntu-latest
+`
+    expect(() => validateWorkflow(missingUnitTests)).toThrow(/"quality" job must depend on "unit-tests" via needs/)
   })
 
   it('loads the repository workflow via loadWorkflow', () => {
