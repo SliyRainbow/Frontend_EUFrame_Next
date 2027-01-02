@@ -9,14 +9,14 @@ import CarouselPagination from '../content/common/CarouselPagination.vue'
 import { hasFocusLeftContainer, useCarouselAutoplay } from '../../composables/ui/useCarouselAutoplay'
 import { useCarouselSwipe } from '../../composables/ui/useCarouselSwipe'
 import { useReducedMotion } from '../../composables/ui/useReducedMotion'
+import { useSafeImageSet } from '../../composables/ui/useSafeImageSet'
 import type { StorefrontDiscovery, StorefrontProduct } from '../../features/commerce/model/storefront'
-import { safeImageUrl } from '../../utils/safeUrl'
 import { storefrontCategoryIcon } from '../../features/commerce/presentation/storefrontCategory'
 
 const { t } = useI18n()
 const props = defineProps<{ data: StorefrontDiscovery | null }>()
 const data = computed(() => props.data)
-const failedImages = ref(new Set<string>())
+const coverImages = useSafeImageSet()
 const activeIndex = ref(0)
 const hovered = ref(false)
 const focused = ref(false)
@@ -37,7 +37,7 @@ const { progress: autoplayProgress, reset: resetAutoplay, userPaused: autoplayPa
   onAdvance: () => move(1)
 })
 watch(data, () => {
-  failedImages.value.clear()
+  coverImages.clear()
   activeIndex.value = 0
   transitioned.value = false
   resetAutoplay()
@@ -46,9 +46,6 @@ const campaignName = computed(() => {
   const names = new Set(data.value?.promotions.map(product => product.productDiscount?.name).filter(Boolean))
   return names.size === 1 ? [...names][0] : t('pages.market.home.promotions')
 })
-function imageUrl(product: StorefrontProduct) {
-  return failedImages.value.has(product.id) ? '' : safeImageUrl(product.coverUrl)
-}
 function href(product: StorefrontProduct) { return `/market/${encodeURIComponent(product.id)}` }
 function select(index: number) {
   const length = slides.value.length
@@ -112,7 +109,7 @@ function onFocusOut(event: FocusEvent) {
         </div>
         <NuxtLink :to="href(featured)" class="storefront-feature__image" :aria-label="featured.title">
           <span :key="featured.id" class="storefront-feature__media" :class="{ 'storefront-feature__media--animated': transitioned }">
-            <img v-if="imageUrl(featured)" :src="imageUrl(featured)" :alt="featured.title" fetchpriority="high" decoding="async" @error="failedImages.add(featured.id)">
+            <img v-if="coverImages.resolve(featured.coverUrl)" :src="coverImages.resolve(featured.coverUrl)" :alt="featured.title" fetchpriority="high" decoding="async" @error="coverImages.markFailed(featured.coverUrl)">
             <UIcon v-else name="i-lucide-package" class="size-12" aria-hidden="true" />
           </span>
         </NuxtLink>
@@ -146,7 +143,7 @@ function onFocusOut(event: FocusEvent) {
         </NuxtLink>
         <div class="storefront-department__products" :class="{ 'storefront-department__products--single': department.products.length === 1 }">
           <NuxtLink v-for="product in department.products" :key="product.id" :to="href(product)" :aria-label="product.title" class="storefront-preview" data-testid="storefront-department-product">
-            <div class="storefront-preview__image"><img v-if="imageUrl(product)" :src="imageUrl(product)" :alt="product.title" loading="lazy" decoding="async" @error="failedImages.add(product.id)"><UIcon v-else name="i-lucide-package" class="size-6" aria-hidden="true" /></div>
+            <div class="storefront-preview__image"><img v-if="coverImages.resolve(product.coverUrl)" :src="coverImages.resolve(product.coverUrl)" :alt="product.title" loading="lazy" decoding="async" @error="coverImages.markFailed(product.coverUrl)"><UIcon v-else name="i-lucide-package" class="size-6" aria-hidden="true" /></div>
             <p class="storefront-preview__title">{{ product.title }}</p>
             <div class="storefront-preview__price"><ProductPrice :amount="product.minPriceAmount" :points="product.minPricePoints" /><span v-if="product.skuCount > 1" class="text-xs font-normal">{{ t('pages.market.card.from') }}</span></div>
           </NuxtLink>

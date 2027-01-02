@@ -91,3 +91,35 @@ it('auto-rotates multiple arrivals, pauses while hovered, and supports arrow key
     vi.useRealTimers()
   }
 })
+
+it('sanitizes cover URLs, falls back on image errors, and clears failed images when data changes', async () => {
+  const brokenUrl = 'https://cdn.example.com/broken-arrival.png'
+  const unsafeProduct: StorefrontProduct = { ...product, id: '121', title: '不安全封面', coverUrl: 'javascript:alert(1)' }
+  const brokenProduct: StorefrontProduct = { ...product, id: '122', title: '破图商品', coverUrl: brokenUrl }
+  const data = {
+    arrivals: [brokenProduct],
+    promotions: [],
+    departments: [{
+      category: { id: '10', slug: 'accessories', displayName: '饰品/挂件', parentId: null, description: null },
+      products: [brokenProduct, unsafeProduct]
+    }]
+  }
+  const wrapper = mount(StorefrontDiscovery, { props: { data }, global })
+  await flushPromises()
+
+  const featureImg = wrapper.find('[data-testid="storefront-feature"] img')
+  expect(featureImg.exists()).toBe(true)
+  expect(featureImg.attributes('src')).toBe(brokenUrl)
+
+  const deptCards = wrapper.findAll('[data-testid="storefront-department-product"]')
+  expect(deptCards[0]!.find('img').attributes('src')).toBe(brokenUrl)
+  expect(deptCards[1]!.find('img').exists()).toBe(false)
+
+  await featureImg.trigger('error')
+  expect(wrapper.find('[data-testid="storefront-feature"] img').exists()).toBe(false)
+  expect(wrapper.findAll('[data-testid="storefront-department-product"]')[0]!.find('img').exists()).toBe(false)
+
+  await wrapper.setProps({ data: { ...data } })
+  await flushPromises()
+  expect(wrapper.find('[data-testid="storefront-feature"] img').attributes('src')).toBe(brokenUrl)
+})

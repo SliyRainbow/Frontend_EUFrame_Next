@@ -26,7 +26,7 @@ import { useRequestScope } from '../../composables/ui/useRequestScope'
 import { useSeo } from '../../composables/ui/useSeo'
 import { useReducedMotion } from '../../composables/ui/useReducedMotion'
 import { useFooterActionsTarget } from '../../composables/ui/useFooterDock'
-import { safeImageUrl } from '../../utils/safeUrl'
+import { useSafeImageSet } from '../../composables/ui/useSafeImageSet'
 import { addCartItem } from '../../features/commerce/api/cart'
 import {
   favoriteProduct,
@@ -82,14 +82,10 @@ const favoriteReads = useRequestScope(identity)
 /** 有规格图片时，提供图片与文字两种选择方式。 */
 const hasSkuImages = computed(() => Boolean(detail.product.value?.skus.some(sku => sku.imageUrl)))
 const skuViewMode = ref<'grid' | 'list'>('grid')
-const failedSkuImages = ref(new Set<string>())
-
-function skuImageShown(sku: ProductSku): string | null {
-  return failedSkuImages.value.has(sku.id) ? null : safeImageUrl(sku.imageUrl) || null
-}
+const skuImages = useSafeImageSet()
 
 watch(productId, () => {
-  failedSkuImages.value.clear()
+  skuImages.clear()
   skuViewMode.value = 'grid'
 })
 
@@ -187,7 +183,7 @@ function shareProduct() {
   const sku = detail.selectedSku.value
   const amount = sku ? (sku.acceptsMoney ? sku.priceAmount : null) : product.minPriceAmount
   const points = sku ? (sku.acceptsPoints ? sku.pricePoints : null) : product.minPricePoints
-  const selectedCover = (sku && skuImageShown(sku)) || product.coverUrl || product.imageUrls[0] || null
+  const selectedCover = skuImages.resolve(sku?.imageUrl) || product.coverUrl || product.imageUrls[0] || null
 
   openSharePoster({
     kind: 'PRODUCT',
@@ -297,7 +293,7 @@ useSeo({
           :video-url="detail.product.value.videoUrl"
           :image-urls="detail.product.value.imageUrls"
           :sku-id="detail.selectedSkuId.value"
-          :sku-image-url="detail.selectedSku.value ? skuImageShown(detail.selectedSku.value) : null"
+          :sku-image-url="skuImages.resolve(detail.selectedSku.value?.imageUrl) || null"
         />
       </div>
 
@@ -391,7 +387,7 @@ useSeo({
                 @click="detail.selectSku(sku.id)"
               >
                 <span v-if="hasSkuImages && skuViewMode === 'grid'" class="product-sku__image relative">
-                  <img v-if="skuImageShown(sku)" :src="skuImageShown(sku)!" alt="" class="size-full object-contain" loading="lazy" @error="failedSkuImages.add(sku.id)">
+                  <img v-if="skuImages.resolve(sku.imageUrl)" :src="skuImages.resolve(sku.imageUrl)" alt="" class="size-full object-contain" loading="lazy" @error="skuImages.markFailed(sku.imageUrl)">
                   <UIcon v-else name="i-lucide-package" class="size-6 text-[var(--md-sys-color-on-surface-variant)]" aria-hidden="true" />
                   <span
                     v-if="!skuInStock(sku)"

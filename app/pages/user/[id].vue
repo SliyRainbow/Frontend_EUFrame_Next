@@ -14,20 +14,14 @@ import ProfileHero from '../../components/user/ProfileHero.vue'
 import LoadErrorState from '../../components/ui/LoadErrorState.vue'
 import ConfirmDialog from '../../components/ui/ConfirmDialog.vue'
 import SearchField from '../../components/ui/SearchField.vue'
-import CollectionFolderBar from '../../components/user/CollectionFolderBar.vue'
-import CollectionArticleCard from '../../components/user/CollectionArticleCard.vue'
 import MixedContentCard from '../../components/content/cards/MixedContentCard.vue'
 import MasonryGrid from '../../components/content/common/MasonryGrid.vue'
-import ProductCard from '../../components/commerce/ProductCard.vue'
 import ProductCardSkeleton from '../../components/commerce/ProductCardSkeleton.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import MixedContentCardSkeleton from '../../components/content/skeletons/MixedContentCardSkeleton.vue'
 import CommentItemSkeleton from '../../components/content/skeletons/CommentItemSkeleton.vue'
-import UserCommentCard from '../../components/user/UserCommentCard.vue'
-import UserTopicCard from '../../components/user/UserTopicCard.vue'
 import UserTopicCardSkeleton from '../../components/user/UserTopicCardSkeleton.vue'
 import UserCardSkeleton from '../../components/user/UserCardSkeleton.vue'
-import UserCard from '../../components/user/UserCard.vue'
 import CardList from '../../components/content/common/CardList.vue'
 import type { UserProfileVO } from '../../features/user/api/profile'
 import { useAuthDialog } from '../../composables/auth/useAuthDialog'
@@ -67,6 +61,12 @@ import {
 import type { ForumTopicSummary } from '../../features/forum/api/forum'
 import type { StorefrontProduct } from '../../features/commerce/model/storefront'
 
+const CollectionFolderBar = defineAsyncComponent(() => import('../../components/user/CollectionFolderBar.vue'))
+const CollectionArticleCard = defineAsyncComponent(() => import('../../components/user/CollectionArticleCard.vue'))
+const ProductCard = defineAsyncComponent(() => import('../../components/commerce/ProductCard.vue'))
+const UserCommentCard = defineAsyncComponent(() => import('../../components/user/UserCommentCard.vue'))
+const UserTopicCard = defineAsyncComponent(() => import('../../components/user/UserTopicCard.vue'))
+const UserCard = defineAsyncComponent(() => import('../../components/user/UserCard.vue'))
 const ReportDialog = defineAsyncComponent(() => import('../../components/moderation/ReportDialog.vue'))
 const CollectionFolderFormDialog = defineAsyncComponent(() => import('../../components/user/CollectionFolderFormDialog.vue'))
 const CollectionMoveDialog = defineAsyncComponent(() => import('../../components/user/CollectionMoveDialog.vue'))
@@ -131,6 +131,10 @@ const canBlock = computed(() =>
 const isBlocked = ref(false)
 const blockBusy = ref(false)
 const blockConfirmOpen = ref(false)
+const blockConfirmDialogMounted = ref(false)
+watch(blockConfirmOpen, (open) => {
+  if (open) blockConfirmDialogMounted.value = true
+}, { immediate: true })
 let blockStatusSeq = 0
 
 watch([canBlock, () => profile.value?.id, () => sessionKey.value], async ([allowed, targetId]) => {
@@ -350,6 +354,10 @@ const folderFormMode = ref<'create' | 'edit'>('create')
 const editingFolder = ref<CollectionFolder | null>(null)
 const folderFormError = ref<string | null>(null)
 const deletingFolder = ref<CollectionFolder | null>(null)
+const deleteFolderDialogMounted = ref(false)
+watch(deletingFolder, (folder) => {
+  if (folder) deleteFolderDialogMounted.value = true
+}, { immediate: true })
 
 const busyCardArticleIds = ref<string[]>([])
 const movingArticle = ref<UserContentItem | null>(null)
@@ -1279,6 +1287,7 @@ function onMessage() {
     />
 
     <ConfirmDialog
+      v-if="deleteFolderDialogMounted"
       :open="Boolean(deletingFolder)"
       :title="t('collections.manage.deleteConfirmTitle')"
       :message="deletingFolder ? t('collections.manage.deleteConfirmMessage', { name: deletingFolder.name }) : ''"
@@ -1291,6 +1300,7 @@ function onMessage() {
     />
 
     <ConfirmDialog
+      v-if="blockConfirmDialogMounted"
       :open="blockConfirmOpen"
       :title="t('userHome.block.confirmTitle')"
       :message="profile ? t('userHome.block.confirmMessage', { name: profile.nickname }) : ''"

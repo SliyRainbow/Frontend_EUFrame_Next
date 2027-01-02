@@ -5,6 +5,7 @@ import CarouselPagination from '../content/common/CarouselPagination.vue'
 import { hasFocusLeftContainer, useCarouselAutoplay } from '../../composables/ui/useCarouselAutoplay'
 import { useCarouselSwipe } from '../../composables/ui/useCarouselSwipe'
 import { useReducedMotion } from '../../composables/ui/useReducedMotion'
+import { useSafeImageSet } from '../../composables/ui/useSafeImageSet'
 import { vImageFailure } from '../../utils/imageFailure'
 import type { ForumHighlight } from '../../features/forum/model/highlight'
 
@@ -14,7 +15,7 @@ const active = ref(0)
 const hovered = ref(false)
 const focused = ref(false)
 const stage = ref<HTMLElement | null>(null)
-const failedImages = ref(new Set<string>())
+const coverImages = useSafeImageSet()
 const reducedMotion = useReducedMotion()
 const items = computed(() => props.items.slice(0, 5))
 const current = computed(() => items.value[active.value])
@@ -32,7 +33,7 @@ const { progress: autoplayProgress, reset: resetAutoplay, userPaused: autoplayPa
 })
 watch(() => items.value.map(item => `${item.topicId}:${item.coverImage}`).join('|'), () => {
   active.value = 0
-  failedImages.value = new Set()
+  coverImages.clear()
   resetAutoplay()
 })
 function select(index: number) {
@@ -52,8 +53,6 @@ function position(index: number) {
   if (offset === items.value.length - 1) return 'previous'
   return 'hidden'
 }
-function imageFailed(id: string) { failedImages.value = new Set([...failedImages.value, id]) }
-function hasCover(item: ForumHighlight) { return Boolean(item.coverImage && !failedImages.value.has(item.topicId)) }
 </script>
 
 <template>
@@ -79,17 +78,17 @@ function hasCover(item: ForumHighlight) { return Boolean(item.coverImage && !fai
         v-for="(item, index) in items"
         :key="item.topicId"
         class="forum-highlights__card"
-        :class="{ 'forum-highlights__card--tonal': !hasCover(item) }"
+        :class="{ 'forum-highlights__card--tonal': !coverImages.has(item.coverImage) }"
         :data-position="position(index)"
         :aria-hidden="index !== active"
         :inert="position(index) === 'hidden' || undefined"
         data-testid="forum-highlight-card"
       >
-        <img v-if="hasCover(item)" v-image-failure="() => imageFailed(item.topicId)" :src="item.coverImage" alt="" width="1200" height="400" :loading="index === 0 ? 'eager' : 'lazy'" draggable="false">
+        <img v-if="coverImages.has(item.coverImage)" v-image-failure="coverImages.markFailed" :src="coverImages.resolve(item.coverImage)" alt="" width="1200" height="400" :loading="index === 0 ? 'eager' : 'lazy'" draggable="false">
         <div v-else class="forum-highlights__placeholder" aria-hidden="true">
           <UIcon name="i-lucide-messages-square" />
         </div>
-        <div v-if="hasCover(item)" class="forum-highlights__scrim" />
+        <div v-if="coverImages.has(item.coverImage)" class="forum-highlights__scrim" />
         <div class="forum-highlights__copy">
           <p class="forum-highlights__eyebrow">
             <UIcon name="i-lucide-sparkles" class="size-3.5 shrink-0" aria-hidden="true" />{{ item.boardName || t('forum.highlight.heading') }}

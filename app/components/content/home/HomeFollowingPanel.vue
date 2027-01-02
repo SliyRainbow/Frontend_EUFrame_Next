@@ -11,6 +11,7 @@ import { useI18n, useRuntimeConfig } from '#imports'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useAuthDialog } from '../../../composables/auth/useAuthDialog'
 import { useFollowingTimeline } from '../../../composables/feed/useFollowingTimeline'
+import { useCopyWithFeedback } from '../../../composables/ui/useCopyWithFeedback'
 import { useElementWidth } from '../../../composables/ui/useElementWidth'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { prefersReducedMotion } from '../../../composables/ui/useReducedMotion'
@@ -37,6 +38,7 @@ const { isAuthenticated } = useAuthSession()
 const { openAuthDialog } = useAuthDialog()
 const timeline = useFollowingTimeline()
 const feedback = useFeedback()
+const { copyText } = useCopyWithFeedback()
 const apiBase = useRuntimeConfig().public.apiBase as string | undefined
 
 const FILTERS: FollowingFilter[] = ['ALL', 'CONTENT', 'FORUM_TOPIC']
@@ -132,12 +134,10 @@ function selectAuthor(author: FollowingAuthor | null) {
 
 async function share(href: string) {
   if (typeof window === 'undefined') return
-  try {
-    await navigator.clipboard.writeText(new URL(href, window.location.origin).toString())
-    feedback.success({ title: t('feed.following.footer.shareCopied') })
-  } catch {
-    // 剪贴板不可用（非安全上下文、权限被拒）时静默：分享不是关键路径
-  }
+  // 剪贴板不可用（非安全上下文、权限被拒）时静默：分享不是关键路径
+  await copyText(new URL(href, window.location.origin).toString(), {
+    successMessage: { title: t('feed.following.footer.shareCopied') }
+  })
 }
 
 /** 正在取关的作者：同一个人连点两下只发一次请求、只弹一次提示 */

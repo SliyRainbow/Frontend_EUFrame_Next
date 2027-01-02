@@ -21,7 +21,7 @@ import { useAdminPaginatedList } from '../../../composables/admin/useAdminPagina
 import { approveModerationComment, deleteModerationComment, fetchModerationComments } from '../../../features/content/api/commentModeration'
 import type { CommentModerationStatus, ModerationComment } from '../../../features/content/model/commentModeration'
 import { resolveArticleDetailRoute } from '../../../features/content/presentation/articleDetailRoute'
-import { isValidId, routeParamId } from '../../../utils/id'
+import { routeQueryId, routeQueryText } from '../../../utils/id'
 import { formatBusinessTimestamp } from '../../../utils/dateTime'
 
 const props = withDefaults(defineProps<{
@@ -43,24 +43,18 @@ const feedback = useFeedback()
 const handleError = useAdminErrorHandler()
 const navBadges = useAdminNavBadges()
 
-function queryId(key: 'articleId' | 'userId'): string {
-  if (!props.syncQuery) return ''
-  const value = routeParamId(route.query[key] as string | string[] | undefined)
-  return isValidId(value) ? value : ''
-}
-
 function parseInitialStatus(raw: string): CommentModerationStatus {
   if (raw === 'pending' || raw === 'deleted' || raw === 'visible') return raw
   return props.defaultStatus
 }
 
 const status = ref<CommentModerationStatus>(
-  parseInitialStatus(props.syncQuery ? routeParamId(route.query.status as string | undefined) : '')
+  parseInitialStatus(props.syncQuery ? routeQueryText(route.query.status) : '')
 )
-const keywordInput = ref(props.syncQuery ? routeParamId(route.query.keyword as string | undefined) : '')
+const keywordInput = ref(props.syncQuery ? routeQueryText(route.query.keyword) : '')
 const keyword = ref(keywordInput.value)
-const articleId = ref(queryId('articleId'))
-const userId = ref(queryId('userId'))
+const articleId = ref(props.syncQuery ? routeQueryId(route.query.articleId) : '')
+const userId = ref(props.syncQuery ? routeQueryId(route.query.userId) : '')
 
 const deleting = ref<ModerationComment | null>(null)
 const busy = ref(false)

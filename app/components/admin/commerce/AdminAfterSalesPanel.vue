@@ -18,7 +18,7 @@ import { fetchAdminAfterSales } from '../../../features/commerce/api/afterSaleAd
 import type { AfterSale, AfterSaleStatus } from '../../../features/commerce/model/afterSale'
 import { formatOrderTime } from '../../../features/commerce/presentation/order'
 import { useMoneyFormatter } from '../../../composables/commerce/useMoneyFormatter'
-import { isValidId, routeParamId } from '../../../utils/id'
+import { routeQueryId, routeQueryText } from '../../../utils/id'
 
 const AdminAfterSaleDetailDialog = defineAsyncComponent(() => import('./AdminAfterSaleDetailDialog.vue'))
 
@@ -40,18 +40,13 @@ const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
 
 function filterFromQuery(): Filter {
-  const value = routeParamId(route.query.status as string | string[] | undefined).toUpperCase()
+  const value = routeQueryText(route.query.status).toUpperCase()
   return (FILTERS as string[]).includes(value) ? value as Filter : DEFAULT_FILTER
-}
-
-function idFromQuery(): string | null {
-  const value = routeParamId(route.query.id as string | string[] | undefined)
-  return isValidId(value) ? value : null
 }
 
 const filter = ref<Filter>(filterFromQuery())
 const { sessionKey, isAuthenticated, isAdministrator } = useAuthSession()
-const requestedId = computed(idFromQuery)
+const requestedId = computed(() => routeQueryId(route.query.id) || null)
 const viewingId = computed(() => isAuthenticated.value && isAdministrator.value ? requestedId.value : null)
 const detailMounted = ref(viewingId.value !== null)
 let mounted = false

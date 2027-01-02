@@ -41,6 +41,11 @@ export interface AfterSaleDetailApiView {
   refunds: RefundApiView[]
 }
 
+export function buildAfterSalePath(basePath: string, afterSaleId: string, action?: string): string {
+  const path = `${basePath}/${encodeURIComponent(afterSaleId)}`
+  return action ? `${path}/${action}` : path
+}
+
 export function mapAfterSale(view: AfterSaleApiView): AfterSale {
   return {
     ...view,
