@@ -329,9 +329,15 @@ describe('AccountAfterSaleDetailPage', () => {
       event({ from: 'REQUESTED', to: 'REJECTED', actor: 'MERCHANT', actorId: '11', note: '商品已拆封' })
     ]))
 
+    expect(wrapper.findComponent({ name: 'AfterSaleEvidenceUploader' }).exists()).toBe(false)
+
     await wrapper.get('[data-testid="after-sale-detail-escalate"]').trigger('click')
+    await vi.dynamicImportSettled()
+    await flushPromises()
     await fill(wrapper, 'after-sale-escalate-note', '  外盒到手时就已破裂  ')
+    expect(wrapper.find('[data-testid="after-sale-escalate-evidence-uploader"]').exists()).toBe(true)
     const uploader = wrapper.findComponent({ name: 'AfterSaleEvidenceUploader' })
+    expect(uploader.exists()).toBe(true)
     uploader.vm.$emit('update:modelValue', ['801', '802'])
     await flushPromises()
 

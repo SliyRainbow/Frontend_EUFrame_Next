@@ -347,12 +347,18 @@ describe('MerchantAfterSaleDetailPage', () => {
     api.rejectAfterSale.mockResolvedValue(afterSale({ status: 'REJECTED' }))
     const wrapper = await mountWith(detail(afterSale()))
 
+    expect(wrapper.findComponent({ name: 'AfterSaleEvidenceUploader' }).exists()).toBe(false)
+
     await wrapper.get('[data-testid="merchant-after-sale-reject"]').trigger('click')
+    await vi.dynamicImportSettled()
+    await flushPromises()
     const note = wrapper.get('[data-testid="merchant-after-sale-reject-note"]')
     ;(note.element as HTMLInputElement).value = '发货打包视频截图完好'
     await note.trigger('input')
 
+    expect(wrapper.find('[data-testid="merchant-after-sale-reject-evidence-uploader"]').exists()).toBe(true)
     const uploader = wrapper.findComponent({ name: 'AfterSaleEvidenceUploader' })
+    expect(uploader.exists()).toBe(true)
     uploader.vm.$emit('update:modelValue', ['901', '902'])
     await flushPromises()
 
