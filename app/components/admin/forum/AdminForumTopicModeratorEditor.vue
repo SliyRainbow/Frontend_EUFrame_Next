@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, reactive, ref, shallowRef } from 'vue'
+import { computed, defineAsyncComponent, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from '#imports'
 import StatusBadge from '../../ui/StatusBadge.vue'
 import AdminForumTopicPoll from './AdminForumTopicPoll.vue'
@@ -135,6 +135,10 @@ function finishInsertion(assets: MediaAssetSummary[]) {
   insertImages.value?.(assets)
   insertImages.value = null
 }
+
+watch(libraryOpen, (open) => {
+  if (!open) insertImages.value = null
+})
 
 async function onCoverFileChange(event: Event) {
   const input = event.target as HTMLInputElement
@@ -364,6 +368,7 @@ defineExpose({ triggerSave: submit, focusNote, status })
     </aside>
 
     <MediaAssetLibraryDialog
+      v-if="libraryOpen"
       v-model:open="libraryOpen"
       kind="IMAGE"
       :scopes="imageScopes"
