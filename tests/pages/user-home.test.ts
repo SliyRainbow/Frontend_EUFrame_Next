@@ -13,6 +13,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, ref } from 'vue'
 import { resetNuxtImportMocks, setMockRoute, useRouter } from '#imports'
+import ConfirmDialog from '../../app/components/ui/ConfirmDialog.vue'
 import UserHomePage from '../../app/pages/user/[id].vue'
 import { useToast } from '../../app/composables/ui/useToast'
 
@@ -243,6 +244,8 @@ async function renderHome(query: Record<string, string> = {}) {
   setMockRoute({ params: { id: '7' }, path: '/user/7', query })
   const wrapper = mount(UserHomePage, { global })
   mounted.push(wrapper)
+  await flushPromises()
+  await vi.dynamicImportSettled()
   await flushPromises()
   return wrapper
 }
@@ -695,6 +698,7 @@ describe('user home favourites', () => {
     expect(wrapper.get('[data-testid="collection-folder-header"]').text()).toContain('私密画集')
 
     // Toggle visibility on folder 102 from PRIVATE -> PUBLIC
+    expect(wrapper.findAllComponents(ConfirmDialog)).toHaveLength(0)
     await wrapper.get('[data-testid="collection-folder-toggle-visibility"]').trigger('click')
     await flushPromises()
     expect(collectionMutations).toContainEqual({
@@ -702,6 +706,20 @@ describe('user home favourites', () => {
       method: 'PATCH',
       body: { visibility: 'PUBLIC' }
     })
+
+    // Triggering folder delete mounts the delete ConfirmDialog and keeps it latched after closing
+    await wrapper.get('[data-testid="collection-folder-delete-btn"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.findAllComponents(ConfirmDialog)).toHaveLength(1)
+    expect(wrapper.get('[data-testid="collection-folder-delete-confirm"]').text()).toContain('私密画集')
+    await wrapper.get('[data-testid="collection-folder-delete-confirm-submit"]').trigger('click')
+    await flushPromises()
+    expect(collectionMutations).toContainEqual({
+      url: '/api/v1/collections/102',
+      method: 'DELETE'
+    })
+    expect(wrapper.find('[data-testid="collection-folder-delete-confirm"]').exists()).toBe(false)
+    expect(wrapper.findAllComponents(ConfirmDialog)).toHaveLength(1)
 
     // Selecting another folder writes ?folder= into the URL
     const router = useRouter()
@@ -964,6 +982,7 @@ describe('user home block and unblock', () => {
     const wrapper = await renderHome()
 
     expect(blockRequests).toEqual(['GET'])
+    expect(wrapper.findAllComponents(ConfirmDialog)).toHaveLength(0)
     expect(wrapper.get('[data-testid="user-home-follow"]').attributes('aria-pressed')).toBe('true')
     expect(wrapper.get('[data-testid="user-home-tab-followers"]').text()).toContain('5')
     expect(wrapper.get('[data-testid="user-home-block"]').attributes('aria-pressed')).toBe('false')
@@ -971,6 +990,7 @@ describe('user home block and unblock', () => {
     // Click block -> opens confirmation dialog without sending PUT yet
     await wrapper.get('[data-testid="user-home-block"]').trigger('click')
     await flushPromises()
+    expect(wrapper.findAllComponents(ConfirmDialog)).toHaveLength(1)
     const dialog = wrapper.get('[data-testid="user-home-block-confirm"]')
     expect(dialog.text()).toContain('阿绫')
     expect(dialog.text()).toContain('关注')
@@ -989,6 +1009,8 @@ describe('user home block and unblock', () => {
     expect(wrapper.find('[data-testid="user-home-follow"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="user-home-tab-followers"]').text()).toContain('4')
     expect(wrapper.find('[data-testid="user-home-block-confirm"]').exists()).toBe(false)
+    // ConfirmDialog remains mounted once latched so close transitions stay intact
+    expect(wrapper.findAllComponents(ConfirmDialog)).toHaveLength(1)
 
     // Unblock -> sends DELETE, restores Follow button in unfollowed state
     await wrapper.get('[data-testid="user-home-block"]').trigger('click')
@@ -1113,6 +1135,8 @@ describe('user home tab load error and retry', () => {
     userTopics = [topic('401', '重试后加载成功的动态')]
     await wrapper.get('[data-testid="user-tab-retry"]').trigger('click')
     await flushPromises()
+    await vi.dynamicImportSettled()
+    await flushPromises()
 
     expect(hits['/api/v1/forum/users/7/topics']).toBe(hitsBeforeRetry + 1)
     expect(wrapper.find('[data-testid="user-tab-error"]').exists()).toBe(false)
@@ -1154,6 +1178,8 @@ describe('user home tab load error and retry', () => {
     favoritesError = null
     favoriteArticles = [work('301', 'VIDEO', '收藏的视频')]
     await wrapper.get('[data-testid="user-tab-retry"]').trigger('click')
+    await flushPromises()
+    await vi.dynamicImportSettled()
     await flushPromises()
 
     expect(favoriteQueries.at(-1)).toMatchObject({ page: 1, collectionId: '101' })
