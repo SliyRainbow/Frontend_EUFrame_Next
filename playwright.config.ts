@@ -8,7 +8,7 @@ const browserExecutablePath = process.env.EUFRAME_E2E_EXECUTABLE_PATH
 const browserUse = browserChannel ? { channel: browserChannel } : {}
 const browserLaunchOptions = browserExecutablePath ? { launchOptions: { executablePath: browserExecutablePath } } : {}
 const parsedWorkers = Number(process.env.EUFRAME_E2E_WORKERS)
-const ciWorkers = Number.isInteger(parsedWorkers) && parsedWorkers > 0 ? parsedWorkers : 3
+const ciWorkers = Number.isInteger(parsedWorkers) && parsedWorkers > 0 ? parsedWorkers : 2
 
 export default defineConfig({
   testDir: './tests/e2e',
