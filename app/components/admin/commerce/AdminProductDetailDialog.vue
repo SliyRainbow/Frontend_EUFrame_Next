@@ -5,9 +5,10 @@ import RichTextContent from '../../shared/RichTextContent.vue'
  *
  * 图片可打开原图检查；处置按钮发出事件，由页面统一执行操作和刷新。
  */
-import { computed, defineAsyncComponent, ref, useId, watch } from 'vue'
+import { computed, defineAsyncComponent, useId, watch } from 'vue'
 import { useI18n } from '#imports'
 import ModalDialog from '../../ui/ModalDialog.vue'
+import { useSafeImageSet } from '../../../composables/ui/useSafeImageSet'
 import { safeImageUrl, safeMediaUrl } from '../../../utils/safeUrl'
 import { formatOrderTime, priceOptionsLabel } from '../../../features/commerce/presentation/order'
 import type { AdminProduct, ProductSku } from '../../../features/commerce/model/product'
@@ -30,30 +31,26 @@ const { t, locale } = useI18n()
 const skuHeadingId = `admin-product-detail-skus-heading-${useId()}`
 
 /** 加载失败的图按 URL 记下剔掉（与商品详情页同一做法），不改写接口数据。 */
-const failedImages = ref<ReadonlySet<string>>(new Set())
+const imageSet = useSafeImageSet()
 
 /** 图册为空（老数据）时退回封面，保证审核员至少看到买家会看到的那一张。 */
 const images = computed<string[]>(() => {
   const product = props.product
   if (!product) return []
   const gallery = product.imageUrls
-    .map(url => safeImageUrl(url))
-    .filter(url => url && !failedImages.value.has(url))
+    .map(url => imageSet.resolve(url))
+    .filter(Boolean)
   if (gallery.length > 0) return gallery
-  const cover = safeImageUrl(product.coverUrl)
-  return cover && !failedImages.value.has(cover) ? [cover] : []
+  const cover = imageSet.resolve(product.coverUrl)
+  return cover ? [cover] : []
 })
 const mainImage = computed(() => images.value[0] ?? '')
 const otherImages = computed(() => images.value.slice(1))
 const videoSrc = computed(() => safeMediaUrl(props.product?.videoUrl))
 
 watch(() => props.product?.id, () => {
-  failedImages.value = new Set()
+  imageSet.clear()
 })
-
-function markFailed(url: string) {
-  failedImages.value = new Set([...failedImages.value, url])
-}
 
 function skuImage(sku: ProductSku): string {
   return sku.imageUrl ? safeImageUrl(sku.imageUrl) : ''
@@ -120,7 +117,7 @@ function stockLabel(sku: ProductSku): string {
               :aria-label="t('admin.products.detail.openImage', { index: 1 })"
               class="absolute inset-0"
             >
-              <img loading="lazy" decoding="async" :src="mainImage" :alt="product.title" class="size-full object-cover" @error="markFailed(mainImage)">
+              <img loading="lazy" decoding="async" :src="mainImage" :alt="product.title" class="size-full object-cover" @error="imageSet.markFailed(mainImage)">
               <span class="absolute left-2 top-2 rounded-full bg-black/60 px-2 py-0.5 text-xs text-white">{{ t('admin.products.detail.mainImage') }}</span>
             </a>
             <div v-else data-testid="admin-product-detail-no-image" class="absolute inset-0 grid place-items-center text-xs text-[var(--md-sys-color-on-surface-variant)]">
@@ -141,7 +138,7 @@ function stockLabel(sku: ProductSku): string {
               :aria-label="t('admin.products.detail.openImage', { index: index + 2 })"
               class="relative aspect-square overflow-hidden rounded-[var(--md-sys-shape-small)] bg-[var(--md-sys-color-surface-container)] ring-2 ring-transparent transition-shadow hover:ring-[var(--md-sys-color-primary)]"
             >
-              <img decoding="async" :src="image" alt="" class="absolute inset-0 size-full object-cover" loading="lazy" @error="markFailed(image)">
+              <img decoding="async" :src="image" alt="" class="absolute inset-0 size-full object-cover" loading="lazy" @error="imageSet.markFailed(image)">
             </a>
           </div>
         </div>

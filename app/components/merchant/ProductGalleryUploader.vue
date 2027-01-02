@@ -11,12 +11,13 @@ import ModalDialog from '../ui/ModalDialog.vue'
 import { useMediaUpload } from '../../composables/media/useMediaUpload'
 import { useUploadPolicy } from '../../composables/system/useUploadPolicy'
 import { useFileUpload } from '../../composables/ui/useFileUpload'
+import { useSafeImageSet } from '../../composables/ui/useSafeImageSet'
 import type { MediaAssetKind, MediaAssetSummary } from '../../features/media/model/asset'
 import { PRODUCT_MAX_IMAGES } from '../../features/commerce/model/product'
 import { extractMediaAssetId, mediaAssetContentUrl } from '../../utils/mediaAssetUrl'
 import { isAbortError } from '../../utils/abortError'
 import { resolveErrorMessage } from '../../utils/errorMessage'
-import { safeImageUrl, safeMediaUrl } from '../../utils/safeUrl'
+import { safeMediaUrl } from '../../utils/safeUrl'
 import { batchUploadSlots } from '../../runtime/mediaUploadSlots.client'
 
 const MediaAssetLibraryDialog = defineAsyncComponent(() => import('../content/editor/MediaAssetLibraryDialog.vue'))
@@ -53,7 +54,7 @@ const imageDragOver = ref(false)
 const videoDragOver = ref(false)
 const pendingImageUploads = ref(0)
 const uploadError = ref<string | null>(null)
-const brokenUrls = ref<Record<string, boolean>>({})
+const imageSet = useSafeImageSet()
 
 const remainingSlots = computed(() => Math.max(0, PRODUCT_MAX_IMAGES - props.modelValue.length))
 const canAddMoreImages = computed(() => remainingSlots.value > 0 && !props.disabled)
@@ -74,7 +75,7 @@ const canEditVideo = computed(() => !props.disabled && !isVideoUploading.value)
 const safeVideoSrc = computed(() => safeMediaUrl(props.videoUrl))
 const videoPosterSrc = computed(() => {
   const first = props.modelValue[0]
-  return first ? previewSrc(first) : ''
+  return first ? imageSet.resolve(first) : ''
 })
 
 const rulesSummary = computed(() => {
@@ -272,16 +273,6 @@ function removeImage(index: number) {
   if (props.disabled || index < 0 || index >= props.modelValue.length) return
   emit('update:modelValue', props.modelValue.filter((_, idx) => idx !== index))
 }
-
-function previewSrc(url: string): string {
-  const safe = safeImageUrl(url)
-  return safe && !brokenUrls.value[safe] ? safe : ''
-}
-
-function markBroken(url: string) {
-  const safe = safeImageUrl(url)
-  if (safe) brokenUrls.value = { ...brokenUrls.value, [safe]: true }
-}
 </script>
 
 <template>
@@ -415,13 +406,13 @@ function markBroken(url: string) {
           : 'border-[var(--md-sys-color-outline-variant)]/75'"
       >
         <img
-          v-if="previewSrc(url)"
-          :src="previewSrc(url)"
+          v-if="imageSet.resolve(url)"
+          :src="imageSet.resolve(url)"
           alt=""
           loading="lazy"
           decoding="async"
           class="size-full object-cover"
-          @error="markBroken(url)"
+          @error="imageSet.markFailed(url)"
         >
         <div
           v-else
