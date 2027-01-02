@@ -2,11 +2,12 @@
 /**
  * 账户中心顶部 hero
  */
-import { computed, defineAsyncComponent, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, useId, watch } from 'vue'
 import { useI18n, useRouter } from '#imports'
 import FormErrorAlert from '../ui/FormErrorAlert.vue'
 import ProfileHero from '../user/ProfileHero.vue'
 import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProfile'
+import { useDebouncedTimer } from '../../composables/ui/useDebouncedTimer'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useFileUpload } from '../../composables/ui/useFileUpload'
 import { useOutsidePointerDown } from '../../composables/ui/useOutsidePointerDown'
@@ -96,26 +97,14 @@ useOutsidePointerDown(bannerMenuRef, () => {
   bannerMenuOpen.value = false
 }, bannerMenuOpen)
 
-let clearPickedFileTimer: ReturnType<typeof setTimeout> | null = null
-
-function clearPickedFileTimerIfPending() {
-  if (clearPickedFileTimer !== null) {
-    clearTimeout(clearPickedFileTimer)
-    clearPickedFileTimer = null
-  }
-}
+const { schedule: scheduleClearPickedFile, cancel: cancelClearPickedFile } = useDebouncedTimer(UI_TRANSITION_MS.dialog.leave)
 
 watch(cropOpen, (isOpen) => {
-  clearPickedFileTimerIfPending()
+  cancelClearPickedFile()
   if (isOpen) return
-  clearPickedFileTimer = setTimeout(() => {
-    clearPickedFileTimer = null
+  scheduleClearPickedFile(() => {
     if (!cropOpen.value) pickedFile.value = null
-  }, UI_TRANSITION_MS.dialog.leave)
-})
-
-onBeforeUnmount(() => {
-  clearPickedFileTimerIfPending()
+  })
 })
 
 function onFilePicked(event: Event, mode: UploadMode) {
@@ -123,7 +112,7 @@ function onFilePicked(event: Event, mode: UploadMode) {
   const file = input.files?.[0]
   input.value = ''
   if (!file) return
-  clearPickedFileTimerIfPending()
+  cancelClearPickedFile()
   cropMode.value = mode
   pickedFile.value = file
   cropOpen.value = true
@@ -145,7 +134,7 @@ async function onCropped(blob: Blob) {
     uploadError.value = resolveErrorMessage(err, t, 'account.profile.errors.uploadFailed')
     uploadErrorSequence.value += 1
   } finally {
-    clearPickedFileTimerIfPending()
+    cancelClearPickedFile()
     pickedFile.value = null
     uploadingMode.value = null
   }
