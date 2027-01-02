@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetNuxtImportMocks } from '#imports'
@@ -85,6 +87,7 @@ describe('CommentPanel @ mentions', () => {
     const wrapper = mount(CommentPanel, { global, props: { comments, mentionable: true, allowCreation: true, onSubmitComment } })
 
     await wrapper.get('[data-testid="comment-mention"]').trigger('click')
+    await flushPromises()
     await wrapper.get('[data-testid="stub-pick"]').trigger('click')
 
     const input = wrapper.get('[data-testid="comment-input"]').element as HTMLInputElement
@@ -107,6 +110,7 @@ describe('CommentPanel @ mentions', () => {
     const wrapper = mount(CommentPanel, { global, props: { comments, mentionable: true, allowCreation: true, onSubmitComment } })
 
     await wrapper.get('[data-testid="comment-mention"]').trigger('click')
+    await flushPromises()
     await wrapper.get('[data-testid="stub-pick"]').trigger('click')
     await wrapper.get('[data-testid="comment-submit"]').trigger('click')
     await flushPromises()
@@ -125,6 +129,7 @@ describe('CommentPanel @ mentions', () => {
     const wrapper = mount(CommentPanel, { global, props: { comments, mentionable: true, allowCreation: true, onSubmitComment } })
 
     await wrapper.get('[data-testid="comment-mention"]').trigger('click')
+    await flushPromises()
     await wrapper.get('[data-testid="stub-pick"]').trigger('click')
     await wrapper.get('[data-testid="comment-input"]').setValue('@圣刃 重试测试')
     await wrapper.get('[data-testid="comment-submit"]').trigger('click')
@@ -143,5 +148,56 @@ describe('CommentPanel @ mentions', () => {
     })
     expect(input.value).toBe('')
     expect(wrapper.find('[data-testid="comment-error"]').exists()).toBe(false)
+  })
+
+  it('lazy-loads MentionPicker via defineAsyncComponent without static imports in CommentPanel and CommentThreadItem', () => {
+    const cases = [
+      {
+        file: 'app/components/content/detail/CommentPanel.vue',
+        guard: 'v-if="mentionPickerMounted || (mentionPickerOpen && !isSubmitting)"'
+      },
+      {
+        file: 'app/components/content/detail/CommentThreadItem.vue',
+        guard: 'v-if="mentionPickerMounted || (mentionPickerOpen && !submitting)"'
+      }
+    ]
+
+    for (const { file, guard } of cases) {
+      const source = readFileSync(resolve(process.cwd(), file), 'utf8')
+      expect(source, file).not.toMatch(/^\s*import\s+[^\n]*MentionPicker\.vue/m)
+      expect(source, file).toContain('defineAsyncComponent(() => import(\'../editor/MentionPicker.vue\'))')
+      expect(source, file).toContain(guard)
+    }
+  })
+
+  it('defers mounting MentionPicker until the @ button is clicked and latches it once opened', async () => {
+    const wrapper = mount(CommentPanel, { global, props: { comments, mentionable: true, allowCreation: true } })
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="stub-pick"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="comment-mention"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="stub-pick"]').exists()).toBe(true)
+
+    // 关闭后保持挂载（锁存），避免重复挂载开销
+    await wrapper.get('[data-testid="comment-mention"]').trigger('click')
+    expect(wrapper.find('[data-testid="stub-pick"]').exists()).toBe(true)
+  })
+
+  it('defers mounting the inline reply MentionPicker until the reply @ button is clicked', async () => {
+    const wrapper = mount(CommentPanel, { global, props: { comments, mentionable: true, allowCreation: true } })
+    await wrapper.get('[data-testid="comment-reply-button"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="comment-reply-mention"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="stub-pick"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="comment-reply-mention"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="stub-pick"]').exists()).toBe(true)
+
+    await wrapper.get('[data-testid="comment-reply-mention"]').trigger('click')
+    expect(wrapper.find('[data-testid="stub-pick"]').exists()).toBe(true)
   })
 })

@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import { safeImageUrl } from '../../../utils/safeUrl'
 import { vImageFailure } from '../../../utils/imageFailure'
 import { commentHtmlToText } from '../../../utils/commentHtml'
 import { useAutoGrowTextarea } from '../../../composables/ui/useAutoGrowTextarea'
 import type { DraftMention } from '../../../composables/content/useMentionDraft'
-import MentionPicker from '../editor/MentionPicker.vue'
 import SmileyPicker from '../../shared/SmileyPicker.vue'
 import SmileyText from '../../shared/SmileyText.vue'
 import RichTextContent from '../../shared/RichTextContent.vue'
@@ -15,6 +14,8 @@ import UserTitleBadge from '../../decoration/UserTitleBadge.vue'
 import LevelBadge from '../../shared/LevelBadge.vue'
 import type { ArticleCommentView } from '../../../features/content/api/articleDetail'
 import type { Appearance } from '../../../features/decoration/model/decoration'
+
+const MentionPicker = defineAsyncComponent(() => import('../editor/MentionPicker.vue'))
 
 const props = defineProps<{
   comment: ArticleCommentView
@@ -76,7 +77,12 @@ const emit = defineEmits<{
 }>()
 
 const mentionPickerOpen = ref(false)
+const mentionPickerMounted = ref(false)
 const mentionButton = ref<HTMLButtonElement | null>(null)
+
+watch(mentionPickerOpen, (open) => {
+  if (open) mentionPickerMounted.value = true
+}, { flush: 'sync' })
 
 watch(() => props.submitting, (active) => {
   if (active) mentionPickerOpen.value = false
@@ -511,7 +517,13 @@ function authorName(target: ArticleCommentView): string {
             >
               <UIcon name="i-lucide-at-sign" class="size-4" />
             </button>
-            <MentionPicker :open="mentionPickerOpen && !submitting" :anchor="mentionButton" @select="pickMention" @close="mentionPickerOpen = false" />
+            <MentionPicker
+              v-if="mentionPickerMounted || (mentionPickerOpen && !submitting)"
+              :open="mentionPickerOpen && !submitting"
+              :anchor="mentionButton"
+              @select="pickMention"
+              @close="mentionPickerOpen = false"
+            />
           </template>
           <button
             type="button"
