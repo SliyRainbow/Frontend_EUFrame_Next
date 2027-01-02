@@ -17,6 +17,7 @@ import { PRODUCT_MAX_IMAGES } from '../../features/commerce/model/product'
 import { extractMediaAssetId, mediaAssetContentUrl } from '../../utils/mediaAssetUrl'
 import { isAbortError } from '../../utils/abortError'
 import { resolveErrorMessage } from '../../utils/errorMessage'
+import { swapAdjacentItem } from '../../utils/listOrder'
 import { safeMediaUrl } from '../../utils/safeUrl'
 import { batchUploadSlots } from '../../runtime/mediaUploadSlots.client'
 
@@ -260,12 +261,9 @@ function setAsCover(index: number) {
 }
 
 function moveImage(index: number, delta: -1 | 1) {
-  const target = index + delta
-  if (props.disabled || target < 0 || target >= props.modelValue.length) return
-  const next = [...props.modelValue]
-  const current = next[index]!
-  next[index] = next[target]!
-  next[target] = current
+  if (props.disabled) return
+  const next = swapAdjacentItem(props.modelValue, index, delta)
+  if (!next) return
   emit('update:modelValue', next)
 }
 

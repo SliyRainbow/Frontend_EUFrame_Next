@@ -10,6 +10,7 @@ import { useFeedback } from '../ui/useFeedback'
 import { useRequestScope } from '../ui/useRequestScope'
 import { ApiError } from '../../services/http'
 import { resolveErrorMessage } from '../../utils/errorMessage'
+import { swapAdjacentItem } from '../../utils/listOrder'
 import { fetchForumHighlightSlots, saveForumHighlightSlots } from '../../features/forum/api/highlights'
 import { fetchAdminForumTopics, type AdminForumTopicItem } from '../../features/forum/api/admin'
 import type { ForumHighlightSlot, ForumHighlightWrite } from '../../features/forum/model/highlight'
@@ -246,11 +247,10 @@ export function useAdminForumHighlights(options: { autoLoad?: boolean } = {}) {
   }
 
   function movePick(activeIndex: number, delta: -1 | 1) {
-    const target = activeIndex + delta
-    if (saving.value || pending.value || activeIndex < 0 || target < 0 || activeIndex >= items.value.length || target >= items.value.length) {
-      return
-    }
-    const nextPicked = items.value.map(item => ({
+    if (saving.value || pending.value) return
+    const swapped = swapAdjacentItem(items.value, activeIndex, delta)
+    if (!swapped) return
+    const nextPicked = swapped.map(item => ({
       topicId: item.topicId,
       title: item.title,
       coverImage: item.coverImage,
@@ -260,9 +260,6 @@ export function useAdminForumHighlights(options: { autoLoad?: boolean } = {}) {
       startsAt: item.startsAt,
       endsAt: item.endsAt
     }))
-    const current = nextPicked[activeIndex]!
-    nextPicked[activeIndex] = nextPicked[target]!
-    nextPicked[target] = current
     replaceActivePayloads(nextPicked)
   }
 

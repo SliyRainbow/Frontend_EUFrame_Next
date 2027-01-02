@@ -8,6 +8,7 @@
 import { useI18n } from '#imports'
 import type { ContentTagRef } from '../../../features/content/model/tag'
 import { MAX_INTEREST_OPTIONS } from '../../../features/recommendation/api/interestOptionAdmin'
+import { swapAdjacentItem } from '../../../utils/listOrder'
 
 const props = defineProps<{
   options: ContentTagRef[]
@@ -21,11 +22,8 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 function move(index: number, offset: -1 | 1) {
-  const target = index + offset
-  if (target < 0 || target >= props.options.length) return
-  const next = [...props.options]
-  const [moved] = next.splice(index, 1)
-  next.splice(target, 0, moved!)
+  const next = swapAdjacentItem(props.options, index, offset)
+  if (!next) return
   emit('change', next)
 }
 

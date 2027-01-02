@@ -9,6 +9,7 @@ import { computed } from 'vue'
 import { useI18n } from '#imports'
 import { orderByPreference } from '../../features/theme/model/layout'
 import { selectedOf } from '../../utils/controlValue'
+import { swapAdjacentItem } from '../../utils/listOrder'
 
 export interface ThemeOrderEntry {
   key: string
@@ -35,11 +36,9 @@ const ordered = computed(() => orderByPreference(props.entries, props.order))
 const visibleCount = computed(() => ordered.value.filter(entry => !props.hidden.includes(entry.key)).length)
 
 function move(index: number, delta: -1 | 1) {
-  const keys = ordered.value.map(entry => entry.key)
-  const target = index + delta
-  if (target < 0 || target >= keys.length) return
-  ;[keys[index], keys[target]] = [keys[target]!, keys[index]!]
-  emit('update:order', keys)
+  const next = swapAdjacentItem(ordered.value.map(entry => entry.key), index, delta)
+  if (!next) return
+  emit('update:order', next)
 }
 
 function isShown(key: string): boolean {
