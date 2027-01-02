@@ -7,6 +7,8 @@ const browserChannel = process.env.EUFRAME_E2E_BROWSER_CHANNEL
 const browserExecutablePath = process.env.EUFRAME_E2E_EXECUTABLE_PATH
 const browserUse = browserChannel ? { channel: browserChannel } : {}
 const browserLaunchOptions = browserExecutablePath ? { launchOptions: { executablePath: browserExecutablePath } } : {}
+const parsedWorkers = Number(process.env.EUFRAME_E2E_WORKERS)
+const ciWorkers = Number.isInteger(parsedWorkers) && parsedWorkers > 0 ? parsedWorkers : 2
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -15,7 +17,7 @@ export default defineConfig({
   timeout: process.env.CI ? 90_000 : 30_000,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 2 : undefined,
+  workers: process.env.CI ? ciWorkers : undefined,
   reporter: process.env.CI
     ? [['line'], ['html', { open: 'never', outputFolder: 'playwright-report' }], ['json', { outputFile: 'test-results/results.json' }]]
     : 'list',
