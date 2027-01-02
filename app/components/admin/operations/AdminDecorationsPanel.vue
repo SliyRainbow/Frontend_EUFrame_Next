@@ -3,7 +3,7 @@
  * 装扮商城管理面板（`/admin/operations/decorations`）：
  * 维护平台自营头像框与头衔的样式预览、定价与上下架状态。
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import PageHeader from '../../ui/PageHeader.vue'
 import AdminListToolbar, { type AdminToolbarTab } from '../AdminListToolbar.vue'
@@ -12,7 +12,6 @@ import LoadErrorState from '../../ui/LoadErrorState.vue'
 import ModalDialog from '../../ui/ModalDialog.vue'
 import DataTable, { type AdminTableColumn } from '../DataTable.vue'
 import PaginationBar from '../../shared/PaginationBar.vue'
-import AdminDecorationDialog from '../AdminDecorationDialog.vue'
 import DecorationPreview from '../../decoration/DecorationPreview.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
@@ -23,6 +22,8 @@ import { DECORATION_KINDS, type DecorationKind } from '../../../features/decorat
 import { kindLabel } from '../../../features/decoration/presentation/decoration'
 import { durationLabel, priceSummary } from '../../../features/wallet-pay/presentation/walletPrice'
 
+const AdminDecorationDialog = defineAsyncComponent(() => import('../AdminDecorationDialog.vue'))
+
 const { t } = useI18n()
 const feedback = useFeedback()
 const apiBase = useRuntimeConfig().public.apiBase as string | undefined
@@ -32,6 +33,10 @@ const PAGE_SIZE = 20
 const kind = ref<DecorationKind | null>(null)
 
 const dialogOpen = ref(false)
+const dialogMounted = ref(false)
+watch(dialogOpen, (open) => {
+  if (open) dialogMounted.value = true
+}, { flush: 'sync' })
 const editing = ref<CatalogItem | null>(null)
 const deleting = ref<CatalogItem | null>(null)
 const deletingBusy = ref(false)
@@ -214,7 +219,7 @@ onMounted(() => { void load() })
       />
     </div>
 
-    <AdminDecorationDialog :open="dialogOpen" :editing="editing" @close="dialogOpen = false" @saved="onSaved" />
+    <AdminDecorationDialog v-if="dialogMounted" :open="dialogOpen" :editing="editing" @close="dialogOpen = false" @saved="onSaved" />
 
     <ModalDialog
       :open="deleting !== null"

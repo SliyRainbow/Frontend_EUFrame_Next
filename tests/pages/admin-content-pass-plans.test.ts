@@ -2,6 +2,8 @@
  * 后台「通行证套餐」页：列出全部套餐（分级、时长、价格、在不在卖、卖出几次）；
  * 卖出过的、在卖的删不了并写明原因；能删的经确认后删除并重新拿一遍。
  */
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { flushPromises, mount } from '@vue/test-utils'
 import { resetNuxtImportMocks } from '#imports'
 import PassPlansPage from '../../app/pages/admin/operations/pass-plans.vue'
@@ -60,5 +62,26 @@ describe('admin content pass plans page', () => {
     expect(api.deletePassPlan).toHaveBeenCalledWith('3', expect.anything())
     expect(feedback.success).toHaveBeenCalledWith('已删除「草稿」')
     expect(api.fetchPassPlans).toHaveBeenCalledTimes(2)
+  })
+
+  it('defers mounting AdminContentPassPlanDialog until create or edit is clicked', async () => {
+    api.fetchPassPlans.mockResolvedValue([plan({ id: '1', name: '成人年卡', durationDays: 365 })])
+    const wrapper = mount(PassPlansPage, { global })
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="admin-content-pass-plan-dialog"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="admin-content-pass-plans-create"]').trigger('click')
+    await vi.dynamicImportSettled()
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="admin-content-pass-plan-dialog"]').exists()).toBe(true)
+  })
+
+  it('lazy-loads AdminContentPassPlanDialog via defineAsyncComponent and latches mounting with v-if', () => {
+    const source = readFileSync(resolve(process.cwd(), 'app/components/admin/operations/AdminPassPlansPanel.vue'), 'utf8')
+    expect(source).not.toMatch(/import\s+AdminContentPassPlanDialog\s+from\s+['"]\.\.\/AdminContentPassPlanDialog\.vue['"]/)
+    expect(source).toContain('defineAsyncComponent(() => import(\'../AdminContentPassPlanDialog.vue\'))')
+    expect(source).toContain('v-if="dialogMounted"')
   })
 })
