@@ -11,10 +11,9 @@ import PageHeader from '../../ui/PageHeader.vue'
 import AdminListToolbar, { type AdminToolbarTab } from '../AdminListToolbar.vue'
 import DataTable, { type AdminTableColumn } from '../DataTable.vue'
 import StatCard from '../StatCard.vue'
-import { useFeedback } from '../../../composables/ui/useFeedback'
+import { useAdminErrorHandler } from '../../../composables/admin/useAdminErrorHandler'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
-import { ApiError } from '../../../services/http'
 import { fetchRecommendationMetrics } from '../../../features/recommendation/api/metricsAdmin'
 import {
   RECOMMENDATION_REASON_CHANNELS,
@@ -34,7 +33,7 @@ const RANGES = [7, 14, 30, 90] as const
 const REASON_ORDER = new Map(RECOMMENDATION_REASON_CHANNELS.map((reason, index) => [reason, index]))
 
 const { t, locale } = useI18n()
-const feedback = useFeedback()
+const handleError = useAdminErrorHandler()
 const apiBase = useRuntimeConfig().public.apiBase as string | undefined
 
 const days = ref<number>(14)
@@ -97,10 +96,7 @@ async function load() {
     const result = await fetchRecommendationMetrics(days.value, { apiBase, signal: request.signal, scope: scope.value })
     if (request.current()) metrics.value = result
   } catch (error) {
-    if (!request.current()) return
-    // 页面已用 toast 展示，置 silent 阻止全局 http-errors 插件再弹一次
-    if (error instanceof ApiError) error.silent = true
-    feedback.error(error instanceof Error ? error : t('admin.common.operationFailed'))
+    if (request.current()) handleError(error)
   } finally {
     if (request.current()) pending.value = false
     request.finish()

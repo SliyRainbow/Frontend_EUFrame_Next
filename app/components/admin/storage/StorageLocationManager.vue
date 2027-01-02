@@ -6,7 +6,7 @@ import { useI18n } from '#imports'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
-import { ApiError } from '../../../services/http'
+import { useAdminErrorHandler } from '../../../composables/admin/useAdminErrorHandler'
 import {
   fetchStorageAdapters, fetchStorageDeliveryModes, fetchStorageLocations, saveStorageLocation, testStorageLocation,
   type SaveStorageLocation, type StorageAdapterDescriptor, type StorageAdapterField, type StorageDeliveryMode,
@@ -19,6 +19,7 @@ import { selectedOf, textOf } from '../../../utils/controlValue'
 const GATEWAY_DELIVERY = 'worker-gateway'
 
 const feedback = useFeedback()
+const handleError = useAdminErrorHandler()
 const { t } = useI18n()
 const adapters = ref<StorageAdapterDescriptor[]>([])
 const deliveryModes = ref<StorageDeliveryMode[]>([])
@@ -77,11 +78,6 @@ function emptyDraft(): SaveStorageLocation {
     locationCode: '', displayName: '', providerKind: '', enabled: true, defaultUpload: false,
     deliveryMode: '', deliveryBaseUrl: '', settings: {}, secrets: {}
   }
-}
-
-function report(error: unknown) {
-  if (error instanceof ApiError) error.silent = true
-  feedback.error(error instanceof Error ? error : t('admin.common.operationFailed'))
 }
 
 /** 没填的字段补上默认值；已填的不动 */
@@ -202,7 +198,7 @@ async function load() {
   } catch (error) {
     if (!request.current()) return
     loadFailed.value = true
-    report(error)
+    handleError(error)
   } finally {
     if (request.current()) loading.value = false
     request.finish()
@@ -230,7 +226,7 @@ async function save() {
     feedback.success(t('storageAdmin.saved'))
     edit(saved)
   } catch (error) {
-    if (request.current()) report(error)
+    if (request.current()) handleError(error)
   } finally {
     if (request.current()) saving.value = false
     request.finish()
@@ -245,7 +241,7 @@ async function testConnection() {
     await testStorageLocation(draft.locationCode, { signal: request.signal })
     if (request.current()) feedback.success(t('storageAdmin.testSuccess'))
   } catch (error) {
-    if (request.current()) report(error)
+    if (request.current()) handleError(error)
   } finally {
     if (request.current()) testing.value = false
     request.finish()
