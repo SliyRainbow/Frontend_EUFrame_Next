@@ -6,7 +6,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import { usePersonalTokens } from '../../../composables/account/usePersonalTokens'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
-import { useFeedback } from '../../../composables/ui/useFeedback'
+import { useCopyWithFeedback } from '../../../composables/ui/useCopyWithFeedback'
 import ConfirmDialog from '../../ui/ConfirmDialog.vue'
 import EmptyState from '../../ui/EmptyState.vue'
 import LoadErrorState from '../../ui/LoadErrorState.vue'
@@ -17,7 +17,7 @@ import type { PersonalAccessToken } from '../../../features/user/api/personalTok
 const EXPIRY_OPTIONS = [7, 30, 90, 365] as const
 
 const { t, locale } = useI18n()
-const feedback = useFeedback()
+const { copyText: copyWithFeedback } = useCopyWithFeedback()
 const { tokens, issuedToken, loading, saving, loadError, saveError, load, issue, revoke } = usePersonalTokens()
 
 const tokenName = ref('')
@@ -59,12 +59,7 @@ async function confirmRevoke() {
 }
 
 async function copyText(value: string) {
-  try {
-    await navigator.clipboard?.writeText(value)
-    feedback.success(t('developer.copied'))
-  } catch {
-    // 剪贴板受限时保留 select-all 供手动复制
-  }
+  await copyWithFeedback(value, { successMessage: t('developer.copied') })
 }
 </script>
 

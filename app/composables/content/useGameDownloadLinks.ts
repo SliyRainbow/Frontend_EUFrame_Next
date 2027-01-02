@@ -3,7 +3,7 @@ import { useI18n, useRuntimeConfig } from '#imports'
 import { revealGameDownloadLink, type RevealedGameDownloadLink } from '../../features/content/api/gameDownloadLinks'
 import { useAuthSession } from '../auth/useAuthSession'
 import { useAuthDialog } from '../auth/useAuthDialog'
-import { useFeedback } from '../ui/useFeedback'
+import { useCopyWithFeedback } from '../ui/useCopyWithFeedback'
 
 /**
  * 游戏网盘链接的按需获取：点一次换一次完整地址与提取码，本页内记住，不重复计入下载限流。
@@ -14,7 +14,7 @@ export function useGameDownloadLinks() {
   const config = useRuntimeConfig()
   const { isAuthenticated } = useAuthSession()
   const { openAuthDialog } = useAuthDialog()
-  const feedback = useFeedback()
+  const { copyText } = useCopyWithFeedback()
   const revealed = ref<Record<string, RevealedGameDownloadLink>>({})
   const pendingId = ref<string | null>(null)
 
@@ -36,12 +36,10 @@ export function useGameDownloadLinks() {
   }
 
   async function copyCode(code: string): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(code)
-      feedback.success(t('game.detail.packages.codeCopied'))
-    } catch {
-      feedback.error(t('game.detail.packages.copyFailed'))
-    }
+    await copyText(code, {
+      successMessage: t('game.detail.packages.codeCopied'),
+      errorMessage: t('game.detail.packages.copyFailed')
+    })
   }
 
   return { revealed, pendingId, reveal, copyCode }

@@ -6,7 +6,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import { useDeveloperApplications } from '../../../composables/account/useDeveloperApplications'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
-import { useFeedback } from '../../../composables/ui/useFeedback'
+import { useCopyWithFeedback } from '../../../composables/ui/useCopyWithFeedback'
 import ConfirmDialog from '../../ui/ConfirmDialog.vue'
 import EmptyState from '../../ui/EmptyState.vue'
 import LoadErrorState from '../../ui/LoadErrorState.vue'
@@ -15,7 +15,7 @@ import { formatBusinessDate } from '../../../utils/dateTime'
 import type { DeveloperApplication } from '../../../features/user/api/developerApplications'
 
 const { t, locale } = useI18n()
-const feedback = useFeedback()
+const { copyText: copyWithFeedback } = useCopyWithFeedback()
 const { applications, credential, loading, saving, loadError, saveError, load, save } = useDeveloperApplications()
 
 const name = ref('')
@@ -91,12 +91,7 @@ async function confirm() {
 }
 
 async function copyText(value: string) {
-  try {
-    await navigator.clipboard?.writeText(value)
-    feedback.success(t('developer.copied'))
-  } catch {
-    // 剪贴板权限受限时保留代码块 select-all 供手动复制
-  }
+  await copyWithFeedback(value, { successMessage: t('developer.copied') })
 }
 </script>
 
