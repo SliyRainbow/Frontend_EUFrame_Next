@@ -251,33 +251,16 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
 
-      - name: Install Playwright Chromium
-        if: steps.playwright-cache.outputs.cache-hit != 'true'
-        run: npx playwright install chromium
-
       - name: Install Playwright system dependencies
         shell: bash
         run: |
-          CHROME_BIN="$(node -e "import('@playwright/test').then(p => console.log(p.chromium.executablePath()))" 2>/dev/null || true)"
-          if [[ -z "$CHROME_BIN" || ! -x "$CHROME_BIN" ]]; then
-            echo "Could not resolve executable Playwright Chromium binary; running playwright install-deps chromium."
+          if ! npx playwright install-deps --dry-run chromium; then
             npx playwright install-deps chromium
-            exit 0
           fi
 
-          if ! LDD_OUTPUT="$(ldd "$CHROME_BIN" 2>&1)"; then
-            echo "Failed to inspect shared libraries for ${CHROME_BIN}; running playwright install-deps chromium."
-            npx playwright install-deps chromium
-            exit 0
-          fi
-
-          if grep -q 'not found' <<< "$LDD_OUTPUT"; then
-            echo "Missing shared libraries detected for ${CHROME_BIN}:"
-            grep 'not found' <<< "$LDD_OUTPUT"
-            npx playwright install-deps chromium
-          else
-            echo "All required Chromium shared libraries are already present for ${CHROME_BIN}; skipping playwright install-deps."
-          fi
+      - name: Install Playwright Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install chromium
 
       - name: End-to-end tests
         env:
