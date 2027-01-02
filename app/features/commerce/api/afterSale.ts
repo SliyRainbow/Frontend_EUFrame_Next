@@ -1,5 +1,6 @@
 import { ApiError, buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
 import {
+  buildAfterSalePath,
   mapAfterSale,
   mapAfterSaleDetail,
   type AfterSaleApiView,
@@ -52,11 +53,6 @@ export interface ReturnShipmentInput {
 
 const BASE_PATH = '/api/v1/commerce/claims'
 
-function afterSalePath(afterSaleId: string, action?: string): string {
-  const path = `${BASE_PATH}/${encodeURIComponent(afterSaleId)}`
-  return action ? `${path}/${action}` : path
-}
-
 /** 两侧列表共用：id 与金额的字符串化交给 after-sale-mapping。 */
 export function mapAfterSalePage(page: AfterSalePageApiView): AfterSalePage {
   return { ...page, content: page.content.map(mapAfterSale) }
@@ -86,7 +82,7 @@ export async function fetchMyAfterSale(
 ): Promise<AfterSaleDetail> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const detail = await unwrap(
-    () => fetcher<AfterSaleDetailApiView>(afterSalePath(afterSaleId),
+    () => fetcher<AfterSaleDetailApiView>(buildAfterSalePath(BASE_PATH, afterSaleId),
       buildOptions({ apiBase: options.apiBase, signal: options.signal })),
     'api.commerce.fetchMyAfterSale'
   )
@@ -143,7 +139,7 @@ export async function withdrawAfterSale(
 ): Promise<AfterSale> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const afterSale = await unwrap(
-    () => fetcher<AfterSaleApiView>(afterSalePath(afterSaleId, 'withdraw'),
+    () => fetcher<AfterSaleApiView>(buildAfterSalePath(BASE_PATH, afterSaleId, 'withdraw'),
       buildOptions({ apiBase: options.apiBase, method: 'POST', signal: options.signal })),
     'api.commerce.withdrawAfterSale'
   )
@@ -179,7 +175,7 @@ export async function escalateAfterSale(
   if (evidenceAssetIds?.length) body.evidenceAssetIds = evidenceAssetIds
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const afterSale = await unwrap(
-    () => fetcher<AfterSaleApiView>(afterSalePath(afterSaleId, 'escalate'),
+    () => fetcher<AfterSaleApiView>(buildAfterSalePath(BASE_PATH, afterSaleId, 'escalate'),
       buildOptions({
         apiBase: options.apiBase,
         method: 'POST',
@@ -199,7 +195,7 @@ export async function shipAfterSaleReturn(
 ): Promise<AfterSale> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const afterSale = await unwrap(
-    () => fetcher<AfterSaleApiView>(afterSalePath(afterSaleId, 'shipment'), buildOptions({
+    () => fetcher<AfterSaleApiView>(buildAfterSalePath(BASE_PATH, afterSaleId, 'shipment'), buildOptions({
       apiBase: options.apiBase,
       method: 'POST',
       body: { carrier: input.carrier, trackingNo: input.trackingNo },

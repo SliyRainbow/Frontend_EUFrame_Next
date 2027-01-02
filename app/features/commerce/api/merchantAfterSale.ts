@@ -1,5 +1,6 @@
 import { ApiError, buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
 import {
+  buildAfterSalePath,
   mapAfterSale,
   mapAfterSaleDetail,
   type AfterSaleApiView,
@@ -25,11 +26,7 @@ export interface MerchantAfterSaleRequestOptions {
 export type { AfterSalePage } from './afterSale'
 
 const BASE_PATH = '/api/v1/commerce/merchant'
-
-function afterSalePath(afterSaleId: string, action?: string): string {
-  const path = `${BASE_PATH}/claims/${encodeURIComponent(afterSaleId)}`
-  return action ? `${path}/${action}` : path
-}
+const CLAIMS_PATH = `${BASE_PATH}/claims`
 
 /** 本店的售后，新的在前。status 不传即全部；待答复是 REQUESTED，待确认收到退货是 RETURN_SHIPPED。 */
 export async function fetchMerchantAfterSales(
@@ -38,7 +35,7 @@ export async function fetchMerchantAfterSales(
 ): Promise<AfterSalePage> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const page = await unwrap(
-    () => fetcher<AfterSalePageApiView>(`${BASE_PATH}/claims`, buildOptions({
+    () => fetcher<AfterSalePageApiView>(CLAIMS_PATH, buildOptions({
       apiBase: options.apiBase,
       signal: options.signal,
       // 不筛选就不带 status：空串会被后端当成非法状态（与订单列表同一约定）
@@ -55,7 +52,7 @@ export async function fetchMerchantAfterSale(
 ): Promise<AfterSaleDetail> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const detail = await unwrap(
-    () => fetcher<AfterSaleDetailApiView>(afterSalePath(afterSaleId),
+    () => fetcher<AfterSaleDetailApiView>(buildAfterSalePath(CLAIMS_PATH, afterSaleId),
       buildOptions({ apiBase: options.apiBase, signal: options.signal })),
     'api.commerce.fetchMerchantAfterSale'
   )
@@ -87,7 +84,7 @@ export async function approveAfterSale(
 ): Promise<AfterSale> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const afterSale = await unwrap(
-    () => fetcher<AfterSaleApiView>(afterSalePath(afterSaleId, 'approve'),
+    () => fetcher<AfterSaleApiView>(buildAfterSalePath(CLAIMS_PATH, afterSaleId, 'approve'),
       buildOptions({ apiBase: options.apiBase, method: 'POST', signal: options.signal })),
     'api.commerce.approveAfterSale'
   )
@@ -119,7 +116,7 @@ export async function rejectAfterSale(
   if (evidenceAssetIds?.length) body.evidenceAssetIds = evidenceAssetIds
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const afterSale = await unwrap(
-    () => fetcher<AfterSaleApiView>(afterSalePath(afterSaleId, 'reject'),
+    () => fetcher<AfterSaleApiView>(buildAfterSalePath(CLAIMS_PATH, afterSaleId, 'reject'),
       buildOptions({ apiBase: options.apiBase, method: 'POST', body, signal: options.signal })),
     'api.commerce.rejectAfterSale'
   )
@@ -133,7 +130,7 @@ export async function receiveAfterSaleReturn(
 ): Promise<AfterSale> {
   const fetcher = options.fetcher ?? getDefaultFetcher()
   const afterSale = await unwrap(
-    () => fetcher<AfterSaleApiView>(afterSalePath(afterSaleId, 'receipt'),
+    () => fetcher<AfterSaleApiView>(buildAfterSalePath(CLAIMS_PATH, afterSaleId, 'receipt'),
       buildOptions({ apiBase: options.apiBase, method: 'POST', signal: options.signal })),
     'api.commerce.receiveAfterSaleReturn'
   )
