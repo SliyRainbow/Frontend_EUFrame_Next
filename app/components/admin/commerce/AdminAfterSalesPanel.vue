@@ -18,7 +18,7 @@ import { fetchAdminAfterSales } from '../../../features/commerce/api/afterSaleAd
 import type { AfterSale, AfterSaleStatus } from '../../../features/commerce/model/afterSale'
 import { formatOrderTime } from '../../../features/commerce/presentation/order'
 import { useMoneyFormatter } from '../../../composables/commerce/useMoneyFormatter'
-import { routeQueryId, routeQueryText } from '../../../utils/id'
+import { routeQueryId, routeQueryOption } from '../../../utils/id'
 
 const AdminAfterSaleDetailDialog = defineAsyncComponent(() => import('./AdminAfterSaleDetailDialog.vue'))
 
@@ -39,12 +39,7 @@ const navBadges = useAdminNavBadges()
 const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
 
-function filterFromQuery(): Filter {
-  const value = routeQueryText(route.query.status).toUpperCase()
-  return (FILTERS as string[]).includes(value) ? value as Filter : DEFAULT_FILTER
-}
-
-const filter = ref<Filter>(filterFromQuery())
+const filter = ref<Filter>(routeQueryOption(route.query.status, FILTERS, DEFAULT_FILTER, { uppercase: true }))
 const { sessionKey, isAuthenticated, isAdministrator } = useAuthSession()
 const requestedId = computed(() => routeQueryId(route.query.id) || null)
 const viewingId = computed(() => isAuthenticated.value && isAdministrator.value ? requestedId.value : null)

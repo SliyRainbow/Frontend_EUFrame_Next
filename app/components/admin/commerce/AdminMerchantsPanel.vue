@@ -38,7 +38,7 @@ import {
   type MerchantStatus,
   type MerchantTier
 } from '../../../features/commerce/model/merchantAdmin'
-import { routeQueryId, routeQueryText } from '../../../utils/id'
+import { routeQueryId, routeQueryOption } from '../../../utils/id'
 
 const AdminMerchantDetailDialog = defineAsyncComponent(() => import('./AdminMerchantDetailDialog.vue'))
 
@@ -57,12 +57,7 @@ const handleError = useAdminErrorHandler()
 const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
 
-function filterFromQuery(): Filter {
-  const value = routeQueryText(route.query.status).toUpperCase()
-  return (FILTERS as string[]).includes(value) ? value as Filter : 'ALL'
-}
-
-const filter = ref<Filter>(filterFromQuery())
+const filter = ref<Filter>(routeQueryOption(route.query.status, FILTERS, 'ALL', { uppercase: true }))
 const busy = ref(false)
 
 const tiers = ref<MerchantTier[]>([])

@@ -31,7 +31,7 @@ import {
 } from '../../../features/commerce/model/settlement'
 import { formatOrderTime } from '../../../features/commerce/presentation/order'
 import { useMoneyFormatter } from '../../../composables/commerce/useMoneyFormatter'
-import { routeQueryText } from '../../../utils/id'
+import { routeQueryOption, routeQueryText } from '../../../utils/id'
 
 const AdminWithdrawalPayoutDialog = defineAsyncComponent(() => import('./AdminWithdrawalPayoutDialog.vue'))
 
@@ -51,21 +51,12 @@ const { currentUser, sessionKey } = useAuthSession()
 const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
 
-function queryText(key: string): string {
-  return routeQueryText(route.query[key])
-}
-
-function statusFromQuery(): WithdrawalStatus {
-  const value = queryText('status').toUpperCase()
-  return (STATUSES as string[]).includes(value) ? value as WithdrawalStatus : DEFAULT_STATUS
-}
-
 function pageFromQuery(): number {
-  const value = queryText('page')
+  const value = routeQueryText(route.query.page)
   return /^[1-9]\d{0,5}$/.test(value) ? Number(value) : 1
 }
 
-const status = ref<WithdrawalStatus>(statusFromQuery())
+const status = ref<WithdrawalStatus>(routeQueryOption(route.query.status, STATUSES, DEFAULT_STATUS, { uppercase: true }))
 const busy = ref(false)
 
 const currentAdminId = computed(() => currentUser.value?.id ?? null)
@@ -134,7 +125,7 @@ const rejectValid = computed(() => {
 function syncQuery() {
   const nextStatus = status.value === DEFAULT_STATUS ? undefined : status.value
   const nextPage = page.value > 1 ? String(page.value) : undefined
-  if (queryText('status') === (nextStatus ?? '') && queryText('page') === (nextPage ?? '')) return
+  if (routeQueryText(route.query.status) === (nextStatus ?? '') && routeQueryText(route.query.page) === (nextPage ?? '')) return
   void router.replace({ query: { ...route.query, status: nextStatus, page: nextPage } })
 }
 

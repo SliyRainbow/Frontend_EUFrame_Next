@@ -21,7 +21,7 @@ import { useAdminPaginatedList } from '../../../composables/admin/useAdminPagina
 import { approveModerationComment, deleteModerationComment, fetchModerationComments } from '../../../features/content/api/commentModeration'
 import type { CommentModerationStatus, ModerationComment } from '../../../features/content/model/commentModeration'
 import { resolveArticleDetailRoute } from '../../../features/content/presentation/articleDetailRoute'
-import { routeQueryId, routeQueryText } from '../../../utils/id'
+import { routeQueryId, routeQueryOption, routeQueryText } from '../../../utils/id'
 import { formatBusinessTimestamp } from '../../../utils/dateTime'
 
 const props = withDefaults(defineProps<{
@@ -43,13 +43,8 @@ const feedback = useFeedback()
 const handleError = useAdminErrorHandler()
 const navBadges = useAdminNavBadges()
 
-function parseInitialStatus(raw: string): CommentModerationStatus {
-  if (raw === 'pending' || raw === 'deleted' || raw === 'visible') return raw
-  return props.defaultStatus
-}
-
 const status = ref<CommentModerationStatus>(
-  parseInitialStatus(props.syncQuery ? routeQueryText(route.query.status) : '')
+  props.syncQuery ? routeQueryOption(route.query.status, STATUSES, props.defaultStatus) : props.defaultStatus
 )
 const keywordInput = ref(props.syncQuery ? routeQueryText(route.query.keyword) : '')
 const keyword = ref(keywordInput.value)
@@ -143,7 +138,7 @@ function applyFilters() {
 }
 
 function switchStatus(next: string) {
-  status.value = parseInitialStatus(next)
+  status.value = routeQueryOption(next, STATUSES, props.defaultStatus)
   applyFilters()
 }
 
