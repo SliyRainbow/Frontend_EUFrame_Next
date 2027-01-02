@@ -219,6 +219,7 @@ export default defineNuxtConfig({
   },
   i18n: {
     restructureDir: '.',
+    langDir: 'app/i18n/locales',
     strategy: 'no_prefix',
     defaultLocale: 'zh-CN',
     detectBrowserLanguage: {
@@ -227,8 +228,8 @@ export default defineNuxtConfig({
       redirectOn: 'root'
     },
     locales: [
-      { code: 'zh-CN', language: 'zh-CN', name: '简体中文' },
-      { code: 'en-US', language: 'en-US', name: 'English' }
+      { code: 'zh-CN', language: 'zh-CN', name: '简体中文', file: 'zh-CN.ts' },
+      { code: 'en-US', language: 'en-US', name: 'English', file: 'en-US.ts' }
     ],
     vueI18n: 'i18n.config.ts'
   },
