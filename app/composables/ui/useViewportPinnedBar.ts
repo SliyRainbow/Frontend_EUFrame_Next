@@ -1,5 +1,10 @@
 import { computed, onBeforeUnmount, onMounted, ref, type CSSProperties, type Ref } from 'vue'
 import { useAppContentScrollSync } from './useAppContentScrollSync'
+import {
+  SIDEBAR_TRANSITION_END_EVENT,
+  SIDEBAR_TRANSITION_START_EVENT,
+  isSidebarTransitioning
+} from './useSidebarState'
 
 export interface UseViewportPinnedBarOptions {
   /**
@@ -95,7 +100,7 @@ export function useViewportPinnedBar(
   function hasActiveGlobalTransition(): boolean {
     if (typeof document === 'undefined') return false
     return (
-      document.documentElement.dataset.sidebarTransitioning === 'true'
+      isSidebarTransitioning()
       || document.documentElement.dataset.crossLayoutTransition === 'true'
     )
   }
@@ -306,8 +311,8 @@ export function useViewportPinnedBar(
     if (typeof window === 'undefined') return
     window.addEventListener('euframe:page-transition-start', handleTransitionStart)
     window.addEventListener('euframe:page-transition-end', handleTransitionEnd)
-    window.addEventListener('euframe:sidebar-transition-start', handleTransitionStart)
-    window.addEventListener('euframe:sidebar-transition-end', handleTransitionEnd)
+    window.addEventListener(SIDEBAR_TRANSITION_START_EVENT, handleTransitionStart)
+    window.addEventListener(SIDEBAR_TRANSITION_END_EVENT, handleTransitionEnd)
   })
 
   onBeforeUnmount(() => {
@@ -318,8 +323,8 @@ export function useViewportPinnedBar(
     if (typeof window !== 'undefined') {
       window.removeEventListener('euframe:page-transition-start', handleTransitionStart)
       window.removeEventListener('euframe:page-transition-end', handleTransitionEnd)
-      window.removeEventListener('euframe:sidebar-transition-start', handleTransitionStart)
-      window.removeEventListener('euframe:sidebar-transition-end', handleTransitionEnd)
+      window.removeEventListener(SIDEBAR_TRANSITION_START_EVENT, handleTransitionStart)
+      window.removeEventListener(SIDEBAR_TRANSITION_END_EVENT, handleTransitionEnd)
     }
   })
 

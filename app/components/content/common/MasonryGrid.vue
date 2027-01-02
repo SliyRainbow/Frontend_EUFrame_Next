@@ -9,6 +9,7 @@ import { nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
 import { CONTENT_CARD_COLUMNS } from '../../../features/content/presentation/cardLayout'
 import { useGsapReveal } from '../../../composables/ui/useGsapReveal'
+import { SIDEBAR_TRANSITION_END_EVENT, isSidebarTransitioning } from '../../../composables/ui/useSidebarState'
 
 interface CellLayout {
   top: number
@@ -63,10 +64,6 @@ let lastGap = props.gap
 let layoutRun = 0
 let pendingSidebarRelayout = false
 let lastRealKeys: string[] = []
-
-function isSidebarTransitioning(): boolean {
-  return typeof document !== 'undefined' && document.documentElement.dataset.sidebarTransitioning === 'true'
-}
 
 function handleSidebarTransitionEnd() {
   if (!pendingSidebarRelayout && (containerRef.value?.clientWidth ?? 0) === lastWidth) return
@@ -287,7 +284,7 @@ function scheduleRelayout() {
 
 onMounted(async () => {
   if (typeof window !== 'undefined') {
-    window.addEventListener('euframe:sidebar-transition-end', handleSidebarTransitionEnd)
+    window.addEventListener(SIDEBAR_TRANSITION_END_EVENT, handleSidebarTransitionEnd)
   }
   await nextTick()
   const container = containerRef.value
@@ -320,7 +317,7 @@ watch(
 onBeforeUnmount(() => {
   layoutRun++
   if (typeof window !== 'undefined') {
-    window.removeEventListener('euframe:sidebar-transition-end', handleSidebarTransitionEnd)
+    window.removeEventListener(SIDEBAR_TRANSITION_END_EVENT, handleSidebarTransitionEnd)
   }
   resizeObserver?.disconnect()
   cellRefs.clear()

@@ -6,6 +6,7 @@
  */
 import { computed, onBeforeUnmount, onMounted, ref, toValue, watch, type MaybeRefOrGetter, type Ref } from 'vue'
 import { useReducedMotion } from '../ui/useReducedMotion'
+import { SIDEBAR_TRANSITION_END_EVENT } from '../ui/useSidebarState'
 
 export interface MascotPointerTarget {
   x: number
@@ -31,7 +32,6 @@ export interface UseMascotPointerTrackingOptions {
 
 const PEEK_TILT_COS = Math.cos((30 * Math.PI) / 180)
 const PEEK_TILT_SIN = Math.sin((30 * Math.PI) / 180)
-const SIDEBAR_TRANSITION_END_EVENT = 'euframe:sidebar-transition-end'
 
 function clampUnit(value: number): number {
   return Math.max(-1, Math.min(1, value))

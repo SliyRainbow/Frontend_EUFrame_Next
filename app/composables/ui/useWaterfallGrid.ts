@@ -1,4 +1,5 @@
 import { onBeforeUnmount, toValue, watch, type MaybeRefOrGetter } from 'vue'
+import { SIDEBAR_TRANSITION_END_EVENT, isSidebarTransitioning } from './useSidebarState'
 
 /**
  * Keeps multi-column CSS Grids in a per-column waterfall flow:
@@ -23,10 +24,6 @@ export function useWaterfallGrid(containerRef: MaybeRefOrGetter<HTMLElement | nu
   const observedChildren = new Set<HTMLElement>()
   const cachedHeights = new WeakMap<HTMLElement, number>()
   const hiddenChildren = new WeakSet<HTMLElement>()
-
-  function isSidebarTransitioning(): boolean {
-    return typeof document !== 'undefined' && document.documentElement.dataset.sidebarTransitioning === 'true'
-  }
 
   function handleSidebarTransitionEnd() {
     if (!pendingSidebarRelayout) return
@@ -299,7 +296,7 @@ export function useWaterfallGrid(containerRef: MaybeRefOrGetter<HTMLElement | nu
       rafId = null
     }
     if (typeof window !== 'undefined') {
-      window.removeEventListener('euframe:sidebar-transition-end', handleSidebarTransitionEnd)
+      window.removeEventListener(SIDEBAR_TRANSITION_END_EVENT, handleSidebarTransitionEnd)
     }
     pendingSidebarRelayout = false
     resizeObserver?.disconnect()
@@ -325,7 +322,7 @@ export function useWaterfallGrid(containerRef: MaybeRefOrGetter<HTMLElement | nu
     childrenDirty = false
 
     if (typeof window !== 'undefined') {
-      window.addEventListener('euframe:sidebar-transition-end', handleSidebarTransitionEnd)
+      window.addEventListener(SIDEBAR_TRANSITION_END_EVENT, handleSidebarTransitionEnd)
     }
     if (typeof ResizeObserver !== 'undefined') {
       resizeObserver = new ResizeObserver((entries) => {
