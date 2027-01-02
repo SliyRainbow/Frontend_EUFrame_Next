@@ -59,14 +59,37 @@ describe('ContentDetailHeader', () => {
     let rowWidth = 300
     let textWidth = 700
     let resize: () => void
+    let rectSpy: ReturnType<typeof vi.spyOn>
+    let rafSpy: ReturnType<typeof vi.spyOn>
+    let cafSpy: ReturnType<typeof vi.spyOn>
+    let nextFrameId = 1
+    const pendingFrames = new Map<number, FrameRequestCallback>()
     const observed = new Set<Element>()
+
+    async function flushAnimationFrame() {
+      await nextTick()
+      const callbacks = [...pendingFrames.values()]
+      pendingFrames.clear()
+      for (const callback of callbacks) callback(16)
+      await nextTick()
+    }
 
     beforeEach(() => {
       rowWidth = 300
       textWidth = 700
+      nextFrameId = 1
+      pendingFrames.clear()
       observed.clear()
       vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => rowWidth)
-      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => ({ width: textWidth } as DOMRect))
+      rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => ({ width: textWidth } as DOMRect))
+      rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback: FrameRequestCallback) => {
+        const id = nextFrameId++
+        pendingFrames.set(id, callback)
+        return id
+      })
+      cafSpy = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id: number) => {
+        pendingFrames.delete(id)
+      })
       vi.stubGlobal('ResizeObserver', class {
         constructor(callback: () => void) { resize = callback }
         observe(element: Element) { observed.add(element) }
@@ -78,13 +101,13 @@ describe('ContentDetailHeader', () => {
     it('only offers expansion for overflow and resets when the title fits again', async () => {
       textWidth = 200
       const wrapper = mount(ContentDetailHeader, { props: { testIdPrefix: 'video-detail', type: 'VIDEO', title: 'Title' }, global })
-      await nextTick()
+      await flushAnimationFrame()
       expect(wrapper.find('button').exists()).toBe(false)
 
       // A loaded font can change the text width without changing the container.
       textWidth = 700
       resize()
-      await nextTick()
+      await flushAnimationFrame()
       const button = wrapper.get('[data-testid="video-detail-title-toggle"]')
       expect(button.attributes('aria-expanded')).toBe('false')
       expect(button.attributes('aria-controls')).toBe(wrapper.get('h1').attributes('id'))
@@ -93,33 +116,119 @@ describe('ContentDetailHeader', () => {
 
       rowWidth = 400
       resize()
-      await nextTick()
+      await flushAnimationFrame()
       expect(button.attributes('aria-expanded')).toBe('true')
       rowWidth = 800
       resize()
-      await nextTick()
+      await flushAnimationFrame()
       expect(wrapper.find('button').exists()).toBe(false)
       rowWidth = 300
       resize()
-      await nextTick()
+      await flushAnimationFrame()
       expect(wrapper.get('[data-testid="video-detail-title-toggle"]').attributes('aria-expanded')).toBe('false')
     })
 
     it('starts collapsed for a different title and reattaches after loading', async () => {
       const wrapper = mount(ContentDetailHeader, { props: { testIdPrefix: 'video-detail', type: 'VIDEO', title: 'First title' }, global })
-      await nextTick()
+      await flushAnimationFrame()
       await wrapper.get('[data-testid="video-detail-title-toggle"]').trigger('click')
       await wrapper.setProps({ title: 'Second title' })
+      await flushAnimationFrame()
       expect(wrapper.get('[data-testid="video-detail-title-toggle"]').attributes('aria-expanded')).toBe('false')
       await wrapper.get('[data-testid="video-detail-title-toggle"]').trigger('click')
       await wrapper.setProps({ loading: true })
+      await flushAnimationFrame()
       expect(observed.size).toBe(0)
       expect(wrapper.find('button').exists()).toBe(false)
       await wrapper.setProps({ loading: false })
+      await flushAnimationFrame()
       expect(wrapper.get('[data-testid="video-detail-title-toggle"]').attributes('aria-expanded')).toBe('false')
       expect(observed.has(wrapper.get('[data-testid="video-detail-title-row"]').element)).toBe(true)
       wrapper.unmount()
       expect(observed.size).toBe(0)
+    })
+
+    it('coalesces burst ResizeObserver callbacks and loading transitions into one layout read per frame', async () => {
+      const wrapper = mount(ContentDetailHeader, { props: { testIdPrefix: 'video-detail', type: 'VIDEO', title: 'Long title', loading: true }, global })
+      await flushAnimationFrame()
+      rectSpy.mockClear()
+      rafSpy.mockClear()
+
+      // Transitioning out of loading triggers both post-flush watchers; burst ResizeObserver events in the same frame also coalesce.
+      await wrapper.setProps({ loading: false })
+      resize()
+      resize()
+      resize()
+      expect(rafSpy).toHaveBeenCalledTimes(1)
+      expect(rectSpy).not.toHaveBeenCalled()
+
+      await flushAnimationFrame()
+      expect(rectSpy).toHaveBeenCalledTimes(1)
+      const toggle = wrapper.get('[data-testid="video-detail-title-toggle"]')
+      expect(toggle.attributes('aria-expanded')).toBe('false')
+      await toggle.trigger('click')
+      expect(toggle.attributes('aria-expanded')).toBe('true')
+
+      // Another burst of ResizeObserver events in the next frame performs only one measurement.
+      rectSpy.mockClear()
+      rafSpy.mockClear()
+      rowWidth = 400
+      resize()
+      rowWidth = 350
+      resize()
+      rowWidth = 320
+      resize()
+      expect(rafSpy).toHaveBeenCalledTimes(1)
+      expect(rectSpy).not.toHaveBeenCalled()
+
+      await flushAnimationFrame()
+      expect(rectSpy).toHaveBeenCalledTimes(1)
+      expect(wrapper.get('[data-testid="video-detail-title-toggle"]').attributes('aria-expanded')).toBe('true')
+    })
+
+    it('cancels any pending animation frame on unmount without reading layout', () => {
+      const wrapper = mount(ContentDetailHeader, { props: { testIdPrefix: 'video-detail', type: 'VIDEO', title: 'Long title' }, global })
+      expect(pendingFrames.size).toBe(1)
+      const pendingId = [...pendingFrames.keys()][0]
+
+      wrapper.unmount()
+      expect(cafSpy).toHaveBeenCalledWith(pendingId)
+      expect(pendingFrames.size).toBe(0)
+      expect(rectSpy).not.toHaveBeenCalled()
+    })
+
+    it('registers a passive window resize listener when ResizeObserver is unavailable', async () => {
+      vi.stubGlobal('ResizeObserver', undefined)
+      const addSpy = vi.spyOn(window, 'addEventListener')
+      const removeSpy = vi.spyOn(window, 'removeEventListener')
+
+      const wrapper = mount(ContentDetailHeader, { props: { testIdPrefix: 'video-detail', type: 'VIDEO', title: 'Long title' }, global })
+      const resizeCall = addSpy.mock.calls.find(([event]) => String(event) === 'resize')
+      expect(resizeCall).toBeDefined()
+      expect(resizeCall?.[2]).toEqual({ passive: true })
+
+      await flushAnimationFrame()
+      rectSpy.mockClear()
+      rafSpy.mockClear()
+
+      window.dispatchEvent(new Event('resize'))
+      window.dispatchEvent(new Event('resize'))
+      expect(rafSpy).toHaveBeenCalledTimes(1)
+      expect(rectSpy).not.toHaveBeenCalled()
+
+      await flushAnimationFrame()
+      expect(rectSpy).toHaveBeenCalledTimes(1)
+
+      wrapper.unmount()
+      expect(removeSpy).toHaveBeenCalledWith('resize', resizeCall?.[1])
+    })
+
+    it('falls back synchronously when requestAnimationFrame is unavailable', async () => {
+      vi.stubGlobal('requestAnimationFrame', undefined)
+      const wrapper = mount(ContentDetailHeader, { props: { testIdPrefix: 'video-detail', type: 'VIDEO', title: 'Long title' }, global })
+      expect(rectSpy).toHaveBeenCalledTimes(1)
+      await nextTick()
+      expect(wrapper.get('[data-testid="video-detail-title-toggle"]').attributes('aria-expanded')).toBe('false')
     })
   })
 })

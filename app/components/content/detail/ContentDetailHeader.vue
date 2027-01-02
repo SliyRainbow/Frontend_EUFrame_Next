@@ -30,6 +30,7 @@ const titleMeasure = ref<HTMLElement | null>(null)
 const expanded = ref(false)
 const canExpand = ref(false)
 let resizeObserver: ResizeObserver | undefined
+let measureFrameId: number | null = null
 
 function measureTitle() {
   const width = titleRow.value?.clientWidth ?? 0
@@ -39,16 +40,35 @@ function measureTitle() {
   if (!canExpand.value) expanded.value = false
 }
 
+function cancelMeasureTitle() {
+  if (measureFrameId !== null && typeof cancelAnimationFrame === 'function') {
+    cancelAnimationFrame(measureFrameId)
+  }
+  measureFrameId = null
+}
+
+function scheduleMeasureTitle() {
+  if (typeof requestAnimationFrame !== 'function') {
+    measureTitle()
+    return
+  }
+  if (measureFrameId !== null) return
+  measureFrameId = requestAnimationFrame(() => {
+    measureFrameId = null
+    measureTitle()
+  })
+}
+
 function observeTitle() {
   resizeObserver?.disconnect()
   if (titleRow.value) resizeObserver?.observe(titleRow.value)
   if (titleMeasure.value) resizeObserver?.observe(titleMeasure.value)
-  measureTitle()
+  scheduleMeasureTitle()
 }
 
 onMounted(() => {
-  if (typeof ResizeObserver !== 'undefined') resizeObserver = new ResizeObserver(measureTitle)
-  else window.addEventListener('resize', measureTitle)
+  if (typeof ResizeObserver !== 'undefined') resizeObserver = new ResizeObserver(scheduleMeasureTitle)
+  else window.addEventListener('resize', scheduleMeasureTitle, { passive: true })
   observeTitle()
 })
 
@@ -56,12 +76,13 @@ onMounted(() => {
 watch([titleRow, titleMeasure], observeTitle, { flush: 'post' })
 watch(() => [props.title, props.loading], () => {
   expanded.value = false
-  measureTitle()
+  scheduleMeasureTitle()
 }, { flush: 'post' })
 
 onBeforeUnmount(() => {
+  cancelMeasureTitle()
   resizeObserver?.disconnect()
-  window.removeEventListener('resize', measureTitle)
+  window.removeEventListener('resize', scheduleMeasureTitle)
 })
 </script>
 
