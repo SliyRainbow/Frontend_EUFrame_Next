@@ -22,7 +22,7 @@ import { fetchAdminOrders, fetchRefundsDue } from '../../../features/commerce/ap
 import { isCashPayable, isPointsPayable, type Order, type OrderStatus } from '../../../features/commerce/model/order'
 import { formatOrderTime } from '../../../features/commerce/presentation/order'
 import { useMoneyFormatter } from '../../../composables/commerce/useMoneyFormatter'
-import { isValidId, routeQueryText } from '../../../utils/id'
+import { routeQueryId, routeQueryOption, routeQueryText } from '../../../utils/id'
 
 const AdminOrderDetailPanel = defineAsyncComponent(() => import('./AdminOrderDetailPanel.vue'))
 
@@ -39,20 +39,11 @@ const handleError = useAdminErrorHandler()
 const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
 
-function queryText(key: string): string {
-  return routeQueryText(route.query[key])
-}
-
-function filterFromQuery(): Filter {
-  const value = queryText('status').toUpperCase()
-  return (FILTERS as string[]).includes(value) ? value as Filter : 'ALL'
-}
-
-const filter = ref<Filter>(filterFromQuery())
-const merchantId = ref(isValidId(queryText('merchantId')) ? queryText('merchantId') : '')
-const orderNo = ref(queryText('orderNo'))
+const filter = ref<Filter>(routeQueryOption(route.query.status, FILTERS, 'ALL', { uppercase: true }))
+const merchantId = ref(routeQueryId(route.query.merchantId))
+const orderNo = ref(routeQueryText(route.query.orderNo))
 const orderNoInput = ref(orderNo.value)
-const activeOrderId = ref<string | null>(isValidId(queryText('orderId')) ? queryText('orderId') : null)
+const activeOrderId = ref<string | null>(routeQueryId(route.query.orderId) || null)
 const dueCount = ref(0)
 const { sessionKey } = useAuthSession()
 const { rows, page, totalPages, totalElements, pending, loadFailed, load, reset } = useAdminPaginatedList({
@@ -74,9 +65,8 @@ watch(sessionKey, () => {
   activeOrderId.value = null
 }, { flush: 'sync' })
 
-watch(() => route.query?.orderId, () => {
-  const next = queryText('orderId')
-  activeOrderId.value = isValidId(next) ? next : null
+watch(() => route.query?.orderId, (value) => {
+  activeOrderId.value = routeQueryId(value) || null
 })
 
 const tabs = computed<AdminToolbarTab[]>(() => FILTERS.map(key => ({

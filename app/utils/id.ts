@@ -34,3 +34,14 @@ export function routeQueryId(value: unknown): string {
   const text = routeQueryText(value)
   return isValidId(text) ? text : ''
 }
+
+export function routeQueryOption<T extends string>(
+  value: unknown,
+  allowed: readonly T[],
+  fallback: T,
+  options?: { uppercase?: boolean }
+): T {
+  const text = routeQueryText(value)
+  const normalized = options?.uppercase ? text.toUpperCase() : text
+  return (allowed as readonly string[]).includes(normalized) ? normalized as T : fallback
+}

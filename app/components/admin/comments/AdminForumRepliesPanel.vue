@@ -27,7 +27,7 @@ import {
   type AdminForumReplyItem,
   type AdminForumReplyStatus
 } from '../../../features/forum/api/admin'
-import { routeQueryId, routeQueryText } from '../../../utils/id'
+import { routeQueryId, routeQueryOption, routeQueryText } from '../../../utils/id'
 import { formatBusinessTimestamp } from '../../../utils/dateTime'
 
 const props = withDefaults(defineProps<{
@@ -48,13 +48,8 @@ const router = useRouter()
 const feedback = useFeedback()
 const handleError = useAdminErrorHandler()
 
-function parseStatusQuery(raw: unknown): AdminForumReplyStatus {
-  const value = routeQueryText(raw).toUpperCase()
-  return value === 'DELETED' ? 'DELETED' : 'PUBLISHED'
-}
-
 const status = ref<AdminForumReplyStatus>(
-  props.syncQuery ? parseStatusQuery(route.query.status) : 'PUBLISHED'
+  props.syncQuery ? routeQueryOption(route.query.status, STATUS_TABS, 'PUBLISHED', { uppercase: true }) : 'PUBLISHED'
 )
 const keywordInput = ref(
   props.syncQuery ? routeQueryText(route.query.keyword) : ''
@@ -160,7 +155,7 @@ function applyFilters() {
 }
 
 function switchStatus(next: string) {
-  const parsed = parseStatusQuery(next)
+  const parsed = routeQueryOption(next, STATUS_TABS, 'PUBLISHED', { uppercase: true })
   if (status.value === parsed) return
   status.value = parsed
   applyFilters()

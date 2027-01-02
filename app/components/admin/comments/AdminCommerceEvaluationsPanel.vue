@@ -22,7 +22,7 @@ import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { useAdminErrorHandler } from '../../../composables/admin/useAdminErrorHandler'
 import { useAdminPaginatedList } from '../../../composables/admin/useAdminPaginatedList'
 import { safeImageUrl } from '../../../utils/safeUrl'
-import { isValidId, routeParamId } from '../../../utils/id'
+import { routeQueryId, routeQueryOption, routeQueryText } from '../../../utils/id'
 import {
   fetchAdminEvaluations,
   hideEvaluation,
@@ -54,38 +54,16 @@ const handleError = useAdminErrorHandler()
 const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
 
-function parseVisibilityQuery(raw: unknown): EvaluationVisibility {
-  const value = Array.isArray(raw) ? raw[0] : raw
-  return value === 'visible' || value === 'hidden' ? value : 'all'
-}
-
-function parseFocusQuery(raw: unknown): EvaluationModerationFocus {
-  const value = Array.isArray(raw) ? raw[0] : raw
-  return value === 'negative' || value === 'with_images' ? value : 'all'
-}
-
-function parseIdQuery(raw: unknown): string {
-  if (!props.syncQuery) return ''
-  const candidate = routeParamId(raw as string | string[] | undefined)
-  return isValidId(candidate) ? candidate : ''
-}
-
-function parseKeywordQuery(raw: unknown): string {
-  if (!props.syncQuery) return ''
-  const value = Array.isArray(raw) ? raw[0] : raw
-  return typeof value === 'string' ? value.trim() : ''
-}
-
 const visibility = ref<EvaluationVisibility>(
-  props.syncQuery ? parseVisibilityQuery(route.query.visibility) : 'all'
+  props.syncQuery ? routeQueryOption(route.query.visibility, VISIBILITY_TABS, 'all') : 'all'
 )
 const focus = ref<EvaluationModerationFocus>(
-  props.syncQuery ? parseFocusQuery(route.query.focus) : 'all'
+  props.syncQuery ? routeQueryOption(route.query.focus, FOCUS_OPTIONS, 'all') : 'all'
 )
-const keyword = ref<string>(parseKeywordQuery(route.query.keyword))
+const keyword = ref<string>(props.syncQuery ? routeQueryText(route.query.keyword) : '')
 const keywordInput = ref<string>(keyword.value)
-const productId = ref<string>(parseIdQuery(route.query.productId))
-const authorUserId = ref<string>(parseIdQuery(route.query.userId))
+const productId = ref<string>(props.syncQuery ? routeQueryId(route.query.productId) : '')
+const authorUserId = ref<string>(props.syncQuery ? routeQueryId(route.query.userId) : '')
 
 /** 记住最近一次点选筛选时的商品标题与买家昵称，使筛选条件胶囊始终可读 */
 const rememberedProductNames = ref<Record<string, string>>({})
@@ -184,7 +162,7 @@ function applyFilterChange() {
 }
 
 function switchVisibility(next: string) {
-  const parsed = parseVisibilityQuery(next)
+  const parsed = routeQueryOption(next, VISIBILITY_TABS, 'all')
   if (visibility.value === parsed) return
   visibility.value = parsed
   applyFilterChange()

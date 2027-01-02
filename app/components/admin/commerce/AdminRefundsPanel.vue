@@ -28,7 +28,7 @@ import { refundConclusions, type RefundConclusion } from '../../../features/comm
 import type { CashPayment } from '../../../features/commerce/model/orderAdmin'
 import { adminRefundValueLabel, formatOrderTime } from '../../../features/commerce/presentation/order'
 import { useMoneyFormatter } from '../../../composables/commerce/useMoneyFormatter'
-import { routeQueryText } from '../../../utils/id'
+import { routeQueryOption } from '../../../utils/id'
 
 const PAGE = 'admin.refunds'
 const PAGE_SIZE = 20
@@ -45,12 +45,7 @@ const navBadges = useAdminNavBadges()
 const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
 
-function tabFromQuery(): Tab {
-  const value = routeQueryText(route.query.tab)
-  return (TABS as readonly string[]).includes(value) ? value as Tab : 'unknown'
-}
-
-const tab = ref<Tab>(tabFromQuery())
+const tab = ref<Tab>(routeQueryOption(route.query.tab, TABS, 'unknown'))
 const refundRows = ref<Refund[]>([])
 const dueRows = ref<CashPayment[]>([])
 const busy = ref(false)

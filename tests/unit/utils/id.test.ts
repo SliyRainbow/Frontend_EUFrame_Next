@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { routeParamId, routeQueryId, routeQueryText, routeQueryValue } from '../../../app/utils/id'
+import { routeParamId, routeQueryId, routeQueryOption, routeQueryText, routeQueryValue } from '../../../app/utils/id'
 
 describe('route query and param helpers', () => {
   describe('routeQueryValue', () => {
@@ -82,6 +82,42 @@ describe('route query and param helpers', () => {
       expect(routeQueryId(undefined)).toBe('')
       expect(routeQueryId(42)).toBe('')
       expect(routeQueryId({})).toBe('')
+    })
+  })
+
+  describe('routeQueryOption', () => {
+    const lowerOptions = ['unknown', 'failed', 'due'] as const
+    const upperOptions = ['ALL', 'PAID', 'REFUNDED'] as const
+
+    it('returns matching allowlisted values and trims whitespace', () => {
+      expect(routeQueryOption('failed', lowerOptions, 'unknown')).toBe('failed')
+      expect(routeQueryOption('  due  ', lowerOptions, 'unknown')).toBe('due')
+    })
+
+    it('preserves case sensitivity by default and normalizes when uppercase is enabled', () => {
+      expect(routeQueryOption('FAILED', lowerOptions, 'unknown')).toBe('unknown')
+      expect(routeQueryOption('paid', upperOptions, 'ALL')).toBe('ALL')
+      expect(routeQueryOption('paid', upperOptions, 'ALL', { uppercase: false })).toBe('ALL')
+      expect(routeQueryOption('paid', upperOptions, 'ALL', { uppercase: true })).toBe('PAID')
+      expect(routeQueryOption('  refunded  ', upperOptions, 'ALL', { uppercase: true })).toBe('REFUNDED')
+    })
+
+    it('unwraps the first element when given an array', () => {
+      expect(routeQueryOption(['due', 'failed'], lowerOptions, 'unknown')).toBe('due')
+      expect(routeQueryOption(['  paid  ', 'refunded'], upperOptions, 'ALL', { uppercase: true })).toBe('PAID')
+      expect(routeQueryOption(['invalid', 'failed'], lowerOptions, 'unknown')).toBe('unknown')
+      expect(routeQueryOption([null, 'failed'], lowerOptions, 'unknown')).toBe('unknown')
+      expect(routeQueryOption([], lowerOptions, 'unknown')).toBe('unknown')
+    })
+
+    it('returns fallback for empty, unknown, null, undefined, and non-string inputs', () => {
+      expect(routeQueryOption('', lowerOptions, 'unknown')).toBe('unknown')
+      expect(routeQueryOption('   ', lowerOptions, 'unknown')).toBe('unknown')
+      expect(routeQueryOption('other', lowerOptions, 'unknown')).toBe('unknown')
+      expect(routeQueryOption(null, lowerOptions, 'unknown')).toBe('unknown')
+      expect(routeQueryOption(undefined, lowerOptions, 'unknown')).toBe('unknown')
+      expect(routeQueryOption(42, lowerOptions, 'unknown')).toBe('unknown')
+      expect(routeQueryOption({}, lowerOptions, 'unknown')).toBe('unknown')
     })
   })
 
