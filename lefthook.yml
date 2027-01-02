@@ -3,4 +3,4 @@ pre-commit:
   commands:
     eslint:
       glob: '*.{js,mjs,ts,vue}'
-      run: node scripts/ensure-eslint-config.mjs && npx eslint --max-warnings=0 {staged_files}
+      run: node scripts/ensure-eslint-config.mjs && npx eslint --max-warnings=0 --no-warn-ignored {staged_files}
