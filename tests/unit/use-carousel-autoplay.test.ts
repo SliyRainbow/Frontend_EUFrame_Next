@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { defineComponent, h, ref } from 'vue'
-import { hasFocusLeftContainer, useCarouselAutoplay } from '../../app/composables/ui/useCarouselAutoplay'
+import { hasFocusLeftContainer, useCarouselAutoplay, useCarouselInteractionPause } from '../../app/composables/ui/useCarouselAutoplay'
 
 function mountAutoplay() {
   const enabled = ref(true)
@@ -239,5 +239,172 @@ describe('hasFocusLeftContainer', () => {
     expect(hasFocusLeftContainer(createFocusEvent(null, child))).toBe(true)
     expect(hasFocusLeftContainer(createFocusEvent(window, child))).toBe(true)
     expect(hasFocusLeftContainer(createFocusEvent(document, child))).toBe(true)
+  })
+})
+
+describe('useCarouselInteractionPause', () => {
+  function mountInteractionPause(options?: { stopChildPropagation?: boolean }) {
+    let interaction!: ReturnType<typeof useCarouselInteractionPause>
+    const wrapper = mount(defineComponent({
+      setup() {
+        interaction = useCarouselInteractionPause()
+        const childListeners = options?.stopChildPropagation
+          ? {
+              onPointerdown: (event: PointerEvent) => event.stopPropagation(),
+              onKeydown: (event: KeyboardEvent) => event.stopPropagation()
+            }
+          : {}
+        return () => h('section', interaction.interactionHandlers, [
+          h('button', { 'type': 'button', 'data-testid': 'first', ...childListeners }, 'First'),
+          h('button', { 'type': 'button', 'data-testid': 'second' }, 'Second')
+        ])
+      }
+    }), { attachTo: document.body })
+    return { wrapper, ...interaction }
+  }
+
+  function createPointerEvent(type: string, pointerType: string) {
+    const event = new Event(type, { bubbles: type === 'pointerdown', cancelable: true })
+    Object.defineProperty(event, 'pointerType', { value: pointerType })
+    return event as PointerEvent
+  }
+
+  it('tracks mouse-only hover via pointerenter and clears hover on pointerleave', () => {
+    const { wrapper, hovered, focused, interactionPaused } = mountInteractionPause()
+    try {
+      const section = wrapper.element as HTMLElement
+
+      section.dispatchEvent(createPointerEvent('pointerenter', 'touch'))
+      expect(hovered.value).toBe(false)
+      expect(focused.value).toBe(false)
+      expect(interactionPaused.value).toBe(false)
+
+      section.dispatchEvent(createPointerEvent('pointerenter', 'pen'))
+      expect(hovered.value).toBe(false)
+      expect(interactionPaused.value).toBe(false)
+
+      section.dispatchEvent(createPointerEvent('pointerenter', 'mouse'))
+      expect(hovered.value).toBe(true)
+      expect(interactionPaused.value).toBe(true)
+
+      section.dispatchEvent(createPointerEvent('pointerleave', 'mouse'))
+      expect(hovered.value).toBe(false)
+      expect(interactionPaused.value).toBe(false)
+    } finally { wrapper.unmount() }
+  })
+
+  it('sets focused from :focus-visible on focusin and safely handles non-Element targets', () => {
+    const { wrapper, focused, interactionPaused, interactionHandlers } = mountInteractionPause()
+    try {
+      const button = wrapper.get('[data-testid="first"]').element as HTMLButtonElement
+      const matchesSpy = vi.spyOn(button, 'matches')
+
+      matchesSpy.mockReturnValue(true)
+      button.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+      expect(matchesSpy).toHaveBeenCalledWith(':focus-visible')
+      expect(focused.value).toBe(true)
+      expect(interactionPaused.value).toBe(true)
+
+      matchesSpy.mockReturnValue(false)
+      button.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+      expect(focused.value).toBe(false)
+      expect(interactionPaused.value).toBe(false)
+
+      const nonElementEvent = new FocusEvent('focusin')
+      Object.defineProperty(nonElementEvent, 'target', { value: window })
+      interactionHandlers.onFocusin(nonElementEvent)
+      expect(focused.value).toBe(false)
+    } finally { wrapper.unmount() }
+  })
+
+  it('handles capture-phase keydown and pointerdown transitions even when a child stops propagation', () => {
+    const { wrapper, hovered, focused, interactionPaused } = mountInteractionPause({ stopChildPropagation: true })
+    try {
+      const section = wrapper.element as HTMLElement
+      const button = wrapper.get('[data-testid="first"]').element as HTMLButtonElement
+
+      button.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+      expect(focused.value).toBe(true)
+      expect(interactionPaused.value).toBe(true)
+
+      // Mouse pointerdown while hovered clears focused but preserves mouse hover
+      section.dispatchEvent(createPointerEvent('pointerenter', 'mouse'))
+      expect(hovered.value).toBe(true)
+      button.dispatchEvent(createPointerEvent('pointerdown', 'mouse'))
+      expect(focused.value).toBe(false)
+      expect(hovered.value).toBe(true)
+      expect(interactionPaused.value).toBe(true)
+
+      // Touch pointerdown clears both focused and hovered
+      button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
+      expect(focused.value).toBe(true)
+      button.dispatchEvent(createPointerEvent('pointerdown', 'touch'))
+      expect(focused.value).toBe(false)
+      expect(hovered.value).toBe(false)
+      expect(interactionPaused.value).toBe(false)
+
+      // Mouse pointerdown when not hovered clears focused and keeps hovered false
+      button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+      expect(focused.value).toBe(true)
+      button.dispatchEvent(createPointerEvent('pointerdown', 'mouse'))
+      expect(focused.value).toBe(false)
+      expect(hovered.value).toBe(false)
+      expect(interactionPaused.value).toBe(false)
+    } finally { wrapper.unmount() }
+  })
+
+  it('keeps focused when focusout stays inside the container and clears focused when leaving', () => {
+    const { wrapper, focused, interactionPaused } = mountInteractionPause()
+    const outside = document.createElement('button')
+    document.body.append(outside)
+    try {
+      const first = wrapper.get('[data-testid="first"]').element as HTMLButtonElement
+      const second = wrapper.get('[data-testid="second"]').element as HTMLButtonElement
+
+      first.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
+      expect(focused.value).toBe(true)
+
+      first.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: second }))
+      expect(focused.value).toBe(true)
+      expect(interactionPaused.value).toBe(true)
+
+      second.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: outside }))
+      expect(focused.value).toBe(false)
+      expect(interactionPaused.value).toBe(false)
+    } finally {
+      outside.remove()
+      wrapper.unmount()
+    }
+  })
+
+  it('pauses and resumes useCarouselAutoplay via interactionPaused', async () => {
+    const onAdvance = vi.fn()
+    let autoplay!: ReturnType<typeof useCarouselAutoplay>
+    const wrapper = mount(defineComponent({
+      setup() {
+        const { interactionPaused, interactionHandlers } = useCarouselInteractionPause()
+        autoplay = useCarouselAutoplay({
+          intervalMs: 1000,
+          enabled: () => true,
+          paused: () => interactionPaused.value,
+          onAdvance
+        })
+        return () => h('section', interactionHandlers, [h('button', { type: 'button' }, 'Slide')])
+      }
+    }), { attachTo: document.body })
+
+    try {
+      const section = wrapper.element as HTMLElement
+      await vi.advanceTimersByTimeAsync(400)
+      section.dispatchEvent(createPointerEvent('pointerenter', 'mouse'))
+      expect(autoplay.progress.value).toMatchObject({ elapsedMs: 400, running: false })
+      await vi.advanceTimersByTimeAsync(3000)
+      expect(onAdvance).not.toHaveBeenCalled()
+
+      section.dispatchEvent(createPointerEvent('pointerleave', 'mouse'))
+      expect(autoplay.progress.value).toMatchObject({ elapsedMs: 400, running: true })
+      await vi.advanceTimersByTimeAsync(600)
+      expect(onAdvance).toHaveBeenCalledTimes(1)
+    } finally { wrapper.unmount() }
   })
 })

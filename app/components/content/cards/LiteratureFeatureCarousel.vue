@@ -10,7 +10,7 @@ import ContentCardTags from '../common/ContentCardTags.vue'
 import LiteratureCoverDeck from './LiteratureCoverDeck.vue'
 import ContentPublisherAvatar from '../common/ContentPublisherAvatar.vue'
 import { useCarouselSwipe } from '../../../composables/ui/useCarouselSwipe'
-import { hasFocusLeftContainer, useCarouselAutoplay } from '../../../composables/ui/useCarouselAutoplay'
+import { useCarouselAutoplay, useCarouselInteractionPause } from '../../../composables/ui/useCarouselAutoplay'
 import { safeImageUrl } from '../../../utils/safeUrl'
 import { vImageFailure } from '../../../utils/imageFailure'
 import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
@@ -20,8 +20,7 @@ import ContentMetricGrid from '../common/ContentMetricGrid.vue'
 const props = withDefaults(defineProps<{ items: LiteratureBookData[], loading?: boolean }>(), { loading: false })
 const { t } = useI18n()
 const activeIndex = ref(0)
-const hovered = ref(false)
-const focused = ref(false)
+const { interactionPaused, interactionHandlers } = useCarouselInteractionPause()
 const tagsOpen = ref(false)
 const reducedMotion = useReducedMotion()
 const failedChoiceCovers = ref(new Set<string>())
@@ -36,7 +35,7 @@ const detailHref = computed(() => `/literature/${encodeURIComponent(activeBook.v
 const { progress: autoplayProgress, reset: resetAutoplay, userPaused: autoplayPaused, togglePause: toggleAutoplayPause } = useCarouselAutoplay({
   intervalMs: 8000,
   enabled: () => !props.loading && books.value.length > 1 && !reducedMotion.value,
-  paused: () => interacting.value || hovered.value || focused.value || tagsOpen.value,
+  paused: () => interacting.value || interactionPaused.value || tagsOpen.value,
   onAdvance: () => move(1)
 })
 
@@ -53,10 +52,6 @@ function move(direction: -1 | 1) {
   if (books.value.length > 1) selectBook((activeIndex.value + direction + books.value.length) % books.value.length)
 }
 
-function onFocusOut(event: FocusEvent) {
-  if (hasFocusLeftContainer(event)) focused.value = false
-}
-
 watch(() => books.value.map(book => book.id), (ids, previous) => {
   const id = previous?.[activeIndex.value]
   activeIndex.value = Math.max(0, ids.indexOf(id ?? ''))
@@ -67,18 +62,13 @@ watch(() => books.value.map(book => book.id), (ids, previous) => {
 <template>
   <section
     v-if="loading || activeBook"
+    v-bind="interactionHandlers"
     :data-testid="loading ? 'literature-popular-skeleton' : 'literature-feature-carousel'"
     class="literature-feature"
     :style="{ '--literature-direction': direction }"
     :aria-label="t('pages.literature.shelves.popular.title')"
     :aria-roledescription="t('pages.literature.shelves.popular.carousel')"
     :aria-busy="loading"
-    @pointerenter="hovered = $event.pointerType === 'mouse'"
-    @pointerleave="hovered = false"
-    @pointerdown.capture="focused = false; hovered = $event.pointerType === 'mouse' && hovered"
-    @focusin="focused = ($event.target as HTMLElement).matches(':focus-visible')"
-    @keydown.capture="focused = true"
-    @focusout="onFocusOut"
     @keydown.left.prevent="move(-1)"
     @keydown.right.prevent="move(1)"
   >

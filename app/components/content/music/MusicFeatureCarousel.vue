@@ -12,7 +12,7 @@ import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
 import ContentPublisherAvatar from '../common/ContentPublisherAvatar.vue'
 import ContentCoverScrim from '../common/ContentCoverScrim.vue'
 import { useCarouselSwipe } from '../../../composables/ui/useCarouselSwipe'
-import { hasFocusLeftContainer, useCarouselAutoplay } from '../../../composables/ui/useCarouselAutoplay'
+import { useCarouselAutoplay, useCarouselInteractionPause } from '../../../composables/ui/useCarouselAutoplay'
 import ContentCardTags from '../common/ContentCardTags.vue'
 import { parseCssDurationMs } from '../../../utils/uiMotion'
 
@@ -21,8 +21,7 @@ type CoverPosition = 'active' | 'previous' | 'next' | 'previous-outer' | 'next-o
 const props = withDefaults(defineProps<{ items: MusicTrackData[], loading?: boolean }>(), { loading: false })
 const { t } = useI18n()
 const activeIndex = ref(0)
-const hovered = ref(false)
-const focused = ref(false)
+const { interactionPaused, interactionHandlers } = useCarouselInteractionPause()
 const tagsOpen = ref(false)
 const reducedMotion = useReducedMotion()
 const stage = ref<HTMLElement | null>(null)
@@ -62,7 +61,7 @@ const { interacting, handlers: swipeHandlers } = useCarouselSwipe({
 const { progress: autoplayProgress, reset: resetAutoplay, userPaused: autoplayPaused, togglePause: toggleAutoplayPause } = useCarouselAutoplay({
   intervalMs: 8000,
   enabled: () => !props.loading && items.value.length > 1 && !reducedMotion.value,
-  paused: () => interacting.value || hovered.value || focused.value || tagsOpen.value,
+  paused: () => interacting.value || interactionPaused.value || tagsOpen.value,
   onAdvance: () => move(1)
 })
 
@@ -112,10 +111,6 @@ async function selectPreview(index: number) {
   stage.value?.querySelector<HTMLAnchorElement>('[data-testid="music-carousel-cover-link"]')?.focus({ preventScroll: true })
 }
 
-function onFocusOut(event: FocusEvent) {
-  if (hasFocusLeftContainer(event)) focused.value = false
-}
-
 watch(() => items.value.map(item => item.id), (ids, previous) => {
   clearTurning()
   const id = previous?.[activeIndex.value]
@@ -129,18 +124,13 @@ watch(() => items.value.map(item => item.id), (ids, previous) => {
 <template>
   <section
     v-if="loading || active"
+    v-bind="interactionHandlers"
     class="music-feature-carousel"
     :data-testid="loading ? 'music-feature-carousel-skeleton' : 'music-feature-carousel'"
     :aria-label="t('musicCarousel.label')"
     :aria-roledescription="t('musicCarousel.carousel')"
     :aria-busy="loading"
     :data-turning="turning ? 'true' : undefined"
-    @pointerenter="hovered = $event.pointerType === 'mouse'"
-    @pointerleave="hovered = false"
-    @pointerdown.capture="focused = false; hovered = $event.pointerType === 'mouse' && hovered"
-    @focusin="focused = ($event.target as HTMLElement).matches(':focus-visible')"
-    @keydown.capture="focused = true"
-    @focusout="onFocusOut"
     @keydown.left.prevent="move(-1)"
     @keydown.right.prevent="move(1)"
   >

@@ -6,7 +6,7 @@ import UIcon from '../ui/UIcon.vue'
 import ProductPrice from './ProductPrice.vue'
 import StorefrontPromotionCard from './StorefrontPromotionCard.vue'
 import CarouselPagination from '../content/common/CarouselPagination.vue'
-import { hasFocusLeftContainer, useCarouselAutoplay } from '../../composables/ui/useCarouselAutoplay'
+import { useCarouselAutoplay, useCarouselInteractionPause } from '../../composables/ui/useCarouselAutoplay'
 import { useCarouselSwipe } from '../../composables/ui/useCarouselSwipe'
 import { useReducedMotion } from '../../composables/ui/useReducedMotion'
 import { useSafeImageSet } from '../../composables/ui/useSafeImageSet'
@@ -18,8 +18,7 @@ const props = defineProps<{ data: StorefrontDiscovery | null }>()
 const data = computed(() => props.data)
 const coverImages = useSafeImageSet()
 const activeIndex = ref(0)
-const hovered = ref(false)
-const focused = ref(false)
+const { interactionPaused, interactionHandlers } = useCarouselInteractionPause()
 const direction = ref<-1 | 1>(1)
 const transitioned = ref(false)
 const reducedMotion = useReducedMotion()
@@ -33,7 +32,7 @@ const { interacting, handlers: swipeHandlers } = useCarouselSwipe({
 const { progress: autoplayProgress, reset: resetAutoplay, userPaused: autoplayPaused, togglePause: toggleAutoplayPause } = useCarouselAutoplay({
   intervalMs: 6000,
   enabled: () => slides.value.length > 1 && !reducedMotion.value,
-  paused: () => interacting.value || hovered.value || focused.value,
+  paused: () => interacting.value || interactionPaused.value,
   onAdvance: () => move(1)
 })
 watch(data, () => {
@@ -67,9 +66,6 @@ function move(step: -1 | 1) {
   activeIndex.value = (activeIndex.value + step + length) % length
   resetAutoplay()
 }
-function onFocusOut(event: FocusEvent) {
-  if (hasFocusLeftContainer(event)) focused.value = false
-}
 </script>
 
 <template>
@@ -85,17 +81,11 @@ function onFocusOut(event: FocusEvent) {
     <div v-if="featured || data.promotions.length" class="storefront-discovery__top" :class="{ 'storefront-discovery__top--single': !featured || !data.promotions.length }">
       <section
         v-if="featured"
-        v-bind="swipeHandlers"
+        v-bind="{ ...swipeHandlers, ...interactionHandlers }"
         class="storefront-feature ui-carousel-swipe"
         data-testid="storefront-feature"
         :style="{ '--storefront-direction': direction }"
         :aria-label="t('pages.market.home.arrivals')"
-        @pointerenter="hovered = $event.pointerType === 'mouse'"
-        @pointerleave="hovered = false"
-        @pointerdown.capture="focused = false; hovered = $event.pointerType === 'mouse' && hovered"
-        @focusin="focused = ($event.target as HTMLElement).matches(':focus-visible')"
-        @keydown.capture="focused = true"
-        @focusout="onFocusOut"
         @keydown.left.prevent="move(-1)"
         @keydown.right.prevent="move(1)"
       >
