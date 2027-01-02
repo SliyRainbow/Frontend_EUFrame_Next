@@ -550,6 +550,28 @@ describe('MarketDetailPage', () => {
     expect(wrapper.get('[data-testid="market-detail-cover"]').attributes('src')).toBe('https://cdn.example.com/cover.png')
   })
 
+  it('suppresses unsafe sku image urls and clears failed sku images when productId changes', async () => {
+    const brokenUrl = 'https://cdn.example.com/broken.png'
+    detail.product.value = product({
+      skus: [
+        sku({ id: 's1', imageUrl: brokenUrl }),
+        sku({ id: 's2', displayName: '不安全图', imageUrl: 'javascript:alert(1)' })
+      ]
+    })
+    const wrapper = mount(MarketDetailPage, { global })
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="market-detail-sku-s2"]').find('img').exists()).toBe(false)
+
+    const firstTile = wrapper.get('[data-testid="market-detail-sku-s1"]')
+    await firstTile.find('img').trigger('error')
+    expect(firstTile.find('img').exists()).toBe(false)
+
+    setMockRoute({ params: { id: '200' } })
+    await flushPromises()
+    expect(wrapper.get('[data-testid="market-detail-sku-s1"]').find('img').attributes('src')).toBe(brokenUrl)
+  })
+
   // ------------------------------------------------------------------
   // 收藏
   // ------------------------------------------------------------------
