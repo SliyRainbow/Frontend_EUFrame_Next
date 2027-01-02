@@ -7,7 +7,6 @@
  */
 import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useI18n } from '#imports'
-import ShowcaseVideoPlayer from '../media/ShowcaseVideoPlayer.vue'
 import ModalDialog from '../ui/ModalDialog.vue'
 import { useMediaUpload } from '../../composables/media/useMediaUpload'
 import { useUploadPolicy } from '../../composables/system/useUploadPolicy'
@@ -21,6 +20,7 @@ import { safeImageUrl, safeMediaUrl } from '../../utils/safeUrl'
 import { batchUploadSlots } from '../../runtime/mediaUploadSlots.client'
 
 const MediaAssetLibraryDialog = defineAsyncComponent(() => import('../content/editor/MediaAssetLibraryDialog.vue'))
+const ShowcaseVideoPlayer = defineAsyncComponent(() => import('../media/ShowcaseVideoPlayer.vue'))
 
 const props = withDefaults(defineProps<{
   modelValue: string[]
