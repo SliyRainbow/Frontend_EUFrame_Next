@@ -4,8 +4,13 @@
  * 钉住：付清了的单按实际付款方式写、没付的写能付的那几种（与合计同一口径）；满减只在用现金付时有，
  * 没付又能用积分付的单要写明「现金支付时」；包邮不写 0；运单号只当查询参数编码，拼不出别的地址。
  */
-import type { Order, OrderLine, PaymentMethod } from '../../app/features/commerce/model/order'
-import { orderChargePrices, trackingQueryUrl } from '../../app/features/commerce/presentation/order'
+import type { Order, OrderLine, OrderStatus, PaymentMethod } from '../../app/features/commerce/model/order'
+import {
+  adminRefundValueLabel,
+  orderChargePrices,
+  orderStatusLabel,
+  trackingQueryUrl
+} from '../../app/features/commerce/presentation/order'
 
 function line(overrides: Partial<OrderLine> = {}): OrderLine {
   return {
@@ -71,5 +76,52 @@ describe('tracking query url', () => {
     expect(trackingQueryUrl('a&b=c/../x')).toBe('https://www.kuaidi100.com/chaxun?nu=a%26b%3Dc%2F..%2Fx')
     expect(trackingQueryUrl('')).toBeNull()
     expect(trackingQueryUrl(null)).toBeNull()
+  })
+})
+
+describe('orderStatusLabel', () => {
+  it('translates every order status using its lowercase i18n key', () => {
+    const t = (key: string) => key
+    const statuses: OrderStatus[] = [
+      'PENDING_PAYMENT',
+      'PAID',
+      'SHIPPED',
+      'FULFILLED',
+      'CANCELLED',
+      'REFUNDED'
+    ]
+    for (const status of statuses) {
+      expect(orderStatusLabel(status, t)).toBe(`pages.orders.status.${status.toLowerCase()}`)
+    }
+  })
+})
+
+describe('adminRefundValueLabel', () => {
+  const t = (key: string, values?: Record<string, unknown>) =>
+    values ? `${key}:${JSON.stringify(values)}` : key
+  const formatMoney = (value: string | null) => `¥${value ?? '0.00'}`
+
+  it('formats points refunds using admin.commerce.points', () => {
+    expect(adminRefundValueLabel({ method: 'POINTS', points: 320, amount: null }, formatMoney, t))
+      .toBe('admin.commerce.points:{"points":320}')
+  })
+
+  it('defaults points to 0 when method is POINTS but points is null', () => {
+    expect(adminRefundValueLabel({ method: 'POINTS', points: null, amount: null }, formatMoney, t))
+      .toBe('admin.commerce.points:{"points":0}')
+  })
+
+  it('formats as points when points is non-null even if method is not POINTS', () => {
+    expect(adminRefundValueLabel({ method: 'BALANCE', points: 150, amount: '10.00' }, formatMoney, t))
+      .toBe('admin.commerce.points:{"points":150}')
+  })
+
+  it('formats cash and balance refunds using formatMoney', () => {
+    expect(adminRefundValueLabel({ method: 'CASH', points: null, amount: '88.50' }, formatMoney, t))
+      .toBe('¥88.50')
+    expect(adminRefundValueLabel({ method: 'BALANCE', points: null, amount: '12.00' }, formatMoney, t))
+      .toBe('¥12.00')
+    expect(adminRefundValueLabel({ method: 'CASH', points: null, amount: null }, formatMoney, t))
+      .toBe('¥0.00')
   })
 })

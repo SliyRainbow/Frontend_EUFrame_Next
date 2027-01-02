@@ -26,7 +26,7 @@ import { fetchRefundsDue } from '../../../features/commerce/api/orderAdmin'
 import { REFUND_RESOLUTION_NOTE_MAX_LENGTH, type Refund } from '../../../features/commerce/model/afterSale'
 import { refundConclusions, type RefundConclusion } from '../../../features/commerce/model/afterSaleAdmin'
 import type { CashPayment } from '../../../features/commerce/model/orderAdmin'
-import { formatOrderTime } from '../../../features/commerce/presentation/order'
+import { adminRefundValueLabel, formatOrderTime } from '../../../features/commerce/presentation/order'
 import { useMoneyFormatter } from '../../../composables/commerce/useMoneyFormatter'
 import { routeParamId } from '../../../utils/id'
 
@@ -127,10 +127,6 @@ function switchTab(next: string) {
 }
 
 const money = useMoneyFormatter()
-
-function refundValue(refund: Refund): string {
-  return refund.points !== null ? t('admin.commerce.points', { points: refund.points }) : money(refund.amount)
-}
 
 function time(iso: string | null): string {
   return formatOrderTime(iso, locale.value)
@@ -272,7 +268,7 @@ onMounted(() => { void load(1) })
               {{ (row as Refund).refundNo }}
             </p>
             <p class="text-sm font-medium tabular-nums">
-              {{ refundValue(row as Refund) }}
+              {{ adminRefundValueLabel(row as Refund, money, t) }}
               <span class="text-xs font-normal text-[var(--md-sys-color-on-surface-variant)]">
                 · {{ t(`admin.commerce.paymentMethod.${(row as Refund).method}`) }}
               </span>
@@ -461,7 +457,7 @@ onMounted(() => { void load(1) })
             {{ t(`${PAGE}.resolve.value`) }}
           </dt>
           <dd class="tabular-nums">
-            {{ refundValue(resolving) }}
+            {{ adminRefundValueLabel(resolving, money, t) }}
           </dd>
           <dt class="text-[var(--md-sys-color-on-surface-variant)]">
             {{ t('admin.commerce.payNo') }}

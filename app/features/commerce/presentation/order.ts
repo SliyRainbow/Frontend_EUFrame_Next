@@ -1,6 +1,7 @@
 import { formatMoneyAmount, isZeroAmount, sumAmounts } from '../../../utils/amount'
 import { formatBusinessDateTime } from '../../../utils/dateTime'
-import { isCashPayable, isPointsPayable, type Order } from '../model/order'
+import { isCashPayable, isPointsPayable, type Order, type OrderStatus } from '../model/order'
+import type { Refund } from '../model/afterSale'
 
 type Translate = (key: string, values?: Record<string, unknown>) => string
 
@@ -88,6 +89,20 @@ export function orderAmountLabelKey(order: Pick<Order, 'paidAt' | 'status'>): st
 export function trackingQueryUrl(trackingNo: string | null): string | null {
   const value = trackingNo?.trim()
   return value ? `https://www.kuaidi100.com/chaxun?nu=${encodeURIComponent(value)}` : null
+}
+
+export function orderStatusLabel(status: OrderStatus, t: Translate): string {
+  return t(`pages.orders.status.${status.toLowerCase()}`)
+}
+
+export function adminRefundValueLabel(
+  refund: Pick<Refund, 'method' | 'points' | 'amount'>,
+  formatMoney: (value: string | null) => string,
+  t: Translate
+): string {
+  return refund.method === 'POINTS' || refund.points !== null
+    ? t('admin.commerce.points', { points: refund.points ?? 0 })
+    : formatMoney(refund.amount)
 }
 
 export function formatOrderTime(iso: string | null, locale: string): string {
