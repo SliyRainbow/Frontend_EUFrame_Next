@@ -317,6 +317,23 @@ describe('root entry lazy-loading regression guards', () => {
     expect(workbenchSource).toContain('defineAsyncComponent(() => import(\'./AdminForumTopicModeratorEditor.vue\'))')
   })
 
+  it('keeps non-default tab components out of static imports and latch-mounts ConfirmDialogs on app/pages/user/[id].vue', () => {
+    const source = readAppFile('app/pages/user/[id].vue')
+    for (const { name, importPath } of [
+      { name: 'CollectionFolderBar.vue', importPath: '../../components/user/CollectionFolderBar.vue' },
+      { name: 'CollectionArticleCard.vue', importPath: '../../components/user/CollectionArticleCard.vue' },
+      { name: 'ProductCard.vue', importPath: '../../components/commerce/ProductCard.vue' },
+      { name: 'UserCommentCard.vue', importPath: '../../components/user/UserCommentCard.vue' },
+      { name: 'UserTopicCard.vue', importPath: '../../components/user/UserTopicCard.vue' },
+      { name: 'UserCard.vue', importPath: '../../components/user/UserCard.vue' }
+    ]) {
+      expect(source, name).not.toMatch(new RegExp(`^\\s*import\\s+[^\\n]*${name.replace('.', '\\.')}`, 'm'))
+      expect(source, name).toContain(`defineAsyncComponent(() => import('${importPath}'))`)
+    }
+    expect(source).toMatch(/<ConfirmDialog\b[^>]*\bv-if="deleteFolderDialogMounted"/)
+    expect(source).toMatch(/<ConfirmDialog\b[^>]*\bv-if="blockConfirmDialogMounted"/)
+  })
+
   it('keeps gsap out of static imports and consolidates dynamic import(\'gsap\') into app/utils/gsap.ts', () => {
     const loaderSource = readAppFile('app/utils/gsap.ts')
     expect(loaderSource).not.toMatch(/^\s*import\s+(?!type\b)[^\n]*['"]gsap['"]/m)
