@@ -8,9 +8,10 @@
  * <p>没设头像时，买家看到的是店主的个人头像（后端 MerchantDirectory 的规则）；
  * 这里的预览照同一规则画，所以 {@code fallbackUrl} 由页面传入店主本人的头像。</p>
  */
-import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import MerchantAvatar from './MerchantAvatar.vue'
+import { useDebouncedTimer } from '../../composables/ui/useDebouncedTimer'
 import { useFileUpload } from '../../composables/ui/useFileUpload'
 import { isAbortError } from '../../utils/abortError'
 import { resolveErrorMessage } from '../../utils/errorMessage'
@@ -40,26 +41,14 @@ const error = ref<string | null>(null)
 
 const previewUrl = computed(() => props.modelValue || props.fallbackUrl)
 
-let clearPickedFileTimer: ReturnType<typeof setTimeout> | null = null
-
-function clearPickedFileTimerIfPending() {
-  if (clearPickedFileTimer !== null) {
-    clearTimeout(clearPickedFileTimer)
-    clearPickedFileTimer = null
-  }
-}
+const { schedule: scheduleClearPickedFile, cancel: cancelClearPickedFile } = useDebouncedTimer(UI_TRANSITION_MS.dialog.leave)
 
 watch(cropOpen, (isOpen) => {
-  clearPickedFileTimerIfPending()
+  cancelClearPickedFile()
   if (isOpen) return
-  clearPickedFileTimer = setTimeout(() => {
-    clearPickedFileTimer = null
+  scheduleClearPickedFile(() => {
     if (!cropOpen.value) pickedFile.value = null
-  }, UI_TRANSITION_MS.dialog.leave)
-})
-
-onBeforeUnmount(() => {
-  clearPickedFileTimerIfPending()
+  })
 })
 
 function pick() {
@@ -74,7 +63,7 @@ function onFilePicked(event: Event) {
   // 清空以便再次选同一个文件也能触发 change
   target.value = ''
   if (!file) return
-  clearPickedFileTimerIfPending()
+  cancelClearPickedFile()
   pickedFile.value = file
   cropOpen.value = true
 }
@@ -88,7 +77,7 @@ async function onCropped(blob: Blob) {
     if (reason && typeof reason === 'object' && 'silent' in reason) (reason as { silent: boolean }).silent = true
     error.value = resolveErrorMessage(reason, t, 'merchant.settings.avatar.uploadFailed')
   } finally {
-    clearPickedFileTimerIfPending()
+    cancelClearPickedFile()
     pickedFile.value = null
   }
 }
