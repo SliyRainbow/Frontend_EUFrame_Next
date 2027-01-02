@@ -11,7 +11,7 @@ import ContentCoverPlaceholder from '../common/ContentCoverPlaceholder.vue'
 import ContentPublisherAvatar from '../common/ContentPublisherAvatar.vue'
 import ContentCardTags from '../common/ContentCardTags.vue'
 import { useCarouselSwipe } from '../../../composables/ui/useCarouselSwipe'
-import { hasFocusLeftContainer, useCarouselAutoplay } from '../../../composables/ui/useCarouselAutoplay'
+import { useCarouselAutoplay, useCarouselInteractionPause } from '../../../composables/ui/useCarouselAutoplay'
 import CarouselProgress from '../common/CarouselProgress.vue'
 
 const props = withDefaults(defineProps<{ items: VideoCardData[], loading?: boolean }>(), { loading: false })
@@ -21,8 +21,7 @@ const slides = computed(() => props.items.slice(0, 5))
 const active = computed(() => slides.value[activeIndex.value])
 const { interacting, handlers: swipeHandlers } = useCarouselSwipe({ enabled: () => !props.loading && slides.value.length > 1, onSwipe: move })
 const detailHref = computed(() => `/video/${encodeURIComponent(active.value?.id ?? '')}`)
-const hovered = ref(false)
-const focused = ref(false)
+const { interactionPaused, interactionHandlers } = useCarouselInteractionPause()
 const tagsOpen = ref(false)
 const thumbnails = ref<HTMLElement | null>(null)
 const reducedMotion = useReducedMotion()
@@ -31,7 +30,7 @@ const { resolve: resolveCover, has: hasCover, markFailed: onCoverError } = useSa
 const { progress: autoplayProgress, reset: resetAutoplay, userPaused: autoplayPaused, togglePause: toggleAutoplayPause } = useCarouselAutoplay({
   intervalMs: 5000,
   enabled: () => !props.loading && slides.value.length > 1 && !reducedMotion.value,
-  paused: () => interacting.value || hovered.value || focused.value || tagsOpen.value,
+  paused: () => interacting.value || interactionPaused.value || tagsOpen.value,
   onAdvance: () => move(1)
 })
 
@@ -62,10 +61,6 @@ async function onThumbnailKey(event: KeyboardEvent, index: number) {
   thumbnails.value?.querySelectorAll<HTMLButtonElement>('button')[next]?.focus({ preventScroll: true })
 }
 
-function onFocusOut(event: FocusEvent) {
-  if (hasFocusLeftContainer(event)) focused.value = false
-}
-
 watch(() => active.value?.id, () => { tagsOpen.value = false; resetAutoplay() })
 watch(() => slides.value.map(item => item.id), (ids, previous) => {
   const id = previous?.[activeIndex.value]
@@ -77,13 +72,11 @@ watch(() => slides.value.map(item => item.id), (ids, previous) => {
 <template>
   <section
     v-if="loading || active"
+    v-bind="interactionHandlers"
     :data-testid="loading ? 'video-hero-skeleton-carousel' : 'video-hero-carousel'"
     class="video-feature-carousel"
     :style="{ '--video-hero-direction': direction }"
     :aria-label="t('videoCarousel.label')" :aria-roledescription="t('videoCarousel.carousel')" :aria-busy="loading"
-    @pointerenter="hovered = $event.pointerType === 'mouse'" @pointerleave="hovered = false"
-    @pointerdown.capture="focused = false; hovered = $event.pointerType === 'mouse' && hovered"
-    @focusin="focused = ($event.target as HTMLElement).matches(':focus-visible')" @focusout="onFocusOut" @keydown.capture="focused = true"
     @keydown.left.prevent="move(-1)" @keydown.right.prevent="move(1)"
   >
     <div class="video-feature-carousel__layout">
@@ -106,7 +99,7 @@ watch(() => slides.value.map(item => item.id), (ids, previous) => {
         </template>
         <div class="video-feature-carousel__scrim" aria-hidden="true" />
 
-        <div class="video-feature-carousel__story" :aria-live="hovered || focused || reducedMotion || autoplayPaused ? 'polite' : 'off'" aria-atomic="true">
+        <div class="video-feature-carousel__story" :aria-live="interactionPaused || reducedMotion || autoplayPaused ? 'polite' : 'off'" aria-atomic="true">
           <template v-if="loading">
             <div class="video-feature-carousel__title-skeleton ef-shimmer rounded" aria-hidden="true" />
             <div class="video-feature-carousel__tags" aria-hidden="true">

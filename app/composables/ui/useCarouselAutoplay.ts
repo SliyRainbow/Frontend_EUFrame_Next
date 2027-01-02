@@ -1,4 +1,4 @@
-import { onBeforeUnmount, onMounted, readonly, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, readonly, shallowRef, watch } from 'vue'
 import { prefersReducedMotion, useReducedMotion } from './useReducedMotion'
 
 export interface CarouselAutoplayProgress {
@@ -20,6 +20,52 @@ export function hasFocusLeftContainer(event: FocusEvent): boolean {
   const container = event.currentTarget
   const nextTarget = event.relatedTarget
   return !(container instanceof HTMLElement && nextTarget instanceof Node && container.contains(nextTarget))
+}
+
+/** 轮播悬停与键盘焦点暂停状态，统一鼠标悬停、可见焦点和容器失焦语义。 */
+export function useCarouselInteractionPause() {
+  const hovered = shallowRef(false)
+  const focused = shallowRef(false)
+  const interactionPaused = computed(() => hovered.value || focused.value)
+
+  function onPointerEnter(event: PointerEvent) {
+    hovered.value = event.pointerType === 'mouse'
+  }
+
+  function onPointerLeave() {
+    hovered.value = false
+  }
+
+  function onPointerDownCapture(event: PointerEvent) {
+    focused.value = false
+    hovered.value = event.pointerType === 'mouse' && hovered.value
+  }
+
+  function onFocusIn(event: FocusEvent) {
+    focused.value = event.target instanceof Element && event.target.matches(':focus-visible')
+  }
+
+  function onKeyDownCapture() {
+    focused.value = true
+  }
+
+  function onFocusOut(event: FocusEvent) {
+    if (hasFocusLeftContainer(event)) focused.value = false
+  }
+
+  return {
+    hovered: readonly(hovered),
+    focused: readonly(focused),
+    interactionPaused,
+    interactionHandlers: {
+      onPointerenter: onPointerEnter,
+      onPointerleave: onPointerLeave,
+      onPointerdownCapture: onPointerDownCapture,
+      onFocusin: onFocusIn,
+      onKeydownCapture: onKeyDownCapture,
+      onFocusout: onFocusOut
+    }
+  }
 }
 
 /** 轮播与装饰性进度共用时钟，暂停期间保留已经经过的展示时间。 */

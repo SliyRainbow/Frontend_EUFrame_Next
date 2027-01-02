@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import CarouselPagination from '../content/common/CarouselPagination.vue'
-import { hasFocusLeftContainer, useCarouselAutoplay } from '../../composables/ui/useCarouselAutoplay'
+import { useCarouselAutoplay, useCarouselInteractionPause } from '../../composables/ui/useCarouselAutoplay'
 import { useCarouselSwipe } from '../../composables/ui/useCarouselSwipe'
 import { useReducedMotion } from '../../composables/ui/useReducedMotion'
 import { useSafeImageSet } from '../../composables/ui/useSafeImageSet'
@@ -12,8 +12,7 @@ import type { ForumHighlight } from '../../features/forum/model/highlight'
 const props = withDefaults(defineProps<{ items: ForumHighlight[], loading?: boolean }>(), { loading: false })
 const { t } = useI18n()
 const active = ref(0)
-const hovered = ref(false)
-const focused = ref(false)
+const { interactionPaused, interactionHandlers } = useCarouselInteractionPause()
 const stage = ref<HTMLElement | null>(null)
 const coverImages = useSafeImageSet()
 const reducedMotion = useReducedMotion()
@@ -28,7 +27,7 @@ const { interacting, handlers } = useCarouselSwipe({
 const { progress: autoplayProgress, reset: resetAutoplay, userPaused: autoplayPaused, togglePause: toggleAutoplayPause } = useCarouselAutoplay({
   intervalMs: 6500,
   enabled: () => !props.loading && multiple.value && !reducedMotion.value,
-  paused: () => interacting.value || hovered.value || focused.value,
+  paused: () => interacting.value || interactionPaused.value,
   onAdvance: () => select(active.value + 1)
 })
 watch(() => items.value.map(item => `${item.topicId}:${item.coverImage}`).join('|'), () => {
@@ -43,9 +42,6 @@ function select(index: number) {
   resetAutoplay()
   if (restoreFocus) void nextTick(() => stage.value?.querySelector<HTMLElement>('[data-testid="forum-highlight-link"]')?.focus({ preventScroll: true }))
 }
-function onFocusOut(event: FocusEvent) {
-  if (hasFocusLeftContainer(event)) focused.value = false
-}
 function position(index: number) {
   const offset = (index - active.value + items.value.length) % items.value.length
   if (offset === 0) return 'active'
@@ -58,17 +54,12 @@ function position(index: number) {
 <template>
   <section
     v-if="loading || items.length"
+    v-bind="interactionHandlers"
     class="forum-highlights"
     :class="{ 'forum-highlights--single': !loading && !multiple }"
     data-testid="forum-highlights"
     :aria-label="t('forum.highlight.heading')"
     aria-roledescription="carousel"
-    @pointerenter="hovered = $event.pointerType === 'mouse'"
-    @pointerleave="hovered = false"
-    @pointerdown.capture="focused = false; hovered = $event.pointerType === 'mouse' && hovered"
-    @focusin="focused = ($event.target as HTMLElement).matches(':focus-visible')"
-    @keydown.capture="focused = true"
-    @focusout="onFocusOut"
   >
     <div v-if="loading" class="forum-highlights__stage" data-testid="forum-highlights-skeleton" aria-hidden="true">
       <div v-for="side in ['previous', 'next', 'active']" :key="side" class="forum-highlights__card ef-shimmer" :data-position="side" />
