@@ -5,9 +5,11 @@
  */
 import { useFeedback } from './useFeedback'
 
+export type CopyFeedbackMessage = string | { title?: string, description?: string }
+
 export interface CopyWithFeedbackOptions {
-  successMessage: string
-  errorMessage?: string
+  successMessage: CopyFeedbackMessage
+  errorMessage?: CopyFeedbackMessage
   isCurrent?: () => boolean
 }
 
