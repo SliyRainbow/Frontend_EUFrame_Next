@@ -7,6 +7,7 @@ import { defineNuxtRouteMiddleware, navigateTo, useNuxtApp } from '#imports'
 import { useAuthDialog } from '../composables/auth/useAuthDialog'
 import { useAuthSession } from '../composables/auth/useAuthSession'
 import { useMerchantWorkspace } from '../composables/commerce/useMerchantWorkspace'
+import { loadScopedLocale } from '../i18n/loadScopedLocale'
 
 export default defineNuxtRouteMiddleware(async (to, from) => {
   const { isAuthenticated } = useAuthSession()
@@ -21,9 +22,14 @@ export default defineNuxtRouteMiddleware(async (to, from) => {
   if (!hydratingServerRender) await merchant.ensureLoaded()
 
   // 加载失败（网络抖动、后端短暂不可用）时不将已入驻商户误重定向至申请页。
-  if (!merchant.loaded.value) return
+  if (!merchant.loaded.value) {
+    await loadScopedLocale(nuxtApp, 'merchant')
+    return
+  }
 
   if (!merchant.isMerchant.value) {
     return navigateTo('/account/merchant')
   }
+
+  await loadScopedLocale(nuxtApp, 'merchant')
 })

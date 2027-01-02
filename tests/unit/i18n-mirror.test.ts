@@ -9,7 +9,11 @@
  */
 import { describe, expect, it } from 'vitest'
 import zhCN from '../../app/i18n/locales/zh-CN'
+import zhCNAdmin from '../../app/i18n/locales/zh-CN/admin'
+import zhCNMerchant from '../../app/i18n/locales/zh-CN/merchant'
 import enUS from '../../app/i18n/locales/en-US'
+import enUSAdmin from '../../app/i18n/locales/en-US/admin'
+import enUSMerchant from '../../app/i18n/locales/en-US/merchant'
 import type { ContentArticleDetail } from '../../app/features/content/model/article'
 import { formatCount, formatLiteratureWords, mapContentToVideoCard } from '../../app/features/content/presentation/feedMappers'
 import { buildContentActions, formatContentCount, mapContentAuthor } from '../../app/features/content/presentation/detailPresentation'
@@ -45,17 +49,25 @@ function flatKeys(node: Tree, prefix = ''): string[] {
 describe('i18n locale structures stay mirrored', () => {
   it('zh-CN and en-US share the same key shape', () => {
     expect(shape(zhCN)).toEqual(shape(enUS))
+    expect(shape(zhCNAdmin)).toEqual(shape(enUSAdmin))
+    expect(shape(zhCNMerchant)).toEqual(shape(enUSMerchant))
   })
 
   it('every zh-CN key has a matching en-US key', () => {
-    const zhKeys = new Set(flatKeys(zhCN as Tree))
-    const enKeys = new Set(flatKeys(enUS as Tree))
+    for (const [zhTree, enTree] of [
+      [zhCN, enUS],
+      [zhCNAdmin, enUSAdmin],
+      [zhCNMerchant, enUSMerchant]
+    ] as const) {
+      const zhKeys = new Set(flatKeys(zhTree as Tree))
+      const enKeys = new Set(flatKeys(enTree as Tree))
 
-    const missingInEn = [...zhKeys].filter(k => !enKeys.has(k))
-    const missingInZh = [...enKeys].filter(k => !zhKeys.has(k))
+      const missingInEn = [...zhKeys].filter(k => !enKeys.has(k))
+      const missingInZh = [...enKeys].filter(k => !zhKeys.has(k))
 
-    expect(missingInEn).toEqual([])
-    expect(missingInZh).toEqual([])
+      expect(missingInEn).toEqual([])
+      expect(missingInZh).toEqual([])
+    }
   })
 
   it('arrays (e.g. month names, weekdays) have identical lengths', () => {

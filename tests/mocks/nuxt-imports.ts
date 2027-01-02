@@ -1,7 +1,11 @@
 import { computed, reactive, ref } from 'vue'
 import { vi } from 'vitest'
 import enUS from '../../app/i18n/locales/en-US'
+import enUSAdmin from '../../app/i18n/locales/en-US/admin'
+import enUSMerchant from '../../app/i18n/locales/en-US/merchant'
 import zhCN from '../../app/i18n/locales/zh-CN'
+import zhCNAdmin from '../../app/i18n/locales/zh-CN/admin'
+import zhCNMerchant from '../../app/i18n/locales/zh-CN/merchant'
 import type { LocaleCode, ThemeMode } from '../../app/types/layout'
 
 const locale = ref<LocaleCode>('zh-CN')
@@ -32,9 +36,9 @@ const routerState = {
   currentRoute: computed(() => routeState)
 }
 
-const messages = {
-  'zh-CN': zhCN,
-  'en-US': enUS
+const messages: Record<LocaleCode, Record<string, unknown>> = {
+  'zh-CN': { ...zhCN, ...zhCNAdmin, ...zhCNMerchant },
+  'en-US': { ...enUS, ...enUSAdmin, ...enUSMerchant }
 }
 
 function getMessage(source: Record<string, unknown>, path: string): unknown {
@@ -60,6 +64,9 @@ export function useI18n() {
     n(value: number) { return new Intl.NumberFormat(locale.value).format(value) },
     setLocale(value: LocaleCode) {
       locale.value = value
+    },
+    mergeLocaleMessage(code: LocaleCode, message: Record<string, unknown>) {
+      messages[code] = { ...messages[code], ...message }
     },
     t(key: string, values?: Record<string, unknown>) {
       const message = getMessage(messages[locale.value], key)

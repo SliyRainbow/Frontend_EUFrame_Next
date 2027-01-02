@@ -12,8 +12,13 @@ import {
   navigationGroupsForMerchant,
   resolveMerchantBreadcrumbs
 } from '../../app/config/merchantNavigation'
-import zhCN from '../../app/i18n/locales/zh-CN'
-import enUS from '../../app/i18n/locales/en-US'
+import zhCNBase from '../../app/i18n/locales/zh-CN'
+import zhCNMerchant from '../../app/i18n/locales/zh-CN/merchant'
+import enUSBase from '../../app/i18n/locales/en-US'
+import enUSMerchant from '../../app/i18n/locales/en-US/merchant'
+
+const zhCN = { ...zhCNBase, ...zhCNMerchant }
+const enUS = { ...enUSBase, ...enUSMerchant }
 
 function getMessage(source: Record<string, unknown>, path: string): unknown {
   return path.split('.').reduce<unknown>((current, segment) => {
