@@ -1,7 +1,9 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import AppShell from '../../../app/components/layout/AppShell.vue'
+import { useMusicPlayer } from '../../../app/composables/music/useMusicPlayer'
+import { fakeMusicRuntime, musicTrack } from '../../fixtures/music-player'
 
 function vueFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -92,6 +94,96 @@ describe('AppShell', () => {
     const adminWrapper = mount(AppShell, { props: { mode: 'admin' }, global: mascotGlobal })
     expect(adminWrapper.find('[data-testid="mascot-companion-stub"]').exists()).toBe(false)
     adminWrapper.unmount()
+  })
+
+  it('defers mounting MiniPlayerBar until a track is queued, latches it after stop, and excludes admin mode', async () => {
+    const musicPlayer = useMusicPlayer()
+    musicPlayer.stop()
+
+    const playerGlobal = {
+      ...global,
+      stubs: {
+        ...global.stubs,
+        ClientOnly: { template: '<slot />' },
+        MascotCompanion: true,
+        MiniPlayerBar: { template: '<div data-testid="mini-player-stub" />' },
+        ThemeEditorPanel: true
+      }
+    }
+
+    try {
+      for (const mode of ['public', 'creator', 'merchant', 'admin'] as const) {
+        const wrapper = mount(AppShell, { props: { mode }, global: playerGlobal })
+        expect(wrapper.find('[data-testid="mini-player-stub"]').exists()).toBe(false)
+        wrapper.unmount()
+      }
+
+      const wrapper = mount(AppShell, { props: { mode: 'public' }, global: playerGlobal })
+      expect(wrapper.find('[data-testid="mini-player-stub"]').exists()).toBe(false)
+
+      // Metadata alone with an empty queue must not mount MiniPlayerBar.
+      const sampleMeta = fakeMusicRuntime(undefined, { artist: 'Test Artist' }).meta.value
+      musicPlayer.meta.value = sampleMeta
+      await wrapper.vm.$nextTick()
+      expect(wrapper.find('[data-testid="mini-player-stub"]').exists()).toBe(false)
+
+      // Queuing a track mounts MiniPlayerBar.
+      musicPlayer.queue.value = [musicTrack('track-1', 'Test Track')]
+      await wrapper.vm.$nextTick()
+      expect(wrapper.find('[data-testid="mini-player-stub"]').exists()).toBe(true)
+
+      // Stopping playback keeps MiniPlayerBar mounted so its internal leave transition can finish.
+      musicPlayer.stop()
+      await wrapper.vm.$nextTick()
+      expect(wrapper.find('[data-testid="mini-player-stub"]').exists()).toBe(true)
+      wrapper.unmount()
+
+      // Admin mode stays excluded even when a track is already queued.
+      musicPlayer.meta.value = sampleMeta
+      musicPlayer.queue.value = [musicTrack('track-1', 'Test Track')]
+      const adminWrapper = mount(AppShell, { props: { mode: 'admin' }, global: playerGlobal })
+      await adminWrapper.vm.$nextTick()
+      expect(adminWrapper.find('[data-testid="mini-player-stub"]').exists()).toBe(false)
+      adminWrapper.unmount()
+    } finally {
+      musicPlayer.stop()
+    }
+  })
+
+  it('async-loads and renders the real MiniPlayerBar once a track is queued', async () => {
+    const musicPlayer = useMusicPlayer()
+    musicPlayer.stop()
+
+    const wrapper = mount(AppShell, {
+      global: {
+        ...global,
+        stubs: {
+          ...global.stubs,
+          ClientOnly: { template: '<slot />' },
+          MascotCompanion: true,
+          ThemeEditorPanel: true
+        }
+      }
+    })
+
+    try {
+      await vi.dynamicImportSettled()
+      await flushPromises()
+      expect(wrapper.find('[data-testid="mini-player-bar"]').exists()).toBe(false)
+
+      musicPlayer.meta.value = fakeMusicRuntime(undefined, { artist: 'Async Artist' }).meta.value
+      musicPlayer.queue.value = [musicTrack('async-1', 'Async Track')]
+      await vi.dynamicImportSettled()
+      await flushPromises()
+      expect(wrapper.find('[data-testid="mini-player-bar"]').exists()).toBe(true)
+
+      musicPlayer.stop()
+      await flushPromises()
+      expect(wrapper.find('[data-testid="mini-player-bar"]').exists()).toBe(false)
+    } finally {
+      musicPlayer.stop()
+      wrapper.unmount()
+    }
   })
 
   it('binds sidebar width to the collapsed state and handles rapid toggles', async () => {
