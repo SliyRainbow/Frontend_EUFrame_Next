@@ -1,6 +1,6 @@
 import { mount, flushPromises } from '@vue/test-utils'
 import { ref } from 'vue'
-import { navigateTo, resetNuxtImportMocks, setMockRoute, useState } from '#imports'
+import { navigateTo, resetNuxtImportMocks, routeLeaveGuards, setMockRoute, useState } from '#imports'
 import CommunityPage from '../../app/pages/community/index.vue'
 import { defaultPublicSettings } from '../../app/composables/system/useSiteSettings'
 import type { ForumBoard, ForumTopicPage, ForumTopicSummary } from '../../app/features/forum/api/forum'
@@ -379,5 +379,79 @@ describe('CommunityPage', () => {
     expect(disabledItem).not.toBeNull()
     expect(disabledItem!.disabled).toBe(true)
     restrictedWrapper.unmount()
+  })
+
+  it('renders ForumQuickPostGuestPrompt for guests without mounting the composer or UnsavedChangesGuard, and hides it on page error', async () => {
+    const addListenerSpy = vi.spyOn(window, 'addEventListener')
+    stubFetch({ topics: async () => page([]), boards: async () => [board('water', '聊天灌水')] })
+    const wrapper = mount(CommunityPage, { global })
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="forum-quick-post"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="quick-post-title"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="quick-post-body"]').exists()).toBe(false)
+    expect(routeLeaveGuards).toHaveLength(0)
+    expect(addListenerSpy.mock.calls.some(([event]) => String(event) === 'beforeunload')).toBe(false)
+
+    await wrapper.get('[data-testid="forum-compose-button"]').trigger('click')
+    expect(mockAuthDialog.openAuthDialog).toHaveBeenCalledWith('login')
+    wrapper.unmount()
+
+    stubFetch({
+      topics: async () => { throw new Error('offline') },
+      boards: async () => { throw new Error('offline') }
+    })
+    const errorWrapper = mount(CommunityPage, { global })
+    await flushPromises()
+    expect(errorWrapper.find('[data-testid="forum-page-error"]').exists()).toBe(true)
+    expect(errorWrapper.find('[data-testid="forum-quick-post"]').exists()).toBe(false)
+    errorWrapper.unmount()
+    addListenerSpy.mockRestore()
+  })
+
+  it('switches cleanly between ForumQuickPostGuestPrompt and lazy ForumQuickPost across sign-in and sign-out', async () => {
+    const addListenerSpy = vi.spyOn(window, 'addEventListener')
+    const removeListenerSpy = vi.spyOn(window, 'removeEventListener')
+    ;(globalThis as Record<string, unknown>).$fetch = vi.fn(async (url: string) => {
+      if (url === '/api/v1/forum/highlights') return { data: [] }
+      if (url === '/api/v1/forum/subjects') return { data: [] }
+      if (url === '/api/v1/forum/moderation/scope') return { data: { siteWide: false, boardSlugs: [] } }
+      if (url === '/api/v1/forum/boards') return { data: [board('water', '聊天灌水')] }
+      if (url === '/api/v1/forum/topics') return { data: page([]) }
+      throw new Error(`unexpected fetch: ${url}`)
+    })
+
+    const wrapper = mount(CommunityPage, { global })
+    await flushPromises()
+    expect(wrapper.find('[data-testid="quick-post-body"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="forum-quick-post"]').exists()).toBe(true)
+    expect(routeLeaveGuards).toHaveLength(0)
+
+    mockAuthSession.sessionKey.value = 'user:1'
+    mockAuthSession.isAuthenticated.value = true
+    mockAuthSession.currentUser.value = { id: '1', role: 'USER' }
+    await vi.dynamicImportSettled()
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="quick-post-title"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="quick-post-body"]').exists()).toBe(true)
+    expect(routeLeaveGuards.length).toBeGreaterThan(0)
+
+    await wrapper.get('[data-testid="quick-post-title"]').setValue('未保存的草稿')
+    await flushPromises()
+    expect(addListenerSpy.mock.calls.some(([event]) => String(event) === 'beforeunload')).toBe(true)
+
+    mockAuthSession.sessionKey.value = 'guest'
+    mockAuthSession.isAuthenticated.value = false
+    mockAuthSession.currentUser.value = null
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="quick-post-body"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="forum-quick-post"]').exists()).toBe(true)
+    expect(removeListenerSpy.mock.calls.some(([event]) => String(event) === 'beforeunload')).toBe(true)
+
+    wrapper.unmount()
+    addListenerSpy.mockRestore()
+    removeListenerSpy.mockRestore()
   })
 })
