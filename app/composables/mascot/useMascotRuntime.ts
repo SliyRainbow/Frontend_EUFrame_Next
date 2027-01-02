@@ -2,7 +2,7 @@
  * 看板娘共享 Live2D/Cubism 运行时 Composable：
  * - 统一管理模型阶段（`phase`）、Cubism Core/Playback 与资源并发加载、`AbortController` 取消与 24 帧物理预热；
  * - 负责按 DPR 同步画布尺寸、固定步长（`1/60`）物理积分、按目标帧率节流（`requestAnimationFrame` + `idleTimer`）；
- * - 监听页面可见性（`visibilitychange`）与减少动态效果偏好，异常自动降级至 `fallback`，卸载时严格按序释放 WebGL 与 Cubism 资源。
+ * - 监听页面可见性（`visibilitychange`）、窗口尺寸变化（`resize`）与减少动态效果偏好，异常自动降级至 `fallback`，卸载时严格按序释放 WebGL 与 Cubism 资源。
  */
 import { nextTick, onBeforeUnmount, onMounted, ref, toValue, watch, type MaybeRefOrGetter, type Ref } from 'vue'
 import { loadMascotAssets } from '../../features/mascot/engine/assets'
@@ -74,6 +74,7 @@ export function useMascotRuntime(options: UseMascotRuntimeOptions) {
   let behavior: MascotBehaviorController | null = null
   let loadAbort: AbortController | null = null
   let rafId = 0
+  let resizeFrame = 0
   let idleTimer: ReturnType<typeof setTimeout> | null = null
   let lastFrameTime = 0
   let physicsAccumulator = 0
@@ -313,6 +314,28 @@ export function useMascotRuntime(options: UseMascotRuntimeOptions) {
     }
   }
 
+  function cancelScheduledResize() {
+    if (resizeFrame) {
+      cancelAnimationFrame(resizeFrame)
+      resizeFrame = 0
+    }
+  }
+
+  function handleWindowResize() {
+    if (disposed || resizeFrame) return
+    let ranSynchronously = false
+    const frameId = requestAnimationFrame(() => {
+      ranSynchronously = true
+      resizeFrame = 0
+      if (disposed) return
+      syncSize()
+      if (phase.value === 'ready') drawFrame()
+    })
+    if (!ranSynchronously) {
+      resizeFrame = frameId
+    }
+  }
+
   function handleVisibilityChange() {
     if (document.hidden) {
       behavior?.stop()
@@ -326,10 +349,14 @@ export function useMascotRuntime(options: UseMascotRuntimeOptions) {
     if (disposed) return
     disposed = true
     stopLoop()
+    cancelScheduledResize()
     loadAbort?.abort()
     loadAbort = null
     if (typeof document !== 'undefined') {
       document.removeEventListener('visibilitychange', handleVisibilityChange)
+    }
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('resize', handleWindowResize)
     }
     renderer?.dispose(true)
     renderer = null
@@ -351,6 +378,9 @@ export function useMascotRuntime(options: UseMascotRuntimeOptions) {
   onMounted(() => {
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', handleVisibilityChange)
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('resize', handleWindowResize, { passive: true })
     }
   })
 

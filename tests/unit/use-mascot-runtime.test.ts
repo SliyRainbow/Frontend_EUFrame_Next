@@ -481,4 +481,122 @@ describe('useMascotRuntime', () => {
     expect(rafQueue.size).toBe(0)
     second.wrapper.unmount()
   })
+
+  it('coalesces window resize events into a single rAF that calls syncSize and drawFrame only when ready', async () => {
+    const addListenerSpy = vi.spyOn(window, 'addEventListener')
+    const { wrapper, runtime, stageEl } = mountRuntime({
+      reducedMotion: ref(true),
+      resolveDpr: () => 2
+    })
+
+    const resizeRegistration = addListenerSpy.mock.calls.find(([type]) => String(type) === 'resize')
+    expect(resizeRegistration).toBeDefined()
+    expect(resizeRegistration?.[2]).toEqual({ passive: true })
+
+    // While idle (not ready), resize schedules a single rAF and skips drawFrame
+    window.dispatchEvent(new Event('resize'))
+    window.dispatchEvent(new Event('resize'))
+    expect(rafQueue.size).toBe(1)
+
+    flushOneFrame(10)
+    expect(engineState.rendererResize).not.toHaveBeenCalled()
+    expect(engineState.rendererRender).not.toHaveBeenCalled()
+
+    await runtime.load()
+    await flushPromises()
+    engineState.rendererResize.mockClear()
+    engineState.rendererRender.mockClear()
+    expect(rafQueue.size).toBe(0)
+
+    // Multiple resize events within one frame coalesce into a single syncSize + drawFrame
+    Object.defineProperty(stageEl, 'clientWidth', { configurable: true, value: 320 })
+    Object.defineProperty(stageEl, 'clientHeight', { configurable: true, value: 420 })
+    window.dispatchEvent(new Event('resize'))
+    window.dispatchEvent(new Event('resize'))
+    window.dispatchEvent(new Event('resize'))
+    expect(rafQueue.size).toBe(1)
+
+    flushOneFrame(20)
+    expect(engineState.rendererResize).toHaveBeenCalledTimes(1)
+    expect(engineState.rendererResize).toHaveBeenCalledWith(320, 420, 2)
+    expect(engineState.rendererRender).toHaveBeenCalledTimes(1)
+
+    // After transitioning to fallback, resize still skips drawFrame
+    engineState.rendererResize.mockClear()
+    engineState.rendererRender.mockClear()
+    engineState.behaviorStep.mockImplementationOnce(() => {
+      throw new Error('render failure')
+    })
+    runtime.wakeLoop()
+    flushOneFrame(30)
+    expect(runtime.phase.value).toBe('fallback')
+
+    window.dispatchEvent(new Event('resize'))
+    expect(rafQueue.size).toBe(1)
+    flushOneFrame(40)
+    expect(engineState.rendererRender).not.toHaveBeenCalled()
+
+    wrapper.unmount()
+  })
+
+  it('preserves synchronous requestAnimationFrame guard so subsequent resize events are not blocked', async () => {
+    const { wrapper, runtime } = mountRuntime({
+      reducedMotion: ref(true)
+    })
+
+    await runtime.load()
+    await flushPromises()
+    engineState.rendererResize.mockClear()
+    engineState.rendererRender.mockClear()
+
+    Object.defineProperty(window, 'requestAnimationFrame', {
+      configurable: true,
+      writable: true,
+      value: vi.fn<(cb: FrameRequestCallback) => number>((cb) => {
+        cb(50)
+        return 99
+      })
+    })
+
+    window.dispatchEvent(new Event('resize'))
+    window.dispatchEvent(new Event('resize'))
+
+    expect(engineState.rendererResize).toHaveBeenCalledTimes(2)
+    expect(engineState.rendererRender).toHaveBeenCalledTimes(2)
+
+    wrapper.unmount()
+  })
+
+  it('cancels pending resize rAF and removes window resize listener on dispose', async () => {
+    const removeListenerSpy = vi.spyOn(window, 'removeEventListener')
+    const cancelRafSpy = vi.mocked(window.cancelAnimationFrame)
+
+    const { wrapper, runtime } = mountRuntime({
+      reducedMotion: ref(true)
+    })
+
+    await runtime.load()
+    await flushPromises()
+    engineState.rendererResize.mockClear()
+    engineState.rendererRender.mockClear()
+    cancelRafSpy.mockClear()
+
+    window.dispatchEvent(new Event('resize'))
+    expect(rafQueue.size).toBe(1)
+    const pendingFrameId = [...rafQueue.keys()][0]!
+
+    runtime.dispose()
+
+    expect(cancelRafSpy).toHaveBeenCalledWith(pendingFrameId)
+    expect(rafQueue.size).toBe(0)
+    expect(removeListenerSpy.mock.calls.some(([type]) => String(type) === 'resize')).toBe(true)
+
+    // Subsequent resize events after dispose do not schedule rAF or render
+    window.dispatchEvent(new Event('resize'))
+    expect(rafQueue.size).toBe(0)
+    expect(engineState.rendererResize).not.toHaveBeenCalled()
+    expect(engineState.rendererRender).not.toHaveBeenCalled()
+
+    wrapper.unmount()
+  })
 })
