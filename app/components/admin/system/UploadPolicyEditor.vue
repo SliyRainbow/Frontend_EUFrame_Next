@@ -13,7 +13,7 @@ import { broadcastSiteSettingsChanged, useSiteSettings } from '../../../composab
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
-import { ApiError } from '../../../services/http'
+import { useAdminErrorHandler } from '../../../composables/admin/useAdminErrorHandler'
 import { uploadSizeLabel } from '../../../utils/uploadPolicy'
 import type { UploadCategoryKey } from '../../../types/system'
 
@@ -24,6 +24,7 @@ const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
 const siteSettings = useSiteSettings()
 const feedback = useFeedback()
+const handleError = useAdminErrorHandler()
 
 const categories = ref<AdminUploadCategory[]>([])
 const sizes = reactive<Partial<Record<UploadCategoryKey, number>>>({})
@@ -93,7 +94,7 @@ async function load() {
   } catch (error) {
     if (!request.current()) return
     loadFailed.value = true
-    report(error)
+    handleError(error)
   } finally {
     if (request.current()) loading.value = false
     request.finish()
@@ -166,16 +167,11 @@ async function save() {
     feedback.success(t('admin.system.upload.saved'))
     baseline.value = snapshot()
   } catch (error) {
-    if (request.current()) report(error)
+    if (request.current()) handleError(error)
   } finally {
     if (request.current()) saving.value = false
     request.finish()
   }
-}
-
-function report(error: unknown) {
-  if (error instanceof ApiError) error.silent = true
-  feedback.error(error instanceof Error ? error : t('admin.common.operationFailed'))
 }
 
 onMounted(() => { void load() })

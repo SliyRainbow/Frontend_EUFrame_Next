@@ -14,7 +14,7 @@ import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { safeImageUrl } from '../../../utils/safeUrl'
-import { ApiError } from '../../../services/http'
+import { useAdminErrorHandler } from '../../../composables/admin/useAdminErrorHandler'
 import { fetchSearchResult, type SearchUser } from '../../../features/discovery/api/search'
 import {
   fetchAdminForumModerators,
@@ -29,6 +29,7 @@ const emit = defineEmits<{ close: [] }>()
 
 const { t } = useI18n()
 const feedback = useFeedback()
+const handleError = useAdminErrorHandler()
 const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
 const { sessionKey, isAuthenticated } = useAuthSession()
@@ -68,7 +69,7 @@ async function load(boardId: string) {
     const result = await fetchAdminForumModerators(boardId, { apiBase, signal: request.signal })
     if (request.current()) moderators.value = result
   } catch (error) {
-    if (request.current()) report(error)
+    if (request.current()) handleError(error)
   } finally {
     if (request.current()) loading.value = false
     request.finish()
@@ -112,7 +113,7 @@ async function grant(user: SearchUser) {
     candidates.value = []
     await load(board.id)
   } catch (error) {
-    if (request.current()) report(error)
+    if (request.current()) handleError(error)
   } finally {
     if (request.current()) saving.value = false
     request.finish()
@@ -130,7 +131,7 @@ async function revoke(person: AdminForumModerator) {
     feedback.success(message)
     await load(board.id)
   } catch (error) {
-    if (request.current()) report(error)
+    if (request.current()) handleError(error)
   } finally {
     if (request.current()) {
       saving.value = false
@@ -151,11 +152,6 @@ function close() {
   searches.invalidate()
   writes.invalidate()
   emit('close')
-}
-
-function report(error: unknown) {
-  if (error instanceof ApiError) error.silent = true
-  feedback.error(error instanceof Error ? error : t('admin.common.operationFailed'))
 }
 </script>
 

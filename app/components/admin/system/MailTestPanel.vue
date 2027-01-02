@@ -5,10 +5,9 @@
  */
 import { computed, ref, watch } from 'vue'
 import { useI18n } from '#imports'
-import { useFeedback } from '../../../composables/ui/useFeedback'
+import { useAdminErrorHandler } from '../../../composables/admin/useAdminErrorHandler'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
-import { ApiError } from '../../../services/http'
 import { sendAdminTestMail, type MailTestResult } from '../../../features/system/api/admin'
 import { textOf } from '../../../utils/controlValue'
 
@@ -23,7 +22,7 @@ const props = withDefaults(defineProps<{
 }>(), { defaultRecipient: '', dirty: false })
 
 const { t } = useI18n()
-const feedback = useFeedback()
+const handleError = useAdminErrorHandler()
 const recipient = ref(props.defaultRecipient)
 const busy = ref(false)
 const result = ref<(MailTestResult & { recipient: string }) | null>(null)
@@ -48,9 +47,7 @@ async function send() {
     const response = await sendAdminTestMail(to, { signal: request.signal })
     if (request.current()) result.value = { ...response, recipient: to }
   } catch (error) {
-    if (!request.current()) return
-    if (error instanceof ApiError) error.silent = true
-    feedback.error(error instanceof Error ? error : t('admin.common.operationFailed'))
+    if (request.current()) handleError(error)
   } finally {
     if (request.current()) busy.value = false
     request.finish()
