@@ -162,9 +162,11 @@ describe('VideoDetailPage', () => {
   })
 
   it('renders a video detail prototype with player, actions, author, episodes, recommendations and comments', async () => {
+    detailState.loaded.value = true
     const { default: VideoDetailPage } = await import('../../app/pages/video/[id].vue')
     const wrapper = mount(VideoDetailPage, { global })
-    await Promise.resolve()
+    await vi.dynamicImportSettled()
+    await flushPromises()
 
     expect(wrapper.get('[data-testid="video-detail-page"]').classes()).toEqual(
       expect.arrayContaining(['grid', 'gap-6', 'lg:grid-cols-[5.5rem_minmax(0,1fr)]', 'xl:grid-cols-[5.5rem_minmax(0,1fr)_20rem]'])
@@ -222,23 +224,30 @@ describe('VideoDetailPage', () => {
   })
 
   it('does not leak prototype data while the detail is empty (loading state)', async () => {
-    detailState.detail.value = createEmptyVideoDetail('42')
-    detailState.pending.value = true
+    const previousFetch = (globalThis as { $fetch?: unknown }).$fetch
+    ;(globalThis as { $fetch?: unknown }).$fetch = vi.fn(() => new Promise(() => {}))
+    try {
+      detailState.detail.value = createEmptyVideoDetail('42')
+      detailState.pending.value = true
 
-    const { default: VideoDetailPage } = await import('../../app/pages/video/[id].vue')
-    const wrapper = mount(VideoDetailPage, { global })
-    await Promise.resolve()
+      const { default: VideoDetailPage } = await import('../../app/pages/video/[id].vue')
+      const wrapper = mount(VideoDetailPage, { global })
+      await vi.dynamicImportSettled()
+      await flushPromises()
 
-    expect(wrapper.find('[data-testid="video-detail-title"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="video-detail-title-skeleton"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="author-compact-skeleton"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="author-profile-skeleton"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="mobile-episode-list"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="desktop-episode-list"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="recommendation-skeleton"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="comment-skeleton"]').exists()).toBe(true)
-    expect(wrapper.findAll('[data-testid="comment-avatar-image"]')).toHaveLength(0)
-    expect(wrapper.find('[data-testid="comment-avatar-fallback"]').exists()).toBe(false)
+      expect(wrapper.find('[data-testid="video-detail-title"]').exists()).toBe(false)
+      expect(wrapper.find('[data-testid="video-detail-title-skeleton"]').exists()).toBe(true)
+      expect(wrapper.find('[data-testid="author-compact-skeleton"]').exists()).toBe(true)
+      expect(wrapper.find('[data-testid="author-profile-skeleton"]').exists()).toBe(true)
+      expect(wrapper.find('[data-testid="mobile-episode-list"]').exists()).toBe(false)
+      expect(wrapper.find('[data-testid="desktop-episode-list"]').exists()).toBe(false)
+      expect(wrapper.find('[data-testid="recommendation-skeleton"]').exists()).toBe(true)
+      expect(wrapper.find('[data-testid="comment-skeleton"]').exists()).toBe(true)
+      expect(wrapper.findAll('[data-testid="comment-avatar-image"]')).toHaveLength(0)
+      expect(wrapper.find('[data-testid="comment-avatar-fallback"]').exists()).toBe(false)
+    } finally {
+      ;(globalThis as { $fetch?: unknown }).$fetch = previousFetch
+    }
   })
 
   it('hides empty side blocks when the backend payload omits episodes and recommendations', async () => {
@@ -288,7 +297,8 @@ describe('VideoDetailPage', () => {
 
     const { default: VideoDetailPage } = await import('../../app/pages/video/[id].vue')
     const wrapper = mount(VideoDetailPage, { global })
-    await Promise.resolve()
+    await vi.dynamicImportSettled()
+    await flushPromises()
 
     expect(wrapper.get('[data-testid="comment-input"]').attributes('disabled')).toBeDefined()
     const submitHandler = wrapper.getComponent({ name: 'CommentPanel' }).props('onSubmitComment') as ((payload: { content: string }) => Promise<unknown>) | undefined
@@ -311,7 +321,8 @@ describe('VideoDetailPage', () => {
 
     const { default: VideoDetailPage } = await import('../../app/pages/video/[id].vue')
     const wrapper = mount(VideoDetailPage, { global })
-    await Promise.resolve()
+    await vi.dynamicImportSettled()
+    await flushPromises()
 
     await wrapper.get('[data-testid="comment-input"]').setValue('test')
     await wrapper.get('[data-testid="comment-submit"]').trigger('click')
