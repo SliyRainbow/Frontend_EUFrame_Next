@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { mount, flushPromises } from '@vue/test-utils'
 import { defineComponent, ref } from 'vue'
 import { resetNuxtImportMocks, setMockRoute } from '#imports'
+import ConfirmDialog from '../../app/components/ui/ConfirmDialog.vue'
 import TopicPage from '../../app/pages/community/topic/[id].vue'
 import type { ForumPoll, ForumReplyPage, ForumTopicDetail } from '../../app/features/forum/api/forum'
 import type { ForumModeratorScope } from '../../app/features/forum/api/moderation'
@@ -64,17 +67,23 @@ function deferred<T>() {
 }
 
 interface StubFetchOptions {
+  replies?: ForumReplyPage
   moderationScope?: ForumModeratorScope
   onModerateTopic?: (url: string, options?: Record<string, unknown>) => string | Promise<string>
   onVotePoll?: (optionIds: string[]) => ForumPoll | Promise<ForumPoll>
+  onDeleteTopic?: () => void | Promise<void>
 }
 
 /** 按 URL 分发的 $fetch 桩：版块/楼层/相关帖子固定成功，详情由用例控制。 */
 function stubFetch(topicDetail: () => Promise<ForumTopicDetail>, options: StubFetchOptions = {}) {
   const fetchSpy = vi.fn(async (url: string, init?: Record<string, unknown>) => {
     if (url === '/api/v1/forum/boards') return { data: [] }
+    if (url === '/api/v1/forum/topics/42' && init?.method === 'DELETE' && options.onDeleteTopic) {
+      await options.onDeleteTopic()
+      return { data: true }
+    }
     if (url === '/api/v1/forum/topics/42') return { data: await topicDetail() }
-    if (url === '/api/v1/forum/topics/42/replies') return { data: emptyReplies }
+    if (url === '/api/v1/forum/topics/42/replies') return { data: options.replies ?? emptyReplies }
     if (url === '/api/v1/forum/topics/42/related') return { data: [] }
     if (url === '/api/v1/forum/moderation/scope') {
       return { data: options.moderationScope ?? { siteWide: false, boardSlugs: [] } }
@@ -115,6 +124,14 @@ function samplePoll(overrides: Partial<ForumPoll> = {}): ForumPoll {
   }
 }
 
+async function mountTopicPage() {
+  const wrapper = mount(Host, { global })
+  await flushPromises()
+  await vi.dynamicImportSettled()
+  await flushPromises()
+  return wrapper
+}
+
 describe('CommunityTopicPage', () => {
   beforeEach(() => {
     vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(false)
@@ -127,8 +144,7 @@ describe('CommunityTopicPage', () => {
   it('shows the detail skeleton while loading instead of the error state', async () => {
     const pending = deferred<ForumTopicDetail>()
     stubFetch(() => pending.promise)
-    const wrapper = mount(Host, { global })
-    await flushPromises()
+    const wrapper = await mountTopicPage()
 
     expect(wrapper.find('[data-testid="forum-topic-skeleton"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="forum-topic-error"]').exists()).toBe(false)
@@ -142,8 +158,7 @@ describe('CommunityTopicPage', () => {
 
   it('renders topic content and reply panel after the snapshot resolves', async () => {
     stubFetch(async () => detail('42', '讨论帖标题'))
-    const wrapper = mount(Host, { global })
-    await flushPromises()
+    const wrapper = await mountTopicPage()
 
     expect(wrapper.get('[data-testid="forum-breadcrumb-root"]').text()).toContain('社区讨论')
     expect(wrapper.get('[data-testid="forum-breadcrumb-board"]').text()).toContain('聊天灌水')
@@ -156,8 +171,7 @@ describe('CommunityTopicPage', () => {
 
   it('shows the authored cover above the body and retries a failed image without hiding the discussion', async () => {
     stubFetch(async () => detail('42', '有封面的讨论', { coverImage: '/forum-cover.jpg' }))
-    const wrapper = mount(Host, { global })
-    await flushPromises()
+    const wrapper = await mountTopicPage()
     const cover = wrapper.get('[data-testid="forum-topic-cover"]')
     expect(cover.get('img').attributes('src')).toBe('/forum-cover.jpg')
     expect(cover.get('img').attributes('alt')).toBe('《有封面的讨论》的封面')
@@ -174,8 +188,7 @@ describe('CommunityTopicPage', () => {
 
   it('keeps a public cover visible when the body requires sign-in', async () => {
     stubFetch(async () => detail('42', '需要登录的正文', { coverImage: '/forum-cover.jpg', accessible: false, viewAccess: 'SIGNIN', contentHtml: '' }))
-    const wrapper = mount(Host, { global })
-    await flushPromises()
+    const wrapper = await mountTopicPage()
     expect(wrapper.find('[data-testid="forum-topic-cover"] img').exists()).toBe(true)
     expect(wrapper.find('[data-testid="forum-topic-gate"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="forum-topic-body"]').exists()).toBe(false)
@@ -183,8 +196,7 @@ describe('CommunityTopicPage', () => {
 
   it('rejects an unsafe cover address without creating a placeholder', async () => {
     stubFetch(async () => detail('42', '讨论', { coverImage: 'javascript:alert(1)' }))
-    const wrapper = mount(Host, { global })
-    await flushPromises()
+    const wrapper = await mountTopicPage()
     expect(wrapper.find('[data-testid="forum-topic-cover"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="forum-topic-cover-error"]').exists()).toBe(false)
   })
@@ -195,8 +207,7 @@ describe('CommunityTopicPage', () => {
       if (failing) throw new Error('backend down')
       return detail('42', '重试成功的帖子')
     })
-    const wrapper = mount(Host, { global })
-    await flushPromises()
+    const wrapper = await mountTopicPage()
 
     expect(wrapper.find('[data-testid="forum-topic-error"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="forum-topic-skeleton"]').exists()).toBe(false)
@@ -212,8 +223,7 @@ describe('CommunityTopicPage', () => {
   // 服务端已把标题、正文清空；页面只剩屏蔽提示，评分、收藏、举报也一并收起（回复区照常）
   it('shows only the masked notice for a banned author\'s topic and drops the endorsement actions', async () => {
     stubFetch(async () => detail('42', '', { contentHtml: '', coverImage: '/masked-cover.jpg', authorBanned: true, contentMasked: true }))
-    const wrapper = mount(Host, { global })
-    await flushPromises()
+    const wrapper = await mountTopicPage()
 
     expect(wrapper.get('h1').text()).toContain('内容已屏蔽')
     expect(wrapper.get('[data-testid="forum-topic-masked"]').text()).toContain('作者被禁止，内容自动屏蔽')
@@ -228,8 +238,7 @@ describe('CommunityTopicPage', () => {
 
   it('lets moderators read a banned author\'s topic with a note about the ban', async () => {
     stubFetch(async () => detail('42', '版主看到的原标题', { authorBanned: true, coverImage: '/forum-cover.jpg' }))
-    const wrapper = mount(Host, { global })
-    await flushPromises()
+    const wrapper = await mountTopicPage()
 
     expect(wrapper.get('h1').text()).toContain('版主看到的原标题')
     expect(wrapper.text()).toContain('帖子正文内容')
@@ -242,8 +251,7 @@ describe('CommunityTopicPage', () => {
 
   it('wraps the desktop right sidebar stack in a sticky rail with dynamic top offset variable', async () => {
     stubFetch(async () => detail('42', '侧栏滚动跟随测试'))
-    const wrapper = mount(Host, { global })
-    await flushPromises()
+    const wrapper = await mountTopicPage()
 
     const rail = wrapper.get('[data-testid="forum-topic-sidebar-rail"]')
     expect(rail.classes()).toContain('xl:sticky')
@@ -340,6 +348,94 @@ describe('CommunityTopicPage', () => {
 
     expect(votedPayloads).toEqual([['opt-1']])
     expect(wrapper.findAll('[data-testid="poll-result-row"]')).toHaveLength(2)
+    wrapper.unmount()
+  })
+
+  it('lazy-loads CommentPanel via defineAsyncComponent and resolves the discussion panel with replies', async () => {
+    const source = readFileSync(
+      resolve(process.cwd(), 'app/pages/community/topic/[id].vue'),
+      'utf8'
+    )
+    expect(source).not.toMatch(/^\s*import\s+[^\n]*CommentPanel\.vue/m)
+    expect(source).toContain('defineAsyncComponent(() => import(\'../../../components/content/detail/CommentPanel.vue\'))')
+
+    stubFetch(async () => detail('42', '异步评论区帖子', { replyCount: 1 }), {
+      replies: {
+        items: [{
+          id: 'reply-1',
+          author: { id: '20', displayName: '回复者', avatarUrl: '' },
+          contentHtml: '<p>第一条回复正文</p>',
+          createdAt: '2026-08-19T10:05:00',
+          editedAt: null,
+          likeCount: 2,
+          liked: false,
+          floorNo: 2,
+          accepted: false,
+          highlighted: false,
+          replyToUserId: null,
+          replyToUserName: null,
+          authorBanned: false,
+          contentMasked: false,
+          childCount: 0,
+          children: []
+        }],
+        highlighted: [],
+        nextCursor: null,
+        hasMore: false
+      }
+    })
+    const wrapper = mount(Host, { global })
+    await flushPromises()
+    await vi.dynamicImportSettled()
+    await flushPromises()
+
+    const commentPanel = wrapper.find('[data-testid="comment-panel"]')
+    expect(commentPanel.exists()).toBe(true)
+    expect(commentPanel.text()).toContain('第一条回复正文')
+    wrapper.unmount()
+  })
+
+  it('gates ConfirmDialog mount until delete is triggered and preserves close transition and delete flow', async () => {
+    setAuthState(true, '9')
+    let deleted = false
+    stubFetch(async () => detail('42', '作者自己的帖子', { author: { id: '9', displayName: '小马', avatarUrl: '' } }), {
+      onDeleteTopic: () => {
+        deleted = true
+      }
+    })
+    const wrapper = mount(Host, { global })
+    await flushPromises()
+    await vi.dynamicImportSettled()
+    await flushPromises()
+
+    // ConfirmDialog is not mounted before any delete action is triggered
+    expect(wrapper.findComponent(ConfirmDialog).exists()).toBe(false)
+    expect(document.querySelector('[data-testid="forum-confirm-dialog"]')).toBeNull()
+
+    // Clicking delete mounts and opens ConfirmDialog
+    await wrapper.get('[data-testid="forum-topic-delete"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.findComponent(ConfirmDialog).exists()).toBe(true)
+    expect(wrapper.findComponent(ConfirmDialog).props('open')).toBe(true)
+    expect(document.querySelector('[data-testid="forum-confirm-dialog"]')).not.toBeNull()
+
+    // Closing keeps ConfirmDialog mounted (latched) so close transitions remain intact
+    wrapper.findComponent(ConfirmDialog).vm.$emit('close')
+    await flushPromises()
+    expect(wrapper.findComponent(ConfirmDialog).exists()).toBe(true)
+    expect(wrapper.findComponent(ConfirmDialog).props('open')).toBe(false)
+    expect(deleted).toBe(false)
+
+    // Reopening and confirming executes the delete flow
+    await wrapper.get('[data-testid="forum-topic-delete"]').trigger('click')
+    await flushPromises()
+    const confirmButton = document.querySelector<HTMLElement>('[data-testid="forum-confirm-submit"]')
+    expect(confirmButton).not.toBeNull()
+    confirmButton!.click()
+    await flushPromises()
+
+    expect(deleted).toBe(true)
+    expect(wrapper.findComponent(ConfirmDialog).props('open')).toBe(false)
     wrapper.unmount()
   })
 })

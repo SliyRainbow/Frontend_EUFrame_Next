@@ -10,7 +10,6 @@ import ContentDetailLayout from '../../../components/content/detail/ContentDetai
 import ContentCoverBanner from '../../../components/content/detail/ContentCoverBanner.vue'
 import ArticleActionRail from '../../../components/content/common/ArticleActionRail.vue'
 import AuthorProfileCard from '../../../components/content/detail/AuthorProfileCard.vue'
-import CommentPanel from '../../../components/content/detail/CommentPanel.vue'
 import ForumRichText from '../../../components/forum/ForumRichText.vue'
 import ForumBreadcrumb from '../../../components/forum/ForumBreadcrumb.vue'
 import ForumSubjectLink from '../../../components/forum/ForumSubjectLink.vue'
@@ -45,6 +44,7 @@ import { formatMessageTime } from '../../../utils/messageTime'
 import { routeParamId, isValidId } from '../../../utils/id'
 import { safeImageUrl } from '../../../utils/safeUrl'
 
+const CommentPanel = defineAsyncComponent(() => import('../../../components/content/detail/CommentPanel.vue'))
 const ImageLightbox = defineAsyncComponent(() => import('../../../components/content/common/ImageLightbox.vue'))
 const ReportDialog = defineAsyncComponent(() => import('../../../components/moderation/ReportDialog.vue'))
 const ForumPollPanel = defineAsyncComponent(() => import('../../../components/forum/ForumPollPanel.vue'))
@@ -381,6 +381,10 @@ function handleEditTopic() {
 
 /** 确认弹窗状态：'topic' 删整帖 / 回复 id 删回复；null 关闭。 */
 const confirmTarget = ref<'topic' | string | null>(null)
+const confirmDialogMounted = ref(false)
+watch(confirmTarget, (target) => {
+  if (target !== null) confirmDialogMounted.value = true
+}, { immediate: true })
 const confirmBusy = ref(false)
 const confirmMessage = computed(() => confirmTarget.value === 'topic'
   ? t('forum.topic.deleteConfirm')
@@ -680,6 +684,7 @@ const typeBadge = computed(() => {
       <ForumTopicDetailSkeleton v-else />
 
       <ConfirmDialog
+        v-if="confirmDialogMounted"
         :open="confirmTarget !== null"
         :message="confirmMessage"
         :submitting="confirmBusy"
