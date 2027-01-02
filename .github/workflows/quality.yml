@@ -168,14 +168,14 @@ jobs:
         run: npm run typecheck
 
   unit-tests:
-    name: Unit tests (${{ matrix.shard }}/4)
+    name: Unit tests (${{ matrix.shard }}/2)
     needs: browser-gate
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -198,7 +198,7 @@ jobs:
       - name: Unit tests and coverage shard
         run: >-
           npx vitest run
-          --shard=${{ matrix.shard }}/4
+          --shard=${{ matrix.shard }}/2
           --coverage
           --coverage.reporter=json
           --coverage.reportsDirectory=.euframe-cache/coverage-shards/shard-${{ matrix.shard }}
@@ -257,42 +257,26 @@ jobs:
       - name: Install dependencies
         run: npm ci --ignore-scripts
 
-      - name: Restore coverage shard 1/4
+      - name: Restore coverage shard 1/2
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .euframe-cache/coverage-shards/shard-1/coverage-final.json
           key: vitest-coverage-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}-shard-1
           fail-on-cache-miss: true
 
-      - name: Restore coverage shard 2/4
+      - name: Restore coverage shard 2/2
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .euframe-cache/coverage-shards/shard-2/coverage-final.json
           key: vitest-coverage-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}-shard-2
           fail-on-cache-miss: true
 
-      - name: Restore coverage shard 3/4
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .euframe-cache/coverage-shards/shard-3/coverage-final.json
-          key: vitest-coverage-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}-shard-3
-          fail-on-cache-miss: true
-
-      - name: Restore coverage shard 4/4
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .euframe-cache/coverage-shards/shard-4/coverage-final.json
-          key: vitest-coverage-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}-shard-4
-          fail-on-cache-miss: true
-
       - name: Merge coverage and enforce thresholds
         run: >-
           npm run test:coverage:merge --
-          --expected-shards 4
+          --expected-shards 2
           .euframe-cache/coverage-shards/shard-1/coverage-final.json
           .euframe-cache/coverage-shards/shard-2/coverage-final.json
-          .euframe-cache/coverage-shards/shard-3/coverage-final.json
-          .euframe-cache/coverage-shards/shard-4/coverage-final.json
 
   build:
     name: Build production bundle
@@ -333,7 +317,7 @@ jobs:
           key: nuxt-output-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
 
   browser:
-    name: Browser tests (${{ matrix.shard }}/16)
+    name: Browser tests (${{ matrix.shard }}/8)
     needs: [browser-gate, build]
     if: needs.browser-gate.outputs.run_browser == 'true'
     runs-on: ubuntu-latest
@@ -341,7 +325,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -457,7 +441,8 @@ jobs:
       - name: End-to-end tests
         env:
           EUFRAME_E2E_SKIP_BUILD: '1'
-        run: npm run test:e2e -- --shard=${{ matrix.shard }}/16
+          EUFRAME_E2E_WORKERS: '3'
+        run: npm run test:e2e -- --shard=${{ matrix.shard }}/8
 
       - name: Preserve browser failure reports
         if: failure() || cancelled()
