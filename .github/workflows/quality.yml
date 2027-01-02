@@ -101,6 +101,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Verify branch protection config
+        run: npm run check:branch-protection
+
       - name: Audit dependencies
         run: npm run audit:dependencies
 
