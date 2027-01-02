@@ -4,3 +4,6 @@ pre-commit:
     eslint:
       glob: '*.{js,mjs,ts,vue}'
       run: node scripts/ensure-eslint-config.mjs && npx eslint --max-warnings=0 --no-warn-ignored {staged_files}
+    branch-protection:
+      glob: '{.github/rulesets/**,.github/workflows/quality.yml,scripts/check-branch-protection.mjs}'
+      run: node scripts/check-branch-protection.mjs
