@@ -72,17 +72,44 @@ const BUSINESS_DATE_PRESETS: Record<Exclude<BusinessDatePreset, 'isoDate' | 'iso
   }
 }
 
+export interface BusinessDateParts {
+  year: string
+  month: string
+  day: string
+  hour: string
+  minute: string
+}
+
+const businessDatePartsFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: BUSINESS_TIME_ZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23'
+})
+
+export function getBusinessDateParts(date: Date): BusinessDateParts {
+  let year = ''
+  let month = ''
+  let day = ''
+  let hour = ''
+  let minute = ''
+  for (const part of businessDatePartsFormatter.formatToParts(date)) {
+    if (part.type === 'year') year = part.value
+    else if (part.type === 'month') month = part.value
+    else if (part.type === 'day') day = part.value
+    else if (part.type === 'hour') hour = part.value
+    else if (part.type === 'minute') minute = part.value
+  }
+  return { year, month, day, hour, minute }
+}
+
 function formatBusinessIsoParts(date: Date, withTime: boolean): string {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: BUSINESS_TIME_ZONE,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    ...(withTime ? { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' } : {})
-  }).formatToParts(date)
-  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find(item => item.type === type)?.value ?? ''
-  const datePart = `${part('year')}-${part('month')}-${part('day')}`
-  return withTime ? `${datePart} ${part('hour')}:${part('minute')}` : datePart
+  const { year, month, day, hour, minute } = getBusinessDateParts(date)
+  const datePart = `${year}-${month}-${day}`
+  return withTime ? `${datePart} ${hour}:${minute}` : datePart
 }
 
 export function formatBusinessTimestamp(

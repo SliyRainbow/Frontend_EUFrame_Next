@@ -5,31 +5,23 @@
  * 同一条动态在服务端渲染与客户端水合时必须算出同一个字符串，否则会触发水合不匹配。
  * 词语走 i18n；数字与日期解析规则沿用 `utils/messageTime.ts` 的约定。
  */
+import { getBusinessDateParts } from './dateTime'
 import { parseMessageDate } from './messageTime'
 
-const BUSINESS_TIME_ZONE = 'Asia/Shanghai'
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
 
 export type RelativeTimeTranslator = (key: string, values?: Record<string, unknown>) => string
 
 function calendar(date: Date) {
-  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
-    timeZone: BUSINESS_TIME_ZONE,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23'
-  }).formatToParts(date).map(part => [part.type, part.value]))
+  const { year, month, day, hour, minute } = getBusinessDateParts(date)
   return {
-    year: parts.year ?? '',
-    month: parts.month ?? '',
-    day: parts.day ?? '',
-    time: `${parts.hour}:${parts.minute}`,
+    year,
+    month,
+    day,
+    time: `${hour}:${minute}`,
     /** 按业务时区的日期序号，用来判断「昨天」 */
-    dayIndex: Math.floor(Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day)) / (24 * HOUR))
+    dayIndex: Math.floor(Date.UTC(Number(year), Number(month) - 1, Number(day)) / (24 * HOUR))
   }
 }
 
