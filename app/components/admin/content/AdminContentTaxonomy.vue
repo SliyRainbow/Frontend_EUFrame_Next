@@ -5,10 +5,9 @@
  * - 顶层父行固定承载五大内容主分区（视频 / 音乐 / 文学 / 图集 / 游戏），支持折叠展开与行内直接「+ 添加子分类」；
  * - 下层缩进承载一级子分类与二级细分分类，支持折叠子级、行内「+ 添加子分类 / 编辑 / 启停 / 删除（仅无引用叶子节点）」。
  */
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n, useRoute, useRouter, useRuntimeConfig } from '#imports'
 import PageHeader from '../../ui/PageHeader.vue'
-import AdminIconPicker from '../AdminIconPicker.vue'
 import AdminListToolbar, { type AdminToolbarTab } from '../AdminListToolbar.vue'
 import StatusBadge from '../../ui/StatusBadge.vue'
 import DataTable, { type AdminTableColumn } from '../DataTable.vue'
@@ -28,6 +27,8 @@ import {
 } from '../../../features/content/api/taxonomyAdmin'
 import type { ContentTaxonomyTerm, ContentType } from '../../../features/content/api/taxonomy'
 import { ApiError } from '../../../services/http'
+
+const AdminIconPicker = defineAsyncComponent(() => import('../AdminIconPicker.vue'))
 
 const CONTENT_TYPES: readonly ContentType[] = ['VIDEO', 'MUSIC', 'LITERATURE', 'GALLERY', 'GAME']
 
