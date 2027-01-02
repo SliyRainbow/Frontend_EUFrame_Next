@@ -27,7 +27,7 @@ import {
   type AdminForumReplyItem,
   type AdminForumReplyStatus
 } from '../../../features/forum/api/admin'
-import { isValidId, routeParamId } from '../../../utils/id'
+import { routeQueryId, routeQueryText } from '../../../utils/id'
 import { formatBusinessTimestamp } from '../../../utils/dateTime'
 
 const props = withDefaults(defineProps<{
@@ -49,25 +49,19 @@ const feedback = useFeedback()
 const handleError = useAdminErrorHandler()
 
 function parseStatusQuery(raw: unknown): AdminForumReplyStatus {
-  const value = typeof raw === 'string' ? raw.trim().toUpperCase() : ''
+  const value = routeQueryText(raw).toUpperCase()
   return value === 'DELETED' ? 'DELETED' : 'PUBLISHED'
-}
-
-function queryId(key: 'topicId' | 'userId'): string {
-  if (!props.syncQuery) return ''
-  const value = routeParamId(route.query[key] as string | string[] | undefined)
-  return isValidId(value) ? value : ''
 }
 
 const status = ref<AdminForumReplyStatus>(
   props.syncQuery ? parseStatusQuery(route.query.status) : 'PUBLISHED'
 )
 const keywordInput = ref(
-  props.syncQuery ? routeParamId(route.query.keyword as string | undefined) : ''
+  props.syncQuery ? routeQueryText(route.query.keyword) : ''
 )
 const keyword = ref(keywordInput.value)
-const topicId = ref(queryId('topicId'))
-const userId = ref(queryId('userId'))
+const topicId = ref(props.syncQuery ? routeQueryId(route.query.topicId) : '')
+const userId = ref(props.syncQuery ? routeQueryId(route.query.userId) : '')
 
 const rememberedTopicTitles = ref<Record<string, string>>({})
 const rememberedUserNames = ref<Record<string, string>>({})

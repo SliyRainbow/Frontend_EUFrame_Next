@@ -28,7 +28,7 @@ import { refundConclusions, type RefundConclusion } from '../../../features/comm
 import type { CashPayment } from '../../../features/commerce/model/orderAdmin'
 import { adminRefundValueLabel, formatOrderTime } from '../../../features/commerce/presentation/order'
 import { useMoneyFormatter } from '../../../composables/commerce/useMoneyFormatter'
-import { routeParamId } from '../../../utils/id'
+import { routeQueryText } from '../../../utils/id'
 
 const PAGE = 'admin.refunds'
 const PAGE_SIZE = 20
@@ -46,7 +46,7 @@ const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
 
 function tabFromQuery(): Tab {
-  const value = routeParamId(route.query.tab as string | string[] | undefined)
+  const value = routeQueryText(route.query.tab)
   return (TABS as readonly string[]).includes(value) ? value as Tab : 'unknown'
 }
 

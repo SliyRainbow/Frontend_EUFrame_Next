@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { routeParamId, routeQueryText, routeQueryValue } from '../../../app/utils/id'
+import { routeParamId, routeQueryId, routeQueryText, routeQueryValue } from '../../../app/utils/id'
 
 describe('route query and param helpers', () => {
   describe('routeQueryValue', () => {
@@ -53,6 +53,35 @@ describe('route query and param helpers', () => {
     it('returns empty string rather than fallback when given an empty or whitespace-only string', () => {
       expect(routeQueryText('', 'fallback')).toBe('')
       expect(routeQueryText('   ', 'fallback')).toBe('')
+    })
+  })
+
+  describe('routeQueryId', () => {
+    it('returns trimmed positive decimal ID strings', () => {
+      expect(routeQueryId('42')).toBe('42')
+      expect(routeQueryId('  12345  ')).toBe('12345')
+      expect(routeQueryId('9007199254740993')).toBe('9007199254740993')
+    })
+
+    it('unwraps the first element when given an array', () => {
+      expect(routeQueryId([' 99 ', '100'])).toBe('99')
+      expect(routeQueryId(['abc', '100'])).toBe('')
+      expect(routeQueryId([null, '100'])).toBe('')
+      expect(routeQueryId([])).toBe('')
+    })
+
+    it('returns empty string for invalid ID strings and non-strings', () => {
+      expect(routeQueryId('')).toBe('')
+      expect(routeQueryId('   ')).toBe('')
+      expect(routeQueryId('0')).toBe('')
+      expect(routeQueryId('01')).toBe('')
+      expect(routeQueryId('-1')).toBe('')
+      expect(routeQueryId('12.3')).toBe('')
+      expect(routeQueryId('12abc')).toBe('')
+      expect(routeQueryId(null)).toBe('')
+      expect(routeQueryId(undefined)).toBe('')
+      expect(routeQueryId(42)).toBe('')
+      expect(routeQueryId({})).toBe('')
     })
   })
 

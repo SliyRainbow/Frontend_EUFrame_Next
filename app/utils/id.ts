@@ -29,3 +29,8 @@ export function routeQueryText(value: unknown, fallback = ''): string {
 export function isValidId(value: string): boolean {
   return /^[1-9]\d*$/.test(value)
 }
+
+export function routeQueryId(value: unknown): string {
+  const text = routeQueryText(value)
+  return isValidId(text) ? text : ''
+}
