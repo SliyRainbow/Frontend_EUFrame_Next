@@ -6,7 +6,8 @@ import {
   BUSINESS_TIME_ZONE,
   formatBusinessDate,
   formatBusinessDateTime,
-  formatBusinessTimestamp
+  formatBusinessTimestamp,
+  getBusinessDateParts
 } from '../../app/utils/dateTime'
 
 describe('business dateTime formatting', () => {
@@ -24,6 +25,30 @@ describe('business dateTime formatting', () => {
     // 2026-05-01T15:59:00Z -> still 2026-05-01 23:59 in Asia/Shanghai
     expect(formatBusinessTimestamp('2026-05-01T15:59:00Z', { preset: 'isoDate' })).toBe('2026-05-01')
     expect(formatBusinessTimestamp('2026-05-01T15:59:00Z', { preset: 'isoDateTime' })).toBe('2026-05-01 23:59')
+  })
+
+  it('extracts zero-padded business date parts including 00 midnight under h23', () => {
+    expect(getBusinessDateParts(new Date('2026-12-31T16:00:00Z'))).toEqual({
+      year: '2027',
+      month: '01',
+      day: '01',
+      hour: '00',
+      minute: '00'
+    })
+    expect(getBusinessDateParts(new Date('2026-05-01T16:05:00Z'))).toEqual({
+      year: '2026',
+      month: '05',
+      day: '02',
+      hour: '00',
+      minute: '05'
+    })
+    expect(getBusinessDateParts(new Date('2026-05-01T15:59:00Z'))).toEqual({
+      year: '2026',
+      month: '05',
+      day: '01',
+      hour: '23',
+      minute: '59'
+    })
   })
 
   it('keeps formatBusinessDate and formatBusinessDateTime backward-compatible', () => {

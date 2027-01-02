@@ -1,4 +1,5 @@
-const BUSINESS_TIME_ZONE = 'Asia/Shanghai'
+import { getBusinessDateParts } from './dateTime'
+
 const BUSINESS_OFFSET_MINUTES = 8 * 60
 
 const localDateTimePattern = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?$/
@@ -33,27 +34,11 @@ export function parseMessageDate(value: string | null | undefined): Date | null 
   return Number.isFinite(timestamp) ? new Date(timestamp) : null
 }
 
-function parts(date: Date): Record<string, string> {
-  return Object.fromEntries(
-    new Intl.DateTimeFormat('en-CA', {
-      timeZone: BUSINESS_TIME_ZONE,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23'
-    }).formatToParts(date)
-      .filter(part => part.type !== 'literal')
-      .map(part => [part.type, part.value])
-  )
-}
-
 export function formatMessageTime(value: string | null | undefined, now = new Date()): string {
   const date = parseMessageDate(value)
   if (!date) return ''
-  const current = parts(now)
-  const message = parts(date)
+  const current = getBusinessDateParts(now)
+  const message = getBusinessDateParts(date)
   if (message.year === current.year && message.month === current.month && message.day === current.day) {
     return `${message.hour}:${message.minute}`
   }
