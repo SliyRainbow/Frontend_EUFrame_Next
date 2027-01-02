@@ -34,7 +34,6 @@ const peekHovered = ref(false)
 const characterStyle = shallowRef<Record<string, string> | null>(null)
 const signStyle = shallowRef<Record<string, string> | null>(null)
 
-let resizeFrame = 0
 let signAlpha = 0
 let peekHoverAmount = 0
 let lastSignKey = ''
@@ -253,28 +252,6 @@ function handleWindowKeydown(event: KeyboardEvent) {
   }
 }
 
-function cancelScheduledResize() {
-  if (resizeFrame) {
-    cancelAnimationFrame(resizeFrame)
-    resizeFrame = 0
-  }
-}
-
-function handleWindowResize() {
-  if (runtime.isDisposed() || resizeFrame) return
-  let ranSynchronously = false
-  const frameId = requestAnimationFrame(() => {
-    ranSynchronously = true
-    resizeFrame = 0
-    if (runtime.isDisposed()) return
-    runtime.syncSize()
-    if (phase.value === 'ready') runtime.drawFrame()
-  })
-  if (!ranSynchronously) {
-    resizeFrame = frameId
-  }
-}
-
 watch([() => companion.signState.value, signFocused, () => companion.collapsed.value], () => {
   if (phase.value === 'ready' && syncRendererSign()) {
     runtime.wakeLoop()
@@ -318,7 +295,6 @@ watch(assistantVisible, (open) => {
 onMounted(() => {
   window.addEventListener('pointerdown', handleWindowPointerDown, { passive: true })
   window.addEventListener('keydown', handleWindowKeydown)
-  window.addEventListener('resize', handleWindowResize, { passive: true })
 
   if (!companion.workspaceHidden.value) {
     const idleRun = window.requestIdleCallback ?? ((cb: () => void) => setTimeout(cb, 180))
@@ -333,10 +309,8 @@ onMounted(() => {
 onBeforeUnmount(() => {
   lastSignKey = ''
   signDirty = false
-  cancelScheduledResize()
   window.removeEventListener('pointerdown', handleWindowPointerDown)
   window.removeEventListener('keydown', handleWindowKeydown)
-  window.removeEventListener('resize', handleWindowResize)
 })
 </script>
 

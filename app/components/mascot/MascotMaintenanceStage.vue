@@ -5,7 +5,7 @@
  * 复用站内 SG1 Live2D 渲染管线将「维护中」提示直接绘制于手持木牌，支持目光跟随与轻点互动；
  * 在 SSR 首帧或无 WebGL 环境下自动回退至同构静态立绘与木牌文案，保持零布局抖动。
  */
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import type { MascotGesture, MascotSignValue } from '../../features/mascot/engine/types'
 import { useMascotPointerTracking } from '../../composables/mascot/useMascotPointerTracking'
 import { useMascotRuntime } from '../../composables/mascot/useMascotRuntime'
@@ -26,7 +26,6 @@ const IDLE_AFTER_MS = 2500
 
 const stageEl = ref<HTMLElement | null>(null)
 const canvasEl = ref<HTMLCanvasElement | null>(null)
-let resizeFrame = 0
 
 const signValue = computed<MascotSignValue>(() => ({
   title: props.signTitle,
@@ -83,28 +82,6 @@ function nudge(gesture: MascotGesture = 'nod') {
 
 defineExpose({ nudge })
 
-function cancelScheduledResize() {
-  if (resizeFrame) {
-    cancelAnimationFrame(resizeFrame)
-    resizeFrame = 0
-  }
-}
-
-function handleResize() {
-  if (runtime.isDisposed() || resizeFrame) return
-  let ranSynchronously = false
-  const frameId = requestAnimationFrame(() => {
-    ranSynchronously = true
-    resizeFrame = 0
-    if (runtime.isDisposed()) return
-    runtime.syncSize()
-    if (phase.value === 'ready') runtime.drawFrame()
-  })
-  if (!ranSynchronously) {
-    resizeFrame = frameId
-  }
-}
-
 function handleTap() {
   nudge('greet')
   emit('tap')
@@ -120,13 +97,7 @@ watch(signValue, () => {
 })
 
 onMounted(() => {
-  window.addEventListener('resize', handleResize, { passive: true })
   void runtime.load()
-})
-
-onBeforeUnmount(() => {
-  cancelScheduledResize()
-  window.removeEventListener('resize', handleResize)
 })
 </script>
 
