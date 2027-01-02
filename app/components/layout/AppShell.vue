@@ -8,7 +8,12 @@ import GlobalAnnouncement from './GlobalAnnouncement.vue'
 import type { AppShellMode, NavigationGroup } from '../../types/layout'
 import { navigationGroups as defaultGroups } from '../../config/navigation'
 import { useDialogFocusTrap } from '../../composables/ui/useDialogFocusTrap'
-import { useSidebarState } from '../../composables/ui/useSidebarState'
+import {
+  SIDEBAR_TRANSITION_END_EVENT,
+  SIDEBAR_TRANSITION_START_EVENT,
+  isSidebarTransitioning,
+  useSidebarState
+} from '../../composables/ui/useSidebarState'
 import { provideFooterDock } from '../../composables/ui/useFooterDock'
 import { provideScrollPadding } from '../../composables/ui/useScrollPadding'
 import { prefersReducedMotion } from '../../composables/ui/useReducedMotion'
@@ -146,9 +151,9 @@ function finishSidebarTransition() {
     sidebarTransitionTimer = null
   }
   clearSidebarCulledElements()
-  if (typeof document !== 'undefined' && document.documentElement.dataset.sidebarTransitioning) {
+  if (isSidebarTransitioning()) {
     delete document.documentElement.dataset.sidebarTransitioning
-    window.dispatchEvent(new CustomEvent('euframe:sidebar-transition-end'))
+    window.dispatchEvent(new CustomEvent(SIDEBAR_TRANSITION_END_EVENT))
   }
 }
 
@@ -164,7 +169,7 @@ function toggleDesktopSidebar() {
     if (!reduced) {
       cullOffscreenCardsForSidebarTransition()
       document.documentElement.dataset.sidebarTransitioning = 'true'
-      window.dispatchEvent(new CustomEvent('euframe:sidebar-transition-start'))
+      window.dispatchEvent(new CustomEvent(SIDEBAR_TRANSITION_START_EVENT))
       if (sidebarTransitionTimer !== null) clearTimeout(sidebarTransitionTimer)
       sidebarTransitionTimer = setTimeout(finishSidebarTransition, 360)
     }
