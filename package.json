@@ -16,6 +16,7 @@
     "postinstall": "node scripts/patch-import-plugin.mjs && node scripts/patch-sockjs-lifecycle.mjs && nuxt prepare",
     "prepare": "node scripts/install-lefthook.mjs",
     "audit:dependencies": "node scripts/audit-dependencies.mjs",
+    "check:branch-protection": "node scripts/check-branch-protection.mjs",
     "prelint": "node scripts/ensure-eslint-config.mjs",
     "lint": "eslint . --max-warnings=0",
     "lint:fix": "eslint . --fix",
