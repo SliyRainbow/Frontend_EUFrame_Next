@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
 import { useI18n, useRoute, navigateTo } from '#imports'
 import UMdMenu, { type UMdMenuItem } from '../../components/ui/UMdMenu.vue'
 import LoadErrorState from '../../components/ui/LoadErrorState.vue'
@@ -23,7 +23,7 @@ import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { useCurrentUserProfile } from '../../composables/user/useCurrentUserProfile'
 import { useSeo } from '../../composables/ui/useSeo'
 import { usePageLoadState } from '../../composables/ui/usePageLoadState'
-import { useReducedMotion } from '../../composables/ui/useReducedMotion'
+import { usePillIndicator } from '../../composables/ui/usePillIndicator'
 import { useStickySidebar } from '../../composables/ui/useStickySidebar'
 import { canPostToForumBoard } from '../../features/forum/model/topicWriting'
 import type { ForumTopicDetail, ForumTopicFilter, ForumTopicSort } from '../../features/forum/api/forum'
@@ -221,70 +221,18 @@ async function onFollowBoard() {
   if (currentBoard.value) await directory.setFollowing(currentBoard.value.slug, !currentBoard.value.followed)
 }
 
-interface PillIndicatorRect {
-  x: number
-  y: number
-  width: number
-  height: number
-}
-
-const reducedMotion = useReducedMotion()
 const forumSidebarRef = ref<HTMLElement | null>(null)
 const { stickySidebarStyle: forumSidebarStyle } = useStickySidebar(forumSidebarRef)
 const filtersRef = ref<HTMLElement | null>(null)
-const filterIndicator = ref<PillIndicatorRect | null>(null)
-const filterIndicatorAnimated = ref(false)
+const filterIndicator = usePillIndicator(filtersRef, {
+  activeSelector: 'button[aria-pressed="true"]',
+  scrollActiveIntoView: true
+})
 const feedTransitioned = ref(false)
 const feedMotionKey = computed(() => `${activeBoard.value ?? 'all'}:${activeFilter.value}:${sort.value}:${activeSubject.value ?? ''}`)
 
-function syncFilterIndicator(animate = false) {
-  const container = filtersRef.value
-  const active = container?.querySelector<HTMLElement>('button[aria-pressed="true"]')
-  if (!container || !active || active.offsetWidth <= 0 || active.offsetHeight <= 0) {
-    filterIndicator.value = null
-    filterIndicatorAnimated.value = false
-    return
-  }
-  const next = { x: active.offsetLeft, y: active.offsetTop, width: active.offsetWidth, height: active.offsetHeight }
-  filterIndicatorAnimated.value = animate && filterIndicator.value !== null && !reducedMotion.value
-  filterIndicator.value = next
-  if (animate && container.scrollWidth > container.clientWidth + 1) {
-    const targetLeft = Math.max(0, next.x - (container.clientWidth - next.width) / 2)
-    container.scrollTo?.({ left: targetLeft, behavior: reducedMotion.value ? 'auto' : 'smooth' })
-  }
-}
-
-function pillIndicatorStyle(rect: PillIndicatorRect | null): Record<string, string> | undefined {
-  if (!rect) return undefined
-  return {
-    width: `${rect.width}px`,
-    height: `${rect.height}px`,
-    transform: `translate3d(${rect.x}px, ${rect.y}px, 0)`
-  }
-}
-
-let resizeObserver: ResizeObserver | undefined
-function observeFilters() {
-  if (!resizeObserver) return
-  resizeObserver.disconnect()
-  if (filtersRef.value) resizeObserver.observe(filtersRef.value)
-}
-
-onMounted(() => {
-  syncFilterIndicator(false)
-  if (typeof ResizeObserver !== 'undefined') {
-    resizeObserver = new ResizeObserver(() => syncFilterIndicator(false))
-    observeFilters()
-  }
-})
-onBeforeUnmount(() => resizeObserver?.disconnect())
-
-watch(filtersRef, () => {
-  observeFilters()
-  syncFilterIndicator(false)
-})
 watch([activeFilter, () => visibleFilters.value.length], () => {
-  void nextTick(() => syncFilterIndicator(true))
+  void nextTick(() => filterIndicator.sync(true))
 })
 watch(feedMotionKey, () => { feedTransitioned.value = true })
 </script>
@@ -377,17 +325,17 @@ watch(feedMotionKey, () => { feedTransitioned.value = true })
               ref="filtersRef"
               data-testid="forum-filter-tabs"
               class="forum-toolbar__filters"
-              :class="{ 'has-indicator': filterIndicator !== null }"
+              :class="{ 'has-indicator': filterIndicator.rect.value !== null }"
               role="group"
               :aria-label="t('forum.feed.filter')"
             >
               <span
-                v-if="filterIndicator"
+                v-if="filterIndicator.rect.value"
                 data-testid="forum-filter-indicator"
                 aria-hidden="true"
                 class="forum-toolbar__filter-indicator"
-                :class="{ 'forum-toolbar__filter-indicator--animated': filterIndicatorAnimated }"
-                :style="pillIndicatorStyle(filterIndicator)"
+                :class="{ 'forum-toolbar__filter-indicator--animated': filterIndicator.animated.value }"
+                :style="filterIndicator.style.value"
               />
               <button
                 v-for="filter in visibleFilters"
