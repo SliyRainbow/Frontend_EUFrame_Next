@@ -5,7 +5,6 @@ import AppFooter from './AppFooter.vue'
 import AppSidebar from './AppSidebar.vue'
 import AppTopbar from './AppTopbar.vue'
 import GlobalAnnouncement from './GlobalAnnouncement.vue'
-import MiniPlayerBar from './MiniPlayerBar.vue'
 import type { AppShellMode, NavigationGroup } from '../../types/layout'
 import { navigationGroups as defaultGroups } from '../../config/navigation'
 import { useDialogFocusTrap } from '../../composables/ui/useDialogFocusTrap'
@@ -17,8 +16,10 @@ import { useThemeEditor } from '../../composables/theme/useThemeEditor'
 import { useUserTheme } from '../../composables/theme/useUserTheme'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { useAuthDialog } from '../../composables/auth/useAuthDialog'
+import { useMusicPlayer } from '../../composables/music/useMusicPlayer'
 
 const MascotCompanion = defineAsyncComponent(() => import('../mascot/MascotCompanion.vue'))
+const MiniPlayerBar = defineAsyncComponent(() => import('./MiniPlayerBar.vue'))
 const ThemeEditorPanel = defineAsyncComponent(() => import('../theme/ThemeEditorPanel.vue'))
 
 /**
@@ -212,8 +213,17 @@ onMounted(() => {
 // 从手机侧栏的用户菜单打开主题编辑器：侧栏抽屉一并收起
 const themeEditor = useThemeEditor()
 const { authDialog } = useAuthDialog()
+const musicPlayer = useMusicPlayer()
+const miniPlayerMounted = ref(false)
 watch(themeEditor.open, (open) => { if (open) closeMobileSidebar() })
 watch(authDialog, ({ open }) => { if (open) closeMobileSidebar() })
+watch(
+  () => Boolean(musicPlayer.meta.value) && musicPlayer.queue.value.length > 0,
+  (hasQueuedTrack) => {
+    if (hasQueuedTrack) miniPlayerMounted.value = true
+  },
+  { immediate: true }
+)
 
 const MOBILE_SIDEBAR_DRAWER_ID = 'mobile-sidebar-drawer'
 const MOBILE_DRAWER_UNMOUNT_FALLBACK_MS = 260
@@ -385,7 +395,7 @@ function skipToMainContent(event: MouseEvent) {
       <!-- 全局迷你播放条按页脚可见高度避让；管理后台保持纯净工作区，不挂载前台娱乐浮层 -->
       <ClientOnly>
         <MascotCompanion v-if="shellMode !== 'admin' && siteSettings.isModuleEnabled('mascot')" />
-        <MiniPlayerBar v-if="shellMode !== 'admin'" />
+        <MiniPlayerBar v-if="shellMode !== 'admin' && miniPlayerMounted" />
         <!-- 主题编辑器：仅在用户实际唤起编辑或存在草稿且模块启用时按需加载挂载 -->
         <ThemeEditorPanel v-if="shellMode !== 'admin' && shellMode !== 'merchant' && siteSettings.isModuleEnabled('userTheme') && (themeEditor.open.value || Boolean(themeEditor.draft.value))" />
       </ClientOnly>

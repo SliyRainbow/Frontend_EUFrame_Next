@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h, nextTick, ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetNuxtAppMock } from '#imports'
@@ -350,7 +350,8 @@ describe('AppShell scroll-padding offset registry (WCAG 2.2 SC 2.4.11 / C43)', (
       // Start playback -> MiniPlayerBar becomes visible on desktop (bottom: 3.5rem + 0.75rem buffer = 4.25rem)
       const runtime = mockState.runtime!
       runtime.meta.value = fakeMusicRuntime(undefined, { artist: 'Artist' }).meta.value
-      await nextTick()
+      await vi.dynamicImportSettled()
+      await flushPromises()
       const playerEl = wrapper.get('[data-testid="mini-player-bar"]').element as HTMLElement
       setElementHeight(playerEl, 52)
       resizeMock.triggerAll()
