@@ -163,4 +163,24 @@ describe('ProductGalleryUploader unified images and showcase video', () => {
     expect(wrapper.get('[data-testid="product-gallery-upload-error"]').text()).toBeTruthy()
     expect(wrapper.emitted('update:modelValue')).toEqual([[['/api/v1/media/good/content']]])
   })
+
+  it('hides broken preview images after an error event and falls back to the placeholder icon', async () => {
+    const wrapper = mount(ProductGalleryUploader, {
+      props: {
+        modelValue: ['/api/v1/media/broken/content', '/api/v1/media/ok/content']
+      },
+      global
+    })
+
+    const firstTile = wrapper.get('[data-testid="merchant-product-image-tile-0"]')
+    const secondTile = wrapper.get('[data-testid="merchant-product-image-tile-1"]')
+    expect(firstTile.find('img').exists()).toBe(true)
+    expect(secondTile.find('img').exists()).toBe(true)
+
+    await firstTile.get('img').trigger('error')
+
+    expect(firstTile.find('img').exists()).toBe(false)
+    expect(firstTile.find('[data-icon="i-lucide-image-off"]').exists()).toBe(true)
+    expect(secondTile.find('img').exists()).toBe(true)
+  })
 })

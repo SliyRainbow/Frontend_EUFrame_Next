@@ -226,6 +226,40 @@ describe('AdminCommerceProductsPage · review detail', () => {
     // 审核队列之外没有通过/驳回可点
     expect(wrapper.find('[data-testid="admin-product-detail-approve"]').exists()).toBe(false)
   })
+
+  it('drops failed gallery images, falls back to cover, and resets failed state when switching products', async () => {
+    api.fetchAdminProducts.mockResolvedValue(pageOf([
+      product({
+        id: '1',
+        title: '商品一',
+        coverUrl: 'https://cdn.example.com/cover.png',
+        imageUrls: ['https://cdn.example.com/broken.png', 'https://cdn.example.com/ok.png']
+      }),
+      product({
+        id: '2',
+        title: '商品二',
+        coverUrl: null,
+        imageUrls: ['https://cdn.example.com/broken.png']
+      })
+    ]))
+    const wrapper = mount(ProductsPage, { global })
+    await flushPromises()
+
+    await wrapper.get('[data-testid="admin-products-view-1"]').trigger('click')
+    await settleAsyncDetail()
+    expect(wrapper.get('[data-testid="admin-product-detail-main-image"]').attributes('href')).toBe('https://cdn.example.com/broken.png')
+
+    await wrapper.get('[data-testid="admin-product-detail-main-image"] img').trigger('error')
+    expect(wrapper.get('[data-testid="admin-product-detail-main-image"]').attributes('href')).toBe('https://cdn.example.com/ok.png')
+    expect(wrapper.find('[data-testid="admin-product-detail-gallery"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="admin-product-detail-main-image"] img').trigger('error')
+    expect(wrapper.get('[data-testid="admin-product-detail-main-image"]').attributes('href')).toBe('https://cdn.example.com/cover.png')
+
+    await wrapper.get('[data-testid="admin-product-detail"] .ui-dialog-btn--text').trigger('click')
+    await wrapper.get('[data-testid="admin-products-view-2"]').trigger('click')
+    expect(wrapper.get('[data-testid="admin-product-detail-main-image"]').attributes('href')).toBe('https://cdn.example.com/broken.png')
+  })
 })
 
 /**
