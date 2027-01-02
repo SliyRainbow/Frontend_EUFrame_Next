@@ -16,7 +16,7 @@ import ViewHistoryList from '../../components/recommendation/ViewHistoryList.vue
 import ModalDialog from '../../components/ui/ModalDialog.vue'
 import { useRecommendationPrivacy } from '../../composables/recommendation/useRecommendationPrivacy'
 import { useViewHistory } from '../../composables/recommendation/useViewHistory'
-import { useDebouncedTimer } from '../../composables/ui/useDebouncedTimer'
+import { useDebouncedKeywordSearch } from '../../composables/ui/useDebouncedKeywordSearch'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useSeo } from '../../composables/ui/useSeo'
 import {
@@ -40,14 +40,23 @@ const feedback = useFeedback()
 const history = useViewHistory()
 const privacy = useRecommendationPrivacy()
 const confirmingClear = ref(false)
-const keywordInput = ref('')
-const { schedule: scheduleSearch, cancel: cancelScheduledSearch } = useDebouncedTimer(SEARCH_DEBOUNCE_MS)
+const {
+  keywordInput,
+  onInput: onKeywordInput,
+  onSubmit: onKeywordSubmit,
+  setKeyword: setKeywordInput
+} = useDebouncedKeywordSearch({
+  delayMs: SEARCH_DEBOUNCE_MS,
+  maxLength: VIEW_HISTORY_MAX_KEYWORD_LENGTH,
+  onSearch: (keyword) => {
+    void history.setKeyword(keyword)
+  }
+})
 
 const { sessionKey } = useAuthSession()
 watch(sessionKey, () => {
   confirmingClear.value = false
-  cancelScheduledSearch()
-  keywordInput.value = ''
+  setKeywordInput('')
 }, { flush: 'sync' })
 
 const loadFailed = computed(() => history.error.value !== null)
@@ -62,32 +71,15 @@ function selectType(nextType: ViewHistoryMediaType | null) {
   void history.setType(nextType)
 }
 
-function onKeywordInput(value: string) {
-  const clamped = value.slice(0, VIEW_HISTORY_MAX_KEYWORD_LENGTH)
-  keywordInput.value = clamped
-  scheduleSearch(() => {
-    void history.setKeyword(clamped)
-  })
-}
-
-function onKeywordSubmit(value: string) {
-  cancelScheduledSearch()
-  const clamped = value.slice(0, VIEW_HISTORY_MAX_KEYWORD_LENGTH)
-  keywordInput.value = clamped
-  void history.setKeyword(clamped)
-}
-
 function resetFilters() {
-  cancelScheduledSearch()
-  keywordInput.value = ''
+  setKeywordInput('')
   void history.resetFilters()
 }
 
 async function confirmClear() {
   const removed = await history.clear()
   if (removed === null) return
-  cancelScheduledSearch()
-  keywordInput.value = ''
+  setKeywordInput('')
   confirmingClear.value = false
   feedback.success({ title: t('account.history.cleared', { count: removed }) })
 }
