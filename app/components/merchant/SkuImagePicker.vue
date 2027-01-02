@@ -6,11 +6,9 @@
  */
 import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useI18n } from '#imports'
-import ModalDialog from '../ui/ModalDialog.vue'
-import { useFileUpload } from '../../composables/ui/useFileUpload'
+import SkuImagePickerDialog from './SkuImagePickerDialog.vue'
 import type { MediaAssetSummary } from '../../features/media/model/asset'
 import { mediaAssetContentUrl } from '../../utils/mediaAssetUrl'
-import { resolveErrorMessage } from '../../utils/errorMessage'
 import { safeImageUrl } from '../../utils/safeUrl'
 
 const MediaAssetLibraryDialog = defineAsyncComponent(() => import('../content/editor/MediaAssetLibraryDialog.vue'))
@@ -32,17 +30,10 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const { upload, uploading, accept } = useFileUpload()
 
 const dialogOpen = ref(false)
 const libraryOpen = ref(false)
-const fileInput = ref<HTMLInputElement | null>(null)
-const error = ref<string | null>(null)
 const broken = ref(false)
-
-watch(uploading, (val) => {
-  emit('uploading-change', val)
-})
 
 const previewUrl = computed(() => {
   const safe = safeImageUrl(props.modelValue)
@@ -53,34 +44,9 @@ watch(() => props.modelValue, () => {
   broken.value = false
 })
 
-const validGalleryUrls = computed(() =>
-  [...new Set(props.galleryUrls.map(url => safeImageUrl(url)).filter(Boolean))]
-)
-
 function openPicker() {
   if (props.disabled) return
-  error.value = null
   dialogOpen.value = true
-}
-
-function triggerUpload() {
-  error.value = null
-  fileInput.value?.click()
-}
-
-async function onFilePicked(event: Event) {
-  const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
-  input.value = ''
-  if (!file) return
-  error.value = null
-  try {
-    const url = await upload(file, { visibility: 'public' })
-    emit('update:modelValue', url)
-    dialogOpen.value = false
-  } catch (err) {
-    error.value = resolveErrorMessage(err, t, 'merchant.products.editor.gallery.uploadFailed')
-  }
 }
 
 function openMediaLibrary() {
@@ -90,16 +56,6 @@ function openMediaLibrary() {
 
 function onLibraryPicked(asset: MediaAssetSummary) {
   emit('update:modelValue', mediaAssetContentUrl(asset.id))
-}
-
-function pickGalleryUrl(url: string) {
-  emit('update:modelValue', url)
-  dialogOpen.value = false
-}
-
-function clearImage() {
-  emit('update:modelValue', '')
-  dialogOpen.value = false
 }
 </script>
 
@@ -131,93 +87,16 @@ function clearImage() {
       </span>
     </button>
 
-    <ModalDialog
-      :open="dialogOpen"
-      icon="i-lucide-image-plus"
-      max-width="28rem"
-      :title="t('merchant.products.editor.skuImage.dialogTitle')"
-      :data-testid="`${testId}-dialog`"
+    <SkuImagePickerDialog
+      v-if="dialogOpen"
+      :model-value="modelValue"
+      :gallery-urls="galleryUrls"
+      :test-id="testId"
+      @update:model-value="emit('update:modelValue', $event)"
+      @uploading-change="emit('uploading-change', $event)"
+      @open-library="openMediaLibrary"
       @close="dialogOpen = false"
-    >
-      <div class="ui-dialog-form">
-        <p class="ui-dialog-lead">
-          {{ t('merchant.products.editor.skuImage.dialogHint') }}
-        </p>
-
-        <div class="flex flex-wrap gap-2">
-          <button
-            type="button"
-            :data-testid="`${testId}-upload`"
-            :disabled="uploading"
-            class="ui-dialog-btn ui-dialog-btn--tonal"
-            @click="triggerUpload"
-          >
-            {{ uploading ? t('common.loading') : t('merchant.products.editor.skuImage.uploadLocal') }}
-          </button>
-          <button
-            type="button"
-            :data-testid="`${testId}-library`"
-            :disabled="uploading"
-            class="ui-dialog-btn ui-dialog-btn--text"
-            @click="openMediaLibrary"
-          >
-            {{ t('merchant.products.editor.skuImage.pickFromLibrary') }}
-          </button>
-          <button
-            v-if="modelValue"
-            type="button"
-            :data-testid="`${testId}-clear`"
-            :disabled="uploading"
-            class="ui-dialog-btn ui-dialog-btn--text !text-[var(--md-sys-color-error)]"
-            @click="clearImage"
-          >
-            {{ t('merchant.products.editor.skuImage.clear') }}
-          </button>
-        </div>
-
-        <div v-if="validGalleryUrls.length" class="space-y-2 border-t border-[var(--md-sys-color-outline-variant)]/55 pt-3">
-          <p class="ui-dialog-field-label m-0">
-            {{ t('merchant.products.editor.skuImage.pickFromGallery') }}
-          </p>
-          <div class="grid grid-cols-5 gap-2">
-            <button
-              v-for="(url, index) in validGalleryUrls"
-              :key="url"
-              type="button"
-              :data-testid="`${testId}-gallery-${index}`"
-              :aria-label="t('merchant.products.editor.skuImage.selectGalleryImage', { index: index + 1 })"
-              :aria-pressed="modelValue === url"
-              class="aspect-square cursor-pointer overflow-hidden rounded-[var(--md-sys-shape-small)] border transition-colors"
-              :class="modelValue === url
-                ? 'border-[var(--md-sys-color-primary)] ring-2 ring-[var(--md-sys-color-primary)]/40'
-                : 'border-[var(--md-sys-color-outline-variant)] hover:border-[var(--md-sys-color-primary)]'"
-              @click="pickGalleryUrl(url)"
-            >
-              <img :src="url" alt="" class="size-full object-cover" loading="lazy">
-            </button>
-          </div>
-        </div>
-
-        <p v-if="error" role="alert" class="ui-dialog-error">
-          {{ error }}
-        </p>
-      </div>
-
-      <template #actions>
-        <button type="button" class="ui-dialog-btn ui-dialog-btn--text" @click="dialogOpen = false">
-          {{ t('common.cancel') }}
-        </button>
-      </template>
-    </ModalDialog>
-
-    <input
-      ref="fileInput"
-      type="file"
-      :accept="accept"
-      class="hidden"
-      :data-testid="`${testId}-file`"
-      @change="onFilePicked"
-    >
+    />
 
     <MediaAssetLibraryDialog
       v-if="libraryOpen"
