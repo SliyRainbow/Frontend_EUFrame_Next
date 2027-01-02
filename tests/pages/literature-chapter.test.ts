@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { httpFailure } from '../fixtures/api-problem'
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent } from 'vue'
@@ -589,6 +591,7 @@ describe('literature chapter reader page', () => {
 
     // Expand comments -> fetches work comments for article 9 and mounts CommentPanel
     await toggle.trigger('click')
+    await vi.dynamicImportSettled()
     await flushPromises()
     expect(toggle.attributes('aria-expanded')).toBe('true')
     expect(toggle.attributes('aria-controls')).toBe('literature-chapter-comments-panel')
@@ -609,6 +612,7 @@ describe('literature chapter reader page', () => {
 
     // Re-expand -> reuses already-loaded comments without refetching and restores aria-controls
     await toggle.trigger('click')
+    await vi.dynamicImportSettled()
     await flushPromises()
     expect(toggle.attributes('aria-expanded')).toBe('true')
     expect(toggle.attributes('aria-controls')).toBe('literature-chapter-comments-panel')
@@ -700,9 +704,20 @@ describe('literature chapter reader page', () => {
     expect(wrapper.find('[data-testid="comment-panel"]').exists()).toBe(false)
 
     await retryBtn.trigger('click')
+    await vi.dynamicImportSettled()
     await flushPromises()
     expect(attempt).toBe(2)
     expect(wrapper.find('[data-testid="comment-panel"]').exists()).toBe(true)
     wrapper.unmount()
+  })
+
+  it('lazy-loads CommentPanel via defineAsyncComponent behind the commentsOpen v-if guard', () => {
+    const source = readFileSync(
+      resolve(process.cwd(), 'app/pages/literature/[id]/chapters/[chapterId].vue'),
+      'utf8'
+    )
+    expect(source).not.toMatch(/^\s*import\s+[^\n]*CommentPanel\.vue/m)
+    expect(source).toContain('defineAsyncComponent(() => import(\'../../../../components/content/detail/CommentPanel.vue\'))')
+    expect(source).toMatch(/<div\b[^>]*\bv-if="commentsOpen"[^>]*\bid="literature-chapter-comments-panel"/s)
   })
 })
