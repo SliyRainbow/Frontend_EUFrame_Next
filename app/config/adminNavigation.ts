@@ -1,4 +1,4 @@
-import type { NavigationChild, NavigationGroup, NavigationItem } from '../types/layout'
+import type { NavigationChild, NavigationGroup, NavigationItem, WorkspaceBreadcrumbSegment } from '../types/layout'
 import { cleanRoutePath } from '../utils/routePath'
 import { adminSettingsCatalog, canEditAdminSetting, resolveAdminSettingsEntry } from './adminSettingsCatalog'
 
@@ -38,11 +38,7 @@ export interface AdminNavigationGroup extends NavigationGroup {
   items: AdminNavigationItem[]
 }
 
-export interface AdminBreadcrumbSegment {
-  key: string
-  labelKey: string
-  to?: string
-}
+export type AdminBreadcrumbSegment = WorkspaceBreadcrumbSegment
 
 export interface AdminCommandPageEntry {
   key: string

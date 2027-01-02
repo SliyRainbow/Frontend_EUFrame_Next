@@ -38,6 +38,20 @@ describe('root entry lazy-loading regression guards', () => {
     expect(source).toContain('defineAsyncComponent(() => import(\'./AdminCommandPalette.vue\'))')
   })
 
+  it('keeps backoffice navigation and settings schemas out of static imports in AppTopbar, AppShell, and default layout', () => {
+    for (const file of [
+      'app/components/layout/AppTopbar.vue',
+      'app/components/layout/AppShell.vue',
+      'app/layouts/default.vue'
+    ]) {
+      const source = readAppFile(file)
+      expect(source, file).not.toMatch(/^\s*import\s+[^\n]*adminNavigation\b/m)
+      expect(source, file).not.toMatch(/^\s*import\s+[^\n]*merchantNavigation\b/m)
+      expect(source, file).not.toMatch(/^\s*import\s+[^\n]*systemSettingsSchema\b/m)
+      expect(source, file).not.toMatch(/^\s*import\s+[^\n]*adminSettingsCatalog\b/m)
+    }
+  })
+
   it('keeps TopbarSearch out of static imports in AppTopbar.vue', () => {
     const source = readAppFile('app/components/layout/AppTopbar.vue')
     expect(source).not.toMatch(/^\s*import\s+[^\n]*TopbarSearch\.vue/m)

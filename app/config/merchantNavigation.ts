@@ -1,4 +1,4 @@
-import type { NavigationGroup } from '../types/layout'
+import type { NavigationGroup, WorkspaceBreadcrumbSegment } from '../types/layout'
 import { cleanRoutePath } from '../utils/routePath'
 
 /** 待发货角标的取数键；layout 用它把计数喂给侧栏（与后台举报角标同一机制）。 */
@@ -6,11 +6,7 @@ export const MERCHANT_PENDING_SHIPMENT_BADGE_KEY = 'merchant-pending-shipment'
 /** 售后待办角标（待答复 + 待确认收到退货）的取数键。 */
 export const MERCHANT_AFTER_SALE_BADGE_KEY = 'merchant-after-sale-todo'
 
-export interface MerchantBreadcrumbSegment {
-  key: string
-  labelKey: string
-  to?: string
-}
+export type MerchantBreadcrumbSegment = WorkspaceBreadcrumbSegment
 
 export interface MerchantCommandFieldSpec {
   key: string

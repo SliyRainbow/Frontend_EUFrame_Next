@@ -1,23 +1,20 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { preloadRouteComponents, useI18n, useRoute, useRouter } from '#imports'
+import { preloadRouteComponents, useI18n, useRouter } from '#imports'
 import CheckInPopover from './CheckInPopover.vue'
 import IconButton from '../ui/IconButton.vue'
-import { resolveAdminBreadcrumbs } from '../../config/adminNavigation'
-import { resolveMerchantBreadcrumbs } from '../../config/merchantNavigation'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useMerchantWorkspace } from '../../composables/commerce/useMerchantWorkspace'
 import { useMessageCenter } from '../../composables/message/useMessageCenter'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { useUserTheme } from '../../composables/theme/useUserTheme'
 import { showsTopbarAction, type TopbarAction } from '../../features/theme/model/layout'
-import type { AppShellMode } from '../../types/layout'
+import type { AppShellMode, WorkspaceBreadcrumbSegment } from '../../types/layout'
 
 const TopbarSearch = defineAsyncComponent(() => import('./TopbarSearch.vue'))
 const AdminCommandPalette = defineAsyncComponent(() => import('./AdminCommandPalette.vue'))
 
 const { t } = useI18n()
-const route = useRoute()
 const router = useRouter()
 const { isAuthenticated, isAdministrator } = useAuthSession()
 const { totalUnread, hasAnyUnread, connected, refreshUnreadTotal } = useMessageCenter()
@@ -27,10 +24,12 @@ const props = withDefaults(defineProps<{
   mode?: AppShellMode
   mobileSidebarOpen?: boolean
   mobileSidebarId?: string
+  breadcrumbs?: WorkspaceBreadcrumbSegment[]
 }>(), {
   mode: 'public',
   mobileSidebarOpen: false,
-  mobileSidebarId: 'mobile-sidebar-drawer'
+  mobileSidebarId: 'mobile-sidebar-drawer',
+  breadcrumbs: () => []
 })
 
 const mode = computed(() => props.mode ?? 'public')
@@ -38,11 +37,7 @@ const isAdmin = computed(() => mode.value === 'admin')
 const isMerchant = computed(() => mode.value === 'merchant')
 const isWorkspaceCommandMode = computed(() => isAdmin.value || isMerchant.value)
 const merchant = props.mode === 'merchant' ? useMerchantWorkspace() : null
-const workspaceBreadcrumbs = computed(() => {
-  if (isAdmin.value) return resolveAdminBreadcrumbs(route.fullPath || route.path, isAdministrator.value)
-  if (isMerchant.value) return resolveMerchantBreadcrumbs(route.path)
-  return []
-})
+const workspaceBreadcrumbs = computed(() => props.breadcrumbs ?? [])
 
 /** 前台顶栏上的快捷按钮，用户可以在主题里藏起来；后台、商户、创作者的顶栏不跟主题走。 */
 const theme = useUserTheme()
