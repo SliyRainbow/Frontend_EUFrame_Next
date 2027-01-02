@@ -17,14 +17,26 @@ export function provideFooterDock(
   let media: MediaQueryList | undefined
   let observer: ResizeObserver | undefined
   let actionsObserver: MutationObserver | undefined
+  let observedActionsTarget: HTMLElement | null = null
+  let scrollTarget: HTMLElement | null = null
+  let mounted = false
+  let activeListenersAttached = false
   let frame = 0
   let anchor = 0
 
   provide(footerTargetKey, computed(() => mobile.value ? actions.value : null))
 
+  function cancelPendingFrame() {
+    if (!frame) return
+    window.cancelAnimationFrame(frame)
+    frame = 0
+  }
+
   function reveal() {
     hidden.value = false
-    anchor = content.value?.scrollTop ?? 0
+    if (mobile.value && hasActions.value) {
+      anchor = content.value?.scrollTop ?? 0
+    }
   }
 
   function measure() {
@@ -58,6 +70,7 @@ export function provideFooterDock(
   }
 
   function onScroll() {
+    if (!mobile.value || !hasActions.value) return
     if (!frame) frame = window.requestAnimationFrame(updateScroll)
   }
 
@@ -65,29 +78,65 @@ export function provideFooterDock(
     if (event.key === 'Tab') reveal()
   }
 
-  onMounted(() => {
-    media = window.matchMedia('(max-width: 1023px)')
-    resize()
-    media.addEventListener('change', resize)
-    window.addEventListener('keydown', onKeydown)
-    content.value?.addEventListener('scroll', onScroll, { passive: true })
-    if (typeof ResizeObserver !== 'undefined') {
-      observer = new ResizeObserver(measure)
-      if (dock.value) observer.observe(dock.value)
-    }
-    if (typeof MutationObserver !== 'undefined' && actions.value) {
-      actionsObserver = new MutationObserver(measure)
-      actionsObserver.observe(actions.value, { childList: true })
-    }
-  })
-  watch(() => route.fullPath, reveal)
-  onBeforeUnmount(() => {
-    media?.removeEventListener('change', resize)
-    window.removeEventListener('keydown', onKeydown)
-    content.value?.removeEventListener('scroll', onScroll)
-    observer?.disconnect()
+  function syncActionsObserver() {
+    const target = mounted && mobile.value ? actions.value : null
+    if (target === observedActionsTarget && (target === null || actionsObserver)) return
     actionsObserver?.disconnect()
-    if (frame) window.cancelAnimationFrame(frame)
+    actionsObserver = undefined
+    observedActionsTarget = null
+    if (target && typeof MutationObserver !== 'undefined') {
+      actionsObserver = new MutationObserver(measure)
+      actionsObserver.observe(target, { childList: true })
+      observedActionsTarget = target
+    }
+  }
+
+  function syncActiveListeners() {
+    const active = mounted && mobile.value && hasActions.value
+    if (active) {
+      if (activeListenersAttached) return
+      window.addEventListener('keydown', onKeydown)
+      scrollTarget = content.value
+      scrollTarget?.addEventListener('scroll', onScroll, { passive: true })
+      if (typeof ResizeObserver !== 'undefined' && dock.value) {
+        observer = new ResizeObserver(measure)
+        observer.observe(dock.value)
+      }
+      anchor = content.value?.scrollTop ?? 0
+      activeListenersAttached = true
+      return
+    }
+    if (activeListenersAttached) {
+      window.removeEventListener('keydown', onKeydown)
+      scrollTarget?.removeEventListener('scroll', onScroll)
+      scrollTarget = null
+      observer?.disconnect()
+      observer = undefined
+      activeListenersAttached = false
+    }
+    cancelPendingFrame()
+    hidden.value = false
+  }
+
+  watch([mobile, actions], syncActionsObserver, { flush: 'sync' })
+  watch([mobile, hasActions], syncActiveListeners, { flush: 'sync' })
+  watch(() => route.fullPath, reveal)
+
+  onMounted(() => {
+    mounted = true
+    media = typeof window.matchMedia === 'function'
+      ? window.matchMedia('(max-width: 1023px)')
+      : undefined
+    resize()
+    syncActionsObserver()
+    syncActiveListeners()
+    media?.addEventListener('change', resize)
+  })
+  onBeforeUnmount(() => {
+    mounted = false
+    media?.removeEventListener('change', resize)
+    syncActionsObserver()
+    syncActiveListeners()
   })
 
   return { mobile, hasActions, hidden, height, reveal }
