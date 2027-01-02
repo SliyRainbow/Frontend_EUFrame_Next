@@ -14,6 +14,7 @@ import {
   type MaybeRefOrGetter,
   type Ref
 } from 'vue'
+import { useMediaQuery } from './useMediaQuery'
 
 export type ScrollPaddingEdge = 'top' | 'bottom'
 
@@ -158,8 +159,9 @@ export function useScrollPaddingOffset(
 
   const id = Symbol('scroll-padding-offset')
   const edge: ScrollPaddingEdge = options.edge ?? 'top'
-  const mediaMatches = ref(!options.mediaQuery)
-  let media: MediaQueryList | undefined
+  const mediaMatches = options.mediaQuery
+    ? useMediaQuery(options.mediaQuery, () => sync())
+    : ref(true)
   let observer: ResizeObserver | undefined
   let observedElement: HTMLElement | null = null
 
@@ -198,17 +200,7 @@ export function useScrollPaddingOffset(
     }
   }
 
-  function onMediaChange() {
-    mediaMatches.value = media?.matches ?? false
-    sync()
-  }
-
   onMounted(() => {
-    if (options.mediaQuery && typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
-      media = window.matchMedia(options.mediaQuery)
-      mediaMatches.value = media.matches
-      media.addEventListener('change', onMediaChange)
-    }
     if (typeof ResizeObserver !== 'undefined') {
       observer = new ResizeObserver(sync)
       reobserve()
@@ -236,7 +228,6 @@ export function useScrollPaddingOffset(
   })
 
   onBeforeUnmount(() => {
-    media?.removeEventListener('change', onMediaChange)
     observer?.disconnect()
     observedElement = null
     registry.clearOffset(edge, id)
