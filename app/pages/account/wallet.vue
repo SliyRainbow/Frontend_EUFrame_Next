@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { submitPaymentForm } from '../../features/commerce/api/paymentSubmit'
-import WalletRechargeDialog from '../../components/commerce/WalletRechargeDialog.vue'
 import type { OnlinePaymentChannel } from '../../features/commerce/api/paymentChannels'
 
 import EmptyState from '../../components/ui/EmptyState.vue'
@@ -9,7 +8,7 @@ import LoadErrorState from '../../components/ui/LoadErrorState.vue'
  * 钱包页面：组合资产概览、按会话隔离的流水和充值回执。
  * 按路由选择流水类型，首次仅加载当前标签；已加载标签的缓存仅在当前会话内复用。
  */
-import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRoute, useRouter, useRuntimeConfig } from '#imports'
 import WalletRechargeReceipt from '../../components/commerce/WalletRechargeReceipt.vue'
 import PaginationBar from '../../components/shared/PaginationBar.vue'
@@ -27,6 +26,8 @@ import { formatBusinessDateTime } from '../../utils/dateTime'
 import { createWalletRecharge, syncWalletRecharge, type WalletRecharge } from '../../features/commerce/api/walletRecharge'
 import { formatMoneyAmount, formatIntegerAmount, normalizeAmount, compareAmounts } from '../../utils/amount'
 import { rechargePayNoFromReturn } from '../../features/commerce/model/rechargeReturn'
+
+const WalletRechargeDialog = defineAsyncComponent(() => import('../../components/commerce/WalletRechargeDialog.vue'))
 
 definePageMeta({
   middleware: 'auth',
@@ -65,6 +66,7 @@ onMounted(() => {
 // ---------------------------------------------------------------------------
 
 const rechargeOpen = ref(false)
+const rechargeDialogMounted = ref(false)
 const rechargeSubmitting = ref(false)
 const pendingRechargePayNo = ref<string | null>(null)
 const rechargeSyncing = ref(false)
@@ -91,8 +93,13 @@ onScopeDispose(() => {
   stopRechargeRetry()
 })
 
+watch(rechargeOpen, (open) => {
+  if (open) rechargeDialogMounted.value = true
+}, { flush: 'sync' })
+
 watch(sessionKey, () => {
   rechargeOpen.value = false
+  rechargeDialogMounted.value = false
   rechargeSubmitting.value = false
   rechargeController?.abort()
   rechargeController = null
@@ -379,6 +386,7 @@ function amountTone(amount: string | number) {
     </section>
 
     <WalletRechargeDialog
+      v-if="rechargeDialogMounted || rechargeOpen"
       :open="rechargeOpen" :busy="rechargeSubmitting" @close="rechargeOpen = false" @confirm="confirmRecharge"
     />
   </section>

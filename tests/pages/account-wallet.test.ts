@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { submitPaymentForm } from '../../app/features/commerce/api/paymentSubmit'
 import { paymentForm } from '../fixtures/payment-form'
 /**
@@ -80,6 +82,7 @@ describe('AccountWalletPage', () => {
   it('shows administrator-defined shortcuts and plain text, then charges only the buyer-selected amount', async () => {
     const wrapper = mount(WalletPage, { global })
     await wrapper.get('[data-testid="account-wallet-recharge"]').trigger('click')
+    await vi.dynamicImportSettled()
     await flushPromises()
     const dialog = wrapper.get('[data-testid="account-wallet-recharge-dialog"]')
     const buttons = dialog.findAll('button[aria-pressed]')
@@ -191,6 +194,8 @@ describe('AccountWalletPage', () => {
     await flushPromises()
 
     await wrapper.get('[data-testid="account-wallet-recharge"]').trigger('click')
+    await vi.dynamicImportSettled()
+    await flushPromises()
     // 每次输入后重新查询按钮：对话框内容重渲染后，早先捕获的节点引用会过期
     const confirmDisabled = () => wrapper.get('[data-testid="account-wallet-recharge-confirm"]').attributes('disabled')
     // 空、0、三位小数都不给过（分是最小单位）
@@ -436,5 +441,34 @@ describe('AccountWalletPage', () => {
     expect(earnPointsLink.element.tagName).toBe('A')
     expect(earnPointsLink.attributes('href')).toBe('/account/growth')
     expect(earnPointsLink.text()).toBe('去赚积分')
+  })
+
+  it('lazy-loads WalletRechargeDialog via defineAsyncComponent and defers mounting until first open', async () => {
+    const source = readFileSync(resolve(process.cwd(), 'app/pages/account/wallet.vue'), 'utf8')
+    expect(source).not.toMatch(/^\s*import\s+[^\n]*WalletRechargeDialog\.vue/m)
+    expect(source).toContain('defineAsyncComponent(() => import(\'../../components/commerce/WalletRechargeDialog.vue\'))')
+    expect(source).toContain('v-if="rechargeDialogMounted || rechargeOpen"')
+
+    const wrapper = mount(WalletPage, { global })
+    await vi.dynamicImportSettled()
+    await flushPromises()
+    expect(wrapper.findComponent({ name: 'WalletRechargeDialog' }).exists()).toBe(false)
+    expect(wrapper.find('[data-testid="account-wallet-recharge-dialog"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="account-wallet-recharge"]').trigger('click')
+    await vi.dynamicImportSettled()
+    await flushPromises()
+    expect(wrapper.findComponent({ name: 'WalletRechargeDialog' }).exists()).toBe(true)
+    expect(wrapper.find('[data-testid="account-wallet-recharge-dialog"]').exists()).toBe(true)
+
+    wrapper.findComponent({ name: 'WalletRechargeDialog' }).vm.$emit('close')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="account-wallet-recharge-dialog"]').exists()).toBe(false)
+    expect(wrapper.findComponent({ name: 'WalletRechargeDialog' }).exists()).toBe(true)
+
+    authState.sessionKey.value = 'session-2'
+    await flushPromises()
+    expect(wrapper.findComponent({ name: 'WalletRechargeDialog' }).exists()).toBe(false)
+    wrapper.unmount()
   })
 })
