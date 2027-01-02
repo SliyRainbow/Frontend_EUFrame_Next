@@ -13,7 +13,7 @@ import { useCreatorWorks } from '../../../composables/content/useCreatorWorks'
 import { deleteContentArticle } from '../../../features/content/api/authoring'
 import { resolveArticleDetailRoute, resolveCreatorEditRoute } from '../../../features/content/presentation/articleDetailRoute'
 import { CONTENT_TYPE_ICONS } from '../../../features/content/presentation/typeIcons'
-import { useDebouncedTimer } from '../../../composables/ui/useDebouncedTimer'
+import { useDebouncedKeywordSearch } from '../../../composables/ui/useDebouncedKeywordSearch'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useSeo } from '../../../composables/ui/useSeo'
 import { reportBulkResultFeedback } from '../../../utils/bulkResultFeedback'
@@ -41,9 +41,18 @@ const feedback = useFeedback()
 const works = useCreatorWorks()
 const deleting = ref<CreatorWorkItem | null>(null)
 const deletePending = ref(false)
-const searchInput = ref('')
 const bulkAction = ref<BulkActionKind | null>(null)
-const { schedule: scheduleSearch, cancel: cancelScheduledSearch } = useDebouncedTimer(300)
+const {
+  keywordInput: searchInput,
+  onInput: onSearchInput,
+  onSubmit: onSearchSubmit
+} = useDebouncedKeywordSearch({
+  delayMs: 300,
+  maxLength: CREATOR_WORKS_KEYWORD_MAX_LENGTH,
+  onSearch: (next) => {
+    void applyKeyword(next)
+  }
+})
 
 useSeo({ title: () => t('creator.works.seoTitle'), robots: 'noindex,nofollow' })
 
@@ -128,22 +137,9 @@ function openPrimaryWork(item: CreatorWorkItem) {
 }
 
 async function applyKeyword(raw: string) {
-  cancelScheduledSearch()
   const normalized = raw.trim().slice(0, CREATOR_WORKS_KEYWORD_MAX_LENGTH)
   if (normalized === works.keyword.value) return
   try { await works.setKeyword(normalized) } catch { /* visible page error */ }
-}
-
-function onSearchInput(value: string) {
-  searchInput.value = value
-  scheduleSearch(() => {
-    void applyKeyword(value)
-  })
-}
-
-function onSearchSubmit(value: string) {
-  searchInput.value = value
-  void applyKeyword(value)
 }
 
 async function confirmBulkAction() {

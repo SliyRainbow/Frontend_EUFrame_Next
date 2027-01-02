@@ -9,7 +9,7 @@ import ModalDialog from '../../components/ui/ModalDialog.vue'
 import SearchField from '../../components/ui/SearchField.vue'
 import UMdSelect from '../../components/ui/UMdSelect.vue'
 import { useMediaLibrary } from '../../composables/media/useMediaLibrary'
-import { useDebouncedTimer } from '../../composables/ui/useDebouncedTimer'
+import { useDebouncedKeywordSearch } from '../../composables/ui/useDebouncedKeywordSearch'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useSeo } from '../../composables/ui/useSeo'
 import {
@@ -39,28 +39,23 @@ const selected = ref<MediaAssetSummary | null>(null)
 const action = ref<'rename' | 'delete'>('rename')
 const filename = ref('')
 const actionError = ref('')
-const searchInput = ref('')
 const bulkDeleteOpen = ref(false)
-const { schedule: scheduleSearch, cancel: cancelScheduledSearch } = useDebouncedTimer(300)
 
 function applyKeyword(raw: string) {
-  cancelScheduledSearch()
   const normalized = raw.trim().slice(0, MEDIA_KEYWORD_MAX_LENGTH)
   if (normalized === keyword.value) return
   keyword.value = normalized
 }
 
-function onSearchInput(value: string) {
-  searchInput.value = value
-  scheduleSearch(() => {
-    applyKeyword(value)
-  })
-}
-
-function onSearchSubmit(value: string) {
-  searchInput.value = value
-  applyKeyword(value)
-}
+const {
+  keywordInput: searchInput,
+  onInput: onSearchInput,
+  onSubmit: onSearchSubmit
+} = useDebouncedKeywordSearch({
+  delayMs: 300,
+  maxLength: MEDIA_KEYWORD_MAX_LENGTH,
+  onSearch: applyKeyword
+})
 
 function open(asset: MediaAssetSummary, nextAction: 'rename' | 'delete') {
   selected.value = asset
