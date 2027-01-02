@@ -10,12 +10,12 @@ import { useI18n, useRuntimeConfig } from '#imports'
 import AuthFieldShell from './AuthFieldShell.vue'
 import VerificationCodeField from './VerificationCodeField.vue'
 import FormErrorAlert from '../ui/FormErrorAlert.vue'
-import { useResendCooldown } from '../../composables/auth/useResendCooldown'
+import { useVerificationCodeSender } from '../../composables/auth/useVerificationCodeSender'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useFormErrorState } from '../../composables/ui/useFormErrorState'
 import { requestPasswordResetCode, resetPasswordWithCode } from '../../services/auth/authService'
-import { validateEmail, validatePassword, validateVerificationCode } from '../../features/user/model/accountValidation'
+import { validatePassword, validateVerificationCode } from '../../features/user/model/accountValidation'
 
 type ResetField = 'email' | 'code' | 'password' | 'confirmPassword'
 
@@ -23,7 +23,6 @@ const { t } = useI18n()
 const apiBase = useRuntimeConfig().public.apiBase as string | undefined
 const siteSettings = useSiteSettings()
 const feedback = useFeedback()
-const cooldown = useResendCooldown()
 const emit = defineEmits<{ requestLogin: [] }>()
 
 const step = ref<'email' | 'reset' | 'done'>('email')
@@ -38,27 +37,23 @@ const resetErrorId = `auth-reset-confirm-error-${useId()}`
 
 const mailAvailable = computed(() => siteSettings.settings.value.registration.mailAvailable)
 
-async function sendCode() {
-  clearFormError()
-  const emailError = validateEmail(email.value, t)
-  if (emailError) {
-    setFormError(emailError, ['email'])
-    return
-  }
-  if (busy.value || cooldown.cooling.value) return
-  busy.value = true
-  try {
-    await requestPasswordResetCode(email.value, { apiBase })
-    cooldown.start()
+const { sending, remaining, cooling, reset, send: sendCode } = useVerificationCodeSender({
+  email,
+  t,
+  request: value => requestPasswordResetCode(value, { apiBase }),
+  clearFormError,
+  setFormError,
+  showApiError,
+  canSend: () => !busy.value,
+  errorFields: () => (step.value === 'email' ? ['email'] : ['code']),
+  resetOnEmailChange: false,
+  onSent: () => {
     step.value = 'reset'
-  } catch (err) {
-    showApiError(err, step.value === 'email' ? ['email'] : ['code'], t)
-  } finally {
-    busy.value = false
   }
-}
+})
 
 async function submitReset() {
+  if (busy.value || sending.value) return
   clearFormError()
   const codeErr = validateVerificationCode(code.value, t)
   if (codeErr) {
@@ -92,7 +87,7 @@ function changeEmail() {
   step.value = 'email'
   code.value = ''
   clearFormError()
-  cooldown.reset()
+  reset()
 }
 </script>
 
@@ -120,8 +115,8 @@ function changeEmail() {
         >
       </AuthFieldShell>
       <FormErrorAlert :id="emailErrorId" :message="error" :announcement-key="errorSequence" variant="inline" />
-      <button type="submit" data-testid="auth-reset-send" :disabled="busy || cooldown.cooling.value" class="h-12 w-full rounded-[14px] bg-blue-600 text-sm font-black text-white transition duration-200 hover:bg-blue-500 disabled:opacity-60 dark:bg-blue-300 dark:text-[var(--md-sys-color-on-primary)] dark:hover:bg-blue-200 dark:hover:text-[var(--md-sys-color-on-primary-container)]">
-        {{ busy ? t('auth.reset.submitting') : cooldown.cooling.value ? t('auth.code.resendIn', { seconds: cooldown.remaining.value }) : t('auth.reset.submit') }}
+      <button type="submit" data-testid="auth-reset-send" :disabled="busy || sending || cooling" class="h-12 w-full rounded-[14px] bg-blue-600 text-sm font-black text-white transition duration-200 hover:bg-blue-500 disabled:opacity-60 dark:bg-blue-300 dark:text-[var(--md-sys-color-on-primary)] dark:hover:bg-blue-200 dark:hover:text-[var(--md-sys-color-on-primary-container)]">
+        {{ sending ? t('auth.reset.submitting') : cooling ? t('auth.code.resendIn', { seconds: remaining }) : t('auth.reset.submit') }}
       </button>
     </form>
 
@@ -135,8 +130,9 @@ function changeEmail() {
       <VerificationCodeField
         v-model="code"
         test-id="auth-reset-code"
-        :remaining="cooldown.remaining.value"
-        :sending="busy"
+        :remaining="remaining"
+        :sending="sending"
+        :disabled="busy"
         :invalid="isFieldInvalid('code')"
         :described-by="isFieldInvalid('code') ? resetErrorId : undefined"
         @send="sendCode"
@@ -178,7 +174,7 @@ function changeEmail() {
         >
       </AuthFieldShell>
       <FormErrorAlert :id="resetErrorId" :message="error" :announcement-key="errorSequence" variant="inline" />
-      <button type="submit" data-testid="auth-reset-submit" :disabled="busy" class="h-12 w-full rounded-[14px] bg-blue-600 text-sm font-black text-white transition duration-200 hover:bg-blue-500 disabled:opacity-60 dark:bg-blue-300 dark:text-[var(--md-sys-color-on-primary)] dark:hover:bg-blue-200 dark:hover:text-[var(--md-sys-color-on-primary-container)]">
+      <button type="submit" data-testid="auth-reset-submit" :disabled="busy || sending" class="h-12 w-full rounded-[14px] bg-blue-600 text-sm font-black text-white transition duration-200 hover:bg-blue-500 disabled:opacity-60 dark:bg-blue-300 dark:text-[var(--md-sys-color-on-primary)] dark:hover:bg-blue-200 dark:hover:text-[var(--md-sys-color-on-primary-container)]">
         {{ busy ? t('auth.reset.resetting') : t('auth.reset.reset') }}
       </button>
     </form>

@@ -8,7 +8,7 @@ import ModalDialog from '../ui/ModalDialog.vue'
 import FormErrorAlert from '../ui/FormErrorAlert.vue'
 import AuthFieldShell from '../auth/AuthFieldShell.vue'
 import VerificationCodeField from '../auth/VerificationCodeField.vue'
-import { useResendCooldown } from '../../composables/auth/useResendCooldown'
+import { useVerificationCodeSender } from '../../composables/auth/useVerificationCodeSender'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useFormErrorState } from '../../composables/ui/useFormErrorState'
 import { changeAccountEmail, requestEmailChangeCode } from '../../features/user/api/email'
@@ -24,17 +24,27 @@ const emit = defineEmits<{ close: [], changed: [email: string] }>()
 const { t } = useI18n()
 const apiBase = useRuntimeConfig().public.apiBase as string | undefined
 const feedback = useFeedback()
-const cooldown = useResendCooldown()
 
 const email = ref('')
 const code = ref('')
 const password = ref('')
 const { error, errorSequence, clearFormError, setFormError, isFieldInvalid, showApiError } = useFormErrorState<EmailDialogField>()
-const sending = ref(false)
 const busy = ref(false)
 const errorId = `account-email-error-${useId()}`
 
 const binding = computed(() => !props.currentEmail)
+
+const { sending, remaining, send: sendCode } = useVerificationCodeSender({
+  email,
+  t,
+  request: value => requestEmailChangeCode(value, { apiBase }),
+  clearFormError,
+  setFormError,
+  showApiError,
+  errorFields: ['email'],
+  resetOnEmailChange: true,
+  onSent: () => feedback.success(t('auth.code.sent'))
+})
 
 watch(() => props.open, (open) => {
   if (!open) return
@@ -43,29 +53,6 @@ watch(() => props.open, (open) => {
   password.value = ''
   clearFormError()
 })
-
-// 修改目标邮箱地址时重置发送冷却计时，允许立即向新地址发送验证码。
-watch(email, () => cooldown.reset())
-
-async function sendCode() {
-  clearFormError()
-  const invalid = validateEmail(email.value, t)
-  if (invalid) {
-    setFormError(invalid, ['email'])
-    return
-  }
-  if (sending.value || cooldown.cooling.value) return
-  sending.value = true
-  try {
-    await requestEmailChangeCode(email.value, { apiBase })
-    cooldown.start()
-    feedback.success(t('auth.code.sent'))
-  } catch (err) {
-    showApiError(err, ['email'], t)
-  } finally {
-    sending.value = false
-  }
-}
 
 async function confirm() {
   clearFormError()
@@ -121,7 +108,7 @@ async function confirm() {
       <VerificationCodeField
         v-model="code"
         test-id="account-email-code"
-        :remaining="cooldown.remaining.value"
+        :remaining="remaining"
         :sending="sending"
         :invalid="isFieldInvalid('code')"
         :described-by="isFieldInvalid('code') ? errorId : undefined"
