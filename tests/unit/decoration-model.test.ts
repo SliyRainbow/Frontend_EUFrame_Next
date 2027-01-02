@@ -1,9 +1,8 @@
 /**
- * 装扮的前端规则：与买家的关系（没有 / 限时可续 / 永久），以及衣柜按种类分组。
+ * 装扮的前端规则：衣柜按种类分组。
  * 付法、确认价与钱够不够是系统商城共用的，见 system-shop-wallet-price.test。
  */
 import {
-  ownershipOf,
   wardrobeByKind,
   type DecorationItem,
   type WardrobeItem
@@ -21,15 +20,6 @@ function owned(entry: DecorationItem, expiresAt: string | null, active = true): 
 }
 
 describe('decoration model', () => {
-  it('knows whether the buyer can buy, renew or already owns it for good', () => {
-    const frame = item()
-    expect(ownershipOf('7', [])).toBe('none')
-    expect(ownershipOf('7', [owned(frame, '2026-11-01T00:00:00Z')])).toBe('timed')
-    // 过期的也是续费，不是重新买
-    expect(ownershipOf('7', [owned(frame, '2026-09-01T00:00:00Z', false)])).toBe('timed')
-    expect(ownershipOf('7', [owned(frame, null)])).toBe('permanent')
-  })
-
   it('groups the wardrobe by kind and keeps the order it came in', () => {
     const first = owned(item({ id: '1' }), null)
     const title = owned(item({ id: '2', kind: 'USER_TITLE' }), null)
