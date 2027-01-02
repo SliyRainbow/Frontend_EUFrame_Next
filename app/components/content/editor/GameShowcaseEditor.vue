@@ -18,9 +18,13 @@ import { GAME_LIMITS } from '../../../features/content/model/game'
 import type { MediaAssetSummary } from '../../../features/media/model/asset'
 import { useMediaAssetAccess } from '../../../composables/media/useMediaAssetAccess'
 import { useUploadPolicy } from '../../../composables/system/useUploadPolicy'
+import {
+  reorderMediaList,
+  uploadStatusKey,
+  useEditorMediaDragReorder
+} from '../../../composables/content/useEditorMediaDragReorder'
 import { useGameShowcaseUploads } from '../../../composables/content/useGameShowcaseUploads'
 import type { LightboxImageItem } from '../../../composables/ui/useImageLightbox'
-import { transferFiles } from '../../../features/content/editor/richTextImage'
 import { mediaAssetContentUrl } from '../../../utils/mediaAssetUrl'
 import { safeImageUrl, safeMediaUrl } from '../../../utils/safeUrl'
 
@@ -42,8 +46,6 @@ const { t, locale } = useI18n()
 const fileInput = ref<HTMLInputElement | null>(null)
 const libraryOpen = ref(false)
 const libraryKind = ref<GameShowcaseMediaKind>('IMAGE')
-const dragFrom = ref<number | null>(null)
-const dragTarget = ref<number | null>(null)
 const notice = ref('')
 const videoPreview = ref<{ url: string, title: string } | null>(null)
 const imagePreview = ref<{ images: LightboxImageItem[], index: number } | null>(null)
@@ -104,22 +106,9 @@ const rejectionMessage = computed(() => {
   return parts.join(' ')
 })
 
-function uploadStatusKey(status: string): 'queued' | 'uploading' | 'waiting' | 'failed' {
-  if (status === 'failed') return 'failed'
-  if (status === 'completed') return 'waiting'
-  return status === 'idle' ? 'queued' : 'uploading'
-}
-
 function itemInvalid(index: number): boolean {
   const prefix = `game.media.${index}.`
   return props.issues.some(issue => issue.path.startsWith(prefix))
-}
-
-function filesPicked(event: Event): void {
-  const input = event.target as HTMLInputElement
-  const files = Array.from(input.files ?? [])
-  input.value = ''
-  if (files.length) uploads.add(files)
 }
 
 function openLibrary(kind: GameShowcaseMediaKind): void {
@@ -166,11 +155,8 @@ function addFromLibrary(assets: MediaAssetSummary[]): void {
 }
 
 function moveTo(from: number, to: number): void {
-  if (from === to || from < 0 || to < 0 || from >= latest.length || to >= latest.length) return
-  const next = [...latest]
-  const [moved] = next.splice(from, 1)
-  if (!moved) return
-  next.splice(to, 0, moved)
+  const next = reorderMediaList(latest, from, to)
+  if (!next) return
   commit(next)
 }
 
@@ -218,33 +204,18 @@ function openPreview(item: GameShowcaseMediaDraft, index: number, url: string): 
   imagePreview.value = { images, index: targetIndex }
 }
 
-function carriesFiles(event: DragEvent): boolean {
-  return Boolean(event.dataTransfer?.types.includes('Files'))
-}
-
-function startDrag(index: number, event: DragEvent): void {
-  dragFrom.value = index
-  if (event.dataTransfer) {
-    event.dataTransfer.effectAllowed = 'move'
-    event.dataTransfer.setData('text/plain', String(index))
-  }
-}
-
-function dragOver(event: DragEvent, index: number | null): void {
-  if (event.dataTransfer) event.dataTransfer.dropEffect = carriesFiles(event) ? 'copy' : 'move'
-  dragTarget.value = carriesFiles(event) ? null : index
-}
-
-function drop(event: DragEvent, index: number | null): void {
-  if (carriesFiles(event)) uploads.add(transferFiles(event.dataTransfer))
-  else if (dragFrom.value !== null && index !== null) moveTo(dragFrom.value, index)
-  endDrag()
-}
-
-function endDrag(): void {
-  dragFrom.value = null
-  dragTarget.value = null
-}
+const {
+  dragFrom,
+  dragTarget,
+  filesPicked,
+  startDrag,
+  dragOver,
+  drop,
+  endDrag
+} = useEditorMediaDragReorder({
+  onFiles: files => uploads.add(files),
+  onReorder: moveTo
+})
 </script>
 
 <template>
