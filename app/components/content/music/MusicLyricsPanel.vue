@@ -12,6 +12,7 @@ import { useI18n } from '#imports'
 import type { MusicLyricsSource } from '../../../types/music'
 import { findCurrentLyricIndex, parseMusicLyrics, type MusicLyricLine } from '../../../features/content/model/musicLyrics'
 import { useMusicLyrics } from '../../../composables/music/useMusicLyrics'
+import { useDebouncedTimer } from '../../../composables/ui/useDebouncedTimer'
 import { prefersReducedMotion } from '../../../composables/ui/useReducedMotion'
 
 const props = withDefaults(defineProps<{
@@ -27,7 +28,7 @@ const { loading, error, content: remoteContent, load } = useMusicLyrics(() => pr
 const following = ref(true)
 const scroller = ref<HTMLElement | null>(null)
 const lineElements: HTMLElement[] = []
-let manualTimer: ReturnType<typeof setTimeout> | null = null
+const manualTimer = useDebouncedTimer(120)
 let resizeObserver: ResizeObserver | null = null
 
 const parsed = computed(() => (props.source ? parseMusicLyrics(props.source, props.source.content ?? remoteContent.value) : { mode: 'plain' as const, lines: [] }))
@@ -48,8 +49,7 @@ function scrollToCurrent(force = false, instant = false) {
 
 /** 用户主动滚动歌词视口时暂停自动跟随，待点击复位按钮后恢复同步居中。 */
 function pauseFollowing() {
-  if (manualTimer) clearTimeout(manualTimer)
-  manualTimer = setTimeout(() => { following.value = false }, 120)
+  manualTimer.schedule(() => { following.value = false })
 }
 
 function resumeFollowing() {
@@ -78,7 +78,6 @@ watch(scroller, (element) => {
 watch(activeIndex, () => void nextTick(() => scrollToCurrent()))
 onMounted(() => void nextTick(() => scrollToCurrent(true, true)))
 onBeforeUnmount(() => {
-  if (manualTimer) clearTimeout(manualTimer)
   resizeObserver?.disconnect()
   resizeObserver = null
 })

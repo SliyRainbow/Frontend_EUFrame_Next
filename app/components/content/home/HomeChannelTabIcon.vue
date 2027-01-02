@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, useId, watch } from 'vue'
+import { useDebouncedTimer } from '../../../composables/ui/useDebouncedTimer'
 import { useReducedMotion } from '../../../composables/ui/useReducedMotion'
 
 export type HomeChannelIconKind = 'recommended' | 'latest' | 'following'
@@ -22,25 +23,20 @@ const reducedMotion = useReducedMotion()
 
 const playId = ref(0)
 const animating = ref(false)
-let clearTimer: ReturnType<typeof setTimeout> | null = null
+const clearTimer = useDebouncedTimer(540)
 
 function stopAnimation() {
-  if (clearTimer) {
-    clearTimeout(clearTimer)
-    clearTimer = null
-  }
+  clearTimer.cancel()
   animating.value = false
 }
 
 watch(() => props.burstSeq, (seq) => {
   if (seq <= 0 || !props.active || reducedMotion.value) return
-  if (clearTimer) clearTimeout(clearTimer)
   playId.value = seq
   animating.value = true
-  clearTimer = setTimeout(() => {
-    clearTimer = null
+  clearTimer.schedule(() => {
     animating.value = false
-  }, 540)
+  })
 })
 
 watch(() => props.active, (isActive) => {

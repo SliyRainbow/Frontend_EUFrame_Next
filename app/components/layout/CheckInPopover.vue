@@ -2,6 +2,7 @@
 import { defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n, useRoute } from '#imports'
 import ActionButton from '../ui/ActionButton.vue'
+import { useDebouncedTimer } from '../../composables/ui/useDebouncedTimer'
 import { useOutsidePointerDown } from '../../composables/ui/useOutsidePointerDown'
 
 const CheckInPopoverPanel = defineAsyncComponent(() => import('./CheckInPopoverPanel.vue'))
@@ -11,24 +12,23 @@ const route = useRoute()
 
 const rootRef = ref<HTMLElement | null>(null)
 const open = ref(false)
-let closeTimer: ReturnType<typeof setTimeout> | undefined
+const closeTimer = useDebouncedTimer(160)
 let wasOpenBeforePress = false
 
 function openCalendar() {
-  if (closeTimer) clearTimeout(closeTimer)
+  closeTimer.cancel()
   open.value = true
 }
 
 function closeCalendar() {
-  if (closeTimer) clearTimeout(closeTimer)
+  closeTimer.cancel()
   open.value = false
 }
 
 function scheduleCloseCalendar() {
-  if (closeTimer) clearTimeout(closeTimer)
-  closeTimer = setTimeout(() => {
+  closeTimer.schedule(() => {
     open.value = false
-  }, 160)
+  })
 }
 
 function onTriggerPointerDown(event: PointerEvent) {
@@ -57,7 +57,6 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
-  if (closeTimer) clearTimeout(closeTimer)
   document.removeEventListener('keydown', onDocumentKeydown)
 })
 
