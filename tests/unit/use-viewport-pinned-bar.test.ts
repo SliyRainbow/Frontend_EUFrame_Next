@@ -192,6 +192,7 @@ describe('useViewportPinnedBar', () => {
 
     // Populate layout cache via resize
     window.dispatchEvent(new Event('resize'))
+    flushFrame()
     await wrapper.vm.$nextTick()
 
     const gcsSpy = vi.spyOn(window, 'getComputedStyle')
@@ -279,6 +280,7 @@ describe('useViewportPinnedBar', () => {
     spacer.getBoundingClientRect = () => createRect(barTop, 0, 393, 52)
 
     window.dispatchEvent(new Event('resize'))
+    flushFrame()
     await wrapper.vm.$nextTick()
     expect(wrapper.vm.isPinned).toBe(true)
 

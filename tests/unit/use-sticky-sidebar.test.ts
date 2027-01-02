@@ -144,6 +144,7 @@ describe('useStickySidebar', () => {
 
     // Populate layout cache via resize
     window.dispatchEvent(new Event('resize'))
+    flushFrame()
 
     const gcsSpy = vi.spyOn(window, 'getComputedStyle')
     rectSpy.mockClear()
@@ -177,6 +178,7 @@ describe('useStickySidebar', () => {
     })
 
     window.dispatchEvent(new Event('resize'))
+    flushFrame()
 
     const gcsSpy = vi.spyOn(window, 'getComputedStyle')
     rafSpy.mockClear()

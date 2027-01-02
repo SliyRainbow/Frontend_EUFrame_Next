@@ -131,12 +131,18 @@ describe('useAppContentScrollSync', () => {
     flushFrame()
     expect(onSync).not.toHaveBeenCalled()
 
-    // Window resize and ResizeObserver trigger onSync(true)
+    // Window resize and ResizeObserver schedule rAF-coalesced onSync(true)
     window.dispatchEvent(new Event('resize'))
+    expect(onSync).not.toHaveBeenCalled()
+    flushFrame()
+    expect(onSync).toHaveBeenCalledTimes(1)
     expect(onSync).toHaveBeenCalledWith(true)
 
     onSync.mockClear()
     MockResizeObserver.instances[0]?.trigger()
+    expect(onSync).not.toHaveBeenCalled()
+    flushFrame()
+    expect(onSync).toHaveBeenCalledTimes(1)
     expect(onSync).toHaveBeenCalledWith(true)
 
     // Schedule rAF and unmount to verify full cleanup
@@ -188,6 +194,11 @@ describe('useAppContentScrollSync', () => {
       main.dispatchEvent(new Event('scroll'))
       expect(onSync).toHaveBeenCalledTimes(1)
       expect(onSync).toHaveBeenCalledWith(false)
+
+      onSync.mockClear()
+      window.dispatchEvent(new Event('resize'))
+      expect(onSync).toHaveBeenCalledTimes(1)
+      expect(onSync).toHaveBeenCalledWith(true)
 
       wrapper.unmount()
     } finally {
@@ -280,6 +291,82 @@ describe('useAppContentScrollSync', () => {
     expect(html).toContain('data-testid="app-content"')
     expect(scrollerResult).toBeNull()
     expect(() => cancelFn?.()).not.toThrow()
+    expect(onSync).not.toHaveBeenCalled()
+  })
+
+  it('coalesces burst ResizeObserver and resize events into a single rAF, upgrades pending scroll frames, and cancels cleanly on unmount', () => {
+    vi.stubGlobal('ResizeObserver', MockResizeObserver)
+    const { rafSpy, cafSpy, pending, flushFrame } = createManualRaf()
+
+    const onSync = vi.fn()
+    const Host = defineComponent({
+      setup() {
+        const targetRef = ref<HTMLElement | null>(null)
+        useAppContentScrollSync(targetRef, { onSync })
+        return { targetRef }
+      },
+      template: `
+        <main data-testid="app-content">
+          <div ref="targetRef" data-testid="target" />
+        </main>
+      `
+    })
+
+    const wrapper = mount(Host, { attachTo: document.body })
+    const main = wrapper.get('[data-testid="app-content"]').element as HTMLElement
+
+    // Initial attachBindings() measurement remains immediate
+    expect(onSync).toHaveBeenCalledTimes(1)
+    expect(onSync).toHaveBeenCalledWith(true)
+
+    // Burst ResizeObserver + window resize callbacks coalesce into one rAF sync(true)
+    onSync.mockClear()
+    rafSpy.mockClear()
+    for (let i = 0; i < 6; i++) {
+      MockResizeObserver.instances[0]?.trigger()
+      window.dispatchEvent(new Event('resize'))
+    }
+    expect(rafSpy).toHaveBeenCalledTimes(1)
+    expect(pending.size).toBe(1)
+    expect(onSync).not.toHaveBeenCalled()
+
+    flushFrame()
+    expect(onSync).toHaveBeenCalledTimes(1)
+    expect(onSync).toHaveBeenCalledWith(true)
+
+    // Scroll followed by ResizeObserver in the same frame upgrades pending sync(false) to sync(true)
+    onSync.mockClear()
+    rafSpy.mockClear()
+    main.dispatchEvent(new Event('scroll'))
+    MockResizeObserver.instances[0]?.trigger()
+    main.dispatchEvent(new Event('scroll'))
+    expect(rafSpy).toHaveBeenCalledTimes(1)
+    expect(onSync).not.toHaveBeenCalled()
+
+    flushFrame()
+    expect(onSync).toHaveBeenCalledTimes(1)
+    expect(onSync).toHaveBeenCalledWith(true)
+
+    // Subsequent scroll-only frame resets pendingRefreshGeometry back to false
+    onSync.mockClear()
+    rafSpy.mockClear()
+    main.dispatchEvent(new Event('scroll'))
+    expect(rafSpy).toHaveBeenCalledTimes(1)
+    flushFrame()
+    expect(onSync).toHaveBeenCalledTimes(1)
+    expect(onSync).toHaveBeenCalledWith(false)
+
+    // Pending ResizeObserver/resize rAF cancels cleanly on unmount
+    onSync.mockClear()
+    cafSpy.mockClear()
+    MockResizeObserver.instances[0]?.trigger()
+    window.dispatchEvent(new Event('resize'))
+    expect(pending.size).toBe(1)
+
+    wrapper.unmount()
+    expect(cafSpy).toHaveBeenCalledTimes(1)
+    expect(pending.size).toBe(0)
+    flushFrame()
     expect(onSync).not.toHaveBeenCalled()
   })
 })

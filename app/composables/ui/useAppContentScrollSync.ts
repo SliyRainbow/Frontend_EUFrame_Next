@@ -37,6 +37,7 @@ export function useAppContentScrollSync(
   let scroller: HTMLElement | null = null
   let resizeObserver: ResizeObserver | null = null
   let scrollRafId: number | null = null
+  let pendingRefreshGeometry = false
   let mounted = false
 
   function cancelScrollRaf() {
@@ -44,23 +45,35 @@ export function useAppContentScrollSync(
       window.cancelAnimationFrame(scrollRafId)
     }
     scrollRafId = null
+    pendingRefreshGeometry = false
   }
 
-  function handleScroll() {
+  function scheduleSync(refreshGeometry: boolean) {
     if (typeof window === 'undefined') return
+    if (refreshGeometry) {
+      pendingRefreshGeometry = true
+    }
     if (typeof window.requestAnimationFrame !== 'function') {
-      options.onSync(false)
+      const shouldRefresh = pendingRefreshGeometry
+      pendingRefreshGeometry = false
+      options.onSync(shouldRefresh)
       return
     }
     if (scrollRafId !== null) return
     scrollRafId = window.requestAnimationFrame(() => {
       scrollRafId = null
-      options.onSync(false)
+      const shouldRefresh = pendingRefreshGeometry
+      pendingRefreshGeometry = false
+      options.onSync(shouldRefresh)
     })
   }
 
+  function handleScroll() {
+    scheduleSync(false)
+  }
+
   function handleResize() {
-    options.onSync(true)
+    scheduleSync(true)
   }
 
   function detachBindings() {
@@ -102,7 +115,7 @@ export function useAppContentScrollSync(
     mounted = true
     window.addEventListener('resize', handleResize, { passive: true })
     if (typeof ResizeObserver !== 'undefined') {
-      resizeObserver = new ResizeObserver(() => options.onSync(true))
+      resizeObserver = new ResizeObserver(() => scheduleSync(true))
     }
     attachBindings()
   })
