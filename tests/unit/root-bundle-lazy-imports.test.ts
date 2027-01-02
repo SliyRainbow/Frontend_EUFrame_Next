@@ -79,6 +79,33 @@ describe('root entry lazy-loading regression guards', () => {
     }
   })
 
+  it('keeps ShowcaseVideoPlayer out of static imports across detail, commerce, merchant, and admin views', () => {
+    const cases = [
+      {
+        file: 'app/components/content/detail/GameDetailHero.vue',
+        importPath: '../../media/ShowcaseVideoPlayer.vue'
+      },
+      {
+        file: 'app/components/commerce/ProductImageGallery.vue',
+        importPath: '../media/ShowcaseVideoPlayer.vue'
+      },
+      {
+        file: 'app/components/merchant/ProductGalleryUploader.vue',
+        importPath: '../media/ShowcaseVideoPlayer.vue'
+      },
+      {
+        file: 'app/components/admin/commerce/AdminProductDetailDialog.vue',
+        importPath: '../../media/ShowcaseVideoPlayer.vue'
+      }
+    ]
+
+    for (const { file, importPath } of cases) {
+      const source = readAppFile(file)
+      expect(source, file).not.toMatch(/^\s*import\s+[^\n]*ShowcaseVideoPlayer\.vue/m)
+      expect(source, file).toContain(`defineAsyncComponent(() => import('${importPath}'))`)
+    }
+  })
+
   it('keeps MediaAssetLibraryDialog out of static imports and v-if gated across editor and uploader components', () => {
     const cases = [
       {

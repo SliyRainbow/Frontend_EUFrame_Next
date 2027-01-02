@@ -1,17 +1,18 @@
 <script setup lang="ts">
 import RichTextContent from '../../shared/RichTextContent.vue'
-import ShowcaseVideoPlayer from '../../media/ShowcaseVideoPlayer.vue'
 /**
  * 商品审核详情，展示主图视频、图册、规格、参数及正文。
  *
  * 图片可打开原图检查；处置按钮发出事件，由页面统一执行操作和刷新。
  */
-import { computed, ref, useId, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, useId, watch } from 'vue'
 import { useI18n } from '#imports'
 import ModalDialog from '../../ui/ModalDialog.vue'
 import { safeImageUrl, safeMediaUrl } from '../../../utils/safeUrl'
 import { formatOrderTime, priceOptionsLabel } from '../../../features/commerce/presentation/order'
 import type { AdminProduct, ProductSku } from '../../../features/commerce/model/product'
+
+const ShowcaseVideoPlayer = defineAsyncComponent(() => import('../../media/ShowcaseVideoPlayer.vue'))
 
 const props = defineProps<{
   /** 正在查看的商品；null 即关闭。 */

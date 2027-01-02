@@ -7,11 +7,11 @@
  */
 import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useI18n } from '#imports'
-import ShowcaseVideoPlayer from '../media/ShowcaseVideoPlayer.vue'
 import LoadErrorState from '../ui/LoadErrorState.vue'
 import { safeImageUrl, safeMediaUrl } from '../../utils/safeUrl'
 
 const ImageLightbox = defineAsyncComponent(() => import('../content/common/ImageLightbox.vue'))
+const ShowcaseVideoPlayer = defineAsyncComponent(() => import('../media/ShowcaseVideoPlayer.vue'))
 
 const props = withDefaults(defineProps<{
   productId: string

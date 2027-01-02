@@ -13,10 +13,10 @@ import { safeImageUrl } from '../../../utils/safeUrl'
 import type { GameShowcaseItemView } from '../../../features/content/model/gameDetail'
 import { hasGameInfo, type GameInfoSummary } from '../../../features/content/presentation/gameInfo'
 import LoadErrorState from '../../ui/LoadErrorState.vue'
-import ShowcaseVideoPlayer from '../../media/ShowcaseVideoPlayer.vue'
 import GameInfoFacts from './GameInfoFacts.vue'
 
 const ImageLightbox = defineAsyncComponent(() => import('../common/ImageLightbox.vue'))
+const ShowcaseVideoPlayer = defineAsyncComponent(() => import('../../media/ShowcaseVideoPlayer.vue'))
 
 const props = withDefaults(defineProps<{
   url?: string
