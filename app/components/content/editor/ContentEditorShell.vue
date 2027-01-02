@@ -52,6 +52,7 @@ const editor = useContentEditor({
 })
 const draft = editor.draft
 const dirty = editor.dirty
+const hasPendingDirtyCheck = editor.hasPendingDirtyCheck
 const saving = editor.saving
 const submitting = editor.submitting
 const reloading = editor.reloading
@@ -358,6 +359,6 @@ onBeforeUnmount(() => {
         </button>
       </template>
     </ModalDialog>
-    <UnsavedChangesGuard :dirty="dirty" />
+    <UnsavedChangesGuard :dirty="dirty || hasPendingDirtyCheck" :check-dirty="editor.flushDirtyCheck" />
   </div>
 </template>

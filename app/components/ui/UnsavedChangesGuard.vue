@@ -9,7 +9,7 @@ import { onBeforeRouteLeave, onBeforeRouteUpdate, useI18n } from '#imports'
 import { useBeforeUnloadGuard } from '../../composables/ui/useBeforeUnloadGuard'
 import ModalDialog from './ModalDialog.vue'
 
-const props = defineProps<{ dirty: boolean }>()
+const props = defineProps<{ dirty: boolean, checkDirty?: () => boolean }>()
 
 const { t } = useI18n()
 const open = ref(false)
@@ -21,8 +21,12 @@ function answer(leave: boolean) {
   settle = null
 }
 
+function isDirtyNow() {
+  return props.checkDirty ? props.checkDirty() : props.dirty
+}
+
 function confirmNavigation() {
-  if (!props.dirty) return true
+  if (!isDirtyNow()) return true
   settle?.(false)
   open.value = true
   return new Promise<boolean>((resolve) => { settle = resolve })
@@ -34,7 +38,7 @@ onBeforeRouteUpdate((to, from) => {
   return confirmNavigation()
 })
 
-useBeforeUnloadGuard(() => props.dirty)
+useBeforeUnloadGuard(() => props.dirty, () => isDirtyNow())
 onBeforeUnmount(() => {
   answer(false)
 })
