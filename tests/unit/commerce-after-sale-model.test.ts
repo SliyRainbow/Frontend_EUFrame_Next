@@ -18,7 +18,7 @@ import {
   type AfterSale,
   type AfterSaleStatus
 } from '../../app/features/commerce/model/afterSale'
-import { mapAfterSaleDetail } from '../../app/features/commerce/api/afterSaleMapping'
+import { buildAfterSalePath, mapAfterSaleDetail } from '../../app/features/commerce/api/afterSaleMapping'
 import type { Order, OrderStatus } from '../../app/features/commerce/model/order'
 
 const NOW = new Date('2026-10-03T08:00:00Z')
@@ -172,5 +172,12 @@ describe('after-sale wire mapping', () => {
     expect(detail.timeline[1]!.refundProgress).toBe('FAILED')
     expect(detail.refunds[0]!.afterSaleId).toBe('5')
     expect(detail.refunds[0]!.amount).toBe('79.8')
+  })
+
+  it('builds after-sale resource paths with URI-encoded ids and optional actions', () => {
+    expect(buildAfterSalePath('/api/v1/commerce/claims', '5')).toBe('/api/v1/commerce/claims/5')
+    expect(buildAfterSalePath('/api/v1/commerce/claims', '5', 'withdraw')).toBe('/api/v1/commerce/claims/5/withdraw')
+    expect(buildAfterSalePath('/api/v1/commerce/merchant/claims', 'id/with space', 'approve'))
+      .toBe('/api/v1/commerce/merchant/claims/id%2Fwith%20space/approve')
   })
 })
