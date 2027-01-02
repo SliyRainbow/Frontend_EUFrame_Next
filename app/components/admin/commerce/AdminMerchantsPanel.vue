@@ -38,7 +38,7 @@ import {
   type MerchantStatus,
   type MerchantTier
 } from '../../../features/commerce/model/merchantAdmin'
-import { isValidId, routeParamId } from '../../../utils/id'
+import { routeQueryId, routeQueryText } from '../../../utils/id'
 
 const AdminMerchantDetailDialog = defineAsyncComponent(() => import('./AdminMerchantDetailDialog.vue'))
 
@@ -58,13 +58,8 @@ const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
 
 function filterFromQuery(): Filter {
-  const value = routeParamId(route.query.status as string | string[] | undefined).toUpperCase()
+  const value = routeQueryText(route.query.status).toUpperCase()
   return (FILTERS as string[]).includes(value) ? value as Filter : 'ALL'
-}
-
-function idFromQuery(): string | null {
-  const value = routeParamId(route.query.id as string | string[] | undefined)
-  return isValidId(value) ? value : null
 }
 
 const filter = ref<Filter>(filterFromQuery())
@@ -82,7 +77,7 @@ const tiering = ref<AdminMerchant | null>(null)
 const tierCode = ref('')
 const tierReason = ref('')
 
-const viewingId = ref<string | null>(idFromQuery())
+const viewingId = ref<string | null>(routeQueryId(route.query.id) || null)
 const viewing = ref<AdminMerchant | null>(null)
 const detailMounted = ref(viewingId.value !== null)
 const { sessionKey } = useAuthSession()
