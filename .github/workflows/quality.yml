@@ -235,7 +235,12 @@ jobs:
             echo "Failed to resolve @playwright/test version" >&2
             exit 1
           fi
+          os_version="unknown"
+          if [[ -r /etc/os-release ]]; then
+            os_version="$(. /etc/os-release && printf '%s' "${VERSION_ID:-unknown}")"
+          fi
           echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "os_version=${os_version}" >> "$GITHUB_OUTPUT"
 
       - name: Restore production build output
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -251,12 +256,48 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
 
+      - name: Cache Playwright system dependency packages
+        id: playwright-apt-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/playwright-apt-debs
+          key: playwright-apt-debs-${{ runner.os }}-${{ steps.playwright-version.outputs.os_version }}-${{ steps.playwright-version.outputs.version }}
+
       - name: Install Playwright system dependencies
         shell: bash
         run: |
-          if ! npx playwright install-deps --dry-run chromium; then
-            npx playwright install-deps chromium
+          if npx playwright install-deps --dry-run chromium; then
+            echo "Playwright system dependencies already satisfied."
+            exit 0
           fi
+
+          deb_cache_dir="${HOME}/.cache/playwright-apt-debs"
+          shopt -s nullglob
+          cached_debs=("${deb_cache_dir}"/*.deb)
+          if (( ${#cached_debs[@]} > 0 )); then
+            echo "Installing ${#cached_debs[@]} cached Playwright system dependency packages offline..."
+            if ! sudo DEBIAN_FRONTEND=noninteractive dpkg -i "${cached_debs[@]}"; then
+              echo "Cached .deb installation returned non-zero; will verify and fall back if needed."
+            fi
+            if npx playwright install-deps --dry-run chromium; then
+              echo "Playwright system dependencies satisfied from cache."
+              exit 0
+            fi
+            echo "Cached .deb packages did not satisfy all dependencies; falling back to apt-get..."
+          fi
+
+          sudo rm -f /etc/apt/apt.conf.d/docker-clean
+          echo 'APT::Keep-Downloaded-Packages "true";' | sudo tee /etc/apt/apt.conf.d/99keep-cache >/dev/null
+          npx playwright install-deps chromium
+
+          downloaded_debs=(/var/cache/apt/archives/*.deb)
+          if (( ${#downloaded_debs[@]} > 0 )); then
+            mkdir -p "$deb_cache_dir"
+            cp -f "${downloaded_debs[@]}" "$deb_cache_dir/"
+            echo "Cached ${#downloaded_debs[@]} .deb packages to ${deb_cache_dir}."
+          fi
+
+          npx playwright install-deps --dry-run chromium
 
       - name: Install Playwright Chromium
         if: steps.playwright-cache.outputs.cache-hit != 'true'
