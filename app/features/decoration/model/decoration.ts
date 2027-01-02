@@ -80,12 +80,6 @@ export interface PurchaseReceipt {
  */
 export type Ownership = 'none' | 'timed' | 'permanent'
 
-export function ownershipOf(itemId: string, wardrobe: readonly WardrobeItem[]): Ownership {
-  const owned = wardrobe.find(entry => entry.item.id === itemId)
-  if (!owned) return 'none'
-  return owned.expiresAt === null ? 'permanent' : 'timed'
-}
-
 /** 衣柜按种类分组，组内保持后端给的顺序（新得到的在前）。 */
 export function wardrobeByKind(wardrobe: readonly WardrobeItem[]): Record<DecorationKind, WardrobeItem[]> {
   const groups: Record<DecorationKind, WardrobeItem[]> = { AVATAR_FRAME: [], USER_TITLE: [] }
