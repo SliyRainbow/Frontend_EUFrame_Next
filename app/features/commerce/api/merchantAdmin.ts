@@ -1,6 +1,11 @@
-import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
+import { buildOptions, getDefaultFetcher, unwrap, type ApiRequestOptions } from '../../../services/http'
 import { normalizeId, type ApiId } from '../../../utils/id'
 import { normalizeAmount, type ApiAmount } from '../../../utils/amount'
+import {
+  fetchAdminCommercePage,
+  postAdminCommerceAction,
+  type AdminCommercePage
+} from './adminApiHelpers'
 import { mapMerchantFunds, type MerchantFundsApiView } from './settlementMapping'
 import type {
   AdminMerchant,
@@ -18,19 +23,9 @@ import type { MerchantFunds } from '../model/settlement'
  *
  * <p>线上 id 是 JSON number、抽成比例是 BigDecimal（可能是 number），在这一层归一成字符串。</p>
  */
-export interface AdminMerchantRequestOptions {
-  apiBase?: string
-  fetcher?: Fetcher
-  signal?: AbortSignal
-}
+export type AdminMerchantRequestOptions = ApiRequestOptions
 
-export interface AdminMerchantPage {
-  content: AdminMerchant[]
-  totalElements: number
-  totalPages: number
-  number: number
-  size: number
-}
+export type AdminMerchantPage = AdminCommercePage<AdminMerchant>
 
 export interface ChangeMerchantTierInput {
   tierCode: string
@@ -76,16 +71,13 @@ export async function fetchAdminMerchants(
   params: { status?: MerchantStatus | null, page: number, size: number },
   options: AdminMerchantRequestOptions = {}
 ): Promise<AdminMerchantPage> {
-  const fetcher = options.fetcher ?? getDefaultFetcher()
-  const page = await unwrap(
-    () => fetcher<Omit<AdminMerchantPage, 'content'> & { content: AdminMerchantApiView[] }>(BASE_PATH, buildOptions({
-      apiBase: options.apiBase,
-      signal: options.signal,
-      query: { status: params.status ?? undefined, page: params.page, size: params.size }
-    })),
+  return fetchAdminCommercePage(
+    BASE_PATH,
+    { status: params.status ?? undefined, page: params.page, size: params.size },
+    mapMerchant,
+    options,
     'api.commerce.fetchAdminMerchants'
   )
-  return { ...page, content: page.content.map(mapMerchant) }
 }
 
 /** 可选的抽成分级。 */
@@ -150,7 +142,15 @@ export async function suspendMerchant(
   reason: string,
   options: AdminMerchantRequestOptions = {}
 ): Promise<AdminMerchant> {
-  return post(merchantId, 'suspend', { reason }, options, 'api.commerce.suspendMerchant')
+  return postAdminCommerceAction(
+    BASE_PATH,
+    merchantId,
+    'suspend',
+    { reason },
+    mapMerchant,
+    options,
+    'api.commerce.suspendMerchant'
+  )
 }
 
 /** 恢复经营。原因可以不写：不写就不带请求体（后端的请求体是可选的）。 */
@@ -160,7 +160,15 @@ export async function reactivateMerchant(
   options: AdminMerchantRequestOptions = {}
 ): Promise<AdminMerchant> {
   const text = reason?.trim()
-  return post(merchantId, 'reactivate', text ? { reason: text } : undefined, options, 'api.commerce.reactivateMerchant')
+  return postAdminCommerceAction(
+    BASE_PATH,
+    merchantId,
+    'reactivate',
+    text ? { reason: text } : undefined,
+    mapMerchant,
+    options,
+    'api.commerce.reactivateMerchant'
+  )
 }
 
 /** 关店：终态，不能恢复。原因必填。 */
@@ -169,7 +177,15 @@ export async function closeMerchant(
   reason: string,
   options: AdminMerchantRequestOptions = {}
 ): Promise<AdminMerchant> {
-  return post(merchantId, 'close', { reason }, options, 'api.commerce.closeMerchant')
+  return postAdminCommerceAction(
+    BASE_PATH,
+    merchantId,
+    'close',
+    { reason },
+    mapMerchant,
+    options,
+    'api.commerce.closeMerchant'
+  )
 }
 
 /** 调整抽成分级（只对现金成交收取）。原因可空，空的不带。 */
@@ -179,23 +195,13 @@ export async function changeMerchantTier(
   options: AdminMerchantRequestOptions = {}
 ): Promise<AdminMerchant> {
   const reason = input.reason?.trim()
-  return post(merchantId, 'tier', reason ? { tierCode: input.tierCode, reason } : { tierCode: input.tierCode },
-    options, 'api.commerce.changeMerchantTier')
-}
-
-/** 四个处置动作的形状一致（POST 到子路径、回店铺视图），抽出来免得写四遍。 */
-async function post(
-  merchantId: string,
-  action: string,
-  body: Record<string, string> | undefined,
-  options: AdminMerchantRequestOptions,
-  operation: string
-): Promise<AdminMerchant> {
-  const fetcher = options.fetcher ?? getDefaultFetcher()
-  const view = await unwrap(
-    () => fetcher<AdminMerchantApiView>(`${BASE_PATH}/${encodeURIComponent(merchantId)}/${action}`,
-      buildOptions({ apiBase: options.apiBase, method: 'POST', body, signal: options.signal })),
-    operation
+  return postAdminCommerceAction(
+    BASE_PATH,
+    merchantId,
+    'tier',
+    reason ? { tierCode: input.tierCode, reason } : { tierCode: input.tierCode },
+    mapMerchant,
+    options,
+    'api.commerce.changeMerchantTier'
   )
-  return mapMerchant(view)
 }

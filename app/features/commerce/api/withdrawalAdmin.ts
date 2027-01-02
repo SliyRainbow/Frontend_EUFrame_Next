@@ -1,9 +1,12 @@
-import { ApiError, buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
+import { ApiError, type ApiRequestOptions } from '../../../services/http'
+import {
+  fetchAdminCommercePage,
+  postAdminCommerceAction,
+  type AdminCommercePage
+} from './adminApiHelpers'
 import {
   mapAdminWithdrawal,
-  mapWithdrawalPayout,
-  type AdminWithdrawalApiView,
-  type WithdrawalPayoutApiView
+  mapWithdrawalPayout
 } from './settlementMapping'
 import type { AdminWithdrawal, WithdrawalPayout, WithdrawalStatus } from '../model/settlement'
 
@@ -13,19 +16,9 @@ import type { AdminWithdrawal, WithdrawalPayout, WithdrawalStatus } from '../mod
  * `startWithdrawalPayout` 在读取收款账户明文的同时执行经办人认领锁定；收款账户明文仅保留在弹窗临时组件状态中，
  * 不写入 URL、全局存储或日志。响应统一经 `settlementMapping.ts` 归一化。
  */
-export interface AdminWithdrawalRequestOptions {
-  apiBase?: string
-  fetcher?: Fetcher
-  signal?: AbortSignal
-}
+export type AdminWithdrawalRequestOptions = ApiRequestOptions
 
-export interface AdminWithdrawalPage {
-  content: AdminWithdrawal[]
-  totalElements: number
-  totalPages: number
-  number: number
-  size: number
-}
+export type AdminWithdrawalPage = AdminCommercePage<AdminWithdrawal>
 
 const BASE_PATH = '/api/v1/admin/commerce/withdrawals'
 
@@ -34,16 +27,13 @@ export async function fetchAdminWithdrawals(
   params: { status: WithdrawalStatus, page: number, size: number },
   options: AdminWithdrawalRequestOptions = {}
 ): Promise<AdminWithdrawalPage> {
-  const fetcher = options.fetcher ?? getDefaultFetcher()
-  const page = await unwrap(
-    () => fetcher<Omit<AdminWithdrawalPage, 'content'> & { content: AdminWithdrawalApiView[] }>(BASE_PATH, buildOptions({
-      apiBase: options.apiBase,
-      signal: options.signal,
-      query: { status: params.status, page: params.page, size: params.size }
-    })),
+  return fetchAdminCommercePage(
+    BASE_PATH,
+    { status: params.status, page: params.page, size: params.size },
+    mapAdminWithdrawal,
+    options,
     'api.commerce.fetchAdminWithdrawals'
   )
-  return { ...page, content: page.content.map(mapAdminWithdrawal) }
 }
 
 /**
@@ -55,13 +45,15 @@ export async function startWithdrawalPayout(
   withdrawalId: string,
   options: AdminWithdrawalRequestOptions = {}
 ): Promise<WithdrawalPayout> {
-  const fetcher = options.fetcher ?? getDefaultFetcher()
-  const view = await unwrap(
-    () => fetcher<WithdrawalPayoutApiView>(`${BASE_PATH}/${encodeURIComponent(withdrawalId)}/payout`,
-      buildOptions({ apiBase: options.apiBase, method: 'POST', signal: options.signal })),
+  return postAdminCommerceAction(
+    BASE_PATH,
+    withdrawalId,
+    'payout',
+    undefined,
+    mapWithdrawalPayout,
+    options,
     'api.commerce.startWithdrawalPayout'
   )
-  return mapWithdrawalPayout(view)
 }
 
 /**
@@ -73,7 +65,15 @@ export async function markWithdrawalPaid(
   paymentReference: string,
   options: AdminWithdrawalRequestOptions = {}
 ): Promise<AdminWithdrawal> {
-  return post(withdrawalId, 'paid', { paymentReference }, options, 'api.commerce.markWithdrawalPaid')
+  return postAdminCommerceAction(
+    BASE_PATH,
+    withdrawalId,
+    'paid',
+    { paymentReference },
+    mapAdminWithdrawal,
+    options,
+    'api.commerce.markWithdrawalPaid'
+  )
 }
 
 /**
@@ -85,7 +85,15 @@ export async function rejectWithdrawal(
   reason: string,
   options: AdminWithdrawalRequestOptions = {}
 ): Promise<AdminWithdrawal> {
-  return post(withdrawalId, 'reject', { reason }, options, 'api.commerce.rejectWithdrawal')
+  return postAdminCommerceAction(
+    BASE_PATH,
+    withdrawalId,
+    'reject',
+    { reason },
+    mapAdminWithdrawal,
+    options,
+    'api.commerce.rejectWithdrawal'
+  )
 }
 
 /**
@@ -93,21 +101,4 @@ export async function rejectWithdrawal(
  */
 export function isAdminWithdrawalStale(error: unknown): boolean {
   return error instanceof ApiError && (error.status === 409 || error.status === 404)
-}
-
-/** 登记与驳回的形状一致（POST 到子路径、回提现视图），抽出来免得写两遍。 */
-async function post(
-  withdrawalId: string,
-  action: string,
-  body: Record<string, string>,
-  options: AdminWithdrawalRequestOptions,
-  operation: string
-): Promise<AdminWithdrawal> {
-  const fetcher = options.fetcher ?? getDefaultFetcher()
-  const view = await unwrap(
-    () => fetcher<AdminWithdrawalApiView>(`${BASE_PATH}/${encodeURIComponent(withdrawalId)}/${action}`,
-      buildOptions({ apiBase: options.apiBase, method: 'POST', body, signal: options.signal })),
-    operation
-  )
-  return mapAdminWithdrawal(view)
 }

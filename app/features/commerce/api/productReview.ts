@@ -1,23 +1,18 @@
-import { requestNoContent, buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
+import { requestNoContent, buildOptions, getDefaultFetcher, unwrap, type ApiRequestOptions } from '../../../services/http'
+import {
+  fetchAdminCommercePage,
+  postAdminCommerceAction,
+  type AdminCommercePage
+} from './adminApiHelpers'
 import { mapAdminProduct, type AdminProductWire } from './productWire'
 import type { AdminProduct, ProductStatus } from '../model/product'
 
 /**
  * 管理端商品审核、强制下架、元数据修订与删除接口客户端（响应经 `productWire.ts` 统一归一化）。
  */
-export interface AdminProductPage {
-  content: AdminProduct[]
-  totalElements: number
-  totalPages: number
-  number: number
-  size: number
-}
+export type AdminProductPage = AdminCommercePage<AdminProduct>
 
-export interface AdminProductRequestOptions {
-  apiBase?: string
-  fetcher?: Fetcher
-  signal?: AbortSignal
-}
+export type AdminProductRequestOptions = ApiRequestOptions
 
 const BASE_PATH = '/api/v1/admin/commerce/products'
 
@@ -25,16 +20,13 @@ export async function fetchAdminProducts(
   params: { status: ProductStatus, page: number, size: number },
   options: AdminProductRequestOptions = {}
 ): Promise<AdminProductPage> {
-  const fetcher = options.fetcher ?? getDefaultFetcher()
-  const page = await unwrap(
-    () => fetcher<Omit<AdminProductPage, 'content'> & { content: AdminProductWire[] }>(BASE_PATH, buildOptions({
-      apiBase: options.apiBase,
-      signal: options.signal,
-      query: { status: params.status, page: params.page, size: params.size }
-    })),
+  return fetchAdminCommercePage(
+    BASE_PATH,
+    { status: params.status, page: params.page, size: params.size },
+    mapAdminProduct,
+    options,
     'api.commerce.fetchAdminProducts'
   )
-  return { ...page, content: page.content.map(mapAdminProduct) }
 }
 
 export async function approveProduct(
@@ -42,7 +34,15 @@ export async function approveProduct(
   note: string,
   options: AdminProductRequestOptions = {}
 ): Promise<AdminProduct> {
-  return post(productId, 'approve', { note }, options, 'api.commerce.approveProduct')
+  return postAdminCommerceAction(
+    BASE_PATH,
+    productId,
+    'approve',
+    { note },
+    mapAdminProduct,
+    options,
+    'api.commerce.approveProduct'
+  )
 }
 
 export async function rejectProduct(
@@ -50,7 +50,15 @@ export async function rejectProduct(
   reason: string,
   options: AdminProductRequestOptions = {}
 ): Promise<AdminProduct> {
-  return post(productId, 'reject', { reason }, options, 'api.commerce.rejectProduct')
+  return postAdminCommerceAction(
+    BASE_PATH,
+    productId,
+    'reject',
+    { reason },
+    mapAdminProduct,
+    options,
+    'api.commerce.rejectProduct'
+  )
 }
 
 /** 强制下架。与商户自行下架不同，商户不能自行撤销。 */
@@ -59,7 +67,15 @@ export async function suspendProduct(
   reason: string,
   options: AdminProductRequestOptions = {}
 ): Promise<AdminProduct> {
-  return post(productId, 'suspend', { reason }, options, 'api.commerce.suspendProduct')
+  return postAdminCommerceAction(
+    BASE_PATH,
+    productId,
+    'suspend',
+    { reason },
+    mapAdminProduct,
+    options,
+    'api.commerce.suspendProduct'
+  )
 }
 
 /** 解除强制下架，退回商户草稿，由商户重新提交。 */
@@ -68,7 +84,15 @@ export async function reinstateProduct(
   note: string,
   options: AdminProductRequestOptions = {}
 ): Promise<AdminProduct> {
-  return post(productId, 'reinstate', { note }, options, 'api.commerce.reinstateProduct')
+  return postAdminCommerceAction(
+    BASE_PATH,
+    productId,
+    'reinstate',
+    { note },
+    mapAdminProduct,
+    options,
+    'api.commerce.reinstateProduct'
+  )
 }
 
 export interface AdminEditProductInput {
@@ -103,21 +127,4 @@ export async function deleteProductAsAdmin(
     { ...options, method: 'DELETE' },
     'api.commerce.deleteProductAsAdmin'
   )
-}
-
-/** 四个处置动作的形状一致（POST 到子路径 + 一个文本字段），抽出来免得写四遍。 */
-async function post(
-  productId: string,
-  action: string,
-  body: Record<string, string>,
-  options: AdminProductRequestOptions,
-  operation: string
-): Promise<AdminProduct> {
-  const fetcher = options.fetcher ?? getDefaultFetcher()
-  const wire = await unwrap(
-    () => fetcher<AdminProductWire>(`${BASE_PATH}/${encodeURIComponent(productId)}/${action}`,
-      buildOptions({ apiBase: options.apiBase, method: 'POST', body, signal: options.signal })),
-    operation
-  )
-  return mapAdminProduct(wire)
 }

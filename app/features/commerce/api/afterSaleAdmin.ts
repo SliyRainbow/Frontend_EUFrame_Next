@@ -1,8 +1,12 @@
-import { buildOptions, getDefaultFetcher, unwrap, type Fetcher } from '../../../services/http'
+import { buildOptions, getDefaultFetcher, unwrap, type ApiRequestOptions } from '../../../services/http'
+import {
+  fetchAdminCommercePage,
+  postAdminCommerceAction,
+  type AdminCommercePage
+} from './adminApiHelpers'
 import {
   mapAfterSale,
   mapAfterSaleDetail,
-  type AfterSaleApiView,
   type AfterSaleDetailApiView
 } from './afterSaleMapping'
 import type { AfterSale, AfterSaleDetail, AfterSaleStatus } from '../model/afterSale'
@@ -12,19 +16,9 @@ import type { AfterSale, AfterSaleDetail, AfterSaleStatus } from '../model/after
  *
  * 响应映射统一委托 `afterSaleMapping.ts`，确保买家、商户与平台三侧共享一致的 ID 与金额精度归一化。
  */
-export interface AdminAfterSaleRequestOptions {
-  apiBase?: string
-  fetcher?: Fetcher
-  signal?: AbortSignal
-}
+export type AdminAfterSaleRequestOptions = ApiRequestOptions
 
-export interface AdminAfterSalePage {
-  content: AfterSale[]
-  totalElements: number
-  totalPages: number
-  number: number
-  size: number
-}
+export type AdminAfterSalePage = AdminCommercePage<AfterSale>
 
 const BASE_PATH = '/api/v1/admin/commerce/claims'
 
@@ -33,17 +27,14 @@ export async function fetchAdminAfterSales(
   params: { status?: AfterSaleStatus | null, page: number, size: number },
   options: AdminAfterSaleRequestOptions = {}
 ): Promise<AdminAfterSalePage> {
-  const fetcher = options.fetcher ?? getDefaultFetcher()
-  const page = await unwrap(
-    () => fetcher<Omit<AdminAfterSalePage, 'content'> & { content: AfterSaleApiView[] }>(BASE_PATH, buildOptions({
-      apiBase: options.apiBase,
-      signal: options.signal,
-      // 不传 status 即不筛选：buildOptions 会丢掉 undefined
-      query: { status: params.status ?? undefined, page: params.page, size: params.size }
-    })),
+  return fetchAdminCommercePage(
+    BASE_PATH,
+    // 不传 status 即不筛选：buildOptions 会丢掉 undefined
+    { status: params.status ?? undefined, page: params.page, size: params.size },
+    mapAfterSale,
+    options,
     'api.commerce.fetchAdminAfterSales'
   )
-  return { ...page, content: page.content.map(mapAfterSale) }
 }
 
 /** 售后详情：售后本身、每一步的留痕（先发生的在前）、发起过的退款（新的在前）。 */
@@ -69,7 +60,15 @@ export async function upholdAfterSale(
   options: AdminAfterSaleRequestOptions = {}
 ): Promise<AfterSale> {
   const text = note?.trim()
-  return post(afterSaleId, 'uphold', text ? { note: text } : undefined, options, 'api.commerce.upholdAfterSale')
+  return postAdminCommerceAction(
+    BASE_PATH,
+    afterSaleId,
+    'uphold',
+    text ? { note: text } : undefined,
+    mapAfterSale,
+    options,
+    'api.commerce.upholdAfterSale'
+  )
 }
 
 /** 驳回：售后关闭。理由必填，写给买家。 */
@@ -78,7 +77,15 @@ export async function denyAfterSale(
   note: string,
   options: AdminAfterSaleRequestOptions = {}
 ): Promise<AfterSale> {
-  return post(afterSaleId, 'deny', { note }, options, 'api.commerce.denyAfterSale')
+  return postAdminCommerceAction(
+    BASE_PATH,
+    afterSaleId,
+    'deny',
+    { note },
+    mapAfterSale,
+    options,
+    'api.commerce.denyAfterSale'
+  )
 }
 
 /**
@@ -89,22 +96,13 @@ export async function retryAfterSaleRefund(
   afterSaleId: string,
   options: AdminAfterSaleRequestOptions = {}
 ): Promise<AfterSale> {
-  return post(afterSaleId, 'refund/retry', undefined, options, 'api.commerce.retryAfterSaleRefund')
-}
-
-/** 三个处置动作的形状一致（POST 到子路径、回售后视图），抽出来免得写三遍。 */
-async function post(
-  afterSaleId: string,
-  action: string,
-  body: Record<string, string> | undefined,
-  options: AdminAfterSaleRequestOptions,
-  operation: string
-): Promise<AfterSale> {
-  const fetcher = options.fetcher ?? getDefaultFetcher()
-  const view = await unwrap(
-    () => fetcher<AfterSaleApiView>(`${BASE_PATH}/${encodeURIComponent(afterSaleId)}/${action}`,
-      buildOptions({ apiBase: options.apiBase, method: 'POST', body, signal: options.signal })),
-    operation
+  return postAdminCommerceAction(
+    BASE_PATH,
+    afterSaleId,
+    'refund/retry',
+    undefined,
+    mapAfterSale,
+    options,
+    'api.commerce.retryAfterSaleRefund'
   )
-  return mapAfterSale(view)
 }
