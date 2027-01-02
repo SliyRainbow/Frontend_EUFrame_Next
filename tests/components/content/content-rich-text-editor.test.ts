@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { defineComponent, h, nextTick } from 'vue'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import ContentRichTextEditor from '../../../app/components/content/editor/ContentRichTextEditor.vue'
 import CommonFieldsForm from '../../../app/components/content/editor/CommonFieldsForm.vue'
 
@@ -403,6 +405,110 @@ describe('ContentRichTextEditor', () => {
     const picker = wrapper.findComponent({ name: 'MentionPicker' })
     expect(picker.props('open')).toBe(true)
     expect(picker.props('anchor')).toBe(button.element)
+  })
+
+  it('lazy-loads MentionPicker via defineAsyncComponent without a static import', () => {
+    const source = readFileSync(
+      resolve(process.cwd(), 'app/components/content/editor/ContentRichTextEditor.vue'),
+      'utf8'
+    )
+
+    expect(source).not.toMatch(/^\s*import\s+[^\n]*MentionPicker\.vue/m)
+    expect(source).toContain('defineAsyncComponent(() => import(\'./MentionPicker.vue\'))')
+    expect(source).toContain('v-if="mentionPickerMounted || mentionPanelOpen"')
+  })
+
+  it('defers mounting MentionPicker until opened, inserts mentions, and stays synced across close and reopen', async () => {
+    const MentionPickerStub = {
+      name: 'MentionPicker',
+      props: ['open', 'anchor'],
+      emits: ['select', 'close'],
+      template: '<div data-testid="mention-picker-stub" />'
+    }
+    const wrapper = mount(ContentRichTextEditor, {
+      props: { modelValue: '<p>正文</p>', testId: 'body-editor', mentions: true },
+      global: {
+        stubs: {
+          ...global.stubs,
+          MentionPicker: MentionPickerStub
+        }
+      }
+    })
+    await nextTick()
+
+    const button = wrapper.get('[data-testid="body-editor-mention"]')
+    expect(button.attributes('aria-expanded')).toBe('false')
+    expect(wrapper.findComponent(MentionPickerStub).exists()).toBe(false)
+
+    await button.trigger('click')
+    await nextTick()
+
+    const picker = wrapper.findComponent(MentionPickerStub)
+    expect(picker.exists()).toBe(true)
+    expect(picker.props('open')).toBe(true)
+    expect(picker.props('anchor')).toBe(button.element)
+    expect(button.attributes('aria-expanded')).toBe('true')
+
+    // Closing via outside click / Escape keeps mentionPanelOpen synchronized and latched for reopen.
+    picker.vm.$emit('close')
+    await nextTick()
+    expect(picker.exists()).toBe(true)
+    expect(picker.props('open')).toBe(false)
+    expect(button.attributes('aria-expanded')).toBe('false')
+
+    await button.trigger('click')
+    await nextTick()
+    expect(picker.props('open')).toBe(true)
+    expect(button.attributes('aria-expanded')).toBe('true')
+
+    // Selecting a user inserts the mention node + trailing space and closes the picker.
+    picker.vm.$emit('select', { id: '42', label: '圣刃' })
+    await nextTick()
+
+    expect(picker.props('open')).toBe(false)
+    expect(button.attributes('aria-expanded')).toBe('false')
+    expect(exposedEditor(wrapper).getHTML()).toBe('<p><span data-mention="42">@圣刃</span> 正文</p>')
+    wrapper.unmount()
+  })
+
+  it('resolves the async MentionPicker on open, closes on Escape and outside click, and reopens cleanly', async () => {
+    const wrapper = mount(ContentRichTextEditor, {
+      attachTo: document.body,
+      props: { modelValue: '<p>正文</p>', testId: 'body-editor', mentions: true },
+      global
+    })
+    await flushPromises()
+
+    expect(document.body.querySelector('[data-testid="mention-picker"]')).toBeNull()
+
+    const button = wrapper.get('[data-testid="body-editor-mention"]')
+    await button.trigger('click')
+
+    const searchInput = await vi.waitFor(() => {
+      const input = document.body.querySelector<HTMLInputElement>('[data-testid="mention-picker-search"]')
+      expect(input).not.toBeNull()
+      return input!
+    })
+    expect(button.attributes('aria-expanded')).toBe('true')
+
+    searchInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await nextTick()
+
+    expect(document.body.querySelector('[data-testid="mention-picker"]')).toBeNull()
+    expect(button.attributes('aria-expanded')).toBe('false')
+
+    await button.trigger('click')
+    await nextTick()
+
+    expect(document.body.querySelector('[data-testid="mention-picker"]')).not.toBeNull()
+    expect(button.attributes('aria-expanded')).toBe('true')
+
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    await nextTick()
+
+    expect(document.body.querySelector('[data-testid="mention-picker"]')).toBeNull()
+    expect(button.attributes('aria-expanded')).toBe('false')
+    wrapper.unmount()
   })
 
   it('in forbid mode hands pasted image files to the parent and strips images from pasted HTML', async () => {

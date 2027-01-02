@@ -6,7 +6,6 @@ import StarterKit from '@tiptap/starter-kit'
 import { EditorContent, useEditor } from '@tiptap/vue-3'
 import { useI18n } from '#imports'
 import UMdMenu, { type UMdMenuItem } from '../../ui/UMdMenu.vue'
-import MentionPicker from './MentionPicker.vue'
 import { MentionNode } from '../../../features/content/editor/mentionNode'
 import { CollapsibleContent, HiddenContent, QuoteTone, ScriptMarks, Spoiler } from '../../../features/content/editor/richTextBlocks'
 import { HIDDEN_CONTENT_RULES, QUOTE_TONES, isHiddenContentRule, isQuoteTone } from '../../../features/content/model/richTextBlocks'
@@ -23,6 +22,7 @@ import { useRichTextImageUpload } from '../../../composables/content/useRichText
 import { useScrollPaddingOffset } from '../../../composables/ui/useScrollPadding'
 
 const MediaAssetLibraryDialog = defineAsyncComponent(() => import('./MediaAssetLibraryDialog.vue'))
+const MentionPicker = defineAsyncComponent(() => import('./MentionPicker.vue'))
 
 const props = withDefaults(defineProps<{
   modelValue: string
@@ -430,7 +430,12 @@ function unsetLink() {
 // ---------- @ 提及 ----------
 
 const mentionPanelOpen = ref(false)
+const mentionPickerMounted = ref(false)
 const mentionButton = ref<HTMLButtonElement | null>(null)
+
+watch(mentionPanelOpen, (open) => {
+  if (open) mentionPickerMounted.value = true
+}, { flush: 'sync' })
 
 function toggleMentionPanel() {
   if (!editor.value || props.disabled) return
@@ -524,7 +529,7 @@ function insertMention(user: { id: string, label: string }) {
         <button ref="mentionButton" :data-testid="`${testId}-mention`" type="button" :class="buttonClass(mentionPanelOpen)" :disabled="disabled || !editor" :title="t('creator.editor.richText.mention')" :aria-label="t('creator.editor.richText.mention')" :aria-expanded="mentionPanelOpen" @click="toggleMentionPanel">
           <UIcon name="i-lucide-at-sign" class="size-5" />
         </button>
-        <MentionPicker :open="mentionPanelOpen" :anchor="mentionButton" @select="insertMention" @close="mentionPanelOpen = false" />
+        <MentionPicker v-if="mentionPickerMounted || mentionPanelOpen" :open="mentionPanelOpen" :anchor="mentionButton" @select="insertMention" @close="mentionPanelOpen = false" />
       </template>
       <template v-if="imageUpload">
         <UMdMenu
