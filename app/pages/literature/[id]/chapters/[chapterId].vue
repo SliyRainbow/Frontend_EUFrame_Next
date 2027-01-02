@@ -10,7 +10,6 @@ import LoadErrorState from '../../../../components/ui/LoadErrorState.vue'
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { createError, navigateTo, useAsyncData, useI18n, useRequestFetch, useRoute, useRouter, useRuntimeConfig } from '#imports'
 import RichTextContent from '../../../../components/shared/RichTextContent.vue'
-import CommentPanel from '../../../../components/content/detail/CommentPanel.vue'
 import ContentRatingGate from '../../../../components/content/detail/ContentRatingGate.vue'
 import LiteratureReaderSettings from '../../../../components/content/detail/LiteratureReaderSettings.vue'
 import LiteratureTableOfContents from '../../../../components/content/detail/LiteratureTableOfContents.vue'
@@ -52,6 +51,7 @@ import { richTextToPlainText } from '../../../../features/content/presentation/r
 import { isValidId, routeParamId } from '../../../../utils/id'
 import { UI_TRANSITION_MS } from '../../../../utils/uiMotion'
 
+const CommentPanel = defineAsyncComponent(() => import('../../../../components/content/detail/CommentPanel.vue'))
 const ReportDialog = defineAsyncComponent(() => import('../../../../components/moderation/ReportDialog.vue'))
 
 const { t, locale } = useI18n()
