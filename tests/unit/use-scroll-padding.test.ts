@@ -114,6 +114,29 @@ function installMatchMediaMock(initialWidth: number) {
   }
 }
 
+function createManualRaf() {
+  let nextId = 1
+  const pending = new Map<number, FrameRequestCallback>()
+  const rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb: FrameRequestCallback) => {
+    const id = nextId++
+    pending.set(id, cb)
+    return id
+  })
+  const cafSpy = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id: number) => {
+    pending.delete(id)
+  })
+  function flushFrame(ts = 16) {
+    const callbacks = [...pending.values()]
+    pending.clear()
+    for (const cb of callbacks) cb(ts)
+  }
+  return { rafSpy, cafSpy, pending, flushFrame }
+}
+
+async function waitForAnimationFrame() {
+  await new Promise<void>(resolve => window.requestAnimationFrame(() => resolve()))
+}
+
 function setElementHeight(element: HTMLElement, height: number) {
   Object.defineProperty(element, 'offsetHeight', {
     configurable: true,
@@ -164,6 +187,7 @@ describe('AppShell scroll-padding offset registry (WCAG 2.2 SC 2.4.11 / C43)', (
     resizeMock = null
     mediaMock?.restore()
     mediaMock = null
+    vi.restoreAllMocks()
   })
 
   it('keeps 0px scroll-padding offsets when no sticky bar or mini player is active', () => {
@@ -251,6 +275,7 @@ describe('AppShell scroll-padding offset registry (WCAG 2.2 SC 2.4.11 / C43)', (
       const primaryEl = wrapper.get('[data-testid="sticky-primary"]').element as HTMLElement
       setElementHeight(primaryEl, 96)
       resizeMock.triggerAll()
+      await waitForAnimationFrame()
       await nextTick()
       expect(shell.attributes('style')).toContain('--scroll-padding-top-offset: calc(96px + 0.75rem)')
 
@@ -355,6 +380,7 @@ describe('AppShell scroll-padding offset registry (WCAG 2.2 SC 2.4.11 / C43)', (
       const playerEl = wrapper.get('[data-testid="mini-player-bar"]').element as HTMLElement
       setElementHeight(playerEl, 52)
       resizeMock.triggerAll()
+      await waitForAnimationFrame()
       await nextTick()
       expect(shell.attributes('style')).toContain('--scroll-padding-bottom-offset: calc(52px + 4.25rem)')
 
@@ -362,6 +388,7 @@ describe('AppShell scroll-padding offset registry (WCAG 2.2 SC 2.4.11 / C43)', (
       await wrapper.get('[data-testid="mini-player-open"]').trigger('click')
       setElementHeight(playerEl, 64)
       resizeMock.triggerAll()
+      await waitForAnimationFrame()
       await nextTick()
       expect(shell.attributes('style')).toContain('--scroll-padding-bottom-offset: calc(64px + 4.25rem)')
 
@@ -409,6 +436,7 @@ describe('AppShell scroll-padding offset registry (WCAG 2.2 SC 2.4.11 / C43)', (
       const toolbarEl = wrapper.get('[data-testid="review-toolbar"]').element as HTMLElement
       setElementHeight(toolbarEl, 58)
       resizeMock.triggerAll()
+      await waitForAnimationFrame()
       await nextTick()
 
       const shell = wrapper.get('[data-testid="app-shell"]')
@@ -464,6 +492,107 @@ describe('AppShell scroll-padding offset registry (WCAG 2.2 SC 2.4.11 / C43)', (
       }
     } finally {
       globalThis.ResizeObserver = originalResizeObserver
+    }
+  })
+
+  it('coalesces burst ResizeObserver notifications into one rAF measurement and cancels cleanly on unmount', async () => {
+    resizeMock = installResizeObserverMock()
+    mediaMock = installMatchMediaMock(1280)
+    const { rafSpy, cafSpy, pending, flushFrame } = createManualRaf()
+
+    let measuredHeight = 56
+    const rectSpy = vi.fn(() => ({
+      x: 0,
+      y: 0,
+      top: 0,
+      left: 0,
+      bottom: measuredHeight,
+      right: 320,
+      width: 320,
+      height: measuredHeight,
+      toJSON: () => ({})
+    }))
+
+    const StickyBar = defineComponent({
+      setup() {
+        const barRef = ref<HTMLElement | null>(null)
+        useScrollPaddingOffset(barRef)
+        return () => h('header', {
+          'ref': (el) => {
+            barRef.value = el as HTMLElement | null
+            if (barRef.value) {
+              Object.defineProperty(barRef.value, 'offsetHeight', {
+                configurable: true,
+                get: () => measuredHeight
+              })
+              barRef.value.getBoundingClientRect = rectSpy
+            }
+          },
+          'data-testid': 'coalesced-bar'
+        }, 'Sticky')
+      }
+    })
+
+    const showBar = ref(true)
+    const Host = defineComponent({
+      setup() {
+        return () => h(AppShell, null, {
+          default: () => showBar.value ? h(StickyBar) : null
+        })
+      }
+    })
+
+    const wrapper = mount(Host, {
+      attachTo: document.body,
+      global: {
+        ...baseGlobal,
+        stubs: {
+          ...baseGlobal.stubs,
+          MiniPlayerBar: true
+        }
+      }
+    })
+
+    try {
+      await nextTick()
+      const shell = wrapper.get('[data-testid="app-shell"]')
+      expect(shell.attributes('style')).toContain('--scroll-padding-top-offset: calc(56px + 0.75rem)')
+
+      rectSpy.mockClear()
+      rafSpy.mockClear()
+
+      // Burst of ResizeObserver callbacks should coalesce into a single rAF measurement
+      for (const nextHeight of [64, 72, 80, 96]) {
+        measuredHeight = nextHeight
+        resizeMock.triggerAll()
+      }
+      expect(rafSpy).toHaveBeenCalledTimes(1)
+      expect(pending.size).toBe(1)
+      expect(rectSpy).not.toHaveBeenCalled()
+      expect(shell.attributes('style')).toContain('--scroll-padding-top-offset: calc(56px + 0.75rem)')
+
+      flushFrame()
+      await nextTick()
+      expect(rectSpy).toHaveBeenCalledTimes(1)
+      expect(shell.attributes('style')).toContain('--scroll-padding-top-offset: calc(96px + 0.75rem)')
+
+      // Pending ResizeObserver rAF cancels cleanly when the bar unmounts
+      rectSpy.mockClear()
+      cafSpy.mockClear()
+      measuredHeight = 112
+      resizeMock.triggerAll()
+      expect(pending.size).toBe(1)
+
+      showBar.value = false
+      await nextTick()
+      expect(cafSpy).toHaveBeenCalledTimes(1)
+      expect(pending.size).toBe(0)
+      flushFrame()
+      await nextTick()
+      expect(rectSpy).not.toHaveBeenCalled()
+      expect(shell.attributes('style')).toContain('--scroll-padding-top-offset: 0px')
+    } finally {
+      wrapper.unmount()
     }
   })
 })

@@ -164,6 +164,26 @@ export function useScrollPaddingOffset(
     : ref(true)
   let observer: ResizeObserver | undefined
   let observedElement: HTMLElement | null = null
+  let resizeRafId: number | null = null
+
+  function cancelResizeRaf() {
+    if (resizeRafId !== null && typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
+      window.cancelAnimationFrame(resizeRafId)
+    }
+    resizeRafId = null
+  }
+
+  function scheduleResizeSync() {
+    if (typeof window === 'undefined' || typeof window.requestAnimationFrame !== 'function') {
+      sync()
+      return
+    }
+    if (resizeRafId !== null) return
+    resizeRafId = window.requestAnimationFrame(() => {
+      resizeRafId = null
+      sync()
+    })
+  }
 
   function isActive(): boolean {
     if (!mediaMatches.value) return false
@@ -172,6 +192,7 @@ export function useScrollPaddingOffset(
   }
 
   function sync() {
+    cancelResizeRaf()
     const element = target.value
     if (!element || !isActive()) {
       registry!.clearOffset(edge, id)
@@ -202,7 +223,7 @@ export function useScrollPaddingOffset(
 
   onMounted(() => {
     if (typeof ResizeObserver !== 'undefined') {
-      observer = new ResizeObserver(sync)
+      observer = new ResizeObserver(scheduleResizeSync)
       reobserve()
     }
     sync()
@@ -224,10 +245,12 @@ export function useScrollPaddingOffset(
 
   onActivated(sync)
   onDeactivated(() => {
+    cancelResizeRaf()
     registry.clearOffset(edge, id)
   })
 
   onBeforeUnmount(() => {
+    cancelResizeRaf()
     observer?.disconnect()
     observedElement = null
     registry.clearOffset(edge, id)
