@@ -30,6 +30,7 @@ import {
   type StorefrontSort
 } from '../../features/commerce/model/storefront'
 import { storefrontCategoryIcon } from '../../features/commerce/presentation/storefrontCategory'
+import { routeQueryValue } from '../../utils/id'
 import { scrollMainToWithCalibration } from '../../utils/scrollCalibration'
 
 const props = defineProps<{ merchantId?: string, discovery?: StorefrontDiscoveryHandle }>()
@@ -38,17 +39,12 @@ const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 
-function queryValue(value: unknown): string | undefined {
-  const raw = Array.isArray(value) ? value[0] : value
-  return typeof raw === 'string' && raw ? raw : undefined
-}
-
-const categoryId = computed(() => queryValue(route.query.category) ?? null)
+const categoryId = computed(() => routeQueryValue(route.query.category) ?? null)
 const sort = computed<StorefrontSort>(() => {
-  const raw = queryValue(route.query.sort) as StorefrontSort | undefined
+  const raw = routeQueryValue(route.query.sort) as StorefrontSort | undefined
   return raw && STOREFRONT_SORTS.includes(raw) ? raw : 'latest'
 })
-const keyword = computed(() => queryValue(route.query.keyword) ?? null)
+const keyword = computed(() => routeQueryValue(route.query.keyword) ?? null)
 const search = ref(keyword.value ?? '')
 watch(keyword, (value) => { search.value = value ?? '' })
 
