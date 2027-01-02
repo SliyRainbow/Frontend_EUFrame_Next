@@ -11,7 +11,6 @@ import { mapContentArticleToMusicDetail } from '../../features/content/presentat
 import MusicPlayer from '../../components/content/music/MusicPlayer.vue'
 import AuthorCompactBar from '../../components/content/detail/AuthorCompactBar.vue'
 import AuthorProfileCard from '../../components/content/detail/AuthorProfileCard.vue'
-import CommentPanel from '../../components/content/detail/CommentPanel.vue'
 import { useReportDialog } from '../../composables/moderation/useReportDialog'
 import { useContentDownload } from '../../composables/content/useContentDownload'
 import ContentRecommendationList from '../../components/content/detail/ContentRecommendationList.vue'
@@ -153,6 +152,7 @@ const activeLyrics = computed(() => {
 })
 const titleLikeCount = computed(() => actionCount('like'))
 
+const CommentPanel = defineAsyncComponent(() => import('../../components/content/detail/CommentPanel.vue'))
 const ReportDialog = defineAsyncComponent(() => import('../../components/moderation/ReportDialog.vue'))
 const ContentDownloadDialog = defineAsyncComponent(() => import('../../components/content/detail/ContentDownloadDialog.vue'))
 

@@ -317,6 +317,47 @@ describe('root entry lazy-loading regression guards', () => {
     expect(workbenchSource).toContain('defineAsyncComponent(() => import(\'./AdminForumTopicModeratorEditor.vue\'))')
   })
 
+  it('keeps CommentPanel out of static imports across all five primary content detail pages', () => {
+    const cases = [
+      {
+        file: 'app/pages/video/[id].vue',
+        importPath: '../../components/content/detail/CommentPanel.vue',
+        guard: '!commentsError'
+      },
+      {
+        file: 'app/pages/music/[id].vue',
+        importPath: '../../components/content/detail/CommentPanel.vue',
+        guard: '!commentsError'
+      },
+      {
+        file: 'app/pages/gallery/[id].vue',
+        importPath: '../../components/content/detail/CommentPanel.vue',
+        guard: '!isRatingRestricted && !commentsError'
+      },
+      {
+        file: 'app/pages/games/[id].vue',
+        importPath: '../../components/content/detail/CommentPanel.vue',
+        guard: '!isRatingRestricted && !commentsError'
+      },
+      {
+        file: 'app/pages/literature/[id]/index.vue',
+        importPath: '../../../components/content/detail/CommentPanel.vue',
+        guard: '!isRatingRestricted && !commentsError'
+      }
+    ]
+
+    for (const { file, importPath, guard } of cases) {
+      const source = readAppFile(file)
+      expect(source, `${file} should not statically import CommentPanel`).not.toMatch(/^\s*import\s+[^\n]*CommentPanel\.vue/m)
+      expect(source, `${file} should define CommentPanel via defineAsyncComponent`).toContain(
+        `defineAsyncComponent(() => import('${importPath}'))`
+      )
+      expect(source, `${file} should keep v-if="${guard}" guard on <CommentPanel>`).toMatch(
+        new RegExp(`<CommentPanel\\b[^>]*\\bv-if="${guard.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`)
+      )
+    }
+  })
+
   it('keeps gsap out of static imports and consolidates dynamic import(\'gsap\') into app/utils/gsap.ts', () => {
     const loaderSource = readAppFile('app/utils/gsap.ts')
     expect(loaderSource).not.toMatch(/^\s*import\s+(?!type\b)[^\n]*['"]gsap['"]/m)

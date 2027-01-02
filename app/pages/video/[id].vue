@@ -9,7 +9,6 @@ import AuthorProfileCard from '../../components/content/detail/AuthorProfileCard
 import VideoEpisodeList from '../../components/content/detail/VideoEpisodeList.vue'
 import VideoDanmakuList from '../../components/content/detail/VideoDanmakuList.vue'
 import ContentRecommendationList from '../../components/content/detail/ContentRecommendationList.vue'
-import CommentPanel from '../../components/content/detail/CommentPanel.vue'
 import { useReportDialog } from '../../composables/moderation/useReportDialog'
 import { useContentDownload } from '../../composables/content/useContentDownload'
 import ContentDescription from '../../components/content/detail/ContentDescription.vue'
@@ -80,6 +79,7 @@ const {
   handleViewUser
 } = useVideoDetailPage()
 
+const CommentPanel = defineAsyncComponent(() => import('../../components/content/detail/CommentPanel.vue'))
 const ReportDialog = defineAsyncComponent(() => import('../../components/moderation/ReportDialog.vue'))
 const ContentDownloadDialog = defineAsyncComponent(() => import('../../components/content/detail/ContentDownloadDialog.vue'))
 
