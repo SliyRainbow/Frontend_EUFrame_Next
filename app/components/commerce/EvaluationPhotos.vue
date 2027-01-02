@@ -8,7 +8,7 @@
 import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import type { LightboxImageItem } from '../../composables/ui/useImageLightbox'
-import { safeImageUrl } from '../../utils/safeUrl'
+import { useSafeImageSet } from '../../composables/ui/useSafeImageSet'
 
 const ImageLightbox = defineAsyncComponent(() => import('../content/common/ImageLightbox.vue'))
 
@@ -16,10 +16,10 @@ const props = defineProps<{ urls: string[] }>()
 
 const { t } = useI18n()
 
-const failed = ref<ReadonlySet<string>>(new Set())
+const imageSet = useSafeImageSet()
 const photos = computed(() => props.urls
-  .map(url => safeImageUrl(url))
-  .filter(url => url && !failed.value.has(url)))
+  .map(url => imageSet.resolve(url))
+  .filter(Boolean))
 
 const lightboxImages = computed<LightboxImageItem[]>(() => photos.value.map((url, index) => ({
   id: `evaluation-photo-${index}-${url}`,
@@ -42,10 +42,6 @@ function openViewer(index: number, event: Event) {
   if (trigger && document.activeElement !== trigger) trigger.focus({ preventScroll: true })
   viewing.value = index
 }
-
-function markFailed(url: string) {
-  failed.value = new Set([...failed.value, url])
-}
 </script>
 
 <template>
@@ -59,7 +55,7 @@ function markFailed(url: string) {
       class="relative size-20 cursor-pointer overflow-hidden rounded-[var(--md-sys-shape-small)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] transition-colors hover:border-[var(--md-sys-color-primary)]"
       @click="openViewer(index, $event)"
     >
-      <img decoding="async" :src="url" alt="" loading="lazy" class="absolute inset-0 size-full object-cover" @error="markFailed(url)">
+      <img decoding="async" :src="url" alt="" loading="lazy" class="absolute inset-0 size-full object-cover" @error="imageSet.markFailed(url)">
     </button>
 
     <ImageLightbox

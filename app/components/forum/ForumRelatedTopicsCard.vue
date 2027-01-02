@@ -5,13 +5,13 @@
  * 采用与全站详情侧栏「相关推荐」一致的单层卡片表面与扁平分隔列表（不嵌套内层子卡片背景块），
  * 每条按「标题（含可选状态角标）+ 单行摘要 + 可选右侧缩略图」与「作者头像昵称 · 时间 + 浏览/回复数」两层轻量排布。
  */
-import { ref, watch } from 'vue'
+import { watch } from 'vue'
 import { useI18n } from '#imports'
 import ContentPublisherAvatar from '../content/common/ContentPublisherAvatar.vue'
+import { useSafeImageSet } from '../../composables/ui/useSafeImageSet'
 import type { ForumTopicSummary } from '../../features/forum/api/forum'
 import { formatContentCount } from '../../features/content/presentation/detailPresentation'
 import { formatRelativeTime } from '../../utils/relativeTime'
-import { safeImageUrl } from '../../utils/safeUrl'
 
 const props = withDefaults(defineProps<{
   items: ForumTopicSummary[]
@@ -21,10 +21,10 @@ const props = withDefaults(defineProps<{
 })
 
 const { t, locale } = useI18n()
-const brokenCovers = ref<Record<string, boolean>>({})
+const coverImages = useSafeImageSet()
 
 watch(() => props.items.map(item => `${item.id}:${item.coverImage}`).join('|'), () => {
-  brokenCovers.value = {}
+  coverImages.clear()
 })
 
 interface TopicBadge {
@@ -55,15 +55,6 @@ function badgeOf(item: ForumTopicSummary): TopicBadge | null {
     }
   }
   return null
-}
-
-function coverOf(item: ForumTopicSummary): string {
-  if (brokenCovers.value[item.id]) return ''
-  return safeImageUrl(item.coverImage)
-}
-
-function markCoverBroken(id: string) {
-  brokenCovers.value = { ...brokenCovers.value, [id]: true }
 }
 
 function excerptOf(item: ForumTopicSummary): string {
@@ -147,18 +138,18 @@ function activityAt(item: ForumTopicSummary): string {
             </div>
 
             <span
-              v-if="coverOf(item)"
+              v-if="coverImages.resolve(item.coverImage)"
               data-testid="forum-related-cover"
               class="relative mt-0.5 block h-13 w-[4.5rem] shrink-0 overflow-hidden rounded-lg bg-[var(--md-sys-color-surface-container)] outline outline-1 -outline-offset-1 outline-[var(--md-sys-color-on-surface)]/8"
               aria-hidden="true"
             >
               <img
-                :src="coverOf(item)"
+                :src="coverImages.resolve(item.coverImage)"
                 alt=""
                 loading="lazy"
                 decoding="async"
                 class="size-full object-cover transition-transform duration-200 group-hover:scale-105 motion-reduce:transition-none"
-                @error="markCoverBroken(item.id)"
+                @error="coverImages.markFailed(item.coverImage)"
               >
             </span>
           </div>
