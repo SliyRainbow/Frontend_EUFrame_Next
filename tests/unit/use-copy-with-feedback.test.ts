@@ -184,4 +184,56 @@ describe('useCopyWithFeedback', () => {
     expect(await pending).toBe(false)
     expect(toastSpy).not.toHaveBeenCalled()
   })
+
+  it('supports structured title-only success toast payloads', async () => {
+    const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined)
+    setClipboard({ writeText })
+
+    const { copyText } = useCopyWithFeedback()
+    const ok = await copyText('https://example.com/topic/42', {
+      successMessage: { title: '链接已复制' }
+    })
+
+    expect(ok).toBe(true)
+    expect(writeText).toHaveBeenCalledWith('https://example.com/topic/42')
+    expect(toastSpy).toHaveBeenCalledTimes(1)
+    expect(toastEntries[0]).toMatchObject({
+      title: '链接已复制',
+      color: 'success'
+    })
+    expect(toastEntries[0]?.description).toBeUndefined()
+  })
+
+  it('supports structured error toast payloads on clipboard rejection and missing API', async () => {
+    const writeText = vi.fn<(text: string) => Promise<void>>().mockRejectedValue(new Error('Permission denied'))
+    setClipboard({ writeText })
+
+    const { copyText } = useCopyWithFeedback()
+    const rejectedOk = await copyText('https://example.com/topic/42', {
+      successMessage: { title: '链接已复制' },
+      errorMessage: { title: '复制失败', description: '请检查剪贴板权限' }
+    })
+
+    expect(rejectedOk).toBe(false)
+    expect(toastSpy).toHaveBeenCalledTimes(1)
+    expect(toastEntries[0]).toMatchObject({
+      title: '复制失败',
+      description: '请检查剪贴板权限',
+      color: 'error'
+    })
+
+    setClipboard(undefined)
+    const missingApiOk = await copyText('https://example.com/topic/42', {
+      successMessage: { title: '链接已复制' },
+      errorMessage: { title: '当前环境不支持复制' }
+    })
+
+    expect(missingApiOk).toBe(false)
+    expect(toastSpy).toHaveBeenCalledTimes(2)
+    expect(toastEntries[1]).toMatchObject({
+      title: '当前环境不支持复制',
+      color: 'error'
+    })
+    expect(toastEntries[1]?.description).toBeUndefined()
+  })
 })

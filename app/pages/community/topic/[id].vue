@@ -27,6 +27,7 @@ import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useAuthDialog } from '../../../composables/auth/useAuthDialog'
 import { usePublicProfile } from '../../../composables/user/usePublicProfile'
 import { useFollow } from '../../../composables/user/useFollow'
+import { useCopyWithFeedback } from '../../../composables/ui/useCopyWithFeedback'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useSharePoster } from '../../../composables/ui/useSharePoster'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
@@ -53,6 +54,7 @@ const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
 const feedback = useFeedback()
+const { copyText } = useCopyWithFeedback()
 const { openSharePoster } = useSharePoster()
 const { isAuthenticated, currentUser, sessionKey } = useAuthSession()
 const { openAuthDialog } = useAuthDialog()
@@ -209,9 +211,9 @@ function handlePageAction({ key }: { key: string }) {
       })
       return
     }
-    void navigator.clipboard?.writeText(window.location.href)
-      .then(() => feedback.success({ title: t('forum.topic.shareCopied') }))
-      .catch(() => {})
+    void copyText(window.location.href, {
+      successMessage: { title: t('forum.topic.shareCopied') }
+    })
   }
 }
 
