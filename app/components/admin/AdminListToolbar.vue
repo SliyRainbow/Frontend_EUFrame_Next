@@ -63,6 +63,26 @@ const resolvedTabsLabel = computed(() => props.tabsLabel?.trim() || t('admin.com
 const glider = ref({ ready: false, left: 0, top: 0, width: 0, height: 0 })
 const gliderAnimated = ref(false)
 let resizeObserver: ResizeObserver | null = null
+let resizeSyncFrame: number | null = null
+
+function cancelScheduledResizeSync() {
+  if (resizeSyncFrame !== null && typeof cancelAnimationFrame === 'function') {
+    cancelAnimationFrame(resizeSyncFrame)
+  }
+  resizeSyncFrame = null
+}
+
+function scheduleResizeGeometrySync() {
+  if (typeof requestAnimationFrame !== 'function') {
+    syncActiveTabGeometry(false, false)
+    return
+  }
+  if (resizeSyncFrame !== null) return
+  resizeSyncFrame = requestAnimationFrame(() => {
+    resizeSyncFrame = null
+    syncActiveTabGeometry(false, false)
+  })
+}
 
 const gliderStyle = computed(() => {
   if (!glider.value.ready) return undefined
@@ -74,6 +94,7 @@ const gliderStyle = computed(() => {
 })
 
 function syncActiveTabGeometry(animate: boolean, scrollIntoView = false) {
+  cancelScheduledResizeSync()
   const host = tabsHost.value
   if (!host || props.tabs.length <= 1) {
     glider.value = { ready: false, left: 0, top: 0, width: 0, height: 0 }
@@ -103,12 +124,13 @@ function syncActiveTabGeometry(animate: boolean, scrollIntoView = false) {
 }
 
 function observeTabsResize() {
+  cancelScheduledResizeSync()
   resizeObserver?.disconnect()
   resizeObserver = null
   const host = tabsHost.value
   if (!host || typeof ResizeObserver === 'undefined') return
   resizeObserver = new ResizeObserver(() => {
-    syncActiveTabGeometry(false, false)
+    scheduleResizeGeometrySync()
   })
   resizeObserver.observe(host)
   for (const child of host.querySelectorAll<HTMLElement>('.admin-list-toolbar__tab')) {
@@ -152,12 +174,12 @@ watch(() => props.activeKey, () => {
   void nextTick(() => syncActiveTabGeometry(true, true))
 })
 
-watch(() => props.tabs, () => {
+watch(() => props.tabs.map(tab => tab.key).join('\0'), () => {
   void nextTick(() => {
     observeTabsResize()
     syncActiveTabGeometry(false, false)
   })
-}, { deep: true })
+})
 
 onMounted(() => {
   void nextTick(() => {
@@ -167,6 +189,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  cancelScheduledResizeSync()
   resizeObserver?.disconnect()
   resizeObserver = null
 })
