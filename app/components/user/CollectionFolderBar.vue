@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, watch } from 'vue'
 import { useI18n } from '#imports'
-import { useDebouncedTimer } from '../../composables/ui/useDebouncedTimer'
+import { useDebouncedKeywordSearch } from '../../composables/ui/useDebouncedKeywordSearch'
 import SearchField from '../ui/SearchField.vue'
 import UIcon from '../ui/UIcon.vue'
 import type { CollectionFolder } from '../../features/content/api/collectionFolders'
@@ -44,30 +44,25 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-const keywordInput = ref(props.keyword)
-const { schedule: scheduleSearch, cancel: cancelScheduledSearch } = useDebouncedTimer(SEARCH_DEBOUNCE_MS)
-
-watch(() => props.keyword, (next) => {
-  if (next !== keywordInput.value) {
-    cancelScheduledSearch()
-    keywordInput.value = next
+const {
+  keywordInput,
+  onInput: onKeywordInput,
+  onSubmit: onKeywordSubmit,
+  setKeyword: setKeywordInput
+} = useDebouncedKeywordSearch({
+  delayMs: SEARCH_DEBOUNCE_MS,
+  maxLength: COLLECTION_MAX_KEYWORD_LENGTH,
+  initialValue: props.keyword,
+  onSearch: (keyword) => {
+    emit('update:keyword', keyword.trim())
   }
 })
 
-function onKeywordInput(value: string) {
-  const clamped = value.slice(0, COLLECTION_MAX_KEYWORD_LENGTH)
-  keywordInput.value = clamped
-  scheduleSearch(() => {
-    emit('update:keyword', clamped.trim())
-  })
-}
-
-function onKeywordSubmit(value: string) {
-  cancelScheduledSearch()
-  const clamped = value.slice(0, COLLECTION_MAX_KEYWORD_LENGTH)
-  keywordInput.value = clamped
-  emit('update:keyword', clamped.trim())
-}
+watch(() => props.keyword, (next) => {
+  if (next !== keywordInput.value) {
+    setKeywordInput(next)
+  }
+})
 
 const selectedFolder = computed<CollectionFolder | null>(() => (
   props.selectedFolderId

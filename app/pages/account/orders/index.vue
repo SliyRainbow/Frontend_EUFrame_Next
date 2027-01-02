@@ -24,7 +24,7 @@ import SearchField from '../../../components/ui/SearchField.vue'
 import PaginationBar from '../../../components/shared/PaginationBar.vue'
 import ModalDialog from '../../../components/ui/ModalDialog.vue'
 import { useOrderBuyAgain } from '../../../composables/commerce/useOrderBuyAgain'
-import { useDebouncedTimer } from '../../../composables/ui/useDebouncedTimer'
+import { useDebouncedKeywordSearch } from '../../../composables/ui/useDebouncedKeywordSearch'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
@@ -66,9 +66,17 @@ const PAGE_SIZE = 20
 const SEARCH_DEBOUNCE_MS = 300
 
 const status = ref<OrderStatus | null>(null)
-const keywordInput = ref('')
 const keyword = ref('')
-const { schedule: scheduleSearch, cancel: cancelScheduledSearch } = useDebouncedTimer(SEARCH_DEBOUNCE_MS)
+const {
+  keywordInput,
+  onInput: onKeywordInput,
+  onSubmit: onKeywordSubmit,
+  setKeyword: setKeywordInput
+} = useDebouncedKeywordSearch({
+  delayMs: SEARCH_DEBOUNCE_MS,
+  maxLength: ORDER_SEARCH_MAX_KEYWORD_LENGTH,
+  onSearch: next => applyKeyword(next)
+})
 const orders = ref<AccountOrder[]>([])
 const page = ref(1)
 const totalPages = ref(0)
@@ -141,8 +149,7 @@ watch(identity, () => {
   pending.value = loaded.value = loadFailed.value = false
 }, { flush: 'sync' })
 watch(sessionKey, () => {
-  cancelScheduledSearch()
-  keywordInput.value = ''
+  setKeywordInput('')
   keyword.value = ''
   page.value = 1
   busyId.value = null
@@ -183,24 +190,8 @@ function applyKeyword(raw: string) {
   void load()
 }
 
-function onKeywordInput(value: string) {
-  const clamped = value.slice(0, ORDER_SEARCH_MAX_KEYWORD_LENGTH)
-  keywordInput.value = clamped
-  scheduleSearch(() => {
-    applyKeyword(clamped)
-  })
-}
-
-function onKeywordSubmit(value: string) {
-  cancelScheduledSearch()
-  const clamped = value.slice(0, ORDER_SEARCH_MAX_KEYWORD_LENGTH)
-  keywordInput.value = clamped
-  applyKeyword(clamped)
-}
-
 function resetFilters() {
-  cancelScheduledSearch()
-  keywordInput.value = ''
+  setKeywordInput('')
   const changed = status.value !== null || keyword.value.length > 0 || page.value !== 1
   status.value = null
   keyword.value = ''

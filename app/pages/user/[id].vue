@@ -32,7 +32,7 @@ import CardList from '../../components/content/common/CardList.vue'
 import type { UserProfileVO } from '../../features/user/api/profile'
 import { useAuthDialog } from '../../composables/auth/useAuthDialog'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
-import { useDebouncedTimer } from '../../composables/ui/useDebouncedTimer'
+import { useDebouncedKeywordSearch } from '../../composables/ui/useDebouncedKeywordSearch'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useFollow } from '../../composables/user/useFollow'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
@@ -230,8 +230,19 @@ const WORKS_TYPE_OPTIONS: readonly WorksTypeFilter[] = ['ALL', ...COLLECTION_ART
 const WORKS_SORT_OPTIONS: readonly WorksSortOption[] = AUTHOR_WORKS_SORT_OPTIONS
 const WORKS_SEARCH_DEBOUNCE_MS = 300
 
-const worksKeywordInput = ref('')
-const { schedule: scheduleWorksSearch, cancel: cancelScheduledWorksSearch } = useDebouncedTimer(WORKS_SEARCH_DEBOUNCE_MS)
+const {
+  keywordInput: worksKeywordInput,
+  onInput: onWorksKeywordInput,
+  onSubmit: onWorksKeywordSubmit,
+  setKeyword: setWorksKeywordInput
+} = useDebouncedKeywordSearch({
+  delayMs: WORKS_SEARCH_DEBOUNCE_MS,
+  maxLength: AUTHOR_WORKS_MAX_KEYWORD_LENGTH,
+  onSearch: (keyword) => {
+    const id = userId.value
+    if (id) void content.searchWorks(id, keyword)
+  }
+})
 
 const hasActiveWorksFilters = computed(() => (
   content.worksType.value !== 'ALL' || content.worksKeyword.value.length > 0
@@ -262,26 +273,8 @@ function onSelectWorksSort(sort: WorksSortOption) {
   void content.selectWorksSort(id, sort)
 }
 
-function onWorksKeywordInput(value: string) {
-  const clamped = value.slice(0, AUTHOR_WORKS_MAX_KEYWORD_LENGTH)
-  worksKeywordInput.value = clamped
-  scheduleWorksSearch(() => {
-    const id = userId.value
-    if (id) void content.searchWorks(id, clamped)
-  })
-}
-
-function onWorksKeywordSubmit(value: string) {
-  cancelScheduledWorksSearch()
-  const clamped = value.slice(0, AUTHOR_WORKS_MAX_KEYWORD_LENGTH)
-  worksKeywordInput.value = clamped
-  const id = userId.value
-  if (id) void content.searchWorks(id, clamped)
-}
-
 function onResetWorksFilters() {
-  cancelScheduledWorksSearch()
-  worksKeywordInput.value = ''
+  setWorksKeywordInput('')
   const id = userId.value
   if (!id) return
   void content.resetWorksFilters(id)
@@ -567,8 +560,7 @@ const socialListPrivate = computed(() => !isSelf.value && (
 
 /** 切换 user/[id] 路径时清掉所有 tab 缓存，避免上一个用户的数据串到下一个 */
 watch([userId, () => sessionKey.value], ([id]) => {
-  cancelScheduledWorksSearch()
-  worksKeywordInput.value = ''
+  setWorksKeywordInput('')
   resetCollectionFilters()
   movingArticle.value = null
   busyCardArticleIds.value = []
