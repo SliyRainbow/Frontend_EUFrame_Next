@@ -18,22 +18,33 @@ export function useDocumentationEditor(id: MaybeRefOrGetter<string>) {
   const form = reactive(blank())
   const categories = ref<DocumentCategory[]>([])
   const savedId = ref<string | null>(null)
-  const baseline = ref('')
+  const baseline = ref<DocumentWrite | null>(null)
   const loading = ref(true)
   let mounted = false
   const saving = ref(false)
   const ready = ref(false)
   const failed = ref(false)
-  const dirty = computed(() => ready.value && JSON.stringify(form) !== baseline.value)
+  const dirty = computed(() => {
+    const snapshot = baseline.value
+    if (!ready.value || !snapshot) return false
+    return form.categoryId !== snapshot.categoryId
+      || form.title !== snapshot.title
+      || form.slug !== snapshot.slug
+      || form.summary !== snapshot.summary
+      || form.status !== snapshot.status
+      || form.position !== snapshot.position
+      || form.version !== snapshot.version
+      || form.bodyHtml !== snapshot.bodyHtml
+  })
   function assign(document: DocumentDetail) {
     Object.assign(form, { categoryId: document.categoryId, title: document.title, slug: document.slug, summary: document.summary,
       bodyHtml: document.bodyHtml, status: document.status, position: document.position, version: document.version })
     savedId.value = document.id
-    baseline.value = JSON.stringify(form)
+    baseline.value = { ...form }
   }
   async function load() {
     Object.assign(form, blank())
-    categories.value = []; savedId.value = null; ready.value = false; failed.value = false; saving.value = false
+    categories.value = []; savedId.value = null; baseline.value = null; ready.value = false; failed.value = false; saving.value = false
     loading.value = !mounted || isBackoffice.value
     if (!mounted || !isBackoffice.value) return
     const request = scope.begin(true)
@@ -44,7 +55,7 @@ export function useDocumentationEditor(id: MaybeRefOrGetter<string>) {
       if (!request.current()) return
       categories.value = catalog
       if (document) assign(document)
-      else { form.categoryId = catalog[0]?.id ?? ''; baseline.value = JSON.stringify(form) }
+      else { form.categoryId = catalog[0]?.id ?? ''; baseline.value = { ...form } }
       ready.value = true
     } catch (error) {
       if (request.current()) { failed.value = true; feedback.error(error instanceof Error ? error : t('documentation.requestFailed')) }
