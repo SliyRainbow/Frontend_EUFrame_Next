@@ -31,7 +31,7 @@ import {
 } from '../../../features/commerce/model/settlement'
 import { formatOrderTime } from '../../../features/commerce/presentation/order'
 import { useMoneyFormatter } from '../../../composables/commerce/useMoneyFormatter'
-import { routeParamId } from '../../../utils/id'
+import { routeQueryText } from '../../../utils/id'
 
 const AdminWithdrawalPayoutDialog = defineAsyncComponent(() => import('./AdminWithdrawalPayoutDialog.vue'))
 
@@ -52,7 +52,7 @@ const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
 
 function queryText(key: string): string {
-  return routeParamId(route.query[key] as string | string[] | undefined)
+  return routeQueryText(route.query[key])
 }
 
 function statusFromQuery(): WithdrawalStatus {

@@ -27,6 +27,7 @@ import { useReducedMotion } from '../../composables/ui/useReducedMotion'
 import { useStickySidebar } from '../../composables/ui/useStickySidebar'
 import { canPostToForumBoard } from '../../features/forum/model/topicWriting'
 import type { ForumTopicDetail, ForumTopicFilter, ForumTopicSort } from '../../features/forum/api/forum'
+import { routeQueryValue } from '../../utils/id'
 
 const ForumQuickPost = defineAsyncComponent(() => import('../../components/forum/ForumQuickPost.vue'))
 
@@ -54,12 +55,8 @@ const { profile } = useCurrentUserProfile()
 const directory = useForumBoards({ immediate: true })
 const { hasAnyAuthority, canModerate } = useForumModeration({ immediate: true })
 
-function queryValue(key: string) {
-  const value = route.query[key]
-  return Array.isArray(value) ? value[0] : value
-}
-const activeBoard = computed(() => queryValue('board') || null)
-const activeSubject = computed(() => queryValue('subject') || null)
+const activeBoard = computed(() => routeQueryValue(route.query.board) ?? null)
+const activeSubject = computed(() => routeQueryValue(route.query.subject) ?? null)
 const subjects = useForumSubjects(activeSubject)
 useSeo({
   title: () => subjects.selected.value ? `# ${subjects.selected.value.name}` : t('seo.forum.index.title'),
@@ -67,12 +64,12 @@ useSeo({
 })
 const currentBoard = computed(() => directory.findBySlug(activeBoard.value))
 const activeFilter = computed<ForumTopicFilter>(() => {
-  const value = queryValue('filter') as ForumTopicFilter
+  const value = routeQueryValue(route.query.filter) as ForumTopicFilter | undefined
   if (value === 'following' && !isAuthenticated.value) return 'all'
-  return FILTERS.includes(value) ? value : 'all'
+  return value && FILTERS.includes(value) ? value : 'all'
 })
 const sort = computed<ForumTopicSort>(() => {
-  const value = queryValue('sort')
+  const value = routeQueryValue(route.query.sort)
   return SORTS.find(item => item.key === value)?.key ?? 'latest-reply'
 })
 const questionFilter = computed(() => activeFilter.value === 'question' || activeFilter.value === 'solved')
@@ -206,8 +203,8 @@ function pickUtility(item: UMdMenuItem) {
 watch(() => [route.query.compose, route.query.board, route.query.poll] as const, ([value]) => {
   if (value !== '1') return
   const query: Record<string, string> = { type: 'FORUM' }
-  const board = queryValue('board')
-  const poll = queryValue('poll')
+  const board = routeQueryValue(route.query.board)
+  const poll = routeQueryValue(route.query.poll)
   if (board) query.board = board
   if (poll === '1' || poll === 'true') query.poll = '1'
   void navigateTo({ path: '/creator/new', query }, { replace: true })

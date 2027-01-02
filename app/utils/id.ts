@@ -16,6 +16,16 @@ export function routeParamId(value: string | string[] | undefined): string {
   return typeof candidate === 'string' ? candidate.trim() : ''
 }
 
+export function routeQueryValue(value: unknown): string | undefined {
+  const raw = Array.isArray(value) ? value[0] : value
+  return typeof raw === 'string' && raw ? raw : undefined
+}
+
+export function routeQueryText(value: unknown, fallback = ''): string {
+  const raw = Array.isArray(value) ? value[0] : value
+  return typeof raw === 'string' ? raw.trim() : fallback
+}
+
 export function isValidId(value: string): boolean {
   return /^[1-9]\d*$/.test(value)
 }

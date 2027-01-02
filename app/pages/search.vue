@@ -27,6 +27,7 @@ import SearchContentResults from '../components/content/search/SearchContentResu
 import UserCard from '../components/user/UserCard.vue'
 import UserCardSkeleton from '../components/user/UserCardSkeleton.vue'
 import ForumSearchResultRow from '../components/forum/ForumSearchResultRow.vue'
+import { routeQueryText } from '../utils/id'
 
 const TABS: { key: SearchTabKey, icon: string }[] = [
   { key: 'all', icon: 'i-lucide-layers' }, { key: 'video', icon: 'i-lucide-video' },
@@ -49,10 +50,7 @@ const apiBase = useRuntimeConfig().public.apiBase as string | undefined
 const search = useSearchResults({ apiBase })
 const searchHistory = useSearchHistory('content')
 const trending = useSearchTrending({ apiBase })
-const queryText = (key: string) => {
-  const value = route.query[key]
-  return (Array.isArray(value) ? value[0] : value)?.trim() ?? ''
-}
+const queryText = (key: string) => routeQueryText(route.query[key])
 const queryList = (key: string): string[] => {
   const value = route.query[key]
   if (!value) return []

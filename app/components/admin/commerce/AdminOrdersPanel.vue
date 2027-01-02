@@ -22,7 +22,7 @@ import { fetchAdminOrders, fetchRefundsDue } from '../../../features/commerce/ap
 import { isCashPayable, isPointsPayable, type Order, type OrderStatus } from '../../../features/commerce/model/order'
 import { formatOrderTime } from '../../../features/commerce/presentation/order'
 import { useMoneyFormatter } from '../../../composables/commerce/useMoneyFormatter'
-import { isValidId, routeParamId } from '../../../utils/id'
+import { isValidId, routeQueryText } from '../../../utils/id'
 
 const AdminOrderDetailPanel = defineAsyncComponent(() => import('./AdminOrderDetailPanel.vue'))
 
@@ -40,7 +40,7 @@ const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
 
 function queryText(key: string): string {
-  return routeParamId(route.query[key] as string | string[] | undefined)
+  return routeQueryText(route.query[key])
 }
 
 function filterFromQuery(): Filter {

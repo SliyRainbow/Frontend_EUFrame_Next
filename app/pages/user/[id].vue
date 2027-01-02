@@ -47,6 +47,7 @@ import { blockUser, fetchBlockStatus, unblockUser } from '../../features/user/ap
 import { ApiError } from '../../services/http'
 import { ApiProblemCode } from '../../services/apiProblemCode'
 import { resolveErrorMessage } from '../../utils/errorMessage'
+import { routeQueryValue } from '../../utils/id'
 import { CONTENT_CARD_COLUMNS, useContentCardGap } from '../../features/content/presentation/cardLayout'
 import {
   addArticleToCollection,
@@ -186,14 +187,9 @@ const tabs = computed(() =>
  */
 const TAB_KEYS: readonly UserContentTabKey[] = allTabs.map(tab => tab.key)
 
-function queryValue(value: unknown): string | undefined {
-  const raw = Array.isArray(value) ? value[0] : value
-  return typeof raw === 'string' && raw ? raw : undefined
-}
-
 /** 未知 tab 值一律回落到作品，不给伪造的 query 留渲染分支 */
 const activeTab = computed<UserContentTabKey>(() => {
-  const raw = queryValue(route.query.tab) as UserContentTabKey | undefined
+  const raw = routeQueryValue(route.query.tab) as UserContentTabKey | undefined
   return raw && TAB_KEYS.includes(raw) ? raw : 'works'
 })
 
@@ -298,7 +294,7 @@ const visibleFavoriteKinds = computed(() =>
 
 const favoriteKind = computed<FavoriteKind>(() => {
   if (!isSelf.value) return 'articles'
-  const raw = queryValue(route.query.kind) as FavoriteKind | undefined
+  const raw = routeQueryValue(route.query.kind) as FavoriteKind | undefined
   return raw && visibleFavoriteKinds.value.includes(raw) ? raw : 'articles'
 })
 
@@ -315,7 +311,7 @@ function selectFavoriteKind(kind: FavoriteKind) {
 
 const selectedFolderId = computed<string | null>(() => {
   if (activeTab.value !== 'favorites' || favoriteKind.value !== 'articles') return null
-  return queryValue(route.query.folder) ?? null
+  return routeQueryValue(route.query.folder) ?? null
 })
 
 const collectionType = ref<CollectionArticleType | null>(null)
@@ -607,7 +603,7 @@ async function loadFavoriteKind(id: number | string) {
   // URL 指名了分组、但 profile 还没到：此刻 favoriteKind 必然还回落在 articles
   // （isSelf 尚不可知），照它去取就是一次注定被丢弃的请求。
   // profileResolved 变化时 watch 会再来一次，那时才分得清该取哪一份。
-  if (!profile.value && queryValue(route.query.kind)) return
+  if (!profile.value && routeQueryValue(route.query.kind)) return
   switch (favoriteKind.value) {
     case 'topics': return content.loadFavoriteTopics()
     case 'products': return content.loadFavoriteProducts()

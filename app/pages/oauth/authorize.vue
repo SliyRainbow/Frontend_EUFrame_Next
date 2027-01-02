@@ -21,6 +21,7 @@ import {
 } from '../../features/user/api/oauthAuthorizations'
 import { ApiError } from '../../services/http'
 import { resolveErrorMessage } from '../../utils/errorMessage'
+import { routeQueryText } from '../../utils/id'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -39,18 +40,13 @@ const reads = useRequestScope(sessionKey)
 
 useSeo({ title: () => t('developer.oauth.pageTitle'), robots: 'noindex,nofollow' })
 
-function queryText(value: unknown, fallback = ''): string {
-  const item = Array.isArray(value) ? value[0] : value
-  return typeof item === 'string' ? item.trim() : fallback
-}
-
 const oauthParams = computed<OAuthInspectQuery & { state?: string }>(() => ({
-  clientId: queryText(route.query.client_id),
-  redirectUri: queryText(route.query.redirect_uri),
-  responseType: queryText(route.query.response_type, 'code'),
-  codeChallenge: queryText(route.query.code_challenge),
-  codeChallengeMethod: queryText(route.query.code_challenge_method, 'S256'),
-  state: queryText(route.query.state) || undefined
+  clientId: routeQueryText(route.query.client_id),
+  redirectUri: routeQueryText(route.query.redirect_uri),
+  responseType: routeQueryText(route.query.response_type, 'code'),
+  codeChallenge: routeQueryText(route.query.code_challenge),
+  codeChallengeMethod: routeQueryText(route.query.code_challenge_method, 'S256'),
+  state: routeQueryText(route.query.state) || undefined
 }))
 
 const authPanelRedirect = computed(() => {
