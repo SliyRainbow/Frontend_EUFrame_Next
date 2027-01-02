@@ -20,6 +20,7 @@ import type { ContentType } from '../../features/content/api/taxonomy'
 import type { AdminContentItem } from '../../features/content/model/review'
 import { ApiError } from '../../services/http'
 import { resolveErrorMessage } from '../../utils/errorMessage'
+import { swapAdjacentItem } from '../../utils/listOrder'
 
 function defaultSlotCount(type: ContentType): number {
   return type === 'VIDEO' || type === 'MUSIC' ? 5 : 6
@@ -206,14 +207,9 @@ export function useAdminChannelHeroPicks(
   }
 
   function movePick(index: number, delta: -1 | 1) {
-    const target = index + delta
-    if (saving.value || pending.value || index < 0 || target < 0 || index >= items.value.length || target >= items.value.length) {
-      return
-    }
-    const next = [...items.value]
-    const current = next[index]!
-    next[index] = next[target]!
-    next[target] = current
+    if (saving.value || pending.value) return
+    const next = swapAdjacentItem(items.value, index, delta)
+    if (!next) return
     items.value = next
     renumber()
   }

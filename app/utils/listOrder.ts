@@ -19,3 +19,16 @@ export function reinsert<T>(items: readonly T[], item: T, sameItem: (left: T, ri
   if (items.some(existing => sameItem(existing, item))) return [...items]
   return [...items, item].sort(order)
 }
+
+/** 返回与相邻元素交换后的新数组；若索引越界则返回 `null`。 */
+export function swapAdjacentItem<T>(items: readonly T[], index: number, delta: -1 | 1): T[] | null {
+  const target = index + delta
+  if (index < 0 || index >= items.length || target < 0 || target >= items.length) return null
+  const next = [...items]
+  const current = next[index]
+  const other = next[target]
+  if (current === undefined || other === undefined) return null
+  next[index] = other
+  next[target] = current
+  return next
+}

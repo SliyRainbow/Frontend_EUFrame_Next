@@ -15,6 +15,7 @@ import {
 } from '../../../features/content/model/draft'
 import type { ContentDownloadSettings, DownloadPolicy } from '../../../features/content/model/downloadSettings'
 import { GAME_LIMITS, knownLinkHostName } from '../../../features/content/model/game'
+import { swapAdjacentItem } from '../../../utils/listOrder'
 
 const props = withDefaults(defineProps<{
   developer: string
@@ -61,11 +62,8 @@ function updateRelease(index: number, release: GameReleaseDraft) {
 }
 
 function moveRelease(index: number, direction: -1 | 1) {
-  const target = index + direction
-  if (target < 0 || target >= props.releases.length) return
-  const next = [...props.releases]
-  const [release] = next.splice(index, 1)
-  if (release) next.splice(target, 0, release)
+  const next = swapAdjacentItem(props.releases, index, direction)
+  if (!next) return
   emit('update:releases', next)
 }
 

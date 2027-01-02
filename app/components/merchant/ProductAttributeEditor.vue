@@ -13,6 +13,7 @@ import {
   type ProductAttribute
 } from '../../features/commerce/model/product'
 import { textOf } from '../../utils/controlValue'
+import { swapAdjacentItem } from '../../utils/listOrder'
 
 const props = withDefaults(defineProps<{
   modelValue: ProductAttribute[]
@@ -40,12 +41,9 @@ function updateAttribute(index: number, patch: Partial<ProductAttribute>) {
 }
 
 function moveAttribute(index: number, delta: -1 | 1) {
-  const target = index + delta
-  if (props.disabled || target < 0 || target >= props.modelValue.length) return
-  const next = [...props.modelValue]
-  const current = next[index]!
-  next[index] = next[target]!
-  next[target] = current
+  if (props.disabled) return
+  const next = swapAdjacentItem(props.modelValue, index, delta)
+  if (!next) return
   emit('update:modelValue', next)
 }
 

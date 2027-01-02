@@ -33,6 +33,7 @@ import {
   type GameArchitecture,
   type GamePlatform
 } from '../../../features/content/model/game'
+import { swapAdjacentItem } from '../../../utils/listOrder'
 
 const props = defineProps<{
   release: GameReleaseDraft
@@ -64,12 +65,7 @@ function update(patch: Partial<GameReleaseDraft>) {
 }
 
 function moved<T>(items: T[], index: number, direction: -1 | 1): T[] {
-  const target = index + direction
-  if (target < 0 || target >= items.length) return items
-  const next = [...items]
-  const [item] = next.splice(index, 1)
-  if (item !== undefined) next.splice(target, 0, item)
-  return next
+  return swapAdjacentItem(items, index, direction) ?? items
 }
 
 function updatePackage(index: number, patch: Partial<GamePackageDraft>) {

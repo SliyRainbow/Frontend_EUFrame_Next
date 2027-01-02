@@ -20,6 +20,7 @@ import {
   SKU_NAME_MAX_LENGTH
 } from '../../features/commerce/model/product'
 import { textOf } from '../../utils/controlValue'
+import { swapAdjacentItem } from '../../utils/listOrder'
 import { useRadiogroup } from '../../composables/ui/useRadiogroup'
 
 const props = withDefaults(defineProps<{
@@ -81,12 +82,9 @@ function addMultiRow() {
 }
 
 function moveMultiRow(index: number, delta: -1 | 1) {
-  const target = index + delta
-  if (props.disabled || target < 0 || target >= props.multiSkus.length) return
-  const next = [...props.multiSkus]
-  const current = next[index]!
-  next[index] = next[target]!
-  next[target] = current
+  if (props.disabled) return
+  const next = swapAdjacentItem(props.multiSkus, index, delta)
+  if (!next) return
   emit('update:multiSkus', next)
 }
 
