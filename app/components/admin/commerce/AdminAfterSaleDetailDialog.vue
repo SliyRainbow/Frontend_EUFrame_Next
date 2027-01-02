@@ -35,7 +35,7 @@ import {
   merchantRejectionNote,
   refundRetryState
 } from '../../../features/commerce/model/afterSaleAdmin'
-import { formatOrderTime } from '../../../features/commerce/presentation/order'
+import { adminRefundValueLabel, formatOrderTime } from '../../../features/commerce/presentation/order'
 import { useMoneyFormatter } from '../../../composables/commerce/useMoneyFormatter'
 
 const props = defineProps<{
@@ -132,10 +132,6 @@ const money = useMoneyFormatter()
 /** 整单要退回的：余额或现金付的单是钱，积分付的单是积分。 */
 function afterSaleValue(sale: AfterSale): string {
   return sale.refundAmount !== null ? money(sale.refundAmount) : t('admin.commerce.points', { points: sale.refundPoints })
-}
-
-function refundValue(refund: Refund): string {
-  return refund.points !== null ? t('admin.commerce.points', { points: refund.points }) : money(refund.amount)
 }
 
 function time(iso: string | null): string {
@@ -465,7 +461,7 @@ const confirmLabel = computed(() => (step.value === 'view' ? '' : t(`${PAGE}.${s
           >
             <div class="flex flex-wrap items-center gap-2">
               <AdminCommerceStatus kind="refund" :status="refund.status" />
-              <span class="font-medium tabular-nums">{{ refundValue(refund) }}</span>
+              <span class="font-medium tabular-nums">{{ adminRefundValueLabel(refund, money, t) }}</span>
               <span class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
                 {{ t(`admin.commerce.paymentMethod.${refund.method}`) }} · {{ refund.refundNo }}
               </span>

@@ -56,6 +56,7 @@ import {
   formatOrderTime,
   hasOrderChargeAdjustment,
   orderAmountLabelKey,
+  orderStatusLabel,
   orderTotalPrice
 } from '../../features/commerce/presentation/order'
 import {
@@ -350,10 +351,6 @@ function onAfterSaleStale() {
   void load()
 }
 
-function statusLabel(value: OrderStatus): string {
-  return t(`pages.orders.status.${value.toLowerCase()}`)
-}
-
 const STATUS_ICONS: Record<OrderStatus, string> = {
   PENDING_PAYMENT: 'i-lucide-wallet',
   PAID: 'i-lucide-circle-check',
@@ -538,7 +535,7 @@ onMounted(() => {
                   </div>
                   <div class="min-w-0">
                     <h1 data-testid="order-detail-status" class="text-lg font-bold tracking-tight text-[var(--md-sys-color-on-surface)]">
-                      {{ statusLabel(order.status) }}
+                      {{ orderStatusLabel(order.status, t) }}
                     </h1>
                     <p class="mt-0.5 text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)] sm:text-sm">
                       {{ t(`pages.orders.statusHint.${order.status.toLowerCase()}`) }}

@@ -44,7 +44,7 @@ import {
   type Order,
   type OrderStatus
 } from '../../../features/commerce/model/order'
-import { orderAmountLabelKey, orderTotalPrice } from '../../../features/commerce/presentation/order'
+import { orderAmountLabelKey, orderStatusLabel, orderTotalPrice } from '../../../features/commerce/presentation/order'
 
 const OrderDetailDialog = defineAsyncComponent(() => import('../../../components/commerce/OrderDetailDialog.vue'))
 
@@ -317,10 +317,6 @@ async function reorderShopOrder(order: Order) {
   }
 }
 
-function statusLabel(value: OrderStatus): string {
-  return t(`pages.orders.status.${value.toLowerCase()}`)
-}
-
 /** 订单总件数：汇总各明细行数量，供底栏金额区一眼核对。 */
 function orderItemCount(order: Order): number {
   return order.lines.reduce((total, line) => total + line.quantity, 0)
@@ -378,7 +374,7 @@ onMounted(() => {
               v-for="filter in STATUS_FILTERS"
               :key="filter"
               :data-testid="`orders-filter-${filter.toLowerCase()}`"
-              :label="statusLabel(filter)"
+              :label="orderStatusLabel(filter, t)"
               :selected="status === filter || undefined"
               @click="switchStatus(filter)"
             />
@@ -455,7 +451,7 @@ onMounted(() => {
                     : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
               ]"
             >
-              {{ statusLabel(item.order.status) }}
+              {{ orderStatusLabel(item.order.status, t) }}
             </span>
           </header>
 

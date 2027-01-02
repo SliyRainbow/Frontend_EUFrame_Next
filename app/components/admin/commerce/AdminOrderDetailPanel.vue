@@ -29,7 +29,7 @@ import {
   type OrderLine
 } from '../../../features/commerce/model/order'
 import type { AfterSale, Refund } from '../../../features/commerce/model/afterSale'
-import { formatOrderTime } from '../../../features/commerce/presentation/order'
+import { adminRefundValueLabel, formatOrderTime } from '../../../features/commerce/presentation/order'
 import { useMoneyFormatter } from '../../../composables/commerce/useMoneyFormatter'
 import { isValidId } from '../../../utils/id'
 
@@ -132,10 +132,6 @@ function totalLabel(target: Order): string {
 
 function afterSaleValue(sale: AfterSale): string {
   return sale.paymentMethod === 'POINTS' ? points(sale.refundPoints) : money(sale.refundAmount)
-}
-
-function refundValue(refund: Refund): string {
-  return refund.method === 'POINTS' ? points(refund.points) : money(refund.amount)
 }
 
 function refundDeskLink(refund: Refund): string | null {
@@ -497,7 +493,7 @@ function onMerchantClick(event: MouseEvent, merchantId: string) {
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex flex-wrap items-center gap-2">
                 <AdminCommerceStatus kind="refund" :status="refund.status" />
-                <span class="text-sm font-semibold tabular-nums text-[var(--md-sys-color-on-surface)]">{{ refundValue(refund) }}</span>
+                <span class="text-sm font-semibold tabular-nums text-[var(--md-sys-color-on-surface)]">{{ adminRefundValueLabel(refund, money, t) }}</span>
                 <span class="text-[var(--md-sys-color-on-surface-variant)]">
                   {{ t(`admin.commerce.paymentMethod.${refund.method}`) }}
                 </span>
