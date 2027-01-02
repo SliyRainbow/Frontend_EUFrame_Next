@@ -1,4 +1,13 @@
-import type { AdminForumTopicEvent } from '../api/admin'
+import type { AdminForumTopicEvent, AdminForumTopicStatus } from '../api/admin'
+import type { StatusTone } from '../../../components/ui/StatusBadge.vue'
+
+/** 将论坛管理帖子的状态映射为语义徽标色调，未列举状态回退为中性色。 */
+export function adminForumTopicStatusTone(value: AdminForumTopicStatus): StatusTone {
+  if (value === 'PUBLISHED') return 'success'
+  if (value === 'PENDING') return 'warning'
+  if (value === 'REJECTED') return 'danger'
+  return 'neutral'
+}
 
 /** 统计预览中普通正文的字符数，跳过受限、折叠及剧透内容。 */
 export function countVisibleTopicCharacters(body: HTMLElement | null): number {

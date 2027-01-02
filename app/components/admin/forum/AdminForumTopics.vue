@@ -7,7 +7,6 @@ import ConfirmDialog from '../../ui/ConfirmDialog.vue'
 import LoadErrorState from '../../ui/LoadErrorState.vue'
 import ModalDialog from '../../ui/ModalDialog.vue'
 import AdminListToolbar, { type AdminToolbarTab } from '../AdminListToolbar.vue'
-import type { StatusTone } from '../../ui/StatusBadge.vue'
 import ReviewListTable, { type ReviewListEntry } from '../review/ReviewListTable.vue'
 import PaginationBar from '../../shared/PaginationBar.vue'
 import { useAdminNavBadges } from '../../../composables/admin/useAdminNavBadges'
@@ -19,6 +18,7 @@ import { ApiError } from '../../../services/http'
 import { isValidId, routeParamId } from '../../../utils/id'
 import { safeImageUrl } from '../../../utils/safeUrl'
 import { fetchForumTopic, type ForumTopicDetail } from '../../../features/forum/api/forum'
+import { adminForumTopicStatusTone } from '../../../features/forum/presentation/topicInspection'
 import {
   deleteAdminForumTopic,
   fetchAdminForumBoards,
@@ -466,13 +466,6 @@ function executeConfirmedDelete() {
   remove(target)
 }
 
-function statusTone(value: AdminForumTopicStatus): StatusTone {
-  if (value === 'PUBLISHED') return 'success'
-  if (value === 'PENDING') return 'warning'
-  if (value === 'REJECTED') return 'danger'
-  return 'neutral'
-}
-
 function toReviewEntry(topic: AdminForumTopicItem): ReviewListEntry {
   const queued = isQueueView.value
   const flags: ReviewListEntry['flags'] = []
@@ -492,7 +485,7 @@ function toReviewEntry(topic: AdminForumTopicItem): ReviewListEntry {
     category: topic.boardName,
     status: queued
       ? { label: t(`admin.forum.topics.drawer.types.${topic.type}`), tone: topic.type === 'QUESTION' ? 'info' : 'warning' }
-      : { label: t(`admin.forum.topics.status.${topic.status}`), tone: statusTone(topic.status) },
+      : { label: t(`admin.forum.topics.status.${topic.status}`), tone: adminForumTopicStatusTone(topic.status) },
     authorId: topic.authorId,
     authorName: topic.authorName,
     authorDetail: topic.authorId ? `UID ${topic.authorId}` : undefined,

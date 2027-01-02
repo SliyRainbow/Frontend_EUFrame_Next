@@ -2,7 +2,8 @@ import { flushPromises } from '@vue/test-utils'
 import { effectScope, nextTick, ref } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 import { useForumInspectionPage } from '../../app/composables/admin/useForumInspection'
-import { countVisibleTopicCharacters, topicEventActions } from '../../app/features/forum/presentation/topicInspection'
+import { adminForumTopicStatusTone, countVisibleTopicCharacters, topicEventActions } from '../../app/features/forum/presentation/topicInspection'
+import type { AdminForumTopicStatus } from '../../app/features/forum/api/admin'
 import { sanitizeRichText } from '../../app/features/content/presentation/richTextSanitizer'
 import type { SpringPage } from '../../app/services/http'
 
@@ -11,6 +12,15 @@ function page(id: string, number = 0): SpringPage<{ id: string }> {
 }
 
 describe('forum topic inspection', () => {
+  it('maps admin forum topic statuses to semantic badge tones with a neutral fallback', () => {
+    expect(adminForumTopicStatusTone('PUBLISHED')).toBe('success')
+    expect(adminForumTopicStatusTone('PENDING')).toBe('warning')
+    expect(adminForumTopicStatusTone('REJECTED')).toBe('danger')
+    expect(adminForumTopicStatusTone('DELETED')).toBe('neutral')
+    expect(adminForumTopicStatusTone('HIDDEN' as unknown as AdminForumTopicStatus)).toBe('neutral')
+    expect(adminForumTopicStatusTone('UNKNOWN' as unknown as AdminForumTopicStatus)).toBe('neutral')
+  })
+
   it('counts ordinary body text without including hidden blocks or images', () => {
     const body = document.createElement('section')
     const image = '<img src="/api/v1/media/42/content">'

@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from '#imports'
-import StatusBadge, { type StatusTone } from '../../ui/StatusBadge.vue'
+import StatusBadge from '../../ui/StatusBadge.vue'
 import ReviewInspectorPanel from '../review/ReviewInspectorPanel.vue'
 import ReviewInspectorTabs from '../review/ReviewInspectorTabs.vue'
 import ForumTopicOverview from './inspector/ForumTopicOverview.vue'
 import ForumTopicHistory from './inspector/ForumTopicHistory.vue'
 import { useImageLightbox } from '../../../composables/ui/useImageLightbox'
-import { countVisibleTopicCharacters } from '../../../features/forum/presentation/topicInspection'
-import type { AdminForumBoard, AdminForumTopicItem, AdminForumTopicStatus } from '../../../features/forum/api/admin'
+import { adminForumTopicStatusTone, countVisibleTopicCharacters } from '../../../features/forum/presentation/topicInspection'
+import type { AdminForumBoard, AdminForumTopicItem } from '../../../features/forum/api/admin'
 import type { ForumTopicDetail } from '../../../features/forum/api/forum'
 import { formatBusinessTimestamp } from '../../../utils/dateTime'
 import { safeImageUrl } from '../../../utils/safeUrl'
@@ -65,7 +65,7 @@ const formattedLength = computed(() => new Intl.NumberFormat(locale.value).forma
 const primaryBadges = computed(() => {
   const badges = [{
     key: 'status',
-    tone: statusTone(props.topic.status),
+    tone: adminForumTopicStatusTone(props.topic.status),
     label: t(`admin.forum.topics.status.${props.topic.status}`)
   }]
   if (props.topic.featured) {
@@ -73,13 +73,6 @@ const primaryBadges = computed(() => {
   }
   return badges
 })
-
-function statusTone(value: AdminForumTopicStatus): StatusTone {
-  if (value === 'PUBLISHED') return 'success'
-  if (value === 'PENDING') return 'warning'
-  if (value === 'REJECTED') return 'danger'
-  return 'neutral'
-}
 
 function previewCover() {
   if (!resolvedCover.value) return
