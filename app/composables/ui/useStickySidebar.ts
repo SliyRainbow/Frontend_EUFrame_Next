@@ -1,4 +1,5 @@
-import { computed, onBeforeUnmount, onMounted, ref, watch, type CSSProperties, type Ref } from 'vue'
+import { computed, ref, type CSSProperties, type Ref } from 'vue'
+import { useAppContentScrollSync } from './useAppContentScrollSync'
 
 export interface UseStickySidebarOptions {
   /** 侧栏吸顶时距离主滚动容器顶边的最小安全留白（px），若容器自身已有更大的 padding-top 则沿用容器内边距。 */
@@ -34,23 +35,12 @@ export function useStickySidebar(
   }
 
   const stickyTopPx = ref(0)
-  let scroller: HTMLElement | null = null
-  let resizeObserver: ResizeObserver | null = null
-  let scrollRafId: number | null = null
   let layoutCache: StickySidebarLayoutCache | null = null
   let lastScrollTop = 0
-  let mounted = false
 
   const stickySidebarStyle = computed<CSSProperties>(() => ({
     '--ef-sticky-sidebar-top': `${stickyTopPx.value}px`
   }))
-
-  function cancelScrollRaf() {
-    if (scrollRafId !== null && typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
-      window.cancelAnimationFrame(scrollRafId)
-    }
-    scrollRafId = null
-  }
 
   function resolveNaturalTopInStickyBox(sidebar: HTMLElement, main: HTMLElement, mainPaddingTop: number): number {
     const stickyOriginTop = main.getBoundingClientRect().top + mainPaddingTop
@@ -120,7 +110,7 @@ export function useStickySidebar(
     }
 
     const sidebar = sidebarRef.value
-    const main = scroller ?? sidebar?.closest<HTMLElement>('[data-testid="app-content"]') ?? null
+    const main = getScroller()
     if (!sidebar || !main || typeof window === 'undefined') {
       stickyTopPx.value = 0
       layoutCache = null
@@ -152,69 +142,16 @@ export function useStickySidebar(
     stickyTopPx.value = Math.min(cache.maxTop, Math.max(cache.minTop, Math.round(candidate)))
   }
 
-  function handleScroll() {
-    if (typeof window === 'undefined') return
-    if (typeof window.requestAnimationFrame !== 'function') {
-      sync(false)
-      return
+  const { getScroller, cancelScrollRaf } = useAppContentScrollSync(sidebarRef, {
+    onSync: sync,
+    onAttach: ({ scroller }) => {
+      if (scroller) {
+        lastScrollTop = scroller.scrollTop
+      }
+    },
+    onDetach: () => {
+      layoutCache = null
     }
-    if (scrollRafId !== null) return
-    scrollRafId = window.requestAnimationFrame(() => {
-      scrollRafId = null
-      sync(false)
-    })
-  }
-
-  function handleResize() {
-    sync(true)
-  }
-
-  function detachBindings() {
-    cancelScrollRaf()
-    layoutCache = null
-    scroller?.removeEventListener('scroll', handleScroll)
-    scroller = null
-    resizeObserver?.disconnect()
-  }
-
-  function attachBindings() {
-    if (!mounted || typeof window === 'undefined') return
-    detachBindings()
-    const sidebar = sidebarRef.value
-    scroller = sidebar?.closest<HTMLElement>('[data-testid="app-content"]') ?? null
-    if (scroller) {
-      lastScrollTop = scroller.scrollTop
-      scroller.addEventListener('scroll', handleScroll, { passive: true })
-    }
-    if (resizeObserver) {
-      if (scroller) resizeObserver.observe(scroller)
-      if (sidebar) resizeObserver.observe(sidebar)
-    }
-    sync(true)
-  }
-
-  watch(sidebarRef, () => {
-    attachBindings()
-  }, { flush: 'post' })
-
-  onMounted(() => {
-    if (typeof window === 'undefined') return
-    mounted = true
-    window.addEventListener('resize', handleResize, { passive: true })
-    if (typeof ResizeObserver !== 'undefined') {
-      resizeObserver = new ResizeObserver(() => sync(true))
-    }
-    attachBindings()
-  })
-
-  onBeforeUnmount(() => {
-    mounted = false
-    cancelScrollRaf()
-    detachBindings()
-    if (typeof window !== 'undefined') {
-      window.removeEventListener('resize', handleResize)
-    }
-    resizeObserver = null
   })
 
   return {
