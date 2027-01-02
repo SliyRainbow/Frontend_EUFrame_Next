@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n, useRoute, navigateTo } from '#imports'
 import UMdMenu, { type UMdMenuItem } from '../../components/ui/UMdMenu.vue'
 import LoadErrorState from '../../components/ui/LoadErrorState.vue'
@@ -9,7 +9,7 @@ import ForumTopicItem from '../../components/forum/ForumTopicItem.vue'
 import ForumTopicCard from '../../components/forum/ForumTopicCard.vue'
 import ForumTopicCardSkeleton from '../../components/forum/ForumTopicCardSkeleton.vue'
 import ForumBoardNavigation from '../../components/forum/ForumBoardNavigation.vue'
-import ForumQuickPost from '../../components/forum/ForumQuickPost.vue'
+import ForumQuickPostGuestPrompt from '../../components/forum/ForumQuickPostGuestPrompt.vue'
 import ForumHighlightsSection from '../../components/forum/ForumHighlightsSection.vue'
 import ForumSubjectDiscovery from '../../components/forum/ForumSubjectDiscovery.vue'
 import { useForumBoards } from '../../composables/forum/useForumBoards'
@@ -27,6 +27,8 @@ import { useReducedMotion } from '../../composables/ui/useReducedMotion'
 import { useStickySidebar } from '../../composables/ui/useStickySidebar'
 import { canPostToForumBoard } from '../../features/forum/model/topicWriting'
 import type { ForumTopicDetail, ForumTopicFilter, ForumTopicSort } from '../../features/forum/api/forum'
+
+const ForumQuickPost = defineAsyncComponent(() => import('../../components/forum/ForumQuickPost.vue'))
 
 const FILTERS: ForumTopicFilter[] = ['all', 'featured', 'question', 'solved', 'poll', 'following']
 const FILTER_ICONS: Record<ForumTopicFilter, string> = {
@@ -303,7 +305,7 @@ watch(feedMotionKey, () => { feedTransitioned.value = true })
     <div class="forum-layout" :class="{ 'forum-layout--error': showPageError }">
       <section class="forum-feed" :aria-label="t('forum.title')">
         <ForumQuickPost
-          v-show="!showPageError || isAuthenticated"
+          v-if="isAuthenticated"
           :boards="directory.boards.value"
           :active-board="activeBoard"
           :boards-pending="directory.pending.value"
@@ -311,6 +313,7 @@ watch(feedMotionKey, () => { feedTransitioned.value = true })
           class="mb-4"
           @published="onPublished"
         />
+        <ForumQuickPostGuestPrompt v-else-if="!showPageError" class="mb-4" />
 
         <div v-if="showPageError" class="grid min-h-[60dvh] place-items-center">
           <LoadErrorState

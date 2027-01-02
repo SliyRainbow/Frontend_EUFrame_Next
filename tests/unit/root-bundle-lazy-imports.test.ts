@@ -226,6 +226,25 @@ describe('root entry lazy-loading regression guards', () => {
     }
   })
 
+  it('keeps ForumQuickPost out of static imports on app/pages/community/index.vue and gates UnsavedChangesGuard', () => {
+    const communitySource = readAppFile('app/pages/community/index.vue')
+    expect(communitySource).not.toMatch(/^\s*import\s+[^\n]*ForumQuickPost\.vue/m)
+    expect(communitySource).toContain('defineAsyncComponent(() => import(\'../../components/forum/ForumQuickPost.vue\'))')
+    expect(communitySource).toMatch(/<ForumQuickPost\b[^>]*\bv-if="isAuthenticated"/)
+
+    const quickPostSource = readAppFile('app/components/forum/ForumQuickPost.vue')
+    expect(quickPostSource).toMatch(/<UnsavedChangesGuard\b[^>]*\bv-if="isAuthenticated"/)
+  })
+
+  it('keeps ForumSubjectPickerDialog and ModalDialog out of static imports in ForumSubjectPicker.vue', () => {
+    const source = readAppFile('app/components/forum/ForumSubjectPicker.vue')
+    expect(source).not.toMatch(/^\s*import\s+[^\n]*ForumSubjectPickerDialog\.vue/m)
+    expect(source).not.toMatch(/^\s*import\s+[^\n]*ModalDialog\.vue/m)
+    expect(source).not.toMatch(/^\s*import\s+[^\n]*useForumSubjectSearch/m)
+    expect(source).toContain('defineAsyncComponent(() => import(\'./ForumSubjectPickerDialog.vue\'))')
+    expect(source).toMatch(/<ForumSubjectPickerDialog\b[^>]*\bv-if="dialogMounted"/)
+  })
+
   it('keeps AdminForumTopicWorkbench and AdminForumTopicModeratorEditor out of static imports in admin forum moderation', () => {
     const topicsSource = readAppFile('app/components/admin/forum/AdminForumTopics.vue')
     expect(topicsSource).not.toMatch(/^\s*import\s+[^\n]*AdminForumTopicWorkbench\.vue/m)
