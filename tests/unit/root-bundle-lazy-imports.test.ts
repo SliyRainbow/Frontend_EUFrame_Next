@@ -220,6 +220,25 @@ describe('root entry lazy-loading regression guards', () => {
     expect(detailSource).toMatch(/<OrderLineEvaluationDialog\b[^>]*\bv-if="evaluationMounted"/)
   })
 
+  it('keeps AfterSaleEvidenceUploader out of static imports and conditionally mounted on after-sale detail pages', () => {
+    const cases = [
+      {
+        file: 'app/pages/account/after-sales/[id].vue',
+        guard: /<AfterSaleEvidenceUploader\b[^>]*\bv-if="confirming === 'escalate'"/
+      },
+      {
+        file: 'app/pages/merchant/after-sales/[id].vue',
+        guard: /<AfterSaleEvidenceUploader\b[^>]*\bv-if="dialog === 'reject'"/
+      }
+    ]
+    for (const { file, guard } of cases) {
+      const source = readAppFile(file)
+      expect(source, file).not.toMatch(/^\s*import\s+[^\n]*AfterSaleEvidenceUploader\.vue/m)
+      expect(source, file).toContain('defineAsyncComponent(() => import(\'../../../components/commerce/AfterSaleEvidenceUploader.vue\'))')
+      expect(source, file).toMatch(guard)
+    }
+  })
+
   it('keeps type-specific editors and ContentDraftPreviewDialog out of static imports in ContentEditorShell.vue', () => {
     const source = readAppFile('app/components/content/editor/ContentEditorShell.vue')
     for (const component of [

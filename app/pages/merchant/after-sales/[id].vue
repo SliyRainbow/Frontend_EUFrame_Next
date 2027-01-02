@@ -11,9 +11,8 @@ import LoadErrorState from '../../../components/ui/LoadErrorState.vue'
  * 工作台的 canFulfilOrders：被暂停的店照样要答复售后，关闭的店只能看。同意退货退款时店铺还没设
  * 退货地址，后端回 409 return_address_missing——就地说明并给去店铺设置的链接。
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { definePageMeta, useI18n, useRoute, useRuntimeConfig } from '#imports'
-import AfterSaleEvidenceUploader from '../../../components/commerce/AfterSaleEvidenceUploader.vue'
 import AfterSaleRefundList from '../../../components/commerce/AfterSaleRefundList.vue'
 import AfterSaleTimeline from '../../../components/commerce/AfterSaleTimeline.vue'
 import TrackingLink from '../../../components/commerce/TrackingLink.vue'
@@ -55,6 +54,8 @@ import {
 import { routeParamId } from '../../../utils/id'
 
 definePageMeta({ layout: 'merchant', middleware: ['merchant'] })
+
+const AfterSaleEvidenceUploader = defineAsyncComponent(() => import('../../../components/commerce/AfterSaleEvidenceUploader.vue'))
 
 const { t, locale } = useI18n()
 const route = useRoute()
@@ -438,6 +439,7 @@ useSeo({ title: () => t('merchant.afterSales.detailTitle'), robots: 'noindex,nof
         </div>
 
         <AfterSaleEvidenceUploader
+          v-if="dialog === 'reject'"
           v-model="rejectEvidenceIds"
           :disabled="busy"
           :max="AFTER_SALE_MAX_EVIDENCE_IMAGES"

@@ -7,9 +7,8 @@ import LoadErrorState from '../../../components/ui/LoadErrorState.vue'
  * 按钮该不该亮只看 model 的判定函数（buyerCanWithdraw / buyerCanEscalate / buyerCanShipReturn），
  * 后端仍是最终裁判：动作被 409 拒掉说明页面过时了，重拉一次，按钮跟着变。
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { definePageMeta, navigateTo, useI18n, useRoute, useRuntimeConfig } from '#imports'
-import AfterSaleEvidenceUploader from '../../../components/commerce/AfterSaleEvidenceUploader.vue'
 import AfterSaleRefundList from '../../../components/commerce/AfterSaleRefundList.vue'
 import AfterSaleTimeline from '../../../components/commerce/AfterSaleTimeline.vue'
 import TrackingLink from '../../../components/commerce/TrackingLink.vue'
@@ -53,6 +52,8 @@ import { routeParamId } from '../../../utils/id'
 import { textOf } from '../../../utils/controlValue'
 
 definePageMeta({ middleware: 'auth' })
+
+const AfterSaleEvidenceUploader = defineAsyncComponent(() => import('../../../components/commerce/AfterSaleEvidenceUploader.vue'))
 
 const { t, locale } = useI18n()
 useMaterialWebGroups(['outlined-button'])
@@ -618,6 +619,7 @@ onMounted(() => { void load() })
         </div>
 
         <AfterSaleEvidenceUploader
+          v-if="confirming === 'escalate'"
           v-model="escalateEvidenceIds"
           :disabled="busy"
           :label="t('pages.afterSales.escalate.evidenceLabel')"
