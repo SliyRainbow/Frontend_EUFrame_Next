@@ -19,6 +19,7 @@ import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useMerchantProducts } from '../../../composables/commerce/useMerchantProducts'
 import { useMerchantWorkspace } from '../../../composables/commerce/useMerchantWorkspace'
 import { useFeedback } from '../../../composables/ui/useFeedback'
+import { useSafeImageSet } from '../../../composables/ui/useSafeImageSet'
 import { useSeo } from '../../../composables/ui/useSeo'
 import type { SkuInput } from '../../../features/commerce/api/merchantProduct'
 import {
@@ -51,7 +52,7 @@ const discountDialogMounted = ref(false)
 const quickSkuTarget = ref<{ product: Product, sku: ProductSku } | null>(null)
 const quickSkuMounted = ref(false)
 const deletingProduct = ref<Product | null>(null)
-const brokenCovers = ref<Record<string, string>>({})
+const coverImages = useSafeImageSet()
 
 watch(productDiscountProduct, (target) => {
   if (target !== null) discountDialogMounted.value = true
@@ -72,15 +73,11 @@ function thumbnailOf(product: Product): string {
 }
 
 function hasValidCover(product: Product): boolean {
-  const url = thumbnailOf(product)
-  return Boolean(url && brokenCovers.value[product.id] !== url)
+  return coverImages.has(thumbnailOf(product))
 }
 
 function markCoverBroken(product: Product) {
-  const url = thumbnailOf(product)
-  if (url && brokenCovers.value[product.id] !== url) {
-    brokenCovers.value = { ...brokenCovers.value, [product.id]: url }
-  }
+  coverImages.markFailed(thumbnailOf(product))
 }
 
 function productStatusTone(status: ProductStatus): StatusTone {
