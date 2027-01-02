@@ -4,7 +4,7 @@
  *
  * 首屏由 SSR 提供，后续分页使用共享列表交互；商品搜索复用顶栏入口，可见性由后端控制。
  */
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n, useRoute, useRouter } from '#imports'
 import EmptyState from '../ui/EmptyState.vue'
 import LoadErrorState from '../ui/LoadErrorState.vue'
@@ -15,7 +15,7 @@ import StorefrontDiscovery from './StorefrontDiscovery.vue'
 import { useStorefront } from '../../composables/commerce/useStorefront'
 import type { StorefrontDiscoveryHandle } from '../../composables/commerce/useStorefrontDiscovery'
 import { usePageLoadState } from '../../composables/ui/usePageLoadState'
-import { useReducedMotion } from '../../composables/ui/useReducedMotion'
+import { usePillIndicator } from '../../composables/ui/usePillIndicator'
 import { useStickySentinel } from '../../composables/ui/useStickySentinel'
 import { useViewportPinnedBar } from '../../composables/ui/useViewportPinnedBar'
 import { useScrollPaddingOffset } from '../../composables/ui/useScrollPadding'
@@ -202,41 +202,14 @@ const priceSortLabel = computed(() => {
   return t('pages.market.sort.price') + arrow
 })
 
-interface PillIndicatorRect {
-  x: number
-  y: number
-  width: number
-  height: number
-}
-
-const reducedMotion = useReducedMotion()
 const categoriesRef = ref<HTMLElement | null>(null)
 const sortRef = ref<HTMLElement | null>(null)
-const categoryIndicator = ref<PillIndicatorRect | null>(null)
-const categoryIndicatorAnimated = ref(false)
 const categoriesFadeLeft = ref(false)
 const categoriesFadeRight = ref(false)
-const sortIndicator = ref<PillIndicatorRect | null>(null)
-const sortIndicatorAnimated = ref(false)
 const shelfTransitioned = ref(false)
 const shelfMotionKey = computed(() =>
   `${categoryId.value ?? 'all'}:${sort.value}:${keyword.value ?? ''}:${currencyType.value ?? 'all'}:${minPrice.value ?? ''}:${maxPrice.value ?? ''}:${inStockOnly.value}`
 )
-
-function measurePill(container: HTMLElement | null, selector: string): PillIndicatorRect | null {
-  const active = container?.querySelector<HTMLElement>(selector)
-  if (!container || !active || active.offsetWidth <= 0 || active.offsetHeight <= 0) return null
-  return { x: active.offsetLeft, y: active.offsetTop, width: active.offsetWidth, height: active.offsetHeight }
-}
-
-function pillIndicatorStyle(rect: PillIndicatorRect | null): Record<string, string> | undefined {
-  if (!rect) return undefined
-  return {
-    width: `${rect.width}px`,
-    height: `${rect.height}px`,
-    transform: `translate3d(${rect.x}px, ${rect.y}px, 0)`
-  }
-}
 
 function syncCategoryScrollFade() {
   const container = categoriesRef.value
@@ -249,57 +222,21 @@ function syncCategoryScrollFade() {
   categoriesFadeRight.value = container.scrollLeft + container.clientWidth < container.scrollWidth - 2
 }
 
-function syncCategoryIndicator(animate = false) {
-  const next = measurePill(categoriesRef.value, '.storefront-category--selected')
-  categoryIndicatorAnimated.value = animate && categoryIndicator.value !== null && next !== null && !reducedMotion.value
-  categoryIndicator.value = next
-  const container = categoriesRef.value
-  if (animate && container && next && container.scrollWidth > container.clientWidth + 1) {
-    const targetLeft = Math.max(0, next.x - (container.clientWidth - next.width) / 2)
-    container.scrollTo?.({ left: targetLeft, behavior: reducedMotion.value ? 'auto' : 'smooth' })
-  }
-  syncCategoryScrollFade()
-}
-
-function syncSortIndicator(animate = false) {
-  const next = measurePill(sortRef.value, 'button[aria-pressed="true"]')
-  sortIndicatorAnimated.value = animate && sortIndicator.value !== null && next !== null && !reducedMotion.value
-  sortIndicator.value = next
-}
-
-let resizeObserver: ResizeObserver | undefined
-function observeIndicatorContainers() {
-  if (!resizeObserver) return
-  resizeObserver.disconnect()
-  if (categoriesRef.value) resizeObserver.observe(categoriesRef.value)
-  if (sortRef.value) resizeObserver.observe(sortRef.value)
-}
-
-onMounted(() => {
-  syncCategoryIndicator(false)
-  syncSortIndicator(false)
-  if (typeof ResizeObserver !== 'undefined') {
-    resizeObserver = new ResizeObserver(() => {
-      syncCategoryIndicator(false)
-      syncSortIndicator(false)
-    })
-    observeIndicatorContainers()
-  }
-})
-onBeforeUnmount(() => {
-  resizeObserver?.disconnect()
+const categoryIndicator = usePillIndicator(categoriesRef, {
+  activeSelector: '.storefront-category--selected',
+  scrollActiveIntoView: true,
+  onSync: syncCategoryScrollFade
 })
 
-watch([categoriesRef, sortRef], () => {
-  observeIndicatorContainers()
-  syncCategoryIndicator(false)
-  syncSortIndicator(false)
+const sortIndicator = usePillIndicator(sortRef, {
+  activeSelector: 'button[aria-pressed="true"]'
 })
+
 watch([selectedRootId, () => storefront.categories.value.length], () => {
-  void nextTick(() => syncCategoryIndicator(true))
+  void nextTick(() => categoryIndicator.sync(true))
 })
 watch([sort, priceSortLabel], () => {
-  void nextTick(() => syncSortIndicator(true))
+  void nextTick(() => sortIndicator.sync(true))
 })
 watch(shelfMotionKey, () => { shelfTransitioned.value = true })
 </script>
@@ -404,7 +341,7 @@ watch(shelfMotionKey, () => { shelfTransitioned.value = true })
                 data-testid="market-categories"
                 class="storefront-categories"
                 :class="{
-                  'has-indicator': categoryIndicator !== null,
+                  'has-indicator': categoryIndicator.rect.value !== null,
                   'storefront-categories--fade-left': categoriesFadeLeft && !categoriesFadeRight,
                   'storefront-categories--fade-right': !categoriesFadeLeft && categoriesFadeRight,
                   'storefront-categories--fade-both': categoriesFadeLeft && categoriesFadeRight
@@ -413,12 +350,12 @@ watch(shelfMotionKey, () => { shelfTransitioned.value = true })
                 @scroll.passive="syncCategoryScrollFade"
               >
                 <span
-                  v-if="categoryIndicator"
+                  v-if="categoryIndicator.rect.value"
                   data-testid="market-category-indicator"
                   aria-hidden="true"
                   class="storefront-categories__indicator"
-                  :class="{ 'storefront-categories__indicator--animated': categoryIndicatorAnimated }"
-                  :style="pillIndicatorStyle(categoryIndicator)"
+                  :class="{ 'storefront-categories__indicator--animated': categoryIndicator.animated.value }"
+                  :style="categoryIndicator.style.value"
                 />
                 <button
                   type="button"
@@ -447,17 +384,17 @@ watch(shelfMotionKey, () => { shelfTransitioned.value = true })
               <div
                 ref="sortRef"
                 class="storefront-sort ml-auto shrink-0"
-                :class="{ 'has-indicator': sortIndicator !== null }"
+                :class="{ 'has-indicator': sortIndicator.rect.value !== null }"
                 role="group"
                 :aria-label="t('pages.market.home.sort')"
               >
                 <span
-                  v-if="sortIndicator"
+                  v-if="sortIndicator.rect.value"
                   data-testid="market-sort-indicator"
                   aria-hidden="true"
                   class="storefront-sort__indicator"
-                  :class="{ 'storefront-sort__indicator--animated': sortIndicatorAnimated }"
-                  :style="pillIndicatorStyle(sortIndicator)"
+                  :class="{ 'storefront-sort__indicator--animated': sortIndicator.animated.value }"
+                  :style="sortIndicator.style.value"
                 />
                 <button
                   type="button"
