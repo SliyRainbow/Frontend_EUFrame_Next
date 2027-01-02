@@ -251,7 +251,7 @@ jobs:
           key: nuxt-output-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
 
   browser:
-    name: Browser tests (${{ matrix.shard }}/8)
+    name: Browser tests (${{ matrix.shard }}/12)
     needs: [browser-gate, build]
     if: needs.browser-gate.outputs.run_browser == 'true'
     runs-on: ubuntu-latest
@@ -259,7 +259,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -291,8 +291,14 @@ jobs:
           if [[ -r /etc/os-release ]]; then
             os_version="$(. /etc/os-release && printf '%s' "${VERSION_ID:-unknown}")"
           fi
+          image_version="${ImageVersion:-unknown}"
+          image_version="${image_version//[^A-Za-z0-9._-]/-}"
+          if [[ -z "$image_version" ]]; then
+            image_version="unknown"
+          fi
           echo "version=${version}" >> "$GITHUB_OUTPUT"
           echo "os_version=${os_version}" >> "$GITHUB_OUTPUT"
+          echo "image_version=${image_version}" >> "$GITHUB_OUTPUT"
 
       - name: Restore production build output
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -308,14 +314,15 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
 
-      - name: Cache Playwright system dependency packages
+      - name: Restore Playwright system dependency packages
         id: playwright-apt-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/playwright-apt-debs
-          key: playwright-apt-debs-${{ runner.os }}-${{ steps.playwright-version.outputs.os_version }}-${{ steps.playwright-version.outputs.version }}
+          key: playwright-apt-debs-v2-${{ runner.os }}-${{ steps.playwright-version.outputs.os_version }}-${{ steps.playwright-version.outputs.image_version }}-${{ steps.playwright-version.outputs.version }}
 
       - name: Install Playwright system dependencies
+        id: playwright-apt-install
         shell: bash
         run: |
           if npx playwright install-deps --dry-run chromium; then
@@ -344,12 +351,22 @@ jobs:
 
           downloaded_debs=(/var/cache/apt/archives/*.deb)
           if (( ${#downloaded_debs[@]} > 0 )); then
+            rm -rf "$deb_cache_dir"
             mkdir -p "$deb_cache_dir"
             cp -f "${downloaded_debs[@]}" "$deb_cache_dir/"
             echo "Cached ${#downloaded_debs[@]} .deb packages to ${deb_cache_dir}."
+            echo "downloaded=true" >> "$GITHUB_OUTPUT"
           fi
 
           npx playwright install-deps --dry-run chromium
+
+      - name: Save Playwright system dependency packages
+        if: steps.playwright-apt-cache.outputs.cache-hit != 'true' && steps.playwright-apt-install.outputs.downloaded == 'true'
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/playwright-apt-debs
+          key: playwright-apt-debs-v2-${{ runner.os }}-${{ steps.playwright-version.outputs.os_version }}-${{ steps.playwright-version.outputs.image_version }}-${{ steps.playwright-version.outputs.version }}
 
       - name: Install Playwright Chromium
         if: steps.playwright-cache.outputs.cache-hit != 'true'
@@ -358,7 +375,7 @@ jobs:
       - name: End-to-end tests
         env:
           EUFRAME_E2E_SKIP_BUILD: '1'
-        run: npm run test:e2e -- --shard=${{ matrix.shard }}/8
+        run: npm run test:e2e -- --shard=${{ matrix.shard }}/12
 
       - name: Preserve browser failure reports
         if: failure() || cancelled()
