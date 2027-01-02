@@ -3,19 +3,20 @@
  * 通行证套餐管理面板（`/admin/operations/pass-plans`）：
  * 配置高级通行证套餐时长、定价与上下架状态，采用一体化 `.admin-table-card`（`AdminListToolbar` + `DataTable`）。
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { useI18n, useRuntimeConfig } from '#imports'
 import PageHeader from '../../ui/PageHeader.vue'
 import StatusBadge from '../../ui/StatusBadge.vue'
 import LoadErrorState from '../../ui/LoadErrorState.vue'
 import ModalDialog from '../../ui/ModalDialog.vue'
 import DataTable, { type AdminTableColumn } from '../DataTable.vue'
-import AdminContentPassPlanDialog from '../AdminContentPassPlanDialog.vue'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useRequestScope } from '../../../composables/ui/useRequestScope'
 import { deletePassPlan, fetchPassPlans, type PassPlan } from '../../../features/content-pass/api/admin'
 import { durationLabel, priceSummary } from '../../../features/wallet-pay/presentation/walletPrice'
+
+const AdminContentPassPlanDialog = defineAsyncComponent(() => import('../AdminContentPassPlanDialog.vue'))
 
 const { t } = useI18n()
 const feedback = useFeedback()
@@ -25,6 +26,10 @@ const plans = ref<PassPlan[]>([])
 const pending = ref(false)
 const loadFailed = ref(false)
 const dialogOpen = ref(false)
+const dialogMounted = ref(false)
+watch(dialogOpen, (open) => {
+  if (open) dialogMounted.value = true
+}, { flush: 'sync' })
 const editing = ref<PassPlan | null>(null)
 const deleting = ref<PassPlan | null>(null)
 const deletingBusy = ref(false)
@@ -175,7 +180,7 @@ onMounted(() => { void load() })
       </DataTable>
     </div>
 
-    <AdminContentPassPlanDialog :open="dialogOpen" :editing="editing" @close="dialogOpen = false" @saved="onSaved" />
+    <AdminContentPassPlanDialog v-if="dialogMounted" :open="dialogOpen" :editing="editing" @close="dialogOpen = false" @saved="onSaved" />
 
     <ModalDialog
       :open="deleting !== null"
