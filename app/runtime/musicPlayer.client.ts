@@ -7,6 +7,7 @@ import {
 } from '../composables/music/useAudioPlayer'
 import type { MusicDetailDTO, MusicPlayableItem } from '../features/content/model/musicDetail'
 import type { MusicLyricsSource } from '../types/music'
+import { readLocalJson, writeLocalJson } from '../utils/localStorageJson'
 import { safeImageUrl } from '../utils/safeUrl'
 
 /**
@@ -62,27 +63,17 @@ interface MusicPlayerPrefs {
 }
 
 function readPrefs(): MusicPlayerPrefs | null {
-  if (typeof localStorage === 'undefined') return null
-  try {
-    const raw = localStorage.getItem(PREFS_STORAGE_KEY)
-    if (!raw) return null
-    const parsed = JSON.parse(raw) as Partial<MusicPlayerPrefs>
-    if (typeof parsed.volume !== 'number' || typeof parsed.muted !== 'boolean') return null
-    if (parsed.repeat !== 'off' && parsed.repeat !== 'all' && parsed.repeat !== 'one') return null
-    const shuffle = typeof parsed.shuffle === 'boolean' ? parsed.shuffle : false
-    return { volume: parsed.volume, muted: parsed.muted, repeat: parsed.repeat, shuffle }
-  } catch {
-    return null
-  }
+  const raw = readLocalJson(PREFS_STORAGE_KEY)
+  if (!raw || typeof raw !== 'object') return null
+  const parsed = raw as Partial<MusicPlayerPrefs>
+  if (typeof parsed.volume !== 'number' || typeof parsed.muted !== 'boolean') return null
+  if (parsed.repeat !== 'off' && parsed.repeat !== 'all' && parsed.repeat !== 'one') return null
+  const shuffle = typeof parsed.shuffle === 'boolean' ? parsed.shuffle : false
+  return { volume: parsed.volume, muted: parsed.muted, repeat: parsed.repeat, shuffle }
 }
 
 function writePrefs(prefs: MusicPlayerPrefs) {
-  if (typeof localStorage === 'undefined') return
-  try {
-    localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(prefs))
-  } catch {
-    // 隐私模式 / 配额满时静默放弃持久化
-  }
+  writeLocalJson(PREFS_STORAGE_KEY, prefs)
 }
 
 function queueMetaFromDetail(detail: MusicDetailDTO): MusicPlayerQueueMeta {

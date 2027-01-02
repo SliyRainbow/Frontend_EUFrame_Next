@@ -15,6 +15,7 @@ import { isRechargeAmount } from '../../features/commerce/model/rechargeSettings
 import type { PublicSiteSettings } from '../../types/system'
 import { fetchPublicSiteSettings } from '../../features/system/api/siteSettings'
 import { toErrorMessage } from '../../utils/errorMessage'
+import { writeLocalJson } from '../../utils/localStorageJson'
 import { isSsrCacheRuntime, normalizeApiBaseKey, ssrPublicCache } from '../../utils/ssrPublicCache'
 import { defaultUploadRules, normalizeUploadRules } from '../../utils/uploadPolicy'
 import { normalizeSiteQuotes } from '../../features/system/model/siteQuotes'
@@ -237,11 +238,7 @@ export function broadcastSiteSettingsChanged() {
     changedAt: Date.now()
   }
   browserChannel()?.postMessage(message)
-  try {
-    localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(message))
-  } catch (_err) {
-    // 隐私模式或存储被禁用时，BroadcastChannel / 当前页事件仍可工作。
-  }
+  writeLocalJson(SETTINGS_STORAGE_KEY, message)
 }
 
 /** 订阅设置变更。BroadcastChannel 与 storage 双通道收到同一消息时按 id 去重。 */
