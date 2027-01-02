@@ -146,9 +146,38 @@ describe('IndexPage home channels', () => {
       cacheKey: 'home-feed:latest', sort: 'latest', immediate: false
     }))
     expect(latestFeed.ensureLoaded).not.toHaveBeenCalled()
-    expect(wrapper.findAllComponents(HomeFeedPanelStub)).toHaveLength(2)
+    expect(wrapper.findAllComponents(HomeFeedPanelStub)).toHaveLength(1)
     expect(wrapper.get('[data-testid="home-feed-panel-recommended"]').attributes('data-active')).toBe('true')
+    expect(wrapper.find('[data-testid="home-feed-stage-latest"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="home-feed-panel-latest"]').exists()).toBe(false)
+  })
+
+  it('defers mounting the hidden latest feed panel until activated and retains it afterwards', async () => {
+    const wrapper = mount(IndexPage, { global })
+
+    expect(wrapper.findAllComponents(HomeFeedPanelStub)).toHaveLength(1)
+    expect(wrapper.find('[data-testid="home-feed-stage-recommended"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="home-feed-stage-latest"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="home-feed-stage-following"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="home-latest-button"]').trigger('click')
+    await nextTick()
+
+    expect(wrapper.findAllComponents(HomeFeedPanelStub)).toHaveLength(2)
+    expect(wrapper.find('[data-testid="home-feed-stage-latest"]').exists()).toBe(true)
+    const latestPanel = wrapper.findAllComponents(HomeFeedPanelStub)[1]!
+    expect(wrapper.get('[data-testid="home-feed-panel-latest"]').attributes('data-active')).toBe('true')
+    expect(wrapper.get('[data-testid="home-feed-panel-recommended"]').attributes('data-active')).toBe('false')
+
+    await wrapper.get('[data-testid="home-recommended-button"]').trigger('click')
+    await nextTick()
+
+    // 激活过一次后保持常驻，不卸载重建
+    expect(wrapper.findAllComponents(HomeFeedPanelStub)).toHaveLength(2)
+    expect(wrapper.find('[data-testid="home-feed-stage-latest"]').exists()).toBe(true)
+    expect(wrapper.findAllComponents(HomeFeedPanelStub)[1]!.vm).toBe(latestPanel.vm)
     expect(wrapper.get('[data-testid="home-feed-panel-latest"]').attributes('data-active')).toBe('false')
+    expect(wrapper.get('[data-testid="home-feed-panel-recommended"]').attributes('data-active')).toBe('true')
   })
 
   it('plays channel-specific MD3 micro-FX on click without outer pulse waves on 最新 or startup animations on mount', async () => {
@@ -571,14 +600,23 @@ describe('IndexPage follows the user theme', () => {
     expect(wrapper.get('[data-testid="home-feed-panel-recommended"]').attributes('data-columns')).toBe('5')
   })
 
-  it('loads the channel the theme opens first along with the page, and the other one only when opened', () => {
+  it('loads the channel the theme opens first along with the page, and the other one only when opened', async () => {
     useTheme({ home: { feeds: { initial: 'latest' } } })
     useState('home-active-feed-tab').value = 'latest'
 
-    mount(IndexPage, { global })
+    const wrapper = mount(IndexPage, { global })
 
     expect(mocks.useContentFeed).toHaveBeenCalledWith(expect.objectContaining({ cacheKey: 'home-feed:latest', immediate: true }))
     expect(mocks.useContentFeed).toHaveBeenCalledWith(expect.objectContaining({ cacheKey: 'home-feed:recommended', immediate: false }))
+    expect(wrapper.findAllComponents(HomeFeedPanelStub)).toHaveLength(1)
+    expect(wrapper.find('[data-testid="home-feed-panel-latest"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="home-feed-panel-recommended"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="home-recommended-button"]').trigger('click')
+    await nextTick()
+
+    expect(wrapper.findAllComponents(HomeFeedPanelStub)).toHaveLength(2)
+    expect(wrapper.find('[data-testid="home-feed-panel-recommended"]').exists()).toBe(true)
   })
 
   it('moves to the first shown channel when the one on screen gets hidden', async () => {
