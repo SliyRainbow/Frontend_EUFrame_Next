@@ -82,10 +82,10 @@ jobs:
             echo "run_browser=false" >> "$GITHUB_OUTPUT"
           fi
 
-  quality:
+  static-checks:
     needs: browser-gate
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -163,8 +163,57 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=3072
         run: npm run typecheck
 
+  unit-tests:
+    needs: browser-gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
       - name: Unit tests and coverage
         run: npm run test:coverage
+
+  quality:
+    needs: [browser-gate, static-checks, unit-tests]
+    if: always() && (github.event_name != 'pull_request' || github.event.action != 'labeled' || github.event.label.name == 'run-e2e')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify quality jobs
+        shell: bash
+        env:
+          BROWSER_GATE_RESULT: ${{ needs.browser-gate.result }}
+          STATIC_CHECKS_RESULT: ${{ needs.static-checks.result }}
+          UNIT_TESTS_RESULT: ${{ needs.unit-tests.result }}
+        run: |
+          echo "browser-gate=${BROWSER_GATE_RESULT} static-checks=${STATIC_CHECKS_RESULT} unit-tests=${UNIT_TESTS_RESULT}"
+
+          if [[ "$BROWSER_GATE_RESULT" != "success" ]]; then
+            echo "::error::browser-gate job did not succeed (result: ${BROWSER_GATE_RESULT})."
+            exit 1
+          fi
+
+          if [[ "$STATIC_CHECKS_RESULT" != "success" ]]; then
+            echo "::error::static-checks job did not succeed (result: ${STATIC_CHECKS_RESULT})."
+            exit 1
+          fi
+
+          if [[ "$UNIT_TESTS_RESULT" != "success" ]]; then
+            echo "::error::unit-tests job did not succeed (result: ${UNIT_TESTS_RESULT})."
+            exit 1
+          fi
 
   build:
     name: Build production bundle
@@ -224,7 +273,10 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: |
+          npm ci --ignore-scripts
+          node scripts/patch-import-plugin.mjs
+          node scripts/patch-sockjs-lifecycle.mjs
 
       - name: Resolve Playwright version
         id: playwright-version

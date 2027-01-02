@@ -10,8 +10,12 @@ export const DEFAULT_MANIFEST = resolve(REPO_ROOT, '.github', 'rulesets', 'main-
 export const DEFAULT_WORKFLOW = resolve(REPO_ROOT, '.github', 'workflows', 'quality.yml')
 export const REQUIRED_GATE_CONTEXT = 'ci-gate'
 export const REQUIRED_GATE_NEEDS = ['quality', 'build', 'browser']
+export const REQUIRED_QUALITY_CONTEXT = 'quality'
+export const REQUIRED_QUALITY_NEEDS = ['static-checks', 'unit-tests']
 export const FORBIDDEN_DIRECT_CHECK_CONTEXTS = new Set([
   'quality',
+  'static-checks',
+  'unit-tests',
   'build',
   'browser',
   'browser-gate',
@@ -270,9 +274,33 @@ export function validateWorkflow(yamlText, sourceLabel = 'workflow') {
     )
   }
 
+  let qualityJob = null
+  for (const job of jobs.values()) {
+    const effectiveContext = job.name || job.id
+    if (effectiveContext === REQUIRED_QUALITY_CONTEXT) {
+      qualityJob = job
+      break
+    }
+  }
+
+  if (!qualityJob) {
+    throw new Error(
+      `Invalid workflow in ${sourceLabel}: missing job with effective status check context "${REQUIRED_QUALITY_CONTEXT}"`
+    )
+  }
+
+  const missingQualityNeeds = REQUIRED_QUALITY_NEEDS.filter(dep => !qualityJob.needs.includes(dep))
+  if (missingQualityNeeds.length > 0) {
+    throw new Error(
+      `Invalid workflow in ${sourceLabel}: "${REQUIRED_QUALITY_CONTEXT}" job must depend on `
+      + `${missingQualityNeeds.map(dep => `"${dep}"`).join(', ')} via needs`
+    )
+  }
+
   return {
     jobs,
-    gateJob
+    gateJob,
+    qualityJob
   }
 }
 
