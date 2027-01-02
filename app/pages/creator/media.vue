@@ -16,11 +16,11 @@ import {
   MEDIA_BATCH_DELETE_LIMIT,
   MEDIA_KEYWORD_MAX_LENGTH,
   isMediaAssetProtected,
-  type MediaAssetBatchDeleteResult,
   type MediaAssetKind,
   type MediaAssetStatus,
   type MediaAssetSummary
 } from '../../features/media/model/asset'
+import { reportBulkResultFeedback } from '../../utils/bulkResultFeedback'
 import { formatBusinessTimestamp } from '../../utils/dateTime'
 
 definePageMeta({ layout: 'default', layoutProps: { mode: 'creator' }, middleware: 'auth' })
@@ -84,40 +84,19 @@ async function confirm() {
   }
 }
 
-function formatFailureSummary(result: MediaAssetBatchDeleteResult): string {
-  return result.failed
-    .slice(0, 3)
-    .map(item => t('creator.mediaLibrary.bulk.failureReasonItem', { id: item.id, reason: item.reason }))
-    .join('; ')
-}
-
-function reportBulkDeleteResult(result: MediaAssetBatchDeleteResult) {
-  const succeeded = result.succeeded.length
-  const failed = result.failed.length
-  if (failed === 0) {
-    feedback.success(t('creator.mediaLibrary.bulk.allSucceeded', { succeeded }))
-    return
-  }
-  const description = formatFailureSummary(result)
-  if (succeeded > 0) {
-    feedback.warning({
-      title: t('creator.mediaLibrary.bulk.partialSuccessTitle', { succeeded, failed }),
-      description
-    })
-    return
-  }
-  feedback.error({
-    title: t('creator.mediaLibrary.bulk.allFailedTitle', { failed }),
-    description
-  })
-}
-
 async function confirmBulkDelete() {
   if (mutating.value || library.selectedCount.value === 0) return
   try {
     const result = await library.batchRemove()
     bulkDeleteOpen.value = false
-    if (result) reportBulkDeleteResult(result)
+    if (result) {
+      reportBulkResultFeedback(result, feedback, {
+        allSucceeded: succeeded => t('creator.mediaLibrary.bulk.allSucceeded', { succeeded }),
+        partialSuccessTitle: (succeeded, failed) => t('creator.mediaLibrary.bulk.partialSuccessTitle', { succeeded, failed }),
+        allFailedTitle: failed => t('creator.mediaLibrary.bulk.allFailedTitle', { failed }),
+        formatFailureItem: item => t('creator.mediaLibrary.bulk.failureReasonItem', { id: item.id, reason: item.reason })
+      })
+    }
   } catch (failure) {
     bulkDeleteOpen.value = false
     feedback.error(failure instanceof Error ? failure : t('creator.mediaLibrary.batchDeleteFailed'))
