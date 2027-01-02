@@ -7,6 +7,7 @@
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useColorMode, useI18n, useRuntimeConfig } from '#imports'
 import { useDialogFocusTrap } from '../../composables/ui/useDialogFocusTrap'
+import { useCopyWithFeedback } from '../../composables/ui/useCopyWithFeedback'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useSiteSettings } from '../../composables/system/useSiteSettings'
 import type { SharePosterPayload, SharePosterTheme } from '../../composables/ui/useSharePoster'
@@ -24,6 +25,7 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const colorMode = useColorMode()
 const runtimeConfig = useRuntimeConfig()
+const { copyText } = useCopyWithFeedback()
 const feedback = useFeedback()
 const { site } = useSiteSettings()
 
@@ -220,16 +222,10 @@ async function copyShareLink() {
   const url = shareUrl.value
   if (!url) return
   const shareText = props.payload?.title ? `${props.payload.title} ${url}` : url
-  if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
-    feedback.error(t('sharePoster.copyLinkFailed'))
-    return
-  }
-  try {
-    await navigator.clipboard.writeText(shareText)
-    feedback.success(t('sharePoster.copiedLink'))
-  } catch {
-    feedback.error(t('sharePoster.copyLinkFailed'))
-  }
+  await copyText(shareText, {
+    successMessage: t('sharePoster.copiedLink'),
+    errorMessage: t('sharePoster.copyLinkFailed')
+  })
 }
 
 async function invokeNativeShare() {
