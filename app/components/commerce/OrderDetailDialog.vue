@@ -21,6 +21,7 @@ import LoadErrorState from '../ui/LoadErrorState.vue'
 import ModalDialog from '../ui/ModalDialog.vue'
 import { useAuthSession } from '../../composables/auth/useAuthSession'
 import { useOrderBuyAgain } from '../../composables/commerce/useOrderBuyAgain'
+import { useCopyWithFeedback } from '../../composables/ui/useCopyWithFeedback'
 import { useFeedback } from '../../composables/ui/useFeedback'
 import { useMaterialWebGroups } from '../../composables/ui/useMaterialWebGroups'
 import { useRequestScope } from '../../composables/ui/useRequestScope'
@@ -85,6 +86,7 @@ const emit = defineEmits<{
 const { t, locale } = useI18n()
 useMaterialWebGroups(['outlined-button', 'radio', 'checkbox'], () => props.open)
 const feedback = useFeedback()
+const { copyText } = useCopyWithFeedback()
 const buyAgain = useOrderBuyAgain()
 const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
@@ -392,11 +394,11 @@ async function copyOrderNo() {
   if (!order.value) return
   const request = writes.begin()
   try {
-    await navigator.clipboard.writeText(order.value.orderNo)
-    if (!request.current()) return
-    feedback.success(t('pages.orders.copied'))
-  } catch {
-    if (request.current()) feedback.error(t('pages.orders.copyFailed'))
+    await copyText(order.value.orderNo, {
+      successMessage: t('pages.orders.copied'),
+      errorMessage: t('pages.orders.copyFailed'),
+      isCurrent: () => request.current()
+    })
   } finally { request.finish() }
 }
 
