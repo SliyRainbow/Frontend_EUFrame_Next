@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from '#imports'
-import { useFeedback } from '../../composables/ui/useFeedback'
+import { useCopyWithFeedback } from '../../composables/ui/useCopyWithFeedback'
 import { useViewportPinnedBar } from '../../composables/ui/useViewportPinnedBar'
 import { documentationRoutes } from '../../config/documentation'
 import type { DocumentSummary } from '../../features/content/model/documentation'
@@ -20,7 +20,7 @@ const props = defineProps<{
 }>()
 
 const { t } = useI18n()
-const feedback = useFeedback()
+const { copyText } = useCopyWithFeedback()
 
 const METHODS: readonly OpenApiHttpMethod[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']
 const ACCESS_FILTERS: readonly OpenApiAccessKind[] = ['PUBLIC', 'USER', 'MERCHANT', 'PROTOCOL']
@@ -99,10 +99,11 @@ function resetFilters() {
 }
 
 async function copySpecUrl() {
-  if (typeof window === 'undefined' || !navigator.clipboard) return
+  if (typeof window === 'undefined') return
   const specUrl = new URL('/api/v1/openapi.json', window.location.origin).toString()
-  await navigator.clipboard.writeText(specUrl)
-  feedback.success(t('documentation.apiReference.specUrlCopied'))
+  await copyText(specUrl, {
+    successMessage: t('documentation.apiReference.specUrlCopied')
+  })
 }
 </script>
 

@@ -6,7 +6,7 @@
  * 没有值时显示破折号，不给按钮。</p>
  */
 import { useI18n } from '#imports'
-import { useFeedback } from '../../../composables/ui/useFeedback'
+import { useCopyWithFeedback } from '../../../composables/ui/useCopyWithFeedback'
 
 const props = defineProps<{
   value: string | null | undefined
@@ -18,16 +18,13 @@ const props = defineProps<{
 }>()
 
 const { t } = useI18n()
-const feedback = useFeedback()
+const { copyText } = useCopyWithFeedback()
 
 async function copy() {
-  if (!props.value) return
-  try {
-    await navigator.clipboard.writeText(props.value)
-    feedback.success(t('admin.commerce.copied', { label: props.label }))
-  } catch {
-    feedback.error(t('admin.commerce.copyFailed'))
-  }
+  await copyText(props.value, {
+    successMessage: t('admin.commerce.copied', { label: props.label }),
+    errorMessage: t('admin.commerce.copyFailed')
+  })
 }
 </script>
 

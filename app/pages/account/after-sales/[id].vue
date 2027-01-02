@@ -14,6 +14,7 @@ import AfterSaleRefundList from '../../../components/commerce/AfterSaleRefundLis
 import AfterSaleTimeline from '../../../components/commerce/AfterSaleTimeline.vue'
 import TrackingLink from '../../../components/commerce/TrackingLink.vue'
 import ModalDialog from '../../../components/ui/ModalDialog.vue'
+import { useCopyWithFeedback } from '../../../composables/ui/useCopyWithFeedback'
 import { useFeedback } from '../../../composables/ui/useFeedback'
 import { useAuthSession } from '../../../composables/auth/useAuthSession'
 import { useMaterialWebGroups } from '../../../composables/ui/useMaterialWebGroups'
@@ -57,6 +58,7 @@ const { t, locale } = useI18n()
 useMaterialWebGroups(['outlined-button'])
 const route = useRoute()
 const feedback = useFeedback()
+const { copyText } = useCopyWithFeedback()
 const config = useRuntimeConfig()
 const apiBase = config.public.apiBase as string | undefined
 useSeo({ title: () => t('pages.afterSales.detailTitle'), robots: 'noindex,nofollow' })
@@ -180,10 +182,11 @@ async function copyReturnAddress() {
   const text = [sale.returnReceiverName, sale.returnReceiverPhone, sale.returnReceiverAddress].filter(Boolean).join(' ')
   const request = writes.begin()
   try {
-    await navigator.clipboard.writeText(text)
-    if (request.current()) feedback.success(t('pages.afterSales.returnAddress.copied'))
-  } catch {
-    if (request.current()) feedback.error(t('pages.afterSales.returnAddress.copyFailed'))
+    await copyText(text, {
+      successMessage: t('pages.afterSales.returnAddress.copied'),
+      errorMessage: t('pages.afterSales.returnAddress.copyFailed'),
+      isCurrent: () => request.current()
+    })
   } finally { request.finish() }
 }
 

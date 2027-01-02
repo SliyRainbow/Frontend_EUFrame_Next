@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useId } from 'vue'
 import { useI18n } from '#imports'
-import { useFeedback } from '../../composables/ui/useFeedback'
+import { useCopyWithFeedback } from '../../composables/ui/useCopyWithFeedback'
 import type { OpenApiEndpointItem, RawOpenApiSchema } from '../../features/content/model/openApiReference'
 import { resolveOpenApiEndpointDetail } from '../../features/content/presentation/openApiReference'
 
@@ -11,7 +11,7 @@ const props = defineProps<{
 }>()
 
 const { t, locale } = useI18n()
-const feedback = useFeedback()
+const { copyText } = useCopyWithFeedback()
 const expanded = ref(false)
 const headingToken = useId()
 const paramsHeadingId = `openapi-params-heading-${headingToken}`
@@ -39,9 +39,9 @@ const pathSegments = computed(() => {
 })
 
 async function copyEndpointPath() {
-  if (typeof navigator === 'undefined' || !navigator.clipboard) return
-  await navigator.clipboard.writeText(props.endpoint.path)
-  feedback.success(t('documentation.apiReference.pathCopied'))
+  await copyText(props.endpoint.path, {
+    successMessage: t('documentation.apiReference.pathCopied')
+  })
 }
 </script>
 
