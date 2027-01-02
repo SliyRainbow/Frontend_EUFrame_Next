@@ -8,8 +8,13 @@ import {
   resolveAdminBreadcrumbs
 } from '../../app/config/adminNavigation'
 import { adminSettingsCatalog } from '../../app/config/adminSettingsCatalog'
-import zhCN from '../../app/i18n/locales/zh-CN'
-import enUS from '../../app/i18n/locales/en-US'
+import zhCNBase from '../../app/i18n/locales/zh-CN'
+import zhCNAdmin from '../../app/i18n/locales/zh-CN/admin'
+import enUSBase from '../../app/i18n/locales/en-US'
+import enUSAdmin from '../../app/i18n/locales/en-US/admin'
+
+const zhCN = { ...zhCNBase, ...zhCNAdmin }
+const enUS = { ...enUSBase, ...enUSAdmin }
 
 function cleanPath(to: string): string {
   return to.split(/[?#]/)[0] ?? to

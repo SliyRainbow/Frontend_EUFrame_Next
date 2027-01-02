@@ -415,6 +415,23 @@ describe('root entry lazy-loading regression guards', () => {
     }
   })
 
+  it('keeps backoffice admin and merchant locale dictionaries out of static public locale entries', () => {
+    for (const file of [
+      'app/i18n/locales/zh-CN.ts',
+      'app/i18n/locales/en-US.ts'
+    ]) {
+      const source = readAppFile(file)
+      expect(source, file).not.toMatch(/^\s*import\s+[^\n]*\/admin['"]/m)
+      expect(source, file).not.toMatch(/^\s*import\s+[^\n]*\/merchant['"]/m)
+    }
+
+    const loaderSource = readAppFile('app/i18n/loadScopedLocale.ts')
+    expect(loaderSource).toContain('import(\'./locales/zh-CN/admin\')')
+    expect(loaderSource).toContain('import(\'./locales/zh-CN/merchant\')')
+    expect(loaderSource).toContain('import(\'./locales/en-US/admin\')')
+    expect(loaderSource).toContain('import(\'./locales/en-US/merchant\')')
+  })
+
   it('keeps extended Lucide icons out of static imports in app/utils/iconRegistry.ts', () => {
     const source = readAppFile('app/utils/iconRegistry.ts')
     expect(source).not.toMatch(/^\s*import\s+[^\n]*lucideIconsExtended/m)

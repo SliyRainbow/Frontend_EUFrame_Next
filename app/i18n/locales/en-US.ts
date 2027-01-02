@@ -1,5 +1,8 @@
 /**
  * English (en-US) locale entry. See [zh-CN.ts](./zh-CN.ts) for the split rationale.
+ *
+ * `admin` and `merchant` backoffice dictionaries are lazy-loaded on demand by
+ * `app/i18n/loadScopedLocale.ts` instead of being bundled on public routes.
  */
 import core from './en-US/core'
 import layout from './en-US/layout'
@@ -7,8 +10,6 @@ import account from './en-US/account'
 import content from './en-US/content'
 import forum from './en-US/forum'
 import seo from './en-US/seo'
-import merchant from './en-US/merchant'
-import admin from './en-US/admin'
 import api from './en-US/api'
 import storage from './en-US/storage'
 import recommendation from './en-US/recommendation'
@@ -29,8 +30,6 @@ export default {
   ...content,
   ...forum,
   ...seo,
-  ...merchant,
-  ...admin,
   ...api,
   ...storage,
   ...recommendation,

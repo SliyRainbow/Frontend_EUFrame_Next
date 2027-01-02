@@ -7,7 +7,14 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import enUS from '../../app/i18n/locales/en-US'
+import enUSAdmin from '../../app/i18n/locales/en-US/admin'
+import enUSMerchant from '../../app/i18n/locales/en-US/merchant'
 import zhCN from '../../app/i18n/locales/zh-CN'
+import zhCNAdmin from '../../app/i18n/locales/zh-CN/admin'
+import zhCNMerchant from '../../app/i18n/locales/zh-CN/merchant'
+
+const fullZhCN = { ...zhCN, ...zhCNAdmin, ...zhCNMerchant }
+const fullEnUS = { ...enUS, ...enUSAdmin, ...enUSMerchant }
 
 const APP_DIR = join(__dirname, '../../app')
 const LITERAL_KEY = /(?<![\w.])\$?t\(\s*'([a-zA-Z][\w-]*(?:\.[\w-]+)+)'\s*[,)]/g
@@ -32,7 +39,7 @@ describe('literal translation keys', () => {
       const source = readFileSync(file, 'utf8')
       for (const match of source.matchAll(LITERAL_KEY)) {
         const key = match[1]!
-        for (const [locale, messages] of [['zh-CN', zhCN], ['en-US', enUS]] as const) {
+        for (const [locale, messages] of [['zh-CN', fullZhCN], ['en-US', fullEnUS]] as const) {
           if (typeof resolve(messages, key) !== 'string') missing.push(`${relative(APP_DIR, file)} ${locale}: ${key}`)
         }
       }
