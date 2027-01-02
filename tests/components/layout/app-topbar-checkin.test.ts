@@ -4,6 +4,10 @@ import { vi } from 'vitest'
 import { resetNuxtImportMocks, setMockRoute, useRouter } from '#imports'
 import AppTopbar from '../../../app/components/layout/AppTopbar.vue'
 import CheckInPopover from '../../../app/components/layout/CheckInPopover.vue'
+import AdminLayout from '../../../app/layouts/admin.vue'
+import MerchantLayout from '../../../app/layouts/merchant.vue'
+import { resolveAdminBreadcrumbs } from '../../../app/config/adminNavigation'
+import { resolveMerchantBreadcrumbs } from '../../../app/config/merchantNavigation'
 import { useAuthSession } from '../../../app/composables/auth/useAuthSession'
 import { useAuthDialog } from '../../../app/composables/auth/useAuthDialog'
 import { useMerchantWorkspace } from '../../../app/composables/commerce/useMerchantWorkspace'
@@ -91,7 +95,13 @@ describe('AppTopbar', () => {
   it('admin mode separates left breadcrumbs from right-side command trigger and hides public actions', async () => {
     setMockRoute({ path: '/admin/system/site-basics' })
     useAuthSession().currentUser.value = { id: '1', username: 'admin', role: 'ADMIN' }
-    const wrapper = mount(AppTopbar, { props: { mode: 'admin' }, global })
+    const wrapper = mount(AppTopbar, {
+      props: {
+        mode: 'admin',
+        breadcrumbs: resolveAdminBreadcrumbs('/admin/system/site-basics', true)
+      },
+      global
+    })
     await vi.dynamicImportSettled()
     await flushPromises()
 
@@ -119,7 +129,14 @@ describe('AppTopbar', () => {
       active: true,
       canFulfilOrders: true
     }
-    const wrapper = mount(AppTopbar, { props: { mode: 'merchant' }, global, attachTo: document.body })
+    const wrapper = mount(AppTopbar, {
+      props: {
+        mode: 'merchant',
+        breadcrumbs: resolveMerchantBreadcrumbs('/merchant/after-sales/42')
+      },
+      global,
+      attachTo: document.body
+    })
     await vi.dynamicImportSettled()
     await flushPromises()
 
@@ -196,6 +213,60 @@ describe('AppTopbar', () => {
     expect(document.querySelector('[data-testid="topbar-search-mobile-panel"]')).toBeNull()
 
     wrapper.unmount()
+  })
+
+  it('wires admin layout breadcrumbs through AppShell into AppTopbar', async () => {
+    ;(globalThis as Record<string, unknown>).$fetch = stubFetcher({})
+    setMockRoute({ path: '/admin/system/site-basics' })
+    useAuthSession().currentUser.value = { id: '1', username: 'admin', role: 'ADMIN' }
+
+    const wrapper = mount(AdminLayout, {
+      global: {
+        stubs: {
+          ...global.stubs,
+          AppSidebar: { template: '<aside />' },
+          AppFooter: { template: '<footer />' },
+          GlobalAnnouncement: { template: '<div />' },
+          ClientOnly: { template: '<div><slot /></div>' }
+        }
+      }
+    })
+    await vi.dynamicImportSettled()
+    await flushPromises()
+
+    const breadcrumbs = wrapper.get('[data-testid="admin-topbar-breadcrumbs"]')
+    expect(breadcrumbs.text()).toContain('系统设置')
+    expect(breadcrumbs.text()).toContain('站点基础')
+
+    wrapper.unmount()
+    useAuthSession().currentUser.value = null
+  })
+
+  it('wires merchant layout breadcrumbs through AppShell into AppTopbar', async () => {
+    ;(globalThis as Record<string, unknown>).$fetch = stubFetcher({})
+    setMockRoute({ path: '/merchant/after-sales/42' })
+
+    const wrapper = mount(MerchantLayout, {
+      global: {
+        stubs: {
+          ...global.stubs,
+          AppSidebar: { template: '<aside />' },
+          AppFooter: { template: '<footer />' },
+          GlobalAnnouncement: { template: '<div />' },
+          ClientOnly: { template: '<div><slot /></div>' }
+        }
+      }
+    })
+    await vi.dynamicImportSettled()
+    await flushPromises()
+
+    const breadcrumbs = wrapper.get('[data-testid="merchant-topbar-breadcrumbs"]')
+    expect(breadcrumbs.text()).toContain('日常经营')
+    expect(breadcrumbs.text()).toContain('售后')
+    expect(breadcrumbs.text()).toContain('售后详情')
+
+    wrapper.unmount()
+    useMerchantWorkspace().reset()
   })
 })
 

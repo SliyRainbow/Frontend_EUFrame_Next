@@ -5,7 +5,7 @@ import AppFooter from './AppFooter.vue'
 import AppSidebar from './AppSidebar.vue'
 import AppTopbar from './AppTopbar.vue'
 import GlobalAnnouncement from './GlobalAnnouncement.vue'
-import type { AppShellMode, NavigationGroup } from '../../types/layout'
+import type { AppShellMode, NavigationGroup, WorkspaceBreadcrumbSegment } from '../../types/layout'
 import { navigationGroups as defaultGroups } from '../../config/navigation'
 import { useDialogFocusTrap } from '../../composables/ui/useDialogFocusTrap'
 import {
@@ -37,6 +37,8 @@ const props = defineProps<{
   brandLabelKey?: string
   /** 侧栏待办角标计数（`NavigationItem.badgeKey` → 数量），由各 layout 注入。 */
   navigationBadges?: Record<string, number>
+  /** 顶栏工作区面包屑，由后台或商户 layout 注入，避免公共壳静态引入后台导航。 */
+  breadcrumbs?: WorkspaceBreadcrumbSegment[]
   /** Shell mode controls the topbar without changing shared shell behavior. */
   mode?: AppShellMode
 }>()
@@ -375,6 +377,7 @@ function skipToMainContent(event: MouseEvent) {
     <div data-testid="app-frame" class="app-frame relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden lg:h-full">
       <AppTopbar
         :mode="shellMode"
+        :breadcrumbs="breadcrumbs"
         :mobile-sidebar-open="isMobileSidebarOpen"
         :mobile-sidebar-id="MOBILE_SIDEBAR_DRAWER_ID"
         @toggle-mobile-sidebar="toggleMobileSidebar"

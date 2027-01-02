@@ -11,13 +11,16 @@
  * 让守卫和页面声明在同一个文件、不需要再翻 layout 才能搞清访问条件。
  */
 import { computed, onBeforeUnmount, onMounted } from 'vue'
+import { useRoute } from '#imports'
 import AppShell from '../components/layout/AppShell.vue'
-import { navigationGroupsForAdmin } from '../config/adminNavigation'
+import { navigationGroupsForAdmin, resolveAdminBreadcrumbs } from '../config/adminNavigation'
 import { useAuthSession } from '../composables/auth/useAuthSession'
 import { useAdminNavBadges } from '../composables/admin/useAdminNavBadges'
 
+const route = useRoute()
 const { isAdministrator } = useAuthSession()
 const visibleNavigationGroups = computed(() => navigationGroupsForAdmin(isAdministrator.value))
+const breadcrumbs = computed(() => resolveAdminBreadcrumbs(route.fullPath || route.path, isAdministrator.value))
 const brandLabelKey = computed(() => (isAdministrator.value ? 'admin.brand' : 'admin.reviewBrand'))
 
 // 待办角标只在管理端按权限取；公开端 layout 不碰 admin 接口。
@@ -40,6 +43,7 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshOnFocus))
     data-layout-scope="admin"
     :navigation-groups="visibleNavigationGroups"
     :navigation-badges="navBadges.badges.value"
+    :breadcrumbs="breadcrumbs"
     :brand-label-key="brandLabelKey"
     mode="admin"
   >

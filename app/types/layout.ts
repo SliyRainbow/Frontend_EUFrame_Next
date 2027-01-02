@@ -46,3 +46,9 @@ export interface NavigationGroup {
   labelKey: string
   items: NavigationItem[]
 }
+
+export interface WorkspaceBreadcrumbSegment {
+  key: string
+  labelKey: string
+  to?: string
+}
