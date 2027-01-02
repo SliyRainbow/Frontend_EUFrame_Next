@@ -17,8 +17,13 @@ import type {
 } from '../../../features/content/model/downloadSettings'
 import type { MediaAssetSummary } from '../../../features/media/model/asset'
 import { useUploadPolicy } from '../../../composables/system/useUploadPolicy'
-import { siteImageSrc, transferFiles } from '../../../features/content/editor/richTextImage'
+import { siteImageSrc } from '../../../features/content/editor/richTextImage'
 import { useDownloadPolicyEditor } from '../../../composables/content/useDownloadPolicyEditor'
+import {
+  reorderMediaList,
+  uploadStatusKey,
+  useEditorMediaDragReorder
+} from '../../../composables/content/useEditorMediaDragReorder'
 import { useGalleryImageUploads } from '../../../composables/content/useGalleryImageUploads'
 import { useRadiogroup } from '../../../composables/ui/useRadiogroup'
 
@@ -54,8 +59,6 @@ const {
 const fileInput = ref<HTMLInputElement | null>(null)
 const libraryOpen = ref(false)
 const selectedIndex = ref<number | null>(null)
-const dragFrom = ref<number | null>(null)
-const dragTarget = ref<number | null>(null)
 const notice = ref('')
 const uploadPolicy = useUploadPolicy()
 const accept = computed(() => uploadPolicy.accept('image'))
@@ -110,13 +113,6 @@ const rejectionMessage = computed(() => {
   return parts.join(' ')
 })
 
-/** 排队中（还没轮到名额）、上传中、已传完但在等前面的图、失败 */
-function uploadStatusKey(status: string): 'queued' | 'uploading' | 'waiting' | 'failed' {
-  if (status === 'failed') return 'failed'
-  if (status === 'completed') return 'waiting'
-  return status === 'idle' ? 'queued' : 'uploading'
-}
-
 function imageInvalid(index: number): boolean {
   const prefix = `gallery.images.${index}.`
   return props.issues.some(issue => issue.path.startsWith(prefix))
@@ -133,13 +129,6 @@ function addFiles(files: File[], source: 'picker' | 'description' = 'picker'): v
 }
 
 defineExpose({ addFiles })
-
-function filesPicked(event: Event): void {
-  const input = event.target as HTMLInputElement
-  const files = Array.from(input.files ?? [])
-  input.value = ''
-  if (files.length) addFiles(files)
-}
 
 const usedAssetIds = computed(() => props.images.map(image => image.assetId))
 
@@ -159,11 +148,8 @@ function addFromLibrary(assets: MediaAssetSummary[]): void {
 }
 
 function moveTo(from: number, to: number): void {
-  if (from === to || from < 0 || to < 0 || from >= latest.length || to >= latest.length) return
-  const next = [...latest]
-  const [moved] = next.splice(from, 1)
-  if (!moved) return
-  next.splice(to, 0, moved)
+  const next = reorderMediaList(latest, from, to)
+  if (!next) return
   commit(next)
   if (selectedIndex.value === from) selectedIndex.value = to
 }
@@ -183,33 +169,18 @@ function updateSelected(patch: Partial<GalleryImageDraft>): void {
   commit(latest.map((image, imageIndex) => imageIndex === index ? { ...image, ...patch } : image))
 }
 
-function carriesFiles(event: DragEvent): boolean {
-  return Boolean(event.dataTransfer?.types.includes('Files'))
-}
-
-function startDrag(index: number, event: DragEvent): void {
-  dragFrom.value = index
-  if (event.dataTransfer) {
-    event.dataTransfer.effectAllowed = 'move'
-    event.dataTransfer.setData('text/plain', String(index))
-  }
-}
-
-function dragOver(event: DragEvent, index: number | null): void {
-  if (event.dataTransfer) event.dataTransfer.dropEffect = carriesFiles(event) ? 'copy' : 'move'
-  dragTarget.value = carriesFiles(event) ? null : index
-}
-
-function drop(event: DragEvent, index: number | null): void {
-  if (carriesFiles(event)) addFiles(transferFiles(event.dataTransfer))
-  else if (dragFrom.value !== null && index !== null) moveTo(dragFrom.value, index)
-  endDrag()
-}
-
-function endDrag(): void {
-  dragFrom.value = null
-  dragTarget.value = null
-}
+const {
+  dragFrom,
+  dragTarget,
+  filesPicked,
+  startDrag,
+  dragOver,
+  drop,
+  endDrag
+} = useEditorMediaDragReorder({
+  onFiles: files => addFiles(files),
+  onReorder: moveTo
+})
 
 function inputValue(event: Event): string {
   return (event.target as HTMLInputElement | HTMLTextAreaElement).value
