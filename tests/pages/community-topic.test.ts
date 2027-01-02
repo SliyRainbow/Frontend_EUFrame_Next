@@ -2,10 +2,20 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { defineComponent, ref } from 'vue'
 import { resetNuxtImportMocks, setMockRoute } from '#imports'
 import TopicPage from '../../app/pages/community/topic/[id].vue'
-import type { ForumReplyPage, ForumTopicDetail } from '../../app/features/forum/api/forum'
+import type { ForumPoll, ForumReplyPage, ForumTopicDetail } from '../../app/features/forum/api/forum'
+import type { ForumModeratorScope } from '../../app/features/forum/api/moderation'
+
+const authIsAuthenticated = ref(false)
+const authCurrentUser = ref<{ id: string } | null>(null)
+const authSessionKey = ref('guest:1')
+let sessionCounter = 1
 
 vi.mock('../../app/composables/auth/useAuthSession', () => ({
-  useAuthSession: () => ({ isAuthenticated: ref(false), currentUser: ref(null), sessionKey: ref('guest:1') })
+  useAuthSession: () => ({
+    isAuthenticated: authIsAuthenticated,
+    currentUser: authCurrentUser,
+    sessionKey: authSessionKey
+  })
 }))
 vi.mock('../../app/composables/ui/useFeedback', () => ({
   useFeedback: () => ({ success: vi.fn(), error: vi.fn() })
@@ -53,21 +63,63 @@ function deferred<T>() {
   return { promise, resolve, reject }
 }
 
+interface StubFetchOptions {
+  moderationScope?: ForumModeratorScope
+  onModerateTopic?: (url: string, options?: Record<string, unknown>) => string | Promise<string>
+  onVotePoll?: (optionIds: string[]) => ForumPoll | Promise<ForumPoll>
+}
+
 /** 按 URL 分发的 $fetch 桩：版块/楼层/相关帖子固定成功，详情由用例控制。 */
-function stubFetch(topicDetail: () => Promise<ForumTopicDetail>) {
-  ;(globalThis as Record<string, unknown>).$fetch = vi.fn(async (url: string) => {
+function stubFetch(topicDetail: () => Promise<ForumTopicDetail>, options: StubFetchOptions = {}) {
+  const fetchSpy = vi.fn(async (url: string, init?: Record<string, unknown>) => {
     if (url === '/api/v1/forum/boards') return { data: [] }
     if (url === '/api/v1/forum/topics/42') return { data: await topicDetail() }
     if (url === '/api/v1/forum/topics/42/replies') return { data: emptyReplies }
     if (url === '/api/v1/forum/topics/42/related') return { data: [] }
+    if (url === '/api/v1/forum/moderation/scope') {
+      return { data: options.moderationScope ?? { siteWide: false, boardSlugs: [] } }
+    }
+    if (url.startsWith('/api/v1/forum/moderation/topics/42/') && options.onModerateTopic) {
+      return { data: await options.onModerateTopic(url, init) }
+    }
+    if (url === '/api/v1/forum/topics/42/poll/votes' && options.onVotePoll) {
+      const body = init?.body as { optionIds?: string[] } | undefined
+      return { data: await options.onVotePoll(body?.optionIds ?? []) }
+    }
     throw new Error(`unexpected fetch: ${url}`)
   })
+  ;(globalThis as Record<string, unknown>).$fetch = fetchSpy
+  return fetchSpy
+}
+
+function setAuthState(authenticated: boolean, userId = '100') {
+  sessionCounter += 1
+  authIsAuthenticated.value = authenticated
+  authCurrentUser.value = authenticated ? { id: userId } : null
+  authSessionKey.value = authenticated ? `user:${userId}:${sessionCounter}` : `guest:${sessionCounter}`
+}
+
+function samplePoll(overrides: Partial<ForumPoll> = {}): ForumPoll {
+  return {
+    id: 'poll-1',
+    kind: 'SINGLE',
+    endAt: null,
+    ended: false,
+    voterCount: 3,
+    options: [
+      { id: 'opt-1', label: '选项 A', voteCount: 2 },
+      { id: 'opt-2', label: '选项 B', voteCount: 1 }
+    ],
+    votedOptionIds: [],
+    ...overrides
+  }
 }
 
 describe('CommunityTopicPage', () => {
   beforeEach(() => {
     vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(false)
     resetNuxtImportMocks()
+    setAuthState(false)
     setMockRoute({ params: { id: '42' }, path: '/community/topic/42' })
   })
   afterEach(() => vi.restoreAllMocks())
@@ -196,6 +248,98 @@ describe('CommunityTopicPage', () => {
     const rail = wrapper.get('[data-testid="forum-topic-sidebar-rail"]')
     expect(rail.classes()).toContain('xl:sticky')
     expect(rail.attributes('style')).toContain('--ef-sticky-sidebar-top:')
+    wrapper.unmount()
+  })
+
+  it('does not mount ForumModeratorMenu or ForumPollPanel for guests on a plain topic', async () => {
+    stubFetch(async () => detail('42', '普通访客帖子', { poll: null }))
+    const wrapper = mount(Host, { global })
+    await flushPromises()
+    await vi.dynamicImportSettled()
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="forum-moderator-menu"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="forum-poll-panel"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('does not mount ForumModeratorMenu for authenticated non-moderators', async () => {
+    setAuthState(true, '200')
+    stubFetch(async () => detail('42', '普通登录用户帖子', { boardSlug: 'general' }), {
+      moderationScope: { siteWide: false, boardSlugs: ['other-board'] }
+    })
+    const wrapper = mount(Host, { global })
+    await flushPromises()
+    await vi.dynamicImportSettled()
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="forum-moderator-menu"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('lazily mounts ForumModeratorMenu for moderators and executes moderation actions', async () => {
+    setAuthState(true, '300')
+    let topicStatus: ForumTopicDetail['status'] = 'PENDING'
+    const moderateCalls: Array<{ url: string, body: unknown }> = []
+    stubFetch(
+      async () => detail('42', '待审帖子', { boardSlug: 'general', status: topicStatus }),
+      {
+        moderationScope: { siteWide: false, boardSlugs: ['general'] },
+        onModerateTopic: (url, init) => {
+          moderateCalls.push({ url, body: init?.body })
+          topicStatus = 'PUBLISHED'
+          return '已通过'
+        }
+      }
+    )
+    const wrapper = mount(Host, { global })
+    await flushPromises()
+    await vi.dynamicImportSettled()
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="forum-moderator-menu"]').exists()).toBe(true)
+    await wrapper.get('[data-testid="moderator-approve"]').trigger('click')
+    await flushPromises()
+
+    expect(moderateCalls).toEqual([
+      { url: '/api/v1/forum/moderation/topics/42/review', body: { approve: true, reason: undefined } }
+    ])
+    expect(wrapper.find('[data-testid="moderator-approve"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('lazily mounts ForumPollPanel only when topic.poll is present and submits votes', async () => {
+    setAuthState(true, '400')
+    const votedPayloads: string[][] = []
+    const poll = samplePoll()
+    stubFetch(async () => detail('42', '投票帖', { poll }), {
+      moderationScope: { siteWide: false, boardSlugs: [] },
+      onVotePoll: (optionIds) => {
+        votedPayloads.push(optionIds)
+        return samplePoll({
+          voterCount: 4,
+          votedOptionIds: optionIds,
+          options: [
+            { id: 'opt-1', label: '选项 A', voteCount: 3 },
+            { id: 'opt-2', label: '选项 B', voteCount: 1 }
+          ]
+        })
+      }
+    })
+    const wrapper = mount(Host, { global })
+    await flushPromises()
+    await vi.dynamicImportSettled()
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="forum-poll-panel"]').exists()).toBe(true)
+    const options = wrapper.findAll('[data-testid="poll-option"]')
+    expect(options).toHaveLength(2)
+    await options[0]!.trigger('click')
+    await wrapper.get('[data-testid="poll-submit"]').trigger('click')
+    await flushPromises()
+
+    expect(votedPayloads).toEqual([['opt-1']])
+    expect(wrapper.findAll('[data-testid="poll-result-row"]')).toHaveLength(2)
     wrapper.unmount()
   })
 })
